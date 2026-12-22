@@ -3230,6 +3230,18 @@ do {
     let uQ: UInt16 = 0x14, uU: UInt16 = 0x18, uI: UInt16 = 0x0C, uT: UInt16 = 0x17
     let quit: [(UInt16, String)] = [(uQ, "q"), (uU, "u"), (uI, "i"), (uT, "t")]
 
+    // The latched ones pressed around a click while fingers hold others down on Sill's own keyboard (LaptopKeys, #403): each says
+    // those too, all the while, and one a finger holds stays said when its latched twin comes up.
+    check(KeyChord.modifiersDown([.shift, .command], over: .option) == [
+            .key(hidUsage: 0xE1, down: true, modifiers: KeyModifiers([.option, .shift]).rawValue),
+            .key(hidUsage: 0xE3, down: true, modifiers: KeyModifiers([.option, .shift, .command]).rawValue)], "⇧⌘ pressed over a held ⌥")
+    check(KeyChord.modifiersUp([.shift, .command], over: .option) == [
+            .key(hidUsage: 0xE3, down: false, modifiers: KeyModifiers([.option, .shift]).rawValue),
+            .key(hidUsage: 0xE1, down: false, modifiers: KeyModifiers.option.rawValue)], "and let go over it")
+    check(KeyChord.modifiersUp(.command, over: .command) == [.key(hidUsage: 0xE3, down: false, modifiers: KeyModifiers.command.rawValue)],
+          "⌘ let go while a finger holds the other ⌘")
+    check(KeyChord.modifiersDown(.shift) == KeyChord.modifiersDown(.shift, over: []) && KeyChord.modifiersUp(.shift) == KeyChord.modifiersUp(.shift, over: []), "nothing held, as ever")
+
     // Where a key row is on screen: upright, the controls shown, its caps in view.
     for upright in [false, true] {
         for hidden in [false, true] {

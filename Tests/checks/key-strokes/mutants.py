@@ -307,6 +307,9 @@ MUTANTS = [
     ("a key row on its side", CHORDS, "upright && !controlsHidden && !rowDisplaced", "!controlsHidden && !rowDisplaced"),
     ("a key row in full screen", CHORDS, "upright && !controlsHidden && !rowDisplaced", "upright && !rowDisplaced"),
     ("a key row under the laptop pose's keyboard toggle", CHORDS, "upright && !controlsHidden && !rowDisplaced", "upright && !controlsHidden"),
+    ("a click's modifiers say nothing of what fingers hold", CHORDS, "        var held = others\n", "        var held: KeyModifiers = []\n"),
+    ("a click's modifiers let go say nothing of what fingers hold", CHORDS, "var held = modifiers.union(others)", "var held = modifiers"),
+    ("a click's modifier let go though a finger holds it", CHORDS, "if !others.contains(key.flag) { held.remove(key.flag) }", "held.remove(key.flag)"),
     ("everything latched carried with no key row on screen (the hidden lock)", CHORDS, "keyRowOnScreen ? modifiers : []", "modifiers"),
     ("nothing latched ever carried", CHORDS, "keyRowOnScreen ? modifiers : []", "[]"),
     # The words
