@@ -146,6 +146,149 @@ for c in commits {
 check(oldOrderLost == cases - 1, "the old order lost \(oldOrderLost) of \(cases) ways out (all but a commit at 0 ms)")
 check(newOrderHome == cases, "the new order brought \(newOrderHome) of \(cases) windows home")
 
+// MARK: home: the window's place on its screen, wherever macOS has that screen (2026-12-22: Sill's display the main one)
+
+typealias Display = StageRelease.Display
+func shown(_ id: UInt32, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, uuid: String? = nil, stage: Bool = false) -> Display {
+    Display(id: id, uuid: uuid ?? "U\(id)", frame: CGRect(x: x, y: y, width: w, height: h), stage: stage)
+}
+let safari = CGRect(x: 200, y: 120, width: 1100, height: 760)
+let lg = shown(5, 0, 0, 1920, 1080), lgAside = shown(5, 1100, 0, 1920, 1080)
+let sillMain = shown(9, 0, 0, 1100, 852, stage: true), sillBeside = shown(9, 1920, 0, 1100, 852, stage: true)
+check(StageRelease.home(safari, then: [lg], now: [lg], main: 5) == .at(safari), "nothing moved: the frame as it was read")
+check(StageRelease.home(safari, then: [lg], now: [lg, sillBeside], main: 5) == .at(safari), "Sill's display beside the monitor: the frame as it was read")
+check(StageRelease.home(safari, then: [lg], now: [lgAside, sillMain], main: 9) == .at(safari.offsetBy(dx: 1100, dy: 0)),
+      "Sill's display the main one, the monitor moved aside: the same place on the monitor, never \"on Sill's display\"")
+check(StageRelease.home(safari.offsetBy(dx: 1100, dy: 0), then: [lgAside, sillMain], now: [lg], main: 5) == .at(safari),
+      "read while Sill's display was the main one (another window picked then), home once it is not")
+check(StageRelease.home(safari, then: [lg], now: [shown(5, 1100, -40, 1920, 1080), sillMain], main: 9) == .at(safari.offsetBy(dx: 1100, dy: -40)), "moved down or up too")
+let left = shown(4, -1920, 156, 1920, 1080)
+let across = CGRect(x: -300, y: 200, width: 1000, height: 600)             // 300 points on the left monitor, 700 on the LG
+check(StageRelease.home(across, then: [left, lg], now: [shown(4, 4000, 0, 1920, 1080), lgAside, sillMain], main: 9) == .at(across.offsetBy(dx: 1100, dy: 0)),
+      "over two monitors: it goes with the one that holds most of it")
+let hanging = CGRect(x: 1500, y: 100, width: 1100, height: 760)            // 420 points on the LG, the rest past its edge
+check(StageRelease.home(hanging, then: [lg], now: [lg, sillBeside], main: 5) == .at(hanging), "past its monitor's edge, where Sill's display is now: still its home")
+// No place of its own any more.
+let onStage = CGRect(x: 1920, y: 24, width: 1100, height: 760)
+check(StageRelease.home(onStage, then: [lg, sillBeside], now: [lg, sillBeside], main: 5) == .onto(5), "found on Sill's display: onto the main one")
+check(StageRelease.home(onStage, then: [lg, sillBeside], now: [lgAside, sillMain], main: 9) == .onto(5), "the same with Sill's the main one: onto the other")
+check(StageRelease.home(onStage, then: [lg, sillBeside], now: [lg, shown(10, 4000, 0, 1100, 852, stage: true)], main: 5) == .onto(5),
+      "found on a display of Sill's that was made again since, elsewhere: onto the main one")
+check(StageRelease.home(safari, then: [lg], now: [shown(6, 1100, 0, 2560, 1440), sillMain], main: 9) == .onto(6),
+      "its monitor unplugged, the place on Sill's display now: onto a real one")
+check(StageRelease.home(CGRect(x: 2000, y: 100, width: 900, height: 600), then: [lg, shown(6, 1920, 0, 2560, 1440)], now: [lg, sillBeside], main: 5) == .onto(5),
+      "the same with Sill's display where its monitor was, beside the main one: onto the main one")
+check(StageRelease.home(chromeHome, then: [left, lg], now: [lg, sillBeside], main: 5) == .at(chromeHome), "its monitor unplugged, the place on none: as read (restore keeps it on a screen)")
+check(StageRelease.home(chromeHome, then: [left, lg], now: [lgAside, sillMain], main: 9) == .onto(5), "the same with Sill's the main one, the points shifted: onto a real one")
+check(StageRelease.home(safari, then: [shown(1, 0, 0, 1920, 1080)], now: [sillMain], main: 9) == .at(safari), "#426: Sill's display the Mac's only one: the stand-in's place")
+check(StageRelease.home(safari, then: [shown(1, 0, 0, 1920, 1080)], now: [shown(2, 0, 0, 1920, 1080)], main: 2) == .at(safari), "#426: and on the new stand-in after")
+// The same screen again.
+check(StageRelease.home(safari, then: [lg], now: [shown(7, 1100, 0, 1920, 1080, uuid: "U5"), sillMain], main: 9) == .at(safari.offsetBy(dx: 1100, dy: 0)),
+      "plugged in again with another ID: the same screen by its UUID")
+check(StageRelease.home(safari, then: [lg], now: [shown(5, 3000, 0, 1920, 1080, uuid: "U6"), shown(6, 1100, 0, 1920, 1080, uuid: "U5"), sillMain], main: 9)
+          == .at(safari.offsetBy(dx: 1100, dy: 0)), "its ID another screen's now: the one with its UUID")
+let twins = [shown(5, 0, 0, 1920, 1080, uuid: "T"), shown(6, 1920, 0, 1920, 1080, uuid: "T")]
+check(StageRelease.home(safari, then: twins, now: [shown(7, 1100, 0, 1920, 1080, uuid: "T"), sillMain], main: 9) == .onto(7), "twins under one UUID, one left: never guessed")
+check(StageRelease.home(safari, then: twins, now: [shown(5, 1100, 0, 1920, 1080, uuid: "T"), shown(6, 3020, 0, 1920, 1080, uuid: "T"), sillMain], main: 9)
+          == .at(safari.offsetBy(dx: 1100, dy: 0)), "twins with their IDs: each its own")
+// When the displays can be believed after Sill's went.
+check(StageRelease.atRest(last: [lg, sillBeside], now: [lg], gone: 9), "Sill's display was beside the monitor: believed at once")
+check(StageRelease.atRest(last: [lg, sillBeside], now: [lg, sillBeside], gone: 9), "still listed, the monitor the main one all along: believed at once")
+check(!StageRelease.atRest(last: [lgAside, sillMain], now: [lgAside, sillMain], gone: 9), "Sill's display was the main one and nothing is told yet: not yet")
+check(!StageRelease.atRest(last: [lgAside, sillMain], now: [lgAside], gone: 9), "gone, the monitor still aside: not yet")
+check(!StageRelease.atRest(last: [lgAside, sillMain], now: [lg], gone: 9), "the monitor's place just changed: one more look")
+check(StageRelease.atRest(last: [lg], now: [lg], gone: 9), "the same at two looks: believed")
+check(!StageRelease.atRest(last: [sillMain], now: [], gone: 9), "no display at all: not yet")
+
+/// One pick and the way out, with Sill's display made the main one or not, on a random desk: the window server moves the
+/// screens and the windows on them at once, and this process reads the displays `displaysLate` ms after that and the
+/// window list `listLate` ms after. `follows` false: macOS leaves the window's points as they were as the displays move
+/// back. `bare`: the home kept as points, as before 2026-12-22. Where the window ends, and how often it was put back.
+struct Desk { var screens: [Display]; var window: CGRect }
+func pickAndBack(_ desk: Desk, stageSize: CGSize, asMain: Bool, displaysLate: Int, listLate: Int, follows: Bool, bare: Bool) -> (end: CGRect, puts: Int) {
+    let then = desk.screens
+    // Sill's display comes.
+    let room = then.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+    let shift = asMain ? CGPoint(x: stageSize.width - room.minX, y: -room.minY) : .zero
+    let stage = Display(id: 99, uuid: "S", frame: CGRect(origin: asMain ? .zero : CGPoint(x: room.maxX, y: 0), size: stageSize), stage: true)
+    let during = then.map { d in var m = d; m.frame = d.frame.offsetBy(dx: shift.x, dy: shift.y); return m } + [stage]
+    func home(_ read: CGRect, _ then: [Display], _ now: [Display]) -> CGRect {
+        let main = now.first { $0.frame.origin == .zero }?.id ?? 0
+        func centred(_ id: UInt32) -> CGRect {
+            let f = now.first { $0.id == id }!.frame
+            return CGRect(x: f.midX - read.width / 2, y: f.midY - read.height / 2, width: read.width, height: read.height)
+        }
+        if bare {
+            guard read.intersects(stage.frame), now.contains(stage), let other = StageRelease.homeDisplay(stage: 99, main: main, online: now.map(\.id)) else { return read }
+            return centred(other)
+        }
+        switch StageRelease.home(read, then: then, now: now, main: main) {
+        case .at(let f): return f
+        case .onto(let id): return centred(id)
+        }
+    }
+    let kept: (read: CGRect, then: [Display]) = bare ? (home(desk.window, then, during), then) : (desk.window, then)
+    // The way out: home, listed there, the display gone.
+    var truth = home(kept.read, kept.then, during)
+    let settled = truth, before = during
+    // Which screen holds it, for the window server: the one with most of it.
+    func share(_ d: Display) -> CGFloat { let i = d.frame.intersection(truth); return i.isNull ? 0 : i.width * i.height }
+    let holder = during.filter { !$0.stage }.max { share($0) < share($1) }!
+    if follows {
+        let back = then.first { $0.id == holder.id }!
+        truth = truth.offsetBy(dx: back.frame.minX - holder.frame.minX, dy: back.frame.minY - holder.frame.minY)
+    }
+    var listed = settled, puts = 0, t = 0
+    var last = before
+    while t < afterLookMs {
+        t += max(1, afterPollMs)
+        let now = t >= displaysLate ? then : before
+        if t >= listLate { listed = truth }
+        defer { last = now }
+        if !bare, !StageRelease.atRest(last: last, now: now, gone: 99) { continue }
+        let expected = bare ? settled : home(settled, before, now)
+        let a = StageRelease.afterRemoval(listed: listed, settled: expected, home: home(kept.read, kept.then, now))
+        if a == .putBack { truth = home(kept.read, kept.then, now); puts += 1; break }
+    }
+    return (truth, puts)
+}
+var seed: UInt64 = 0x576
+func roll(_ n: Int) -> Int {                                               // the same desks at every run
+    seed = seed &* 6364136223846793005 &+ 1442695040888963407
+    return Int((seed >> 33) % UInt64(n))
+}
+var desks = 0, bareLost = 0, bareMain = 0
+for _ in 0..<3000 {
+    var screens = [shown(1, 0, 0, CGFloat(1280 + 160 * roll(9)), CGFloat(800 + 40 * roll(16)))]
+    if roll(2) == 0 { let w = CGFloat(1280 + 160 * roll(9)); screens.append(shown(2, -w, CGFloat(roll(300) - 150), w, 1080)) }
+    if roll(3) == 0 { screens.append(shown(3, screens[0].frame.maxX, CGFloat(roll(300) - 150), 1920, 1080)) }
+    let on = screens[roll(screens.count)].frame
+    let size = CGSize(width: 300 + roll(700), height: 200 + roll(500))
+    let window = CGRect(origin: CGPoint(x: on.minX + CGFloat(roll(Int(on.width - size.width * 0.4))), y: on.minY + 24 + CGFloat(roll(200))), size: size)
+    let desk = Desk(screens: screens, window: window), stageSize = CGSize(width: 800 + 2 * roll(800), height: 824 + 2 * roll(600))
+    for asMain in [true, false] {
+        let late = (roll(5) * 100, roll(5) * 100), follows = roll(4) != 0
+        desks += 1
+        let after = pickAndBack(desk, stageSize: stageSize, asMain: asMain, displaysLate: late.0, listLate: late.1, follows: follows, bare: false)
+        let words = "a desk of \(screens.count), Sill's \(asMain ? "the main one" : "beside"), read \(late) ms late\(follows ? "" : ", the window left at its points")"
+        // Where the window list is the later one by more than two looks a put-back may come first; it lands home all the same.
+        check(StageRelease.same(after.end, window), "\(words): \(window) ended at \(after.end)")
+        if !asMain { check(after.puts == 0, "\(words): put back though nothing moved it") }
+        if asMain {
+            bareMain += 1
+            let was = pickAndBack(desk, stageSize: stageSize, asMain: true, displaysLate: 0, listLate: 0, follows: true, bare: true)
+            if !StageRelease.same(was.end, window) { bareLost += 1 }
+        }
+    }
+}
+check(bareLost > bareMain / 4, "a home kept as bare points lost only \(bareLost) of \(bareMain)")
+// The reproduction's own desk (576/stage.py): 410 of the window's 1100 points on the monitor before, home now.
+let desk576 = Desk(screens: [lg], window: safari)
+let was576 = pickAndBack(desk576, stageSize: CGSize(width: 1100, height: 852), asMain: true, displaysLate: 0, listLate: 0, follows: true, bare: true)
+check(was576.end.minX == 1510 && was576.puts == 1, "the reproduction, with bare points: \(was576)")
+let now576 = pickAndBack(desk576, stageSize: CGSize(width: 1100, height: 852), asMain: true, displaysLate: 0, listLate: 0, follows: true, bare: false)
+check(now576.end == safari && now576.puts == 0, "the reproduction now: \(now576)")
+
 // MARK: The wiring, read as text
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -153,7 +296,8 @@ let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingL
 func source(_ path: String) -> String { (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
 let stageSource = source("Sources/SillHost/VirtualStage.swift")
 let coordinator = source("Sources/SillHost/StreamCoordinator.swift")
-check(!stageSource.isEmpty && !coordinator.isEmpty, "the sources read (\(root.path))")
+let sizer = source("Sources/SillHost/WindowSizer.swift")
+check(!stageSource.isEmpty && !coordinator.isEmpty && !sizer.isEmpty, "the sources read (\(root.path))")
 check(stageSource.contains("func releaseHome() async"), "VirtualStage has its waiting way out")
 check(stageSource.contains("StageRelease.decide(") && stageSource.contains("StageRelease.afterRemoval("),
       "releaseHome and its look after the removal follow StageRelease")
@@ -190,11 +334,21 @@ check(stageSource.contains("guard let target = StageRelease.homeDisplay(stage: d
 check(stageSource.contains("if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }\n            return\n        }"),
       "with nowhere to go it moves nothing and says so once a display")
 check(stageSource.contains("WindowSizer.homeFrame(size: (known?.frame ?? rect).size, on: target)"), "a stranger goes to that display")
-check(stageSource.contains("let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(), online: WindowCatalog.onlineDisplayIDs()) {\n            let home = WindowSizer.homeFrame(size: p.originalFrame.size, on: target)"),
-      "a picked window's home on the stage moves only when there is somewhere to go (else its frame stays, for the stand-in)")
+check(stageSource.contains("if case .onto = p.home {\n            let home = p.originalFrame\n") && stageSource.contains("p = p.homed(at: home)\n        }"),
+      "a picked window's home on the stage moves only when StageRelease.home says so (else its frame stays, for the stand-in)")
+// The home follows its screen (StageRelease.home): every read of it goes through the displays as they are.
+check(sizer.contains("            switch home {\n            case .at(let frame): return frame\n            case .onto(let display): return WindowSizer.homeFrame(size: readFrame.size, on: display)\n"),
+      "a placement's original frame is where its home is now")
+check(sizer.contains("return StageRelease.home(readFrame, then: displays, now: WindowSizer.displaysNow(), main: CGMainDisplayID())"), "by StageRelease.home, from the displays now")
+check(sizer.contains("title: window.title ?? \"\",\n                         displays: Self.displaysNow())"), "the displays are read with the window's frame")
+check(sizer.contains("displays: displays.isEmpty ? [] : WindowSizer.displaysNow())"), "another home is noted with the displays it is read among")
+check(stageSource.contains("if off { settled = listed.map { w.placement.homed(at: $0) } }"), "where it came to rest follows its screen too")
+check(stageSource.contains("guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n            let listed = WindowSizer.liveBounds(of: p.windowID)\n"),
+      "the look after the removal judges nothing while macOS moves the displays")
+check(stageSource.contains("let displays = WindowSizer.displaysNow(), gone = d.displayID\n        destroyDisplay("), "the displays are read just before Sill's goes")
 check(coordinator.contains("                if covered, WindowSizer.raise(element) { Stats.shared.bump(\"win.raised\") }\n            } else if"),
       "a cover on the stage is lifted over, as on a real screen")
 
-print(failed == 0 ? "stage-release: \(passed) checks passed (the model: \(cases) commit times each way; the old order lost \(oldOrderLost))"
+print(failed == 0 ? "stage-release: \(passed) checks passed (the model: \(cases) commit times each way; the old order lost \(oldOrderLost); \(desks) desks, bare points lost \(bareLost) of \(bareMain))"
                   : "stage-release: \(failed) of \(passed + failed) checks FAILED")
 exit(failed == 0 ? 0 : 1)
