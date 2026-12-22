@@ -233,7 +233,9 @@ def case_unlock(out):
 
 
 def up(pid):
-    return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0
+    """Whether process `pid` still runs; one that ended and that nobody has waited for yet (a zombie) does not."""
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(state) and not state.startswith("Z")
 
 
 def case_reopen(out):
@@ -268,8 +270,12 @@ def case_reopen(out):
     opened = h.all(r"^Watch: Sill opened itself again because its main thread had stopped answering \((\d) of ")
     verdict(len(opened) == 3 and all(0 <= t - s[0] < 0.5 for (t, _), s in zip(opened, lives[1:])), "each new one says why it started")
     verdict(0 <= lives[1][0] - go[0][0] < 3, f"the device waits for {lives[1][0] - go[0][0]:.2f} s from the line to the next life")
-    owed = [l for t, l in h.lines if lives[1][0] <= t < lives[2][0] and "dropped" in l and "lock" in l.lower()]
-    verdict(len(owed) == 1, f"the lock the first one owed is taken over as a dropped device's: {owed}")
+    # The host's own wait is 30 s here, a dropped device's too: the line is the plain one (PrivacyPolicy.Words.lastLeft).
+    # It comes at the second life's start, before any device is there, and ends with the device that is.
+    owed = h.times(r"^Privacy: the last device left; this Mac locks in 30 s unless one connects again\.$")
+    back = h.times(r"^Privacy: a device connected again within 30 s; this Mac won.t be locked\.$")
+    verdict(bool(owed) and 0 <= owed[0] - lives[1][0] < 0.5 and len(back) == 1 and owed[0] < back[0] < answered,
+            f"the lock the first one owed is taken over as the second starts: {owed[:1]}, and called off by the device that is back: {back}")
     count = open(os.path.join(folder, "reopenings")).read().splitlines()
     verdict(len(count) == 3 and count[0].endswith("stuck home") and all(" stuck " in l for l in count), f"the count on the disk: {count}")
 

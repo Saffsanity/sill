@@ -28,11 +28,12 @@ package enum Reopener {
             folder.withLock { $0 = URL(fileURLWithPath: path, isDirectory: true) }
             print("Test watch: process \(getpid()) starts itself again when it is stuck (SILL_TEST_REOPEN).")
         }
+        let opens = command
         return MainWatch.Reopening(on: defaults.object(forKey: ReopenPolicy.key) == nil || defaults.bool(forKey: ReopenPolicy.key),
-                                   opens: command != nil,
+                                   opens: opens != nil,
                                    past: { records().map(\.at) },
                                    updating: { update.withLock { $0 }?() ?? false },
-                                   go: { still in command.map { go($0, dry: !real, still: still) } ?? .notApp })
+                                   go: { still in opens.map { go($0, dry: !real, still: still) } ?? .notApp })
     }
 
     /// Ends this Sill once the next one is on its way; back only when it did not. `still`: the main thread is still stuck.

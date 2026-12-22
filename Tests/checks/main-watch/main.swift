@@ -438,6 +438,9 @@ do {
     asked.with { $0.updating = false; $0.past = [now - 300, now - 200, now - 100] }
     r = held { Thread.sleep(forTimeInterval: 1.8) }
     check(!r.went && r.lines.filter { $0 == O.stayLine(.bound) }.count == 1, "the bound, once: \(r.lines.suffix(3))")
+    // Nothing of a reopening is said of a main queue that is only slow: the hang's own line comes first.
+    let said = r.lines.firstIndex { $0.contains("has not answered for") } ?? 99, bound = r.lines.firstIndex { $0 == O.stayLine(.bound) } ?? -1
+    check(bound > said, "after the hang is said, never before: \(bound), \(said)")
 }
 
 // This process's own main thread, held for real: every call of it placed.
@@ -533,6 +536,12 @@ do {
         check(bound.lowerBound < said.lowerBound && said.lowerBound < flushed.lowerBound, "a hung Sill ended behind the black says its calls first, its end already bounded")
     } else { check(false, "a hung Sill ended behind the black says its calls") }
     check(end.contains("Reopener.remember(.dark)") && end.contains("Reopener.launch(command)"), "it is counted with the others, and opened again the same way")
+
+    // The answer starts the reopening's own time afresh. (Only a process that did not run in the middle of a hang shows the
+    // difference, hours after its start: read here, its rule is `Seen`'s above.)
+    let watch = source("Sources/SillHost/MainWatch.swift")
+    check(part(watch, from: "            DispatchQueue.main.async { [self] in\n", to: "                if let after {").contains("                    s.seen.answered(at: now)\n"),
+          "each answer of the main queue told to the reopening's time")
 
     // The reopening itself: nothing ends before its successor started, and every wait has an end.
     let reopener = source("Sources/SillHost/Reopener.swift")

@@ -82,3 +82,18 @@ both); the rules are `ReopenPolicy`'s. What each case came to:
   then this one stays. If the main thread answers while the log is written, nothing ends.
 - Off for a run: `-SillReopenWhenStuck NO`, no switch in Settings. The CLI and the bare binary never reopen themselves (a test
   host does with SILL_TEST_REOPEN).
+
+**Verified, the reopening** (2026-12-22; the latest numbers are in the pull request, #580)
+- `Scripts/stall-check/live.py` on 02bdaae6, loopback: a host stuck for good says so, starts itself again 0.10 s later and the new
+  one answers a device's hello; three times, then the fourth stays and says why; the lock the first one owed is taken over at the
+  second's start and called off by the device that is back; in the bare SillMenuBar binary the hang, its calls and the
+  reopening are in the log's file before the process ends; turned off, it only says. Two of its 45 verdicts failed, both the
+  gate's own fault: it took a process that had ended, not yet waited for, for a running one, and looked for the
+  word "dropped" where a wait that is 30 s already has the plain line.
+- `main-watch`'s mutants found two gaps, closed: nothing made sure that no line of a reopening comes before the hang's own, nor
+  that an answer starts the reopening's time afresh. The second is read as text, so every mutant now also runs over a copy of
+  the files with its change in it. `privacy`'s found a second look at the switch in `takeOver` that did nothing; it is gone.
+- Merged into `test-build-071` at 2eb97483 in a throwaway copy: no conflict, it builds, both checks pass there.
+
+**Not verified, the reopening**: a real stuck Sill.app, `open` starting it (also with another account on the screen), and keys let
+go or windows put back on a real Mac. A Mac whose lock is owed when Sill reaches the bound does not lock: that Sill is stuck.

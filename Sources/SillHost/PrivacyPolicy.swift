@@ -211,9 +211,10 @@ package enum PrivacyPolicy {
         }
 
         /// The first thing in the life of a Sill that opened itself again: the visit the one before owed ends here, as a
-        /// dropped connection's does, so the Mac locks unless a device is back in time.
+        /// dropped connection's does, so the Mac locks unless a device is back in time. With the switch off since, nothing:
+        /// `sessions` starts no wait then.
         mutating func takeOver(away: Bool, at now: Double) -> [Action] {
-            guard on, sessions == 0, !pending else { return [] }
+            guard sessions == 0, !pending else { return [] }
             _ = sessions(1, at: now)
             joined(away: away)
             departed(dropped: true)

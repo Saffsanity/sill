@@ -1,6 +1,6 @@
 """Mutants of the watch on Sill's main queue (MainWatchPolicy.swift, and MainWatch.swift's reading of the main thread) and
 of the wiring this check reads as text (the 2026-12-21 fix), and of when Sill opens itself again (ReopenPolicy.swift). Each changes one file in one place and must make the check
-fail. The first three files' mutants are compiled from a copy; the wiring's are read from a copy of the files the check
+fail. The first three files' mutants are compiled from a copy; every mutant is also read from a copy of the files the check
 reads, so no source is ever changed. A mutant that does not compile is NOT counted.
 usage: mutants.py ROOT"""
 import os, shutil, subprocess, sys, tempfile
@@ -160,8 +160,11 @@ with tempfile.TemporaryDirectory() as t:
         if text.count(old) != 1:
             print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)", flush=True); continue
         changed = text.replace(old, new, 1)
-        exe, where = good, WT
-        extra = []
+        exe, extra = good, []
+        where = os.path.join(t, "root"); shutil.rmtree(where, ignore_errors=True)
+        for f in READ:
+            to = os.path.join(where, f); os.makedirs(os.path.dirname(to), exist_ok=True)
+            open(to, "w").write(changed if f == path else open(os.path.join(WT, f)).read())
         if path in (P, R, A):
             exe = os.path.join(t, "m")
             if os.path.exists(exe): os.remove(exe)
@@ -173,10 +176,6 @@ with tempfile.TemporaryDirectory() as t:
                 print(f"{name}: DOES NOT COMPILE {r.stdout[:300]}", flush=True); continue
         else:
             extra = ["wiring"]
-            where = os.path.join(t, "root"); shutil.rmtree(where, ignore_errors=True)
-            for f in READ:
-                to = os.path.join(where, f); os.makedirs(os.path.dirname(to), exist_ok=True)
-                open(to, "w").write(changed if f == path else open(os.path.join(WT, f)).read())
         try:
             r = subprocess.run([exe, where, *extra], capture_output=True, text=True, timeout=60)
             code, out = r.returncode, r.stdout
