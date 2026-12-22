@@ -60,6 +60,7 @@ expect("zh", table([abc, pinyin], abc), .change(pinyin, by: press), "a tag with 
 expect("ja-JP", table([abc, hiragana], abc), .change(hiragana, by: press), "Japanese, its region aside")
 expect("ko-KR", table([abc, korean], abc), .change(korean, by: press), "Korean")
 expect("ru", table([german, russian], german), .change(russian, by: press), "Russian, a layout")
+expect("be", table([german, russian], german), .nothing("this Mac has no input source for be"), "Belarusian: Russian lists it after its own, and is not made for it")
 // The one used last for the language, as macOS has it; not one macOS names for another language.
 expect("zh-Hans", table([abc, pinyin, wubi], abc, language: wubi), .change(wubi, by: .select), "Wubi, used last")
 expect("zh-Hans", table([abc, pinyin, wubi], abc, language: abc), .change(pinyin, by: .select), "a word for another language not taken: the first there is")

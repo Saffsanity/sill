@@ -54,7 +54,7 @@ M = [
     ("capitals after Hyper", F, "            case .hyper: flags &= ~KeyModifiers.capsLock.rawValue\n", "            case .hyper: break\n"),
     ("Hyper never comes up", F, "            if hyperHeld { hyperHeld = false; change.hyper = false }\n", "            if hyperHeld { hyperHeld = false }\n"),
     ("its flags stay after it", F, "            if hyperHeld { hyperHeld = false; change.hyper = false }\n", "            if hyperHeld { change.hyper = false }\n"),
-    ("down twice", F, "            guard !hyperHeld else { return Change() }\n", ""),
+    ("Hyper's keys down twice", K, "            guard !down.contains(key.usage) else { return nil }\n            down.append(key.usage)\n            hyperKeys", "            down.append(key.usage)\n            hyperKeys"),
     ("held after the keyboard was let go", F, "        capsLockTaken = false\n        hyperHeld = false\n    }", "        capsLockTaken = false\n    }"),
     ("a switch after the keyboard was let go", F, "        options = [:]\n        capsLockAt = nil\n        capsLockTaken = false\n", "        options = [:]\n"),
     ("Hyper's keys let go of one the keyboard holds", K, "            guard !down.contains(key.usage) else { return nil }\n            down.append(key.usage)\n            hyperKeys", "            if !down.contains(key.usage) { down.append(key.usage) }\n            hyperKeys"),

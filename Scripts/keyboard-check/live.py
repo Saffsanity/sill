@@ -154,7 +154,7 @@ def main(out):
     first = next((l for l in client.splitlines() if l.strip().startswith("windowList:")), "")
     verdict("inputSource=1" in first and "capsLockSwitches=1" in first, f"the window list says both: {first.strip()}")
 
-    # 4. Three sources and the shortcut off: selected, and the sixth switch in a second is dropped.
+    # 4. Three sources and the shortcut off: selected, and a fifth switch in a second is dropped, and a sixth.
     three = {"sources": [ABC, PINYIN, HIRAGANA], "current": "abc", "capsLock": False, "shortcut": "off"}
     lines, client = run(out, "select", [switch("ja-JP", 1.0), switch("en", 1.05), switch("zh-Hans", 1.1), switch("en", 1.15), switch("ja", 1.2), switch("ja", 1.25), switch(None, 3.0)], 5, three)
     said = [l for l in keys_posted(lines) if l.startswith("Input source")]

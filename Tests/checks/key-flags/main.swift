@@ -134,6 +134,10 @@ do {
 
 check(KeyEventFlags.described(0) == nil && KeyEventFlags.described(command) == nil, "nothing beside the modifiers: no words")
 check(KeyEventFlags.described(control | 1 | fn | keypad) == "fn, keypad, left control", "⌃←'s: \(KeyEventFlags.described(control | 1 | fn | keypad) ?? "nil")")
+for (bit, name): (UInt64, String) in [(0x1, "left control"), (0x2000, "right control"), (0x20, "left option"), (0x40, "right option"),
+                                      (0x2, "left shift"), (0x4, "right shift"), (0x8, "left command"), (0x10, "right command")] {
+    check(KeyEventFlags.described(bit) == name, "\(name) by itself: \(KeyEventFlags.described(bit) ?? "nil")")
+}
 check(KeyEventFlags.described(0x207F) == "left control, right control, left option, right option, left shift, right shift, left command, right command",
       "all eight: \(KeyEventFlags.described(0x207F) ?? "nil")")
 

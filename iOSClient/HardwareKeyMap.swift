@@ -282,7 +282,7 @@ struct HardwareKeyMap {
             capsLockAt = held == 0 ? time : nil
             return Change()
         case .hyper:
-            guard !hyperHeld else { return Change() }
+            // Down again without its up (a lost one): ForwardedKeys holds each of the four down once.
             capsLockTaken = true
             hyperHeld = true
             return Change(hyper: true)

@@ -175,6 +175,9 @@ do {
     var other = Rig(); other.use = .hyper; other.press(uCaps); other.press(uLCmd); other.release(uLCmd); other.tap(uK); other.release(uCaps)
     check(names(other.posted).contains("40 down control + option + shift + command"), "⌘ pressed and let go under Hyper: K still has all four: \(names(other.posted))")
     nothingHeld(other, "⌘ let go under Hyper")
+    var again = Rig(); again.use = .hyper; again.tap(uCaps); again.press(uLCmd); again.tap(uCaps)
+    check(again.keys.heldFlags == command, "Hyper once, then ⌘ held under it: still held after it: \(names(again.posted))")
+    again.release(uLCmd); nothingHeld(again, "⌘ held under the second Hyper")
 }
 // The stream lets go of the keyboard while Hyper is held (Settings opens): nothing stays down, and its late release is nothing.
 do {
@@ -219,6 +222,11 @@ do {
     check(switches(rig) == 0 && !rig.map.capitals, "a short press turns them off, and switches nothing")
     rig.posted = []; rig.tap(uA); posts(rig, ["0 down none", "0 up none"], "and they are off")
     rig.press(uCaps); rig.release(uCaps, after: 0.1); check(switches(rig) == 1, "the next one switches")
+    // iPadOS's own Caps Lock turns with every press, so it may be off as a hold turns the capitals on.
+    if !rig.capsOn { rig.press(uCaps); rig.release(uCaps, after: 0.1) }
+    rig.press(uCaps); rig.release(uCaps, after: 0.6)
+    check(!rig.capsOn && rig.map.capitals, "a hold that turned iPadOS's own off")
+    rig.posted = []; rig.tap(uA); posts(rig, ["0 down caps lock + shift", "0 up none"], "capitals all the same")
 }
 // With a modifier it is no switch, nor when the press was taken away (another app came).
 do {
