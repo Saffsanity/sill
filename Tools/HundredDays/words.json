@@ -15,7 +15,25 @@
   "bigMerged": "Merged that day, from",
   "bigMergedNoNames": "Merged that day, from {count} other people.",
   "hundred": "100 days.",
-  "noAccount": "No account.",
-  "noServers": "No servers.",
-  "noSubscription": "No subscription."
+  "starsCount": "stars",
+  "free": ["No account.", "No servers.", "No subscription."],
+  "window": "100 Days",
+  "stats": {
+    "stars": { "caption": "{stars} stars on GitHub.", "window": "Stars on GitHub" },
+    "rating": { "caption": "{rating} on the App Store, {reviews} reviews.", "window": "App Store rating" },
+    "views": { "caption": "{views} views on YouTube.", "window": "Views on YouTube" },
+    "users": { "caption": "{users} users on iPhone and iPad.", "window": "Users on iPhone and iPad" },
+    "downloads": { "caption": "{downloads} Mac downloads.", "window": "Mac downloads" }
+  },
+  "appsTrailing": "{value} windows",
+  "thanks": "Thank you.",
+  "thanksNumbers": "{merged} changes merged. {outside} of them from {people} other people.",
+  "closeLine": "Free. Open source. Come build it.",
+  "appStore": "For iPhone and iPad on the App Store.",
+  "download": "For Mac at getsill.app/download",
+  "contribute": "getsill.app/contribute",
+  "legal": [
+    "Apple, the Apple logo, Mac, iPad and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.",
+    "GitHub is a trademark of GitHub, Inc. YouTube is a trademark of Google LLC. Homebrew and other names belong to their owners."
+  ]
 }

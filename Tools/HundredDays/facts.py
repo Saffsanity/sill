@@ -174,6 +174,30 @@ def read_github(notes):
     return out
 
 
+def read_stars(notes, github, last_day):
+    """The stars by the day each was given: GitHub's list of stars with its dates. Only the dates are read."""
+    out = run("gh", "api", "--paginate", "-H", "Accept: application/vnd.github.star+json",
+              "repos/%s/stargazers?per_page=100" % REPO, "--jq", ".[].starred_at")
+    given = {}
+    for line in out.split():
+        at = dt.datetime.strptime(line, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        n = max(1, day_of(at.astimezone().date()))
+        given[n] = given.get(n, 0) + 1
+    total, by_day = 0, []
+    for n in range(1, last_day + 1):
+        total += given.get(n, 0)
+        by_day.append(total)
+    if not total or abs(total - github.get("stars", total)) > max(20, total // 100):
+        notes.missing("The stars day by day", "the dated list has %d stars and GitHub's count is %s" % (total, github.get("stars")))
+        return None
+    github["stars"] = total
+    start = next(n for n, v in enumerate(by_day, 1) if v)
+    notes.add("The stars, day by day", "day %d: %s; day %d: %s" % (start, "{:,}".format(by_day[start - 1]), last_day, "{:,}".format(total)),
+              "gh api repos/%s/stargazers, the dates alone" % REPO,
+              "today's stars by the New York day each was given; a star since taken back is on no day; its last total is the film's star count")
+    return by_day
+
+
 def read_profile(notes):
     """The line under "Sill" on the owner's public GitHub profile, which a daily job keeps current."""
     raw = json.loads(run("gh", "api", "repos/%s/readme" % PROFILE))
@@ -226,13 +250,17 @@ def main():
     shas, ours, theirs, total, head = read_commits(o.repo, notes, last)
     releases = read_releases(o.repo, notes, last)
     public_day = read_public_day(o.repo, notes)
-    pulls, outside, people, github, profile, line = [], [], [], {}, {}, None
+    pulls, outside, people, github, profile, line, stars_by_day = [], [], [], {}, {}, None, None
     if not o.no_network:
         pulls, outside, people = read_pulls(o.repo, shas, notes, last)
         try:
             github = read_github(notes)
         except (RuntimeError, ValueError) as e:
             notes.missing("GitHub stars and forks", str(e))
+        try:
+            stars_by_day = read_stars(notes, github, last)
+        except (RuntimeError, ValueError, StopIteration) as e:
+            notes.missing("The stars day by day", str(e))
         try:
             profile, line = read_profile(notes)
         except (RuntimeError, ValueError, KeyError) as e:
@@ -264,7 +292,7 @@ def main():
         "made": now_text(), "asOf": today.isoformat(), "lastDay": last, "complete": last >= DAYS, "head": head,
         "days": days, "commits": total, "releases": releases, "publicDay": public_day,
         "merged": len(pulls), "outside": len(outside), "people": sorted(people, key=str.lower), "peopleInOrder": people,
-        "firstOutside": first_outside, "longestDark": dark, "github": github, "profile": profile, "profileLine": line,
+        "firstOutside": first_outside, "longestDark": dark, "github": github, "starsByDay": stars_by_day, "profile": profile, "profileLine": line,
     }
     os.makedirs(o.out, exist_ok=True)
     with open(os.path.join(o.out, "facts.json"), "w") as f:

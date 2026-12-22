@@ -133,8 +133,18 @@ class Canvas {
     $.CGContextClosePath(c); return this;
   }
   line(points, closed) { points.forEach((p, i) => i ? $.CGContextAddLineToPoint(this.ctx, p[0], p[1]) : $.CGContextMoveToPoint(this.ctx, p[0], p[1])); if (closed) $.CGContextClosePath(this.ctx); return this; }
+  moveTo(x, y) { $.CGContextMoveToPoint(this.ctx, x, y); }
+  lineTo(x, y) { $.CGContextAddLineToPoint(this.ctx, x, y); }
+  curveTo(a, b, c, d, x, y) { $.CGContextAddCurveToPoint(this.ctx, a, b, c, d, x, y); }
+  close() { $.CGContextClosePath(this.ctx); }
+  // `body` drawn with a soft shadow (offset and blur in the current units).
+  shadow(dx, dy, blur, hex, a, body) {
+    const m = $.CGContextGetCTM(this.ctx), k = Math.hypot(m.a, m.b), c = parts(hex);
+    this.save(); $.CGContextSetShadowWithColor(this.ctx, $.CGSizeMake(dx * k, -dy * k), blur * k, $.CGColorCreateSRGB(c[0], c[1], c[2], a)); body(); this.restore();
+  }
   outline(cgPath) { $.CGContextAddPath(this.ctx, cgPath); return this; }
   clip() { $.CGContextClip(this.ctx); }
+  clipEvenOdd() { $.CGContextEOClip(this.ctx); }
   fill(hex, a) { this.used = true; const c = parts(hex); $.CGContextSetRGBFillColor(this.ctx, c[0], c[1], c[2], a === undefined ? 1 : a); $.CGContextFillPath(this.ctx); }
   fillEvenOdd(hex, a) { this.used = true; const c = parts(hex); $.CGContextSetRGBFillColor(this.ctx, c[0], c[1], c[2], a === undefined ? 1 : a); $.CGContextEOFillPath(this.ctx); }
   stroke(hex, a, width, cap) { this.used = true; const c = parts(hex); $.CGContextSetRGBStrokeColor(this.ctx, c[0], c[1], c[2], a); $.CGContextSetLineWidth(this.ctx, width); $.CGContextSetLineCap(this.ctx, cap === undefined ? 0 : cap); $.CGContextSetLineJoin(this.ctx, 1); $.CGContextStrokePath(this.ctx); }
@@ -242,8 +252,8 @@ class Stage {
     const t = index / film.fps, s = film.state(t);
     for (const name of ['under', 'over']) { const g = this.g[name]; g.begin(); film.paint(g, name, t); g.end(); }
     const frame = this.data([this.w, this.h, this.k, this.samples, index % 4096, s.exposure, s.bloom, s.grain, s.glow[0], s.glow[1], s.glow[2], s.glow[3], s.fade, s.vignette, s.views.length, t]);
-    const views = []; for (const v of s.views) views.push(...v.rect, v.radius, v.scale, v.opacity === undefined ? 1 : v.opacity, v.set || 0, v.x, v.y, v.k, v.focal || film.focal, v.ambient, v.spill, 0, v.plaster);
-    if (!views.length) for (let i = 0; i < 16; i++) views.push(0);
+    const views = []; for (const v of s.views) views.push(...v.rect, v.radius, v.scale, v.opacity === undefined ? 1 : v.opacity, v.set || 0, v.x, v.y, v.k, v.focal || film.focal, v.ambient, v.spill, 0, v.plaster, v.at[0], v.at[1], 0, 0);
+    if (!views.length) for (let i = 0; i < 20; i++) views.push(0);
     const vb = this.data(views), lb = this.data(s.lights);
     const c = this.queue.commandBuffer;
     this.pass(c, 'wall', this.wallTex, [], [frame, vb, lb]);
@@ -277,7 +287,7 @@ function options(argv) {
 }
 function makeFilm(o) {
   const facts = JSON.parse(read(o.facts)), words = JSON.parse(read(o.words || HERE + '/words.json'));
-  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names });
+  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names, measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(HERE + '/../../site/app-store-badge.svg')) });
 }
 
 function run(argv) {

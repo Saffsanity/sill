@@ -30,7 +30,8 @@ struct View {
     float4 rect;      // where the picture is on the frame, points
     float4 shape;     // corner radius; points of the frame per wall unit at k = 1; opacity; which set of lights
     float4 camera;    // centre x, y; zoom k; focal length in points
-    float4 mood;      // ambient; light; haze; plaster
+    float4 mood;      // ambient; light; nothing; plaster
+    float4 middle;    // where the middle of the wall's own 1920 × 1080 picture is on the frame, points
 };
 struct Light { float4 a, b; };   // a: brightness; 0 warm … 1 blue; the sill's light; 0 a window … 1 a dashed outline
                                  // b: who stands in the room (`standing`)
@@ -185,7 +186,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float2 
             float2 atR = at0 + dir * (DEPTH + 13);
             float solid = standing(atR - o, l.b.x, seed > 0.5 ? 1.0 : -1.0);
             float cover = clamp(0.5 - solid / max(0.12, 1.4 / k), 0.0, 1.0);
-            return mix(body, c * I * (0.055 + 0.10 * exp(solid * 0.55)), cover);
+            return cover > 0 ? mix(body, c * I * (0.055 + 0.10 * exp(min(solid, 0.0) * 0.55)), cover) : body;
         } else if (d0 < 2.6) {
             // The frame round the opening.
             float3 stone = float3(0.0128, 0.0152, 0.0220);
@@ -250,12 +251,11 @@ fragment float4 wall(float4 at [[position]],
         for (int s = 0; s < n; s++) {
             float2 p = (float2(id) + PATTERN[s % 16] + 0.03125) * px;
             if (box(p, c, h, v.shape.x) > 0) continue;
-            // From the frame to the wall's own 1920 × 1080 picture, centred in the rect.
-            float2 q = (p - c) / v.shape.y + float2(960, 540);
+            float2 q = (p - v.middle.xy) / v.shape.y + float2(960, 540);
             sum += float4(wallAt(q, v, lights + int(v.shape.w) * 100, p), 1) * v.shape.z;
         }
     }
-    return sum / float(n);
+    return any(isnan(sum)) || any(isinf(sum)) ? float4(0) : sum / float(n);    // one bad sample would blacken the bloom around it
 }
 
 // MARK: - The lens's bloom: halved down a chain of textures, and added back up it
