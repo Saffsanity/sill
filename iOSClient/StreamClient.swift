@@ -1550,11 +1550,9 @@ final class StreamClient: ObservableObject {
             : defaults.bool(forKey: pictureInPictureKey)
     }
 
-    /// This device's switch for Stay Connected in the Background (the Settings panel's This iPad group):
-    /// off unless turned on, as Picture in Picture started, because it keeps the Mac streaming while Sill
-    /// is away. Read as Sill goes to the background (`beginBackgroundGrace`); never sent to the Mac.
-    static let keepInBackgroundKey = "Sill.keepInBackground"
-    static var keepInBackgroundOn: Bool { UserDefaults.standard.bool(forKey: keepInBackgroundKey) }
+    /// This device's switch for Stay Connected in the Background (BackgroundStay): on unless turned off. Read as Sill
+    /// goes to the background (`beginBackgroundGrace`); never sent to the Mac.
+    static var keepInBackgroundOn: Bool { BackgroundStay.on(stored: UserDefaults.standard.object(forKey: BackgroundStay.key)) }
 
     /// This session, as Picture in Picture's offer reads it (PictureInPicturePolicy.qualifies). Main thread.
     var pictureInPictureSession: PictureInPicturePolicy.Session {
@@ -1659,10 +1657,11 @@ final class StreamClient: ObservableObject {
     }
 
     /// Sill went to the background with a session: the time iOS grants is asked for (`backgroundGrace`).
-    /// None while the device's switch is off (`keepInBackgroundOn`, the default), none without a session,
+    /// None while the device's switch is off (`keepInBackgroundOn`), none without a session,
     /// none while Picture in Picture keeps Sill running anyway (`appInForeground`).
     private func beginBackgroundGrace() {
-        guard Self.keepInBackgroundOn, connected, !appInForeground, backgroundGrace == .invalid else { return }
+        guard BackgroundStay.asks(switchOn: Self.keepInBackgroundOn, connected: connected, runsAnyway: appInForeground,
+                                  asked: backgroundGrace != .invalid) else { return }
         backgroundGrace = UIApplication.shared.beginBackgroundTask(withName: "Keep the Mac's session") { [weak self] in
             // iOS's time is up: the session ends cleanly now, rather than the Mac seeing a silent device
             // later, and its reconnect starts as Sill comes back. Called on the main thread.

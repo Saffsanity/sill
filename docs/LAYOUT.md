@@ -1771,7 +1771,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only with the switch on), `ThumbnailHold` (how long a window's thumbnail is
   held before its lights show and its drag can start: 0.2 to 2 s in tenths, 0.5 s unless changed, the words
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
-  in StreamScreen.swift take it, issue #113), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
+  in StreamScreen.swift take it, issue #113), `BackgroundStay` (Stay Connected in the Background, PR #448:
+  `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
+  time as Sill leaves; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
   Keys, `Sill.arrowKeys`, off unless turned on, offered on an iPhone alone: Settings › This iPhone › Keys,
   issue #287, PR #315; off the six caps that name a key, as before; on the four arrows after shift in a row
   that scrolls, `Strip`: every cap 44 pt or wider, as many whole as fit so, six at most (five at 320 pt), 0.6
