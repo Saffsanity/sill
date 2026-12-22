@@ -38,7 +38,7 @@ app's Debug and Release builds; new are `mac-trust` (96,598 cases; its last part
 Mac says and shows its signed kind 18, and gets nothing) and `camera-look` (49, on programs it makes and signs itself, in and out of a sandbox with
 a camera extension's process rules). The 160 new and changed mutants, all caught (two only after the check was made to see them: a listing's cost,
 and one that waits alone). `Scripts/security-check/live.py`, a hostile device over TLS against synthetic hosts, with the base's SillHost and with
-this one: SECURITYCHECK. lock-check `unlock` 13 of 13, files-check `sync` 24, `syncdeep` 25, `give` 18 and `hostile` 11 of theirs, camera-check
+this one: 13 of 21 verdicts before, 21 of 21 after. lock-check `unlock` 13 of 13, files-check `sync` 24, `syncdeep` 25, `give` 18 and `hostile` 11 of theirs, camera-check
 `live`, `hostile` and `corrupt` all.
 CoreMediaIO's own sample object, in a program of its own (no camera, no extension), carries the words' small buffer through the message it is sent
 in, byte for byte, and its client object gives the connection's audit token back by name.
