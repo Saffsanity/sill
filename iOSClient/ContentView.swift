@@ -103,6 +103,8 @@ struct ContentView: View {
 ///   ruler only while a window streams, so never over a synthetic host's Desktop.
 ///   `-SillDrawerSearch <text>`: the open drawer searches for that text with the keyboard up for its
 ///   field (in a live session the real keyboard), so a photo shows what the keyboard leaves in view.
+///   `-SillDrawerOpenAt <s>`: the drawer opened s seconds in as the Apps button opens it, its motion and all (the mock
+///   too), with the keyboard or without it by Keyboard When Apps Opens (AppsKeyboard; `-Sill.appsKeyboard 1`).
 /// * `-SillScaleOpen 1` — start with the Aa slider unfolded (as while a finger holds it), where Aa
 ///   can be used: while a window streams (`-SillActive desktop` or `none`: Aa dimmed, no ruler;
 ///   TextScale.selectable); `-SillScale 1.5` sets the scale it opens at (none, or 0.25, Off's place: Off).

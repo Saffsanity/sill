@@ -28,7 +28,8 @@ them; `--wait=S` among them sets that photo's wait, `--pose=NAME` the Duo's pose
 flat-portrait by default, so the inner display shows the app at 669x951 points; closed-upright and
 closed-side photograph the cover) and `--appearance=light|dark` the simulator's appearance for that
 photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
-on; `#` starts a comment.
+on; `#` starts a comment. With a case that has
+-SillHardwareKeyboard 0 the simulator is first told that it has no hardware keyboard, so its software keyboard shows.
 Scripts/harness-photos/example.cases has some.
 
     duo-landscape-drawer  -SillLayout 951x669 -SillHinge flat -SillDrawer 1
@@ -368,6 +369,14 @@ def photograph(udid, app, cases, folder, blank):
     run(["xcrun", "simctl", "terminate", udid, BUNDLE], check=False)
 
 
+def software_keyboard(udid):
+    """The booted simulator draws its software keyboard again, as a fresh one does: once iOS there has seen a hardware
+    keyboard (Tests/keyrig's keys, Device Hub) it keeps every software keyboard off the screen for good, and a case that
+    asks for one (-SillHardwareKeyboard 0) showed the button lit over no keyboard (2026-12-21)."""
+    for key in ("HardwareKeyboardLastSeen", "AutomaticMinimizationEnabled"):
+        run(["xcrun", "simctl", "spawn", udid, "defaults", "write", "com.apple.keyboard.preferences", key, "-bool", "false"], check=False)
+
+
 def appearance(udid):
     """The booted simulator's appearance, light or dark (simctl ui), or None when it says neither."""
     out = run(["xcrun", "simctl", "ui", udid, "appearance"], check=False).stdout.strip()
@@ -482,6 +491,8 @@ def photos(argv):
             die("refused: another simulator booted meanwhile; stopping")
         # The appearance the simulator had, put back at the end when a case changed it.
         look = appearance(udid) if any(c[4] for c in cases) else None
+        if any("-SillHardwareKeyboard 0" in " ".join(c[1]) for c in cases):
+            software_keyboard(udid)
         run(["xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState",
              "charged", "--batteryLevel", "100", "--wifiBars", "3"], check=False)
         for commit, app in apps:

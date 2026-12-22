@@ -1600,6 +1600,20 @@ repeating, and this Space is one the Mac never hears, so a letter held across it
 went on repeating as Control-P. The Globe key switches the device's keyboard
 too.
 
+iPadOS says that the keyboard changed only about a second after the press, so
+until then the device's own text system types what follows, which has the new
+keyboard already: the first letters after a switch to Chinese are composed there
+and never reach the Mac as English ones (`KeyboardSwitchWait`, issue #513). A key
+typed that way is no key held on the Mac, which repeats only its own, so that
+moment ends as soon as anything says what the press did. Caps Lock with keyboards
+in two languages may only have made capitals: the next key's flags say so, and it
+goes to the Mac as ever. And a letter typed as it is comes from a Latin keyboard:
+while it is still held it goes to the Mac as the key, in place of its text, and
+the Mac repeats it. A digit or a point is typed alike by every keyboard, so one
+held as the very first key after a switch is typed once until iPadOS says so, and
+so is a letter where a Vietnamese or a Hawaiian keyboard is set up, which compose
+in the Latin alphabet.
+
 The Mac's input source follows a switch made on a hardware keyboard (issue #482):
 the device names the language of the keyboard now selected, and the Mac selects the
 source that types what comes next as it is meant (`InputSourceFollow` on the device,

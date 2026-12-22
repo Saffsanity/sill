@@ -1045,12 +1045,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
   a leave locked 5 s after, a drop's 30 s with a device back inside it, the default.
   `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
-  docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
-  (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs six synthetic test hosts on loopback
+  (about 2 min, each under 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
   ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
   switched to English and to Chinese with what is typed right behind each switch (#482), by
   the shortcut and by selection, on input sources of the host's own
-  (`SILL_TEST_INPUT_SOURCES`).
+  (`SILL_TEST_INPUT_SOURCES`); and a key held after Caps Lock or a switch, in each of Caps
+  Lock's choices, now and before, by `Tests/checks/keyboard-switch`'s scripted iPad (#513).
   `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
@@ -1287,8 +1288,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `KeyTyping`, who types a hardware keyboard's characters: the Mac, as keys,
   when it says `keyRepeat`, for a keyboard in the Latin alphabet whose input
   method composes nothing (`composingLatin`: Vietnamese, Hawaiian) with
-  nothing composed or latched, else iPadOS's text system (#162's letters); pure,
-  `Tests/checks/text-composition`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
+  nothing composed or latched, else iPadOS's text system (#162's letters);
+  `KeyboardSwitchWait`, the moment after a press that may switch the device's keyboards (#513), in which
+  iPadOS's text system types, and what ends it: iPadOS's word, a Caps Lock that made capitals, a Latin
+  letter typed as it is, whose key then goes to the Mac so that a held one repeats; pure,
+  `Tests/checks/text-composition` and `keyboard-switch`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
   view holds the keyboard for a hardware keyboard, a Mac running the iPad app
   counting as one attached (`isAttached`, #129), and when it is the person's
   own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
@@ -1296,7 +1300,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
-  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `AppsKeyboard`,
+  Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, first under Settings › Keys: whether the
+  Apps list opens with the keyboard in its search box, #447); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
