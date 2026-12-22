@@ -15,9 +15,9 @@ import Foundation
 ///   (`holds`): the stage streams windows where they are, and a Mac with no working screen streams what macOS shows,
 ///   until the person chooses Try Again (Settings › Virtual Display). A display Sill has lived `settle` seconds with
 ///   puts the count back to 0; so does Try Again.
-/// - Until 2026-12 (0.7.0) the marker went, and the count went back, as soon as a display was up, and the guard never held
-///   for the person it was made for: in four of #380's five stops the run's first display came up, and Sill stopped as it
-///   made it again for its menu bar, so every launch counted one stop and never two.
+/// - Until 2026-12 (0.7.0) the marker went, and the count went back, as soon as a display was up. In four of #380's five
+///   stops the run's first display came up and Sill stopped as it made it again for its menu bar: each such launch counted
+///   one stop and never two, and the guard held only from the fourth pick on, for the odd one that stopped in its first make.
 /// - The CLI keeps no marker: it makes displays only with --virtual-display, run by a person watching. TEST ONLY:
 ///   `SILL_TEST_MAKE_GUARD=<folder>` gives a test host one there (the count in a file beside it), so a gate trips it
 ///   with a marker of its own and never touches Sill.app's.

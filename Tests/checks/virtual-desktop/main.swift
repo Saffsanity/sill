@@ -455,28 +455,35 @@ s.tryAgain()
 // menu bar was measured, and Sill stopped as it made the display again; the third stopped in its first make. Replayed
 // against the rule of 0.7.0, where a display that came up took the marker and the count back at once, and this one.
 enum Stop { case firstMake, remake }
-let reported: [Stop] = [.remake, .remake, .firstMake, .remake, .remake]
-var old070 = (stops: 0, held: [Bool]())
-for stop in reported {
-    old070.held.append(old070.stops >= G.tripAt)
-    if stop == .remake { old070.stops = 0 }      // up: the count back
-    old070.stops += 1                            // the marker of the make it stopped in, at the next launch
+let reported: [Stop] = [.remake, .remake, .firstMake, .remake, .remake], alike = Array(repeating: Stop.remake, count: 5)
+/// Whether the guard holds as each run starts: one that holds makes none, the window streams where it is, and Sill goes on.
+func as070(_ stops: [Stop]) -> [Bool] {
+    var count = 0
+    return stops.map { stop in
+        if count >= G.tripAt { return true }
+        if stop == .remake { count = 0 }         // up: the count back
+        count += 1                               // the marker of the make it stopped in, at the next launch
+        return false
+    }
 }
-check(old070.held == [false, false, false, false, true], "0.7.0's rule holds only after the odd third pick (\(old070.held))")
-kept = 0
 try? FileManager.default.createDirectory(at: base.appendingPathComponent("b"), withIntermediateDirectories: true)
-var held: [Bool] = []
-for stop in reported {
-    s = store("b")
-    held.append(s.holds)
-    guard !s.holds else { continue }             // it makes none: the window streams where it is, and Sill goes on
-    let first = s.willMake("stage", at: when)
-    guard stop == .remake else { continue }
-    s.lived(first, seconds: 0.8)                 // up for a moment
-    s.willMake("stage", at: when)                // the marker before the old display goes…
-    s.over(first)                                // …whose going leaves it, and the run ends here
+func asNow(_ stops: [Stop]) -> [Bool] {
+    kept = 0
+    return stops.map { stop in
+        s = store("b")
+        if s.holds { return true }
+        let first = s.willMake("stage", at: when)
+        guard stop == .remake else { return false }
+        s.lived(first, seconds: 0.8)             // up for a moment
+        s.willMake("stage", at: when)            // the marker before the old display goes…
+        s.over(first)                            // …whose going leaves it, and the run ends here
+        return false
+    }
 }
-check(held == [false, false, true, true, true], "this one from the third pick on (\(held))")
+check(as070(alike) == [false, false, false, false, false], "0.7.0: five stops like the four, and it never holds (\(as070(alike)))")
+check(as070(reported) == [false, false, false, true, true], "…as reported, from the fourth pick on, for the odd third one alone (\(as070(reported)))")
+check(asNow(alike) == [false, false, true, true, true], "now: from the third on (\(asNow(alike)))")
+check(asNow(reported) == [false, false, true, true, true], "…and as reported (\(asNow(reported)))")
 s = store("b")
 check(s.launchLine == nil && s.holds, "a run that made none leaves no marker, and it goes on holding")
 s.tryAgain()
