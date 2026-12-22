@@ -14,18 +14,19 @@ import StreamProtocol
 /// - The picture first: nothing goes while the device waits for the running stream's first keyframe, or for one after a
 ///   loss, or while one is on its way to it. A device that has waited `pictureWait` for a picture (nothing streams: it
 ///   only lists windows) gets them meanwhile.
-/// - Then a few at a time, so that a frame waits behind next to nothing: one on its way at first, and one more for each that
-///   came back as quickly as the quickest (so twice as many with each round trip), up to `mostAtOnce`. One that took longer
-///   waited behind something: half as many, and none at all for as long again as it waited. So a good link takes them all
-///   within half a second, and a slow one in the gaps the picture leaves.
+/// - Then the strip's icons at once, `stripAtOnce` at most: a dozen are 70 KB, half a second of 1 Mbit/s, once. One by one
+///   on a link the picture fills they would each wait behind all of it, and the strip took a quarter of a minute.
+/// - Then, once the device has reported (a second after it connected), the rest a few at a time, so that a frame waits behind
+///   next to nothing: one on its way at first, and one more for each that came back as quickly as the quickest (so twice as
+///   many with each round trip), up to `mostAtOnce`. One that took longer waited behind something: half as many, and none at
+///   all for as long again as it waited. So a good link takes them all within half a second, and a slow one in the gaps the
+///   picture leaves.
 /// - What has arrived is TCP's word (`Link.reached`), but only when it took as long as the device's own round trip: an answer
 ///   much sooner is some relay's on the way (a tunnel program on this Mac), which takes whatever it is given and queues it in
-///   front of the slow link. Then the device's next report (`reported`, once a second) judges what it took; before its first
-///   one, which tells the two apart, only the `firstFew` go, and fewer when the connection comes from a relay on this Mac.
+///   front of the slow link. Then the device's next report (`reported`, once a second) judges what it took.
 /// - A device that reports a round trip `lateBy` over its lowest, or none at all, has something queued in front of it:
 ///   nothing goes until it reports one that is not.
-/// - A link that never rests: after `mostWait` one goes anyway, and after a second one of the strip's own icons, so that it
-///   fills under a playing video too.
+/// - A link that never rests: after `mostWait` one goes anyway, and after a second one of the strip's own icons.
 ///
 /// Nothing here is sent, only decided. StreamServer keeps the hold on its queue, looks every `look` seconds while anything
 /// waits, and drops what waits when the Mac locks (the unlock sends all of it again). Pure (Foundation and
@@ -41,7 +42,9 @@ struct CatalogHold {
     /// The connection holds no more than this of what it was handed: control messages and the sound, no frame that waits
     /// (`StreamServer.remoteIdleBytes`).
     static let idleBytes = 16 * 1024
-    /// The most on their way at once (about 200 KB of icons).
+    /// How many of the strip's icons go at once behind the picture (about 100 KB).
+    static let stripAtOnce = 16
+    /// The most of the rest on their way at once (about 200 KB of icons).
     static let mostAtOnce = 32
     /// One that was there and back within this of the quickest met next to nothing in front of it.
     static let slack: Double = 0.2
@@ -51,14 +54,11 @@ struct CatalogHold {
     /// from direct to relayed) is judged afresh within them.
     static let remembered = 8, reportsRemembered = 20
     /// On a link that never rests, one goes after this long: a twentieth of a 0.3 Mbit/s link, where the passes of
-    /// thumbnails alone used to take two fifths. The icons of apps with a window in the list, a dozen or so, go sooner.
+    /// thumbnails alone used to take two fifths. An icon the strip waits for (an app just opened) sooner.
     static let mostWait: Double = 3, mostWaitListed: Double = 1
     /// A report judges what a relay took only this long after the last of it, beside the round trip: it speaks of the second
     /// before.
     static let reportAfter: Double = 0.5
-    /// How many go before the device's first report, which comes a second after it connected: the strip's icons, right
-    /// behind the picture; through a relay on this Mac, whose word is never the device's, a few.
-    static let firstFew = 16, firstFewRelayed = 4
     /// How long a device that never reports (a test client) is waited for.
     static let reportsWithin: Double = 5
 
@@ -167,8 +167,10 @@ struct CatalogHold {
     private(set) var window = 1.0
     /// The window still doubles with each round trip: nothing has met a queue yet.
     private var growing = true
-    /// Those on their way: where each ends in everything the connection was handed, and when it went.
-    private var onTheWay: [(end: Int, went: Double)] = []
+    /// Those on their way: where each ends in everything the connection was handed, when it went, and whether how long it
+    /// took says something of the link: the strip's, gone at once, wait behind each other.
+    private var onTheWay: [(end: Int, went: Double, tells: Bool)] = []
+    private var atOnce = false
     /// How many more a relay on the way took, which the device's next report judges, and when the last of them went.
     private var unjudged = 0
     private var unjudgedSince = 0.0
@@ -181,16 +183,14 @@ struct CatalogHold {
     private var restUntil = -Double.infinity
     /// The window is halved once a round trip at most.
     private var cutUntil = -Double.infinity
-    /// It came through a relay on this Mac (`OriginPolicy.Origin.relay`).
-    private let relayed: Bool
     private let began: Double
     /// Since when it has waited for its picture.
     private var pictureSince: Double
     /// Since when something has waited with nothing going.
     private var waitingSince: Double
 
-    /// A device admitted at `now`; `relayed`: through a relay on this Mac.
-    init(relayed: Bool, now: Double) { self.relayed = relayed; began = now; pictureSince = now; waitingSince = now }
+    /// A device admitted at `now`.
+    init(now: Double) { began = now; pictureSince = now; waitingSince = now }
 
     /// The stream changed: the device waits for a first picture again.
     mutating func pictureDue(now: Double) { pictureSince = now }
@@ -198,21 +198,27 @@ struct CatalogHold {
     /// How many may go now: 0 while they wait. Asked every `look` while anything waits.
     mutating func ready(_ link: Link, now: Double) -> Int {
         note(link.reached, now: now)
+        atOnce = false
         guard !isEmpty else { return 0 }
         if link.awaitsPicture, now - pictureSince < Self.pictureWait { return 0 }
-        if now - waitingSince >= (icons.contains(where: shownApps.contains) ? Self.mostWaitListed : Self.mostWait) { return 1 }
-        if link.keyframeBusy || late || link.waiting > Self.idleBytes || now < restUntil { return 0 }
+        let strip = icons.filter(shownApps.contains).count
+        let idle = !link.keyframeBusy && link.waiting <= Self.idleBytes
+        if idle, strip > 0, iconsGone < Self.stripAtOnce {
+            atOnce = true
+            return min(strip, Self.stripAtOnce - iconsGone)
+        }
+        if now - waitingSince >= (strip > 0 ? Self.mostWaitListed : Self.mostWait) { return 1 }
+        if !idle || late || now < restUntil { return 0 }
+        if trips.isEmpty, now - began < Self.reportsWithin { return 0 }
         let room = Int(window) - onTheWay.count - unjudged
         // A window's worth over the round trip rather than all of it at once, which would queue by itself.
         let share = quickest.map { max(1, (window * Self.look / max($0, Self.look)).rounded(.up)) } ?? 1
-        let few = trips.isEmpty && now - began < Self.reportsWithin
-            ? (relayed ? Self.firstFewRelayed : Self.firstFew) - iconsGone - thumbnailsGone : .max
-        return max(0, min(room, Int(share), few, count))
+        return max(0, min(room, Int(share), count))
     }
 
     /// One went: `end`, everything the connection was handed so far, this one with it.
     mutating func went(end: Int, now: Double) {
-        onTheWay.append((end, now))
+        onTheWay.append((end, now, !atOnce))
         waitingSince = now
     }
 
@@ -225,6 +231,7 @@ struct CatalogHold {
     private mutating func note(_ reached: Int?, now: Double) {
         while let first = onTheWay.first, first.end <= reached ?? .max {
             onTheWay.removeFirst()
+            guard first.tells else { continue }
             let took = now - first.went
             // The device's own, or a relay's nearer by: at least half of the device's lowest round trip, once it has told one.
             guard reached != nil, took >= (trips.min() ?? 0) / 2 else {
@@ -257,8 +264,6 @@ struct CatalogHold {
     mutating func reported(rttMs: Int, now: Double) {
         let trip = Double(rttMs) / 1000
         if rttMs >= 0 {
-            // Its first word of how far away it is: answers much sooner than that were a relay's, so it begins anew.
-            if trips.isEmpty, let soonest = times.min(), soonest < trip / 2 { times = []; window = 1 }
             trips.append(trip)
             if trips.count > Self.reportsRemembered { trips.removeFirst() }
         }

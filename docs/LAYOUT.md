@@ -286,7 +286,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; the same
   replacement once when devices' connections stall at the home door (`replaceStalledListener`, StallRun); app icons
   and window thumbnails for a device away behind its first picture (`holds`, `lookAtCatalogs`, issues #427 and #484):
-  `CatalogHold` what waits, in which order it goes and when, a few at a time while the link is idle, pure,
+  `CatalogHold` what waits, in which order it goes and when, the strip's icons at once behind the picture and the rest a few at a time while the link is idle, pure,
   `Tests/checks/catalog-hold`, which also models slow and relayed paths and reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
