@@ -254,7 +254,7 @@ for session in 0..<6000 {
             let long = dice.one(in: 6) && usage != uSpace && usage != uDelete
             // Quick typing: the next key goes down before this one is up, at times.
             let up = now + (long ? dice.from(0.3, 1.6) : dice.from(0.03, 0.14))
-            let shift = dice.one(in: 10)
+            let shift = dice.one(in: 10) && usage != uReturn         // ⇧Return is always a key, and no part of this
             if shift { keys.append((now - 0.01, uShift, true)) }
             keys += [(now, usage, true), (up, usage, false)]
             if shift { keys.append((up + 0.01, uShift, false)) }
