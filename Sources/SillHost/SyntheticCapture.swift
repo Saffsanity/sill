@@ -324,7 +324,9 @@ final class DisplayFeed: NSObject, SCStreamOutput, @unchecked Sendable {
                 }
                 let cfg = SCStreamConfiguration()
                 cfg.width = width; cfg.height = height
-                cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+                // SILL_TEST_FEED_RATE=N: the capture is asked for N a second, not the stream's rate (the capture gives 108 to 110 when asked 120).
+                let asked = ProcessInfo.processInfo.environment["SILL_TEST_FEED_RATE"].flatMap { Int($0) } ?? fps
+                cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(asked))
                 cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
                 cfg.queueDepth = 5
                 cfg.showsCursor = false

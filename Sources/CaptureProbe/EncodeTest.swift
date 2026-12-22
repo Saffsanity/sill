@@ -20,7 +20,8 @@ final class EncTester: NSObject, SCStreamOutput, SCStreamDelegate {
     let v: Set<String>
     let width: Int, height: Int
     private let lock = NSLock()
-    private var busy = false
+    /// Frames inside the encoder; "two" and "three" let that many be inside at once (Sill: one).
+    private var inside = 0
     private(set) var times: [Double] = []
     private(set) var captured = 0, dropped = 0, encoded = 0, errors = 0
     private var described = false
@@ -107,14 +108,14 @@ final class EncTester: NSObject, SCStreamOutput, SCStreamDelegate {
             if startedAt == 0 { startedAt = CACurrentMediaTime() }
             if CACurrentMediaTime() - startedAt < 5 {
                 sparseCount += 1
-                if sparseCount % 30 != 1 || busy { lock.unlock(); return }
+                if sparseCount % 30 != 1 || inside > 0 { lock.unlock(); return }
                 warming = true
             } else if warming { warming = false; times.removeAll(); captured = 0; dropped = 0; encoded = 0 }
         }
         captured += 1
         let first = !described; described = true
-        if busy { dropped += 1; lock.unlock(); return }
-        busy = true
+        if inside >= (v.contains("three") ? 3 : v.contains("two") ? 2 : 1) { dropped += 1; lock.unlock(); return }
+        inside += 1
         lock.unlock()
         if first { describe(pb) }
         var frame = pb
@@ -139,10 +140,10 @@ final class EncTester: NSObject, SCStreamOutput, SCStreamDelegate {
             let ms = (CACurrentMediaTime() - t0) * 1000
             self.lock.lock()
             if status == noErr, out != nil { self.encoded += 1; self.times.append(ms) } else { self.errors += 1 }
-            self.busy = false
+            self.inside -= 1
             self.lock.unlock()
         }
-        if status != noErr { lock.lock(); errors += 1; busy = false; lock.unlock() }
+        if status != noErr { lock.lock(); errors += 1; inside -= 1; lock.unlock() }
     }
     func stream(_ stream: SCStream, didStopWithError error: Error) { print("   stream stopped: \(error.localizedDescription)") }
 

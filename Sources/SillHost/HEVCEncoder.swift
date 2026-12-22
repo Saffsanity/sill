@@ -65,6 +65,12 @@ final class HEVCEncoder {
     private static let trialTokens = (ProcessInfo.processInfo.environment["SILL_TEST_ENC"] ?? "").split(separator: ",").map(String.init)
     private static let rekick = trialTokens.first { $0.hasPrefix("rekick=") }.flatMap { Int($0.dropFirst(7)) }
     private var submitCount = 0
+    /// TEST ONLY (SILL_TEST_ENC inside=N): captured frames go straight to the session, up to N inside it at once, past the
+    /// mailbox (which lets one in), to measure whether the hardware keeps its speed when it sees the capture's cadence.
+    /// Not a design: no watchdog, no slow-state judge, no keyframe retry on this path.
+    private static let trialInside = trialTokens.first { $0.hasPrefix("inside=") }.flatMap { Int($0.dropFirst(7)) }
+    private var trialInsideCount = 0
+    private var trialStarted = false
     /// TEST ONLY (SILL_TEST_ENC pace=N): the session is told N frames a second in every way (its even stamps, its expected
     /// rate, and its bitrate scaled by N / fps so a frame gets the bits it got), whatever the stream's own rate is.
     private static let pace = trialTokens.first { $0.hasPrefix("pace=") }.flatMap { Int($0.dropFirst(5)) }
@@ -342,6 +348,35 @@ final class HEVCEncoder {
 
     /// Capture queue. Returns at once.
     func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+        if let limit = Self.trialInside, !software, !quiet {
+            lock.lock()
+            if trialInsideCount >= limit { lock.unlock(); bump("enc.mailboxDrop"); return }
+            trialInsideCount += 1
+            let first = !trialStarted; trialStarted = true
+            let session = self.session
+            lastFrame = pixelBuffer
+            lock.unlock()
+            encodeQueue.async { [weak self] in
+                guard let self else { return }
+                guard let session else { self.lock.lock(); self.trialInsideCount -= 1; self.lock.unlock(); return }
+                let t0 = CACurrentMediaTime()
+                let stamp = EncoderStamps.stamp(frame: self.evenCount, fps: Self.pace ?? self.fps)
+                self.evenCount += 1
+                let p = self.evenStamps ? CMTime(value: stamp.value, timescale: stamp.timescale) : pts
+                let props: CFDictionary? = first ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
+                let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: p,
+                                                             duration: .invalid, frameProperties: props, infoFlagsOut: nil) { [weak self] status, _, sb in
+                    guard let self else { return }
+                    self.lock.lock(); self.trialInsideCount -= 1; self.lock.unlock()
+                    Stats.shared.bump("enc.usSum", by: Int((CACurrentMediaTime() - t0) * 1_000_000))
+                    guard status == noErr, let sb else { self.bump("enc.error"); return }
+                    self.bump("enc.out")
+                    self.handle(sb)
+                }
+                if status != noErr { self.lock.lock(); self.trialInsideCount -= 1; self.lock.unlock(); self.bump("enc.refused") }
+            }
+            return
+        }
         lock.lock()
         let now = CACurrentMediaTime()
         if !mailbox.dead { slowState?.captured(at: now) }
