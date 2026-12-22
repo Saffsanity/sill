@@ -108,13 +108,22 @@ extension StreamClient {
     static let clipboardHandledKey = "Sill.clipboardHandled"
     var clipboardHandled: Int? {
         get { UserDefaults.standard.object(forKey: Self.clipboardHandledKey) as? Int }
-        set { UserDefaults.standard.set(newValue, forKey: Self.clipboardHandledKey) }
+        set { Self.keepClipboardHandled(newValue) }
+    }
+
+    /// When iOS takes away the Mac's copy Sill last wrote (seconds since 1970), kept while that copy is the last
+    /// thing dealt with: its count means nothing after that (ClipboardPolicy.ownIsGone).
+    static let clipboardWroteUntilKey = "Sill.clipboardWroteUntil"
+    static var clipboardWroteUntil: Double? { UserDefaults.standard.object(forKey: clipboardWroteUntilKey) as? Double }
+    static func keepClipboardHandled(_ count: Int?, wroteUntil: Date? = nil) {
+        UserDefaults.standard.set(count, forKey: clipboardHandledKey)
+        UserDefaults.standard.set(wroteUntil?.timeIntervalSince1970, forKey: clipboardWroteUntilKey)
     }
 
     /// Sill's own Copy buttons (the version, the figures): what Sill wrote is not offered to the Mac.
     static func copyFromSill(_ text: String) {
         UIPasteboard.general.string = text
-        UserDefaults.standard.set(UIPasteboard.general.changeCount, forKey: clipboardHandledKey)
+        keepClipboardHandled(UIPasteboard.general.changeCount)
     }
 
     /// The device's clipboard: the general pasteboard. DEBUG `-SillClipboardScript` puts one of the app's own
@@ -249,7 +258,11 @@ extension StreamClient {
             return
         }
         let board = Self.pasteboard
-        let options: [UIPasteboard.OptionsKey: Any] = [.localOnly: true, .expirationDate: Date().addingTimeInterval(ClipboardPolicy.deviceExpiry)]
+        var until = Date().addingTimeInterval(ClipboardPolicy.deviceExpiry)
+        #if DEBUG
+        if let brief = Self.clipboardScriptExpiry { until = Date().addingTimeInterval(brief) }
+        #endif
+        let options: [UIPasteboard.OptionsKey: Any] = [.localOnly: true, .expirationDate: until]
         let wrote: String
         if let text = ClipboardPolicy.deviceWrites(clip, switchOn: Self.clipboardOn, hostClipboard: hostClipboard,
                                                    lastSent: clipboardSent, changeCount: board.changeCount) {
@@ -263,7 +276,7 @@ extension StreamClient {
         } else {
             return
         }
-        clipboardHandled = board.changeCount
+        Self.keepClipboardHandled(board.changeCount, wroteUntil: until)
         hideClipboardChip()
         #if DEBUG
         print("clipboard: wrote \(wrote) from the Mac (change \(board.changeCount))")
@@ -296,8 +309,9 @@ extension StreamClient {
         #endif
         let board = Self.pasteboard
         let count = board.changeCount
+        let ownGone = ClipboardPolicy.ownIsGone(until: Self.clipboardWroteUntil, now: Date().timeIntervalSince1970)
         #if DEBUG
-        let was = "change \(count), handled \(clipboardHandled.map(String.init) ?? "none")"
+        let was = "change \(count), handled \(clipboardHandled.map(String.init) ?? "none")\(ownGone ? " (the Mac's copy, gone since)" : "")"
         #endif
         // Not while a Paste waits for its receipt: the chip comes back if it never comes.
         if let receipt = clipboardReceipt, !receipt.late {
@@ -307,7 +321,7 @@ extension StreamClient {
             return
         }
         let look = ClipboardPolicy.chipLook(connected: connected, hostClipboard: hostClipboard, switchOn: Self.clipboardOn,
-                                            imagesOn: Self.clipboardImagesOn, changeCount: count, handled: clipboardHandled,
+                                            imagesOn: Self.clipboardImagesOn, changeCount: count, handled: clipboardHandled, ownGone: ownGone,
                                             types: { (board.types(forItemSet: nil) ?? []).flatMap { $0 } },
                                             hasStrings: { board.hasStrings }, hasImages: { board.hasImages })
         switch look {
@@ -319,7 +333,7 @@ extension StreamClient {
             hideClipboardChip()
         case .offer(let what):
             #if DEBUG
-            print("clipboard: chip: change \(count) > handled \(clipboardHandled.map(String.init) ?? "none"), local, \(what.rawValue) "
+            print("clipboard: chip: change \(count) \(ownGone ? "after the Mac's copy went, handled" : "> handled") \(clipboardHandled.map(String.init) ?? "none"), local, \(what.rawValue) "
                   + "(\(why); kinds: \((board.types(forItemSet: nil) ?? []).joined().joined(separator: " ")))")
             #endif
             if clipboardChip, clipboardChipChange == count { return }      // up for this copy already
@@ -582,6 +596,8 @@ extension StreamClient {
 // the chip or its absence.
 extension StreamClient {
     static var clipboardScriptBoard: UIPasteboard?
+    /// The Mac's copy gone after this many seconds, not ten minutes (the step `macbrief`).
+    static var clipboardScriptExpiry: Double?
     private static let clipboardScriptName = UIPasteboard.Name("me.saffer.sill.clipboard-script")
 
     func runClipboardScript(_ script: String) {
@@ -615,6 +631,10 @@ extension StreamClient {
         case "code": board.setItems([[text: argument]], options: [.expirationDate: Date().addingTimeInterval(1)])
         // The Mac's copy arriving, Sill leaving and coming back, a session ending and starting.
         case "mac": receiveClipboard(Clipboard(text: argument))
+        case "macbrief":
+            Self.clipboardScriptExpiry = 1
+            receiveClipboard(Clipboard(text: argument))
+            Self.clipboardScriptExpiry = nil
         case "macimage": receiveClipboard(Clipboard(image: picture))
         case "leave":
             clipboardAppActive = false

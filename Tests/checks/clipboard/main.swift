@@ -524,10 +524,10 @@ check(P.deviceWrites(fromMac, switchOn: true, hostClipboard: 1, lastSent: sent, 
 // MARK: - The device: the chip
 
 // Every case of the rule: the count below, at and above the one dealt with (or none), what is there, whose it is.
-func chipAt(connected: Bool = true, host: Int? = 2, on: Bool = true, images: Bool = false, count: Int = 6, handled: Int? = 5,
+func chipAt(connected: Bool = true, host: Int? = 2, on: Bool = true, images: Bool = false, count: Int = 6, handled: Int? = 5, gone: Bool = false,
             types: [String] = ["public.utf8-plain-text"], text: Bool = true, image: Bool = false, reads: inout [String]) -> P.ChipLook {
     var seen: [String] = []
-    let look = P.chipLook(connected: connected, hostClipboard: host, switchOn: on, imagesOn: images, changeCount: count, handled: handled,
+    let look = P.chipLook(connected: connected, hostClipboard: host, switchOn: on, imagesOn: images, changeCount: count, handled: handled, ownGone: gone,
                           types: { seen.append("types"); return types }, hasStrings: { seen.append("text"); return text },
                           hasImages: { seen.append("image"); return image })
     reads = seen
@@ -575,6 +575,16 @@ check(chipAt(count: 39, handled: 38, reads: &logReads) == .offer(.text), "the ne
 check(P.concealedType == "org.nspasteboard.ConcealedType", "the type a password manager marks a secret with")
 for reason in [P.ChipSkip.firstLook, .restarted, .remote, .concealed] { check(reason.dealsWithIt, "\(reason): dealt with") }
 for reason in [P.ChipSkip.notSharing, .dealtWith, .nothingToSend] { check(!reason.dealsWithIt, "\(reason): a switch turned on can still offer it") }
+// The Mac's copy Sill wrote goes after ten minutes, and the count can go back with it (the simulator: 3, then 1): a
+// copy made after that is new whatever its count, and still nothing of another device's, no secret and no emptiness.
+for count in [1, 40, 41, 42] {
+    check(chipAt(count: count, handled: 41, gone: true, reads: &logReads) == .offer(.text), "change \(count) after the Mac's copy (41) went: the chip")
+    check(chipAt(count: count, handled: 41, gone: true, types: remoteText, reads: &logReads) == .skip(.remote), "change \(count) after it went, another device's: none")
+    check(chipAt(count: count, handled: 41, gone: true, types: secretText, reads: &logReads) == .skip(.concealed), "change \(count) after it went, a secret: none")
+    check(chipAt(count: count, handled: 41, gone: true, types: [], text: false, reads: &logReads) == .skip(.nothingToSend), "change \(count) after it went, nothing there: none")
+}
+check(!P.ownIsGone(until: nil, now: 1e12) && !P.ownIsGone(until: 100, now: 99) && !P.ownIsGone(until: 100, now: 100) && P.ownIsGone(until: 100, now: 100.1),
+      "the Mac's copy gone: after its time, and only when it was the last thing dealt with")
 // One copy's chip: seen for 5 s it is not offered again, and its 20 s are one, however often Sill is left.
 check(P.chipSeen == 5 && P.chipWasSeen(shownFor: 5) && P.chipWasSeen(shownFor: 19) && !P.chipWasSeen(shownFor: 4.9), "seen: 5 s on screen")
 check(P.chipStartsAt(changeCount: 6, spent: nil) == 0, "a copy never offered: from 0")
@@ -589,26 +599,35 @@ do {
         var count = Int.random(in: 0...50, using: &rng), handled: Int? = nil, types: [String] = [], text = false
         var fresh = false       // the person's own, sendable, copied here since Sill last dealt with the clipboard
         var baseline = false    // Sill has a count it can compare with
+        var ownThere = false    // the Mac's copy Sill wrote is what is there
+        var own = false         // it is the last thing Sill dealt with
+        var gone = false        // and iOS has taken it away since
         for _ in 0..<30 {
-            switch Int.random(in: 0..<8, using: &rng) {
+            let event = Int.random(in: 0..<9, using: &rng)
+            if event < 5 { ownThere = false }
+            switch event {
             case 0, 1: count += Int.random(in: 1...2, using: &rng); types = ownText; text = true; fresh = true
             case 2: count += 1; types = remoteText; text = true; fresh = false
             case 3: count += 1; types = []; text = false; fresh = false                       // cleared, or a code that expired
             case 4: count += 1; types = secretText; text = true; fresh = false
             case 5: count += 1; types = ownText; text = true; fresh = false; handled = count; baseline = true   // Sill wrote the Mac's
-            case 6 where count > 3: count = Int.random(in: 0..<max(1, min(count, handled ?? count)), using: &rng); baseline = false
+                ownThere = true; own = true; gone = false
+            case 6 where count > 3: count = Int.random(in: 0..<max(1, min(count, handled ?? count)), using: &rng); if !gone { baseline = false }
+            case 7 where ownThere:              // its ten minutes are up, and the count can go back with it
+                count = Int.random(in: 0...count, using: &rng); types = []; text = false; ownThere = false; gone = own; baseline = own
             default: break
             }
             guard Bool.random(using: &rng) else { continue }
             var reads: [String] = []
-            let look = chipAt(count: count, handled: handled, types: types, text: text, reads: &reads)
+            let look = chipAt(count: count, handled: handled, gone: gone, types: types, text: text, reads: &reads)
             var offered = false
             if case .offer = look { offered = true }
             // Never for anything else; and never missed but where iOS started its count again, or before the first look.
             if offered && !fresh || !offered && fresh && baseline { wrong += 1 }
-            if offered { offers += 1; handled = count; fresh = false }      // Paste, dismissed or seen
-            if case .skip(let why) = look, why.dealsWithIt { handled = count; fresh = false }
-            if handled == count { baseline = true }
+            if offered { offers += 1; handled = count; fresh = false; own = false; gone = false }      // Paste, dismissed or seen
+            if case .skip(let why) = look, why.dealsWithIt { handled = count; fresh = false; own = false; gone = false }
+            // Counts that meet by chance once iOS started again: that one copy is missed, and the next is not.
+            if handled == count, !gone { baseline = true; fresh = false }
         }
     }
     check(wrong == 0 && offers > 5000, "a device's clipboard at random: \(wrong) wrong looks, \(offers) offers")

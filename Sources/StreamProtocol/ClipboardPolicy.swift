@@ -483,23 +483,32 @@ public enum ClipboardPolicy {
     /// session's start soon after (`looksAtSessionStart`).
     /// - No count to compare with, or one below `handled` (iOS counts from the start again after a restart):
     ///   whether anything is new cannot be told, so nothing is offered and the next copy is.
+    /// - But when Sill last put the Mac's copy there and its time is up (`ownGone`), iOS has taken that away, and the
+    ///   count can have gone back with it: whatever is there now was put there since, whatever its count.
     /// - What Universal Clipboard brought (`remoteClipboardType`; most often the Mac's own copy) is never
     ///   offered, nor what an app marked as a secret.
     /// - Text, or an image while this device offers images (`deviceOffersImages`); nothing else can be sent.
     /// The pasteboard's kinds (`types`, then `hasStrings`, `hasImages`: none of them asks to paste) are looked
     /// at only for a count that is new.
-    public static func chipLook(connected: Bool, hostClipboard: Int?, switchOn: Bool, imagesOn: Bool, changeCount: Int, handled: Int?,
+    public static func chipLook(connected: Bool, hostClipboard: Int?, switchOn: Bool, imagesOn: Bool, changeCount: Int, handled: Int?, ownGone: Bool = false,
                                 types: () -> [String], hasStrings: () -> Bool, hasImages: () -> Bool) -> ChipLook {
         guard connected, hostTakes(hostClipboard), switchOn else { return .skip(.notSharing) }
         guard let handled else { return .skip(.firstLook) }
-        if changeCount == handled { return .skip(.dealtWith) }
-        if changeCount < handled { return .skip(.restarted) }
+        if !ownGone, changeCount == handled { return .skip(.dealtWith) }
+        if !ownGone, changeCount < handled { return .skip(.restarted) }
         let types = types()
         if types.contains(remoteClipboardType) { return .skip(.remote) }
         if types.contains(concealedType) { return .skip(.concealed) }
         if hasStrings() { return .offer(.text) }
         if deviceOffersImages(imagesOn: imagesOn, hostClipboard: hostClipboard), hasImages() { return .offer(.image) }
         return .skip(.nothingToSend)
+    }
+
+    /// Whether the Mac's copy that Sill wrote here, the last thing it dealt with, is gone: iOS takes it away at `until`
+    /// (`deviceExpiry` after the write). Nil: what Sill last dealt with was something else.
+    public static func ownIsGone(until: Double?, now: Double) -> Bool {
+        guard let until else { return false }
+        return now > until
     }
 
     /// How long the chip is on screen before its copy counts as seen: Sill left, or the session over, after

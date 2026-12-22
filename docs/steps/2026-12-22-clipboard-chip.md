@@ -18,3 +18,14 @@ Noah, on his iPhone Duo: "I think the paste button shows up sometimes when nothi
 - Local-only copies cannot be told from others by an app; a secret only when its app marks it.
 - The proof: `-SillClipboardScript` plays each way on a pasteboard of the app's own in the harness
   (`Scripts/harness-photos/clipboard-chip-duo.cases`, `--log`), against 3696b87, the script on the old rule.
+- **Results of the first run (2026-12-22).** On the agents' Duo (iOS 27.1), 6 cases on the new rule and on 3696b87: the old one
+  shows the chip for an old copy at the first look, for Universal Clipboard's, for a secret, for an old copy with the count
+  below the handled one, after a text too long to send, again after 6.5 s on screen, and keeps it up for a code that is gone;
+  the new one for none of them, and still for a new copy and a link (NAME.log). `clip-chip-code-gone` was photographed before its last step: longer now.
+- The check failed 12 of its random looks. The rule was as meant: after iOS starts its count again, a copy whose count lands
+  on the handled one by chance is missed once; the model took it for a baseline from then on. The model says so now.
+- **Found in those logs, and fixed:** when a copy with an end date goes, its pasteboard's count goes back (3, then 1). Every
+  copy from the Mac has one (ten minutes), so "a lower count is iOS starting again" would have missed a real copy made
+  after the Mac's was gone. `ownIsGone` (kept beside the handled count, `Sill.clipboardWroteUntil`): then what is there is new.
+- Known: the same going back after another app's expiring copy (a code, a password) that Sill had already dealt with: the next
+  copy can be missed once. Settings' Paste sends it, and the copy after it is offered.

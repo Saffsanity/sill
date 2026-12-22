@@ -102,7 +102,8 @@ dependency, the device through the local package).
   Mac says 1 or more, the switch on, and the change count above the handled one (sent, written by Sill, the chip
   dismissed or seen, or a copy the chip is never for). Never with no handled count yet, nor with a lower count
   (iOS counts from the start again after a restart): what is there may be old, so it counts as dealt with and
-  the next copy is offered. Never for what Universal Clipboard brought (`com.apple.is-remote-clipboard` among
+  the next copy is offered. Except when the last thing dealt with was the Mac's copy Sill wrote and its ten minutes
+  are up (`ownIsGone`): iOS took it away, the count can go back with it, and whatever is there now is new. Never for what Universal Clipboard brought (`com.apple.is-remote-clipboard` among
   its types, most often the Mac's own copy), nor what an app marked as a secret (`org.nspasteboard.ConcealedType`).
   Only for text (`hasStrings`), or an image with Include Images on. A look that offers nothing takes away a chip
   still up. A chip on screen for 5 s (`chipSeen`) when Sill goes to the background or the session ends has been
