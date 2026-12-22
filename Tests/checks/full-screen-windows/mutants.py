@@ -1,7 +1,7 @@
 """Mutants of the rules for windows in the Mac's full screen and in Spaces no screen shows (issues #456, #457, #422, #346):
-each changes one checked file in one place, is compiled with the check as one module (../module.py) and must make the check
-fail. usage: mutants.py ROOT"""
-import os, sys
+each changes one file in one place and must make the check fail. A rule's file is compiled with the check as one module
+(../module.py); the three the check only reads (TEXTS) are read by it from a copy with the change. usage: mutants.py ROOT"""
+import os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import module
 
@@ -9,6 +9,9 @@ S = "Sources/SillHost/MacSpaces.swift"
 C = "Sources/SillHost/CatalogWindows.swift"
 P = "Sources/SillHost/FullScreenPick.swift"
 H = "Sources/SillHost/StreamCoordinator.swift"
+W = "Sources/SillHost/WindowCatalog.swift"
+V = "Sources/SillHost/VirtualStage.swift"
+TEXTS = (H, W, V)
 M = [
     # The toolbar's window (#456).
     ("T1 another app's taken for it", C, "guard w.id != v.id, w.pid == v.pid, ", "guard w.id != v.id, "),
@@ -82,6 +85,11 @@ M = [
     ("N6 asked nowhere", H, "let way = FullScreenPick.way(fullScreen: catalog.fullScreen[id] != nil, onSills: onSills,\n                                         stages: ", "let way: FullScreenPick.Way = !("),
     ("N7 taken out of full screen", H, "                if virtualDisplay { await stage.releaseHome() }\n                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }\n", "                if virtualDisplay { await stage.leaveFullScreenIfNeeded() }\n                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }\n"),
     ("N8 sized by a viewport", H, "        if asItIs != nil { return }\n", ""),
+    ("N9 the lights by the list alone (#457)", H, "        if found == nil { found = await catalog.resolveWindow(id: cmd.id) }\n", ""),
+    ("N10 the Desktop first for a tapped thumbnail", H, "if let id = listed, catalog.fullScreen[id] != nil {", "if let id = listed, stage.fullScreen {"),
+    ("N11 the toolbar's window in the list (#456)", W, "filter { $1.listable && !strips.contains($1.id) }", "filter { $1.listable }"),
+    ("N12 no mark in the list", W, "            if look.fullScreen[w.windowID] != nil { info.fullScreen = true }\n", ""),
+    ("N13 a display of Sill's made for it", V, "        if placement?.windowID != p.windowID, WindowSizer.isFullScreen(p.element) { throw Failure.inFullScreen }\n", ""),
     # The picture.
     ("P1 the display while another Space shows", P, "guard let area = seen.area, seen.onScreen else { return .window }", "guard let area = seen.area else { return .window }"),
     ("P2 a crop of the whole display", P, "        if whole.width >= display.width - 2, whole.height >= display.height - 2 { return (nil, display) }\n", ""),
@@ -98,8 +106,14 @@ M = [
     ("R4 never when its Space comes or goes", P, "                return running != FullScreenPick.picture(seen)\n", "                return running == nil\n"),
     ("R5 at the first look that has another part", P, "            return moved.map { WindowRestore.same($0, area) } == true\n", "            return true\n"),
     ("R6 never for another part", P, "            return moved.map { WindowRestore.same($0, area) } == true\n", "            return false\n"),
-    ("R7 a part seen before the one now counts", P, "guard !WindowRestore.same(was, area) else { moved = nil; return false }", "guard !WindowRestore.same(was, area) else { return false }"),
+    ("R7 a part seen before the one now counts", P, "!Self.underMenuBar(area, was) else { moved = nil; return false }", "!Self.underMenuBar(area, was) else { return false }"),
     ("R8 any two other parts will do", P, "            return moved.map { WindowRestore.same($0, area) } == true\n", "            return moved != nil\n"),
+    ("R9 the menu bar makes the picture again", P, "guard !WindowRestore.same(was, area), !Self.underMenuBar(area, was) else", "guard !WindowRestore.same(was, area) else"),
+    ("R10 a menu bar gone never does", P, "&& abs(area.maxY - was.maxY) <= tolerance && area.minY > was.minY\n", "&& abs(area.maxY - was.maxY) <= tolerance\n"),
+    ("R11 lower and shorter is the menu bar's too", P, "&& abs(area.maxY - was.maxY) <= tolerance && area.minY > was.minY\n", "&& area.minY > was.minY\n"),
+    ("R12 lower and narrower on the left is the menu bar's too", P, "return abs(area.minX - was.minX) <= tolerance && abs(area.maxX - was.maxX) <= tolerance\n", "return abs(area.maxX - was.maxX) <= tolerance\n"),
+    ("R13 lower and narrower on the right is the menu bar's too", P, "return abs(area.minX - was.minX) <= tolerance && abs(area.maxX - was.maxX) <= tolerance\n", "return abs(area.minX - was.minX) <= tolerance\n"),
+    ("R14 the menu bar left out of the picture", H, "            if #available(macOS 14.2, *) { filter.includeMenuBar = true }\n", ""),
     # A Space comes back.
     ("C1 the window server first always", P, "named ? [.accessibility, .windowServer] : [.windowServer, .accessibility]", "[.windowServer, .accessibility]"),
     ("C2 Accessibility first always", P, "named ? [.accessibility, .windowServer] : [.windowServer, .accessibility]", "[.accessibility, .windowServer]"),
@@ -112,4 +126,35 @@ M = [
     ("C9 given up a second early", P, "static let all = 2.5", "static let all = 1.5"),
     ("C10 the other asked sooner", P, "static let first = 1.0", "static let first = 0.3"),
 ]
-sys.exit(0 if module.mutate("full-screen-windows", M, sys.argv[1]) else 1)
+
+
+def read_mutants(mutants, root):
+    """The check, built once as it is, run beside a copy of the three files it reads with one of them changed."""
+    caught = 0
+    with tempfile.TemporaryDirectory() as t:
+        exe = os.path.join(t, "m")
+        ok, log = module.build("full-screen-windows", root, exe)
+        if not ok:
+            raise SystemExit(log)
+        for name, rel, old, new in mutants:
+            src = open(os.path.join(root, rel)).read()
+            if src.count(old) != 1:
+                print(f"NOT APPLIED {name}: pattern found {src.count(old)} times", flush=True)
+                continue
+            for f in TEXTS:
+                os.makedirs(os.path.join(t, os.path.dirname(f)), exist_ok=True)
+                shutil.copyfile(os.path.join(root, f), os.path.join(t, f))
+            open(os.path.join(t, rel), "w").write(src.replace(old, new))
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=module.LIMIT, cwd=t)
+            failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            caught += r.returncode != 0
+            print(f"{'caught' if r.returncode else 'MISSED'} {name}: {len(failed)} failing{', e.g. ' + failed[0][:110] if failed else ''}", flush=True)
+    return caught
+
+
+compiled, read = [m for m in M if m[1] not in TEXTS], [m for m in M if m[1] in TEXTS]
+caught = read_mutants(read, sys.argv[1])
+ok = module.mutate("full-screen-windows", compiled, sys.argv[1])
+if ok:
+    print(f"{len(compiled) + caught} of {len(M)} mutants caught")
+sys.exit(0 if ok and caught == len(read) else 1)

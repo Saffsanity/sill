@@ -39,8 +39,9 @@ enum FullScreenPick {
     /// What a device is shown of a window streamed as it is.
     enum Picture: Equatable {
         /// Its Space shows: this part of its display (global points: the whole of it, less a MacBook's camera strip, or its
-        /// half beside another app), with its app's windows there and no other's. The window alone would be without its
-        /// toolbar, which is a window of its own in full screen, and without its menus and sheets.
+        /// half beside another app), with its app's windows there and no other's, and the menu bar while macOS shows it (the
+        /// pointer at the top). The window alone would be without its toolbar, which is a window of its own in full screen,
+        /// and without its menus and sheets.
         case screen(CGRect)
         /// Another Space shows: the window alone, as it last drew itself, until its Space shows again.
         case window
@@ -72,7 +73,7 @@ enum FullScreenPick {
 
     /// When what streams needs its picture made again, asked at every look (`running` nil: an ordinary window streams).
     struct Follow {
-        /// Another part of the display, seen once: a toolbar sliding away under the pointer is no reason.
+        /// Another part of the display, seen once: what slides past in a moment is no reason.
         private var moved: CGRect?
 
         mutating func restarts(running: Picture?, seen: Seen) -> Bool {
@@ -85,9 +86,17 @@ enum FullScreenPick {
                 moved = nil
                 return running != FullScreenPick.picture(seen)
             }
-            guard !WindowRestore.same(was, area) else { moved = nil; return false }
+            guard !WindowRestore.same(was, area), !Self.underMenuBar(area, was) else { moved = nil; return false }
             defer { moved = area }
             return moved.map { WindowRestore.same($0, area) } == true
+        }
+
+        /// Only the top edge is another, and lower: macOS shows the menu bar while the pointer is at the top, over the
+        /// picture, and the app's toolbar goes down under it. Both are in the part already shown.
+        static func underMenuBar(_ area: CGRect, _ was: CGRect) -> Bool {
+            let tolerance = WindowRestore.tolerance
+            return abs(area.minX - was.minX) <= tolerance && abs(area.maxX - was.maxX) <= tolerance
+                && abs(area.maxY - was.maxY) <= tolerance && area.minY > was.minY
         }
     }
 

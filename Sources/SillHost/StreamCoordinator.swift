@@ -1858,8 +1858,8 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Windows in the catalog's last look, for the CLI's startup line.
-    package var windowCount: Int { catalog.infos.count }
+    /// Windows on the screen in the catalog's last look, for the CLI's startup line.
+    package var windowCount: Int { catalog.infos.count - catalog.away.count }
 
     /// A window is staged on the virtual display and in a full-screen Space there. The app's Quit
     /// takes it out of full screen first (`beginLeavingFullScreenForQuit`), or it cannot go home.
@@ -3140,13 +3140,15 @@ package final class StreamCoordinator {
         return FullScreenPick.Seen(area: area, onScreen: !catalog.away.contains(id) && (area == nil || screenRefused != id))
     }
 
-    /// The capture of a window in the Mac's full screen: its part of its display with its app's windows there alone, as the
-    /// stage captures Sill's own display; its window alone while another Space shows.
+    /// The capture of a window in the Mac's full screen: its part of its display with its app's windows there and the menu
+    /// bar while it shows, as the stage captures Sill's own display; its window alone while another Space shows.
     private func asItIsCapture(_ w: SCWindow) async -> (filter: SCContentFilter, picture: FullScreenPick.Picture, lands: CGRect?, crop: CGRect?,
                                                         scale: CGFloat?, size: CGSize) {
         let picture = FullScreenPick.picture(fullScreenSeen(w.windowID))
         if case .screen(let area) = picture, let d = catalog.display(holding: area) {
             let filter = await catalog.appFilter(for: w, on: d)
+            // The menu bar, while macOS shows it there (the pointer at the top): the app's toolbar goes down under it.
+            if #available(macOS 14.2, *) { filter.includeMenuBar = true }
             let scale = Self.displayScale(of: filter)
             let cut = FullScreenPick.capture(area, of: d.frame, scale: CaptureScale.effective(knob: captureScale, displayScale: scale))
             return (filter, picture, cut.area, cut.crop, scale, cut.area.size)
@@ -4340,7 +4342,10 @@ package final class StreamCoordinator {
         lastClickLog = now
         let p = InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale)
         let top = Self.topmostWindow(at: p)
-        let verdict = top?.id == id ? "the streamed window" : "window \(top.map { String($0.id) } ?? "none"), not the streamed \(id)"
+        // In the Mac's full screen the toolbar, a sheet and a menu are windows of their own, in the picture too.
+        let its = asItIs != nil && top != nil && top?.pid == streamedPID?.pid
+        let verdict = top?.id == id ? "the streamed window" : its ? "its app's window \(top?.id ?? 0), in the picture"
+            : "window \(top.map { String($0.id) } ?? "none"), not the streamed \(id)"
         print("Click at (\(Int(p.x)),\(Int(p.y))) in (\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width))×\(Int(rect.height))) → \(verdict)")
     }
 

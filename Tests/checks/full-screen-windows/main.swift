@@ -59,6 +59,8 @@ check("of two untitled windows the shorter goes, two alike stay", CatalogWindows
       && !CatalogWindows.isStrip({ var w = W; w.frame = bare.frame; return w }(), of: bare) && !CatalogWindows.isStrip(bare, of: bare))
 check("the reproduction's guess, a whole untitled window over a whole titled one: one tile",
       look([win(101, rect(0, 0, 1512, 982), title: "Notes"), win(40001, rect(0, 0, 1512, 982), title: "")], nil, [rect(0, 0, 1512, 982)])
+      == .init(fullScreen: [101: rect(0, 0, 1512, 982)], strips: [40001])
+      && look([win(40001, rect(0, 0, 1512, 982), title: ""), win(101, rect(0, 0, 1512, 982), title: "Notes")], one(9, [desk(1), full(9, [101, 40001])]), [rect(0, 0, 1512, 982)])
       == .init(fullScreen: [101: rect(0, 0, 1512, 982)], strips: [40001]))
 // A toolbar shorter than a tile (Notes' 52 points) is no tile anyway, but its window begins under it.
 let low = win(396, rect(0, 52, 1512, 930)), thin = win(5, rect(0, 0, 1512, 88), title: "")
@@ -125,6 +127,8 @@ check("another desktop: its windows are not listed, as before, but the one a dev
 check("the one it watches, closed or minimized: gone", look([], every, two, [book], streaming: 6).away == [2])
 check("nor one that is no tile", look([], every, one(2, [desk(1, [1, 5]), desk(2)]), [book], streaming: 5).away == [5]
       && look([], [win(8, rect(0, 0, 80, 80))], one(2, [desk(1, [8]), desk(2)]), [book], streaming: 8).away.isEmpty)
+check("nor a toolbar's window, though a device got to stream it before its app's window was there to know it by",
+      look([safari, mail], every, away, [book, twin], covered: away.covered(last: [:]), streaming: 3).away == [2])
 check("a window no screen shows but its own Space's: a screen's is never away", look(every, every, over, [book, twin], covered: [1], streaming: 1).away.isEmpty)
 check("put aside by Stage Manager (open in the desktop that shows, on no screen): watched, it stays",
       look([mail], every, one(1, [desk(1, [1, 4])]), [book], streaming: 1).away == [1] && look([mail], every, one(1, [desk(1, [1, 4])]), [book]).away.isEmpty)
@@ -225,13 +229,19 @@ check("a part that is none: all of it", cut(rect(5000, 0, 10, 10), of: book, 2, 
 
 func follows(_ running: F.Picture?, _ seen: [F.Seen]) -> [Bool] { var f = F.Follow(); return seen.map { f.restarts(running: running, seen: $0) } }
 let there = F.Seen(area: book, onScreen: true), hidden = F.Seen(area: book, onScreen: false), plain = F.Seen(area: nil, onScreen: true), gone = F.Seen(area: nil, onScreen: false)
-let half = F.Seen(area: rect(0, 33, 750, 949), onScreen: true), slid = F.Seen(area: rect(0, 30, 1512, 952), onScreen: true)
+let half = F.Seen(area: rect(0, 33, 750, 949), onScreen: true), other = F.Seen(area: rect(762, 33, 750, 949), onScreen: true)
+let under = F.Seen(area: rect(0, 30, 1512, 952), onScreen: true)
 check("an ordinary window goes into full screen: made again; stays one: never", follows(nil, [plain, plain, there]) == [false, false, true] && follows(nil, [hidden]) == [true])
 check("as it was: never", follows(.screen(book), [there, there, there]) == [false, false, false] && follows(.window, [hidden, hidden]) == [false, false])
 check("another Space comes over it, and goes", follows(.screen(book), [hidden]) == [true] && follows(.window, [hidden, there]) == [false, true])
 check("out of full screen: once a screen shows it", follows(.screen(book), [gone, gone, plain]) == [false, false, true] && follows(.window, [gone, plain]) == [false, true])
 check("another part of the display: the second look that says so", follows(.screen(book), [half, half]) == [false, true])
-check("a toolbar that slides for a moment: not", follows(.screen(book), [slid, there, slid, there, half, slid]) == [false, false, false, false, false, false])
+check("what slides past in a moment: not", follows(.screen(book), [half, there, half, there, half, other]) == [false, false, false, false, false, false])
+check("the menu bar shows and the toolbar is under it: not, for as long as it does", follows(.screen(book), [under, under, under, there]) == [false, false, false, false])
+check("picked while it showed: once it is gone, the second look that says so", follows(.screen(under.area!), [under, there, there]) == [false, false, true])
+check("lower and another edge too: another part", follows(.screen(book), [.init(area: rect(0, 30, 1512, 900), onScreen: true), .init(area: rect(0, 30, 1512, 900), onScreen: true)]) == [false, true]
+      && follows(.screen(book), [.init(area: rect(0, 30, 750, 952), onScreen: true), .init(area: rect(0, 30, 750, 952), onScreen: true)]) == [false, true]
+      && follows(.screen(book), [.init(area: rect(762, 30, 750, 952), onScreen: true), .init(area: rect(762, 30, 750, 952), onScreen: true)]) == [false, true])
 check("a point or two is the same part", follows(.screen(book), [.init(area: book.insetBy(dx: 1, dy: 1), onScreen: true), .init(area: book.insetBy(dx: 1, dy: 1), onScreen: true)]) == [false, false])
 
 // MARK: A Space comes back
@@ -452,6 +462,7 @@ if let from = host.range(of: "            if way == .asItIs {\n"), let to = host
           && !branch.contains(".move(") && !branch.contains("stage.prepare") && !branch.contains(".perform(") && branch.contains("activateAndRaise(window: w)"))
 } else { check("the branch is there", false) }
 check("a viewport sizes nothing there", host.contains("if asItIs != nil { return }\n"))
+check("the menu bar is in the picture while macOS shows it", host.contains("if #available(macOS 14.2, *) { filter.includeMenuBar = true }"))
 check("the lights reach a window by its ID, listed or not", host.contains("if found == nil { found = await catalog.resolveWindow(id: cmd.id) }"))
 check("a thumbnail tapped with Bring Windows to the Desktop on: by itself at once, the Desktop not shown first",
       host.range(of: "if let id = listed, catalog.fullScreen[id] != nil {").map { a in host.range(of: "if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }").map { a.lowerBound < $0.lowerBound } ?? false } ?? false)
