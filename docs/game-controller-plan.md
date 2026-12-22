@@ -115,6 +115,10 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   ever (the controller then lies under the keyboard). Full screen upright: below the fold in the laptop pose, else the
   lower half. Never over the picture upright, never under the camera's pill or column on the cover: the controls keep
   clear of the window's safe area wherever it reaches into their area.
+- **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off, as a real controller
+  does from its connecting. Settings, the Apps list, Control Center or a turn of the device takes its view away: everything
+  on it is let go, and the list still has it, so the game keeps its player. Until then each of them unplugged it, and the
+  game said its controller was disconnected.
 - **Touch:** UIKit, every finger on its own, no recognizer, no animation: `touchesMoved` hands the new state to the link
   at once. A finger may slide between the face buttons; a quick tap on a stick clicks it (L3, R3); a light tap of the
   system's haptics on each press.

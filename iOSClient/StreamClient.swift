@@ -304,10 +304,14 @@ final class StreamClient: ObservableObject {
     /// Bumped once per answer that refused something: the panel plays the warning haptic and
     /// announces it.
     @Published var settingsRefusals = 0
-    /// When this connection became ready (a remote one: its first window list, since with TLS 1.3
-    /// the device is ready before the Mac has judged its certificate); nil while disconnected. The
-    /// panel gives the first state two seconds before it calls the Mac an older one.
-    @Published var connectedAt: Date?
+    /// When this session's connection became ready (a remote one: its first window list, since with TLS 1.3
+    /// the device is ready before the Mac has judged its certificate), and when the session did, which a move to
+    /// another connection keeps (SessionClock); nil while disconnected.
+    @Published var sessionClock = SessionClock()
+    /// The connection's: the panel gives its first state two seconds before it calls the Mac an older one.
+    var connectedAt: Date? { sessionClock.connectedAt }
+    /// The session's: what it does once is marked by it (StreamScreen).
+    var sessionBeganAt: Date? { sessionClock.beganAt }
     /// The next pick's token: strictly increasing for the life of the process, never reset, so an
     /// answer can never be taken for one to an earlier connection's pick.
     private var settingsToken = 1
@@ -442,8 +446,9 @@ final class StreamClient: ObservableObject {
     }
     /// What the automatic tour decided (TourPolicy.nextSession): this session's, kept here rather
     /// than with the stream screen, which goes with its session, so the automatic reconnect's
-    /// session can go on with it. StreamScreen reads and writes it. Main thread.
-    var tourSession = TourSession()
+    /// session can go on with it. StreamScreen reads and writes it. Published: Start in Full Screen waits for its
+    /// decision (FullScreenPolicy.Start). Main thread.
+    @Published var tourSession = TourSession()
 
     /// A session is connected (markConnected, remoteSessionReady), `reconnected` when the automatic
     /// reconnect made it: the tour's decision and the device's auto-lock hold both carry the session
@@ -603,7 +608,7 @@ final class StreamClient: ObservableObject {
         queue.async { view.useRoute(system: route.system, own: own, handover: handover) }
     }
     /// The route last told to the display view. Main thread.
-    private var smoothingRoute = PictureSmoothing.Route.systemOnly
+    private(set) var smoothingRoute = PictureSmoothing.Route.systemOnly
 
     /// When the device asks the Mac for a keyframe after its picture was interrupted (issue #101).
     /// Main thread.
@@ -1129,13 +1134,16 @@ final class StreamClient: ObservableObject {
     /// MicrophoneHub's word: this window is the one, or another of Sill's windows sends the microphone.
     var micChosen = true
     @Published var micOtherWindow = false
-    /// An audio interruption (a call) holds the audio.
-    @Published var micInterrupted = false
-    /// The microphone records and sends now.
+    /// What keeps the microphone from recording though the Mac wants it: a call, or a voice engine that would not start
+    /// (DeviceMicrophone.Hold), and when it is tried again.
+    @Published var micHold = DeviceMicrophone.Hold()
+    /// The next look at a call whose end iOS may never say (DeviceMicrophone.Hold.lookEvery).
+    var micLookWork: DispatchWorkItem?
+    /// The microphone is to record and send now (`startMicrophone`), and its engine runs, so it does.
     @Published var micRecording = false
-    /// The voice engine would not start (AudioOutput.onMicrophoneFailed): no microphone until Sill comes back to the
-    /// front or an interruption ends.
-    @Published var micInputFailed = false
+    @Published var micRuns = false
+    /// When it last stopped after it ran (systemUptime): the device's auto-lock counts from it (DeviceMicrophone.lastUse).
+    var micStoppedAt: Double?
     var micCapture: MicrophoneCapture?
     /// Share Camera (kind 46, StreamClient+Camera, docs/camera-plan.md): what this session's Mac takes of the
     /// device's camera (`WindowList.camera`: 1 generation 1, 0 its switch off or Sill Camera not ready; nil from
@@ -1475,6 +1483,8 @@ final class StreamClient: ObservableObject {
         observePictureActivation()
         // A call pausing the microphone (StreamClient+Microphone).
         observeMicrophoneInterruptions()
+        // Game Controller's and Touch Controller's switches, turned in another window (StreamClient+Gamepad).
+        observeGamepadSwitches()
     }
 
     // MARK: - The picture's recovery
@@ -2663,7 +2673,7 @@ final class StreamClient: ObservableObject {
         cancelHomeAsk(idleStatus: false)
         connected = true
         askedNearby = false
-        connectedAt = Date()
+        sessionClock.began(at: Date())
         pinRefusedRows = []
         status = "Connected to \(name)"
         updateDiscovery()   // stops the nearby browser; the network one keeps running
@@ -3388,7 +3398,7 @@ final class StreamClient: ObservableObject {
         settingsExpiry?.cancel()
         settingsExpiry = nil
         lastRttMaxMs = nil
-        connectedAt = Date()
+        sessionClock.moved(at: Date())
         lastAutoDesktop = .distantPast
         desktopRecheck?.cancel()           // the new connection's first list decides afresh
         desktopRecheck = nil
@@ -3424,6 +3434,9 @@ final class StreamClient: ObservableObject {
         clipboardMoved()
         // And knows a camera's offer per connection: the new one hears it again (StreamClient+Camera).
         cameraMoved()
+        // And this device's game controllers per connection: the list goes again on the new one, or a controller nobody
+        // touches is unplugged from the game 10 s after the old one closes (StreamClient+Gamepad).
+        gamepads.connectionChanged()
         if fenced {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.fenceTimeout) { [weak self] in
                 guard let self, let released = self.link.release(old) else { return }
@@ -4423,7 +4436,7 @@ final class StreamClient: ObservableObject {
         settings.reset()
         soundAcrossMove = nil
         settingsProblem = nil
-        connectedAt = nil
+        sessionClock.ended()
         settingsExpiry?.cancel()
         settingsExpiry = nil
         lastRttMaxMs = nil

@@ -744,7 +744,10 @@ final class DeviceFiles: @unchecked Sendable {
     // MARK: The Sill Folder (docs/files-sync-plan.md §4)
 
     /// Both switches, the connection, the lock or the pairing changed: the folder is looked at every
-    /// SyncPolicy.lookEvery seconds while it syncs, and listed at once.
+    /// SyncPolicy.lookEvery seconds while it syncs, and listed at once. This device's own switch turned off stops the files
+    /// on their way too, both ways, as the Mac's own does (docs/files-sync-plan.md, decision 7): with the round alone
+    /// forgotten, they went on into and out of the folder, up to 2 GB each, the row saying off. (The Mac stops them itself
+    /// at its switch, its lock and an unpairing, and the session's end is `stop`'s.)
     private func syncSwitched() {
         if context.syncs {
             if syncTimer == nil {
@@ -755,6 +758,10 @@ final class DeviceFiles: @unchecked Sendable {
                 t.resume()
             }
         } else {
+            if !context.syncOn {
+                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }
+                if let i = inn, i.sync != nil { perform(i.receiver.stop(.off, tellPeer: true), i) }
+            }
             syncTimer?.cancel(); syncTimer = nil
             syncConnection = nil; syncSentAt = nil; syncRetryAt = nil
             syncStatus.running = false

@@ -71,6 +71,34 @@ check(Set(S.resample(fine, to: 32, filter: .nearest)).count == 1, "nearest halvi
 // keyframe via KeyframeRecovery, as opposed to a bad delta (-12909) where the session is still live.
 check(S.sessionBroken(-12903) && S.sessionBroken(-12911), "invalidated (-12903) and malfunction (-12911) recreate the decoder")
 check(!S.sessionBroken(0) && !S.sessionBroken(-12909) && !S.sessionBroken(-12910), "ok and a bad frame (-12909) keep the decoder")
+// A decoder gone (review-071-ios-input, 15; -ios-ui, 7): a new one at a keyframe alone.
+check(S.feed(decoderGone: false, isKeyframe: false) == .decode && S.feed(decoderGone: false, isKeyframe: true) == .decode, "the decoder there: every frame to it")
+check(S.feed(decoderGone: true, isKeyframe: false) == .wait, "gone: a frame that is no keyframe starts nothing")
+check(S.feed(decoderGone: true, isKeyframe: true) == .restart, "gone: a keyframe starts a new one")
+do {
+    // Sill in the background for 30 s with Stay Connected in the Background on, a moving picture at 60 fps: iOS refuses
+    // every decoder there. One keyframe comes meanwhile (another device asked), and one on the way back, which was asked for.
+    func away(_ rule: (Bool, Bool) -> S.Feed) -> (made: Int, startedAtOthers: Int, back: Bool) {
+        var gone = false, made = 0, others = 0, back = false
+        for n in 0..<1_860 {
+            let isKeyframe = n == 900 || n == 1_830, inFront = n >= 1_800
+            switch rule(gone, isKeyframe) {
+            case .decode: if !inFront { gone = true }
+            case .wait: break
+            case .restart:
+                made += 1
+                if !isKeyframe { others += 1 }
+                gone = !inFront
+                if inFront, isKeyframe { back = true }
+            }
+        }
+        return (made, others, back)
+    }
+    let now = away { S.feed(decoderGone: $0, isKeyframe: $1) }
+    check(now.made == 2 && now.startedAtOthers == 0 && now.back, "30 s away: a decoder a keyframe, none between, the picture back with the one asked for: \(now)")
+    let before = away { gone, _ in gone ? .restart : .decode }
+    check(before.made > 1_700 && before.startedAtOthers > 1_700, "the rule before made one for every frame, at frames it could not start at: \(before)")
+}
 
 // Which layer is fed the frames (route): Automatic, or no Metal, is today's path exactly, whatever Picture
 // in Picture does; a level draws with Sill's renderer alone, with the system's layer too while Picture in
@@ -101,6 +129,8 @@ check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true]
 // A change of route keeps the picture on screen until the path that takes over has a frame (never black for the
 // keyframe's wait): every pair of the three routes there are.
 let own = R(system: false, own: true), both = R(system: true, own: true), sys = R.systemOnly
+// Whose picture is on screen: the system layer's count of the frames it showed is Stats for Nerds' only then (review-071-ios-ui, 5).
+check(sys.systemDraws && !own.systemDraws && !both.systemDraws, "the system layer's own count counts only while its picture is the one on screen")
 typealias H = S.Handover
 check(S.handover(from: sys, to: own) == H(keepSystem: true, keepOwn: false), "Automatic to a level: the system's picture stays until the renderer draws")
 check(S.handover(from: own, to: sys) == H(keepSystem: false, keepOwn: true), "a level to Automatic: the renderer's picture stays until the system's layer shows one")

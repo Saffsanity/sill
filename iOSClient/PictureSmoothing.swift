@@ -71,6 +71,26 @@ enum PictureSmoothing: String, CaseIterable {
     static func sessionBroken(_ status: Int32) -> Bool {
         status == -12903 || status == -12911
     }
+
+    /// What becomes of a frame at Sill's renderer.
+    enum Feed: Equatable {
+        /// To the decoder there is.
+        case decode
+        /// Thrown away: the decoder is gone, and nothing but a keyframe can start a new one.
+        case wait
+        /// A keyframe with the decoder gone: a new one is made and starts at it, and the picture is back.
+        case restart
+    }
+
+    /// iOS takes the decoder away while Sill is in the background, where the frames go on coming for a while with Stay
+    /// Connected in the Background on. Made again at the next frame of any kind, as it was until 2026-12-21, a decoder was
+    /// made for every frame, each failing in its turn; and back in front the first ones got frames that build on others
+    /// they never had. So a new one starts at a keyframe alone, which the client asks the Mac for once Sill is back
+    /// (KeyframeRecovery), and hears that the picture is back with it.
+    static func feed(decoderGone: Bool, isKeyframe: Bool) -> Feed {
+        guard decoderGone else { return .decode }
+        return isKeyframe ? .restart : .wait
+    }
 }
 
 extension PictureSmoothing.Filter {
@@ -140,6 +160,9 @@ extension PictureSmoothing {
         var system: Bool
         var own: Bool
         static let systemOnly = Route(system: true, own: false)
+        /// Whether the picture on screen is the system layer's. While Sill's renderer draws over it, fed or not, the
+        /// layer's own count of the frames it showed and dropped (Stats for Nerds) says nothing of what is seen.
+        var systemDraws: Bool { !own }
     }
 
     /// Automatic, or no Metal here (`metal`: the renderer could be made): the system's layer alone, today's

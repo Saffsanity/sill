@@ -152,7 +152,7 @@ extension StreamClient {
         case .failure(.zone): return .zone
         case .failure: return .address
         }
-        let name = savedMac(macID)?.name ?? "This Mac"
+        let name = savedMac(macID) == nil ? "This Mac" : displayName(macID)     // as its row and the card name it
         switch SavedMacs.addingTyped(RemoteDialPolicy.address(for: parsed), to: macID, in: savedMacs,
                                      allowLoopback: Self.keepsLoopback, now: Date().timeIntervalSince1970) {
         case .added(let list):
@@ -587,7 +587,7 @@ extension StreamClient {
         connected = true
         remoteRoute = r
         askedNearby = false
-        connectedAt = Date()
+        sessionClock.began(at: Date())
         status = "Connected to \(hostName)"
         if case .paired = pairing { pairing = .idle }
         resetLiveness()
