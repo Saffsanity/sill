@@ -350,9 +350,9 @@ Settings › Devices, section header **While a Device Uses This Mac**:
   Permissions."
 - Warning, no display to type at (rule 10): "This Mac has no display to show its lock screen on, so Sill won’t lock it:
   you couldn’t type its password from a device." Since 2026-12-21 only where Sill can make none of its own; a Mac with no
-  screen says what is missing: "This Mac has no screen, and Make a display when this Mac has no screen is off, so Sill
-  won’t lock it: you couldn’t type its password from a device. Turn it on in Settings › Displays." / "…, and Sill stopped
-  twice while making its display, … Choose Try Again in Settings › Displays." / "…, and Sill needs Screen Recording to show
+  screen says what is missing: "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it:
+  you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings ›
+  Displays." / "…, and Sill stopped twice while making its display, … Choose Try Again in Settings › Displays." / "…, and Sill needs Screen Recording to show
   its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions." / "…, and Sill needs
   Accessibility to type its password from a device, …". After a wait that ended without them: "Sill couldn’t lock this Mac
   the last time: it has no screen, and no paired device used it, so none could type its password again." / "…, and Sill’s

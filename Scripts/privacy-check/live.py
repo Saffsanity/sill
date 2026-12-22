@@ -493,10 +493,13 @@ def screenless_env(out, label, lock="0", **extra):
 
 
 def pairing_env(out, label):
-    """The pairing door's folders: the host's (kept from one run of it to the next) and the client's identity."""
+    """The pairing door's folders: the host's (kept from one run of it to the next) and the client's identity; and the
+    input's dry run in the log, over the test pattern (a scripted pointer gives it a place for input to land)."""
     remote, ident = os.path.join(out, label + ".remote"), os.path.join(out, label + ".id")
     for d in (remote, ident): os.makedirs(d, exist_ok=True); os.chmod(d, 0o700)
-    return {"SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_REQUIRE_PAIRING": "0", "SILL_TEST_INPUT_LOG": "1"}, ident
+    pointer = os.path.join(out, label + ".pointer"); write(pointer, "0.0 300 200\n60.0 310 210\n")
+    return {"SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_REQUIRE_PAIRING": "0", "SILL_TEST_INPUT_LOG": "1",
+            "SILL_TEST_POINTER_PATH": pointer}, ident
 
 
 def pair(h, out, label, ident):
@@ -611,7 +614,6 @@ def run_screenlesstaken(out):
     verdict(pair(h, out, "screenlesstaken", ident), "a client paired")
     c = client(h, out, "screenlesstaken-c", h.now() + 0.5, 5, args=("desktop", "--tls", f"--identity={ident}")); c.join()
     made = h.first(CREATED)
-    L = next(iter(reversed([t for t, _ in h.all(LEFT)])), None) or h.wait_for(LEFT, after=made or 0, timeout=4)
     write(displays, "real\n")               # a monitor: Sill's display goes two seconds after it works
     R = h.wait_for(TAKEN, after=made or 0, timeout=4)
     write(displays, STANDIN)                # and unplugged again before the wait's end

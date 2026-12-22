@@ -537,7 +537,7 @@ package enum PrivacyPolicy {
             let cannot = "so Sill won’t lock it: you couldn’t type its password from a device."
             switch why {
             case .cannotMake: return "This Mac has no display to show its lock screen on, \(cannot)"
-            case .switchedOff: return "This Mac has no screen, and Make a display when this Mac has no screen is off, \(cannot) Turn it on in Settings › Displays."
+            case .switchedOff: return "This Mac has no screen, and Sill’s own display for it is turned off, \(cannot) Turn on Make a display when this Mac has no screen in Settings › Displays."
             case .held: return "This Mac has no screen, and Sill stopped twice while making its display, \(cannot) Choose Try Again in Settings › Displays."
             case .noScreenRecording: return "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions."
             case .noAccessibility: return "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions."

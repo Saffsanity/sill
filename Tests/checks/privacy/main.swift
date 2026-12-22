@@ -985,7 +985,7 @@ same(W.failedWarning(W.unavailableReason), "Sill couldn’t lock this Mac the la
      "the warning after a missing call")
 same(W.stillUnlockedReason, "it was still unlocked 3 seconds after Sill asked", "the unconfirmed lock in Settings' words")
 same(W.noDisplayWarning(.cannotMake), "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device.", "the no-display warning, as it was")
-same(W.noDisplayWarning(.switchedOff), "This Mac has no screen, and Make a display when this Mac has no screen is off, so Sill won’t lock it: you couldn’t type its password from a device. Turn it on in Settings › Displays.", "the switch's warning")
+same(W.noDisplayWarning(.switchedOff), "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays.", "the switch's warning")
 same(W.noDisplayWarning(.held), "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays.", "the guard's warning")
 same(W.noDisplayWarning(.noScreenRecording), "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions.", "Screen Recording's warning")
 same(W.noDisplayWarning(.noAccessibility), "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions.", "Accessibility's warning")
