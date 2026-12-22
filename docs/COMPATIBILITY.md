@@ -189,7 +189,10 @@ device keeps working with Macs from the first public build on, or each says why
   whose window list says `specialKeys` 1 or more, by a name of `SpecialKey`'s: the twelve are never renamed, a
   later one needs a later generation, and a host presses nothing for a name it does not know. To any other
   host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
-  F12, keys every host has had since the first public build.
+  F12, keys every host has had since the first public build. A Mac whose keyboard layout is not a US one says
+  what each key types in its window list (`keyLegends`, `KeyLegends`, #403, 2026-12-21), for the caps of the
+  keyboard a device draws itself: a device from before skips the field, and without it a device draws a US
+  keyboard. The order of its two arrays is `KeyLegends.order`, never changed; more keys would join at the end.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word

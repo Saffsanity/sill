@@ -54,6 +54,7 @@ SILL_TEST_INPUT_LOG=1 SILL_TEST_INPUT_SOURCES='{"sources":[{"id":"abc","name":"A
 python3 Scripts/sillclient.py PORT 4 desktop --input='{"inputSource":{"language":"en-US"}}@1' --input='{"inputSource":{}}@2'   # a device's keyboard switched to English, then its Caps Lock alone: "Input source: a device's keyboard is now en-US: ABC (key 49, control)" and the shortcut's events
 Scripts/special-keys-check/live.py OUT # TEST ONLY: two synthetic hosts on loopback with the input log, the second one locked: each icon of an Apple keyboard's function row from a device (#297), ⇧⌥ with the volume, a plain F5 and a name nobody knows, as they would be posted ("Test input: key 177 down (none)", "Test input: button 0 down (none)"); each list prints specialKeys=1, a locked one none (needs .build/release/SillHost; ~15 s)
 python3 Scripts/sillclient.py PORT 3 desktop --input='{"specialKey":{"name":"playPause","modifiers":0}}@1'   # one press of the function row as its icon says, to a --synthetic host on this Mac
+Scripts/laptop-keyboard-check/live.py OUT   # TEST ONLY: seven synthetic hosts on loopback, each told one of macOS's installed layouts to read (SILL_TEST_LAYOUT=com.apple.keylayout.French, never selected): what its window list says the keys type (keyLegends=, nothing for a US layout or while locked), then keys as Sill's own keyboard in the laptop pose sends them (#403), as they would be posted (needs .build/release/SillHost; ~1 min)
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
 Scripts/typed-keys-check/live.py OUT   # TEST ONLY: one synthetic host on loopback with the input log; typed text ("Hello, World! é 你好 😀 @#€", "WORD", "A⏎b", "x" with ⌘ held) as it would be posted on this Mac's layout: each key down's string on a line before it ("Test input: typing "H""), Shift's own key around capitals, a verdict per rule, OUT/posted.txt (needs .build/release/SillHost; ~10 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
@@ -578,7 +579,11 @@ simulator, the row in Keys and no Touch Mode, nothing else acting as on one; `-S
 the pane at it), `-SillLocked cmd` and `-SillLatched shift` (the key row's modifiers
 as a hold and a tap leave them, any of ctrl, opt, cmd and shift, comma separated,
 so a photo shows the lock and the latch; only while a key row is on screen does
-anything carry them: none on the device's side or in full screen), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
+anything carry them: none on the device's side or in full screen), `-Sill.laptopKeyboard 1` (Laptop Keyboard
+on for one run, in the normal app too: Sill's own keyboard over the trackpad on an iPhone Duo half folded upright,
+`-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
+(DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent; a Debug
+build's `hands:` lines say each touch's width on the trackpad under it and what it was taken for), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
 for one run, in the normal app too; the console's `thumbnails: hold 0.3 s` when a bar
 first reads it and at each change), `-Sill.followPointer 1` (its Follow the Pointer on for one
 run, in the normal app too: with the picture zoomed, the portrait trackpad's pointer moves it near

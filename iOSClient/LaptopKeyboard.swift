@@ -78,18 +78,22 @@ enum LaptopKeyboard {
     /// The board of the approved mockup: five rows, each `units` wide.
     static let units: CGFloat = 14.5
     static let keys: [Key] = {
-        func plain(_ usages: ClosedRange<UInt16>) -> [(Code, CGFloat)] { usages.map { (.key($0), 1) } }
-        func letters(_ row: String) -> [(Code, CGFloat)] { row.compactMap(\.asciiValue).map { (.key(0x04 + UInt16($0) - 0x61), 1) } }
-        let rows: [[(Code, CGFloat)]] = [
-            [(.key(0x29), 1)] + plain(0x1E...0x27) + plain(0x2D...0x2E) + [(.key(0x2A), 1.5)],                          // esc, 1 to 0, - =, delete
-            [(.key(0x2B), 1.5)] + letters("qwertyuiop") + plain(0x2F...0x31),                                          // tab, q to p, [ ] \
-            [(.capsLock, 1.75)] + letters("asdfghjkl") + plain(0x33...0x34) + [(.key(0x28), 1.75)],                    // caps, a to l, ; ', return
-            [(.modifier(0xE1), 1.25), (.key(0x35), 1)] + letters("zxcvbnm") + plain(0x36...0x38) + [(.modifier(0xE5), 2.25)],   // shift, `, z to m, , . /, shift
-            [(.fn, 1), (.modifier(0xE0), 1), (.modifier(0xE2), 1), (.modifier(0xE3), 1.25), (.key(0x2C), 4), (.modifier(0xE7), 1.25),
-             (.key(0x50), 1), (.key(0x51), 1), (.key(0x52), 1), (.key(0x4F), 1), (.keyboard, 1)],                       // fn, ctrl, opt, cmd, space, cmd, ← ↓ ↑ →, the keyboard
-        ]
-        return rows.enumerated().flatMap { row in row.element.map { (row.offset, $0) } }.enumerated()
-            .map { Key(id: $0.offset, row: $0.element.0, code: $0.element.1.0, units: $0.element.1.1) }
+        var keys: [Key] = [], row = 0
+        func add(_ code: Code, _ units: CGFloat = 1) { keys.append(Key(id: keys.count, row: row, code: code, units: units)) }
+        func run(_ usages: ClosedRange<UInt16>) { for usage in usages { add(.key(usage)) } }
+        func letters(_ all: String) { for letter in all.utf8 { add(.key(0x04 + UInt16(letter) - 0x61)) } }
+        // esc, 1 to 0, - =, delete
+        add(.key(0x29)); run(0x1E...0x27); run(0x2D...0x2E); add(.key(0x2A), 1.5)
+        row = 1         // tab, q to p, [ ] \
+        add(.key(0x2B), 1.5); letters("qwertyuiop"); run(0x2F...0x31)
+        row = 2         // caps, a to l, ; ', return
+        add(.capsLock, 1.75); letters("asdfghjkl"); run(0x33...0x34); add(.key(0x28), 1.75)
+        row = 3         // shift, `, z to m, , . /, shift
+        add(.modifier(0xE1), 1.25); add(.key(0x35)); letters("zxcvbnm"); run(0x36...0x38); add(.modifier(0xE5), 2.25)
+        row = 4         // fn, ctrl, opt, cmd, space, cmd, the arrows, the Keyboard key
+        add(.fn); add(.modifier(0xE0)); add(.modifier(0xE2)); add(.modifier(0xE3), 1.25); add(.key(0x2C), 4); add(.modifier(0xE7), 1.25)
+        add(.key(0x50)); add(.key(0x51)); add(.key(0x52)); add(.key(0x4F)); add(.keyboard)
+        return keys
     }()
 
     /// F1 to F12 on the number row while fn is on: 1 to 0, - and =.
