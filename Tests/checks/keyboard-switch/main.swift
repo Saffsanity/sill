@@ -203,6 +203,16 @@ do {
     mac.play(pad.sent, until: 6)
     check(mac.typed == "p" && mac.downs[uP] == nil && mac.texts.count == 1, "to Vietnamese: the iPad types: \(says(mac, uP))")
 }
+// Quick typing right behind a switch, the text system slow: the first letter's word comes while the second is still to be typed,
+// and the third key, pressed just then, does not overtake it.
+for use in [CapsLockUse.automatic, .device] {
+    var pad = ipad(use, .toLatin), mac = Mac()
+    pad.lag = { 0.09 }
+    let word = Array("then"), keys = word.enumerated().flatMap { i, letter in [(1.2 + 0.05 * Double(i), key(letter), true), (1.28 + 0.05 * Double(i), key(letter), false)] }
+    pad.run(before(.toLatin, use) + keys, until: 6)
+    mac.play(pad.sent, until: 6)
+    check(mac.typed == "then" && mac.held.isEmpty && pad.textDown.isEmpty, "\(use.rawValue): then typed quickly after a switch to English: \(mac.typed)")
+}
 // What is left: a point held as the first key after a switch to English could be any keyboard's. Once, and never twice.
 do {
     let (pad, mac) = play(.automatic, .toLatin, uMinus, at: 1.1)
@@ -228,7 +238,8 @@ for session in 0..<6000 {
     pad.use = dice.pick([.automatic, .automatic, .device, .hyper])
     pad.capsLockSwitches = dice.one(in: 2)
     pad.mac.takesInputSource = !dice.one(in: 4)
-    pad.lag = { dice.one(in: 20) ? dice.from(0.06, 0.09) : dice.from(0.015, 0.03) }
+    let slow = dice.one(in: 4)
+    pad.lag = { slow || dice.one(in: 20) ? dice.from(0.06, 0.09) : dice.from(0.015, 0.03) }
     pad.word = { dice.from(0.8, 1.15) }
     pad.charactersLate = { dice.one(in: 2) }
     var keys: [(Double, UInt16, Bool)] = [], now = 1.0

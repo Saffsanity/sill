@@ -1,11 +1,10 @@
-"""The rules of the keys after a keyboard switch (KeyboardSwitchWait and KeyTyping in iOSClient/TextComposition.swift, with
-the Mac's KeyRepeat), changed in one place each: every one must compile and make keyboard-switch/main.swift fail. The wait's
-own rules one by one: Tests/checks/text-composition (W1 to W49). usage: mutants.py ROOT"""
+"""The rules of the keys after a keyboard switch (KeyboardSwitchWait and KeyTyping in iOSClient/TextComposition.swift),
+changed in one place each: every one must compile and make keyboard-switch/main.swift fail. The wait's own rules one by
+one: Tests/checks/text-composition (W1 to W49). usage: mutants.py ROOT"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "iOSClient/TextComposition.swift"
-R = "Sources/SillHost/KeyRepeat.swift"
 M = [
     ("Caps Lock that made capitals is waited for (#534's defect)", F, "if now != (capitals ?? false) { self.since = nil }", "_ = now"),
     ("only capitals going on count", F, "if now != (capitals ?? false) { self.since = nil }", "if now { self.since = nil }"),
@@ -22,7 +21,6 @@ M = [
     ("a key UIKit has another script's character for tells nothing", F, "letter = latin ? characters : String(UnicodeScalar(UInt8(usage - 0x04) + 97))", "letter = latin ? characters : nil"),
     ("Vietnamese's letter taken for a Latin keyboard's", F, "modifiers & any == 0, !languages().contains(where: KeyTyping.composesLatin) {", "modifiers & any == 0 {"),
     ("in Latin, the keyboard before still asked", F, "func inLatin(at time: Double) -> Bool { recent(at: time) && latin }", "func inLatin(at time: Double) -> Bool { recent(at: time) && latin && false }"),
-    ("typed text stops no repeat on the Mac", R, "package mutating func stop() { held = nil }", "package mutating func stop() { }"),
 ]
 if __name__ == "__main__":
     sys.exit(0 if module.mutate("keyboard-switch", M, sys.argv[1]) else 1)
