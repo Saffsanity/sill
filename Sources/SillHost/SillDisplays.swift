@@ -82,6 +82,7 @@ final class SillDisplays {
     func make(_ role: SillDisplayRole, widthPt: Int, heightPt: Int, scale: Int = 2, refreshHz: Double,
               otherModes: [VirtualDisplay.ModeSize] = [], backing: (wide: Int, high: Int)? = nil) throws -> VirtualDisplay {
         let d: VirtualDisplay
+        MainWork.began("making a display of Sill's")
         do {
             d = try VirtualDisplay(name: role.name, widthPt: widthPt, heightPt: heightPt, scale: scale, refreshHz: refreshHz,
                                    vendorID: role.vendor, productID: role.product, serialNum: role.serial, otherModes: otherModes,
@@ -135,6 +136,7 @@ final class SillDisplays {
     /// windows Sill put there went home (VirtualStage.releaseWindow, StageRelease).
     @discardableResult
     func remove(_ role: SillDisplayRole) -> CGDirectDisplayID? {
+        if made[role] != nil { MainWork.began("removing a display of Sill's") }
         said.remove(role)
         listedBy[role] = nil
         guard let d = made.removeValue(forKey: role) else { return nil }

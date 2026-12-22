@@ -568,6 +568,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `releaseForQuit` for the app's Quit; `installKeyRelease` for the CLI's
   default path: a device's keys let go and a sized window goes back, then the
   signal's own end),
+  `MainWatch` (the watch on Sill's main queue, since 2026-12-21: a queue of its
+  own asks it to answer every 20 s, and when its last answer is 60 s old the log
+  says so once, with what Sill noted it was doing there, `MainWork`, and in
+  Sill.app the main thread's calls, read by `MainStack` from this process's own
+  thread, no debugger; and again when it answers; it ends nothing. The rules, the
+  walk up the frames and the lines are `MainWatchPolicy`'s; pure,
+  `Tests/checks/main-watch`, which also runs both for real),
   `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
@@ -610,9 +617,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
-  notify(3)'s screen state, both watched, the session dictionary bounded and off
+  notify(3)'s screen state, both watched (a lock and an unlock each by the name
+  loginwindow posts it under, `LockPolicy.screenNames`, so neither waits for the
+  main thread), the session dictionary bounded and off
   main; Sill.app's notifications, `.deliverImmediately`, whose handler sets the
   reading; `gate`, set the moment the reading changes; `onChange`, `devices`;
+  `onScreen`, this account on or off the Mac's screen by the console's own witness,
+  told before anything else of a look: Sill.app's camera feed goes by it;
   the TEST ONLY SILL_TEST_LOCKED, SILL_TEST_LOCKED_FILE, SILL_TEST_LOCK_NOTIFY,
   SILL_TEST_LOCK_NOTE and SILL_TEST_LOCK_LOG), `LockPolicy` (a locked Mac: the
   three readings and the witnesses' rule, unknown counting as locked; `Reader`,
@@ -909,7 +920,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the app Sill Camera's demand names (by pid, else its identifier's last part; one, two or "and N
   more", 40 characters at most), the sink's two frames, the newest winning, and the answer (`answer`:
   taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
-  `deviceWait`; `refusalWords`); pure, `Tests/checks/camera-app`.
+  `deviceWait`; `refusalWords`); since 2026-12-21 (docs/camera-plan.md §22) `Screen`, which lets Sill feed
+  only while this account is on the Mac's screen and has been back 3 s, and `Call` and `Calls`, the name and
+  the 5 s bound of every CoreMediaIO call, with the lines of both; pure, `Tests/checks/camera-app`.
 - `Sources/SillCameraExtension/` — Sill Camera, the Core Media I/O camera extension
   (docs/camera-plan.md §6.4, §7, §9): `main.swift` (`CMIOExtensionProvider.startService`, the run
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
@@ -996,7 +1009,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   API, its sink stream, the state written before any frame, the demand read back, the feed taken only once
   Sill Camera's demand names Sill, a refusal, no answer within 5 s or no device within 10 s said, an older
   Sill Camera never fed; each frame fitted into the app's size with VTPixelTransferSession and queued, two at
-  most; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`; nothing of
+  most; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`, through `call`,
+  which names and bounds it; the feed stopped the moment this account leaves the Mac's screen,
+  `accountOnScreen`, because CoreMediaIO can hang Sill's main thread over a stream that runs through a user
+  switch, docs/camera-plan.md §22; nothing of
   CoreMediaIO while the switch is off, and a dry run in the bare binary). Update Now, the one-click update
   (docs/one-click-update-plan.md): `UpdateInstallPolicy` (the trust and endpoints
   Sill.app uses, `Trust.release` and `Endpoints.github`, immutable; the refusals and
