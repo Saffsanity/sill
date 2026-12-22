@@ -531,6 +531,8 @@ final class StreamClient: ObservableObject {
         var keyframes = 0
         var waited = 0
         var received: Int64 = 0
+        /// What became of the second's frames between arriving and the screen (FramePace, FrameClock).
+        var pace: FramePace.Second? = nil
     }
 
     /// The typical and the worst of one second's samples, in whole milliseconds.
@@ -640,6 +642,7 @@ final class StreamClient: ObservableObject {
         onFrame = { data, isKey in view.enqueue(data, isKeyframe: isKey) }
         onBlank = { view.blank() }
         takeWaited = { view.takeWaited() }
+        takePace = { view.clock.close(elapsed: $0) }
         return view
     }()
     /// On `queue`: the picture removed until the next keyframe (a locked Mac, docs/locked-mac-plan.md).
@@ -648,6 +651,8 @@ final class StreamClient: ObservableObject {
     /// On `queue`: the frames the display view threw away waiting for a keyframe since the last call (Stats for Nerds);
     /// nil until the display view exists.
     private var takeWaited: (() -> Int)?
+    /// On `queue`: what became of the frames of the second that just ended, this long (FrameClock); nil as `takeWaited`.
+    private var takePace: ((Double) -> FramePace.Second)?
 
     var onParameterSets: ((ParameterSets) -> Void)? {
         didSet {
@@ -5596,7 +5601,8 @@ final class StreamClient: ObservableObject {
                               soundBehindMs: audio.map { $0.behindMs ?? -1 }, soundLate: audio?.late,
                               jitterMs: StatsForNerds.jitter(rttSamples),
                               videoBytes: Int(bytesPerSecond.rounded()),
-                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes)
+                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes,
+                              pace: takePace?(elapsed))
         frameCounter = 0
         videoBytesCounter = 0
         keyframeCounter = 0
@@ -5607,6 +5613,7 @@ final class StreamClient: ObservableObject {
         DispatchQueue.main.async {
             guard self.connection === c else { return }   // torn down meanwhile: stay nil
             self.linkStats = stats
+            self.secondClosed(stats)
             if let rtt = stats.rtt {
                 self.lastRttMaxMs = rtt.max   // for the settings timeout
                 self.recentRttMedians = Array((self.recentRttMedians + [rtt.median]).suffix(5))
@@ -5702,7 +5709,7 @@ extension StreamClient {
         let linkBefore = settings.host?.link
         #endif
         let refused = settings.receive(state)
-        if let fps = state.stream?.fps { sound.setStreamFPS(fps) }
+        if let fps = state.stream?.fps { sound.setStreamFPS(fps); displayView.streamRate = fps }
         microphoneStateChanged(state.microphone)
         // Share Camera: this connection's word on the camera (StreamClient+Camera).
         cameraStateChanged(state.camera)

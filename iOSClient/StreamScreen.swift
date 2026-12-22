@@ -929,7 +929,7 @@ struct StreamScreen: View {
             }
             let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace : panelSize
             guard client.connected, panel.width > 0, panel.height > 0 else { return }
-            let fps = StreamClient.wantedFPS(remote: client.awayCapsFrameRate)
+            let fps = client.askedFPS
             // The room with the controls hidden (phase 2b): none before the screen has measured one.
             let room = hiddenRoomSize.width > 0 && hiddenRoomSize.height > 0
                 ? ViewportRoom(width: Double(hiddenRoomSize.width), height: Double(hiddenRoomSize.height)) : nil

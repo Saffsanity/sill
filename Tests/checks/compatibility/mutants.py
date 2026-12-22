@@ -131,6 +131,16 @@ MUTANTS = [
     ("the camera's generation 2", "Camera.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
     ("a later camera state read as idle", "HostSettings.swift", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.off }", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
     ("a frame's capture time lost", "Camera.swift", "StreamMessage(kind: .camera, timestamp: captured,", "StreamMessage(kind: .camera, timestamp: 0,"),
+    # The picture between arriving and the device's screen (docs/frame-pace-plan.md): ClientStats' five and their words.
+    ("the frames shown not on the wire", "Viewport.swift", "    public var shown: Int?\n", "    public var shown: Int? { get { nil } set {} }\n"),
+    ("the screen's rate not on the wire", "Viewport.swift", "    public var screenHz: Int?\n", "    public var screenHz: Int? { get { nil } set {} }\n"),
+    ("the overtaken under another name", "Viewport.swift", "    public var overtaken: Int?\n",
+     "    public var replaced: Int?\n    public var overtaken: Int? { get { replaced } set { replaced = newValue } }\n"),
+    ("the time to the screen not on the wire", "Viewport.swift", "    public var showMs: Int?\n", "    public var showMs: Int? { get { nil } set {} }\n"),
+    ("the worst of them not on the wire", "Viewport.swift", "    public var showMaxMs: Int?\n", "    public var showMaxMs: Int? { get { nil } set {} }\n"),
+    ("a frame count shown when none came", "Viewport.swift", "        if let shown { words += \", shown \\(shown)\" }\n",
+     "        words += \", shown \\(shown ?? 0)\"\n"),
+    ("the worst time never said", "Viewport.swift", "(showMaxMs.map { \"/\\($0)\" } ?? \"\")", "\"\""),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil, name: String? = nil) {",

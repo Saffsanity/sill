@@ -336,6 +336,30 @@ check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)
 check(rows("Sound") == ["AAC-ELD · 48 kHz · stereo", "86 ms behind the picture · 0 late"], "Sound: \(rows("Sound"))")
 check(sections.allSatisfy { $0.rows.allSatisfy { !$0.spoken.isEmpty } }, "every row has words for VoiceOver")
 
+// Between arriving and the screen (docs/frame-pace-plan.md): why the Mac streams at less than this screen shows, the
+// screen's own rate, the way to it, and the frames a newer one overtook; each left out where it is not known (above).
+var paced = f
+paced.macRate = 60; paced.rateReason = .setting; paced.screenRate = 120; paced.overtakenMinute = 14
+paced.toShown = .init(typical: 6.1, worst: 14); paced.decode = .init(typical: 2.4, worst: 5)
+let pacedRows = rows("Picture", S.sections(paced))
+check(pacedRows == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)",
+                    "Screen 120 Hz · arriving to shown 6.1 ms, worst 14 · decoding 2.4 ms",
+                    "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 14 overtaken · 2 waited for a keyframe · 3 keyframes",
+                    "Keyframes asked for: 1"], "Picture with the screen's part: \(pacedRows)")
+check(S.sections(paced)[0].graphAfter == 2, "the graph still after the rate's row")
+let pacedSpoken = S.sections(paced)[0].rows.map(\.spoken)
+check(pacedSpoken[1] == "116 frames a second arriving, 115 shown, the Mac streams at 60: its Frame Rate setting"
+      && pacedSpoken[2] == "Screen 120 hertz, arriving to shown 6.1 milliseconds, worst 14, decoding 2.4 milliseconds", "spoken: \(pacedSpoken)")
+check(copiedLines(paced).contains("116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)"), "and in the copy")
+var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
+check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
+func copiedLines(_ figures: S.Figures) -> [String] { S.copied(figures, at: Date(timeIntervalSince1970: 0)).split(separator: "\n").map(String.init) }
+let reasons: [(FramePace.Reason, String)] = [(.setting, "its Frame Rate setting"), (.lowPower, "this iPad’s Low Power Mode"), (.away, "away from home"),
+                                             (.softwareEncoder, "its software encoder"), (.display, "its display")]
+for (reason, words) in reasons { check(S.Copy.reason(reason, device: "iPad") == words, "why: \(S.Copy.reason(reason, device: "iPad"))") }
+var noRate = f; noRate.macRate = nil; noRate.rateReason = .setting
+check(rows("Picture", S.sections(noRate))[1] == "116 fps arriving · 115 shown", "no rate of the Mac's, no reason for it")
+
 // The Mac's battery only from a Mac that has one.
 check(!rows("Mac").contains { $0.hasPrefix("Battery") }, "no battery row without one")
 var battery = f; battery.macBattery = 82; battery.macCharging = true

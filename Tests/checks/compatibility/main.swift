@@ -562,6 +562,24 @@ check(Wire.decode(OldClientStats.self, from: Wire.encode(camStats))
       == OldClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad", frameAgeMaxMs: 20, rttMaxMs: 11),
       "an older host reads the stats and skips the camera's")
 check(!json(heard).contains("camera"), "a device whose camera never ran sends none of them")
+// The picture between arriving and the device's screen (docs/frame-pace-plan.md): ClientStats' five and the words the
+// Mac's client line has for them.
+var paceStats = heard
+paceStats.shown = 117; paceStats.screenHz = 120; paceStats.overtaken = 2; paceStats.showMs = 8; paceStats.showMaxMs = 14
+check(Wire.decode(ClientStats.self, from: Wire.encode(paceStats)) == paceStats
+      && [#""shown":117"#, #""screenHz":120"#, #""overtaken":2"#, #""showMs":8"#, #""showMaxMs":14"#].allSatisfy { json(paceStats).contains($0) },
+      "ClientStats carries the picture's five: \(json(paceStats))")
+check(Wire.decode(OldClientStats.self, from: Wire.encode(paceStats))
+      == OldClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad", frameAgeMaxMs: 20, rttMaxMs: 11),
+      "an older host reads the stats and skips the picture's")
+check(!["shown", "screenHz", "overtaken", "showMs", "showMaxMs"].contains { json(heard).contains("\"\($0)\"") } && heard.paceWords == "",
+      "a device that knows none of them sends none, and the line says nothing")
+check(paceStats.paceWords == ", shown 117, screen 120 Hz, 2 overtaken, on screen in 8/14 ms", "the client line's words: \(paceStats.paceWords)")
+var paceSome = heard
+paceSome.screenHz = 60; paceSome.showMs = 11
+check(paceSome.paceWords == ", screen 60 Hz, on screen in 11 ms", "only what is known: \(paceSome.paceWords)")
+check(Wire.decode(ClientStats.self, from: Data(#"{"fps":60,"frameAgeMs":9,"rttMs":7,"device":"iPad"}"#.utf8)).map { $0.shown == nil && $0.screenHz == nil && $0.overtaken == nil && $0.showMs == nil && $0.showMaxMs == nil } == true,
+      "an older device's stats decode, the picture's nil")
 // The three types as whole messages: the header's kind, and a frame's capture time and keyframe flag.
 let camFrameMessage = CameraMessage.frameMessage(CameraFrame(epoch: 5, seq: 19, data: Data([0, 0, 0, 2, 0x26, 0x01])),
                                                  captured: 1_800_000_000.25, keyframe: true)!.serialized()

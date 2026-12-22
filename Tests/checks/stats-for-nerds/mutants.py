@@ -86,6 +86,16 @@ MUTANTS = [
     ("W15 jitter over the samples, not the changes", "        let j = sum / Double(samples.count - 1)\n", "        let j = sum / Double(samples.count)\n"),
     ("W16 the time zone ignored", "        f.timeZone = timeZone\n", "        f.timeZone = TimeZone(identifier: \"UTC\")\n"),
     ("W17 a remote route without its how", "            let text = f.remoteHow.map { \"\\(route), \\($0)\" } ?? route\n", "            let text = route\n"),
+    # Between arriving and the screen (docs/frame-pace-plan.md)
+    ("N1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
+    ("N2 the screen's rate never said", "        if let hz = f.screenRate { screen.append(\"Screen \\(hz) Hz\"); screenSpoken.append(\"Screen \\(hz) hertz\") }\n", ""),
+    ("N3 the time to the screen never said", "        if let t = f.toShown {\n", "        if let t = f.toShown, t.worst < 0 {\n"),
+    ("N4 the decoding's time never said", "        if let d = f.decode {\n", "        if let d = f.decode, d.worst < 0 {\n"),
+    ("N5 a row that starts small", "            screen[0] = s.prefix(1).uppercased() + s.dropFirst()\n", "            screen[0] = String(s)\n"),
+    ("N6 the overtaken never said", "        if let o = f.overtakenMinute { minute.append(\"\\(o) overtaken\") }\n", ""),
+    ("N7 Low Power Mode blamed on the Mac", "            case .lowPower: return \"this \\(device)’s Low Power Mode\"\n", "            case .lowPower: return \"its Low Power Mode\"\n"),
+    ("N8 the software encoder called its display", "            case .softwareEncoder: return \"its software encoder\"\n", "            case .softwareEncoder: return \"its display\"\n"),
+    ("N9 the graph a row later", "graphAfter: f.history.count >= 2 ? 2 : nil))", "graphAfter: f.history.count >= 2 ? 3 : nil))"),
 ]
 caught = 0
 for name, old, new in MUTANTS:
@@ -95,7 +105,8 @@ for name, old, new in MUTANTS:
     open(src, "w").write(orig.replace(old, new, 1))
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
-    c = subprocess.run(["swiftc", "-O", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    c = subprocess.run(["swiftc", "-O", src, os.path.join(ROOT, "iOSClient/FramePace.swift"), os.path.join(SP, "main.swift"), "-o", exe],
+                       capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
     r = subprocess.run([exe], capture_output=True, text=True, timeout=600)

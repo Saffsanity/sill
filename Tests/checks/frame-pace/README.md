@@ -1,0 +1,5 @@
+# `frame-pace`
+
+**Checks:** how the picture's frames meet the screen (iOSClient/FramePace.swift, docs/frame-pace-plan.md): what Sill asks the screen for (its fastest rate, only for a stream of more than 60 on a screen of more than 60, 80 the least, never past the screen), and for how long after the last frame; a second's count of what became of its frames: handed on, decoded, shown, dropped, overtaken by a newer one before the screen's next refresh (by hand, a late tick laid out over the refreshes it covers, 20,000 random cases against an oracle, frames that wait across a second's end, a clock that stands still keeping none), the typical and worst times to a tenth, iOS's running totals read once a second (a layer that starts again, a pause between two readings, silence), what is not known nil and never 0, and the console's line; and why the Mac streams at fewer frames than the screen shows (its Frame Rate setting first, then Low Power Mode, away from home, the software encoder, else its display)
+
+**Compiles:** `iOSClient/FramePace.swift`

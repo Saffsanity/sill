@@ -5,7 +5,7 @@ import CoreGraphics
 /// and 2026-12-21: "Both sizes, add the copy button."): the switch, the figures as a person reads them, the text the Copy
 /// button puts on the pasteboard, where the overlay may sit, and when the device asks the Mac for its own figures.
 ///
-/// Pure: Foundation and CoreGraphics only, so Tests/checks/stats-for-nerds compiles it on its own. The overlay
+/// Pure: Foundation and CoreGraphics only, so Tests/checks/stats-for-nerds compiles it with FramePace alone. The overlay
 /// (StatsOverlay.swift) draws what this says and measures nothing of its own.
 enum StatsForNerds {
     // MARK: The switch and the size
@@ -59,16 +59,25 @@ enum StatsForNerds {
         var codec: String?
         /// The Mac's capture scale (kind 16's Resolution: 1 is every pixel of a Retina screen).
         var scale: Double?
-        /// The frames a second the Mac streams at (kind 16's running stream), and its bitrate target in Mbps.
+        /// The frames a second the Mac streams at (kind 16's running stream), why it is fewer than this screen shows where
+        /// the device can tell (FramePace.reason), and its bitrate target in Mbps.
         var macRate: Int?
+        var rateReason: FramePace.Reason?
         var targetMbps: Int?
+        /// The screen's refreshes a second while the picture moved, as its clock ticked them (FrameClock); from a frame's
+        /// arriving to its being on the screen, and to its being decoded (with Picture Smoothing, whose renderer knows).
+        var screenRate: Int?
+        var toShown: FramePace.Spread?
+        var decode: FramePace.Spread?
         /// Megabits a second of picture that arrived in the last second.
         var mbps: Double = 0
         /// From the Mac's encoder to here, over the last second's frames.
         var frameAge: Spread?
-        /// Over the last minute: frames the display could not show in time, frames thrown away while the picture
-        /// waited for a keyframe, and keyframes that came; keyframes this device asked for this session.
+        /// Over the last minute: frames that never reached the screen, frames a newer one overtook before the screen's
+        /// next refresh, frames thrown away while the picture waited for a keyframe, and keyframes that came; keyframes
+        /// this device asked for this session.
         var droppedMinute: Int?
+        var overtakenMinute: Int?
         var waitedMinute = 0
         var keyframesMinute = 0
         var keyframeAsks = 0
@@ -145,6 +154,16 @@ enum StatsForNerds {
         static let copied = "Copied"
         static let olderMac = "A newer Sill for Mac shows more here."
         static let graphLabel = "Frames a second, the last minute"
+        /// After "Mac at 60": why it is no more.
+        static func reason(_ r: FramePace.Reason, device: String) -> String {
+            switch r {
+            case .setting: return "its Frame Rate setting"
+            case .lowPower: return "this \(device)’s Low Power Mode"
+            case .away: return "away from home"
+            case .softwareEncoder: return "its software encoder"
+            case .display: return "its display"
+            }
+        }
     }
 
     /// A row: what it says, what VoiceOver says, and whether it names a person or a place (left out of the copy).
@@ -189,8 +208,27 @@ enum StatsForNerds {
         var rate = "\(f.arriving) fps arriving"
         var rateSpoken = "\(f.arriving) frames a second arriving"
         if let shown = f.shown { rate += " · \(shown) shown"; rateSpoken += ", \(shown) shown" }
-        if let mac = f.macRate { rate += " · Mac at \(mac)"; rateSpoken += ", the Mac streams at \(mac)" }
+        if let mac = f.macRate {
+            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }
+            rate += " · Mac at \(mac)" + (why.map { " (\($0))" } ?? "")
+            rateSpoken += ", the Mac streams at \(mac)" + (why.map { ": \($0)" } ?? "")
+        }
         picture.append(Row(text: rate, spoken: rateSpoken))
+        var screen: [String] = []
+        var screenSpoken: [String] = []
+        if let hz = f.screenRate { screen.append("Screen \(hz) Hz"); screenSpoken.append("Screen \(hz) hertz") }
+        if let t = f.toShown {
+            screen.append("arriving to shown \(number(t.typical)) ms, worst \(number(t.worst))")
+            screenSpoken.append("arriving to shown \(number(t.typical)) milliseconds, worst \(number(t.worst))")
+        }
+        if let d = f.decode {
+            screen.append("decoding \(number(d.typical)) ms")
+            screenSpoken.append("decoding \(number(d.typical)) milliseconds")
+        }
+        if let s = screen.first {
+            screen[0] = s.prefix(1).uppercased() + s.dropFirst()
+            picture.append(Row(text: screen.joined(separator: " · "), spoken: screenSpoken.joined(separator: ", ")))
+        }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"
         if let t = f.targetMbps { data += " · target \(t)"; dataSpoken += ", target \(t)" }
@@ -201,6 +239,7 @@ enum StatsForNerds {
         picture.append(Row(text: data, spoken: dataSpoken))
         var minute: [String] = []
         if let d = f.droppedMinute { minute.append("\(d) dropped") }
+        if let o = f.overtakenMinute { minute.append("\(o) overtaken") }
         minute.append("\(f.waitedMinute) waited for a keyframe")
         minute.append("\(f.keyframesMinute) keyframes")
         picture.append(Row(text: "Last minute: " + minute.joined(separator: " · "), spoken: "In the last minute, " + minute.joined(separator: ", ")))
