@@ -956,9 +956,17 @@ do {
     // A letter twice, the first let go: each text its own key.
     w = given([(uL, "l")]); _ = w.released(uL, at: 100.15); w.gave(uL, characters: "l", modifiers: 0, at: 100.18, keyboards: twoLanguages)
     check("l twice: the first as text, the second, held, as the key", w.typed("l", at: 100.19) == .text && w.typed("l", at: 100.2) == .key(uL))
-    // A key before it that typed something else is over with it.
-    w = given([(0x08, "e"), (uT, "t")])
-    check("a letter that never came is passed over", w.typed("t", at: 100.21) == .key(uT) && w.typed("e", at: 100.22) == .text && !w.waiting(at: 100.22))
+    // Another Latin layout than UIKit had for the keys (a French keyboard's A is where Q is): out of turn, so as text.
+    w = given([(uA, "a"), (0x14, "q")])
+    check("letters that are not their keys' say nothing, and go as text", w.typed("q", at: 100.21) == .text && w.typed("a", at: 100.22) == .text && w.waiting(at: 100.22) && !w.inLatin(at: 100.22))
+    w = given([(0x14, "a")])
+    check("but by the characters UIKit has for a key it is that key's", w.typed("a", at: 100.12) == .key(0x14))
+    for before in ["ㄣ", "з", ""] {
+        w = given([(uP, before)])
+        check("UIKit still had the keyboard before (\(before.debugDescription)): p is P's all the same", w.typed("p", at: 100.12) == .key(uP) && w.inLatin(at: 100.12))
+    }
+    w = given([(uMinus, "´"), (uT, "t")])
+    check("a key before it that typed nothing is over with it", w.typed("t", at: 100.21) == .key(uT) && !w.waiting(at: 100.22))
     w = given([(uMinus, "-"), (uT, "t")])
     check("a point typed is the point's, and says nothing", w.typed("-", at: 100.2) == .text && !w.inLatin(at: 100.2) && w.typed("t", at: 100.21) == .key(uT))
     w = given([(uMinus, "-")]); _ = w.typed("-", at: 100.11); w.changed()

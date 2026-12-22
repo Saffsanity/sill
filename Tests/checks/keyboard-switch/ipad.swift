@@ -30,6 +30,8 @@ struct IPad {
     var capitals = false
     /// How long the text system takes with a key, and iPadOS to say that the keyboard changed (seconds).
     var lag: () -> Double = { 0.02 }, word: () -> Double = { 1.0 }
+    /// Whether UIKit still has the keyboard before the switch for a key's characters.
+    var charactersLate: () -> Bool = { false }
 
     // The input view.
     private var map = HardwareKeyMap(), forwarded = ForwardedKeys(), wait = KeyboardSwitchWait()
@@ -199,10 +201,9 @@ struct IPad {
         case .send(let down): forget(now); send(down, now)
         case .text:
             if evidence, wait.waiting(at: now) {
-                // UIKey.characters: what the key says on the keyboard iPadOS has, a letter where it will be composed.
-                let says = Self.types(usage, on: real, shift: flags & TextInputRules.shift != 0, capitals: flags & TextInputRules.capsLock != 0)
-                wait.gave(key.usage, characters: says.marks ? String(UnicodeScalar(UInt8(usage - 0x04) + 97)) : says.text, modifiers: key.modifiers,
-                          at: now, keyboards: keyboards)
+                // UIKey.characters: what the key says on the keyboard UIKit has, a Zhuyin letter on the Chinese one.
+                let says = Self.types(usage, on: charactersLate() ? selected : real, shift: flags & TextInputRules.shift != 0, capitals: flags & TextInputRules.capsLock != 0)
+                wait.gave(key.usage, characters: says.marks ? "ㄣ" : says.text, modifiers: key.modifiers, at: now, keyboards: keyboards)
             }
             give(usage, flags: flags, now)
         case .swallow: break

@@ -1,6 +1,6 @@
 """The rules of the keys after a keyboard switch (KeyboardSwitchWait and KeyTyping in iOSClient/TextComposition.swift, with
 the Mac's KeyRepeat), changed in one place each: every one must compile and make keyboard-switch/main.swift fail. The wait's
-own rules one by one: Tests/checks/text-composition (W1 to W47). usage: mutants.py ROOT"""
+own rules one by one: Tests/checks/text-composition (W1 to W49). usage: mutants.py ROOT"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
@@ -19,8 +19,8 @@ M = [
     ("one that comes after the release typed", F, "static let echo: Double = 0.3", "static let echo: Double = 0.0"),
     ("a key overtakes one still to be typed", F, " || given.contains { time >= $0.at && time - $0.at < Self.patience }", ""),
     ("a held key's release kept from the text system", F, "        shared[i].upAt = time\n        return true\n", "        shared[i].upAt = time\n        return false\n"),
-    ("another script's letter tells", F, " && characters.unicodeScalars.count == 1\n            && characters.unicodeScalars.allSatisfy { (\"a\"...\"z\").contains($0) }", " && characters.unicodeScalars.count == 1"),
-    ("Vietnamese's letter taken for a Latin keyboard's", F, " && !languages().contains(where: KeyTyping.composesLatin)", ""),
+    ("a key UIKit has another script's character for tells nothing", F, "letter = latin ? characters : String(UnicodeScalar(UInt8(usage - 0x04) + 97))", "letter = latin ? characters : nil"),
+    ("Vietnamese's letter taken for a Latin keyboard's", F, "modifiers & any == 0, !languages().contains(where: KeyTyping.composesLatin) {", "modifiers & any == 0 {"),
     ("in Latin, the keyboard before still asked", F, "func inLatin(at time: Double) -> Bool { recent(at: time) && latin }", "func inLatin(at time: Double) -> Bool { recent(at: time) && latin && false }"),
     ("typed text stops no repeat on the Mac", R, "package mutating func stop() { held = nil }", "package mutating func stop() { }"),
 ]

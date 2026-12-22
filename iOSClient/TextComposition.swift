@@ -592,16 +592,20 @@ struct KeyboardSwitchWait: Equatable {
 
     // MARK: What the text system types meanwhile
 
-    /// A key went to the text system at `time` because of this wait, and of nothing else, with what it types on the keyboard
-    /// iPadOS has for it (UIKey.characters). Only a letter key alone can tell which keyboard that is: every keyboard types
-    /// digits and points, and a Chinese one capitals, as they are. With a keyboard set up that composes in the Latin
-    /// alphabet (Vietnamese, Hawaiian) not even a letter does.
+    /// A key went to the text system at `time` because of this wait, and of nothing else, with the characters UIKit has for
+    /// it (UIKey.characters). Only a letter key alone can tell which keyboard types it: every keyboard types digits and
+    /// points, and a Chinese one capitals, as they are. With a keyboard set up that composes in the Latin alphabet
+    /// (Vietnamese, Hawaiian) not even a letter does.
     mutating func gave(_ usage: UInt16, characters: String, modifiers: UInt64, at time: Double, keyboards languages: @autoclosure () -> [String]) {
         guard usage != Self.capsLock, !(0xE0...0xE7).contains(usage) else { return }        // they type nothing
         let any = TextInputRules.shift | TextInputRules.control | TextInputRules.option | TextInputRules.command | TextInputRules.capsLock
-        let tells = (0x04...0x1D).contains(usage) && modifiers & any == 0 && characters.unicodeScalars.count == 1
-            && characters.unicodeScalars.allSatisfy { ("a"..."z").contains($0) } && !languages().contains(where: KeyTyping.composesLatin)
-        given.append(Given(usage: usage, letter: tells ? characters : nil, at: time))
+        var letter: String?
+        if (0x04...0x1D).contains(usage), modifiers & any == 0, !languages().contains(where: KeyTyping.composesLatin) {
+            // UIKit may still have the keyboard before the switch: for another script's character, a US keyboard's there.
+            let latin = characters.unicodeScalars.count == 1 && characters.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
+            letter = latin ? characters : String(UnicodeScalar(UInt8(usage - 0x04) + 97))
+        }
+        given.append(Given(usage: usage, letter: letter, at: time))
     }
 
     /// The text system dealt with a key without typing one: an input method composes, so none of the letters given to it
@@ -621,15 +625,16 @@ struct KeyboardSwitchWait: Equatable {
         case again
     }
 
-    /// The text system typed `text`, with nothing composed: one of the letters given to it, as it is, says the keyboard
-    /// switched to is a Latin one, so no word is waited for any more.
+    /// The text system typed `text`, with nothing composed: the first letter given to it, as it is, says the keyboard
+    /// switched to is a Latin one, so no word is waited for any more. Another letter than that key's says nothing: a
+    /// French keyboard has A where an English one has Q.
     mutating func typed(_ text: String, at time: Double) -> Typed {
         given.removeAll { time - $0.at >= Self.patience }
         shared.removeAll { $0.upAt.map { time - $0 >= Self.echo } ?? false }
         if shared.contains(where: { $0.letter == text }) { return .again }
-        guard let i = given.firstIndex(where: { $0.letter == text }) else { dealt(composes: false); return .text }
+        guard let i = given.firstIndex(where: { $0.letter != nil }), given[i].letter == text else { dealt(composes: false); return .text }
         let key = given[i]
-        given.removeSubrange(...i)          // those before it typed something else, or nothing
+        given.removeSubrange(...i)          // a key before it typed nothing
         if recent(at: time) { latin = true }
         guard key.upAt == nil else { return .text }
         shared.append(key)

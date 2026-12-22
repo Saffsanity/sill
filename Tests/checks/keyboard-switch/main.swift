@@ -98,8 +98,9 @@ func before(_ scene: Scene, _ use: CapsLockUse) -> [(Double, UInt16, Bool)] {
     if scene != .capitals, use == .hyper { return [(0.8, uCtrl, true), (0.85, uSpace, true), (0.9, uSpace, false), (0.95, uCtrl, false)] }
     return [(1.0, uCaps, true), (1.08, uCaps, false)]
 }
-func play(_ use: CapsLockUse, _ scene: Scene, _ usage: UInt16 = key("p"), at: Double = 1.3, evidence: Bool = true) -> (pad: IPad, mac: Mac) {
+func play(_ use: CapsLockUse, _ scene: Scene, _ usage: UInt16 = key("p"), at: Double = 1.3, evidence: Bool = true, late: Bool = false) -> (pad: IPad, mac: Mac) {
     var pad = ipad(use, scene, evidence: evidence), mac = Mac()
+    pad.charactersLate = { late }
     pad.run(before(scene, use) + [(at, usage, true), (at + 1.49, usage, false)], until: 6)
     mac.play(pad.sent, until: 6)
     return (pad, mac)
@@ -169,7 +170,7 @@ for use in CapsLockUse.allCases {
         // To English: a held letter repeats before iPadOS says so, and the Mac's input source is changed ahead of it. (Not
         // 20 ms after Caps Lock, before the text system has dealt with that: no hand is so quick.)
         for usage in [uP, uE] where early > 0.02 {
-            let (pad, mac) = play(use, .toLatin, usage, at: start)
+            let (pad, mac) = play(use, .toLatin, usage, at: start, late: early > 0.2)
             let first = mac.repeats[usage]?.first ?? 0
             check(mac.typed == pad.meant && mac.typed == (usage == uP ? "p" : "e"), "\(use.rawValue): \(usage) typed once, \(early) s after the switch to English: \(says(mac, usage)), meant \(pad.meant)")
             check((29...30).contains(mac.repeats[usage]?.count ?? 0) && first >= start + 0.5 && first <= start + 0.55, "\(use.rawValue): and repeats from its first repeat on: \(says(mac, usage))")
@@ -229,6 +230,7 @@ for session in 0..<6000 {
     pad.mac.takesInputSource = !dice.one(in: 4)
     pad.lag = { dice.one(in: 20) ? dice.from(0.06, 0.09) : dice.from(0.015, 0.03) }
     pad.word = { dice.from(0.8, 1.15) }
+    pad.charactersLate = { dice.one(in: 2) }
     var keys: [(Double, UInt16, Bool)] = [], now = 1.0
     for _ in 0..<Int.random(in: 1...25, using: &dice.rng) {
         if dice.one(in: 5), pad.use != .hyper {
