@@ -67,10 +67,15 @@ say() { echo "[$(date +%H:%M:%S)] $*"; }
 FILM=(--facts "$WORK/facts.json" --stats "$STATS" --days "$DAYS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT")
 host() { local command=$1; shift; osascript -l JavaScript "$HERE/host.js" "$command" "$@" "${FILM[@]}" 2> >(grep -v 'finishWriting should not be called' >&2); }
 # Nothing is encoded while a device is connected to Sill (the repository's own check; it reads Sill's log).
+# PATIENCE=600 in the environment gives up after ten minutes of that, for a run that holds something others wait for;
+# the finished pieces are kept, and the same command goes on from them.
 quiet() {
-  local check=$REPOSITORY/Scripts/encoder-check/no-device.sh told=
+  local check=$REPOSITORY/Scripts/encoder-check/no-device.sh told= from=$SECONDS
   [ -x "$check" ] || return 0
-  until "$check" >/dev/null 2>&1; do [ -n "$told" ] || say "a device is connected to Sill: waiting"; told=1; sleep 20; done
+  until "$check" >/dev/null 2>&1; do
+    [ -n "$told" ] || say "a device is connected to Sill: waiting"; told=1; sleep 20
+    [ -z "${PATIENCE:-}" ] || [ $((SECONDS - from)) -lt "$PATIENCE" ] || { say "still connected after $PATIENCE s: giving up for now"; return 1; }
+  done
 }
 room() { # megabytes needed over the floor kept on this Mac
   local floor=10240 file=$HAND/tools/DISK-FLOOR.txt free; [ -r "$file" ] && floor=$(awk 'NR==1{print $1}' "$file")
@@ -98,7 +103,7 @@ FRAMES=$(host about | sed -E 's/.*"frames":([0-9]+).*/\1/')
 KEY=$(cat "$HERE"/{film,devices,marks,party,host}.js "$HERE/wall.metal" "$HERE/words.json" "$WORK/facts.json" | cat - <(echo "$STATS $DAYS $NAMES $CREDITS $WITHOUT") | shasum | cut -c1-12)
 piece() { # scale megabits first last file
   [ -s "$5" ] && return 0
-  quiet; local t=$5.part.mp4; rm -f "$t"
+  quiet || return 1; local t=$5.part.mp4; rm -f "$t"
   taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" "${FILM[@]}" > "$5.log" 2>&1 \
     && mv "$t" "$5" || { echo "piece $3 to $4 failed:" >&2; tail -5 "$5.log" >&2; return 1; }
 }

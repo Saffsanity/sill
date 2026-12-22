@@ -5,7 +5,7 @@
 #
 #     Tools/HundredDays/clip.sh ~/Downloads/sill-handoff/next/video-100-days-2/work ~/Desktop/keys.mp4 stats-1.5 statsEnd+1.6 --stats keys
 #
-# The software encoder at low priority, as finish.sh.
+# The software encoder at low priority, and only while no device is connected to Sill, as finish.sh.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); WORK=$1 OUT=$2 FROM=$3 TO=$4; shift 4
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
@@ -18,6 +18,8 @@ def at(s):
     m = re.match(r"([A-Za-z]*)([-+]?[0-9.]*)$", s)
     return (film["sections"][m.group(1)] if m.group(1) else 0) + float(m.group(2) or 0)
 print(round(at(sys.argv[1]) * 60), min(film["frames"], round(at(sys.argv[2]) * 60)))' "$FROM" "$TO")"
+CHECK=$HERE/../../Scripts/encoder-check/no-device.sh
+[ ! -x "$CHECK" ] || until "$CHECK" > /dev/null 2>&1; do echo "a device is connected to Sill: waiting"; sleep 20; done
 T=$(mktemp -d "$WORK/clip.XXXXXX"); trap 'rm -rf "${T:?}"' EXIT; mkdir -p "$(dirname "$OUT")"
 (cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$T/sound.wav" "$T/sound.txt" "$(opt stats windows ${@+"$@"})" "$(opt names on ${@+"$@"})" "$(opt without '' ${@+"$@"})" "$(opt credits merged ${@+"$@"})" > /dev/null)
 taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$T/picture.mp4" --from "$from" --to "$to" --rate 8 --facts "$WORK/facts.json" ${@+"$@"} > "$T/log" 2>&1 || { tail -5 "$T/log" >&2; exit 1; }
