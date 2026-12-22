@@ -5,6 +5,12 @@ import Foundation
 // own case, the whole report line by line, this device's VPN tunnels told from iOS's own; and that nothing copied says
 // whose it is: no address, no Mac's name, whatever was dialed.
 
+/// The wire's JSON as Switcher.swift has it, whose window list this check has no use for (all of StreamProtocol takes half a minute to compile).
+enum Wire {
+    static func encode<T: Encodable>(_ value: T) -> Data { (try? JSONEncoder().encode(value)) ?? Data() }
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) -> T? { try? JSONDecoder().decode(type, from: data) }
+}
+
 typealias R = RemoteDialPolicy
 typealias D = DialReport
 

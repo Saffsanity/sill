@@ -6,6 +6,11 @@ import Foundation
 // built here as InputInjector.postScroll builds them and read back as the Mac's apps read them (NSEvent): nothing is posted.
 // With the wire's side: what a device says of a scroll it turned around (ScrollDirection.reversedMark, InputEvent).
 
+/// The wire's JSON as Switcher.swift has it, whose window list this check has no use for (all of StreamProtocol takes half a minute to compile).
+enum Wire {
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) -> T? { try? JSONDecoder().decode(type, from: data) }
+}
+
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     checks += 1
@@ -89,7 +94,11 @@ check(fingers(event(dx: 12, dy: 0, phase: 2, marked: false)) < 0 && fingers(even
 
 // MARK: The wire
 
-func json(_ e: InputEvent) -> String { String(decoding: Wire.encode(e), as: UTF8.self) }
+func json(_ e: InputEvent) -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys      // the wire's own order is any
+    return String(decoding: (try? encoder.encode(e)) ?? Data(), as: UTF8.self)
+}
 let plain = json(.scrollGesture(.began, x: 0.5, y: 0.25)), turned = json(.scrollGesture(.began, x: 0.5, y: 0.25, reversed: true))
 check(!plain.contains("reversed") && plain == json(.scrollGesture(.began, x: 0.5, y: 0.25, reversed: nil)), "a scroll that follows the fingers says nothing new: \(plain)")
 check(turned.contains(#""reversed":true"#), "one turned around says so: \(turned)")

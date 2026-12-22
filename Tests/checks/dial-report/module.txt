@@ -3,5 +3,8 @@ iOSClient/DialReport.swift
 iOSClient/RemoteDialPolicy.swift
 iOSClient/SavedMacs.swift
 iOSClient/StatsForNerds.swift
-Sources/StreamProtocol/*.swift
-flags: -O
+Sources/StreamProtocol/AddressParser.swift
+Sources/StreamProtocol/Pairing.swift
+Sources/StreamProtocol/Remote.swift
+Sources/StreamProtocol/RemoteIdentity.swift
+Sources/StreamProtocol/SafeText.swift

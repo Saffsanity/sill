@@ -111,7 +111,7 @@ do {
     check("still out of sight a second later, with Sill running: it ends", e.end)
     var just = W.Life()
     _ = just.hid(session(), now: 100)
-    check("a look a moment late is on time", just.look(session(), now: 100 + grace + W.lateBy).end)
+    check("a look two seconds late is on time: a busy main thread, not a suspended Sill", just.look(session(), now: 100 + grace + 2).end)
 }
 do {
     var life = W.Life()
