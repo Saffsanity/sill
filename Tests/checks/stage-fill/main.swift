@@ -225,7 +225,7 @@ for (list, ax) in [(0.3, 0.0), (0.45, 0.0), (0.12, 0.12), (0.2, 0.2), (0.3, 0.3)
             let app = App(home: s(max(start.width, least.width), max(start.height, least.height)), least: least, lag: list, axLag: ax)
             // One at its least already, whose answers come later than the longer look: nothing tells it from a window that
             // answers nothing, so its bars stay, as before this.
-            let unknown = same(app.home, s(709, 340)) && ax >= 0.2
+            let unknown = same(app.home, s(709, 340)) && ax > 0.2
             let wants = least.width > 300 ? (unknown ? s(709, 340) : s(709, 640)) : phone
             let m = Stage(app, for: phone)
             _ = await m.prepare(phone)
