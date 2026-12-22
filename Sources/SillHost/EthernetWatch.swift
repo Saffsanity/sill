@@ -43,7 +43,9 @@ final class EthernetWatch: @unchecked Sendable {
                 guard let info else { return }
                 Unmanaged<EthernetWatch>.fromOpaque(info).takeUnretainedValue().changed()
             }, &context) else { return }
-            let patterns = ["State:/Network/Service/[^/]+/IPv[46]", "State:/Network/Interface/[^/]+/(Link|IPv6)", "State:/Network/Global/IPv4"]
+            // Real interfaces' alone: peer-to-peer Wi-Fi's address and link come and go all the time.
+            let patterns = ["State:/Network/Service/[^/]+/IPv[46]", "State:/Network/Interface/(en|bond|bridge|vlan)[0-9]+/(Link|IPv6)",
+                            "State:/Network/Global/IPv4"]
             SCDynamicStoreSetNotificationKeys(s, nil, patterns as CFArray)
             SCDynamicStoreSetDispatchQueue(s, queue)
             store = s
