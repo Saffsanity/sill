@@ -16,6 +16,8 @@ import Foundation
 ///   change of its own, so it is not said again. The device hears nothing of it.
 /// - It has stopped `most` times in `window` seconds: something else keeps changing the Mac's sound. The feed rests, a
 ///   little longer each time, and only then is Sill Microphone said not to be ready (`rest`).
+/// - The engine runs by its own word, and its timeline stands still (MicrophoneWatch): started again once; within a
+///   minute of that, it rests too.
 /// - The feed is gone or is another device: the engine goes and what is there is read afresh (`gone`).
 struct MicrophoneFeedPolicy: Equatable {
     enum Answer: Equatable {
@@ -31,6 +33,7 @@ struct MicrophoneFeedPolicy: Equatable {
 
     private var stops: [Double] = []
     private var lastStop = -Double.infinity
+    private var lastStood = -Double.infinity
     private var rested = 0
 
     init() {}
@@ -47,6 +50,12 @@ struct MicrophoneFeedPolicy: Equatable {
         stops.append(now)
         lastStop = now
         return stops.count > Self.most ? rest() : .restart
+    }
+
+    /// The engine says that it runs, and nothing of its timeline moves.
+    mutating func stood(at now: Double) -> Answer {
+        defer { lastStood = now }
+        return now - lastStood < 60 ? rest() : .restart
     }
 
     /// The engine did not start again where it was.

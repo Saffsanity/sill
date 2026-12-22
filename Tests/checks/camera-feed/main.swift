@@ -8,7 +8,8 @@ import Foundation
 // always Sill; nothing said and no frame kept while nobody feeds; a picture goes out only while an app runs the
 // stream, from the feeder, while it says that device's camera is live, of the size apps take, under a second old,
 // and never after anything retired it; every placeholder's words are the state's, and only a device state names a
-// device; the stream never starves while an app runs it; the demand is what runs.
+// device; the stream never starves while an app runs it; the demand is what runs. Since 2026-12-22 also what the apps see
+// (`shows`), why the device's pictures are not shown though they come (`trouble`, `why`), and the words for both.
 var failures = 0
 var checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
@@ -106,6 +107,16 @@ check(P.encode(.device(name: "iPad", paused: true)) == #"{"name":"iPad","paused"
       "the state's JSON: \(P.encode(.device(name: "iPad", paused: true)))")
 check(P.encode(.waiting) == #"{"show":"waiting"}"#, "a state without a device names nobody: \(P.encode(.waiting))")
 check(P.decode(#"{"show":"device","name":"iPad"}"#) == .device(name: "iPad", paused: false), "paused left out: live")
+// A pause's reason goes with it, and only with it; read as a plain word of at most 32 characters.
+for why in ["background", "multitasking", "busy", "scanner", "thermal", "denied", "unavailable", "waiting"] {
+    check(P.decode(P.encode(.device(name: "iPad", paused: true, why: why))) == .device(name: "iPad", paused: true, why: why), "a pause's reason round trips: \(why)")
+}
+check(P.encode(.device(name: "iPad", paused: true, why: "background")) == #"{"name":"iPad","paused":true,"show":"device","why":"background"}"#,
+      "the state's JSON with its reason: \(P.encode(.device(name: "iPad", paused: true, why: "background")))")
+check(P.encode(.device(name: "iPad", paused: false, why: "background")) == #"{"name":"iPad","paused":false,"show":"device"}"#, "a live camera has no reason to say")
+check(P.decode(#"{"show":"device","name":"iPad","paused":false,"why":"busy"}"#) == .device(name: "iPad", paused: false), "nor one to hear")
+check(P.decode(#"{"show":"device","name":"iPad","paused":true,"why":"a\nb\u00e9"}"#) == .device(name: "iPad", paused: true, why: "ab"), "a reason is plain ASCII")
+check(P.word(String(repeating: "x", count: 99)).count == 32 && P.word("~ !") == "~ !" && P.word("\u{7F}\u{1F}a") == "a", "a word: at most 32 printable characters")
 for bad in ["", "not json", "{}", #"{"show":"later"}"#, #"{"show":"device"}"#, #"{"show":"device","name":"  \n\t "}"#,
             #"{"show":3}"#, #"["off"]"#, #"{"show":"device","name":7}"#] {
     check(P.decode(bad) == nil, "not a state: \(bad.debugDescription)")
@@ -170,6 +181,15 @@ for (what, d) in [("640×480", P.Demand(running: true, width: 640, height: 480, 
 }
 check(P.decodeDemand(P.encode(P.Demand(running: true, width: 1280, height: 720, fps: 15, apps: Array(repeating: P.App(id: "a", pid: 1), count: 16)))) != nil,
       "16 apps and 15 fps are a demand")
+// What the apps see and why (2026-12-22): read as one of two words, and a plain word; anything else is nothing.
+do {
+    var d = P.Demand(running: true, width: 1280, height: 720, fps: 30, apps: [], v: 3, told: true, shows: "words", why: "status -12743")
+    check(P.decodeDemand(P.encode(d)) == d, "what the app sees and why round trip: \(P.encode(d))")
+    d.shows = "later"; d.why = "a\nb" + String(repeating: "x", count: 99)
+    check(P.decodeDemand(P.encode(d))?.shows == nil && P.decodeDemand(P.encode(d))?.why?.count == 32 && P.decodeDemand(P.encode(d))?.why?.hasPrefix("abx") == true,
+          "an unknown sight reads as none, a reason as a plain word")
+    check([P.Trouble.size, .format, .notLive, .status(-12743)].map(\.word) == ["size", "format", "notLive", "status -12743"], "the reasons' words")
+}
 check(P.decodeDemand("nope") == nil && P.decodeDemand(String(repeating: " ", count: 4097)) == nil, "garbage, and past 4,096 bytes")
 check(P.App(id: "com.apple.FaceTime\n x\u{00E9}", pid: 1).id == "com.apple.FaceTimex", "an app's identifier: printable ASCII only (\(P.App(id: "com.apple.FaceTime\n x\u{00E9}", pid: 1).id ?? "nil"))")
 check(P.App(id: String(repeating: "a", count: 200), pid: 1).id?.count == 128 && P.App(id: nil, pid: 3).id == nil, "at most 128 characters; none stays none")
@@ -356,6 +376,15 @@ do {
         (.waiting, "Turn on Share Camera in Sill on your iPhone or iPad."),
         (.device(name: "iPad", paused: false), "Waiting for iPad’s camera…"),
         (.device(name: "iPad", paused: true), "iPad’s camera is paused."),
+        (.device(name: "iPad", paused: true, why: "waiting"), "Waiting for iPad’s camera…"),
+        (.device(name: "iPad", paused: true, why: "background"), "iPad’s camera is paused.\nOpen Sill there and keep it in front."),
+        (.device(name: "iPad", paused: true, why: "multitasking"), "iPad’s camera is paused.\nGive Sill the whole screen there."),
+        (.device(name: "iPad", paused: true, why: "busy"), "iPad’s camera is paused.\nAnother app there is using it."),
+        (.device(name: "iPad", paused: true, why: "thermal"), "iPad’s camera is paused while it cools down."),
+        (.device(name: "iPad", paused: true, why: "denied"), "Sill isn’t allowed to use the camera on iPad.\nAllow it in Settings there."),
+        (.device(name: "iPad", paused: true, why: "unavailable"), "iPad has no camera Sill can use."),
+        (.device(name: "iPad", paused: true, why: "scanner"), "iPad’s camera is paused."),
+        (.device(name: "iPad", paused: true, why: "later"), "iPad’s camera is paused."),
     ]
     for (s, want) in words {
         check(r.write(state(s)), "Sill's state taken: \(s)")
@@ -513,6 +542,69 @@ do {
     check(s.p.feeder == nil && s.p.frameAt == nil && line(s.tick(after: 0.05)) == P.Copy.noSill, "the feeder left: its frame never again")
 }
 
+// MARK: - What the apps see, and why not (2026-12-22, docs/camera-plan.md §24)
+
+do {
+    // The first real try, step by step: words first, then the device's pictures, each refused by CoreMedia.
+    var r = Run.live()
+    check(r.p.demand.shows == nil && r.p.demand.why == nil, "nothing out yet: nothing said of it")
+    check(line(r.tick()) == "Waiting for iPad’s camera…" && r.p.wordsSent() && !r.p.wordsSent() && r.p.demand.shows == "words", "the words go out first, said once")
+    check(r.frame() == .send && r.p.unsendable(-12743) && r.p.demand.why == "status -12743" && r.p.frameAt == nil, "a picture CoreMedia refuses: said, and retired")
+    check(line(r.tick(after: 0.001)) == "Sill Camera can’t show iPad’s picture.\nQuit Sill on this Mac and open it again.", "the words say so at once")
+    check(r.frame() == .send && !r.p.unsendable(-12743) && r.p.unsendable(-12780), "the same again is no news; another status is")
+    check(line(r.tick()) != nil && r.p.demand.shows == "words", "the app still sees words")
+    check(r.frame() == .send && r.p.pictureSent() && r.p.demand.shows == "picture" && r.p.demand.why == nil && !r.p.pictureSent(), "a picture that goes: said once, the trouble over")
+    r.p.sourceStopped()
+    check(r.p.demand.shows == nil && r.p.demand.why == nil, "no app: nothing said")
+}
+do {
+    // Pictures of the wrong size, a few and many: one that crossed a change on its way is no trouble.
+    var r = Run.live()
+    for _ in 0..<14 { _ = r.frame(w: 640, h: 360) }
+    check(r.p.trouble == nil && line(r.tick()) == "Waiting for iPad’s camera…", "fourteen of the wrong size: nothing said")
+    _ = r.frame(w: 640, h: 360)
+    check(r.p.demand.why == "size" && line(r.tick(after: 0.05))?.hasPrefix("Sill Camera can’t show") == true, "the fifteenth in a row: said")
+    r.write(liveIPad)
+    check(r.p.trouble == .size, "the same state said again changes nothing")
+    r.write(state(.device(name: "iPhone", paused: false)))
+    check(r.p.trouble == nil && line(r.tick(after: 0.05)) == "Waiting for iPhone’s camera…", "another device: afresh")
+    for _ in 0..<20 { _ = r.frame(format: 0x3432_3066) }
+    check(r.p.demand.why == "format", "the wrong format: said")
+    check(r.frame() == .send && r.p.trouble == .format && r.p.pictureSent() && r.p.trouble == nil, "over once one is shown")
+    var s = Run.live()
+    for _ in 0..<14 { _ = s.frame(w: 640, h: 360) }
+    _ = s.frame()
+    for _ in 0..<14 { _ = s.frame(w: 640, h: 360) }
+    check(s.p.trouble == nil, "not in a row: no trouble")
+    var u = Run()
+    u.p.sourceStarted(); u.feed()
+    for _ in 0..<15 { _ = u.frame() }
+    check(u.p.demand.why == "notLive" && line(u.tick()) == "Sill Camera isn’t available right now.", "pictures without Sill's word: in the demand, the words the state's own")
+}
+do {
+    // A camera said to be live that sends nothing: after five seconds the words say what to do.
+    var r = Run.live()
+    check(P.quietAfter == 5 && P.troubleAfter == 15 && P.askWait == 2, "five seconds, fifteen pictures, two seconds")
+    _ = r.tick()
+    check(line(r.tick(after: 4.9)) == "Waiting for iPad’s camera…", "under five seconds: waiting")
+    check(line(r.tick(after: 0.11)) == "No picture is coming from iPad.\nTurn Share Camera off and on there.", "five: what to do")
+    _ = r.frame()
+    check(line(r.tick(after: 1.1)) == "Waiting for iPad’s camera…", "one came: the wait starts again")
+    check(line(r.tick(after: 5)) == "No picture is coming from iPad.\nTurn Share Camera off and on there.", "and runs out again")
+    r.write(state(.device(name: "iPad", paused: true, why: "background")))
+    check(line(r.tick(after: 9)) == "iPad’s camera is paused.\nOpen Sill there and keep it in front.", "a pause says its own")
+    r.write(liveIPad)
+    check(line(r.tick(after: 0.05)) == "Waiting for iPad’s camera…", "live again: the wait from now")
+    r.p.sourceStopped()
+    r.t += 60
+    r.p.sourceStarted()
+    check(line(r.tick()) == "Waiting for iPad’s camera…", "the next app's wait is its own")
+    // How often the feeder is asked while it has nothing: 200 times a second for an app, 4 for nobody.
+    check(r.p.pollWait == 0.005, "an app runs it: 5 ms")
+    r.p.sourceStopped()
+    check(r.p.pollWait == 0.25, "nobody does: a quarter of a second")
+}
+
 // MARK: - Apps that start and stop the stream
 
 do {
@@ -531,6 +623,7 @@ do {
 // MARK: - 20,000 random lives
 
 var lives = 0, framesSent = 0, placeholdersSent = 0, deviceWords = 0, retiredSeen = 0, steadyJudged = 0
+var picturesShown = 0, unsendableSeen = 0, quietSeen = 0
 var rng = Rand(state: 0x5111_CA)
 let names = ["iPad", "Noah’s iPhone", "iPad\nSoftware Update", "  "]
 outer: for life in 0..<20_000 {
@@ -546,8 +639,24 @@ outer: for life in 0..<20_000 {
     var running = false
     var starts = 0
     var nilTicks = 0
+    // What is wrong with the pictures, by the check's own count, since when words stood in for a live camera, what went out.
+    var trouble: P.Trouble?, bad = 0, waiting: Double?, shown: P.Shows?
+    func afresh() { trouble = nil; bad = 0; waiting = nil }
+    /// A picture goes out, as the engine does it: mostly it goes; now and then no sample can be made of it.
+    func goOut(_ p: inout P) -> Bool {
+        if rng.chance(0.9) {
+            let news = p.pictureSent()
+            if news != (shown != .picture || trouble != nil) { check(false, "life \(life): a picture went, and the demand's change was not said right"); return false }
+            shown = .picture; trouble = nil; picturesShown += 1
+        } else {
+            let news = p.unsendable(-12743)
+            if news != (trouble != .status(-12743)) { check(false, "life \(life): a picture could not go, and the demand's change was not said right"); return false }
+            trouble = .status(-12743); lastFrame = nil; retiredSeq = seq; unsendableSeen += 1
+        }
+        return true
+    }
     let steady = rng.chance(0.3)
-    func isLive(_ s: P.Show?) -> Bool { if case .device(_, false)? = s { return true }; return false }
+    func isLive(_ s: P.Show?) -> Bool { if case .device(_, false, _)? = s { return true }; return false }
     for _ in 0..<rng.int(20...160) {
         seq += 1
         switch rng.int(0...99) {
@@ -585,7 +694,7 @@ outer: for life in 0..<20_000 {
         case 8..<12:
             let client = [sill, sill2, other][rng.int(0...2)]
             if rng.chance(0.5) { p.sinkStop(client: client) } else { p.clientLeft(client, pid: Int32(rng.int(1...4))) }
-            if client == feeding { feeding = nil; said = nil; lastFrame = nil; retiredSeq = seq }
+            if client == feeding { feeding = nil; said = nil; lastFrame = nil; retiredSeq = seq; afresh() }
         case 12..<24:
             let s: P.Show = rng.chance(0.6) ? .device(name: names[rng.chance(0.9) ? rng.int(0...2) : 3], paused: rng.chance(0.2))
                 : [P.Show.off, .unavailable, .waiting][rng.int(0...2)]
@@ -597,8 +706,8 @@ outer: for life in 0..<20_000 {
             if taken != (feeding != nil && by == feeding && reads != nil) { check(false, "life \(life): a state taken \(taken) while feeding \(feeding != nil)"); break outer }
             if taken, let n = reads {
                 var keeps = false
-                if case .device(let a, false) = n, case .device(let b, false)? = said { keeps = a == b }
-                if !keeps { lastFrame = nil; retiredSeq = seq; retiredSeen += 1 }
+                if case .device(let a, false, _) = n, case .device(let b, false, _)? = said { keeps = a == b }
+                if !keeps { lastFrame = nil; retiredSeq = seq; retiredSeen += 1; afresh() }
                 said = n
             }
         case 24..<56:
@@ -611,8 +720,14 @@ outer: for life in 0..<20_000 {
             let want: P.FrameVerdict = client != feeding ? .notFeeder : !isLive(said) ? .notLive : pixels != P.pixelFormat ? .wrongFormat
                 : size != P.formats[fmt] ? .wrongSize : (running && !more) ? .send : .kept
             if v != want { check(false, "life \(life): a frame was \(v), the rule \(want)"); break outer }
-            if v == .send || v == .kept { lastFrame = (t, seq, fmt) }
-            if v == .send { framesSent += 1; nilTicks = 0 }
+            if v == .send || v == .kept { lastFrame = (t, seq, fmt); bad = 0; waiting = nil }
+            switch v {
+            case .notLive: bad += 1; if bad >= P.troubleAfter { trouble = .notLive }
+            case .wrongFormat: bad += 1; if bad >= P.troubleAfter { trouble = .format }
+            case .wrongSize: bad += 1; if bad >= P.troubleAfter { trouble = .size }
+            case .send, .kept, .notFeeder: break
+            }
+            if v == .send { framesSent += 1; nilTicks = 0; if !goOut(&p) { break outer } }
         case 56..<60:
             let i = rng.int(-1...2)
             let ok = p.formatChosen(i)
@@ -623,6 +738,7 @@ outer: for life in 0..<20_000 {
         case 62..<66:
             if rng.chance(0.55) { p.sourceStarted(); starts += 1 } else { p.sourceStopped(); starts = max(0, starts - 1) }
             running = starts > 0
+            if !running { afresh(); shown = nil }
             nilTicks = 0
         case 66..<68:
             _ = p.appsNow((0..<rng.int(0...3)).map { P.App(id: "app\($0)", pid: Int32($0 + 1)) })
@@ -631,6 +747,8 @@ outer: for life in 0..<20_000 {
             let out = p.tick(at: t)
             if !running, out != nil { check(false, "life \(life): something went out while no app runs the stream"); break outer }
             let fresh = lastFrame.map { $0.seq > retiredSeq && $0.format == fmt && t - $0.at < P.frameLifetime } ?? false
+            // An app looks at a live camera that has nothing to show: the wait runs from here.
+            if running, !fresh, isLive(said), trouble == nil, waiting == nil { waiting = t }
             switch out {
             case .frame?:
                 framesSent += 1
@@ -639,6 +757,7 @@ outer: for life in 0..<20_000 {
                     break outer
                 }
                 nilTicks = 0
+                if !goOut(&p) { break outer }
             case .placeholder(let ph)?:
                 placeholdersSent += 1
                 if fresh, feeding != nil, isLive(said) { check(false, "life \(life): the placeholder over a live frame"); break outer }
@@ -648,19 +767,28 @@ outer: for life in 0..<20_000 {
                 case (_, nil), (_, .unavailable?): want = P.Copy.unavailable
                 case (_, .off?): want = P.Copy.off
                 case (_, .waiting?): want = P.Copy.waiting
-                case (_, .device(let n, let paused)?): want = paused ? P.Copy.paused(n) : P.Copy.starting(n)
+                case (_, .device(let n, true, let why)?): want = P.Copy.paused(n, why)
+                case (_, .device(let n, false, _)?):
+                    // Words in place of a live camera: what is wrong with its pictures, else how long none has come.
+                    let isQuiet = waiting.map { t - $0 >= P.quietAfter } ?? false
+                    if isQuiet, trouble == nil { quietSeen += 1 }
+                    want = trouble != nil ? P.Copy.cannotShow(n) : isQuiet ? P.Copy.quiet(n) : P.Copy.starting(n)
                 }
                 if ph.line != want || ph.title != P.Copy.title || ph.format != P.formats[fmt] {
                     check(false, "life \(life): the placeholder said \(ph), the rule \(want)"); break outer
                 }
-                let named = names.map(P.cleanName).filter { !$0.isEmpty && ph.line.contains("\($0)’s camera") }
+                // The names in it, but for the sentences that say "iPhone or iPad" of any device; "iPad" is a part of the longer one.
+                let plain = [P.Copy.noSill, P.Copy.off, P.Copy.unavailable, P.Copy.waiting].contains(ph.line)
+                let named = plain ? [] : names.map(P.cleanName).filter { !$0.isEmpty && ph.line.contains($0) && !($0 == "iPad" && ph.line.contains("iPad Software Update")) }
                 if !named.isEmpty {
                     deviceWords += 1
-                    guard case .device(let n, _)? = said, named.contains(n) else {
+                    guard case .device(let n, _, _)? = said, named.contains(P.cleanName(n)) else {
                         check(false, "life \(life): a placeholder names \(named) while the state is \(String(describing: said))"); break outer
                     }
                 }
                 nilTicks = 0
+                if p.wordsSent() != (shown != .words) { check(false, "life \(life): the words went, and the demand's change was not said right"); break outer }
+                shown = .words
             case nil:
                 if steady, running {
                     nilTicks += 1
@@ -675,6 +803,10 @@ outer: for life in 0..<20_000 {
             check(false, "life \(life): feeder \(String(describing: p.feeder)), state \(String(describing: p.show)), format \(p.formatIndex); the rule \(String(describing: feeding)), \(String(describing: said)), \(fmt)")
             break outer
         }
+        if p.demand.shows != (running ? shown?.rawValue : nil) || p.demand.why != (running ? trouble?.word : nil) || p.trouble != trouble {
+            check(false, "life \(life): the demand says \(String(describing: p.demand.shows)), \(String(describing: p.demand.why)); the rule \(String(describing: shown)), \(String(describing: trouble))"); break outer
+        }
+        if p.pollWait != (running ? 0.005 : 0.25) { check(false, "life \(life): the next ask in \(p.pollWait) s while running \(running)"); break outer }
         if p.demand.running != running || (!running && !p.demand.apps.isEmpty) { check(false, "life \(life): the demand \(p.demand) while running \(running)"); break outer }
         if p.demand.feeder != feeding.map(pid) || p.demand.v != 3 || p.demand.told != (said == nil ? nil : true) || (feeding != nil && p.feederPid != pid(feeding!)) {
             check(false, "life \(life): the demand's feeder \(String(describing: p.demand.feeder)), the rule \(String(describing: feeding.map(pid)))"); break outer
@@ -685,7 +817,8 @@ outer: for life in 0..<20_000 {
 check(lives == 20_000, "every life ran to its end (\(lives))")
 // Floors of the reach (the seed is fixed: 19,308 pictures and 29,861 device words since 36221617 made four of a
 // Sill's six cases a refusal, so fewer lives feed; 2026-12-15).
-check(framesSent > 15_000 && placeholdersSent > 100_000 && deviceWords > 25_000 && retiredSeen > 50_000 && steadyJudged > 30_000,
+check(picturesShown > 8_000 && unsendableSeen > 800 && quietSeen > 300, "and what the apps see: \(picturesShown) pictures shown, \(unsendableSeen) that could not go, \(quietSeen) words for a camera that sends nothing")
+check(framesSent > 12_000 && placeholdersSent > 100_000 && deviceWords > 25_000 && retiredSeen > 50_000 && steadyJudged > 30_000,
       "the lives reached every part: \(framesSent) pictures out, \(placeholdersSent) placeholders, \(deviceWords) naming a device, \(retiredSeen) frames retired by a state, \(steadyJudged) steady ticks judged")
 print("lives: \(framesSent) pictures out, \(placeholdersSent) placeholders, \(deviceWords) naming a device, \(retiredSeen) states retiring a frame, \(steadyJudged) steady ticks judged")
 print("\(checks) checks, \(failures) failed")

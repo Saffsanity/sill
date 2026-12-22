@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 X = "Sources/SillMenuBar/CameraExtensionState.swift"
 S = "Sources/CameraFeed/CameraSinkPolicy.swift"
+T = "Sources/CameraFeed/CameraFitPolicy.swift"
 M = [
     # Who may ask.
     ("the dry run refused as a real Sill", X, "        guard f.real else { return nil }\n", ""),
@@ -47,7 +48,7 @@ M = [
     ("superseded read as a failure", X, "            if f == .systemExtension(12) { return [] }\n", ""),
     ("System Settings' switch read backwards", X, "            m.disabledInSettings = !on\n", "            m.disabledInSettings = on\n"),
     # What the section shows.
-    ("the feed does not win", X, "        if sink == .feeding { return use.map { .inUse(app: $0.app, device: $0.device) } ?? .ready }\n", ""),
+    ("the feed does not win", X, "        if sink == .feeding || sink == .unseen { return use.map { .inUse(app: $0.app, device: $0.device) } ?? .ready }\n", ""),
     ("off shows the feed", X, "        guard m.switchOn else {\n            switch m.request {", "        guard m.switchOn || sink == .feeding else {\n            switch m.request {"),
     ("camera access denied not said", X, "        if sink == .cameraDenied { return .cameraDenied }\n", ""),
     ("turned off in System Settings not said", X, "        if m.disabledInSettings { return .disabledInSettings }\n", ""),
@@ -96,7 +97,7 @@ M = [
     ("fail:0 read", X, "w.hasPrefix(\"fail:\"), let n = Int(w.dropFirst(5)), (1...99).contains(n)", "w.hasPrefix(\"fail:\"), let n = Int(w.dropFirst(5)), (0...99).contains(n)"),
     ("any number of steps", X, "        guard !steps.isEmpty, steps.count <= 16 else { return nil }", "        guard !steps.isEmpty else { return nil }"),
     # The sink.
-    ("a pause shown live", S, "        case .device(let name, let pause): return .device(name: name, paused: pause != nil)",
+    ("a pause shown live", S, "        case .device(let name, let pause): return .device(name: name, paused: pause != nil, why: pause)",
      "        case .device(let name, _): return .device(name: name, paused: false)"),
     ("an app named twice", S, "            if !clean.isEmpty, !names.contains(clean) { names.append(clean) }", "            if !clean.isEmpty { names.append(clean) }"),
     ("two apps as one and more", S, "        case 2: joined = \"\\(first) and \\(names[1])\"\n", ""),
@@ -127,7 +128,7 @@ M = [
      "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)"),
     ("the row's approval without the triangle", X, "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true,",
      "case .awaitingApproval: return .button(RowCopy.openSettings, warning: false,"),
-    ("not fed read as not allowed", X, "        case .ready, .inUse, .notFed, .cameraDenied: return .allowed\n",
+    ("not fed read as not allowed", X, "        case .ready, .inUse, .noPicture, .notFed, .cameraDenied: return .allowed\n",
      "        case .ready, .inUse, .cameraDenied: return .allowed\n        case .notFed: return .words(RowCopy.notInstalled)\n"),
     ("turned off in Settings has no button", X, "        case .disabledInSettings: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)\n",
      "        case .disabledInSettings: return .words(RowCopy.installed)\n"),
@@ -172,6 +173,23 @@ M = [
     ("never looked at again when due", S, "            guard !stuck, running != nil else { return nil }\n            return max(0, ", "            guard stuck, running != nil else { return nil }\n            return max(0, "),
     ("due before now", S, "            return max(0, CameraSinkPolicy.callWait - (now - since))\n", "            return CameraSinkPolicy.callWait - (now - since)\n"),
     ("off the screen, no word of the devices", S, "        return onScreen ? what", "        return true ? what"),
+    # The pass again, the refusal that asks again, what the app sees, the fit (2026-12-22).
+    ("the pass written once", S, "        status == -50 && tries < passTries ? 0.05 : nil", "        nil"),
+    ("the pass written for good", S, "        status == -50 && tries < passTries ? 0.05 : nil", "        status == -50 ? 0.05 : nil"),
+    ("any failure written again", S, "        status == -50 && tries < passTries ? 0.05 : nil", "        status != 0 && tries < passTries ? 0.05 : nil"),
+    ("a second try for a second and a half", S, "    package static let passTries = 12", "    package static let passTries = 2"),
+    ("any refusal asked again", S, "        reason == CameraFeedPolicy.Refusal.unchecked.rawValue && tries < uncheckedTries ? 5 : nil", "        tries < uncheckedTries ? 5 : nil"),
+    ("unchecked asked for good", S, "        reason == CameraFeedPolicy.Refusal.unchecked.rawValue && tries < uncheckedTries ? 5 : nil", "        reason == CameraFeedPolicy.Refusal.unchecked.rawValue ? 5 : nil"),
+    ("a status said as it came", S, "            if why.hasPrefix(\"status \"), let status", "            if why.hasPrefix(\"never \"), let status"),
+    ("two reasons of one wording", S, "        case CameraFeedPolicy.Trouble.format.word: return \"they aren't in the format apps take\"", "        case CameraFeedPolicy.Trouble.format.word: return \"they aren't of the size the app takes\""),
+    ("no pause's reason written", S, "paused: pause != nil, why: pause)", "paused: pause != nil)"),
+    ("pictures no app sees said as in use", X, "        if sink == .unseen, let use { return .noPicture(app: use.app, device: use.device) }\n", ""),
+    ("pictures no app sees said as not fed", X, "        if sink == .feeding || sink == .unseen {", "        if sink == .feeding {"),
+    ("an upright picture never cropped", T, "        fillsUpright && height > width && into.width > into.height ? .fill : .bars", "        .bars"),
+    ("the switch without effect", T, "        fillsUpright && height > width && into.width > into.height ? .fill : .bars", "        height > width && into.width > into.height ? .fill : .bars"),
+    ("any other shape cropped", T, "        fillsUpright && height > width && into.width > into.height ? .fill : .bars", "        fillsUpright ? .fill : .bars"),
+    ("a tall frame's picture cropped", T, " && into.width > into.height ? .fill", " ? .fill"),
+    ("a scaled picture called cropped", T, "        if width * into.height == height * into.width {", "        if width == into.width, height == into.height {"),
     ("the line names another call", S, "has not come back from \\(call.rawValue) in", "has not come back from \\(Call.look.rawValue) in"),
 ]
 sys.exit(0 if module.mutate("camera-app", M, sys.argv[1]) else 1)

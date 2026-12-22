@@ -125,11 +125,21 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     private func configurationChanged() {
         guard running, let engine, let player else { return }
         let there = SillMicrophoneDevice.read(app: app)
-        switch changes.changed(engineRuns: engine.isRunning, feedThere: there.feed != nil && there.feed == feed, at: MicrophoneClock.now()) {
+        act(on: changes.changed(engineRuns: engine.isRunning, feedThere: there.feed != nil && there.feed == feed, at: MicrophoneClock.now()), engine, player)
+    }
+
+    func stands() {
+        guard running, let engine, let player else { return }
+        act(on: changes.stood(at: MicrophoneClock.now()), engine, player)
+    }
+
+    private func act(on answer: MicrophoneFeedPolicy.Answer, _ engine: AVAudioEngine, _ player: AVAudioPlayerNode) {
+        switch answer {
         case .keep:
             break
         case .restart:
             player.stop()
+            engine.stop()
             do {
                 try engine.start()
             } catch {

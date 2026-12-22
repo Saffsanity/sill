@@ -129,6 +129,46 @@ do {
 }
 check(D.Restarts.most == 5 && D.Restarts.window == 10, "five in ten seconds")
 
+// MARK: A Mac that keeps stopping it (2026-12-22)
+
+do {
+    // That night: the Mac's word turned every 0.21 s for as long as an app listened.
+    func night(limited: Bool, seconds: Double) -> (starts: Int, rests: Int, most: Int) {
+        var s = D.Starts(), t = 0.0, starts: [Double] = [], rests = 0
+        while t < seconds {
+            if !limited || s.start(at: t) { starts.append(t); t += 0.21 } else { rests += 1; t += D.Starts.rest; s = D.Starts() }
+        }
+        // The most in any minute: a Mac before 0.7.2 refuses the seventh.
+        let most = starts.indices.map { i in starts[i...].prefix { $0 - starts[i] < 60 }.count }.max() ?? 0
+        return (starts.count, rests, most)
+    }
+    let before = night(limited: false, seconds: 60), after = night(limited: true, seconds: 600)
+    check(before.starts == 286, "a minute of it without a limit: \(before.starts) starts")
+    check(after.starts == 50 && after.rests == 10 && after.most == 5, "ten minutes with it: \(after.starts) starts, \(after.most) in any minute, \(after.rests) rests")
+    // Control Center pulled down and up every few seconds: never held.
+    var hand = D.Starts(), held = 0
+    for i in 0..<100 { if !hand.start(at: Double(i) * 2.1) { held += 1 } }
+    check(held == 0, "a start every two seconds: never held (\(held))")
+    var e = D.Starts()
+    for k in 0..<D.Starts.limit { check(e.start(at: Double(k)), "start \(k + 1)") }
+    check(!e.start(at: 5) && e.made.count == D.Starts.limit, "one more within the span: no, and not counted")
+    check(!e.start(at: D.Starts.span - 0.001) && e.start(at: D.Starts.span), "the first one out of the span: one more")
+    check(D.Starts.limit == 5 && D.Starts.span == 10 && D.Starts.rest == 60, "five in ten seconds, then a minute")
+    // It rests: held by neither a call nor a missing microphone, and tried again by whatever may free it.
+    var h = D.Hold()
+    h.startedTooOften()
+    check(h.stands && h.rests && !h.failed && !h.interrupted && h.told(starting: false) == .restless, "it rests, and is said to")
+    check(h.lookAgain() && !h.stands && !h.rests, "tried again")
+    h.startedTooOften()
+    h.started()
+    check(h == D.Hold(), "a start that worked ends it")
+    h.startedTooOften(); h.began()
+    check(h.interrupted && !h.rests, "a call while it rests: the call")
+    h.ended()
+    check(h == D.Hold(), "whose end frees it")
+    check(D.restless(mac: "Mac mini") == "Mac mini kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now.", "the row's words")
+}
+
 // MARK: Awake, and the row's words
 
 check(D.lastUse(recording: true, stoppedAt: nil, now: 50) == 50 && D.lastUse(recording: true, stoppedAt: 20, now: 50) == 50, "recording: used now")

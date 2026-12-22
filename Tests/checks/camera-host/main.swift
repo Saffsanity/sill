@@ -367,9 +367,15 @@ do {
           "count: \(counted.line ?? "no line")")
     check(H.read(testHost: true, environment: [H.variable: "dump:/tmp/frames", H.logVariable: "1"]).hook == H.Hook(output: .dump("/tmp/frames"), script: [], log: true),
           "dump:DIR, and the log")
-    for bad in ["counts", "dump:", "dump", "png:/x", String(repeating: "x", count: 9)] {
+    // 2026-12-22: both ends' code run through to a stand-in app, with or without its pictures in a folder.
+    check(H.read(testHost: true, environment: [H.variable: "app"]).hook == H.Hook(output: .app(nil), script: [], log: false), "app")
+    let seen = H.read(testHost: true, environment: [H.variable: "app:/tmp/app", H.demandVariable: "1 on 1920x1080@30 PhotoBooth"])
+    check(seen.hook?.output == .app("/tmp/app")
+          && seen.line == "TEST: this host takes devices' cameras (SILL_TEST_CAMERA): its Sill Camera shows the frames to a stand-in app and counts what it sees, its first picture and words as PNGs in /tmp/app; 1 scripted step of its apps (SILL_TEST_CAMERA_DEMAND).",
+          "app:DIR: \(seen.line ?? "no line")")
+    for bad in ["counts", "dump:", "dump", "png:/x", "app:", "apps", "apple:/x", "app:" + String(repeating: "d", count: 1025), String(repeating: "x", count: 9)] {
         let r = H.read(testHost: true, environment: [H.variable: bad])
-        check(r.hook == nil && (r.line ?? "").hasSuffix("ignored: it takes count, or dump:DIR with DIR an existing folder's path."), "\(bad): refused")
+        check(r.hook == nil && (r.line ?? "").hasSuffix("ignored: it takes count or app, or dump:DIR or app:DIR with DIR an existing folder's path."), "\(bad.prefix(40)): refused")
     }
     check(H.parseOutput("dump:" + String(repeating: "d", count: 1025)) == nil && H.parseOutput("dump:" + String(repeating: "d", count: 1024)) != nil,
           "a folder's path of at most 1,024 bytes")
@@ -388,6 +394,101 @@ do {
           "with a script: \(scripted.line ?? "no line")")
     let badScript = H.read(testHost: true, environment: [H.variable: "count", H.demandVariable: "2 on"])
     check(badScript.hook == nil && (badScript.line ?? "").hasPrefix("SILL_TEST_CAMERA_DEMAND ignored, and with it SILL_TEST_CAMERA"), "a bad script: neither taken")
+}
+
+// MARK: - Whether the app sees the picture, in the log (2026-12-22, CameraWatch, docs/camera-plan.md §24)
+
+do {
+    // Whose second it is: a device that an app waits for or shows, never one that paused, left, or is not asked.
+    var r = Run()
+    r.ready()
+    check(r.p.live == nil, "nobody's camera: nothing to say")
+    r.join(1, key: "A", name: "iPhone Duo")
+    r.on(.format(1, offer))
+    check(r.p.live == nil, "offered, no app: nothing to say")
+    r.on(.appChanged(P.AppUse(name: "Photo Booth", width: 1920, height: 1080, fps: 30)))
+    check(r.p.live.map { "\($0)" } == "(app: Optional(\"Photo Booth\"), device: \"iPhone Duo\", fps: 30)", "an app uses it: \(String(describing: r.p.live))")
+    r.on(.format(1, CameraFormat(position: "front", pause: CameraFormat.background)))
+    check(r.p.live == nil, "paused: its own line says so")
+    r.on(.format(1, offer))
+    check(r.p.live != nil, "back")
+    r.on(.unlockedChanged(false))
+    check(r.p.live == nil, "locked: nothing")
+}
+do {
+    typealias W = CameraWatch
+    func second(app: String? = "Photo Booth", device: String = "iPhone Duo", arrived: Int = 30, kbps: Int = 4000, decoded: Int? = nil, handed: Int? = nil,
+                shows: CameraSight.Shows? = .picture, why: String? = nil, fitted: String? = "1080×1920 cropped to fill 1920×1080") -> W.Second {
+        W.Second(app: app, device: device, asked: 30, arrived: arrived, kbps: kbps, decoded: decoded ?? arrived, handed: handed ?? decoded ?? arrived, shows: shows, why: why, fitted: fitted)
+    }
+    /// The lines of these seconds, one a second.
+    func said(_ seconds: [W.Second?], _ w: inout W, from: Double = 0) -> [String] {
+        seconds.enumerated().compactMap { w.second($0.element, at: from + Double($0.offset)) }
+    }
+    check(W.pictureAfter == 2 && W.wordsAfter == 3 && W.slowAfter == 5 && W.slowSpacing == 60, "its waits")
+    var w = W()
+    let good = said(Array(repeating: second(), count: 600), &w)
+    check(good == ["Camera: Photo Booth shows iPhone Duo's picture: 30 fps arriving of 30 asked, 4.0 Mbps, 1080×1920 cropped to fill 1920×1080."],
+          "ten minutes of a picture: one line (\(good))")
+    // The night of 2026-12-22, as the log would have told it.
+    w = W()
+    let blind = said(Array(repeating: second(shows: .words, why: "macOS made no picture of them for apps (-12743)"), count: 60), &w)
+    check(blind == ["Camera: Photo Booth shows Sill Camera's words, not iPhone Duo's picture: 30 fps arriving of 30 asked, 30 decoded, 30 handed to Sill Camera, which shows none: macOS made no picture of them for apps (-12743)."],
+          "a minute of words over a live camera: one line (\(blind))")
+    // The first step that gave nothing is the one named; each other step anew.
+    w = W()
+    let steps = said([second(arrived: 0, shows: .words), second(arrived: 0, shows: .words), second(arrived: 0, shows: .words), second(arrived: 0, shows: .words),
+                      second(arrived: 12, decoded: 0, shows: .words), second(arrived: 30, decoded: 30, handed: 0, shows: .words),
+                      second(shows: .words), second(shows: .words, why: "later"), second(), second(), second()], &w)
+    check(steps == ["Camera: Photo Booth shows Sill Camera's words, not iPhone Duo's picture: 0 fps arriving of 30 asked.",
+                    "Camera: Photo Booth shows Sill Camera's words, not iPhone Duo's picture: 12 fps arriving of 30 asked, none decoded.",
+                    "Camera: Photo Booth shows Sill Camera's words, not iPhone Duo's picture: 30 fps arriving of 30 asked, 30 decoded, none handed to Sill Camera.",
+                    "Camera: Photo Booth shows Sill Camera's words, not iPhone Duo's picture: 30 fps arriving of 30 asked, 30 decoded, 30 handed to Sill Camera, which shows none: it doesn't say why.",
+                    "Camera: Photo Booth shows iPhone Duo's picture: 30 fps arriving of 30 asked, 4.0 Mbps, 1080×1920 cropped to fill 1920×1080."],
+          "each step named once, then the picture: \(steps.joined(separator: " | "))")
+    // Under three seconds of words is a camera that starts.
+    w = W()
+    check(said([second(arrived: 0, shows: .words), second(arrived: 3, shows: .words), second(), second()], &w).count == 1, "a start: the picture's line alone")
+    // Slow: under half of what was asked, for five seconds, at most once a minute.
+    w = W()
+    let slow = said([second(), second()] + Array(repeating: second(arrived: 4, kbps: 600), count: 100), &w)
+    check(slow == ["Camera: Photo Booth shows iPhone Duo's picture: 30 fps arriving of 30 asked, 4.0 Mbps, 1080×1920 cropped to fill 1920×1080.",
+                   "Camera: iPhone Duo's picture is slow in Photo Booth: 4 fps arriving of 30 asked, 0.6 Mbps.",
+                   "Camera: iPhone Duo's picture is slow in Photo Booth: 4 fps arriving of 30 asked, 0.6 Mbps."], "slow for 100 s: twice (\(slow))")
+    w = W()
+    check(said([second(), second()] + (0..<100).map { second(arrived: $0 % 5 == 4 ? 15 : 14) }, &w).count == 1, "half the rate every fifth second is not slow")
+    // Another use, another device, an app without a name, an output that says nothing.
+    w = W()
+    check(said([second(), second(), nil, second(), second()], &w).count == 2, "a use each: one line each")
+    w = W()
+    let two = said([second(), second(), second(device: "iPad", fitted: nil), second(device: "iPad", fitted: nil)], &w)
+    check(two.last == "Camera: Photo Booth shows iPad's picture: 30 fps arriving of 30 asked, 4.0 Mbps.", "another device: its own line (\(two))")
+    w = W()
+    check(said(Array(repeating: second(app: nil, arrived: 0, shows: .words), count: 9), &w) == ["Camera: An app shows Sill Camera's words, not iPhone Duo's picture: 0 fps arriving of 30 asked."], "an app Sill Camera cannot name")
+    w = W()
+    check(said(Array(repeating: second(shows: nil), count: 99), &w).isEmpty, "an output that says nothing of the app: no line")
+    // 20,000 random lives: never the same line twice in a row but for a slow one a minute on; never a word of a picture
+    // while words show, nor of words while the picture does; nothing in the first seconds of either.
+    var rand = Rand(state: 0x5111_CA3E_0024_1222), lines = 0
+    lives: for life in 0..<20_000 {
+        var w = W(), at = 0.0, last = "", lastAt = -1.0, run = 0, before: CameraSight.Shows?
+        for _ in 0..<rand.int(5...80) {
+            at += 1
+            let shows: CameraSight.Shows? = rand.chance(0.8) ? before : rand.chance(0.1) ? nil : rand.chance(0.5) ? .picture : .words
+            let s: W.Second? = shows == nil && rand.chance(0.5) ? nil : second(device: "iPad", arrived: rand.int(0...30), decoded: rand.int(0...3) * 10, handed: rand.int(0...3) * 10, shows: shows)
+            run = s != nil && shows != nil && shows == before ? run + 1 : 1
+            before = s == nil ? nil : shows
+            guard let line = w.second(s, at: at) else { continue }
+            lines += 1
+            let ofWords = line.contains("shows Sill Camera's words")
+            if ofWords != (shows == .words) || s == nil || shows == nil { check(false, "life \(life): \(line) while \(String(describing: shows))"); break lives }
+            if run < (ofWords ? W.wordsAfter : W.pictureAfter) { check(false, "life \(life): after \(run) s: \(line)"); break lives }
+            if line == last, !line.contains("is slow"), run > 5, at - lastAt < 2 { check(false, "life \(life): twice: \(line)"); break lives }
+            if line.contains("is slow"), last.contains("is slow"), at - lastAt < W.slowSpacing, run > Int(at - lastAt) { check(false, "life \(life): slow twice in \(at - lastAt) s"); break lives }
+            last = line; lastAt = at
+        }
+    }
+    check(lines > 20_000, "every life ran: \(lines) lines")
 }
 
 // MARK: - 20,000 random lives

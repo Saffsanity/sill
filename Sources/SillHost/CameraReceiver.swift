@@ -509,8 +509,8 @@ final class CameraTestOutput: CameraOutput, @unchecked Sendable {
         if CVPixelBufferGetPixelFormatType(picture) == kCVPixelFormatType_32BGRA { return picture }
         var made: CVPixelBuffer?, transfer: VTPixelTransferSession?
         guard CVPixelBufferCreate(nil, CVPixelBufferGetWidth(picture), CVPixelBufferGetHeight(picture), kCVPixelFormatType_32BGRA, nil, &made) == kCVReturnSuccess,
-              VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer) == noErr, let made, let transfer,
-              VTPixelTransferSessionTransferImage(transfer, from: picture, to: made) == noErr else { return nil }
-        return made
+              VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer) == noErr, let image = made, let session = transfer,
+              VTPixelTransferSessionTransferImage(session, from: picture, to: image) == noErr else { return nil }
+        return image
     }
 }

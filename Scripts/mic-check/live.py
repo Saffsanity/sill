@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """TEST ONLY: the devices' microphones on the Mac against synthetic test hosts on loopback (docs/microphone-plan.md
-§10.2, the gates M1 to M6, M9 and M10). Each case starts .build/release/SillHost --synthetic --pairing (a throwaway
+§10.2, the gates M1 to M6, M9, M10, and M11 of §13). Each case starts .build/release/SillHost --synthetic --pairing (a throwaway
 identity in a folder of the test's own) with SILL_TEST_LOOPBACK, SILL_TEST_SOFTWARE_ENCODER, SILL_TEST_NO_ROUTER and
 SILL_TEST_NO_SCREEN, so nothing touches the hardware encoder, the router or ScreenCaptureKit, and SILL_TEST_MIC_SINK
 (a WAV under OUT of exactly what Sill Microphone would hear; nothing played, no audio device opened). It pairs test
 clients by the host's links and drives Scripts/sillclient.py's --mic (Scripts/mic-check/tone.swift's packets),
 --mic-claim, --mic-end, --mic-flood, --mic-formats and --raw48 against it, then finds each of the tone's clicks in
 the WAV (analyze). No microphone, no speaker, no window, no encoder of this Mac's. Every host runs under a minute.
-Prints a verdict per rule; exits 1 on any FAIL.
+`engine` (M11) has the host's stand-in for Sill Microphone's sound engine say that its configuration changed, as the real
+one does after each start (SILL_TEST_MIC_ENGINE), and counts the recordings the device starts; MIC_HOST names another
+tree's SillHost to count with, as it was before. Prints a verdict per rule; exits 1 on any FAIL.
 
-    Scripts/mic-check/build.sh OUT/tools && python3 Scripts/mic-check/live.py OUT [nohook|live|two|lock|unpaired|hostile|setup|all]"""
+    Scripts/mic-check/build.sh OUT/tools && python3 Scripts/mic-check/live.py OUT [nohook|live|two|lock|unpaired|hostile|setup|engine|all]"""
 import os, re, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -293,14 +295,15 @@ def case_hostile(out, tools):
         pa = client(h, "flood", 12, "--tls", "--stats", "--device=ipad", f"--mic={tools}/tone.packets@1", "--mic-flood@5",
                     "--raw48=@2", "--raw48=02ffff@2.2", "--raw48=0301@2.4", "--raw48=05aa@2.6", "--raw48=017b22636f646563223a226f707573227d@2.8",
                     identity=a, background=True)
-        pb = client(h, "formats", 10, "--tls", "--stats", "--device=iphone", "--mic-formats=8@3", identity=b, background=True)
+        # 32 recordings in 3.7 s, under the ten messages a second: the thirty-first is one too many.
+        pb = client(h, "formats", 10, "--tls", "--stats", "--device=iphone", *[f"--mic-formats=8@{3 + 1.2 * i:g}" for i in range(4)], identity=b, background=True)
         ta, tb = finished(pa), finished(pb)
         verdict(any(s == "refused" for _, s, _ in states(ta)), f"the flooding device: refused: {[s for _, s, _ in states(ta)]}")
         verdict(bool(h.all(r"^Microphone: " + named("ipad") + r" sent [\d.]+ s of sound in a second: refused for a minute\.$")), "its line")
         h.next_tick()
         verdict(h.count("mic.dropped.malformed") >= 4, f"the malformed kind 48s dropped: {h.count('mic.dropped.malformed')}")
-        verdict(bool(h.all(r"^Microphone: " + named("iphone") + r" started more than 6 recordings in a minute: refused for a minute\.$")),
-                "the device starting 8 recordings at once: refused, its line")
+        verdict(bool(h.all(r"^Microphone: " + named("iphone") + r" started more than 30 recordings in a minute: refused for a minute\.$")),
+                f"the device starting 32 recordings in 4 s: refused, its line ({h.all(r'recordings in a minute')[:2]})")
         verdict(h.p.poll() is None, "the host still runs")
     finally:
         h.stop()
@@ -327,8 +330,40 @@ def case_setup(out, tools):
         h.stop()
 
 
+def case_engine(out, tools):
+    print("== engine (M11): the feed's sound engine says after each start that its configuration changed; the recordings a device starts", flush=True)
+    for engine, seconds in (("runs", 14), ("stops", 14), ("stands", 16), ("keepsStopping", 27)):
+        h = Host(out, "engine-" + engine, env={"SILL_TEST_MIC_ENGINE": engine})
+        try:
+            ident = paired(h, out, "ipad")
+            if not ident: return
+            text, code = client(h, "session", seconds, "--tls", "--stats", "--device=ipad", f"--mic={tools}/tone.packets@1", identity=ident)
+            h.next_tick()
+            starts = len(re.findall(r"  mic epoch \d+: ", text)); st = [s for _, s, _ in states(text)]
+            refused = h.all(r"^Microphone: .* recordings in a minute: refused for a minute\.$")
+            sp = spans(text)
+            heard = 0
+            if any(b - a >= 1.5 for a, b in sp):
+                res, line = analyze(h, tools, sp); heard = res["found"] if res else 0
+            print(f"     {engine}: {starts} recordings in {seconds - 1} s, {starts * 60 / (seconds - 1):.0f} a minute; {h.count('mic.engineStarts')} engines, "
+                  f"{h.count('mic.engineRestarts')} started again in place; {heard} clicks heard; {'refused' if refused else 'not refused'}; kind 16: {st}", flush=True)
+            lines = h.all(r"^Microphone: ")
+            verdict(not refused and "refused" not in st, f"{engine}: never refused")
+            if engine == "keepsStopping":
+                verdict(starts <= 3 and h.count("mic.engineRestarts") <= 12, f"{engine}: at most three recordings in its first 26 s: {starts}")
+                rests = [l for l in lines if "keeps stopping on this Mac; Sill tries it again in" in l]
+                verdict(len(rests) >= 2 and "in 5 s" in rests[0] and "in 15 s" in rests[1], f"{engine}: it rests, longer each time, and says so: {rests}")
+            else:
+                verdict(starts == 1 and st[:2] == ["idle", "inUse"] and "notReady" not in st, f"{engine}: one recording, and the device never hears of it: {st}")
+                verdict(heard >= (7 if engine != "stands" else 5), f"{engine}: the tone's clicks heard: {heard}")
+                verdict(len([l for l in lines if "’s sound goes into Sill Microphone: " in l]) == 1, f"{engine}: the log says once that the sound goes in: {[l for l in lines if 'goes into' in l][:1]}")
+                if engine == "stands": verdict(any("stands still; Sill starts it again." in l for l in lines), "stands: said, and started again")
+        finally:
+            h.stop()
+
+
 CASES = {"nohook": case_nohook, "live": case_live, "two": case_two, "lock": case_lock, "unpaired": case_unpaired,
-         "hostile": case_hostile, "setup": case_setup}
+         "hostile": case_hostile, "setup": case_setup, "engine": case_engine}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)

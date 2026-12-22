@@ -14,9 +14,9 @@ import Foundation
 ///   anything else one does. Without it an app always does.
 /// - `SILL_TEST_MIC_SETUP=PATH`: Sill Microphone's state, read once a second: `missing` or `notloaded` is not
 ///   set up (the list then says `microphone` 0 and kind 16 `notReady`), anything else (or no file) set up.
-/// - `SILL_TEST_MIC_ENGINE=runs|stops|keepsStopping`: its output says, 0.1 s after each start, that its configuration
-///   changed, as AVAudioEngine does once it was moved to Sill Microphone's feed (MicrophoneFeedPolicy): still running,
-///   stopped by it once, or stopped again after every start.
+/// - `SILL_TEST_MIC_ENGINE=runs|stops|keepsStopping|stands`: its output says, 0.1 s after each start, that its
+///   configuration changed, as AVAudioEngine does once it was moved to Sill Microphone's feed (MicrophoneFeedPolicy):
+///   still running, stopped by it once, stopped again after every start, or running with a timeline that stands still.
 /// - `SILL_TEST_MIC_LOG=1`: one line per epoch the playout starts and one a second of its numbers.
 enum MicrophoneTestHook {
     static let sinkVariable = "SILL_TEST_MIC_SINK"
@@ -25,7 +25,7 @@ enum MicrophoneTestHook {
     static let engineVariable = "SILL_TEST_MIC_ENGINE"
     static let logVariable = "SILL_TEST_MIC_LOG"
 
-    enum Engine: String, Equatable { case runs, stops, keepsStopping }
+    enum Engine: String, Equatable { case runs, stops, keepsStopping, stands }
 
     enum Sink: Equatable {
         case dry

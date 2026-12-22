@@ -6,6 +6,7 @@ import module
 F = "Sources/SillHost/CameraHostPolicy.swift"
 T = "Sources/SillHost/CameraTestHook.swift"
 B = "Sources/SillHost/MediaBacklog.swift"
+W = "Sources/SillHost/CameraWatch.swift"
 M = [
     # What waits for the receivers.
     ("any message but a frame waits, however long", B, "        return !sample && size <= small && pending + size <= most + reserve", "        return !sample"),
@@ -53,6 +54,28 @@ M = [
     # The TEST ONLY hook.
     ("the hook taken by any host", T, "        guard testHost else { return (nil, \"\\(variable) ignored: only a --synthetic test host takes it, never Sill.app.\") }\n", ""),
     ("odd sides in a script", T, "guard w >= 16, w <= 1920, w % 2 == 0, h >= 16, h <= 1920, h % 2 == 0 else { return nil }", "guard w >= 16, w <= 1920, h >= 16, h <= 1920 else { return nil }"),
+    ("the stand-in app never taken", T, "        if raw == \"app\" { return .app(nil) }\n", ""),
+    ("the stand-in app's folder read as the frames'", T, "        return kind == \"app:\" ? .app(dir) : .dump(dir)", "        return .dump(dir)"),
+    # The log's line on what the app sees (2026-12-22).
+    ("a second of a camera that paused", F, "        guard let h = holder, let o = offers[h], o.pause == nil, let id = o.session, wanted(id) else { return nil }", "        guard let h = holder, let o = offers[h], let id = o.session, wanted(id) else { return nil }"),
+    ("a second of a camera nobody asked", F, "o.pause == nil, let id = o.session, wanted(id) else { return nil }", "o.pause == nil, let id = o.session else { return nil }"),
+    ("the picture never said", W, "            if !pictureSaid, picture >= Self.pictureAfter {", "            if false, picture >= Self.pictureAfter {"),
+    ("the picture said each second", W, "                pictureSaid = true\n", ""),
+    ("the picture said at its first second", W, "    static let pictureAfter = 2", "    static let pictureAfter = 1"),
+    ("words said at their first second", W, "    static let wordsAfter = 3", "    static let wordsAfter = 1"),
+    ("words said each second", W, "            stepSaid = found.step\n", ""),
+    ("words said once for good", W, "            guard found.step != stepSaid else { return nil }", "            guard stepSaid == nil else { return nil }"),
+    ("nothing arriving called undecoded", W, "        if s.arrived == 0 { return (.arrive, \"\") }\n", ""),
+    ("nothing decoded called not handed over", W, "        if s.decoded == 0 { return (.decode, \", none decoded\") }\n", ""),
+    ("nothing handed over called Sill Camera's", W, "        if s.handed == 0 { return (.hand, \", \\(s.decoded) decoded, none handed to Sill Camera\") }\n", ""),
+    ("the last use remembered", W, "        guard let s else {\n            self = CameraWatch()\n            return nil\n        }", "        guard let s else { return nil }"),
+    ("one device's line for the next", W, "        if s.device != device {\n            self = CameraWatch()\n            device = s.device\n        }", "        device = s.device"),
+    ("the words' count kept over a picture", W, "            words = 0\n            stepSaid = nil\n", "            stepSaid = nil\n"),
+    ("the picture's count kept over words", W, "            picture = 0\n            slow = 0\n", "            slow = 0\n"),
+    ("slow never said", W, "            slow = s.arrived * 2 < s.asked ? slow + 1 : 0", "            slow = 0"),
+    ("half the rate is slow", W, "s.arrived * 2 < s.asked", "s.arrived * 2 <= s.asked + 2"),
+    ("slow said every second", W, "                slowSaidAt = now\n", ""),
+    ("one slow second is slow", W, "    static let slowAfter = 5", "    static let slowAfter = 1"),
     ("a script in the order written", T, "        return steps.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\\.element)", "        return steps"),
 ]
 sys.exit(0 if module.mutate("camera-host", M, sys.argv[1]) else 1)

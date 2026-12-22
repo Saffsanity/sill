@@ -18,6 +18,8 @@ protocol MicrophoneOutput: AnyObject {
     /// The timeline began afresh by itself (its sound engine stopped and was started again where it was): what was
     /// scheduled on the old one is gone. Neither `onReady` nor the device hears of it.
     var onRestart: (() -> Void)? { get set }
+    /// Its timeline stands still though it runs (MicrophoneWatch): it starts it again, or rests.
+    func stands()
     /// Starts watching Sill Microphone (its setup, the apps that read it).
     func watch()
     /// Starts the player's timeline; false when it cannot (no feed). Then `reading` gives its place.
@@ -67,6 +69,7 @@ final class MicrophoneTestOutput: MicrophoneOutput {
     private var changes = MicrophoneFeedPolicy()
     private var engine = 0
     private var resting = false
+    private var stuck = false
     let ioBuffer = 0.010
     let outputLatency = 0.0
     private var watchTimer: DispatchSourceTimer?
@@ -146,40 +149,55 @@ final class MicrophoneTestOutput: MicrophoneOutput {
     private func engineStarted() {
         engine += 1
         Stats.shared.bump("mic.engineStarts")
-        engineChanges(engine, stopped: hook.engine == .stops)
+        stuck = hook.engine == .stands
+        engineChanges(engine, stopped: hook.engine == .stops || hook.engine == .keepsStopping)
     }
+
+    func stands() { act(on: changes.stood(at: MicrophoneClock.now()), engine) }
 
     private func engineChanges(_ n: Int, stopped: Bool) {
         queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, self.running, self.engine == n else { return }
-            switch self.changes.changed(engineRuns: !stopped, feedThere: true, at: MicrophoneClock.now()) {
-            case .keep:
-                break
-            case .restart:
-                Stats.shared.bump("mic.engineRestarts")
-                self.onRestart?()
-                // `keepsStopping`: whatever stops it stops it again.
-                if self.hook.engine == .keepsStopping { self.engineChanges(n, stopped: true) }
-            case .rest(let seconds):
-                print(MicrophoneFeedPolicy.restLine(seconds))
-                self.running = false
-                self.resting = true
-                self.ready = false
-                self.onReady?(false)
-                self.queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
-                    guard let self else { return }
-                    self.resting = false
-                    self.ready = Self.setUp(self.hook)
-                    if self.ready { self.onReady?(true) }
-                }
-            case .gone:
-                break
+            self.act(on: self.changes.changed(engineRuns: !stopped, feedThere: true, at: MicrophoneClock.now()), n)
+        }
+    }
+
+    /// As SillMicrophoneFeed does it, with no engine.
+    private func act(on answer: MicrophoneFeedPolicy.Answer, _ n: Int) {
+        switch answer {
+        case .keep:
+            break
+        case .restart:
+            Stats.shared.bump("mic.engineRestarts")
+            stuck = false
+            pending = []
+            lastEnd = nil
+            onRestart?()
+            // `keepsStopping`: whatever stops it stops it again.
+            if hook.engine == .keepsStopping { engineChanges(n, stopped: true) }
+        case .rest(let seconds):
+            print(MicrophoneFeedPolicy.restLine(seconds))
+            running = false
+            resting = true
+            ready = false
+            onReady?(false)
+            queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                guard let self else { return }
+                self.resting = false
+                self.ready = Self.setUp(self.hook)
+                if self.ready { self.onReady?(true) }
             }
+        case .gone:
+            running = false
+            ready = false
+            onReady?(false)
+            ready = Self.setUp(hook)
+            if ready { onReady?(true) }
         }
     }
 
     func reading() -> (sample: Double, time: Double)? {
-        guard let t0 else { return nil }
+        guard let t0, !stuck else { return nil }
         return (Double(rendered), t0 + Double(rendered) / 48_000)
     }
 

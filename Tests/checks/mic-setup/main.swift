@@ -38,10 +38,14 @@ check(C.rowAllowed(.setUp) && C.rowAllowed(.old) && !C.rowAllowed(.notLoaded) &&
 check(C.rowButton(.missing) == "Install…" && C.rowButton(.notLoaded) == "Restart Sound…" && C.rowButton(.old) == "Update…"
       && C.rowButton(.setUp) == "Open Sound Settings…", "the row's buttons")
 check(C.inUse(device: "iPad") == "Sill Microphone hears iPad." && C.inUse(device: nil) == "Sill Microphone hears a device.", "the menu's line")
+// 2026-12-22: what a person hears of a refusal, and of a sound that keeps stopping.
+check(C.refused(device: "iPhone") == "iPhone’s microphone kept starting over. Sill takes it again within a minute."
+      && C.refused(device: nil) == "A device’s microphone kept starting over. Sill takes it again within a minute.", "the menu's line while one is refused")
+check(C.restless == "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself; if it stays silent, restart the Mac.", "Settings' line while its sound keeps stopping")
 check(C.failed(.install, detail: nil) == "Sill Microphone wasn’t installed." && C.failed(.remove, detail: "x") == "Sill Microphone wasn’t removed. x"
       && C.failed(.restart, detail: String(repeating: "y", count: 500)).count == "This Mac’s sound wasn’t restarted. ".count + 200, "a failure, its detail cut")
 var words = [C.switchTitle, C.footnote, C.install, C.update, C.restart, C.remove, C.rowTitle, C.rowExplanation, C.installed, C.openSound,
-             C.installPrompt, C.removePrompt, C.restartPrompt, C.rowWord] + all.compactMap(C.line) + all.map(C.rowButton)
+             C.installPrompt, C.removePrompt, C.restartPrompt, C.rowWord, C.restless, C.refused(device: nil)] + all.compactMap(C.line) + all.map(C.rowButton)
 words += [C.failed(.install, detail: nil), C.failed(.remove, detail: nil), C.failed(.restart, detail: nil)]
 check(words.allSatisfy { !$0.contains("'") && !$0.contains("\"") && !$0.contains("...") }, "typographic quotes and ellipses only")
 check([C.install, C.update, C.restart, C.remove, C.openSound].allSatisfy { $0.hasSuffix("…") }, "each button that asks more ends in …")

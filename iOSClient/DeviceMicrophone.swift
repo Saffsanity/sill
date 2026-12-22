@@ -96,22 +96,23 @@ enum DeviceMicrophone {
 
     /// The recording starts and stops at the Mac's word (kind 16: an app uses Sill Microphone, or none does), and a Mac whose
     /// word keeps turning would have it begin again and again, each time a new voice engine here and a new decoder there,
-    /// and never a sound: on 2026-12-22 one did, six times in 1.3 s, each minute anew. At most `most` starts in `window`
+    /// and never a sound: on 2026-12-22 one did, six times in 1.3 s, each minute anew. At most `limit` starts in `span`
     /// seconds; past that the microphone rests for `rest` seconds, the Mac hears a pause, and the row says why
-    /// (`restless`). Whatever the person does starts it afresh, and so does a new session.
+    /// (`restless`). Whatever the person does starts it afresh, and so does a new session. A Mac before 0.7.2 refuses the
+    /// seventh start in a minute, and that refusal never ended: five and a minute's rest never reach it.
     struct Starts: Equatable {
-        static let most = 5
-        static let window: Double = 10
-        static let rest: Double = 30
-        private(set) var times: [Double] = []
+        static let limit = 5
+        static let span: Double = 10
+        static let rest: Double = 60
+        private(set) var made: [Double] = []
 
         init() {}
 
         /// Whether the recording may start at `now` (seconds of a clock that never goes back); counted when it may.
         mutating func start(at now: Double) -> Bool {
-            times.removeAll { now - $0 >= Self.window }
-            guard times.count < Self.most else { return false }
-            times.append(now)
+            made.removeAll { now - $0 >= Self.span }
+            guard made.count < Self.limit else { return false }
+            made.append(now)
             return true
         }
     }
@@ -132,7 +133,7 @@ enum DeviceMicrophone {
     }
 
     static func restless(mac: String) -> String {
-        "\(mac) kept stopping this microphone, so it rests for half a minute. Turn this off and on to try again now."
+        "\(mac) kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now."
     }
 
     static func awake(device: String) -> String { "This \(device) stays awake meanwhile." }

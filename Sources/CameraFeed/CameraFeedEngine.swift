@@ -30,6 +30,9 @@ package final class CameraFeedEngine {
 
     package init() { lastDemand = CameraFeedPolicy.encode(policy.demand) }
 
+    /// Whether a device's picture is kept here: none is once its camera paused, stopped or belongs to another.
+    package var holdsPicture: Bool { newest != nil }
+
     // MARK: Who feeds it, what apps want
 
     package func sinkStart(client: UUID, seen: CameraFeedPolicy.Seen) -> CameraFeedPolicy.SinkVerdict {

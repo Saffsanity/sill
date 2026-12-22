@@ -307,7 +307,7 @@ extension StreamClient {
         if records, !micRecording, !micStarts.start(at: ProcessInfo.processInfo.systemUptime) {
             // The Mac stopped and started it over and over: it rests, the Mac hears a pause, and it is tried again later.
             #if DEBUG
-            print("mic: started \(DeviceMicrophone.Starts.most) times in \(Int(DeviceMicrophone.Starts.window)) s at the Mac's word: it rests \(Int(DeviceMicrophone.Starts.rest)) s")
+            print("mic: started \(DeviceMicrophone.Starts.limit) times in \(Int(DeviceMicrophone.Starts.span)) s at the Mac's word: it rests \(Int(DeviceMicrophone.Starts.rest)) s")
             #endif
             micHold.startedTooOften()
             microphoneUpdate()
@@ -499,7 +499,7 @@ extension StreamClient {
                                        mac: macName.isEmpty ? "the Mac" : macName,
                                        device: StreamClient.deviceWord, otherWindow: micOtherWindow)
         guard case .shown(let enabled, let words) = row else { return row }
-        if enabled, sharesMicrophone, micHold.rests {
+        if enabled, sharesMicrophone, micHold.told(starting: micRecording && !micRuns) == .restless {
             return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? "The Mac" : macName))
         }
         return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: MicrophoneLight.shows(self),

@@ -697,7 +697,7 @@ public enum MicrophonePolicy {
         }
         public static func olderMac(mac: String) -> String { "Update Sill on \(mac) to use this." }
         public static func refused(mac: String, device: String) -> String {
-            "\(mac) stopped taking this \(device)’s microphone because it kept starting over. It tries again by itself within a minute."
+            "\(mac) stopped taking this \(device)’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
         }
         public static let denied = "Sill isn’t allowed to use the microphone. You can allow it in Settings."
         public static let openSettings = "Open Settings"

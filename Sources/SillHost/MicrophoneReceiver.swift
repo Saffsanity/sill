@@ -39,6 +39,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var source: (session: Int, epoch: Int, framesPerPacket: Int)?
     private var kept: [Int: [Float]] = [:]
     private var deadlineTimer: DispatchSourceTimer?
+    /// The path's last second, for the log's line on whether the sound arrives (MicrophoneWatch): the packets taken, and
+    /// where the output's timeline stood.
+    private var watch = MicrophoneWatch()
+    private var packetsNow = 0
+    private var lastSample: Double?
     /// When the playout last lost its source; the output stops `idleAfter` later.
     private var idleSince: Double?
     static let idleAfter = 10.0
@@ -198,6 +203,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         let r = policy.takesPackets(id, epoch: p.epoch, packets: p.packets.count, framesPerPacket: fpp, at: now)
         apply(r.effects)
         guard r.take, let src = source, src.session == id, src.epoch == p.epoch, let decoder else { return }
+        packetsNow += p.packets.count
         // A stamp more than a day from this Mac's clock is no capture time (a device's clock is seconds or minutes off at
         // most): dropped, so no placement the playout makes of it can leave the timeline's range.
         guard stamp.isFinite, abs(stamp - Date().timeIntervalSince1970) < Self.maxClockSkew else {
@@ -366,6 +372,16 @@ final class MicrophoneReceiver: @unchecked Sendable {
                   + "jumps \(s.jumps), frames +\(s.framesAdded) -\(s.framesDropped), joins \(s.joins), duplicates \(s.duplicates)")
         }
         Stats.shared.bump("mic.late", by: s.late)
+        // Whether the app that records gets this, in one line; and a feed that stands still is started again.
+        let sample = output.running ? output.reading()?.sample : nil
+        let said = watch.second(policy.inUseSession(at: t).map { id in
+            MicrophoneWatch.Second(device: policy.inUse(at: t) ?? "A device", recording: source?.session == id, packets: packetsNow,
+                                   moved: sample != nil && sample != lastSample, delayMs: Int((s.delay * 1000).rounded()))
+        })
+        packetsNow = 0
+        lastSample = sample
+        if let line = said.line { print(line) }
+        if said.stands { output.stands() }
         if let since = idleSince, t - since >= Self.idleAfter, output.running {
             output.stop()
             apply(model.reset(.playback))
