@@ -171,6 +171,24 @@ func runEncodeTest(window w: SCWindow, seconds: Double) async {
             cfg.showsCursor = false
             if v.contains("cs709") { cfg.colorSpaceName = CGColorSpace.itur_709 } else if !v.contains("nocs") { cfg.colorSpaceName = CGColorSpace.sRGB }
             if v.contains("matrix709") { cfg.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2 }
+            // display / displaycrop: captured as Sill captures a Desktop: the whole display the window is on, at the
+            // display's own pixels; or that display cropped to the window's frame (sourceRect) at 2×, as Sill does for
+            // a picture on its Virtual Desktop.
+            var filter = SCContentFilter(desktopIndependentWindow: w)
+            if v.contains("display") || v.contains("displaycrop") {
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                let mid = CGPoint(x: w.frame.midX, y: w.frame.midY)
+                guard let d = content.displays.first(where: { $0.frame.contains(mid) }) ?? content.displays.first else { print("no display"); continue }
+                filter = SCContentFilter(display: d, excludingWindows: [])
+                if v.contains("displaycrop") {
+                    cfg.sourceRect = CGRect(x: w.frame.minX - d.frame.minX, y: w.frame.minY - d.frame.minY, width: w.frame.width, height: w.frame.height)
+                    cfg.ignoreShadowsDisplay = true
+                } else {
+                    let mode = CGDisplayCopyDisplayMode(d.displayID)
+                    cfg.width = (mode?.pixelWidth ?? d.width) & ~1; cfg.height = (mode?.pixelHeight ?? d.height) & ~1
+                }
+                print("   display \(d.displayID): \(d.width)×\(d.height) points, mode \(CGDisplayCopyDisplayMode(d.displayID).map { "\($0.pixelWidth)×\($0.pixelHeight) at \($0.refreshRate) Hz" } ?? "?")")
+            }
             print("variant \(name): capture \(cfg.width)×\(cfg.height) at 120 asked, \(mbps) Mbit/s")
             let tester = try EncTester(width: cfg.width, height: cfg.height, fps: 120, mbps: mbps, variants: v)
             // idle2: a second full-size hardware session kept open and unused, as Sill keeps a spare. busy2: a second
@@ -199,7 +217,7 @@ func runEncodeTest(window w: SCWindow, seconds: Double) async {
                 t.resume(); burst = t
             }
             defer { burst?.cancel(); if let second { VTCompressionSessionInvalidate(second.session) } }
-            let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: w), configuration: cfg, delegate: tester)
+            let stream = SCStream(filter: filter, configuration: cfg, delegate: tester)
             try stream.addStreamOutput(tester, type: .screen, sampleHandlerQueue: DispatchQueue(label: "probe.enc"))
             try await stream.startCapture()
             try await Task.sleep(for: .seconds(seconds))

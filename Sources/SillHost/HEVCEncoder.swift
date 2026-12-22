@@ -465,6 +465,9 @@ final class HEVCEncoder {
             encodeTimes.count += 1
             encodeTimes.sum += turnaround
             encodeTimes.longest = max(encodeTimes.longest, turnaround)
+            // The second's line says how long frames took: enc.usSum / enc.out is the microseconds a frame, measured
+            // from its hand-over to its return (2026-12-22, to see the encoder's speed when it is not overloaded too).
+            if !quiet { Stats.shared.bump("enc.usSum", by: Int(turnaround * 1_000_000)) }
         }
         let outcome = mailbox.returned(id, now: now)
         // Queued before the lock is released, like every frame let in (`admitLocked`).
