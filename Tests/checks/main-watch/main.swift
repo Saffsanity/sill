@@ -421,7 +421,12 @@ do {
         return (l, asked.with { $0.went } > 0)
     }
     // A panel run from within the main queue: its loop turns, the queue does not. (The loop's modes are the common ones.)
-    var r = held { turn(1.8) }
+    // A timer keeps it turning, as a panel's own events do: a loop with nothing to wait for ends at once.
+    var r = held {
+        let events = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in }
+        turn(1.8)
+        events.invalidate()
+    }
     check(!r.went && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "a loop that turns is a question: \(r.lines.suffix(3))")
     // A call macOS may ask about, and the same without that word.
     r = held { MainWork.run("the keychain", mayAsk: true) { Thread.sleep(forTimeInterval: 1.8) } }
