@@ -127,6 +127,7 @@ extension StreamClient {
             guard let self else { return }
             self.clipboardAppActive = false
             self.updateClipboardChipClock()
+            self.syncNoticeAppChanged(active: false)
         }
         center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.updateClipboardChipClock()
@@ -261,6 +262,7 @@ extension StreamClient {
     func clipboardBecameActive() {
         clipboardAppActive = true
         updateClipboardChipClock()
+        syncNoticeAppChanged(active: true)
         // The app's and its scene's notifications come together: one look.
         if let last = clipboardActivatedAt, uptime - last < 0.5 { return }
         clipboardActivatedAt = uptime

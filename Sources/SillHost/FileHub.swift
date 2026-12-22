@@ -40,6 +40,8 @@ final class FileHub: @unchecked Sendable {
         var folder = FileStore.defaultDestination
         /// That place in a device's words ("Downloads › Sill").
         var place = FilesCopy.defaultPlace
+        /// This Mac's name as its devices know it, for words sent to one from before a reason.
+        var mac = "This Mac"
         /// Each connected session: its name for the log and Where from, whether its key is on the trust list now
         /// (StreamCoordinator.sessionPaired), whether its hello takes files, and what its window reads.
         var peers: [ObjectIdentifier: Peer] = [:]
@@ -145,6 +147,8 @@ final class FileHub: @unchecked Sendable {
     private let testFree: UInt64?
     /// Where the .zip files of documents saved as packages are made (FileItems.zipFolder; a check's scratch folder).
     private let zipFolder: URL
+    /// How long a pick's panel waits: FilePolicy.panelLimit. TEST ONLY: the file-hub check's own, set before its picks.
+    var panelLimit = FilePolicy.panelLimit
     /// The Sill Folder's rounds (docs/files-sync-plan.md), on this queue.
     let folderSync: FolderSync
     /// A device's offer or pick: a person at it (DisplayWake). On `sill.files`.
@@ -280,6 +284,26 @@ final class FileHub: @unchecked Sendable {
                 return
             }
             prepare(urls, to: connection, pick: transfer)
+        }
+    }
+
+    /// The pick's Open panel is up: in the devices' picture, or on this Mac's own screen alone. The device that asked is told
+    /// where to look (`picking`); nothing once the pick is over.
+    func pickShown(_ connection: NWConnection, transfer: UInt32, inPicture: Bool) {
+        queue.async { [self] in
+            let id = ObjectIdentifier(connection)
+            guard pick?.id == id, pick?.transfer == transfer else { return }
+            sendMessage(.picking(transfer: transfer, inPicture: inPicture), connection)
+            if testLog { print("Test files: told \(name(id)) the panel is \(inPicture ? "in its picture" : "on this Mac's screen alone")") }
+        }
+    }
+
+    /// The pick of `connection` ends without files, from the main actor (a device picked another source, which the panel is
+    /// not in): the device is told, and the panel's owner to close it (`onPickClosed`).
+    func endPick(_ connection: NWConnection, transfer: UInt32, _ reason: FileReason) {
+        queue.async { [self] in
+            guard let p = pick, p.id == ObjectIdentifier(connection), p.transfer == transfer else { return }
+            closePick(reason, tellPeer: true)
         }
     }
 
@@ -637,7 +661,10 @@ final class FileHub: @unchecked Sendable {
         guard let p = pick else { return }
         pick = nil
         pickClosed[p.id] = Self.clock()
-        if tellPeer { sendMessage(.cancel(transfer: p.transfer, reason: reason), p.connection) }
+        // Its time is a reason a device from before it does not know: it shows these words as they are.
+        let message = reason == .tookTooLong ? FilesCopy.reasonLine(reason.rawValue, mac: context.mac, device: name(p.id)) : nil
+        if tellPeer { sendMessage(.cancel(transfer: p.transfer, reason: reason, message: message), p.connection) }
+        if reason == .tookTooLong { print(FilesCopy.notOfferedLine(reason.rawValue, device: name(p.id))) }
         if testLog { print("Test files: the pick of \(name(p.id)) closed: \(reason.rawValue)") }
         onPickClosed?(p.id, p.transfer)
         running()
@@ -886,7 +913,7 @@ final class FileHub: @unchecked Sendable {
                 self.perform(o.sender.tick(now: now), o, id: id)
                 if self.outgoing[id] === o { self.pump(o, id: id) }
             }
-            if let p = self.pick, now - p.at >= FilePolicy.panelLimit { self.closePick(.nothingChosen, tellPeer: true) }
+            if let p = self.pick, now - p.at >= self.panelLimit { self.closePick(.tookTooLong, tellPeer: true) }
         }
         timer = t
         t.resume()
@@ -897,14 +924,20 @@ final class FileHub: @unchecked Sendable {
     /// TEST ONLY, honoured only by a test host (DoorPolicy.isTestHost): SILL_TEST_FILES_DIR (the folder; a
     /// synthetic host's default is its own under $TMPDIR, never ~/Downloads), SILL_TEST_FILES_LOG=1,
     /// SILL_TEST_FILES_FREE=<bytes>, SILL_TEST_FILES_PICK=<path>[:<path>…] (a device's pick answered with these
-    /// files, no Open panel, and the list says `files` 2) and SILL_TEST_FILES_OFFER='<s> <path>[:<path>…]' (s
-    /// seconds after a device whose hello takes files connects, the host offers it these files, as Sill's menu
-    /// would). Their names are in TestHooks, which says when one is ignored.
+    /// files, no Open panel, and the list says `files` 2; each time one line says where the panel would be: PickPanel),
+    /// SILL_TEST_FILES_PICK_WAIT=<s> with it (answered after s seconds, the Desktop shown meanwhile as for the panel and the
+    /// device told; `none`: never, as a panel nobody uses), SILL_TEST_FILES_PICK_VIEW=<what> (what streams, as though:
+    /// PickPanel.testView) and SILL_TEST_FILES_OFFER='<s> <path>[:<path>…]' (s seconds after a device whose hello takes
+    /// files connects, the host offers it these files, as Sill's menu would). Their names are in TestHooks, which says when
+    /// one is ignored.
     struct Hooks: Equatable {
         var folder: URL?
         var log = false
         var free: UInt64?
         var pick: [URL]?
+        /// How long the pick waits, `.infinity` for `none`; nil: answered at once, nothing shown for it.
+        var pickWait: Double?
+        var pickView: String?
         var offer: (seconds: Double, urls: [URL])?
         /// SILL_TEST_SYNC_DIR (docs/files-sync-plan.md §7): the Sill Folder on, in this folder.
         var sync: URL?
@@ -915,6 +948,7 @@ final class FileHub: @unchecked Sendable {
 
         static func == (a: Hooks, b: Hooks) -> Bool {
             a.folder == b.folder && a.log == b.log && a.free == b.free && a.pick == b.pick && a.sync == b.sync && a.syncFlat == b.syncFlat
+                && a.pickWait == b.pickWait && a.pickView == b.pickView
                 && a.offer?.seconds == b.offer?.seconds && a.offer?.urls == b.offer?.urls && a.lines == b.lines
         }
     }
@@ -933,6 +967,10 @@ final class FileHub: @unchecked Sendable {
         if let free = env["SILL_TEST_FILES_FREE"], let n = UInt64(free) { h.free = n }
         let paths = { (s: Substring) in s.split(separator: ":").map { URL(fileURLWithPath: String($0)) } }
         if let p = env["SILL_TEST_FILES_PICK"], !p.isEmpty { h.pick = paths(Substring(p)) }
+        if h.pick != nil, let w = env["SILL_TEST_FILES_PICK_WAIT"] {
+            h.pickWait = w == "none" ? .infinity : Double(w).flatMap { $0 >= 0 && $0 < 600 ? $0 : nil }
+        }
+        if h.pick != nil, let v = env["SILL_TEST_FILES_PICK_VIEW"], !v.isEmpty { h.pickView = v }
         if let o = env["SILL_TEST_FILES_OFFER"], let space = o.firstIndex(of: " "), let s = Double(o[..<space]), s >= 0 {
             let urls = paths(o[o.index(after: space)...])
             if !urls.isEmpty { h.offer = (s, urls) }
@@ -946,7 +984,11 @@ final class FileHub: @unchecked Sendable {
         // One line, only when one of them is set: a host's output is otherwise what it was (the CLI's stdout).
         if dir || h.log || h.free != nil || h.pick != nil || h.offer != nil {
             var line = "Test files: folder \(h.folder?.path ?? "default")\(h.log ? ", each decision logged" : "")\(h.free.map { ", free space \($0) bytes" } ?? "")"
-            if let p = h.pick { line += ", a pick answered with \(p.count == 1 ? "1 file" : "\(p.count) files")" }
+            if let p = h.pick {
+                line += ", a pick answered with \(p.count == 1 ? "1 file" : "\(p.count) files")"
+                if let w = h.pickWait { line += w == .infinity ? " never" : " after \(w) s" }
+                if let v = h.pickView { line += ", as though \(v)" }
+            }
             if let o = h.offer { line += ", \(o.urls.count == 1 ? "1 file" : "\(o.urls.count) files") offered \(o.seconds) s after a device connects" }
             h.lines.append(line)
         }

@@ -328,6 +328,20 @@ final class WindowCatalog {
     /// One of this process's own windows (Settings, the log, the pairing window with its code).
     static func isOwn(_ w: SCWindow) -> Bool { w.owningApplication?.processID == ownPID }
 
+    /// This process's own window `number`, on screen: a device's Get Files' Open panel, the one window of Sill's a Desktop's
+    /// capture ever takes in (PickPanel). Looked for until `seconds` have passed, as a panel's window comes up a moment after
+    /// it opens; nil when macOS does not list it.
+    func ownWindow(_ number: CGWindowID, within seconds: TimeInterval = 2) async -> SCWindow? {
+        guard number != 0, !Self.screenless else { return nil }
+        let start = ContinuousClock.now
+        while true {
+            if let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: true, timeout: 2),
+               let w = all.windows.first(where: { $0.windowID == number && Self.isOwn($0) }) { return w }
+            guard CatalogLook.seconds(ContinuousClock.now - start) < seconds else { return nil }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     /// The displays macOS has active now (connected, awake, drawable; Sill's own virtual display too
     /// while it exists), by ID: what the last look's display is judged against before a capture is
     /// built from it (CatalogLook). No ScreenCaptureKit call. Empty when the call fails.

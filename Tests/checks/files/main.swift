@@ -75,12 +75,15 @@ eq(json(FileTransfer.done(transfer: 5, kept: ["a.pdf", "b"], place: "Downloads �
    #"{"kept":["a.pdf","b"],"op":"done","place":"Downloads › Sill","transfer":5}"#, "a done")
 eq(json(FileTransfer.cancel(transfer: 5, reason: .stalled)), #"{"op":"cancel","reason":"stalled","transfer":5}"#, "a cancel")
 eq(json(FileTransfer.pick(transfer: 5)), #"{"op":"pick","transfer":5}"#, "a pick")
-eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick", "syncList", "syncPlan", "syncAsk"],
-   "the seven ops and the Sill Folder's three (Tests/checks/folder-sync)")
+eq(json(FileTransfer.picking(transfer: 5, inPicture: true)), #"{"inPicture":true,"op":"picking","transfer":5}"#, "the pick's panel, in the picture")
+eq(json(FileTransfer.picking(transfer: 5, inPicture: false)), #"{"inPicture":false,"op":"picking","transfer":5}"#, "the pick's panel, on the Mac alone")
+check(!json(FileTransfer.pick(transfer: 5)).contains("inPicture"), "inPicture nowhere else")
+eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick", "picking", "syncList", "syncPlan", "syncAsk"],
+   "the eight ops and the Sill Folder's three (Tests/checks/folder-sync)")
 eq(FileReason.allCases.map(\.rawValue), ["off", "notPaired", "locked", "busy", "tooMany", "tooBig", "noRoom", "rate", "declined",
                                          "noAnswer", "stalled", "damaged", "lost", "cantSave", "cantRead", "nothingChosen", "background",
-                                         "cancelled", "dark"],
-   "the nineteen reasons")
+                                         "cancelled", "dark", "tookTooLong"],
+   "the twenty reasons")
 for op in FileOp.allCases {
     let t = FileTransfer(op: op.rawValue, transfer: 1)
     check(FileTransfer.parse(t.payload ?? Data()) == t && FileTransfer.parse(t.payload ?? Data())?.knownOp == op, "\(op) round-trips")
@@ -835,6 +838,17 @@ func inc(_ phase: IncomingFiles.Phase, names: [String] = ["IMG_1204.heic"], tota
 }
 eq(DC.incomingTitle(inc(.picking, names: [], total: 0), mac: "Mac mini", device: "iPad"), "Choose files on Mac mini", "Get Files waiting for the Mac's panel")
 eq(DC.incomingAnnouncement(inc(.picking, names: [], total: 0), mac: "Mac mini", device: "iPad"), "Choose files on Mac mini.", "and so announced")
+var pickInPicture = inc(.picking, names: [], total: 0)
+check(!pickInPicture.inPicture, "in the picture only once the Mac says so")
+pickInPicture.inPicture = true
+eq(DC.incomingTitle(pickInPicture, mac: "Mac mini", device: "iPad"), "Choose the files on Mac mini’s picture", "the panel in the picture")
+eq(DC.incomingAnnouncement(pickInPicture, mac: "Mac mini", device: "iPad"), "Choose the files on Mac mini’s picture.", "and so announced")
+eq(DC.incomingTitle(inc(stop("tookTooLong", byPeer: true)), mac: "Mac mini", device: "iPad"),
+   "Nobody chose files on Mac mini for 3 minutes, so it stopped asking.", "nobody used the panel")
+check(DC.incomingEndShown(inc(stop("tookTooLong", byPeer: true))) && DC.incomingEndShown(inc(stop("tookTooLong"))) && DC.incomingEndShown(inc(stop("nothingChosen", byPeer: true))),
+      "a pick's end always shows")
+check(DC.incomingWarns(inc(stop("tookTooLong", byPeer: true))) && !DC.incomingWarns(inc(stop("nothingChosen", byPeer: true))),
+      "nothing chosen is the person's own Cancel, no warning; the time run out is one")
 check(IncomingFiles.holdsMoves(inc(.picking)) && !inc(.picking).isOver, "a pick waiting holds the moves, and is not over")
 eq(DC.chip(out: goingOutEarly, incoming: inc(.picking)), .incoming, "a pick waiting over a transfer to the Mac")
 eq(DC.incomingTitle(inc(stop("nothingChosen", byPeer: true)), mac: "Mac mini", device: "iPad"), "No files were chosen on Mac mini.", "nothing chosen")
@@ -973,16 +987,9 @@ eq(FM.drop(targets: 2, items: [.folder]), .refused, "a folder: refused"); eq(FM.
 eq(FM.dropChoices(names: ["iPad", "iPhone", "iPad"]), [FM.Choice(index: 0, title: "iPad"), FM.Choice(index: 1, title: "iPhone"),
    FM.Choice(index: 2, title: "iPad (2)")], "the drop's choices: names, no ellipsis, a name twice numbered")
 eq(FM.dropTitle, "Send Files To", "the drop's menu title")
-for dark in [false, true] {
-    for seen in [nil, false, true] as [Bool?] {
-        eq(FM.pickPlace(stream: .window, dark: dark, panelInStreams: seen), dark ? .refuse : .mac, "a window streams (dark \(dark), \(String(describing: seen)))")
-        eq(FM.pickPlace(stream: .nothing, dark: dark, panelInStreams: seen), dark ? .refuse : .mac, "nothing streams (dark \(dark))")
-        eq(FM.pickPlace(stream: .desktop, dark: dark, panelInStreams: seen), seen == true ? .streamed : (dark ? .refuse : .mac),
-           "a desktop streams (dark \(dark), \(String(describing: seen)))")
-    }
-}
-eq(FM.pickPanelLine(device: "iPad", owner: "Sill's own window", place: .mac),
-   "Files: the Open panel for iPad's Get Files is Sill's own window, left on this Mac's screen.", "the pick panel's log line")
+eq(C.reasonLine("tookTooLong", mac: "Mac mini", device: "iPad"), "Nobody chose files on Mac mini for 3 minutes, so it stopped asking.", "the panel's time")
+eq(C.logReason("tookTooLong"), "nobody chose for 3 minutes", "the panel's time in the log")
+eq(FM.why("tookTooLong", byPeer: false, way: .toDevice, device: "iPad"), "Nobody chose files for 3 minutes.", "the panel's time in the menu")
 eq(C.reasonLine("dark", mac: "Mac mini", device: "iPad"),
    "Mac mini’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on Mac mini when you’re at it.", "dark")
 eq(C.logReason("dark"), "the Mac's screen is dark", "dark in the log")

@@ -674,16 +674,17 @@ package final class StreamCoordinator {
     /// TEST ONLY (a test host): SILL_TEST_FILES_PICK's files, which answer a device's pick with no Open panel (the
     /// list then says `files` 2), and SILL_TEST_FILES_OFFER's, offered on cue as Sill's menu would.
     private let filesTestPick: [URL]?
+    private let filesTestPickWait: Double?
+    private let filesTestPickView: String?
     private let filesTestOffer: (seconds: Double, urls: [URL])?
     /// This host gives files to a device that asks (`WindowList.files` 2): Sill.app, whose Open panel answers a
-    /// device's Get Files (`onFilesPick`), or a test host's TEST ONLY choice (SILL_TEST_FILES_PICK). The panel shows
-    /// on the Mac's own screen; showing it in the stream (the catalog's exception, docs/files-plan.md §7.5) waits on
-    /// spike S0.
+    /// device's Get Files (`onFilesPick`), or a test host's TEST ONLY choice (SILL_TEST_FILES_PICK). The panel shows on the
+    /// display the devices are shown, in their picture (PickPanel, `showFilesPick`).
     private var filesGives: Bool { filesTestPick != nil || onFilesPick != nil }
     /// Sill.app's Open panel for a device's Get Files from ‹Mac›…: the device, its name and the pick's transfer, on
     /// the main actor. The app answers with `answerFilesPick` (the files chosen, or none). Set, the host says
     /// `files` 2 to every device; nil (the CLI), a device's pick is answered with nothing chosen.
-    package var onFilesPick: ((_ device: ObjectIdentifier, _ name: String, _ transfer: UInt32, _ view: FilesPickView) -> Void)? {
+    package var onFilesPick: ((_ device: ObjectIdentifier, _ name: String, _ transfer: UInt32, _ view: PickPanel.View) -> Void)? {
         didSet {
             guard (oldValue == nil) != (onFilesPick == nil) else { return }
             pushFilesContext()
@@ -693,15 +694,25 @@ package final class StreamCoordinator {
     /// The pick's panel must close (its 3 minutes ran out, the device left or cancelled, the Mac locked, the switch
     /// went off): the device and the pick's transfer, on the main actor.
     package var onFilesPickClosed: ((_ device: ObjectIdentifier, _ transfer: UInt32) -> Void)?
-    /// What the devices are shown when a device asks for files, for where its Open panel goes (FilesMenu.pickPlace).
-    package struct FilesPickView: Equatable {
-        /// What streams now (one stream for every device).
-        package var stream: FilesMenu.PickStream
-        /// The display a desktop's capture runs on (one of the Mac's, or the Virtual Desktop), while one streams.
-        package var display: UInt32?
-        /// Darken this Mac's screen has its black up.
-        package var dark: Bool
+    /// The Desktop with the pick's panel in it is built on `display` now (a device stepped, the display changed size): the
+    /// panel goes along, on the main actor.
+    package var onFilesPickMoved: ((_ device: ObjectIdentifier, _ transfer: UInt32, _ display: UInt32) -> Void)?
+    /// The pick whose Open panel is up, or coming up.
+    private var filesPickNow: (device: ObjectIdentifier, transfer: UInt32)?
+    /// That panel while it is in the devices' picture (PickPanel).
+    private struct PickShow {
+        let device: ObjectIdentifier
+        let transfer: UInt32
+        /// Its window, the one window of Sill's own the Desktop's capture takes in; nil on a test host, which has no panel.
+        var window: SCWindow?
+        /// The display it is on.
+        var on: UInt32
+        /// What streamed before, when it was not the Desktop: it comes back after the pick.
+        var back: StreamSource?
+        /// The stop the Desktop was taken to for it, and the one chosen before, which comes back too.
+        var stop: (set: String, before: String?)?
     }
+    private var pickShow: PickShow?
     /// The Mac's sound (kind 43, AudioPipeline): the sound of what streams, to the devices that play
     /// it, while Send Audio is on. It follows the source from `active`'s didSet, as the pointer and
     /// the menus do, so the picture always starts first, and nothing of it waits on the picture or the
@@ -802,6 +813,8 @@ package final class StreamCoordinator {
                                           synthetic: synthetic, environment: env)
         filesTestFolder = fileHooks.folder
         filesTestPick = fileHooks.pick
+        filesTestPickWait = fileHooks.pickWait
+        filesTestPickView = fileHooks.pickView
         filesTestOffer = fileHooks.offer
         syncTestFolder = fileHooks.sync
         syncTestFlat = fileHooks.syncFlat
@@ -1239,7 +1252,10 @@ package final class StreamCoordinator {
         }
         // The pick's panel must close (FileHub's own reasons): Sill.app's Open panel goes.
         files.onPickClosed = { [weak self] id, transfer in
-            Task { @MainActor in self?.onFilesPickClosed?(id, transfer) }
+            Task { @MainActor in
+                self?.onFilesPickClosed?(id, transfer)
+                self?.filesPickOver(id, transfer)
+            }
         }
         // Transfers running: the snapshot says how many, so Sill.app keeps the Mac awake meanwhile.
         files.onRunning = { [weak self] count in
@@ -3121,6 +3137,8 @@ package final class StreamCoordinator {
         case .stay: return
         }
         switching = true
+        // A window in the Desktop's place while a pick's panel is in it: no picture shows the panel any more, so the pick ends.
+        if case .window = source, let show = pickShow, let c = connections[show.device] { files.endPick(c, transfer: show.transfer, .nothingChosen) }
         if source != active || bringForward { stageHold = nil }
         selecting = (source, why)
         if source != active { missingPolls = 0 }    // a window's looks off the list are its own
@@ -3421,6 +3439,7 @@ package final class StreamCoordinator {
                 // TEST ONLY (SILL_TEST_DISPLAYS): the test pattern at the shown stop's size and scale, with
                 // its number and name drawn on it, its rate held to the stop's (`streamRate`).
                 desktopStreamDisplay = stop.display.id
+                pickPanelFollows()
                 let pixelScale = CaptureScale.effective(knob: captureScale, displayScale: stop.scale)
                 width = evenPixels(stop.display.frame.width * pixelScale); height = evenPixels(stop.display.frame.height * pixelScale)
                 describe = "a synthetic test pattern of \(stop.words)\(useSoftwareEncoder ? " (software encoder)" : "")"
@@ -3654,7 +3673,9 @@ package final class StreamCoordinator {
         }
         guard let d = catalog.display else { return nil }
         let own = catalog.ownApplication ?? resolved      // the newest look's, read with its display
-        let displayFilter = own.map { SCContentFilter(display: d, excludingApplications: [$0], exceptingWindows: []) }
+        // But one: the Open panel a device's Get Files put up, while the pick lasts (PickPanel, `showFilesPick`).
+        let panel = pickShow?.window.map { [$0] } ?? []
+        let displayFilter = own.map { SCContentFilter(display: d, excludingApplications: [$0], exceptingWindows: panel) }
             ?? SCContentFilter(display: d, excludingWindows: [])
         // At most the display's own scale: ScreenCaptureKit scales a display up to fill a larger
         // buffer (5120×2880 for a 1x 2560×1440 display: four times the pixels to encode).
@@ -3662,6 +3683,7 @@ package final class StreamCoordinator {
         let pixelScale = CaptureScale.effective(knob: captureScale, displayScale: scale)
         desktopStreamDisplay = d.displayID
         desktopStreamPoints = CGSize(width: d.width, height: d.height)
+        pickPanelFollows()
         return (displayFilter, d.displayID, scale, evenPixels(CGFloat(d.width) * pixelScale), evenPixels(CGFloat(d.height) * pixelScale))
     }
 
@@ -7436,6 +7458,7 @@ package final class StreamCoordinator {
         c.gives = c.share && filesGives
         c.folder = filesTestFolder ?? Self.filesFolder(target)
         c.place = filesTestFolder == nil && target.filesFolder == nil ? FilesCopy.defaultPlace : c.folder.lastPathComponent
+        c.mac = macName
         c.sync = filesIdentity && syncOn
         c.syncPlaces = syncTestFolder.map(FolderSync.Places.test) ?? .standard
         for (id, connection) in connections {
@@ -7482,28 +7505,142 @@ package final class StreamCoordinator {
     /// Sill.app's Open panel for device `id`'s pick closed: the files chosen (none: nothing chosen). A pick closed
     /// meanwhile by FileHub (its time, the device, the lock) takes nothing.
     package func answerFilesPick(device id: ObjectIdentifier, transfer: UInt32, urls: [URL]) {
+        filesPickOver(id, transfer)
         guard let connection = connections[id] else { return }
         files.pickEnded(connection, transfer: transfer, urls: urls)
     }
 
-    /// Sill.app's Open panel for device `id`'s pick could be seen by nobody (FilesMenu.pickPlace's `refuse`: this Mac's
-    /// screen dark, the panel not in the devices' picture): the device is told at once, in words a device from before
-    /// `dark` shows as they are.
+    /// Sill.app's Open panel for device `id`'s pick could be seen by nobody (PickPanel's `refuse`: this Mac's screen dark,
+    /// the panel in no picture): the device is told at once, in words a device from before `dark` shows as they are.
     package func refuseFilesPick(device id: ObjectIdentifier, transfer: UInt32) {
+        filesPickOver(id, transfer)
         guard let connection = connections[id] else { return }
         files.pickEnded(connection, transfer: transfer, urls: nil, reason: .dark,
                         message: FilesCopy.reasonLine(FileReason.dark.rawValue, mac: macName, device: deviceName(connection)))
     }
 
-    /// What the devices are shown now, for a pick's panel.
-    private var filesPickView: FilesPickView {
-        let stream: FilesMenu.PickStream
+    /// What the devices are shown now, for a pick's panel (PickPanel.place).
+    private var filesPickView: PickPanel.View {
+        let stops = catalog.desktopCandidates.filter { $0.id != 0 }
+        var view = PickPanel.View(stream: .nothing, stops: stops.map(\.id), dark: status.snapshot.privacyDark)
         switch active {
-        case .none: stream = .nothing
-        case .window: stream = .window
-        case .desktop: stream = .desktop
+        case .none:
+            break
+        case .desktop:
+            view.stream = .desktop
+            view.desktop = placeholderStreams ? nil : desktopStreamDisplay
+        case .window(let id):
+            view.stream = .window
+            // A window on Sill's own display (Virtual Display) is on none a panel could go to.
+            if !(virtualDisplay && stage.isStaged), let frame = Self.liveBounds(of: id) {
+                view.window = PickPanel.display(of: frame, among: stops.map { (id: $0.id, frame: $0.frame) })
+            }
         }
-        return FilesPickView(stream: stream, display: stream == .desktop ? desktopStreamDisplay : nil, dark: status.snapshot.privacyDark)
+        return view
+    }
+
+    /// Sill.app's Open panel for device `id`'s pick is up, its window `number`, on `display` (PickPanel.place's `picture`): the
+    /// Desktop of that display streams with the panel in it, by one restart of its capture, in place of a window or of
+    /// nothing until the pick is over (`filesPickOver`). `display` nil, or a Desktop that cannot show it: the panel stays on
+    /// this Mac's own screen. The device is told where to look. False when nobody could see it (this Mac's screen dark): the
+    /// device has its answer, and the panel must close.
+    package func showFilesPick(device id: ObjectIdentifier, transfer: UInt32, window number: Int, display: UInt32?) async -> Bool {
+        guard let display else { return leaveFilesPick(id, transfer, .noDisplay) }
+        var window: SCWindow?
+        if !synthetic {
+            window = await catalog.ownWindow(CGWindowID(max(0, number)))
+            guard filesPickIs(id, transfer) else { return true }
+            guard window != nil else { return leaveFilesPick(id, transfer, .notListed) }
+        }
+        await settleSwitch()
+        guard filesPickIs(id, transfer), let connection = connections[id] else { return true }
+        var show = PickShow(device: id, transfer: transfer, window: window, on: display)
+        if active == .desktop {
+            // Stepped to another display while the panel came up: the restart below takes the panel there (`pickPanelFollows`).
+            pickShow = show
+        } else {
+            guard let stop = catalog.desktopCandidates.first(where: { $0.id == display }) else { return leaveFilesPick(id, transfer, .noDisplay) }
+            show.back = active
+            if catalog.desktopDisplayUUID != stop.uuid { show.stop = (stop.uuid, catalog.desktopDisplayUUID) }
+            pickShow = show
+            if show.stop != nil { catalog.chooseDesktopDisplay(stop.uuid) }
+            desktopAsker = id
+        }
+        let back = show.back.map(sourceName)
+        await select(.desktop, why: .openPanel(device: deviceName(connection)))
+        guard filesPickIs(id, transfer) else { return true }     // over meanwhile: `filesPickOver` puts back what streamed
+        guard active == .desktop, !placeholderStreams else {
+            endPickShow(id, transfer, failed: true)
+            return leaveFilesPick(id, transfer, .noDesktop)
+        }
+        print(PickPanel.line(device: deviceName(connection), display: desktopStreamDisplay.map(displayWords) ?? "the Desktop", back: back))
+        files.pickShown(connection, transfer: transfer, inPicture: true)
+        darken.stepped()        // Sill came to the front: the pointer's hide over the black is made again (rule 15)
+        return true
+    }
+
+    private func filesPickIs(_ id: ObjectIdentifier, _ transfer: UInt32) -> Bool {
+        filesPickNow.map { $0.device == id && $0.transfer == transfer } ?? false
+    }
+
+    /// A switch under way is waited for (5 s at most).
+    private func settleSwitch() async {
+        for _ in 0..<100 where switching { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    /// The panel is in no picture: on this Mac's own screen the device is told to choose there; on a dark one, that nobody can.
+    private func leaveFilesPick(_ id: ObjectIdentifier, _ transfer: UInt32, _ why: PickPanel.Why) -> Bool {
+        guard filesPickIs(id, transfer), let connection = connections[id] else { return true }
+        let place = PickPanel.left(dark: status.snapshot.privacyDark)
+        print(PickPanel.leftLine(device: deviceName(connection), why: why, dark: place == .refuse))
+        guard place != .refuse else {
+            refuseFilesPick(device: id, transfer: transfer)
+            return false
+        }
+        files.pickShown(connection, transfer: transfer, inPicture: false)
+        return true
+    }
+
+    /// "display 2 of 3 (DELL P2219H)", for the log.
+    private func displayWords(_ id: UInt32) -> String {
+        guard let d = catalog.desktopCandidates.first(where: { $0.id == id }), let n = DesktopDisplays.number(of: id, in: catalog.desktopCandidates)
+        else { return "display \(id)" }
+        return "display \(n) of \(catalog.desktopCandidates.count) (\(Self.displayName(d)))"
+    }
+
+    /// The Desktop's capture is built on a display with a pick's panel in it: the panel goes there, or stays.
+    private func pickPanelFollows() {
+        guard let show = pickShow, let display = desktopStreamDisplay else { return }
+        if show.on != display {
+            pickShow?.on = display
+            print(PickPanel.movedLine(display: displayWords(display)))
+        }
+        onFilesPickMoved?(show.device, show.transfer, display)
+    }
+
+    /// The pick is over, however it ended.
+    private func filesPickOver(_ id: ObjectIdentifier, _ transfer: UInt32) {
+        guard filesPickIs(id, transfer) else { return }
+        filesPickNow = nil
+        endPickShow(id, transfer)
+    }
+
+    /// The panel is out of the picture: what streamed before it comes back, unless a device picked something else meanwhile
+    /// (`failed`: also when the Desktop did not start and nothing streams), and then the Desktop's stop a device had chosen.
+    /// With the Desktop streaming already nothing restarts: a window that has closed shows nothing, and the next capture takes
+    /// in none of Sill's.
+    private func endPickShow(_ id: ObjectIdentifier, _ transfer: UInt32, failed: Bool = false) {
+        guard let show = pickShow, show.device == id, show.transfer == transfer else { return }
+        pickShow = nil
+        guard show.back != nil || show.stop != nil else { return }
+        Task { @MainActor in
+            await self.settleSwitch()
+            guard !self.shuttingDown, self.pickShow == nil else { return }
+            if let back = show.back, self.active == .desktop || (failed && self.active == .none), self.catalog.clientCount > 0 {
+                await self.select(back, why: .openPanelClosed)
+            }
+            if let stop = show.stop, self.catalog.desktopDisplayUUID == stop.set { self.catalog.chooseDesktopDisplay(stop.before) }
+        }
     }
 
     /// Sill's menu's Stop Transfer: the transfer with device `id` one way stops, the device told (`cancelled`).
@@ -7541,16 +7678,50 @@ package final class StreamCoordinator {
         }
     }
 
-    /// A device's pick (its Get Files from ‹Mac›…), which FileHub took: a test host answers it with
-    /// SILL_TEST_FILES_PICK's files at once, as if chosen in the Open panel; Sill.app shows its Open panel
-    /// (`onFilesPick`); any other host answers nothing chosen.
+    /// A device's pick (its Get Files from ‹Mac›…), which FileHub took: Sill.app shows its Open panel (`onFilesPick`); a test
+    /// host has none and answers it itself (`testPick`); any other host answers nothing chosen.
     private func filesPicked(_ connection: NWConnection, transfer: UInt32) {
+        let id = ObjectIdentifier(connection)
+        filesPickNow = (id, transfer)
         if let urls = filesTestPick {
-            files.pickEnded(connection, transfer: transfer, urls: urls)
+            testPick(id, transfer, urls)
         } else if let show = onFilesPick {
-            show(ObjectIdentifier(connection), deviceName(connection), transfer, filesPickView)
+            show(id, deviceName(connection), transfer, filesPickView)
         } else {
-            files.pickEnded(connection, transfer: transfer, urls: nil)
+            answerFilesPick(device: id, transfer: transfer, urls: [])
+        }
+    }
+
+    /// TEST ONLY (SILL_TEST_FILES_PICK on a test host): a pick as Sill.app's Open panel has it, with no panel. One line says
+    /// where the panel would be (PickPanel.place, of what streams, or as though SILL_TEST_FILES_PICK_VIEW did). Answered with
+    /// the test's files at once; with SILL_TEST_FILES_PICK_WAIT after its seconds, the Desktop shown meanwhile and the device
+    /// told, by the calls the app makes.
+    private func testPick(_ id: ObjectIdentifier, _ transfer: UInt32, _ urls: [URL]) {
+        let real = filesPickView
+        let view = filesTestPickView.flatMap { PickPanel.testView($0, stops: real.stops) } ?? real
+        let place = PickPanel.place(view)
+        switch place {
+        case .picture(let display, let shows):
+            print("Test files: the Open panel would be on \(displayWords(display)), in the devices' picture\(shows ? ", its Desktop shown for the pick" : "")")
+        case .mac: print("Test files: the Open panel would be on this Mac's own screen alone")
+        case .refuse: print("Test files: the Open panel would not open: nobody could see it")
+        }
+        guard let wait = filesTestPickWait else {
+            answerFilesPick(device: id, transfer: transfer, urls: urls)
+            return
+        }
+        Task { @MainActor in
+            switch place {
+            case .refuse:
+                self.refuseFilesPick(device: id, transfer: transfer)
+                return
+            case .mac: guard await self.showFilesPick(device: id, transfer: transfer, window: 0, display: nil) else { return }
+            case .picture(let display, _): guard await self.showFilesPick(device: id, transfer: transfer, window: 0, display: display) else { return }
+            }
+            guard wait < .infinity else { return }
+            try? await Task.sleep(for: .seconds(wait))
+            guard self.filesPickIs(id, transfer) else { return }
+            self.answerFilesPick(device: id, transfer: transfer, urls: urls)
         }
     }
 
