@@ -2437,7 +2437,8 @@ struct StreamScreen: View {
                 if !TouchPadLayout.Placement.pictureTakesTouches(controllerOn: TouchPadDebug.shows(client.touchPadShown)) {
                     PictureTouchSink()
                 }
-                TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
+                TouchPadLayer(shown: client.touchPadShown, place: hidden ? .fullScreen : .pane, waiting: client.controllersWaiting,
+                              onState: { [client] in client.gamepads.touch($0) })
             }
             // Full screen's letterbox is black, as a film's (and edge to edge on the cover); the panel's own grey otherwise.
             .background(square ? Color.black : Palette.panel)

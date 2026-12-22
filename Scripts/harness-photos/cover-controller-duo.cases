@@ -1,0 +1,20 @@
+# The touch controller from edge to edge on the iPhone Duo's cover (TouchPadRoom; branch cover-controller; Noah,
+# 2026-12-22: "Doesn't use whole width"), against a baseline without it, on the agents' Duo (iOS 27.1). The cover's cases
+# change; the open poses must be the same to the pixel. Then the line that says why no game has it (-SillTouchPadNote;
+# a baseline draws none of it), on it and under its switch.
+#   Scripts/harness-photos.sh Scripts/harness-photos/cover-controller-duo.cases --baseline <test build>
+cover-upright           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1
+cover-upright-full      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillTouchPad 1 -SillPictureFill 1 -SillVideoSize 1920x1080
+cover-side              -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillPictureFill 1 -SillVideoSize 1920x1080
+cover-side-full         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillTouchPad 1 -SillPictureFill 1 -SillVideoSize 1920x1080
+flat-side               -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1
+flat-upright            -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1
+flat-side-full          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillTouchPad 1
+laptop                  -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1
+laptop-full             -SillLayout 669x951 -SillHinge half --pose=laptop -SillFullScreen 1 -SillTouchPad 1
+book                    -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad 1
+note-cover-upright      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadNote notReady
+note-cover-side         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillTouchPadNote off -SillPictureFill 1 -SillVideoSize 1920x1080
+note-flat-side          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote notReady -SillPictureFill 1 -SillVideoSize 1920x1080
+note-book               -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad 1 -SillTouchPadNote notReady
+note-settings           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll gamepad -Sill.touchController 1 -SillTouchPadNote notReady --wait=5

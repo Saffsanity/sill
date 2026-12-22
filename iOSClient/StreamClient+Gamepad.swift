@@ -450,6 +450,19 @@ extension StreamClient {
         }
     }
 
+    /// Why no game on the Mac has this device's controllers now (GamepadPolicy.waiting), nil while they reach games or
+    /// without a session. The harness's `-SillTouchPadNote STATE` stands in for the Mac's word.
+    var controllersWaiting: String? {
+        let mac = macName.isEmpty ? "the Mac" : macName
+        #if DEBUG
+        if let word = TouchPadDebug.note {
+            return GamepadPolicy.waiting(device: Self.deviceWord, mac: mac, hostGamepads: word == "update" ? nil : 0, status: PadStatus.State(rawValue: word))
+        }
+        #endif
+        guard connected else { return nil }
+        return GamepadPolicy.waiting(device: Self.deviceWord, mac: mac, hostGamepads: hostGamepads, status: padStatus?.why)
+    }
+
     /// The two switches as some window last read them (`gamepadsChanged`), and the word to the others when they changed.
     private static var gamepadSwitches: [Bool]?
     static let gamepadSwitchesChanged = Notification.Name("SillGamepadSwitchesChanged")

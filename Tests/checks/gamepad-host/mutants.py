@@ -8,6 +8,8 @@ MUTANTS = [
     # Taken or refused
     ("the switch ignored", P, "        if !mac.on { return .off }\n", ""),
     ("a build that can't takes them", P, "        if !mac.canMake { return .notReady }\n", ""),
+    ("the switch said before a build that can't", P, "        if !mac.canMake { return .notReady }\n        if !mac.on { return .off }\n",
+     "        if !mac.on { return .off }\n        if !mac.canMake { return .notReady }\n"),
     ("off console read as locked", P, "        if mac.lock == .offConsole { return .offConsole }\n", ""),
     ("a locked screen takes them", P, "        if mac.lock == .screenLocked { return .locked }\n", ""),
     ("unpaired taken", P, "guard let peer = peers[session], peer.paired, peer.key != nil else { return .unpaired }",

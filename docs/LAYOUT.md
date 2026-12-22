@@ -2010,7 +2010,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
   fits an area, `Placement` (where it goes upright and that the picture and the trackpad take no touches while it is
-  on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and
+  on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`),
+  `TouchPadRoom` (pure: what the touch controller keeps clear of where it stands, from edge to edge on the Duo's cover
+  but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
   `TouchPadView` (`TouchPadLayer` where the stream screens put it, `PictureTouchSink` over the picture while it is on,
   `TouchPadView` its UIKit view; the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the

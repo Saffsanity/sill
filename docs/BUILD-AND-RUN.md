@@ -431,7 +431,8 @@ Desktop streams; DuoPosture.spotlightPlace without it), `-SillWindowMenu N`
 (the Nth thumbnail's lights open; 1 the first),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
-stick pushed and A and RT held; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
+stick pushed and A and RT held; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`
+why no game has it, as if the Mac had said so, on it and under its switch; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
 code|blender|long|stale|noaccess|none|slow|timeout|refuse` (the mock Mac's
 menus; `code` by default, VS Code's ten), `-SillMenusOpen 1` (the Menus

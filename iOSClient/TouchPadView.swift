@@ -7,27 +7,50 @@ import StreamProtocol
 /// held sideways and in full screen. Shown while `shown` (StreamClient.touchPadShown: its switch, a session, Sill in
 /// front, nothing over the stream), or in the DEBUG harness with `-SillTouchPad 1` (`-SillTouchPadDemo 1`: a stick
 /// pushed and two buttons held, for photos). The Duo's fold, read from the stream screen's space (TourSpace), keeps
-/// View and Menu either side of it and everything else off it.
+/// View and Menu either side of it and everything else off it. On the Duo's closed cover the camera, read from the window,
+/// says how much of its column the controls may use (TouchPadRoom).
 struct TouchPadLayer: View {
     let shown: Bool
+    /// Where the stream screen puts it.
+    let place: TouchPadRoom.Place
+    /// Why no game on the Mac has it now (StreamClient.controllersWaiting), said on it; nil while games have it.
+    let waiting: String?
     /// Each change of the controller's state, nil as its view goes (GamepadLink.touch). Main thread.
     let onState: (PadState?) -> Void
     @Environment(\.duoFold) private var duoFold
+    @Environment(\.duoEnvironment) private var duoEnvironment
     /// Where the controls take touches, in the controller's own space (TouchPadView.onControls).
     @State private var controlRects: [CGRect] = []
+    /// `waiting` once it has held a moment: right after connecting the Mac has not said anything yet.
+    @State private var said: String?
 
     var body: some View {
         if TouchPadDebug.shows(shown) {
             GeometryReader { geo in
                 let frame = geo.frame(in: .named(TourSpace.name))
                 TouchPadOverlay(fold: duoFold.verticalBand.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) },
+                                place: place, camera: camera(geo), note: said,
                                 demo: TouchPadDebug.demo, onState: onState,
                                 onControls: { rects in if rects != controlRects { controlRects = rects } })
                     // Stats for Nerds keeps off every control's touch (docs/stats-plan.md, "Wiring for the drafts").
                     .preference(key: StatsKeepOffKey.self, value: controlRects.map { $0.offsetBy(dx: frame.minX, dy: frame.minY) })
             }
             .accessibilityLabel(GamepadPolicy.touchName)
+            .accessibilityValue(said ?? "")
+            .task(id: waiting) {
+                if waiting != nil { try? await Task.sleep(for: .seconds(1)) }
+                if !Task.isCancelled { said = waiting }
+            }
         }
+    }
+
+    /// What is kept of the camera on the Duo's closed cover, in this layer's space (CameraCorner.kept, as the rows and the
+    /// picture take it); nil in every other pose, on every other device and where iOS says nothing of it.
+    private func camera(_ geo: GeometryProxy) -> [CGRect]? {
+        guard DuoPosture.read(geo, duoEnvironment).hinge == .closed else { return nil }
+        let read = DuoPosture.occlusions(geo, duoEnvironment), screen = DuoPosture.screen(geo, duoEnvironment)
+        guard CameraCorner.camera(read, screen: screen) != nil else { return nil }
+        return CameraCorner.kept(read, screen: screen)
     }
 }
 
@@ -56,7 +79,7 @@ struct PictureTouchSink: UIViewRepresentable {
     }
 }
 
-/// DEBUG harness arguments (ContentView's contract): `-SillTouchPad 1`, `-SillTouchPadDemo 1`.
+/// DEBUG harness arguments (ContentView's contract): `-SillTouchPad 1`, `-SillTouchPadDemo 1`, `-SillTouchPadNote STATE`.
 enum TouchPadDebug {
     /// The harness's touch controller, whatever its switch (any value but 0).
     static var forced: Bool {
@@ -69,6 +92,15 @@ enum TouchPadDebug {
     }
     /// Whether the touch controller shows: as StreamClient.touchPadShown says, or forced by the harness.
     static func shows(_ shown: Bool) -> Bool { shown || forced }
+    /// The Mac's word the harness stands in for (PadStatus.State's, or `update` for a Mac before controllers): why no game
+    /// has the controller.
+    static var note: String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "SillTouchPadNote")
+        #else
+        nil
+        #endif
+    }
     static var demo: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "SillTouchPadDemo")
@@ -80,6 +112,9 @@ enum TouchPadDebug {
 
 struct TouchPadOverlay: UIViewRepresentable {
     var fold: CGRect?
+    var place = TouchPadRoom.Place.pane
+    var camera: [CGRect]?
+    var note: String?
     var demo = false
     var onState: (PadState?) -> Void
     /// The controls' touch rectangles in the view's space, each time the arrangement changes (Stats for Nerds keeps off
@@ -93,6 +128,9 @@ struct TouchPadOverlay: UIViewRepresentable {
         view.onControls = onControls
         view.demo = demo
         if view.fold != fold { view.fold = fold }
+        if view.place != place { view.place = place }
+        if view.camera != camera { view.camera = camera }
+        if view.note != note { view.note = note }
     }
 
     static func dismantleUIView(_ view: TouchPadView, coordinator: ()) { view.gone() }
@@ -102,9 +140,15 @@ struct TouchPadOverlay: UIViewRepresentable {
 /// at once from `touchesMoved` (no recognizer, no animation, nothing between the touch and GamepadLink). It takes only
 /// the touches that land on a control (`point(inside:)`); under it the picture takes none (PictureTouchSink) and upright
 /// it stands in the trackpad's place.
-final class TouchPadView: UIView {
+final class TouchPadView: UIView, EdgeBandControl {
     /// The Duo's fold down the middle (the book pose), in this view's space.
     var fold: CGRect? { didSet { setNeedsLayout() } }
+    /// Where it stands, and on the Duo's closed cover what is kept of the camera, in this view's space (TouchPadRoom).
+    var place = TouchPadRoom.Place.pane { didSet { setNeedsLayout() } }
+    var camera: [CGRect]? { didSet { setNeedsLayout() } }
+    /// Why no game has it yet (GamepadPolicy.waiting), in the middle where there is room (TouchPadRoom.note).
+    var note: String? { didSet { placeNote() } }
+    private let noteLabel = NoteLabel()
     var demo = false
     var onState: (PadState?) -> Void = { _ in }
     /// TouchPadOverlay.onControls.
@@ -137,7 +181,8 @@ final class TouchPadView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let now = TouchPadLayout.controls(size: bounds.size, insets: keptClear(), fold: fold)
+        let room = room()
+        let now = TouchPadLayout.controls(size: bounds.size, insets: room.insets, fold: fold, margins: room.margins)
         guard now != controls else { return }
         controls = now
         tracker.cancelAll()
@@ -159,23 +204,23 @@ final class TouchPadView: UIView {
         setNeedsLayout()
     }
 
-    /// What the controls keep clear of, in this view's space: the window's safe area where it reaches into this view
-    /// (the camera's pill and its column on the Duo's cover, the Dynamic Island, the home indicator), whichever is more,
-    /// it or this view's own; and the band at the window's left edge where full screen's swipe in begins
-    /// (EdgeSwipe.reach), so a press on the D-pad never brings the controls back.
-    private func keptClear() -> TouchPadLayout.Insets {
-        var kept = TouchPadLayout.Insets(top: safeAreaInsets.top, left: safeAreaInsets.left,
+    /// The room for the controls in this view's space (TouchPadRoom.room): clear of the window's safe area where it reaches
+    /// into this view (the Dynamic Island, the home indicator), whichever is more, it or this view's own, and of the band
+    /// at the window's left edge where full screen's swipe in begins (EdgeSwipe.reach), so a press on the D-pad never
+    /// brings the controls back; on the Duo's cover from edge to edge beside or below the camera.
+    private func room() -> TouchPadRoom.Room {
+        var safe = TouchPadLayout.Insets(top: safeAreaInsets.top, left: safeAreaInsets.left,
                                          bottom: safeAreaInsets.bottom, right: safeAreaInsets.right)
-        guard let window else { return kept }
-        let mine = convert(bounds, to: window)
-        let safe = window.bounds.inset(by: window.safeAreaInsets)
-        kept.top = max(kept.top, safe.minY - mine.minY)
-        kept.left = max(kept.left, safe.minX - mine.minX)
-        kept.bottom = max(kept.bottom, mine.maxY - safe.maxY)
-        kept.right = max(kept.right, mine.maxX - safe.maxX)
-        let band = CGFloat(EdgeSwipe.reach(leftInset: Double(window.safeAreaInsets.left)))
-        kept.left = max(kept.left, band - mine.minX - TouchPadLayout.tightMargin)
-        return TouchPadLayout.Insets(top: max(0, kept.top), left: max(0, kept.left), bottom: max(0, kept.bottom), right: max(0, kept.right))
+        guard let window else { return TouchPadRoom.Room(insets: safe, margins: TouchPadLayout.usualMargins, wide: false) }
+        let screen = window.convert(window.bounds, to: self)
+        let clear = screen.inset(by: window.safeAreaInsets)
+        safe.top = max(0, safe.top, clear.minY)
+        safe.left = max(0, safe.left, clear.minX)
+        safe.bottom = max(0, safe.bottom, bounds.height - clear.maxY)
+        safe.right = max(0, safe.right, bounds.width - clear.maxX)
+        return TouchPadRoom.room(area: bounds.size, screen: screen, safe: safe,
+                                 swipe: CGFloat(EdgeSwipe.reach(leftInset: Double(window.safeAreaInsets.left))),
+                                 swipeOnCover: CGFloat(EdgeSwipe.band), place: place, camera: camera)
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -240,6 +285,7 @@ final class TouchPadView: UIView {
     // MARK: Drawing
 
     private func rebuild() {
+        noteLabel.removeFromSuperview()
         layer.sublayers?.forEach { $0.removeFromSuperlayer() }
         bases = []; knobs = [:]; marks = []
         let scale = traitCollection.displayScale
@@ -291,6 +337,14 @@ final class TouchPadView: UIView {
             }
         }
         redraw([])
+        placeNote()
+    }
+
+    /// The line that says why no game has the controller, under every control's touch; none where it has no room.
+    private func placeNote() {
+        guard let note, let rect = TouchPadRoom.note(controls: controls, fold: fold) else { noteLabel.removeFromSuperview(); return }
+        noteLabel.say(note, in: rect)
+        if noteLabel.superview == nil { addSubview(noteLabel) }
     }
 
     private func redraw(_ held: Set<Int>) {
@@ -322,5 +376,41 @@ final class TouchPadView: UIView {
         let path = UIBezierPath(roundedRect: CGRect(x: c.x - reach, y: c.y - arm / 2, width: reach * 2, height: arm), cornerRadius: arm * 0.25)
         path.append(UIBezierPath(roundedRect: CGRect(x: c.x - arm / 2, y: c.y - reach, width: arm, height: reach * 2), cornerRadius: arm * 0.25))
         return path
+    }
+}
+
+/// The touch controller's line: its text on a dark plate just large enough for it, so it reads over the picture too. The
+/// largest of 13 points down to 10 that fits. No touch is its own (TouchPadView.point(inside:)), and VoiceOver hears it as
+/// the controller's value.
+private final class NoteLabel: UIView {
+    private let label = UILabel()
+    private static let pad = CGSize(width: 10, height: 6)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        layer.cornerRadius = 10
+        layer.cornerCurve = .continuous
+        isUserInteractionEnabled = false
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.textColor = UIColor.white.withAlphaComponent(0.85)
+        addSubview(label)
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func say(_ text: String, in rect: CGRect) {
+        label.text = text
+        let room = CGSize(width: rect.width - 2 * Self.pad.width, height: rect.height - 2 * Self.pad.height)
+        var size = CGSize.zero
+        for points in stride(from: CGFloat(13), through: 10, by: -1) {
+            label.font = .systemFont(ofSize: points, weight: .medium)
+            size = label.sizeThatFits(CGSize(width: room.width, height: .greatestFiniteMagnitude))
+            if size.height <= room.height { break }
+        }
+        size = CGSize(width: min(size.width.rounded(.up), room.width), height: min(size.height.rounded(.up), room.height))
+        frame = CGRect(x: rect.midX - size.width / 2 - Self.pad.width, y: rect.midY - size.height / 2 - Self.pad.height,
+                       width: size.width + 2 * Self.pad.width, height: size.height + 2 * Self.pad.height)
+        label.frame = CGRect(origin: CGPoint(x: Self.pad.width, y: Self.pad.height), size: size)
     }
 }

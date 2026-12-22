@@ -113,8 +113,22 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   Keyboard key; a phone (an iPhone, the Duo's cover) gives the controller the key row's place too while the keyboard is
   down (`Placement.phoneArea`): row 1 keeps the Keyboard button, and with the keyboard up the rows lift above it as
   ever (the controller then lies under the keyboard). Full screen upright: below the fold in the laptop pose, else the
-  lower half. Never over the picture upright, never under the camera's pill or column on the cover: the controls keep
+  lower half. Never over the picture upright, never under the camera on the cover: the controls keep
   clear of the window's safe area wherever it reaches into their area.
+- **From edge to edge on the Duo's cover** (2026-12-22, `TouchPadRoom`; Noah, his Duo upright: "Doesn't use whole width").
+  There the safe area is the camera's whole column, 84 points from top to bottom, though only its camera end holds
+  anything. Where the camera is not in the controller's place, the column is room like the rest, as for the rows and the
+  picture: 14 points from both edges (the rows' own inset) with the controls shown, 24 in Full Screen (the swipe in's
+  band), the two sides mirrored about the screen's middle, over the home indicator. Upright its place already stands in
+  from everything round it, so it takes no further margin: the sticks go from 37 to 45 points, sideways to full size. A
+  place with the camera in it, and a device that says nothing of the camera, keep the whole column clear, as before. In
+  Full Screen sideways the swipe in's band is the column's width; a finger that lands on a control there is the
+  control's from 24 points on (`EdgeBandControl`). Every other pose and device: unchanged.
+- **It says why no game has it** (2026-12-22; Noah: "Can it even be used on a game?"): while the Mac's word is that it
+  makes no controller of it (`GamepadPolicy.waiting`: this version can't, the Mac's switch is off, not paired, locked, four
+  players already, an older Sill), one line stands in its middle (`TouchPadRoom.note`; none where there is no room, an
+  iPhone SE upright) and under Touch Controller's row in Settings. It goes as soon as games have it. A Mac that cannot make
+  one says so whatever its switch, so nobody is sent to turn on a switch that would do nothing.
 - **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off, as a real controller
   does from its connecting. Settings, the Apps list, Control Center or a turn of the device takes its view away: everything
   on it is let go, and the list still has it, so the game keeps its player. Until then each of them unplugged it, and the

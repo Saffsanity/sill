@@ -41,8 +41,11 @@ func ready() -> Policy {
 do {
     var p = Policy()
     _ = p.update(peers: [ipad: peer("iPad", key: "K1")], now: 0)
+    _ = p.update(Policy.Mac(on: false, canMake: true), now: 0)
     check(refusals(p.took(list([0]), from: ipad, now: 0)) == [.off], "the switch off: refused off")
     check(p.status(ipad) == PadStatus(state: .off), "the device hears off")
+    _ = p.update(Policy.Mac(on: false, canMake: false), now: 0)
+    check(p.status(ipad)?.why == .notReady, "a build that can't, the switch off too: notReady, never sent to turn on a switch that would do nothing")
     _ = p.update(Policy.Mac(on: true, canMake: false), now: 0)
     check(refusals(p.took(states(PadState(slot: 0)), from: ipad, now: 0)) == [.notReady], "a build that can't: notReady")
     check(p.status(ipad)?.why == .notReady, "the device hears notReady")

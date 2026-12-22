@@ -297,7 +297,7 @@ struct PortraitStreamScreen: View {
             // or over the picture's lower half without one (TouchPadLayout.Placement.fullScreenArea). With the controls
             // shown it is in the trackpad's place (`controls`).
             if hidden, !preview {
-                touchPad.placed(TouchPadLayout.Placement.fullScreenArea(screen: size, foldBand: duoFold.horizontalBand), in: size)
+                touchPad(.fullScreen).placed(TouchPadLayout.Placement.fullScreenArea(screen: size, foldBand: duoFold.horizontalBand), in: size)
             }
 
             if let row = standIn?.row {
@@ -463,7 +463,7 @@ struct PortraitStreamScreen: View {
                 trackpad(verticalSpan: PhonePortraitLayout.tallPictureSpan(padWidth: width - 2 * metrics.padSide,
                                                                            video: client.videoSize))
             } else {
-                touchPad
+                touchPad(.trackpad)
             }
         }
         .padding(.top, metrics.padTop)
@@ -622,7 +622,7 @@ struct PortraitStreamScreen: View {
                         trackpad(verticalSpan: span).accessibilityHidden(drawerOpen)
                             .transition(chromeTransition)
                     } else {
-                        touchPad.accessibilityHidden(drawerOpen)
+                        touchPad(.trackpad).accessibilityHidden(drawerOpen)
                             .transition(chromeTransition)
                     }
                 }
@@ -631,7 +631,7 @@ struct PortraitStreamScreen: View {
             // The touch controller in full screen, held upright: over the picture's lower half, which takes no touches
             // while it is on.
             if hidden, !preview {
-                touchPad.placed(TouchPadLayout.Placement.fullScreenArea(screen: layout.size, foldBand: nil), in: layout.size)
+                touchPad(.fullScreen).placed(TouchPadLayout.Placement.fullScreenArea(screen: layout.size, foldBand: nil), in: layout.size)
             }
 
             // The drawer and its dim follow row 1 when the keyboard lifts it (Apps leaves the keyboard up).
@@ -849,11 +849,11 @@ struct PortraitStreamScreen: View {
     private var touchPadOn: Bool { TouchPadDebug.shows(client.touchPadShown) }
 
     /// The touch controller (TouchPadLayer), never in the swipe in's preview.
-    @ViewBuilder private var touchPad: some View {
+    @ViewBuilder private func touchPad(_ place: TouchPadRoom.Place) -> some View {
         if preview {
             Color.clear
         } else {
-            TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
+            TouchPadLayer(shown: client.touchPadShown, place: place, waiting: client.controllersWaiting, onState: { [client] in client.gamepads.touch($0) })
         }
     }
 

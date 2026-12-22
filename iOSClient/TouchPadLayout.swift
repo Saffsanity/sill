@@ -49,6 +49,12 @@ enum TouchPadLayout {
     /// `margin` and `gap` (an iPhone upright, the Duo's cover upright).
     static let tightMargin: CGFloat = 8
     static let tightGap: CGFloat = 8
+    /// A margin and the least room between two controls an arrangement is tried with (`controls`).
+    struct Margin: Equatable {
+        var edge: CGFloat, gap: CGFloat
+    }
+    /// The margins tried everywhere but on the Duo's cover (TouchPadRoom), the roomier first.
+    static let usualMargins = [Margin(edge: margin, gap: gap), Margin(edge: tightMargin, gap: tightGap)]
     static let minHit: CGFloat = 44
     /// A stick reads nothing within this share of its radius, and the D-pad within `dpadDead` of its.
     static let stickDead: CGFloat = 0.06
@@ -89,26 +95,26 @@ enum TouchPadLayout {
 
     /// Every control in an area of `size`, clear of `insets` and of `fold` (the Duo's fold down the middle in the book
     /// pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
-    /// rows as `Rows.tried`, `margin` and `gap` before `tightMargin` and `tightGap`. Everything fits from 375 by 220 points
+    /// rows as `Rows.tried`, `margins` in their order (TouchPadRoom.room says which). Everything fits from 375 by 220 points
     /// (350 by 260, 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
     /// fit short); in a smaller one, the least, tight, as it falls.
-    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil) -> [Control] {
+    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins) -> [Control] {
         // First with the sticks no more than a third of the way in (two thumbs' room between them, as the sketch's), then
         // wherever they fit.
-        controls(size: size, insets: insets, fold: fold, roomyOnly: true)
-            ?? controls(size: size, insets: insets, fold: fold, roomyOnly: false)
+        controls(size: size, insets: insets, fold: fold, margins: margins, roomyOnly: true)
+            ?? controls(size: size, insets: insets, fold: fold, margins: margins, roomyOnly: false)
             ?? arrange(.least, rows: Rows(stacked: false, viewBetween: false), margin: tightMargin, gap: tightGap, size: size,
                        insets: insets, fold: fold, force: true) ?? []
     }
 
     /// The largest arrangement that fits with the sticks no more than a third of the way in (`roomyOnly`), or anywhere they
     /// fit; nil where none does.
-    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, roomyOnly: Bool) -> [Control]? {
-        for (m, g) in [(margin, gap), (tightMargin, tightGap)] {
+    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins, roomyOnly: Bool) -> [Control]? {
+        for margin in margins {
             for step in 0...25 {
                 let sizes = Sizes.at(1 - CGFloat(step) * 0.025)
                 for rows in Rows.tried {
-                    if let cs = arrange(sizes, rows: rows, margin: m, gap: g, size: size, insets: insets, fold: fold,
+                    if let cs = arrange(sizes, rows: rows, margin: margin.edge, gap: margin.gap, size: size, insets: insets, fold: fold,
                                         roomy: roomyOnly) { return cs }
                 }
                 if sizes == .least { break }

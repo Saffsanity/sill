@@ -68,6 +68,11 @@ enum EdgeRecognizers {
     }
 }
 
+/// A view whose controls may stand in the window's left margin outside EdgeSwipe's own band: the touch controller on the
+/// Duo's cover held sideways, where the margin is the camera's column (TouchPadRoom). It takes touches on its controls
+/// alone, so the rest of the margin still brings the interface in.
+protocol EdgeBandControl: UIView {}
+
 /// The swipe in from the left edge while the interface is hidden: a pan of one finger whose start EdgeSwipe
 /// judges (it lands within the band and sets off to the right, no steeper than 45°), in the window's own space,
 /// the interface's left edge whichever way the device is held. Not UIScreenEdgePanGestureRecognizer, which on
@@ -104,8 +109,11 @@ final class RevealEdgePan: UIPanGestureRecognizer {
     /// It never waits for anything.
     override func shouldRequireFailure(of other: UIGestureRecognizer) -> Bool { false }
 
-    /// The band in this window: EdgeSwipe's, or the window's own left margin where that is wider.
-    private var band: Double { EdgeSwipe.reach(leftInset: Double(view?.safeAreaInsets.left ?? 0)) }
+    /// The band in this window for a finger that landed on `on`: EdgeSwipe's, or the window's own left margin where that
+    /// is wider; EdgeSwipe's alone on a control that stands in that margin (EdgeBandControl).
+    private func band(_ on: UIView?) -> Double {
+        EdgeSwipe.reach(leftInset: on is EdgeBandControl ? 0 : Double(view?.safeAreaInsets.left ?? 0))
+    }
 
     private func say(_ what: String) {
         trace?(what)
@@ -126,6 +134,7 @@ final class RevealEdgePan: UIPanGestureRecognizer {
         let down = (event.allTouches ?? touches).filter { $0.phase != .ended && $0.phase != .cancelled }
         guard let touch = touches.first else { return }
         let p = touch.location(in: view)
+        let band = band(touch.view)
         let verdict = rule.began(x: Double(p.x), y: Double(p.y), t: touch.timestamp, band: band,
                                  alone: touches.count == 1 && down.count == 1)
         if verdict.decided {
