@@ -682,6 +682,8 @@ struct StreamScreen: View {
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
+            // And the function row's icons, for every key row on it (KeyRow: Function Keys).
+            .environment(\.macTakesSpecialKeys, SpecialKey.macTakes(client.hostSpecialKeys))
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
             // what streams, on a phone held upright, each time one of them or the outcome changes.

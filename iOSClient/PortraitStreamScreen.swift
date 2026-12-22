@@ -82,6 +82,9 @@ struct PortraitMetrics {
     let splitKeys: Bool
     /// The phone's arrangement (`PhonePortraitLayout`) rather than the halves.
     let phone: Bool
+    /// The empty room under the key row where that is not `rowGap`: over a keyboard's glass, what keeps the row off it. The
+    /// dots of a row that slides stand there (KeyRowDots).
+    var underKeys: CGFloat? = nil
 
     var keyBlockHeight: CGFloat { splitKeys ? capHeight * 2 + keyRowGap : capHeight }
 
@@ -133,7 +136,7 @@ struct PortraitMetrics {
                         thumbWidth: thumbWidth, thumbHeight: thumbHeight, thumbRadius: thumbRadius,
                         thumbSpacing: thumbSpacing, thumbPad: thumbPad, thumbFade: thumbFade, badge: badge,
                         capHeight: caps, keyGap: DuoPosture.keyboardRowGap, keyRowGap: keyRowGap, splitKeys: false,
-                        phone: false)
+                        phone: false, underKeys: DuoPosture.keyboardRowGlassGap)
     }
 }
 
@@ -402,8 +405,7 @@ struct PortraitStreamScreen: View {
                keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
-               showSpotlight: client.active == .desktop,
-               macTakesSpecialKeys: SpecialKey.macTakes(client.hostSpecialKeys), under: DuoPosture.keyboardRowGlassGap)
+               showSpotlight: client.active == .desktop)
     }
 
     /// The Keyboard toggle (Noah, 2026-11-10): the bar's look, lit, the key row's Keyboard symbol; a tap puts
@@ -818,8 +820,7 @@ struct PortraitStreamScreen: View {
         KeyRow(metrics: metrics, keys: keys, latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
-               showSpotlight: client.active == .desktop, hidden: hidden,
-               macTakesSpecialKeys: SpecialKey.macTakes(client.hostSpecialKeys), under: metrics.rowGap)
+               showSpotlight: client.active == .desktop, hidden: hidden)
             .tourTarget(.keys)
     }
 
@@ -1176,10 +1177,8 @@ private struct KeyRow: View {
     /// Arrow Keys (Settings › This iPhone › Keys; PhoneKeyRow.arrowKeysKey): off unless turned on. On, a
     /// phone's row adds the four arrows and scrolls; an iPad's rows (`.full`) have them either way.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
-    /// Whether the Mac takes what the function keys' icons show (SpecialKey.macTakes); else they are the plain F keys.
-    var macTakesSpecialKeys = false
-    /// The empty room under the row, where the dots of a row that slides stand.
-    var under: CGFloat = 10
+    /// Whether the Mac takes what the function keys' icons show (StreamScreen); else they are the plain F keys.
+    @Environment(\.macTakesSpecialKeys) private var macTakesSpecialKeys
     /// Function Keys (PhoneKeyRow.functionKeysKey), and Standard Function Keys under it (FunctionKey.standardKey): both off
     /// unless turned on.
     @AppStorage(PhoneKeyRow.functionKeysKey) private var functionKeys = PhoneKeyRow.functionKeysDefault
@@ -1229,12 +1228,12 @@ private struct KeyRow: View {
         Group {
             if keys == .phone && PhoneKeyRow.scrolls(arrowKeys: arrowKeys, functionKeys: functionKeys) {
                 PhoneKeyStrip(groups: PhoneKeyRow.groups(arrowKeys: arrowKeys, functionKeys: functionKeys), gap: metrics.keyGap,
-                              height: metrics.capHeight, under: under) { index in
+                              height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap) { index in
                     key(shown[index])
                 }
             } else if functionKeys {
                 // The halves: the row as it is without, and F1 to F12 as a second page of it.
-                KeyPages(gap: metrics.keyGap, height: metrics.keyBlockHeight, under: under) { turn in
+                KeyPages(gap: metrics.keyGap, height: metrics.keyBlockHeight, under: metrics.underKeys ?? metrics.rowGap) { turn in
                     capRows(rows, action: (PhoneKeyRow.Copy.show(.functions), turn))
                 } functions: { turn in
                     capRows(split(Self.functions), action: (PhoneKeyRow.Copy.show(.modifiers), turn))

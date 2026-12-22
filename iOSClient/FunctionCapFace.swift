@@ -20,3 +20,14 @@ struct FunctionCapFace: View {
         }
     }
 }
+
+private struct MacTakesSpecialKeysKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Whether this session's Mac presses the function row as its icons say (SpecialKey.macTakes), for the key rows on the
+    /// stream screen; StreamScreen says it.
+    var macTakesSpecialKeys: Bool {
+        get { self[MacTakesSpecialKeysKey.self] }
+        set { self[MacTakesSpecialKeysKey.self] = newValue }
+    }
+}
