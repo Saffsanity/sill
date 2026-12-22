@@ -34,8 +34,9 @@ check("16 pt margins, a book page's column of 300 at least, 600 at most, pages o
 check("under Disconnect: 16 pt at a screen's foot with no home indicator, 12 over the laptop pose's fold",
       SettingsPane.footGap == 16 && SettingsPane.foldGap == 12)
 // A menu's page's name under its way back (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
-// settings button"): past the 11 pt the way back's tap area reaches below its words.
-check("a page's name 12 pt under its way back, clear of its tap area", SettingsPane.titleGap == 12 && SettingsPane.titleGap > 11)
+// settings button"): the pane's margin, and past the 11 pt the way back's tap area reaches below its words.
+check("a page's name 16 pt under its way back, as the pane's margin, clear of its tap area",
+      SettingsPane.titleGap == 16 && SettingsPane.titleGap == SettingsPane.margin && SettingsPane.titleGap > 11)
 // iOS's own scroll edge effect off every edge of the pane's scroll views (2026-11-24: left on, it blurred all but
 // the last rows of the 13-inch iPad's sideways harness photos); the pane's own 12 pt fade is their only edge.
 typealias Edges = SettingsPane.Edges

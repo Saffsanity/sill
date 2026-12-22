@@ -3,12 +3,14 @@
 # docs/settings-pane-plan.md, "Menus"): every group of rows on exactly one page, none on the first screen but Quality,
 # Resolution, Frame Rate and Full Screen, the pages' order and each page's order rules, which menus show on which
 # device and Mac, the summaries' words, where each harness argument lands; and HostSettingsPanel drawing what it says
-# (every row behind its own AnyView, the old one-builder parts gone, Disconnect on the first screen alone), with the
-# app's 16 MB main-thread stack (the iOS 27.3 crash) in both builds.
+# (every row behind its own AnyView, the old one-builder parts gone, Disconnect on the first screen alone), Recording's
+# footnote naming Send Audio's menu as it is called, and the app's 16 MB main-thread stack (the iOS 27.3 crash) in both
+# builds.
 #   Tests/checks/settings-menus/run.sh             compile and run the check
 #   Tests/checks/settings-menus/run.sh --mutants   one-line mutants of SettingsMenus.swift and the panel; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 swiftc -O iOSClient/SettingsMenus.swift "$here/main.swift" -o "$out/check"
-"$out/check" iOSClient/HostSettingsPanel.swift iOSClient/Sill.xcodeproj/project.pbxproj iOSClient/SettingsPager.swift
+"$out/check" iOSClient/HostSettingsPanel.swift iOSClient/Sill.xcodeproj/project.pbxproj iOSClient/SettingsPager.swift \
+  iOSClient/RecordingPolicy.swift

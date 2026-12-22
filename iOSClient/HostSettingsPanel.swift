@@ -256,8 +256,6 @@ struct HostSettingsPanel: View {
         return nil
         #endif
     }
-    /// The menus as buttons (SettingsLook) only while their names fit.
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
@@ -688,8 +686,7 @@ struct HostSettingsPanel: View {
     /// A menu's page's header (SettingsPageHeader): "‹ Settings", back to the first screen, with Done, over the page's name.
     /// The header's insets, type and Done are the first screen's.
     private func pageHeader(_ page: SettingsMenus.Page, words: CGFloat?) -> some View {
-        SettingsPageHeader(title: page.title, words: words, beside: SettingsLook.shown.titleBesideBack, focus: $headerFocus,
-                           back: goBack) { doneButton }
+        SettingsPageHeader(title: page.title, words: words, focus: $headerFocus, back: goBack) { doneButton }
             .padding(.horizontal, SettingsPane.Layout.headerInset)
             .padding(.top, 16)
             .padding(.bottom, 4)
@@ -1152,8 +1149,8 @@ struct HostSettingsPanel: View {
     }
 
     /// "More Settings" and its card (Noah, 2026-12-21): each menu that shows here (SettingsMenus.menus), its name, what
-    /// its page holds here in a line under it in the footnotes' colour, and a chevron; a tap opens its page. Without the
-    /// heading and the lines, in several cards or as buttons where the look says so (SettingsLook).
+    /// its page holds here in a line under it in the footnotes' colour, and a chevron; a tap opens its page. The heading,
+    /// the lines and the cards are the look's (SettingsLook).
     @ViewBuilder private var menus: some View {
         let h = here
         let shown = SettingsMenus.menus(h)
@@ -1167,23 +1164,18 @@ struct HostSettingsPanel: View {
                 .padding(.bottom, 6)
                 .accessibilityAddTraits(.isHeader)
         }
-        if look.buttons(largeType: typeSize > .xLarge) {
-            SettingsMenuButtons(menus: shown, focus: $headerFocus, open: open)
-                .padding(.bottom, 12)
-        } else {
-            // A group's gap under each card, which a footnote gives elsewhere.
-            ForEach(look.cards(shown), id: \.self) { card in
-                Rows {
-                    ForEach(card, id: \.self) { p in
-                        if p != card.first { RowDivider() }
-                        MenuRow(title: p.title, summary: look.summaries ? SettingsMenus.summary(p, h, device: device) : "") { open(p) }
-                            .id(p)
-                            .accessibilityFocused($headerFocus, equals: .menu(p))
-                            .modifier(SettingsMark(.menu(p)))
-                    }
+        // A group's gap under each card, which a footnote gives elsewhere.
+        ForEach(look.cards(shown), id: \.self) { card in
+            Rows {
+                ForEach(card, id: \.self) { p in
+                    if p != card.first { RowDivider() }
+                    MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }
+                        .id(p)
+                        .accessibilityFocused($headerFocus, equals: .menu(p))
+                        .modifier(SettingsMark(.menu(p)))
                 }
-                .padding(.bottom, 12)
             }
+            .padding(.bottom, 12)
         }
     }
 
@@ -1318,7 +1310,8 @@ struct HostSettingsPanel: View {
         // Not here in the looks that have it in the everyday card, while that card shows.
         if let fullScreen, !(SettingsLook.shown.fullScreenInCard && client.settings.host != nil) {
             Rows { fullScreenRow(fullScreen) }
-            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            Footnote(text: fullScreen.coversScreen ? SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)
+                     : FullScreenPolicy.Copy.notOffered)
         }
     }
 
@@ -2490,20 +2483,25 @@ private struct Rows<Content: View>: View {
 
 /// One of the first screen's menus (SettingsMenus): its name, what its page holds here in a line under it in the
 /// footnotes' size and colour, and a chevron, as the Sponsors and Contributors row has it. One button for VoiceOver,
-/// read as its name and its line, with a hint.
+/// read as its name and all its page holds, with a hint.
 private struct MenuRow: View {
     let title: String
-    let summary: String
+    /// Under the name (SettingsLook.lines): nothing, one text on as many lines as it takes, or, of several, the first that
+    /// fits on one.
+    let lines: [String]
     let action: () -> Void
+    /// Measured afresh when the text size changes, as `AdaptiveRow` is.
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Palette.text)
-                    if !summary.isEmpty {
-                        Text(summary)
+                    if let whole = lines.first {
+                        words
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
+                            .accessibilityLabel(whole)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -2521,6 +2519,14 @@ private struct MenuRow: View {
         .hoverEffect(.highlight)
         .accessibilityHint(SettingsMenus.menuHint)
         .rowFrame()
+    }
+
+    @ViewBuilder private var words: some View {
+        if lines.count > 1 {
+            ViewThatFits(in: .horizontal) { ForEach(lines, id: \.self) { Text($0) } }.id(typeSize)
+        } else {
+            Text(lines.first ?? "")
+        }
     }
 }
 

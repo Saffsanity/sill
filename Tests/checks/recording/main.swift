@@ -245,7 +245,7 @@ check(C.footnote(mac: "Studio", device: "iPad", macShowsIt: true, soundRow: .sho
 check(C.footnote(mac: nil, device: "iPhone", macShowsIt: false, soundRow: .dimmed)
       == "Saves what the Mac shows as a video in Files › On My iPhone › Sill › Sill Recordings, without Sill’s controls or the Mac’s "
       + "pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included. The Mac "
-      + "runs an older Sill, so its menu won’t say that this iPhone is recording. Turn on Send Audio, under Sound and Microphone, to record the Mac’s sound.",
+      + "runs an older Sill, so its menu won’t say that this iPhone is recording. To record the Mac’s sound, turn on Send Audio under Sound, Camera and Microphone.",
       "an older Mac, Send Audio off")
 check(!C.footnote(mac: "M", device: "iPad", macShowsIt: true, soundRow: .hidden).contains("Send Audio"), "no Send Audio sentence without sound")
 check(C.noSpace(device: "iPad") == "There isn’t enough space on this iPad to record. Free up some space first.", "no space")

@@ -274,19 +274,36 @@ check("another page's rows: nothing kept", memory.place == nil)
 check("the look Sill has: the test build's", Look.standard == .current && Look.shown == .current)
 check("four looks", Look.allCases == [.current, .a, .b, .c])
 let everyMenu = Page.allCases, phoneMenus = everyMenu.filter { $0 != .pencil }
+let words = ["Virtual Display", "encoding speed", "smoothing", "full screen"]
 for look in Look.allCases {
     for menus in [everyMenu, phoneMenus, phoneMenus.filter { $0 != .look && $0 != .files }, [.about], []] {
         check("\(look): every menu that shows, once, in the menus' order (\(menus.count))", look.cards(menus).flatMap { $0 } == menus)
         check("\(look): no empty card (\(menus.count))", look.cards(menus).allSatisfy { !$0.isEmpty })
     }
     check("\(look): one card of menus, or four by subject", look.cards(everyMenu).count == (look == .b ? 4 : 1))
-    check("\(look): the heading and the summaries together, in the test build's alone", look.heading == (look == .current) && look.summaries == (look == .current))
-    check("\(look): Full Screen in the everyday card where its words are gone from under it", look.fullScreenInCard == (look == .b || look == .c))
-    check("\(look): buttons only in c, and only while their names fit", look.buttons(largeType: false) == (look == .c) && !look.buttons(largeType: true))
-    check("\(look): the name beside the way back in b and c", look.titleBesideBack == (look == .b || look == .c))
+    check("\(look): the heading where a menu has words under its name, and only there", look.heading == !look.lines(words).isEmpty)
+    check("\(look): nothing to say of a menu, no line", look.lines([]).isEmpty)
+    check("\(look): Full Screen in the everyday card in b alone", look.fullScreenInCard == (look == .b))
     check("\(look): something under the card, at most two notes", (1...2).contains(look.notes.count))
+    check("\(look): Full Screen's words, today's but in c its one line", look.fullScreenNote(whole: "Hides Sill’s controls.")
+          == (look == .c ? "Swipe in from the left edge to come back." : "Hides Sill’s controls."))
 }
 check("the notes", Look.current.notes == [.quality, .applies] && Look.a.notes == [.quality] && Look.b.notes == [.now] && Look.c.notes == [.now])
+check("the test build's: all of it, on as many lines as it takes", Look.current.lines(words) == ["Virtual Display, encoding speed, smoothing, full screen"])
+check("a and b: nothing under a menu's name", Look.a.lines(words).isEmpty && Look.b.lines(words).isEmpty)
+check("c: all of it, then without the last, and so on to the first alone",
+      Look.c.lines(words) == ["Virtual Display, encoding speed, smoothing, full screen", "Virtual Display, encoding speed, smoothing",
+                              "Virtual Display, encoding speed", "Virtual Display"])
+check("c: each a line of its own, the first letter a capital", Look.c.lines(["the tour", "What’s New"]) == ["The tour, What’s New", "The tour"])
+check("c: a name with a comma in it never cut there", Look.c.lines(["Trackpad Speed", "Hold, Then Drag"]) == ["Trackpad Speed, Hold, Then Drag", "Trackpad Speed"])
+for page in everyMenu {
+    var here = SettingsMenus.Here()
+    here.macHasSound = true; here.camera = true; here.microphone = true; here.iPad = true; here.appIcon = true; here.sendFiles = true
+    let items = SettingsMenus.summaryItems(page, here, device: "iPhone"), lines = Look.c.lines(items)
+    check("c, \(page): begins with the whole of the test build's line, ends with its first words alone",
+          lines.first == SettingsMenus.summary(page, here, device: "iPhone") && lines.first == Look.current.lines(items).first && lines.count == items.count
+          && lines.last == items.first.map { SettingsMenus.capitalized($0) })
+}
 check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch, .keyboard, .controllers, .pencil], [.files, .recording], [.connection, .look, .about]])
 check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .keyboard, .controllers])
 check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
@@ -301,12 +318,6 @@ check("120 fps, shown: the rate it takes", now(120, false, nil) == "At 120 fps t
 check("120 fps, not shown here: what this device shows instead", now(120, false, "This iPhone shows up to 60 fps.") == "This iPhone shows up to 60 fps. " + applies)
 check("a quality that needs the cable: that", now(60, true, nil) == fast + " " + applies)
 check("all of it, in order", now(120, true, "This iPhone shows up to 60 fps.") == fast + " This iPhone shows up to 60 fps. " + applies)
-
-check("a button's name: one word, none twice", Page.allCases.allSatisfy { !$0.shortTitle.contains(" ") && !$0.shortTitle.isEmpty }
-      && Set(Page.allCases.map(\.shortTitle)).count == Page.allCases.count)
-check("a word of the page's own name", Page.allCases.allSatisfy { page in
-    page.title.replacingOccurrences(of: ",", with: "").split(separator: " ").contains { $0 == page.shortTitle } })
-check("a symbol each, none twice", Set(Page.allCases.map(\.symbol)).count == Page.allCases.count && Page.allCases.allSatisfy { !$0.symbol.isEmpty })
 
 // MARK: - The two files that draw it, as text
 
@@ -343,16 +354,20 @@ check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeSt
 check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity }") && pagerBody.contains("let drawn = fades ? 0 : pull")
       && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))
 check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus ? nil : .row(row)))")
-      && panel.contains(".modifier(SettingsMark(.menu(p)))") && pager.contains(".modifier(SettingsMark(.menu(page)))"))
+      && panel.contains(".modifier(SettingsMark(.menu(p)))"))
 check("the rows go back to their place whenever they are laid out again", scroller.contains(".settingsPlace(screen, reader)")
       && pager.contains("onAppear { screen.place.restore(reader, in: screen.layout) }") && pager.contains(".onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }"))
 check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
-      && panel.contains("beside: SettingsLook.shown.titleBesideBack"))
-let header = part(pager, "struct SettingsPageHeader<Done: View>: View {", to: "// MARK: - The menus as buttons")
+      && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))
+check("a menu's line the first that fits here, measured again as the text grows, and read whole",
+      panel.contains("ViewThatFits(in: .horizontal) { ForEach(lines, id: \\.self) { Text($0) } }.id(typeSize)") && panel.contains(".accessibilityLabel(whole)"))
+let header = part(pager, "struct SettingsPageHeader<Done: View>: View {", to: "#if DEBUG")
 check("a page's name on a line of its own, its gap SettingsPane's, growing with the text", header.contains("@ScaledMetric(relativeTo: .title3) private var gap = SettingsPane.titleGap")
-      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n            .fixedSize(horizontal: false, vertical: true)"))
+      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)"))
+check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: page.title, words: words, focus: $headerFocus, back: goBack) { doneButton }").count == 2
+      && !header.contains("SettingsLook"))
 check("Done on the way back's line, where the first screen has it", header.contains("Text(verbatim: \"\\u{200B}\").font(.title3.weight(.semibold))"))
 
 print("\(passes) passed, \(fails) failed")

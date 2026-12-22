@@ -75,7 +75,7 @@ MUTANTS = {
         "let from = min(macScroll.minX, deviceScroll.minX), to = max(macScroll.maxX, deviceScroll.maxX)", "let from: CGFloat = 0, to = size.width"),
     "M55 a page as wide as the Mac's half": (
         "let from = min(macScroll.minX, deviceScroll.minX), to = max(macScroll.maxX, deviceScroll.maxX)", "let from = macScroll.minX, to = macScroll.maxX"),
-    "M56 a page's name on its way back": ("static let titleGap: CGFloat = 12", "static let titleGap: CGFloat = 2"),
+    "M56 a page's name on its way back": ("static let titleGap: CGFloat = 16", "static let titleGap: CGFloat = 2"),
     # The header.
     "M23 the header over the Mac's column only": ("arrangement == .twoColumns ? (mac.minX, device.maxX - mac.minX) : (mac.minX, mac.width)",
                                                    "(mac.minX, mac.width)"),

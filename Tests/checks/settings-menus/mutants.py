@@ -6,21 +6,28 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
-         "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift"}
-M, P, X, G = "model", "panel", "project", "pager"
+         "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift",
+         "recording": "iOSClient/RecordingPolicy.swift"}
+M, P, X, G, R = "model", "panel", "project", "pager", "recording"
 MUTANTS = [
     # Which page, and the first screen.
-    ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .microphone]", "case .sound: return [.sendAudio, .microphone, .pinch]"),
+    ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .camera, .microphone, .pinch]"),
     ("A2 a row on none", M, "case .controllers: return [.gameController]", "case .controllers: return []"),
     ("A3 a row on the first screen too", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
      "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .smoothing, .menus, .version]"),
     ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner]", "case .look: return [.appIcon, .cameraCorner, .name]"),
     ("A5 Full Screen off the first screen", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
      "static let firstScreenRows: [Row] = [.notices, .stream, .menus, .version]"),
+    ("A6 the camera with the files, as before 2026-12-22", M,
+     "case .sound: return [.sendAudio, .camera, .microphone]\n", "case .sound: return [.sendAudio, .microphone]\n",
+     "case .files: return [.sendFiles, .getFiles, .syncFolder]", "case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]"),
+    ("A7 the microphone before the camera", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .microphone, .camera]"),
     # The menus.
     ("B1 two menus the other way round", M, "case picture, sound, touch, keyboard,", "case sound, picture, touch, keyboard,"),
     ("B2 a menu renamed", M, 'case .look: return "Look"', 'case .look: return "Appearance"'),
     ("B3 the heading renamed", M, 'static let moreSettings = "More Settings"', 'static let moreSettings = "More"'),
+    ("B4 the camera's menu by its old name", M, 'case .sound: return "Sound, Camera and Microphone"', 'case .sound: return "Sound and Microphone"'),
+    ("B5 the files' menu by its old name", M, 'case .files: return "Files and Photos"', 'case .files: return "Files, Photos and Camera"'),
     # The order rules.
     ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name,",
      "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome,"),
@@ -39,7 +46,8 @@ MUTANTS = [
     # What shows.
     ("D1 Apple Pencil on an iPhone", M, "case .pencil: return h.iPad", "case .pencil: return true"),
     ("D2 Around the Camera off the Duo", M, "case .cameraCorner: return h.duo", "case .cameraCorner: return true"),
-    ("D3 Files' menu without its rows", M, "case .camera: return h.camera", "case .camera: return true"),
+    ("D3 Files' menu without its rows", M, "case .syncFolder: return h.syncFolder", "case .syncFolder: return true"),
+    ("D3b Share Camera whatever the Mac", M, "case .camera: return h.camera", "case .camera: return true"),
     ("D4 the Mac's pages hidden for an older Mac", M, "rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }",
      "rows(page).contains { $0.kind == .setting && shows($0, h) }"),
     ("D5 the Virtual Desktop whatever the Mac", M, "case .virtualDesktop: return h.macSettings && h.virtualDesktop",
@@ -60,9 +68,10 @@ MUTANTS = [
      "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + [.fullScreen]"),
     # The summaries.
     ("E1 Larger Picture named where it is not", M, 'add("Larger Picture", h.largerPicture)', 'add("Larger Picture")'),
-    ("E2 a summary's word changed", M, 'add("the microphone to your Mac", h.microphone)', 'add("the microphone", h.microphone)'),
-    ("E3 no capital", M, "return capitalized(items.joined(separator: \", \"))", "return items.joined(separator: \", \")"),
-    ("E4 joined with and", M, "return capitalized(items.joined(separator: \", \"))", "return capitalized(items.joined(separator: \" and \"))"),
+    ("E2 a summary's word changed", M, 'case (true, true): add("the camera and microphone")', 'case (true, true): add("Share Camera, Share Microphone")'),
+    ("E2b the microphone named where it is not", M, 'case (true, false): add("the camera")', 'case (true, false): add("the camera and microphone")'),
+    ("E3 no capital", M, "{ capitalized(items.joined(separator: \", \")) }", "{ items.joined(separator: \", \") }"),
+    ("E4 joined with and", M, "{ capitalized(items.joined(separator: \", \")) }", "{ capitalized(items.joined(separator: \" and \")) }"),
     ("E5 the Pencil's rows named while hidden", M, 'add("Ignore Fingers", h.iPad && h.pencilRowsUnder)', 'add("Ignore Fingers", h.iPad)'),
     ("E6 files: get alone said as send", M, 'case (false, true): add("get files and photos")', 'case (false, true): add("send files and photos")'),
     ("E7 Stats for Nerds left out of the summary", M, '            add("Stats for Nerds")\n', ''),
@@ -80,29 +89,33 @@ MUTANTS = [
     ("G4 the swipe in holding the scroll back", P, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
     ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }",
      ".accessibilityAction(.escape, close)"),
-    ("G6 the summary left off", P, "MenuRow(title: p.title, summary: look.summaries ? SettingsMenus.summary(p, h, device: device) : \"\") { open(p) }",
-     "MenuRow(title: p.title, summary: \"\") { open(p) }"),
-    ("G10 no ⌘[ back", G, "                .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
+    ("G6 the summary left off", P, "MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }",
+     "MenuRow(title: p.title, lines: []) { open(p) }"),
+    ("G10 no ⌘[ back", G, "                    .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
     ("G11 no swipe back", G, "        .background(SettingsBackSwipe(active: open, moved:", "        .background(SettingsBackSwipe(active: false, moved:"),
     ("G12 the pager given no way back", P, "motion: pageMotion, back: goBack,", "motion: pageMotion, back: {},"),
     ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
+    ("G13 Recording's footnote naming the menu as it was", R, "turn on Send Audio under Sound, Camera and Microphone.", "turn on Send Audio under Sound and Microphone."),
     # The stack.
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
 exe = os.path.join(OUT, "mutant")
 caught = 0
-for name, which, old, new in MUTANTS:
-    text = originals[which]
-    n = text.count(old)
-    if n < 1 or (n != 1 and which != X):
-        print(f"{name}: NOT APPLIED (pattern found {n} times)"); continue
+for name, which, *changes in MUTANTS:
+    text, missing = originals[which], None
+    for old, new in zip(changes[::2], changes[1::2]):       # one change, or a few that only together are a mistake
+        n = text.count(old)
+        if n < 1 or (n != 1 and which != X): missing = n
+        text = text.replace(old, new, 1)
+    if missing is not None:
+        print(f"{name}: NOT APPLIED (pattern found {missing} times)"); continue
     paths = {}
     for k in FILES:
         p = os.path.join(OUT, "mutant-" + os.path.basename(FILES[k]))
-        open(p, "w", encoding="utf-8").write(text.replace(old, new, 1) if k == which else originals[k])
+        open(p, "w", encoding="utf-8").write(text if k == which else originals[k])
         paths[k] = p
     model = os.path.join(OUT, "SettingsMenus.swift")
     open(model, "w", encoding="utf-8").write(open(paths[M], encoding="utf-8").read())
@@ -110,7 +123,7 @@ for name, which, old, new in MUTANTS:
     c = subprocess.run(["swiftc", "-O", model, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[X], paths[G]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

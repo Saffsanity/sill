@@ -27,9 +27,10 @@ enum SettingsPane {
     /// Under Disconnect at the foot of the laptop pose's upper page, over the fold.
     static let foldGap: CGFloat = 12
     /// Between a menu's page's way back and the page's name under it, at the ordinary text size (it grows with the text):
-    /// clear of the way back's tap area, which reaches 11 pt past its words, and the gap every group of rows keeps from the
-    /// words over it (Noah, 2026-12-22: "in sub menus the titles are close to the return to main settings button").
-    static let titleGap: CGFloat = 12
+    /// the pane's margin, which the header keeps from the screen's top and the rows from the header, and clear of the way
+    /// back's tap area, 11 pt past its words (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
+    /// settings button").
+    static let titleGap: CGFloat = 16
 
     /// A scroll view's edges, from its leading one (the pure layout's names for SwiftUI's `Edge.Set`).
     struct Edges: OptionSet, Equatable {

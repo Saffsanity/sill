@@ -2,8 +2,7 @@ import SwiftUI
 
 /// Settings' first screen with a menu's page over it (Noah, 2026-12-22: "When entering menus, text size shifts and it looks
 /// unnatural"; docs/settings-pane-plan.md, "Menus"), and what the two screens need of their own beside HostSettingsPanel's
-/// rows: the place the first screen is left at (`SettingsPlaceKeeper`), a page's header (`SettingsPageHeader`) and the menus
-/// as buttons (`SettingsMenuButtons`, look `c`).
+/// rows: the place the first screen is left at (`SettingsPlaceKeeper`) and a page's header (`SettingsPageHeader`).
 ///
 /// A page slides over the first screen from the trailing edge and back, as iOS's own navigation does, and a finger's swipe
 /// in from the leading edge draws it back with it, as full screen's own swipe comes in with the finger. Until 2026-12-22
@@ -223,17 +222,16 @@ extension View {
 
 // MARK: - A page's header
 
-/// A menu's page's header: the way back and Done on one line, the page's name under them on a line of its own, `SettingsPane.
-/// titleGap` clear, so the name never lies in the way back's 44 pt and has the column's whole width whatever its length
-/// (Noah, 2026-12-22: "in sub menus the titles are close to the return to main settings button"). The first line is as tall
-/// as the first screen's, whose name is larger, so Done stays where it was as a page comes over it. Or, in the looks that say
-/// so (`SettingsLook.titleBesideBack`), the way back as an arrow alone with the name beside it, where the first screen has
-/// the Mac's, in its size.
+/// A menu's page's header, on every screen: the way back and Done on one line, the page's name under them on a line of its
+/// own, `SettingsPane.titleGap` clear, so the name never lies in the way back's 44 pt and has the column's whole width
+/// (Noah, 2026-12-22, on the cover: "in sub menus the titles are close to the return to main settings button"; and on the
+/// inner screen: "Settings back button is still too close to the titles though"). "Sound, Camera and Microphone", the longest
+/// name, is one line there on the narrowest screen, the cover upright. The first line is as tall as the first screen's, whose
+/// name is larger, so Done stays where it was as a page comes over it.
 struct SettingsPageHeader<Done: View>: View {
     let title: String
     /// How wide the name may be (the book pose: the leading page's column); nil: the header's.
     let words: CGFloat?
-    let beside: Bool
     let focus: AccessibilityFocusState<HostSettingsPanel.HeaderFocus?>.Binding
     let back: () -> Void
     @ViewBuilder let done: () -> Done
@@ -242,132 +240,44 @@ struct SettingsPageHeader<Done: View>: View {
     @ScaledMetric(relativeTo: .title3) private var gap = SettingsPane.titleGap
 
     var body: some View {
-        if beside {
+        VStack(alignment: .leading, spacing: gap) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                ZStack(alignment: .leadingFirstTextBaseline) {
+                    // The first screen's line, unseen: its height and its baseline.
+                    Text(verbatim: "\u{200B}").font(.title3.weight(.semibold)).accessibilityHidden(true)
+                    // A 44 pt tall tap area without moving the words, as Done's.
                     Button(action: back) {
-                        Image(systemName: "chevron.left").font(.title3.weight(.semibold))
-                            .padding(.vertical, 11)
-                            .padding(.leading, 20)
-                            .padding(.trailing, 9)
-                            .contentShape(Rectangle())
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                            Text(SettingsMenus.back)
+                        }
+                        .padding(.vertical, 11)
+                        .padding(.horizontal, 4)
+                        .contentShape(Rectangle())
                     }
                     .padding(.vertical, -11)
-                    .padding(.leading, -20)
-                    .padding(.trailing, -9)
-                    .modifier(WayBack())
-                    name
+                    .padding(.horizontal, -4)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.accent)
+                    .font(.body)
+                    .accessibilityLabel(SettingsMenus.back)
+                    .accessibilityHint(SettingsMenus.backHint)
+                    // ⌘[ goes back, as in a browser or Files.
+                    .keyboardShortcut("[", modifiers: .command)
                 }
-                .frame(maxWidth: words, alignment: .leading)
                 Spacer(minLength: 8)
                 done()
             }
-        } else {
-            VStack(alignment: .leading, spacing: gap) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    ZStack(alignment: .leadingFirstTextBaseline) {
-                        // The first screen's line, unseen: its height and its baseline.
-                        Text(verbatim: "\u{200B}").font(.title3.weight(.semibold)).accessibilityHidden(true)
-                        // A 44 pt tall tap area without moving the words, as Done's.
-                        Button(action: back) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left").font(.body.weight(.semibold))
-                                Text(SettingsMenus.back)
-                            }
-                            .padding(.vertical, 11)
-                            .padding(.horizontal, 4)
-                            .contentShape(Rectangle())
-                        }
-                        .padding(.vertical, -11)
-                        .padding(.horizontal, -4)
-                        .font(.body)
-                        .modifier(WayBack())
-                    }
-                    Spacer(minLength: 8)
-                    done()
-                }
-                name.frame(maxWidth: words, alignment: .leading)
-            }
+            // Two lines where it needs them (the largest type on the narrowest screens), never cut.
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Palette.text)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: words, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused(focus, equals: .page)
         }
-    }
-
-    /// Two lines where it needs them (the largest type on the narrowest screens), never cut.
-    private var name: some View {
-        Text(title)
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(Palette.text)
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused(focus, equals: .page)
-    }
-
-    /// What the way back is, however it looks. ⌘[ goes back, as in a browser or Files.
-    private struct WayBack: ViewModifier {
-        func body(content: Content) -> some View {
-            content
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.accent)
-                .accessibilityLabel(SettingsMenus.back)
-                .accessibilityHint(SettingsMenus.backHint)
-                .keyboardShortcut("[", modifiers: .command)
-        }
-    }
-}
-
-// MARK: - The menus as buttons (look `c`)
-
-/// The menus as the stream screen's own buttons (BarButton's colours, corner and type): a symbol over a short name, five to a
-/// row, six where there are eleven (an iPad's Apple Pencil). Each is known to the first screen's place, as a menu's row is.
-struct SettingsMenuButtons: View {
-    let menus: [SettingsMenus.Page]
-    let focus: AccessibilityFocusState<HostSettingsPanel.HeaderFocus?>.Binding
-    let open: (SettingsMenus.Page) -> Void
-
-    private var columns: Int { menus.count > 10 ? 6 : 5 }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(Array(stride(from: 0, to: menus.count, by: columns)), id: \.self) { start in
-                HStack(spacing: 8) {
-                    ForEach(0..<columns, id: \.self) { place in
-                        if start + place < menus.count {
-                            button(menus[start + place])
-                        } else {
-                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)      // a short last row keeps its buttons' width
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func button(_ page: SettingsMenus.Page) -> some View {
-        Button { open(page) } label: {
-            VStack(spacing: 4) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 22))
-                    .foregroundStyle(Palette.text)
-                    .frame(height: 26)
-                Text(page.shortTitle)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(Palette.barLabel)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, minHeight: 58)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.control))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .accessibilityLabel(page.title)
-        .accessibilityInputLabels([page.shortTitle, page.title])
-        .accessibilityHint(SettingsMenus.menuHint)
-        .accessibilityFocused(focus, equals: .menu(page))
-        .id(page)
-        .modifier(SettingsMark(.menu(page)))
     }
 }
 
