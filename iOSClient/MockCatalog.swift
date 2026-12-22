@@ -1081,25 +1081,25 @@ enum MockCatalog {
     }
 
     /// The line under a failure's words: which way its dial went (DialReport), in the words the device uses. A Mac whose VPN
-    /// address went outside the VPN over cellular, one that went through it and got no answer, a home's address over
+    /// address went over cellular and not through the VPN, one that went through it and got no answer, a home's address over
     /// cellular, `nocellular` with cellular data off for Sill; none where the words need none.
     static func dialNote(_ kind: String, status: String) -> DialNote? {
         let vpn = RemoteDialPolicy.Candidate(host: "100.101.102.103", port: 7455, kind: MacAddress.vpn, via: "Tailscale")
         let router = RemoteDialPolicy.Candidate(host: "203.0.113.9", port: 7455, kind: MacAddress.internet, via: "Router")
         let cellular = DialReport.Way(cellular: true, names: ["pdp_ip0"]), tunnel = DialReport.Way(tunnel: true, names: ["utun4"])
-        let failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate, way: DialReport.Way
+        let told: (failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate, way: DialReport.Way)
         switch kind {
-        case "vpnoff": (failure, candidate, way) = (.vpnOff, vpn, cellular)
-        case "nocellular": (failure, candidate, way) = (.noAnswer, vpn, DialReport.Way(closed: .cellularOff))
-        case "refused": (failure, candidate, way) = (.refused, vpn, tunnel)
-        case "notsill": (failure, candidate, way) = (.notSill, router, cellular)
-        case "timeoutip": (failure, candidate, way) = (.noAnswer, router, cellular)
-        case "timeout": (failure, candidate, way) = (.noAnswer, vpn, tunnel)
+        case "vpnoff": told = (.vpnOff, vpn, cellular)
+        case "nocellular": told = (.noAnswer, vpn, DialReport.Way(closed: .cellularOff))
+        case "refused": told = (.refused, vpn, tunnel)
+        case "notsill": told = (.notSill, router, cellular)
+        case "timeoutip": told = (.noAnswer, router, cellular)
+        case "timeout": told = (.noAnswer, vpn, tunnel)
         default: return nil
         }
-        let report = DialReport(attempts: [DialReport.Attempt(candidate: candidate, way: way, seconds: 10, end: .timeout)])
-        return report.line(failure: failure, candidate: candidate, device: StreamClient.deviceWord).map {
-            DialNote(status: status, line: $0, copied: report.copied(result: DialReport.result(failure), about: StreamClient.aboutThisApp, at: Date()))
+        let report = DialReport(attempts: [DialReport.Attempt(candidate: told.candidate, way: told.way, seconds: 10, end: .timeout)])
+        return report.line(failure: told.failure, candidate: told.candidate, device: StreamClient.deviceWord).map {
+            DialNote(status: status, line: $0, copied: report.copied(result: DialReport.result(told.failure), about: StreamClient.aboutThisApp, at: Date()))
         }
     }
 
