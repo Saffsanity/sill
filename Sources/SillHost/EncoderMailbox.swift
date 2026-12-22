@@ -7,9 +7,17 @@ import CoreMedia
 /// one's, a requested keyframe). No locking and no dispatching: HEVCEncoder keeps it under its
 /// lock, makes the VideoToolbox calls and queues the hand-overs on its serial `encodeQueue`.
 ///
-/// One frame inside at a time, on the hardware and the software encoder alike: the next goes in
-/// when the last came back. Two at once was measured against the hardware's slow state and
-/// dropped (CLAUDE.md, "The 33 fps plateau").
+/// One frame inside at a time on the software encoder, and on the hardware encoder at ordinary rates: the next goes
+/// in when the last came back. Two at once was measured against the hardware's slow state on 2026-09-25 and dropped
+/// (CLAUDE.md, "The 33 fps plateau": the second waited a whole 29 ms turn inside for 8 more frames a second).
+///
+/// A second place (`limit` 2, 2026-12-22, docs/steps/2026-12-22-encoder-ready-rate.md): at 120 a second the hardware,
+/// served one frame at a time, settles at about 10.6 ms a frame where 8.3 are there, because it paces itself to the
+/// rate it sees and one inside shows it only its own; frames drop, it sees fewer, and it stays there (94 of 120 at
+/// 3024×1898; half the capture when the frames' own timestamps are irregular). With a second frame let in at the
+/// capture's cadence it sees the true rate and keeps its fast speed (8.2 ms: 120 of 120, measured through Sill's whole
+/// pipeline). VideoToolbox still serves them one after the other, so the second place is open only while that pays:
+/// `secondOpen`, which HEVCEncoder sets from the time frames take (EncoderSecondPlace), never in the slow state.
 ///
 /// Foundation and CoreMedia only, so it is checked on its own with swiftc against a stand-in for
 /// VideoToolbox that returns frames after programmable delays, in virtual time
@@ -25,9 +33,22 @@ struct EncoderMailbox<Frame> {
         /// session is dead it never goes in.
         var handed: Bool
     }
-    /// The frame let in and not yet back; nil while the place is free. A dead session never clears
-    /// it.
-    private(set) var inside: Inside?
+    /// The frames let in and not yet back, oldest first: none while the place is free, never more than `limit`. A
+    /// dead session never clears them.
+    private(set) var insides: [Inside] = []
+    /// The frame inside longest; nil while the place is free.
+    var inside: Inside? { insides.first }
+    /// The frame `id`, while it is inside.
+    func inside(_ id: Int) -> Inside? { insides.first { $0.id == id } }
+    /// Frames VideoToolbox may hold at once: one, or two for a session that may use the second place.
+    let limit: Int
+    /// The second place is open: a frame that finds one inside goes in beside it. HEVCEncoder's to set, and only
+    /// ever true while `limit` is 2; closed, the mailbox is the one-inside mailbox to the letter.
+    var secondOpen = false
+    /// How many may be inside now.
+    private var places: Int { secondOpen ? limit : 1 }
+
+    init(limit: Int = 1) { self.limit = min(2, max(1, limit)) }
     /// The newest frame that found the place taken.
     private(set) var waiting: Frame?
     /// The watchdog gave up on this session, or its owner did: nothing goes in or out any more.
@@ -53,7 +74,7 @@ struct EncoderMailbox<Frame> {
     /// A new frame, from the capture or a keyframe's re-encode.
     mutating func admit(_ frame: Frame, now: CFTimeInterval) -> Admission {
         guard !dead else { return .dropped }
-        if inside == nil { return .goesIn(id: letIn(now: now)) }
+        if insides.count < places { return .goesIn(id: letIn(now: now)) }
         let replaced = waiting != nil
         waiting = frame
         return .waits(replaced: replaced)
@@ -61,7 +82,7 @@ struct EncoderMailbox<Frame> {
 
     private mutating func letIn(now: CFTimeInterval) -> Int {
         lastID += 1
-        inside = Inside(id: lastID, since: now, handed: false)
+        insides.append(Inside(id: lastID, since: now, handed: false))
         return lastID
     }
 
@@ -79,7 +100,7 @@ struct EncoderMailbox<Frame> {
     /// the frame was let in.
     mutating func handOver(_ id: Int, pts requested: CMTime, now: CFTimeInterval) -> HandOver? {
         guard !dead else { return nil }
-        if inside?.id == id { inside = Inside(id: id, since: now, handed: true) }
+        if let i = insides.firstIndex(where: { $0.id == id }) { insides[i] = Inside(id: id, since: now, handed: true) }
         var pts = requested
         var fixed = false
         if lastPTS.isValid, CMTimeCompare(pts, lastPTS) <= 0 {
@@ -105,12 +126,15 @@ struct EncoderMailbox<Frame> {
         case next(Frame, id: Int)
     }
 
-    /// VideoToolbox let go of frame `id`: its output came, or the encode call refused it.
+    /// VideoToolbox let go of frame `id`: its output came, or the encode call refused it. A frame still inside behind
+    /// it is served only from now on (VideoToolbox takes them one after the other), so its clock starts again: the
+    /// watchdog times a frame's own turn, and so does whoever reads how long frames take.
     mutating func returned(_ id: Int, now: CFTimeInterval) -> Return {
         guard !dead else { return .late }
-        guard inside?.id == id else { return .duplicate }
-        inside = nil
-        guard let frame = waiting else { return .freed }
+        guard let i = insides.firstIndex(where: { $0.id == id }) else { return .duplicate }
+        insides.remove(at: i)
+        for j in insides.indices where insides[j].handed { insides[j].since = now }
+        guard insides.count < places, let frame = waiting else { return .freed }
         waiting = nil
         return .next(frame, id: letIn(now: now))
     }
@@ -118,7 +142,7 @@ struct EncoderMailbox<Frame> {
     /// A frame is on its way to VideoToolbox: let in and not handed over yet (on `encodeQueue`), or
     /// waiting in the mailbox. The next hand-over then carries a requested keyframe, with no
     /// re-encode needed (HEVCEncoder.keyframeCheck).
-    var frameOnItsWay: Bool { waiting != nil || inside?.handed == false }
+    var frameOnItsWay: Bool { waiting != nil || insides.contains { !$0.handed } }
 
     /// The watchdog: true, once, when the frame inside has been there more than `after` seconds
     /// by its clock without coming back. The session is dead from then on.
@@ -133,7 +157,7 @@ struct EncoderMailbox<Frame> {
     @discardableResult
     mutating func giveUp() -> Bool {
         dead = true; waiting = nil
-        return inside?.handed == true
+        return insides.contains { $0.handed }
     }
 
     enum Teardown: Equatable {
@@ -148,8 +172,9 @@ struct EncoderMailbox<Frame> {
 
     /// What the session's teardown does (HEVCEncoder's deinit).
     var teardown: Teardown {
-        guard let inside else { return .idle }
+        guard !insides.isEmpty else { return .idle }
         guard dead else { return .drain }
-        return inside.handed ? .stalled(since: inside.since) : .idle
+        // The one handed over longest ago is the one a stuck encoder holds; frames not handed over never go in.
+        return insides.first { $0.handed }.map { .stalled(since: $0.since) } ?? .idle
     }
 }
