@@ -72,6 +72,7 @@ M = [
     ("one device's line for the next", W, "        if s.device != device {\n            self = CameraWatch()\n            device = s.device\n        }", "        device = s.device"),
     ("the words' count kept over a picture", W, "            words = 0\n            stepSaid = nil\n", "            stepSaid = nil\n"),
     ("the picture's count kept over words", W, "            picture = 0\n            slow = 0\n", "            slow = 0\n"),
+    ("seconds with no word of it counted through", W, "            picture = 0\n            words = 0\n            slow = 0\n            return nil\n", "            return nil\n"),
     ("slow never said", W, "            slow = s.arrived * 2 < s.asked ? slow + 1 : 0", "            slow = 0"),
     ("half the rate is slow", W, "s.arrived * 2 < s.asked", "s.arrived * 2 <= s.asked + 2"),
     ("slow said every second", W, "                slowSaidAt = now\n", ""),

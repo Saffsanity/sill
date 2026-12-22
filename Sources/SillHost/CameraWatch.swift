@@ -86,6 +86,10 @@ struct CameraWatch: Equatable {
             stepSaid = found.step
             return "Camera: \(app) shows Sill Camera's words, not \(s.device)'s picture: \(rate)\(found.words)."
         case nil:
+            // It does not say: neither has shown for so many seconds on end.
+            picture = 0
+            words = 0
+            slow = 0
             return nil
         }
     }
