@@ -1,6 +1,6 @@
 // score.js — the sound of "100 days": a music box whose pins are the project's own history.
 //
-//   jsc score.js -- facts.json words.json out.wav out.txt [windows|apps|keys|none] [names on|off]
+//   jsc score.js -- facts.json words.json out.wav out.txt [windows|apps|keys|none] [names on|off] [handles to leave out] [merged|site]
 //   (jsc is macOS's: /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc)
 //
 // No samples, no library, nothing downloaded: every sound is made here, from sums of decaying sine waves and filtered
@@ -8,7 +8,8 @@
 //
 // The tune, in plain words:
 // - A day is a beat. The busier the day, the higher and louder its note, on five notes: A, B, C♯, E, F♯. Very busy days
-//   play two or three notes inside their beat. A day with nothing on it is silent.
+//   play two or three notes inside their beat. A day with nothing on it has no note: the box's tooth passes with the
+//   softest tick, and a breath as its window glows and goes dark.
 // - Under it, every row of the wall goes round the four chords the other films use: A, F♯ minor, D, E, five days each. (Over
 //   E, the A steps down to G♯, which leads the ear back to the start of the next row.) A quiet left hand marks the chord,
 //   on lit days only.
@@ -17,13 +18,16 @@
 // - A release rolls a low chord.
 // - Left to right on the wall is left to right in the ears.
 // - A number spelled in windows plays itself: each lit window is a pin, its row the note, its column the time.
-// - It ends on the chord every film ends on.
-load('film.js'); load('devices.js');
+// - In the thanks everybody has a small note: glass for a change, the music box for a tip.
+// - New Year's Eve is the only loud thing in it: a trill, a cork, a popper, a run up the whole comb, and then the first
+//   week's tune once more, an octave higher and three times as fast. The windows of the new year play themselves too.
+// - It ends on the chord every film ends on, and then the very first note.
+load('film.js'); load('devices.js'); load('party.js');
 
-const [factsFile, wordsFile, outFile, reportFile, treatment, namesMode] = arguments;
+const [factsFile, wordsFile, outFile, reportFile, treatment, namesMode, without, credits] = arguments;
 const facts = JSON.parse(readFile(factsFile)), words = JSON.parse(readFile(wordsFile));
 const stub = { badgeWidth: () => 1, gitHubWidth: () => 1, brewWidth: () => 1 };
-const film = makeFilm(facts, words, { stats: treatment || 'windows', names: namesMode === 'off' ? 'off' : 'on', devices: makeDevices(), marks: stub, measure: s => s.length * 14 });
+const film = makeFilm(facts, words, { stats: treatment || 'windows', names: namesMode === 'off' ? 'off' : 'on', without, credits, party: makeParty, devices: makeDevices(), marks: stub, measure: s => s.length * 14 });
 const SR = 48000, LENGTH = Math.round(film.duration * SR), TWO = 2 * Math.PI;
 const hz = m => 440 * Math.pow(2, (m - 69) / 12), dB = x => Math.pow(10, x / 20), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], named = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
@@ -51,12 +55,13 @@ const roll = (t, notes, v, gap, why, voice) => notes.forEach((m, i) => add(t + g
 const BEAT = 22 / 60, at = film.at, S = film.S, tune = [];
 const firstLit = facts.days[0];
 add(film.T.first, 'tine', on(stepOf(firstLit.commits), 0), 0.78, 0.12, 'day 1, alone, ringing on', { ring: 3.4 });
-roll(film.T.first + 4.9, [45, 52, 57, 64], 0.30, 0.09, 'the whole wall comes into view');
+roll(film.T.title + 0.9, [45, 52, 57, 64], 0.30, 0.09, 'the whole wall comes into view');
 let hand = 0, group = -1;
 for (const q of facts.days) {
   const d = q.day, t = at[d], c = chordOf(d), g = Math.floor((d - 1) / 5), pan = panOf(d);
   if (g !== group) { group = g; hand = 0; }
   if (!q.happened) { add(t, 'tick', 60, 0.5, pan, 'day ' + d + ', still to come'); continue; }
+  if (!q.commits) { add(t, 'tick', 60, 0.24, pan, 'day ' + d + ', nothing on it'); add(t - 0.13, 'breath', 60, 0.8, pan, 'its window glows and goes dark'); }
   if (q.commits > 0) {
     const p = stepOf(q.commits), v = 0.34 + 0.62 * p / 9;
     add(t, 'tine', on(p, c), v, pan, 'day ' + d + ', ' + q.commits + ' commits'); tune.push([d, on(p, c), v]);
@@ -67,11 +72,11 @@ for (const q of facts.days) {
   }
   if (q.people.length) {
     const p = stepOf(Math.max(1, q.commits)), k = q.people.length;
-    if (d === film.bigDay) q.people.forEach((_, i) => add(t + 0.80 + 0.36 * i, 'glass', on(p - 2 + i, c) + 12, 0.62, -0.35 + 0.7 * i / Math.max(1, k - 1), 'one of ' + k + ' people, day ' + d));
+    if (d === film.bigDay) q.people.forEach((_, i) => add(film.bigNameAt(i) + 0.05, 'glass', on(p - 2 + i, c) + 12, 0.62, -0.35 + 0.7 * i / Math.max(1, k - 1), 'one of ' + k + ' people, day ' + d));
     else q.people.forEach((_, i) => add(t + (k > 1 ? 0.075 * i : 0), 'glass', on(p - i, c) + 12, (k > 1 ? 0.50 : 0.66) * (1 - 0.05 * i), clamp(pan + 0.18 * i, -0.8, 0.8), 'one of ' + k + (k > 1 ? ' people' : ' person') + ', day ' + d));
   }
   if (q.releases.length) roll(t, d === film.bigDay ? CHORDS[c].low.concat([CHORDS[c].low[4] + 5]) : CHORDS[c].low, d === film.bigDay ? 0.62 : 0.48, 0.028, 'release ' + q.releases.join(' and '));
-  if (d === film.relDay) facts.releases.filter(r => r.day <= d).forEach((r, i) => add(t + 0.10 + 0.05 * i, 'low', [52, 56, 59, 64, 66, 68, 71, 76][i % 8], 0.26, -0.4 + 0.12 * i, 'one of the releases so far'));
+  if (d === film.bugDay) facts.releases.filter(r => r.day <= d).forEach((r, i) => add(t + 0.10 + 0.05 * i, 'low', [52, 56, 59, 64, 66, 68, 71, 76][i % 8], 0.26, -0.4 + 0.12 * i, 'one of the releases so far'));
 }
 // Day 100: home, and held.
 roll(S.hundred, [45, 52, 57, 61, 64, 69, 73], 0.52, 0.034, '100 days'); add(S.hundred + 0.26, 'tine', 93, 0.50, 0.15, '100 days');
@@ -91,12 +96,33 @@ if (film.stats.length) { if (film.treatment === 'windows') add(S.statsEnd, 'touc
 // The other treatments' own touches: the Apps button; the key row turning over, a cap at a time.
 if (film.treatment === 'apps' && film.stats.length) add(S.stats - 0.95, 'touch', 86, 0.8, -0.3, 'a tap');
 if (film.treatment === 'keys') film.stats.concat([0]).forEach((_, i) => { for (let k = 0; k < 6; k++) add((i < film.stats.length ? film.tap(i) : S.statsEnd) + 0.22 + 0.07 * k, 'tick', 60, 0.85, -0.3 + 0.12 * k, 'a key turns over'); });
-roll(S.track + 0.45, CHORDS[3].low, 0.36, 0.05, 'along the sill');
-// Thanks: the films' last chord, slowly; then a small note for every name.
-roll(S.thanks, LAST, 0.62, 0.070, 'thank you, on the last chord of every film'); add(S.thanks + 0.56, 'tine', 81, 0.55, 0.1, 'thank you');
-film.lines.filter(l => l.credit).forEach((l, i) => add(l.a, 'glass', [93, 90, 88, 85, 83, 81][i % 6], 0.13, -0.6 + 1.2 * (l.x - 460) / 1000, 'a name'));
-[[76, 0], [81, 0.18], [85, 0.36]].forEach(([m, dt], i) => add(S.close + dt, 'tine', m, 0.40 - 0.04 * i, -0.15 + 0.15 * i, 'come build it'));
-roll(S.close + 0.36, [57, 64], 0.30, 0.03, 'come build it');
+roll(S.track + 0.45, [40, 47, 52, 59, 64], 0.36, 0.05, 'along the sill');
+// Thanks: a chord for each half of the sentence, and a small note for every name, running up and down like a hand along the comb.
+roll(S.thanks, [45, 52, 57, 61, 64, 69], 0.58, 0.070, 'thank you'); add(S.thanks + 0.50, 'tine', 81, 0.50, 0.1, 'thank you');
+const wave = (i, notes) => notes[(k => k < notes.length ? k : 2 * notes.length - 2 - k)(i % (2 * notes.length - 2))], everyone = look => film.lines.filter(l => l.kind === 'credit' && l.look === look);
+everyone('blue').forEach((l, i) => add(l.a, 'glass', wave(i, [81, 83, 85, 88, 90, 93]), 0.15, -0.6 + 1.2 * (l.x - 460) / 1000, 'a change from ' + l.text));
+if (everyone('warm').length) roll(S.sponsors + 0.10, CHORDS[2].low.concat([66]), 0.50, 0.050, 'and the supporters');
+everyone('warm').forEach((l, i) => add(l.a, 'tine', wave(i, [74, 76, 78, 81, 83, 85, 88, 90]), 0.13, -0.6 + 1.2 * (l.x - 460) / 1000, 'a tip from ' + l.text));
+// Under both lists the left hand goes on by itself, slowly: A, D, A, E, as the wall's rows do.
+const HAND = [[45, 57, 64, 69, 73, 64], [50, 57, 62, 66, 69, 62], [45, 57, 64, 69, 73, 64], [40, 52, 59, 64, 71, 59]], STEPS = 0.34;
+for (let t = S.list + 0.55, i = 0; t < S.leave - 0.1; t += STEPS, i++) { if (Math.abs(t - S.sponsors - 0.2) < 0.5) continue; const c = HAND[Math.floor(i / 6) % 4]; add(t, i % 6 ? 'tine' : 'low', c[i % 6], i % 6 ? 0.20 : 0.34, -0.25 + 0.1 * (i % 6), 'the left hand, under the names'); }
+roll(S.leave + 0.45, [40, 47, 52, 59, 64], 0.32, 0.05, 'along the sill');
+roll(S.close - 0.05, [45, 52, 57, 61, 64], 0.42, 0.045, 'the name'); [[76, 0], [81, 0.18], [85, 0.36]].forEach(([m, dt], i) => add(S.close + dt, 'tine', m, 0.40 - 0.04 * i, -0.15 + 0.15 * i, 'come build it'));
+// New Year's Eve. The trill that waits for it; the cork; the popper; the run; the first week again, bright.
+const P = film.party, POP = S.pop, UP = P.crack;
+roll(S.go + 0.40, [40, 47, 52], 0.30, 0.06, 'along the sill, to the last night');
+for (let i = 0; i < 11; i++) add(POP - 0.86 + 0.070 * i, 'tine', i % 2 ? 78 : 76, 0.12 + 0.022 * i, 0.5 - 0.02 * i, 'the trill before it');
+add(POP, 'cork', 60, 1, 0.62, 'the cork'); add(POP + 0.02, 'fizz', 60, 1, 0.62, 'the foam'); add(UP, 'crack', 60, 1, -0.60, 'the popper');
+[69, 71, 73, 76, 78, 81, 83, 85, 88, 90, 93].forEach((m, i) => { add(UP + 0.05 + 0.052 * i, 'tine', m, 0.34 + 0.022 * i, -0.6 + 0.12 * i, 'the run'); if (i > 5) add(UP + 0.05 + 0.052 * i, 'glass', m, 0.30, -0.6 + 0.12 * i, 'the run'); });
+const HOME = UP + 0.66; roll(HOME, [45, 52, 57, 61, 64, 69, 73, 76], 0.54, 0.026, 'a Happy New Year'); add(HOME, 'tine', 97, 0.52, 0.15, 'a Happy New Year'); add(HOME, 'glass', 93, 0.56, -0.15, 'a Happy New Year');
+const week = tune.filter(q => q[0] <= 7), beat = 0.21, under = [[50, 57, 66], [52, 59, 64], [45, 57, 64]];
+[0, 1].forEach(r => week.forEach((q, i) => { const at = HOME + 0.42 + beat * (i + 8 * r); if (at > S.tease - 0.15) return; add(at, 'tine', q[1] + 12 - (r && i === 6 ? 3 : 0), 0.50 - 0.05 * r, -0.4 + 0.8 * i / 6, 'the first week again, fast and high'); if (i % 2 === 0) add(at, 'glass', q[1], 0.26, 0.4 - 0.8 * i / 6, 'the first week again, fast and high'); }));
+[0, 1, 2].forEach(i => { const at = HOME + 0.42 + beat * [0, 4, 8][i]; roll(at, under[i], 0.44, 0.018, 'under it'); });
+P.taps.forEach((t, i) => add(t, 'tock', 60, [0.9, 0.5, 0.28][i], -0.45 - 0.1 * i, 'the cork on the sill'));
+for (let i = 0; i < 16; i++) add(HOME + 0.3 + 3.6 * Math.pow(i / 16, 0.8) + 0.05 * chance(), i % 3 ? 'glass' : 'tine', [93, 95, 97, 88, 90, 85][i % 6], 0.13 * (1 - 0.6 * i / 16), -0.8 + 1.6 * chance(), 'confetti');
+// Next year: every window that lands is a note, then the films' last chord, and the first note of all.
+P.lands.forEach(q => add(q.t, 'tine', ROWS[q.row], 0.17, -0.45 + 0.9 * q.col / 14, 'a window of next year'));
+const LANDED = P.lands[P.lands.length - 1].t; roll(S.tease + 0.10, [40, 47, 52, 59, 64], 0.34, 0.03, 'the windows gather'); roll(LANDED + 0.10, LAST, 0.60, 0.060, 'the last chord of every film'); add(LANDED + 0.52, 'tine', 81, 0.50, 0.1, 'the last chord of every film');
 add(S.fade + 0.10, 'tine', on(stepOf(firstLit.commits), 0), 0.34, 0.12, 'the first note, last');
 events.sort((a, b) => a.t - b.t);
 
@@ -152,6 +178,18 @@ const VOICES = {
   },
   // A tooth with no pin: a day that has not happened.
   tick(e) { const out = spread(e.pan, 0.05 * e.v, 0.25); puff(out, e.t, 2100, 1.4, 0.9, 0.018); sine(out, e.t, 520, 0.22, 0.045, 0.001, 0); },
+  // A window's light passing: a breath, with no pitch to speak of.
+  breath(e) { const out = spread(e.pan, 0.010 * e.v, 0.5), n = 9; for (let i = 0; i < n; i++) puff(out, e.t + 0.030 * i, 1500 + 60 * i, 1.1, 0.5 * Math.sin(Math.PI * (i + 1) / (n + 1)), 0.16); },
+  // A cork: the stopped bottle's own note jumping up as it opens, and air. Then the foam, hissing itself out.
+  cork(e) {
+    const out = spread(e.pan, 0.30 * e.v, 0.45), from = Math.round(e.t * SR), n = Math.round(0.14 * SR); let ph = 0;
+    for (let i = 0; i < n && from + i < LENGTH; i++) { const s = i / SR, f = 330 + 620 * (1 - Math.exp(-s / 0.011)); ph += TWO * f / SR; const v = Math.sin(ph) * Math.min(1, s / 0.0012) * Math.exp(-s / 0.021); for (let k = 0; k < out.length; k += 2) out[k][from + i] += v * out[k + 1]; }
+    sine(out, e.t, 172, 0.55, 0.085, 0.001, 0); puff(out, e.t, 2600, 0.7, 0.55, 0.020); puff(out, e.t + 0.004, 900, 0.8, 0.45, 0.060);
+  },
+  fizz(e) { const out = spread(e.pan, 0.030 * e.v, 0.25); for (let i = 0; i < 46; i++) puff(out, e.t + 0.034 * i + 0.012 * chance(), 5200 + 2600 * chance(), 1.2, 0.55 * Math.pow(1 - i / 46, 1.6), 0.050 + 0.03 * chance()); },
+  // Paper and powder: a crack, its thump, and the paper settling.
+  crack(e) { const out = spread(e.pan, 0.28 * e.v, 0.60); puff(out, e.t, 1700, 0.5, 0.80, 0.030); puff(out, e.t + 0.002, 4600, 0.6, 0.65, 0.018); sine(out, e.t, 118, 0.8, 0.11, 0.001, 0); sine(out, e.t, 236, 0.3, 0.06, 0.001, 0); for (let i = 0; i < 14; i++) puff(out, e.t + 0.05 + 0.05 * i + 0.03 * chance(), 3000 + 2500 * chance(), 1.6, 0.07 * (1 - i / 14), 0.022); },
+  tock(e) { const out = spread(e.pan, 0.13 * e.v, 0.35); sine(out, e.t, 720, 0.9, 0.045, 0.0008, 0); sine(out, e.t, 1180, 0.35, 0.028, 0.0006, 0); sine(out, e.t, 260, 0.5, 0.050, 0.001, 0); puff(out, e.t, 2400, 1.0, 0.30, 0.007); },
   // A fingertip on the iPad: the films' touch.
   touch(e) { const out = spread(e.pan, 0.09 * e.v, 0.10); sine(out, e.t, 1180, 0.30, 0.030, 0.0008, 0); sine(out, e.t, 190, 0.55, 0.055, 0.0015, 0); puff(out, e.t, 3000, 0.8, 0.35, 0.008); },
 };
@@ -220,12 +258,12 @@ function loudness(l, r) {
   return { integrated: lu(mean(two)), short, momentary: Math.max(...blocks.map(lu)) };
 }
 const TARGET = -18, CEILING = dB(-2);
-let g = dB(TARGET - loudness(L, R).integrated), held = 0;
+let g = dB(TARGET - loudness(L, R).integrated), held = 0, heldAt = 0;
 for (let round = 0; round < 3; round++) {                               // the limiter takes a little back, so look again
   const l = L.map(v => v * g), r = R.map(v => v * g), look = Math.round(0.004 * SR), back = Math.exp(-1 / (0.18 * SR));
   const need = new Float64Array(LENGTH); for (let i = 0; i < LENGTH; i++) { const p = Math.max(Math.abs(l[i]), Math.abs(r[i])); need[i] = p > CEILING ? CEILING / p : 1; }
   const hold = new Float64Array(LENGTH).fill(1); for (let i = 0; i < LENGTH; i++) if (need[i] < 1) for (let j = Math.max(0, i - look); j <= i; j++) { const q = need[i] + (1 - need[i]) * (i - j) / look; if (q < hold[j]) hold[j] = q; }
-  let e = 1; held = 1; for (let i = 0; i < LENGTH; i++) { e = Math.min(hold[i], 1 - (1 - e) * back); held = Math.min(held, e); l[i] *= e; r[i] *= e; }
+  let e = 1; held = 1; for (let i = 0; i < LENGTH; i++) { e = Math.min(hold[i], 1 - (1 - e) * back); if (e < held) { held = e; heldAt = i / SR; } l[i] *= e; r[i] *= e; }
   const m = loudness(l, r); if (round === 2 || Math.abs(m.integrated - TARGET) < 0.1) { L.set(l); R.set(r); break; } g *= dB(TARGET - m.integrated);
 }
 const tail = Math.round(0.25 * SR); for (let i = 0; i < tail; i++) { const e = 0.5 - 0.5 * Math.cos(Math.PI * i / tail); L[LENGTH - 1 - i] *= e; R[LENGTH - 1 - i] *= e; }
@@ -240,9 +278,9 @@ writeFile(outFile, new Uint8Array(wav));
 let peak = 0, energy = 0; for (let i = 0; i < LENGTH; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); energy += L[i] * L[i] + R[i] * R[i]; }
 const m = loudness(L, R), report = [];
 report.push('The sound of "100 days": ' + film.duration.toFixed(2) + ' s, ' + events.length + ' notes and touches, all made by score.js from facts.json.', '');
-report.push('Loudness ' + m.integrated.toFixed(1) + ' LUFS (YouTube turns down anything over -14 and leaves this alone), highest moment ' + m.momentary.toFixed(1) + ' LUFS, peak ' + (20 * Math.log10(peak)).toFixed(1) + ' dBFS, RMS ' + (10 * Math.log10(energy / LENGTH / 2)).toFixed(1) + ' dBFS, most the limiter took ' + (20 * Math.log10(held)).toFixed(1) + ' dB.');
+report.push('Loudness ' + m.integrated.toFixed(1) + ' LUFS (YouTube turns down anything over -14 and leaves this alone), highest moment ' + m.momentary.toFixed(1) + ' LUFS, peak ' + (20 * Math.log10(peak)).toFixed(1) + ' dBFS, RMS ' + (10 * Math.log10(energy / LENGTH / 2)).toFixed(1) + ' dBFS, most the limiter took ' + (20 * Math.log10(held)).toFixed(1) + ' dB' + (held < 0.999 ? ' (at ' + heldAt.toFixed(2) + ' s)' : '') + '.');
 report.push('Two loud notes a semitone apart: ' + (100 * clash.share).toFixed(1) + ' % of the time' + (clash.where.length ? ' (' + clash.where.map(w => named(w[2][0]) + '–' + named(w[2][1]) + ' at ' + w[0].toFixed(1) + ' s for ' + (w[1] - w[0]).toFixed(1) + ' s').join(', ') + ')' : '') + '.');
 report.push('', 'Loudness over 3 s, each second (LUFS): ' + m.short.map(x => x.toFixed(0)).join(' '), '', 'Every note: time, voice, note, how hard (0 to 1), why', '');
-events.forEach(e => report.push([e.t.toFixed(3).padStart(7), e.voice.padEnd(5), (e.voice === 'tick' || e.voice === 'touch' ? '-' : named(e.midi)).padEnd(4), e.v.toFixed(2), e.why].join('  ')));
+events.forEach(e => report.push([e.t.toFixed(3).padStart(7), e.voice.padEnd(6), (['tine', 'low', 'glass', 'far'].includes(e.voice) ? named(e.midi) : '-').padEnd(4), e.v.toFixed(2), e.why].join('  ')));
 writeFile(reportFile, report.join('\n') + '\n');
 print('score: ' + film.duration.toFixed(2) + ' s, ' + events.length + ' notes, ' + m.integrated.toFixed(1) + ' LUFS, peak ' + (20 * Math.log10(peak)).toFixed(1) + ' dBFS');

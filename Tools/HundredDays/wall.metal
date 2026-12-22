@@ -30,12 +30,13 @@ struct View {
     float4 rect;      // where the picture is on the frame, points
     float4 shape;     // corner radius; points of the frame per wall unit at k = 1; opacity; which set of lights
     float4 camera;    // centre x, y; zoom k; focal length in points
-    float4 mood;      // ambient; light; nothing; plaster
+    float4 mood;      // ambient; light; how a passing day looks (`passing`); plaster
     float4 middle;    // where the middle of the wall's own 1920 × 1080 picture is on the frame, points
     float4 drift;     // how far the camera goes while the shutter is open: x, y, the zoom's logarithm
 };
 struct Light { float4 a, b; };   // a: brightness; 0 warm … 1 blue; the sill's light; 0 a window … 1 a dashed outline
-                                 // b: who stands in the room (`standing`)
+                                 // b: who stands in the room (`standing`); the white glow of the day going by; 1 while the day
+                                 //    is still to come; how far across the glass the passing light is
 
 // A proper integer hash (PCG's three-word mix): a quicker one of fractions left streaks along the rows of the grain.
 static float random(int2 at, uint s) {
@@ -58,6 +59,17 @@ static float3 tint(float blue, float bright) {
     float3 warm = mix(float3(1.0, 0.400, 0.105), float3(1.0, 0.610, 0.310), smoothstep(0.10, 1.25, b));
     float3 cold = mix(float3(0.175, 0.330, 1.0), float3(0.400, 0.560, 1.0), smoothstep(0.10, 1.25, b));
     return mix(warm, cold, blue);
+}
+
+// A day going by: a faint white light in its window, whether anything was built or not. `u`: 0 to 1 across the glass.
+// way 0: the glass glows and goes dark again; 1: the frame and its bars do; 2: a light passes behind it, on to the next.
+constant float3 WHITE = float3(0.88, 0.94, 1.0);
+static float3 passing(float2 u, float4 b, int way) {
+    if (b.y <= 0.0005 || way == 1) return float3(0);
+    float2 q = (u - float2(0.5, 0.44)) * float2(1.6, 1.25);
+    float body = 0.46 + 0.54 * exp(-dot(q, q) * 2.4);
+    if (way == 2) { float x = (u.x - b.w) / 0.42; body *= exp(-x * x); }
+    return WHITE * b.y * body;
 }
 
 static float capsule(float2 p, float2 a, float2 b, float r) { float2 ab = b - a, ap = p - a; return length(ap - ab * clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0)) - r; }
@@ -103,7 +115,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
     float2 eye = v.camera.xy + v.drift.xy * shutter;
     float2 at0 = eye + dir * D;                       // on the wall
     float2 atS = eye + dir * (D - SILL_OUT);          // on the sills' fronts
-    float ambient = v.mood.x, plasterAmount = v.mood.w;
+    float plasterAmount = v.mood.w; int way = int(v.mood.z);
 
     // The sill in front, if the ray meets one.
     for (int pass = 0; pass < 2; pass++) {
@@ -112,6 +124,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
         if (any(cell < 0) || cell.x >= COLS || cell.y >= ROWS) continue;
         constant Light &l = lights[cell.y * COLS + cell.x];
         if (l.a.w > 0.5) continue;
+        float ambient = v.mood.x * (1 - 0.45 * l.b.z);
         float2 o = ORIGIN + float2(cell) * PITCH;
         float x0 = o.x - SILL_PAD.x, x1 = o.x + WIN.x + SILL_PAD.x, y0 = o.y + WIN.y + SILL_PAD.y, y1 = y0 + SILL_H;
         float3 c = tint(l.a.y, l.a.x);
@@ -145,6 +158,8 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
     bool inGrid = all(cell >= 0) && cell.x < COLS && cell.y < ROWS;
     if (inGrid) {
         constant Light &l = lights[cell.y * COLS + cell.x];
+        float ambient = v.mood.x * (1 - 0.45 * l.b.z);
+        float3 framed = WHITE * l.b.y * (way == 1 ? 1.0 : 0.05);                     // what the passing day puts on the frame
         float2 o = ORIGIN + float2(cell) * PITCH, mid = o + WIN / 2;
         float d0 = box(at0, mid, WIN / 2, 4);
         float seed = random(cell, 7u);
@@ -166,7 +181,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
                 // The reveal: the opening's own thickness, lit from inside.
                 float2 n = abs(atG - mid) / (WIN / 2);
                 float down = atG.y > mid.y && n.y > n.x ? 1.0 : 0.62;
-                return float3(0.0074, 0.0088, 0.0135) * ambient + c * I * 0.42 * down;
+                return float3(0.0074, 0.0088, 0.0135) * ambient + c * I * 0.42 * down + WHITE * l.b.y * down * (way == 1 ? 0.9 : 0.34);
             }
             float2 u = (atG - o) / WIN;
             float bx = abs(atG.x - mid.x), by = abs(atG.y - (o.y + WIN.y * 0.42));
@@ -174,12 +189,12 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
             bool wood = bx < BAR || by < BAR || rim < 2.4;
             if (wood) {
                 float glowIn = exp(-max(0.0, min(min(bx, by), rim)) * 0.5);
-                return float3(0.0092, 0.0108, 0.0158) * ambient + c * I * (0.030 + 0.05 * (1 - glowIn));
+                return float3(0.0092, 0.0108, 0.0158) * ambient + c * I * (0.030 + 0.05 * (1 - glowIn)) + framed;
             }
             if (I < 0.003) {
                 // A dark pane: the night in it, a shade lighter toward the top, and a slanted sheen.
                 float sheen = smoothstep(0.30, 0.34, fract(u.x * 0.5 + u.y * 0.35 + 0.08)) * (1 - smoothstep(0.44, 0.48, fract(u.x * 0.5 + u.y * 0.35 + 0.08)));
-                return (mix(float3(0.0056, 0.0073, 0.0122), float3(0.0026, 0.0033, 0.0056), u.y) + sheen * float3(0.0012, 0.0016, 0.0026)) * ambient;
+                return (mix(float3(0.0056, 0.0073, 0.0122), float3(0.0026, 0.0033, 0.0056), u.y) + sheen * float3(0.0012, 0.0016, 0.0026)) * ambient + passing(u, l.b, way);
             }
             // The room: one lamp, at a depth of its own, so the light slides behind the bars as the camera moves.
             float2 lamp = o + WIN * float2(0.40 + 0.20 * seed, 0.50 + 0.10 * random(cell, 3u));
@@ -188,7 +203,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
             float hem = 0.86 + 0.14 * smoothstep(0.0, 0.30, u.y);        // a little darker under the lintel
             float sides = 0.90 + 0.10 * smoothstep(0.0, 9.0, min(atG.x - o.x, o.x + WIN.x - atG.x));
             float hot = clamp(I - 0.55, 0.0, 1.5);
-            float3 body = c * I * (0.44 + 0.86 * g) * hem * sides;
+            float3 body = c * I * (0.44 + 0.86 * g) * hem * sides + passing(u, l.b, way);
             body += mix(c, mix(float3(1.0, 0.93, 0.84), float3(0.86, 0.92, 1.0), l.a.y), 0.55) * hot * 0.55 * g * g;
             // Whatever stands in the room is dark against the lamp, with the light creeping round its edge.
             float2 atR = at0 + dir * (DEPTH + 13);
@@ -199,7 +214,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
             // The frame round the opening.
             float3 stone = float3(0.0128, 0.0152, 0.0220);
             float3 c = tint(l.a.y, l.a.x);
-            return stone * ambient * (at0.y < o.y ? 1.18 : 0.92) + c * l.a.x * 0.050 * exp(-d0 * 0.55);
+            return stone * ambient * (at0.y < o.y ? 1.18 : 0.92) + c * l.a.x * 0.050 * exp(-d0 * 0.55) + WHITE * l.b.y * (way == 1 ? 0.8 : 0.10);
         }
     }
 
@@ -212,10 +227,11 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
             constant Light &l = lights[y * COLS + x];
             if (l.a.w > 0.5) continue;
             float2 o = ORIGIN + float2(x, y) * PITCH;
-            if (l.a.x > 0.003) {
+            if (l.a.x > 0.003 || l.b.y > 0.003) {
                 float d = max(0.0, box(at0, o + WIN / 2, WIN / 2, 4));
                 float end = max(0.0, 1 - d / 118); end *= end;
                 light += tint(l.a.y, l.a.x) * l.a.x * (0.034 * exp(-d / 9.0) + 0.022 * exp(-d / 40.0)) * end;
+                light += WHITE * l.b.y * (0.070 * exp(-d / 7.0) + 0.020 * exp(-d / 30.0)) * end;
             }
             if (l.a.z > 0.003) {
                 float2 q = at0 - (o + float2(WIN.x / 2, WIN.y + SILL_PAD.y + SILL_H));
@@ -233,7 +249,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
     // The wall keeps a trace of the night's blue, and falls away toward its ends.
     float2 far = (at0 - float2(960, 512)) / float2(1080, 620);
     float edge = exp(-dot(far, far) * 1.15);
-    return float3(0.00135, 0.00175, 0.00300) * ambient * edge * grain + light * grain * v.mood.y;
+    return float3(0.00135, 0.00175, 0.00300) * v.mood.x * edge * grain + light * grain * v.mood.y;
 }
 
 constant float2 PATTERN[16] = {

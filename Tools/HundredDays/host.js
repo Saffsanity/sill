@@ -173,6 +173,14 @@ class Canvas {
     this.save(); if (a !== undefined) this.alpha(a); this.shift(cx, cy); this.zoom(1, -1);
     $.CGContextDrawImage(this.ctx, $.CGRectMake(-p.width / 2, -p.height / 2, p.width, p.height), p.image); this.restore();
   }
+  // A small drawing kept as a picture. `draw` is given a canvas of its own, w × h points; the picture is set down with its
+  // middle at (x, y), as wide and high as asked, turned, and added to what is there when it is one of many (o: w, h, turn, a, add).
+  sprite(key, w, h, draw, x, y, o) {
+    let p = pictures['sprite ' + key];
+    if (!p) { const c = new Canvas(null, Math.ceil(w * 3), Math.ceil(h * 3), 3); c.begin(); draw(c); c.end(); p = pictures['sprite ' + key] = { image: $.CGBitmapContextCreateImage(c.ctx) }; }
+    this.used = true; this.save(); if (o.a !== undefined) this.alpha(Math.min(1, Math.max(0, o.a))); if (o.add) $.CGContextSetBlendMode(this.ctx, 27 /* plus lighter */);
+    this.shift(x, y); this.turn(o.turn || 0); this.zoom(1, -1); $.CGContextDrawImage(this.ctx, $.CGRectMake(-o.w / 2, -o.h / 2, o.w, o.h), p.image); this.restore();
+  }
   picture(file, x, y, w, h, a) {
     this.used = true; const p = picture(file);
     this.save(); if (a !== undefined) this.alpha(a); this.shift(x, y + h); this.zoom(1, -1); $.CGContextDrawImage(this.ctx, $.CGRectMake(0, 0, w, h), p.image); this.restore();
@@ -257,7 +265,7 @@ class Stage {
     const t = index / film.fps, s = film.state(t);
     for (const name of ['under', 'over']) { const g = this.g[name]; g.begin(); film.paint(g, name, t); g.end(); }
     const frame = this.data([this.w, this.h, this.k, this.samples, index % 4096, s.exposure, s.bloom, s.grain, s.glow[0], s.glow[1], s.glow[2], s.glow[3], s.fade, s.vignette, s.views.length, t]);
-    const views = []; for (const v of s.views) views.push(...v.rect, v.radius, v.scale, v.opacity === undefined ? 1 : v.opacity, v.set || 0, v.x, v.y, v.k, v.focal || film.focal, v.ambient, v.spill, 0, v.plaster, v.at[0], v.at[1], 0, 0, ...(v.drift || [0, 0, 0]), 0);
+    const views = []; for (const v of s.views) views.push(...v.rect, v.radius, v.scale, v.opacity === undefined ? 1 : v.opacity, v.set || 0, v.x, v.y, v.k, v.focal || film.focal, v.ambient, v.spill, v.way || 0, v.plaster, v.at[0], v.at[1], 0, 0, ...(v.drift || [0, 0, 0]), 0);
     if (!views.length) for (let i = 0; i < 24; i++) views.push(0);
     const vb = this.data(views), lb = this.data(s.lights);
     const c = this.queue.commandBuffer;
@@ -374,7 +382,7 @@ function options(argv) {
 }
 function makeFilm(o) {
   const facts = JSON.parse(read(o.facts)), words = JSON.parse(read(o.words || HERE + '/words.json'));
-  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names, credits: o.credits, without: o.without, measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(exists(HERE + '/app-store-badge.svg') ? HERE + '/app-store-badge.svg' : HERE + '/../../site/app-store-badge.svg')) });
+  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, days: o.days, names: o.names, credits: o.credits, without: o.without, party: load('party.js', 'makeParty'), measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(exists(HERE + '/app-store-badge.svg') ? HERE + '/app-store-badge.svg' : HERE + '/../../site/app-store-badge.svg')) });
 }
 
 function run(argv) {
@@ -384,13 +392,14 @@ function run(argv) {
     mkdirs(dir);
     for (const t of o._) {
       const t0 = Date.now(), i = Math.round(+t * film.fps); stage.draw(film, i); const ms = Date.now() - t0;
-      const file = dir + '/' + (o.prefix || 'still') + '-' + (+t).toFixed(2).padStart(5, '0') + '.png'; stage.png(file); say(file + '  ' + ms + ' ms');
+      const file = dir + '/' + (o.prefix || 'still') + '-' + (+t).toFixed(2).padStart(6, '0') + '.png'; stage.png(file); say(file + '  ' + ms + ' ms');
     }
     return;
   }
   if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68]
     const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */), file = o._.shift();
-    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), w = new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24))), t0 = Date.now(), targets = {};
+    // Two hundred windows in the air take more to encode than a dark wall: the pieces with confetti get a larger share.
+    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, w = new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : 1)), t0 = Date.now(), targets = {};
     for (let i = from; i < to; i++) {
       w.append(buffer => { const s = $.CVPixelBufferGetIOSurface(buffer), id = $.IOSurfaceGetID(s); stage.draw(film, i, targets[id] || (targets[id] = stage.surface(s))); });
       if ((i - from + 1) % 60 === 0) say('  ' + (i + 1) + '/' + to + '  ' + ((i - from + 1) / (Date.now() - t0) * 1000).toFixed(1) + ' fps');
@@ -401,7 +410,7 @@ function run(argv) {
     const file = o._.shift(), sound = o._.shift(), t0 = Date.now(), n = join(o._, sound, file, o.title, +(o['sound-from'] || 0)); say('join: ' + n + ' frames, ' + (size(file) / 1e6).toFixed(1) + ' MB in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + file); return;
   }
   if (command === 'grab') {                         // grab <film.mp4> <dir> <seconds>… : stills out of the finished file
-    const film = o._.shift(), dir = o._.shift(); mkdirs(dir); grab(film, o._.map(Number), (im, t) => { const f = dir + '/' + (o.prefix || 'film') + '-' + t.toFixed(2).padStart(5, '0') + '.' + (o.type || 'png'); save(im, f); say(f); }); return;
+    const film = o._.shift(), dir = o._.shift(); mkdirs(dir); grab(film, o._.map(Number), (im, t) => { const f = dir + '/' + (o.prefix || 'film') + '-' + t.toFixed(2).padStart(6, '0') + '.' + (o.type || 'png'); save(im, f); say(f); }); return;
   }
   if (command === 'verify') {                       // verify <film.mp4> --facts f.json : what the file really holds
     const f = o._.shift(), a = asset(f), v = track(a, 'vide'), s = track(a, 'soun'), film = makeFilm(o), d = v.naturalSize, bad = [];
@@ -454,9 +463,11 @@ function run(argv) {
     }
     if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed'); return;
   }
-  if (command === 'pops') {                         // pops <film.mp4> --facts f.json : anything that comes or goes in a single frame, and no note or tap explains
+  if (command === 'pops') {                         // pops <film.mp4> --facts f.json : anything that comes or goes in a single frame, and no note, tap or flying piece explains
     // Every frame shrunk to 48 x 27 cells; a cell that jumps far more than in the frames either side of it. Only where the
     // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
+    // Confetti is meant to burst: from the cork to the end, the film is asked where every flying piece is (party.flying), and
+    // only the cells those pieces cover, in that frame or the ones beside it, are let off. All the others still count.
     const f = o._.shift(), film = makeFilm(o), a = asset(f), v = track(a, 'vide'), next = samples(a, v, { PixelFormatType: BGRA }), k = v.naturalSize.width / 1920, W = 48, H = 27, rows = [], see = k > 1 ? 2.2 : 6; let q;
     const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
     while ((q = next())) {
@@ -467,16 +478,18 @@ function run(argv) {
       for (let i = 0; i < b.length && w < raw.length; i += 4) { const x = (B64.indexOf(b[i]) << 18) | (B64.indexOf(b[i + 1]) << 12) | ((B64.indexOf(b[i + 2]) & 63) << 6) | (B64.indexOf(b[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < raw.length) raw[w++] = (x >> 8) & 255; if (w < raw.length) raw[w++] = x & 255; }
       const light = []; for (let i = 0; i < W * H; i++) light.push(raw[i * 4] * 0.2126 + raw[i * 4 + 1] * 0.7152 + raw[i * 4 + 2] * 0.0722); rows.push(light);
     }
-    const S = film.S, meant = [film.T.first, ...film.at.slice(1), S.statsEnd, ...film.stats.map((_, i) => film.tap(i))]; film.stats.forEach((s, i) => s.cells.forEach(c => meant.push(film.lit(i, c))));
+    const S = film.S, P = film.party, meant = [film.T.first, ...film.at.slice(1), S.statsEnd, ...film.stats.map((_, i) => film.tap(i)), P.crack]; film.stats.forEach((s, i) => s.cells.forEach(c => meant.push(film.lit(i, c))));
     const spots = t => t < S.back ? (c => [[40, 260], [1880, 260], [960, 780]].map(p => [(p[0] - c.x) * c.k + 960, (p[1] - c.y) * c.k + 540]))(film.camera(t)) : (c => [[400, 100], [1500, 100], [960, 840]].map(p => [(p[0] - c.x) * c.z + 960, (p[1] - c.y) * c.z + 540]))(film.stage(t));
-    const odd = [];
+    const flown = t => { const out = {}; if (t < S.pop - 0.05) return out; for (const s of [-2, -1, 0, 1]) P.flying(t + s / 60).forEach(([x, y, r]) => { for (let j = Math.floor((y - r) / 40); j <= (y + r) / 40; j++) for (let i = Math.floor((x - r) / 40); i <= (x + r) / 40; i++) out[j * W + i] = true; }); return out; };
+    const odd = []; let looked = 0, let_off = 0;
     for (let i = 2; i < rows.length - 2; i++) {
       const t = i / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
       const A = spots(t - 1 / 60), B = spots(t); if (wall === (t - 1 / 60 < S.back) && Math.max(...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) > 1.2) continue;
-      let worst = 0, at = 0; for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); if (d > worst) { worst = d; at = c; } }
+      const off = flown(t); let worst = 0, at = 0;
+      for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } if (off[c]) { let_off++; continue; } looked++; const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); if (d > worst) { worst = d; at = c; } }
       if (worst > see) odd.push('  a jump of ' + worst.toFixed(0) + ' levels at ' + t.toFixed(3) + ' s, near ' + ((at % W) * 40 + 20) + ', ' + (Math.floor(at / W) * 40 + 20));
     }
-    odd.slice(0, 20).forEach(say); if (odd.length) throw new Error('pops: ' + odd.length + ' unexplained'); say('  pops: none in ' + rows.length + ' frames'); return;
+    odd.slice(0, 20).forEach(say); if (odd.length) throw new Error('pops: ' + odd.length + ' unexplained'); say('  pops: none in ' + rows.length + ' frames (' + (100 * let_off / (looked + let_off)).toFixed(1) + ' % of the cells looked at were let off, all under flying confetti)'); return;
   }
   if (command === 'sheet') {                        // sheet <out.png|jpg> <columns> <tile width> <picture>… : pictures side by side, to look at
     const file = o._.shift(), cols = +o._.shift(), tw = +o._.shift(), th = Math.round(tw * 9 / 16), rows = Math.ceil(o._.length / cols), W = cols * tw + (cols + 1) * 8, H = rows * (th + 22) + (rows + 1) * 8;
@@ -494,6 +507,17 @@ function run(argv) {
     const write = (f, s) => { if (!$(s).writeToFileAtomicallyEncodingError($(f), true, 4, $())) throw new Error('cannot write ' + f); say(f); };
     write(dir + '/' + name + '.vtt', 'WEBVTT\n\nNOTE ' + words['title-of-the-film'] + ': the words on screen, and the sounds that carry meaning (the film has no voice). Made by host.js from film.js.\n\n' + film.captions().map(([a, b, s], i) => (i + 1) + '\n' + stamp(a) + ' --> ' + stamp(b) + '\n' + s + '\n').join('\n'));
     write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
+  }
+  if (command === 'words') {                        // words --facts f.json [--speed 19] : is every line up long enough to read, and does no type touch other type or the wall?
+    const film = makeFilm(o), speed = +(o.speed || 19), r = film.reading(speed), bad = [], hits = {};
+    r.lines.forEach(l => { const ok = l.spare > -0.05; if (!ok) bad.push('"' + l.text + '" is gone ' + (-l.spare).toFixed(2) + ' s too soon'); if (o.all || !ok) say('  ' + (ok ? ' ' : '!') + ' ' + l.up.toFixed(2).padStart(6) + ' to ' + l.gone.toFixed(2).padStart(6) + ' s, read by ' + l.done.toFixed(2).padStart(6) + ', ' + (l.spare >= 0 ? '+' : '') + l.spare.toFixed(2) + '  ' + l.text); });
+    r.lists.forEach(l => { say('  ' + l.head + ': ' + l.count + ' names, the first up for ' + l.first.toFixed(1) + ' s, all of them together for ' + l.whole.toFixed(1) + ' s'); if (l.whole < 2) bad.push(l.head + ' are all up for only ' + l.whole.toFixed(1) + ' s'); });
+    for (let i = 0; i < film.frames; i += 3) {
+      const t = i / 60, b = film.boxes(t); for (let p = 0; p < b.length; p++) for (let q = p + 1; q < b.length; q++) if (b[p][1] < b[q][3] && b[q][1] < b[p][3] && b[p][2] < b[q][4] && b[q][2] < b[p][4]) { const k = b[p][0] + '” and “' + b[q][0]; hits[k] = hits[k] || t; }
+      b.forEach(x => { if (x[1] < 24 || x[3] > 1896 || x[2] < 20 || x[4] > 1060) { if (t < film.S.track) { const k = x[0] + '” and “the edge of the frame'; hits[k] = hits[k] || t; } } if (t < film.S.back && x[4] < 260 && x[4] > film.wallTop(t) - 2) { const k = x[0] + '” and “the wall'; hits[k] = hits[k] || t; } });
+    }
+    Object.keys(hits).forEach(k => bad.push('“' + k + '” touch at ' + hits[k].toFixed(2) + ' s')); bad.forEach(b => say('  ' + b));
+    if (bad.length) throw new Error('words: ' + bad.length + ' to mend'); say('  words: ' + r.lines.length + ' lines, each read to its end at ' + speed + ' characters a second (the tightest by ' + Math.min(...r.lines.map(l => l.spare)).toFixed(2) + ' s); no type touches other type, the wall or the edge'); return;
   }
   if (command === 'beats') { say(makeFilm(o).beats().map(t => t.toFixed(4)).join(' ')); return; }
   if (command === 'about') { const film = makeFilm(o); say(JSON.stringify({ frames: film.frames, duration: film.duration, stats: film.stats.map(s => s.key), sections: film.S })); return; }

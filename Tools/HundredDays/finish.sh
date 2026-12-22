@@ -7,10 +7,16 @@
 # the small copy, the stills, the thumbnails, the captions and the description, and checks what it made. Days that
 # have not happened yet are drawn dashed; from day 100 on (December 30, 2026) there are none left.
 #
+# Who supports Sill on Ko-fi and Buy Me a Coffee cannot be read from here. Their number, and the names of those who may be
+# named, go into the sponsors file, which this command makes beside the film with the lines to fill in, and reads each time.
+#
+#     --supporters N                   how many supporters in all, instead of GitHub's count and the sponsors file's
+#     --sponsors FILE                  the sponsors file   (sponsors-to-add.txt beside the film)
 #     --stats windows|apps|keys|none   how the project's numbers are shown (windows)
-#     --names on|off                   the contributors' handles on screen (on)
+#     --days glow|frame|light          how a day goes by in its window (glow)
+#     --names on|off                   the contributors' handles and the sponsors' names on screen (on)
 #     --credits merged|site            who is in the thanks: authors of merged pull requests, or everyone the site lists (merged)
-#     --without a,b                    handles to leave out, for anybody who asked
+#     --without a,b                    names to leave out, for anybody who asked
 #     --out DIR      where the finished files go   (~/Downloads/sill-handoff/video-100-days)
 #     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days/work)
 #     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
@@ -27,10 +33,11 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days/work REPO=$HOME/Downloads/sill
-STATS=windows NAMES=on CREDITS=merged WITHOUT= ASOF= DRAFT= OFFLINE= FRESH=
+STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH=
 while [ $# -gt 0 ]; do
   case $1 in
-    --stats) STATS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;;
+    --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;;
+    --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
     --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --fresh) FRESH=1 ;;
     -h|--help) awk 'NR>1&&!/^#/{exit} NR>1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -38,14 +45,27 @@ while [ $# -gt 0 ]; do
   esac; shift
 done
 case $STATS in windows|apps|keys|none) ;; *) echo "--stats is windows, apps, keys or none" >&2; exit 2 ;; esac
+case $DAYS in glow|frame|light) ;; *) echo "--days is glow, frame or light" >&2; exit 2 ;; esac
+case $SUPPORTERS in *[!0-9]*) echo "--supporters is a number" >&2; exit 2 ;; esac
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 NAME=Sill-100-days
 mkdir -p "$OUT" "$WORK"
+SPONSORS=${SPONSORS:-$OUT/sponsors-to-add.txt}
+[ -e "$SPONSORS" ] || cat > "$SPONSORS" <<'FILE'
+# The film's supporters: what cannot be read from here. Lines that begin with # are left alone.
+#
+# 1. How many people have supported Sill on Ko-fi and on Buy Me a Coffee, together? Put the number after the colon.
+#    (GitHub's sponsors are counted by themselves, on the day the film is made.)
+Ko-fi and Buy Me a Coffee:
+#
+# 2. The names to show with GitHub's sponsors, one on each line below: only people who are happy to be named.
+FILE
 # This run draws from its own copy of the code, so editing it meanwhile cannot mix two versions in one film.
 REPOSITORY=$(cd "$HERE/../.." && pwd); CODE=$(mktemp -d "$WORK/code.XXXXXX"); trap 'rm -rf "${CODE:?}"' EXIT
 cp "$HERE"/*.{js,json,metal,py} "$REPOSITORY/site/app-store-badge.svg" "$CODE/"; HERE=$CODE
 say() { echo "[$(date +%H:%M:%S)] $*"; }
-host() { local command=$1; shift; osascript -l JavaScript "$HERE/host.js" "$command" "$@" --facts "$WORK/facts.json" --stats "$STATS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT" 2> >(grep -v 'finishWriting should not be called' >&2); }
+FILM=(--facts "$WORK/facts.json" --stats "$STATS" --days "$DAYS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT")
+host() { local command=$1; shift; osascript -l JavaScript "$HERE/host.js" "$command" "$@" "${FILM[@]}" 2> >(grep -v 'finishWriting should not be called' >&2); }
 # Nothing is encoded while a device is connected to Sill (the repository's own check; it reads Sill's log).
 quiet() {
   local check=$REPOSITORY/Scripts/encoder-check/no-device.sh told=
@@ -58,27 +78,28 @@ room() { # megabytes needed over the floor kept on this Mac
 }
 
 # 1. The facts. A run that was stopped goes on with its own.
-CHOICES="$STATS $NAMES $CREDITS $WITHOUT $ASOF"
+CHOICES="$STATS $DAYS $NAMES $CREDITS $WITHOUT $SUPPORTERS $ASOF $(shasum < "$SPONSORS" | cut -c1-12)"
 if [ -z "$FRESH$OFFLINE" ] && [ -f "$WORK/facts.json" ] && [ "$(find "$WORK/unfinished" -mmin -720 -exec cat {} \; 2>/dev/null)" = "$CHOICES" ]; then
   OFFLINE=1; say "going on with the run that was stopped (--fresh starts over)"
 fi
 if [ -n "$OFFLINE" ] && [ -f "$WORK/facts.json" ]; then say "facts: as read before"; else
-  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" ${ASOF:+--as-of "$ASOF"}
+  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" --sponsors "$SPONSORS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"}
 fi
 echo "$CHOICES" > "$WORK/unfinished"
 cp "$WORK/FACTS.md" "$OUT/FACTS.md"; cp "$WORK/facts.json" "$OUT/facts.json"
+host words                                   # before anything is drawn: can every line be read, and does nothing overlap?
 
 # 2. The sound.
-(cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$WORK/score.wav" "$WORK/score.txt" "$STATS" "$NAMES")
+(cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$WORK/score.wav" "$WORK/score.txt" "$STATS" "$NAMES" "$WITHOUT" "$CREDITS")
 cp "$WORK/score.txt" "$OUT/SOUND.txt"
 
 # 3. The picture, in pieces of five seconds.
 FRAMES=$(host about | sed -E 's/.*"frames":([0-9]+).*/\1/')
-KEY=$(cat "$HERE"/{film,devices,marks,host}.js "$HERE/wall.metal" "$HERE/words.json" "$WORK/facts.json" | cat - <(echo "$STATS $NAMES $CREDITS $WITHOUT") | shasum | cut -c1-12)
+KEY=$(cat "$HERE"/{film,devices,marks,party,host}.js "$HERE/wall.metal" "$HERE/words.json" "$WORK/facts.json" | cat - <(echo "$STATS $DAYS $NAMES $CREDITS $WITHOUT") | shasum | cut -c1-12)
 piece() { # scale megabits first last file
   [ -s "$5" ] && return 0
   quiet; local t=$5.part.mp4; rm -f "$t"
-  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" --facts "$WORK/facts.json" --stats "$STATS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT" > "$5.log" 2>&1 \
+  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" "${FILM[@]}" > "$5.log" 2>&1 \
     && mv "$t" "$5" || { echo "piece $3 to $4 failed:" >&2; tail -5 "$5.log" >&2; return 1; }
 }
 film() { # scale megabits file
@@ -97,7 +118,7 @@ film() { # scale megabits file
 if [ -z "$DRAFT" ]; then
   room 3000
   film 2 68 "$OUT/$NAME-4K.mp4"
-  host compare "$OUT/$NAME-4K.mp4" 3 17.5 38.5 57 70 --scale 2
+  host compare "$OUT/$NAME-4K.mp4" 2 14 32.5 50 68 86 94.5 100 --scale 2
   FROM=$OUT/$NAME-4K.mp4
 fi
 room 500
