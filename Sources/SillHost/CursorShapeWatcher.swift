@@ -104,7 +104,9 @@ final class CursorShapeWatcher {
         Stats.shared.bump("cursor.shape")
     }
 
-    /// AppKit's standard cursors, fingerprinted once in this process (CursorClass).
+    /// AppKit's standard cursors, fingerprinted once in this process (CursorClass): at the first shape, so on the
+    /// reader's queue, and never on the main one. AppKit fetches each one's picture from the window server the first time
+    /// it is asked for, so where that is slow the forty-six of them would hold input once more.
     private nonisolated static let standards: Set<Int> = {
         var cursors: [NSCursor] = [.arrow, .iBeam, .iBeamCursorForVerticalLayout, .pointingHand, .closedHand, .openHand, .crosshair,
                                    .resizeLeft, .resizeRight, .resizeLeftRight, .resizeUp, .resizeDown, .resizeUpDown,
