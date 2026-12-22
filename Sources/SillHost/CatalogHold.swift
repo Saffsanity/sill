@@ -24,7 +24,8 @@ import StreamProtocol
 ///   one, which tells the two apart, only the `firstFew` go, and fewer when the connection comes from a relay on this Mac.
 /// - A device that reports a round trip `lateBy` over its lowest, or none at all, has something queued in front of it:
 ///   nothing goes until it reports one that is not.
-/// - A link that never rests: after `mostWait` one goes anyway, so the strip under a playing video still fills.
+/// - A link that never rests: after `mostWait` one goes anyway, and after a second one of the strip's own icons, so that it
+///   fills under a playing video too.
 ///
 /// Nothing here is sent, only decided. StreamServer keeps the hold on its queue, looks every `look` seconds while anything
 /// waits, and drops what waits when the Mac locks (the unlock sends all of it again). Pure (Foundation and
@@ -50,8 +51,8 @@ struct CatalogHold {
     /// from direct to relayed) is judged afresh within them.
     static let remembered = 8, reportsRemembered = 20
     /// On a link that never rests, one goes after this long: a twentieth of a 0.3 Mbit/s link, where the passes of
-    /// thumbnails alone used to take two fifths.
-    static let mostWait: Double = 3
+    /// thumbnails alone used to take two fifths. The icons of apps with a window in the list, a dozen or so, go sooner.
+    static let mostWait: Double = 3, mostWaitListed: Double = 1
     /// A report judges what a relay took only this long after the last of it, beside the round trip: it speaks of the second
     /// before.
     static let reportAfter: Double = 0.5
@@ -200,7 +201,7 @@ struct CatalogHold {
         note(link.reached, now: now)
         guard !isEmpty else { return 0 }
         if link.awaitsPicture, now - pictureSince < Self.pictureWait { return 0 }
-        if now - waitingSince >= Self.mostWait { return 1 }
+        if now - waitingSince >= (icons.contains(where: shownApps.contains) ? Self.mostWaitListed : Self.mostWait) { return 1 }
         if link.keyframeBusy || late || link.waiting > Self.idleBytes || now < restUntil { return 0 }
         let room = Int(window) - onTheWay.count - unjudged
         // A window's worth over the round trip rather than all of it at once, which would queue by itself.

@@ -65,7 +65,9 @@ RULE = [
     ("no report makes room", F, "        unjudged = 0\n        window = min(window * 2, Double(Self.mostAtOnce))\n", "        window = min(window * 2, Double(Self.mostAtOnce))\n"),
     ("a report never lets more go", F, "        unjudged = 0\n        window = min(window * 2, Double(Self.mostAtOnce))\n", "        unjudged = 0\n"),
     # a link that never rests
-    ("nothing ever goes on a link that never rests", F, "        if now - waitingSince >= Self.mostWait { return 1 }\n", ""),
+    ("nothing ever goes on a link that never rests", F, "        if now - waitingSince >= (icons.contains(where: shownApps.contains) ? Self.mostWaitListed : Self.mostWait) { return 1 }\n", ""),
+    ("the strip's icons wait as long as the rest", F, "(icons.contains(where: shownApps.contains) ? Self.mostWaitListed : Self.mostWait)", "Self.mostWait"),
+    ("the rest go as often as the strip's", F, "(icons.contains(where: shownApps.contains) ? Self.mostWaitListed : Self.mostWait)", "Self.mostWaitListed"),
     ("…timed from the connection", F, "        if messages.isEmpty { waitingSince = now }\n", ""),
     ("…one at every look from then on", F, "        onTheWay.append((end, now))\n        waitingSince = now\n", "        onTheWay.append((end, now))\n"),
     # the line

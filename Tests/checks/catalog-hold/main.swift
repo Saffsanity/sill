@@ -251,6 +251,13 @@ check("a link that never rests: one goes after \(Int(H.mostWait)) s, whatever wa
 _ = h.next(); h.went(end: 6000, now: H.mostWait)
 check("…then none for as long again", h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2 - 0.1) == 0
       && h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2) == 1)
+h = filled(icons: 50, windows: 3)
+var went: [Double] = []
+for step in 0..<200 {
+    let now = Double(step) / 20, gone = (h.iconsGone + h.thumbnailsGone) * 6000
+    if h.ready(link(busy: true, waiting: 1 << 20, reached: gone), now: now) == 1 { _ = h.next(); went.append(now); h.went(end: gone + 6000, now: now) }
+}
+check("…the icons of apps with a window in the list one a second, then the others: \(went)", went == [1, 2, 3, 6, 9])
 h = H(relayed: false, now: 0)
 h.hold(.icon("a"), bytes("a"), now: 100)
 check("…counted from when something began to wait, not from the connection", h.ready(link(busy: true), now: 102.9) == 0 && h.ready(link(busy: true), now: 103) == 1)
