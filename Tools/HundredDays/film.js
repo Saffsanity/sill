@@ -302,7 +302,7 @@ function makeFilm(facts, words, options) {
       let size = 56, font, all, pitch; const everyone = more ? list.concat([more]) : list;
       do { size -= 2; font = { size, weight: 'medium', tracking: -size * 0.008 }; all = rows(everyone, font, size * 0.95, 1700, size * 0.86); pitch = Math.min(size * 2.0, 88); } while (all.rows * pitch > 520 && size > 22);
       const top = (look === 'warm' ? 634 : 596) - (all.rows - 1) * pitch / 2 + size * 0.35, step = Math.min(0.055, 1.6 / all.length);
-      all.forEach((q, i) => line(q.name, font, q.x, top + q.row * pitch, a + step * i, b, { on: 'thanks', color: q.name === more ? SOFT : WHITE, kind: 'credit', look: q.name === more ? null : look, in: 0.3, out: 0.3, rise: 5 }));
+      all.forEach((q, i) => line(q.name, font, q.x, top + q.row * pitch, a + step * i, b, { on: 'thanks', color: q.name === more ? SOFT : WHITE, kind: 'credit', look: q.name === more ? null : look, in: 0.3, out: 0.45, rise: 5 }));
     };
     if (listed[0]) card(credited, facts.people.length > credited.length ? andMore(facts.people.length - credited.length) : null, S.list, S.sponsors - 0.15, 'blue');
     if (listed[1]) card(sponsors, supporters.total > sponsors.length ? say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : null, S.sponsors + 0.45, end, 'warm');
@@ -485,15 +485,25 @@ function makeFilm(facts, words, options) {
   // The film's moments, for the stills.
   const beats = () => [0, 2.6, at[4] + 0.2, at[publicDay || 5] + 1.6, quiet && at[quiet[1] - 1] + 0.02, videoDay && at[videoDay] + 1.8, first && at[firstDay] + 2.0, manyDay && at[manyDay.day] + 2.4, runs.length && at[runs[0].to] + 0.12, shipDay && at[shipDay] + 1.6, bugDay && at[bugDay] + 1.8, bigDay && at[bigDay] + 2.9, S.hundred + 1.3, S.back + 0.9,
     S.free + 2.6, stats.length && tap(0) + 1.4, stats.length > 1 && tap(1) + 1.5, S.sponsors - 0.6, S.leave - 0.5, S.close + 2.4, S.pop + 1.9, S.tease - 0.6, S.fade - 0.5].filter(t => t || t === 0).map(t => Math.round(t * 60) / 60);
-  // The two thumbnails, each a frame of its own: the finished wall, and the first blue window among warm ones.
-  const poster = {
-    wall: { view: { x: 960, y: 498, k: 1.10 }, lines: words.thumbnails.wall, size: 372, x: 90, y: 966, shade: [0, 470, 0, 1080, [[0, 0, 0], [0.42, 0, 0.90], [1, 0, 0.97]]] },
-    blue: first && { view: on(firstDay, 1420, 500, 6.1), lines: words.thumbnails.blue, size: 220, x: 84, y: 500, shade: [0, 0, 1500, 0, [[0, 0, 0.96], [0.55, 0, 0.84], [1, 0, 0]]] },
-  };
-  function posterFilm(kind) {
-    const q = poster[kind]; if (!q) return null;
-    return { fps, focal: 1500, frames: 1, state: () => ({ exposure: 1.12, bloom: 0.22, spread: 0.66, grain: 0.008, glow: [960, 540, 900, 0], fade: 1, vignette: 0.10, lights: (l => { if (kind === 'blue') l[(firstDay - 1) * 8] = 0.95; return l; })(wallLights(S.hundred + 1.5)), views: [Object.assign({ rect: [0, 0, 1920, 1080], radius: 0, scale: 1, at: [960, 540], ambient: 1.15, spill: 1.15, plaster: 0.3, set: 0 }, q.view)] }),
-      paint(g, layer) { if (layer !== 'over') return; g.rect(0, 0, 1920, 1080).wash(...q.shade); const f = { size: q.size, weight: 'bold', tracking: -q.size * 0.034 }; q.lines.forEach((s, i) => g.text(s, f, q.x, q.y + i * q.size * 0.98, WHITE, 1)); } };
+  // The thumbnail: the finished wall from a little nearer, and a gift on the sill of every window somebody else lit.
+  const GIFTS = [[0xD9382F, 0xA32620], [0x239A5A, 0x176B3E], [0xE2B345, 0xB08428]], card = words.thumbnail, NEARER = { x: 960, y: 498, k: 1.10 };
+  function gift(g, x, y, w, [face, side]) {                          // standing at (x, y), `w` wide
+    g.save(); g.shift(x, y); g.zoom(w / 40);
+    g.save(); g.zoom(1, 0.16); g.halo(0, 0, 30, [[0, 0x000000, 0.85], [0.6, 0x000000, 0.45], [1, 0x000000, 0]]); g.restore();
+    g.round(-18, -25, 36, 25, 2).wash(-18, 0, 18, 0, [[0, face], [0.6, face], [1, side]]); g.rect(-18, -25, 36, 3).fill(0x000000, 0.22);
+    g.round(-20, -32, 40, 9, 2).wash(-20, 0, 20, 0, [[0, face], [0.7, face], [1, side]]);
+    g.rect(-3.2, -32, 6.4, 32).fill(0xF7F4EC); g.rect(-18, -15, 36, 5).fill(0xF7F4EC);
+    [-1, 1].forEach(s => { g.moveTo(0, -32); g.curveTo(s * 4, -45, s * 17, -46, s * 15, -37); g.curveTo(s * 14, -32, s * 6, -31, 0, -32); g.close(); g.fill(0xF7F4EC); });
+    g.oval(-3.4, -36, 6.8, 5.6).fill(0xDED8C8); g.restore();
+  }
+  function posterFilm() {
+    const v = NEARER, given = days.filter(q => q.people.length && q.happened).map(q => [(X(q.day) + 5 - v.x) * v.k + 960, (Y(q.day) + 47 - v.y) * v.k + 540]).filter(p => p[1] < 620);
+    return { fps, focal: 1500, frames: 1, state: () => ({ exposure: 1.12, bloom: 0.22, spread: 0.66, grain: 0.008, glow: [960, 540, 900, 0], fade: 1, vignette: 0.10, lights: wallLights(S.hundred + 1.5), views: [Object.assign({ rect: [0, 0, 1920, 1080], radius: 0, scale: 1, at: [960, 540], ambient: 1.15, spill: 1.15, plaster: 0.3, set: 0 }, v)] }),
+      paint(g, layer) {
+        if (layer !== 'over') return;
+        g.rect(0, 0, 1920, 1080).wash(0, 540, 0, 652, [[0, 0x000000, 0], [0.55, 0x000000, 0.22], [1, 0x000000, 0.97]]); given.forEach((p, i) => gift(g, p[0], p[1], 44, GIFTS[i % 3]));
+        card.lines.forEach((s, i) => g.text(s, { size: 156, weight: 'bold', tracking: -4.7 }, 84, 784 + 150 * i, WHITE, 1)); g.text(card.under, { size: 66, weight: 'semibold', tracking: -1.0 }, 90, 1022, 0xFFCC80, 1);
+      } };
   }
 
   return {

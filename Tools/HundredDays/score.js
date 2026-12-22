@@ -82,7 +82,7 @@ for (const q of facts.days) {
 roll(S.hundred, [45, 52, 57, 61, 64, 69, 73], 0.52, 0.034, '100 days'); add(S.hundred + 0.26, 'tine', 93, 0.50, 0.15, '100 days');
 // Back to the iPad: the first week once more, small and far away. Then three plain statements, on D, E and A.
 tune.filter(q => q[0] <= 7).forEach((q, i) => add(S.back + 0.30 + BEAT * i, 'far', q[1], 0.55 + 0.3 * q[2], 0, 'the first week again, from the iPad'));
-[[50, 57, 66, 78], [52, 59, 68, 83], [57, 64, 73, 85]].forEach((c, i) => { roll(S.free + 0.45 * i, c.slice(0, 3), 0.40, 0.022, 'no account, no servers, no subscription'); add(S.free + 0.45 * i, 'tine', c[3], 0.40, -0.2 + 0.2 * i, 'no account, no servers, no subscription'); });
+[[50, 57, 66, 78], [52, 59, 68, 83], [57, 64, 73, 85]].forEach((c, i) => { roll(S.free + 0.45 * i, c.slice(0, 3), 0.40, 0.022, 'no account, no servers, no payment'); add(S.free + 0.45 * i, 'tine', c[3], 0.40, -0.2 + 0.2 * i, 'no account, no servers, no payment'); });
 // The numbers.
 const ROWS = [88, 85, 83, 81, 78];
 film.stats.forEach((s, i) => {

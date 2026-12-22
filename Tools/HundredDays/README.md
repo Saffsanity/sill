@@ -1,11 +1,11 @@
 # 100 days
 
-The film "100 days of building a Mac app in the open": about 100 seconds, one camera that never cuts, a dark wall of 100 windows, one for each day since the first commit. As a day goes by its window glows white, then it is as bright as what was built that day. Blue windows are changes somebody else sent in, and their names come up at the top as they light. A release lights the sill under its window, GitHub's star count climbs along the bottom, and the tune is a music box played by the same numbers. Then the wall turns out to be a window on a Mac, on an iPad, on a sill; further along that sill are the thanks, and New Year's Eve.
+The film "100 days of Sill-mas": about 100 seconds, one camera that never cuts, a dark wall of 100 windows, one for each day since the first commit. As a day goes by its window glows white, then it is as bright as what was built that day. Blue windows are changes somebody else sent in, and their names come up at the top as they light. A release lights the sill under its window, GitHub's star count climbs along the bottom, and the tune is a music box played by the same numbers. Then the wall turns out to be a window on a Mac, on an iPad, on a sill; further along that sill are the thanks, and New Year's Eve.
 
 Everything in it is made here from the repository's own history. Run it on another day and it is another film.
 
 ```
-Tools/HundredDays/finish.sh          # the whole film, 4K and small copy, stills, thumbnails, captions, description
+Tools/HundredDays/finish.sh          # the whole film, 4K and small copy, stills, thumbnail, captions, description
 Tools/HundredDays/finish.sh --draft  # the 1080p copy only, to look at
 Tools/HundredDays/finish.sh --help   # how the numbers and the days are shown, names on or off, another day, other folders
 ```
@@ -34,7 +34,7 @@ The films before this one were made by a Swift package. This one is drawn by scr
 
 A day's light and note come from its commits, by a curve that keeps a one-commit day visible beside a 260-commit day.
 
-A sponsor is named only if their sponsorship is public on GitHub; of the private ones only the number is asked for. Ko-fi and Buy Me a Coffee cannot be read without signing in, so their number, and the names of those who may be named, are the owner's to write into `sponsors-to-add.txt` beside the film. `finish.sh` makes that file the first time and reads it every time.
+A sponsor is named only if their sponsorship is public on GitHub, and by their handle, as the contributors are; of the private ones only the number is asked for. Ko-fi and Buy Me a Coffee cannot be read without signing in, so their number, and the names of those who may be named, are the owner's to write into `sponsors-to-add.txt` beside the film. `finish.sh` makes that file the first time and reads it every time.
 
 ## The sound
 
@@ -52,6 +52,7 @@ osascript -l JavaScript host.js words --facts $F                            # ca
 osascript -l JavaScript host.js grab <film.mp4> <dir> 3.6 17.7              # frames as the file plays them
 osascript -l JavaScript host.js verify <film.mp4> --facts $F                # frames, timing, length, sound
 osascript -l JavaScript host.js compare <film.mp4> 17.5 57 --facts $F --scale 2   # decoded against drawn
+osascript -l JavaScript host.js beside <dir> Sill-100-days --only thumbnail --facts $F   # the thumbnail alone
 osascript -l JavaScript host.js sheet <out.jpg> 5 480 <picture>…            # pictures side by side
 osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a window's light followed through every camera move
 osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
@@ -62,6 +63,10 @@ osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # an
 `pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts.
 
 `finish.sh` draws the film in pieces of five seconds and keeps the finished ones, so a stop costs a minute. A piece is reused only while the facts, the words, the code and the options are the same.
+
+## The thumbnail
+
+The finished wall, with a gift on the sill of every window somebody else lit, so the gifts are as true as the blue is. Its words are in `words.json`.
 
 ## The rules it keeps
 

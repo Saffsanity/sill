@@ -22,6 +22,7 @@ A number that cannot be read is left out of facts.json, and the film then leaves
 guessed and never carried over from an older run.
 
 A sponsor is named only if their sponsorship is public on GitHub, or if their name is in the file given with --sponsors.
+They are named by their GitHub handle, as the contributors are, so somebody who is both reads the same in both lists.
 Of the private ones only the number is asked for, never who they are.
 """
 import argparse
@@ -226,7 +227,7 @@ def note_the_words(releases, public_day, dark, notes, network):
     first = next((r for r in releases if r["day"] == public_day), None)
     if first:
         notes.add("The release of the open-source day", "%s (tag %s)" % (first["version"], first["tag"]), "git, the tags, and the GitHub release of that name",
-                  "the first release tagged on day %d. Its name has no \"-alpha\" and GitHub does not mark it a pre-release: \"alpha\" is the owner's word for it" % public_day)
+                  "the first release tagged on day %d. Its name has no \"-alpha\" and GitHub does not mark it a pre-release, so the film says \"Sill %s\"" % (public_day, first["version"]))
     if out:
         notes.add("Out before the longest quiet spell", ", ".join("%s (day %d)" % (r["version"], r["day"]) for r in out), "git, the tags",
                   "so people could be trying it by then. That those days went into their feedback is the owner's word" + report)
@@ -238,13 +239,13 @@ def note_the_words(releases, public_day, dark, notes, network):
 
 
 def read_sponsors(repo, notes, extra, supporters):
-    """Who supports Sill: the public sponsors by the name they show on GitHub, and how many there are in all."""
+    """Who supports Sill: the public sponsors by their GitHub handles, and how many there are in all."""
     who, after = [], ""
     while True:
         answer = json.loads(run("gh", "api", "graphql", "-f", """query={user(login:"%s"){
             all:sponsorshipsAsMaintainer(first:1,includePrivate:true,activeOnly:false){totalCount}
             open:sponsorshipsAsMaintainer(first:100,includePrivate:false,activeOnly:false%s){totalCount pageInfo{hasNextPage endCursor}
-              nodes{sponsorEntity{... on User{login name} ... on Organization{login name}}}}}}""" % (sorted(OWN)[0], after)))["data"]["user"]
+              nodes{sponsorEntity{... on User{login} ... on Organization{login}}}}}}""" % (sorted(OWN)[0], after)))["data"]["user"]
         who += [n["sponsorEntity"] for n in answer["open"]["nodes"] if n["sponsorEntity"]]
         if not answer["open"]["pageInfo"]["hasNextPage"]:
             break
@@ -254,7 +255,7 @@ def read_sponsors(repo, notes, extra, supporters):
     for e in who:
         if e["login"].lower() not in seen:
             seen.add(e["login"].lower())
-            names.append({"name": (e.get("name") or "").strip() or e["login"], "login": e["login"], "from": "GitHub Sponsors"})
+            names.append({"name": e["login"], "login": e["login"], "from": "GitHub Sponsors"})
     public = len(names)
     added, elsewhere = [], None
     if extra and os.path.exists(extra):
@@ -264,7 +265,8 @@ def read_sponsors(repo, notes, extra, supporters):
                 m = re.match(r"ko-fi and buy me a coffee\s*:\s*(\d*)$", line, re.I)
                 if m:
                     elsewhere = int(m.group(1)) if m.group(1) else None
-                elif line and not line.startswith("#") and line.lower() not in seen and line.lower() not in {n["name"].lower() for n in names}:
+                elif line and not line.startswith("#") and line.lower() not in seen:
+                    seen.add(line.lower())
                     names.append({"name": line, "login": None, "from": os.path.basename(extra)})
                     added.append(line)
     names.sort(key=lambda n: n["name"].lower())
@@ -284,7 +286,7 @@ def read_sponsors(repo, notes, extra, supporters):
                   known + ". Ko-fi and Buy Me a Coffee cannot be read without signing in, so %s" % ("of the people there only the %d named in the file are counted" % len(added) if added else "whoever gave only there is NOT counted yet")
                   + " until the owner fills in how many they are (%s, or finish.sh --supporters N for the total)" % (os.path.basename(extra) if extra else "the sponsors file"))
     notes.add("Sponsors named", "%d people" % len(names), "gh api graphql" + (", and the sponsors file" if added else ""),
-              "%d whose sponsorship is public on GitHub, by the name they show there%s. The site thanks %d of them already%s"
+              "%d whose sponsorship is public on GitHub, by handle%s. The site thanks %d of them already%s"
               % (public, ", and %d from the file: %s" % (len(added), ", ".join(added)) if added else "", len([n for n in names if n["login"] and n["login"].lower() in site]),
                  "; not on it yet: " + ", ".join(new) if new else ""))
     return {"total": total, "github": github, "public": public, "names": names, "given": bool(supporters) or elsewhere is not None}
@@ -494,9 +496,9 @@ def write_notes(path, facts, notes):
             days = sorted({d["day"] for d in facts["days"] for o in d["outside"] if o["login"] == login})
             f.write("- %s: %s (day %s)\n" % (login, ", ".join("#%d" % o["number"] for o in mine), ", ".join(map(str, days))))
         if facts["supporters"]:
-            f.write("\n## Sponsors that can be on screen\n\nPublic on GitHub Sponsors, by the name they show there (their handle beside it), or from the owner's own file:\n\n")
+            f.write("\n## Sponsors that can be on screen\n\nPublic on GitHub Sponsors, by handle, or from the owner's own file:\n\n")
             for n in facts["supporters"]["names"]:
-                f.write("- %s (%s)\n" % (n["name"], "%s, %s" % (n["login"], n["from"]) if n["login"] else n["from"]))
+                f.write("- %s (%s)\n" % (n["name"], n["from"]))
         f.write("\n## Every day\n\n| Day | Date | Commits | Ours | Others' | Merged | From | Release |\n|---|---|---|---|---|---|---|---|\n")
         for d in facts["days"]:
             if d["happened"]:

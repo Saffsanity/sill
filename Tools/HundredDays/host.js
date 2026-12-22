@@ -398,8 +398,9 @@ function run(argv) {
   }
   if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68]
     const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */), file = o._.shift();
-    // Two hundred windows in the air take more to encode than a dark wall: the pieces with confetti get a larger share.
-    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, w = new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : 1)), t0 = Date.now(), targets = {};
+    // Two hundred windows in the air take more to encode than a dark wall, and so do fifty names that come and go together:
+    // the pieces with confetti, and those with the thanks, get a larger share. (At the small copy's plain rate the names left in steps.)
+    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, crowded = to / 60 > film.S.list && from / 60 < film.S.leave + 1.5, w = new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : crowded ? (scale > 1 ? 1.2 : 2.6) : 1)), t0 = Date.now(), targets = {};
     for (let i = from; i < to; i++) {
       w.append(buffer => { const s = $.CVPixelBufferGetIOSurface(buffer), id = $.IOSurfaceGetID(s); stage.draw(film, i, targets[id] || (targets[id] = stage.surface(s))); });
       if ((i - from + 1) % 60 === 0) say('  ' + (i + 1) + '/' + to + '  ' + ((i - from + 1) / (Date.now() - t0) * 1000).toFixed(1) + ' fps');
@@ -499,12 +500,13 @@ function run(argv) {
     g.rect(0, 0, W, H).fill(0x202024); o._.forEach((f, i) => { const x = 8 + (i % cols) * (tw + 8), y = 8 + Math.floor(i / cols) * (th + 30); g.text(f.replace(/^.*\//, '').replace(/\.[a-z]+$/, ''), { size: 13, weight: 'medium', tracking: 0 }, x + 2, y + 14, 0xF5F5F7, 1); g.picture(f, x, y + 20, tw, th); });
     save($.CGBitmapContextCreateImage(c), file); say(file + ' ' + W + ' × ' + H); return;
   }
-  if (command === 'beside') {                       // beside <dir> <name> --facts f.json : the thumbnails, the captions, the description and the title
+  if (command === 'beside') {                       // beside <dir> <name> --facts f.json [--only thumbnail] : the thumbnail, the captions, the description and the title
     const dir = o._.shift(), name = o._.shift(), film = makeFilm(o), words = JSON.parse(read(o.words || HERE + '/words.json')), stage = new Stage(2, 16); mkdirs(dir);
-    ['wall', 'blue'].forEach((k, i) => {
-      const f = film.posterFilm(k); if (!f) return; stage.draw(f, 0); const png = dir + '/' + name + '-thumbnail-' + 'AB'[i] + '.png'; stage.png(png);
+    {
+      const png = dir + '/' + name + '-thumbnail.png'; stage.draw(film.posterFilm(), 0); stage.png(png);
       const c = $.CGBitmapContextCreate(null, 1280, 720, 8, 0, rgb, 5); $.CGContextSetInterpolationQuality(c, 3); $.CGContextDrawImage(c, $.CGRectMake(0, 0, 1280, 720), picture(png).image); save($.CGBitmapContextCreateImage(c), png.replace('.png', '.jpg'), 0.93);
-    });
+    }
+    if (o.only === 'thumbnail') return;
     const stamp = t => { const ms = Math.round(t * 1000), p = (n, w) => String(n).padStart(w, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + '.' + p(ms % 1000, 3); };
     const write = (f, s) => { if (!$(s).writeToFileAtomicallyEncodingError($(f), true, 4, $())) throw new Error('cannot write ' + f); say(f); };
     write(dir + '/' + name + '.vtt', 'WEBVTT\n\nNOTE ' + words['title-of-the-film'] + ': the words on screen, and the sounds that carry meaning (the film has no voice). Made by host.js from film.js.\n\n' + film.captions().map(([a, b, s], i) => (i + 1) + '\n' + stamp(a) + ' --> ' + stamp(b) + '\n' + s + '\n').join('\n'));

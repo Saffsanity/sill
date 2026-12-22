@@ -4,7 +4,7 @@
   "title": "100 days of Sill-y updates. One window per day.",
   "legend": "The brighter the window, the more was built that day.",
   "openSource": "Day {publicDay}. Open source.",
-  "openSourceRelease": "Day {publicDay}. Open source. Sill {publicRelease}, the first alpha.",
+  "openSourceRelease": "Day {publicDay}. Open source. Sill {publicRelease}.",
   "quiet": "Feedback from first alpha users.",
   "video": ["Sill {filmRelease} releases", "alongside the first YouTube video on the channel."],
   "firstOther": "Day {day}.",
@@ -41,8 +41,8 @@
   "contribute": "getsill.app/contribute",
   "newYear": ["Thank you, and a Happy New Year", "to our Sill-y users, supporters and contributors!"],
   "tease": "Much more to come in {year}.",
-  "thumbnails": { "wall": ["100 days"], "blue": ["Who lit", "this one?"] },
-  "title-of-the-film": "100 days of building a Mac app in the open",
+  "thumbnail": { "lines": ["Who left gifts", "on the window Sill?"], "under": "A very special thank you." },
+  "title-of-the-film": "100 days of Sill-mas",
   "captions": {
     "note": "[a single note]", "tune": "[a music box starts to play, one note a day]", "quiet": "[only a soft tick for each day]", "second": "[a second instrument joins, higher]",
     "far": "[the first notes again, small, from the iPad]", "chord": "[a slow chord]", "pop": "[a cork pops, then a party popper]", "last": "[the last chord, and the first note once more]"

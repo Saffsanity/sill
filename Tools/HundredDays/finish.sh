@@ -4,7 +4,7 @@
 #     Tools/HundredDays/finish.sh
 #
 # It reads every number again (facts.py), writes the music from them (score.js), draws and encodes the film in 4K, makes
-# the small copy, the stills, the thumbnails, the captions and the description, and checks what it made. Days that
+# the small copy, the stills, the thumbnail, the captions and the description, and checks what it made. Days that
 # have not happened yet are drawn dashed; from day 100 on (December 30, 2026) there are none left.
 #
 # Who supports Sill on Ko-fi and Buy Me a Coffee cannot be read from here. Their number, and the names of those who may be
@@ -28,7 +28,8 @@
 # Nothing is built and nothing is installed: macOS's own osascript, jsc, git and gh. The video encoder is Apple's software
 # one, never the Mac's hardware encoder, which Sill streams with; it runs at low priority, a piece at a time, and waits
 # while a device is connected to Sill. Stopped half way, the same command goes on from the last finished piece, with the
-# numbers it had read (for twelve hours; --fresh reads them again).
+# numbers it had read (for twelve hours; --fresh reads them again). If a check of the finished picture finds something,
+# everything is made all the same; it says so in its last line, and ends with 1.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
@@ -58,7 +59,8 @@ SPONSORS=${SPONSORS:-$OUT/sponsors-to-add.txt}
 #    (GitHub's sponsors are counted by themselves, on the day the film is made.)
 Ko-fi and Buy Me a Coffee:
 #
-# 2. The names to show with GitHub's sponsors, one on each line below: only people who are happy to be named.
+# 2. The names to show with GitHub's sponsors, one on each line below: only people who are happy to be named, by handle,
+#    as GitHub's are.
 FILE
 # This run draws from its own copy of the code, so editing it meanwhile cannot mix two versions in one film.
 REPOSITORY=$(cd "$HERE/../.." && pwd); CODE=$(mktemp -d "$WORK/code.XXXXXX"); trap 'rm -rf "${CODE:?}"' EXIT
@@ -127,14 +129,17 @@ if [ -z "$DRAFT" ]; then
   FROM=$OUT/$NAME-4K.mp4
 fi
 room 500
-film 1 3 "$OUT/$NAME-1080p-phone.mp4"
+film 1 4 "$OUT/$NAME-1080p-phone.mp4"
 FROM=${FROM:-$OUT/$NAME-1080p-phone.mp4}
-host motion "$FROM"
-host pops "$FROM"
+FOUND=
+host motion "$FROM" || FOUND="$FOUND motion"
+host pops "$FROM" || FOUND="$FOUND pops"
+[ -n "$DRAFT" ] || host pops "$OUT/$NAME-1080p-phone.mp4" || FOUND="$FOUND small-copy"       # compressed harder: what fades may step there first
 
-# 4. Beside the film: the storyboard's moments out of the finished file, the thumbnails, the captions, the description, a contact sheet.
+# 4. Beside the film: the storyboard's moments out of the finished file, the thumbnail, the captions, the description, a contact sheet.
 rm -rf "${OUT:?}/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg --prefix still
 host beside "$OUT" "$NAME"
 host sheet "$OUT/contact-sheet.jpg" 5 480 "$OUT"/stills/*.jpg
 find "${WORK:?}/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
 rm -f "$WORK/unfinished"; say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'
+[ -z "$FOUND" ] || { say "BUT LOOK AT THIS FIRST: a check found something, see above:$FOUND"; exit 1; }
