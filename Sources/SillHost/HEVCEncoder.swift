@@ -190,7 +190,14 @@ final class HEVCEncoder {
         // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
         // every working stream so far has used.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
-        set(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
+        // The rate the encoder is told to be ready for, not the stream's own: told only that, the hardware settles
+        // into a slow speed after every quiet stretch and stays there (EncoderReadyRate has the measurements).
+        let told = EncoderReadyRate.told(fps: fps, software: software,
+                                         stored: UserDefaults.standard.string(forKey: EncoderReadyRate.key))
+        set(kVTCompressionPropertyKey_ExpectedFrameRate, told.expected as CFNumber)
+        if let maximum = told.maximum, #available(macOS 15.0, *) {
+            set(kVTCompressionPropertyKey_MaximumRealTimeFrameRate, maximum as CFNumber)
+        }
         set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
         set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
         if prioritizeSpeed || software, #available(macOS 14.0, *) {
