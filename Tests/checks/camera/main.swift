@@ -85,6 +85,27 @@ check(!P.sessionRuns(offering: true, state: inUse, device: P.Device(denied: true
       && !P.sessionRuns(offering: true, state: inUse, device: P.Device(scanner: true)) && !P.sessionRuns(offering: true, state: st("idle"), device: clear)
       && !P.sessionRuns(offering: false, state: inUse, device: clear), "refused, in the background, the scanner, not wanted, not offering: no session")
 
+// iOS's word on the capture session (`Device.heard`; review-071-ios-input, 10): another app takes the camera, the Mac's app
+// lets it go meanwhile, so Sill stops the session, whose interruption iOS then never ends; the Mac's app uses it again.
+do {
+    var d = P.Device()
+    check(d.heard(.busy) && P.pause(state: inUse, device: d) == CameraFormat.busy, "another app has the camera: paused, busy")
+    check(!d.heard(.busy), "said again: nothing new to decide (or a start that is refused at once goes round and round)")
+    check(!P.sessionRuns(offering: true, state: st("idle"), device: d), "the Mac's app lets it go: the session stops, no end to hear")
+    check(P.sessionRuns(offering: true, state: inUse, device: d) && !P.captures(offering: true, state: inUse, device: d),
+          "wanted again: the session starts, its pictures still held back")
+    check(d.heard(.running) && P.captures(offering: true, state: inUse, device: d), "it runs: the camera is Sill's, and its pictures go")
+    check(!d.heard(.running), "it runs, as it did: nothing to decide")
+    check(d.heard(.multitasking) && P.pause(state: inUse, device: d) == CameraFormat.multitasking && d.heard(.running)
+          && P.captures(offering: true, state: inUse, device: d), "the iPad's shared screen: the same")
+    check(d.heard(.busy) && d.heard(.multitasking) && d.heard(.interruptionEnded) && d == P.Device(), "an interruption's end clears both")
+    check(!d.heard(.interruptionEnded), "an end after none: nothing new")
+    var other = P.Device(denied: true, front: false, scanner: true, pressure: .serious)
+    other.heard(.running)
+    check(other == P.Device(denied: true, front: false, scanner: true, pressure: .serious), "a start clears nothing else")
+}
+check(P.retryAfter >= 1 && P.retryAfter <= 5, "a camera that would not open is tried again after a second, never at once")
+
 check(!P.refuses(nil) && P.refuses(st("off")) && P.refuses(st("notReady")) && P.refuses(st("unpaired")) && !P.refuses(st("idle"))
       && !P.refuses(st("another")) && !P.refuses(inUse) && P.refuses(st("later")),
       "kind 16 refuses: off, not ready, unpaired, and a state this build does not know (read as off); nothing said refuses nothing")

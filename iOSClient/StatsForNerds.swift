@@ -22,6 +22,26 @@ enum StatsForNerds {
     /// What is stored, read: anything but "full" is the strip, so a stray value never leaves it with no size.
     static func size(_ raw: String?) -> Size { raw == Size.full.rawValue ? .full : .compact }
 
+    /// Whether the overlay is drawn now: its switch on, and the Apps list closed. The list opens over the picture on a
+    /// device's side, and upright with Larger Picture, under the overlay, which hid its search box and its apps and took
+    /// their taps. Settings, the tour and the pairing overlay cover it themselves.
+    static func draws(switchOn: Bool, appsListOpen: Bool) -> Bool { switchOn && !appsListOpen }
+
+    /// Who needs something on that is one for the whole app (the device's battery monitoring; an overlay a window): on with
+    /// the first, off with the last.
+    struct Holders: Equatable {
+        private(set) var count = 0
+        init() {}
+        /// True for the first: turn it on.
+        mutating func hold() -> Bool { count += 1; return count == 1 }
+        /// True for the last: put it back.
+        mutating func release() -> Bool {
+            guard count > 0 else { return false }
+            count -= 1
+            return count == 0
+        }
+    }
+
     // MARK: The Mac's figures (kind 58)
 
     enum Send: Equatable { case subscribe, stop, none }

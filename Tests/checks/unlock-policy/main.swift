@@ -235,5 +235,17 @@ for _ in 0..<2_000 {
           "orphans: only kept passwords, never a saved Mac's, and every unsaved one: \(kept) \(saved)")
 }
 
+// Whether Face ID is there, asked of the system once and kept (review-071-ios-input, 18): the views read it at every redraw.
+do {
+    var asked = 0, kept = U.Kept<U.Availability>(), system = U.Availability.ready(.faceID)
+    func read() -> U.Availability { kept.get { asked += 1; return system } }
+    for _ in 0..<1_000 { _ = read() }
+    check(asked == 1 && read() == .ready(.faceID), "a thousand redraws: asked once (\(asked))")
+    system = .lockedOut(.faceID)
+    check(read() == .ready(.faceID), "kept until told to look")
+    kept.lookAgain()
+    check(read() == .lockedOut(.faceID) && read() == .lockedOut(.faceID) && asked == 2, "after a check, or Sill back in front: asked again, once (\(asked))")
+}
+
 print("unlock-policy: \(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

@@ -198,7 +198,8 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
 8. **Echo.** While the microphone is on, this window's sound engine runs in voice mode (§3.5), so iOS
    takes what the device plays, the Mac's sound included, out of the microphone.
 9. **Auto-lock.** While the microphone sends, the device's auto-lock hold (DeviceIdlePolicy, #230) counts
-   it as use, so a call where the person only talks does not lock the device (open question 10).
+   it as use, so a call where the person only talks does not lock the device (open question 10). Built 2026-12-21,
+   with the row's "This iPhone stays awake meanwhile.".
 
 **On the Mac:**
 1. **Takes** a device's microphone while all hold: Microphones from devices on; Sill Microphone set up
@@ -753,6 +754,8 @@ bundle ID, refused at StartIO and zeroed before the mix for anyone else; a one-s
 Streaming's section (Use iPhone and iPad microphones (beta), off unless turned on, with Install, Update, Restart
 Sound and Remove), its row in Settings › Permissions (AGENT-RULES rule 16), the menu's line and the device's row
 word while a device's microphone is heard; on the device, `MicrophoneLight`, the sign over the stream while the
-Mac hears it. Not yet: the device's auto-lock hold; the remaining gates (M7, M8, M11); the docs for people (the
+Mac hears it. Not yet: the device's auto-lock hold (built 2026-12-21, with a call's pause that no longer waits for an
+end iOS need not say, and a limit on the voice engine's restarts: `DeviceMicrophone`,
+docs/steps/2026-12-21-fixes-071-ios.md); the remaining gates (M7, M8, M11); the docs for people (the
 site, the review notes) for the release that ships it; everything only a Mac with Sill Microphone installed can
 show (the pull request's steps for Noah).

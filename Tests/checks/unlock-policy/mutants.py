@@ -8,6 +8,8 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/UnlockPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    ("U91 asked at every redraw", '            let now = ask()\n            value = now\n            return now', '            return ask()'),
+    ("U92 never asked again", '        mutating func lookAgain() { value = nil }', '        mutating func lookAgain() {}'),
     ("U80 still locked at 5 s with a Mac that follows", 'if follows { return now - at >= followWait ? .stillLocked : nil }', 'if follows { return now - at >= retryAfter ? .stillLocked : nil }'),
     ("U81 the Mac's still locked not said", 'case .macStillLocked: return .stillLocked', 'case .macStillLocked: return nil'),
     ("U82 unlocking said as still locked", 'case .macUnlocking(let at): return now - at >= followWait ? .stillLocked : nil', 'case .macUnlocking: return .stillLocked'),

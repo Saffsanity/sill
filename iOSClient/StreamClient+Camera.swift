@@ -23,6 +23,8 @@ struct CameraSessionState {
     /// The pressure the format follows (CameraPolicy.Heat), and the wake for its next step down.
     var heat = CameraPolicy.Heat()
     var heatStep: DispatchWorkItem?
+    /// The next try of a camera that would not open (CameraPolicy.retryAfter).
+    var retry: DispatchWorkItem?
     /// The capture asked for, and the stop that waits a moment (a move, the Mac changing its mind).
     var request: CameraCapture.Request?
     var stopWork: DispatchWorkItem?
@@ -59,6 +61,8 @@ extension StreamClient {
     /// (`resetShareCameraAtLaunch`). The device's own, never sent; read at each decision.
     static let shareCameraKey = "Sill.shareCamera"
     static var shareCameraOn: Bool { UserDefaults.standard.bool(forKey: shareCameraKey) }
+    /// Posted as the switch moves in one of Sill's windows: it is the device's, so every window's camera follows it.
+    static let shareCameraChanged = Notification.Name("SillShareCameraChanged")
 
     /// Which camera (Camera: Front | Back under the switch): front unless chosen; remembered.
     static let cameraPositionKey = "Sill.cameraPosition"
@@ -71,15 +75,17 @@ extension StreamClient {
         UserDefaults.standard.removeObject(forKey: shareCameraKey)
     }
 
-    /// Sill's scene coming and going, and the pairing scanner, change what the camera may do. From init.
+    /// Sill's scene coming and going, the pairing scanner, and the switch moved in another of Sill's windows change what
+    /// the camera may do. From init.
     func observeCameraActivation() {
         let center = NotificationCenter.default
         for name in [UIScene.didActivateNotification, UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification,
                      UIScene.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification,
-                     UIApplication.willResignActiveNotification, CodeScanner.liveChanged] {
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                     UIApplication.willResignActiveNotification, CodeScanner.liveChanged, Self.shareCameraChanged] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let why = note.name == Self.shareCameraChanged ? "the switch, in one of Sill's windows" : "Sill's scene or the scanner"
                 // A scene's activation state reads its new value once its notification has gone out.
-                DispatchQueue.main.async { self?.updateCamera(why: "Sill's scene or the scanner") }
+                DispatchQueue.main.async { self?.updateCamera(why: why) }
             }
         }
     }
@@ -117,13 +123,15 @@ extension StreamClient {
         updateCamera(why: "the Mac's demand")
     }
 
-    /// The Settings row's switch moved.
+    /// The Settings row's switch moved, or the chip's Stop turned it off: this window's camera at once, then every other
+    /// window's (`shareCameraChanged`), or one with a session of its own went on sending to its Mac with the switch off.
     func cameraSwitchChanged() {
         if Self.shareCameraOn {
             cameraSession.offer.claimOwed = true
             cameraSession.offer.offered = false
         }
         updateCamera(why: "the switch \(Self.shareCameraOn ? "on" : "off")")
+        NotificationCenter.default.post(name: Self.shareCameraChanged, object: nil)
     }
 
     /// Camera: Front | Back.
@@ -150,6 +158,7 @@ extension StreamClient {
         cameraState = nil
         cameraSession.stopWork?.cancel()
         cameraSession.heatStep?.cancel()
+        cameraSession.retry?.cancel()
         let kept = (cameraSession.askedAccess, cameraSession.lastUseAt)
         cameraSession = CameraSessionState()
         cameraSession.askedAccess = kept.0
@@ -263,17 +272,16 @@ extension StreamClient {
     private func cameraEvent(_ event: CameraCapture.Event) {
         switch event {
         case .running:
-            return
+            guard cameraSession.device.heard(.running) else { return }
         case .interrupted(let why):
             switch why {
-            case .multitasking?: cameraSession.device.multitasking = true
-            case .busy?: cameraSession.device.busy = true
+            case .multitasking?: guard cameraSession.device.heard(.multitasking) else { return }
+            case .busy?: guard cameraSession.device.heard(.busy) else { return }
             case .pressure?: pressureChanged(.shutdown)
             case .background?, nil: break      // the scene's own state says it
             }
         case .interruptionEnded:
-            cameraSession.device.multitasking = false
-            cameraSession.device.busy = false
+            cameraSession.device.heard(.interruptionEnded)
         case .failed(let code):
             #if DEBUG
             print("camera: the capture failed (\(code)); it starts again when it can")
@@ -283,7 +291,19 @@ extension StreamClient {
         case .pressure(let p):
             pressureChanged(p)
         case .noCamera:
-            break          // `updateCamera` finds no camera at that position, and says so
+            // The camera is there (`updateCamera` asks for none that is not) and would not open: looked at again a moment
+            // later, never at once.
+            guard cameraSession.retry == nil else { return }
+            #if DEBUG
+            print("camera: it would not open; tried again in \(CameraPolicy.retryAfter) s")
+            #endif
+            let work = DispatchWorkItem { [weak self] in
+                self?.cameraSession.retry = nil
+                self?.updateCamera(why: "the camera would not open")
+            }
+            cameraSession.retry = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + CameraPolicy.retryAfter, execute: work)
+            return
         }
         #if DEBUG
         print("camera: \(event)")

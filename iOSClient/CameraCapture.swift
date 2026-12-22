@@ -96,11 +96,9 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
         notes.append(center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] note in
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
             self?.onEvent?(.failed(error.map { "\($0.code.rawValue)" } ?? "unknown"))
-            // A media services reset (or another error) leaves the session stopped: it runs again if it still should.
-            self?.sessionQueue.async { [weak self] in
-                guard let self, self.request != nil, !self.session.isRunning else { return }
-                self.session.startRunning()
-            }
+            // A media services reset (or another error) leaves the session stopped: it runs again if it still should, a
+            // moment later (CameraPolicy.retryAfter), since a start that fails says so with this same notification.
+            self?.sessionQueue.asyncAfter(deadline: .now() + CameraPolicy.retryAfter) { [weak self] in self?.runAgain() }
         })
         notes.append(center.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: nil) { [weak self] _ in
             self?.onEvent?(.running)
@@ -141,7 +139,7 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
     func start(_ next: Request) {
         sessionQueue.async { [self] in
             guard next != request else {
-                if !session.isRunning { session.startRunning() }
+                runAgain()
                 return
             }
             let positionChanged = request?.position != next.position
@@ -177,6 +175,13 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
             session.commitConfiguration()
             if !session.isRunning { session.startRunning() }
         }
+    }
+
+    /// A session that should run and does not is started; one iOS interrupts is left alone, since iOS keeps the start asked
+    /// for and runs it once the interruption ends. On `sessionQueue`.
+    private func runAgain() {
+        guard request != nil, !session.isRunning, !session.isInterrupted else { return }
+        session.startRunning()
     }
 
     func stop() {
