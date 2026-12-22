@@ -619,60 +619,74 @@ do {
 do {
     typealias F = PictureFocus
     check("PictureFocus.takes: while the picture holds the keyboard, and never otherwise", F.takes(holdsKeyboard: true) && !F.takes(holdsKeyboard: false))
-    // Every case of leaves: held, on the picture, going to the picture.
-    var wrong: [String] = []
-    for holds in [false, true] {
-        for on in [false, true] {
-            for to in [false, true] where F.leaves(holdsKeyboard: holds, onIt: on, toIt: to) != !(holds && on && !to) {
-                wrong.append("holds \(holds), on it \(on), to it \(to)")
+    check("PictureFocus.asks: only while it could have it and has not", F.asks(holdsKeyboard: true, hasIt: false) && !F.asks(holdsKeyboard: true, hasIt: true)
+          && !F.asks(holdsKeyboard: false, hasIt: false) && !F.asks(holdsKeyboard: false, hasIt: true))
+
+    /// iPadOS with Full Keyboard Access as the report describes it: one item of the window has the focus, Tab moves it on, and
+    /// a key goes to the item that has it, or with none to the first responder. `rule` false: 0.7.0, whose picture could not
+    /// have the focus. `fullAccess` false: no button of Sill's can.
+    struct Pad {
+        enum Item: CaseIterable, Equatable { case picture, apps, settings, search }
+        let rule: Bool
+        var fullAccess = true
+        var holds = false                      // the picture is first responder
+        var searchOpen = false
+        var focus: Item?
+        var macGot = 0, pressed: [Item] = [], typedInSearch = 0
+        func can(_ i: Item) -> Bool {
+            switch i {
+            case .picture: return rule && PictureFocus.takes(holdsKeyboard: holds)
+            case .apps, .settings: return fullAccess
+            case .search: return searchOpen
             }
         }
-    }
-    check("PictureFocus.leaves: only from the picture while it holds the keyboard is the focus kept" + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")), wrong.isEmpty)
-
-    /// iPadOS as the report describes it: one item of the window has the focus, Tab moves it on, a click gives it to what is
-    /// clicked, and a key goes to the item that has it, or with none to the first responder. `rule` nil: 0.7.0, whose
-    /// picture could not have the focus.
-    struct Pad {
-        enum Item: Equatable { case picture, apps, keyboard, search }
-        let rule: Bool
-        var holds = true                       // the picture is first responder
-        var focus: Item? = .apps               // the bar's first button, as the report found it
-        var macGot = 0, appsOpened = 0, typedInSearch = 0
-        mutating func move(to next: Item?) {
-            if next == .picture, !(rule && PictureFocus.takes(holdsKeyboard: holds)) { return }
-            if rule, !PictureFocus.leaves(holdsKeyboard: holds, onIt: focus == .picture, toIt: next == .picture) { return }
-            focus = next
+        mutating func ask() { if rule, PictureFocus.asks(holdsKeyboard: holds, hasIt: focus == .picture), can(.picture) { focus = .picture } }
+        /// The stream shows with a keyboard attached: with Full Keyboard Access iPadOS gives the first item that can the focus.
+        mutating func streamShows() { focus = Item.allCases.first(where: can); holds = true; ask() }
+        mutating func openSearch() { holds = false; searchOpen = true; focus = .search }
+        mutating func closeSearch() { searchOpen = false; focus = fullAccess ? .apps : nil; holds = true; ask() }
+        mutating func touchPicture() { ask() }
+        mutating func tab() {
+            guard fullAccess else { macGot += 1; return }      // the first responder's, as every key
+            let all = Item.allCases.filter(can), at = focus.flatMap { all.firstIndex(of: $0) } ?? -1
+            focus = all.isEmpty ? nil : all[(at + 1) % all.count]
         }
-        mutating func takeKeyboard() { holds = true; if rule { move(to: .picture) } }
-        /// The drawer's search takes the keyboard: the picture lets go first (UIKit resigns it), its focus with it.
-        mutating func openSearch() { holds = false; if focus == .picture { focus = nil }; move(to: .search) }
-        mutating func tab() { move(to: focus == .apps ? .keyboard : .apps) }
         mutating func space() {
             switch focus ?? (holds ? .picture : .search) {
             case .picture: macGot += 1
-            case .apps: appsOpened += 1
-            case .keyboard: break
             case .search: typedInSearch += 1
+            case let button: pressed.append(button)
             }
         }
     }
     var old = Pad(rule: false)
-    old.takeKeyboard()
+    old.streamShows()
     for _ in 0..<5 { old.space() }
-    check("0.7.0: Space opens the Apps drawer and the Mac gets none (the report)", old.appsOpened == 5 && old.macGot == 0)
+    check("0.7.0 with Full Keyboard Access: Space presses Apps, and the Mac gets none (the report)", old.pressed == Array(repeating: .apps, count: 5) && old.macGot == 0)
     var now = Pad(rule: true)
-    now.takeKeyboard()
+    now.streamShows()
     for _ in 0..<5 { now.space() }
-    check("now: five spaces on the Mac, and the drawer stays shut", now.macGot == 5 && now.appsOpened == 0)
-    now.tab(); now.space(); now.move(to: .keyboard); now.space()
-    check("after a Tab, or a click on the bar, Space is still the Mac's", now.macGot == 7 && now.appsOpened == 0)
-    now.openSearch(); now.space(); now.tab(); now.space()
-    check("in the Apps drawer Space types in the search and Tab moves on, as ever", now.typedInSearch == 1 && now.macGot == 7 && now.focus == .apps && now.appsOpened == 1)
-    now.move(to: .picture); now.space()
-    check("nothing goes to the Mac while the picture has let go", now.macGot == 7)
-    now.takeKeyboard(); now.space()
-    check("and the picture has both back when the drawer closes", now.macGot == 8 && now.focus == .picture)
+    check("now: five spaces on the Mac, and the drawer stays shut", now.macGot == 5 && now.pressed.isEmpty)
+    now.tab(); now.space()
+    check("Tab still goes on to the bar, and Space presses the button it is on", now.pressed == [.apps] && now.macGot == 5)
+    now.tab(); now.space()
+    check("and on to the next", now.pressed == [.apps, .settings] && now.macGot == 5)
+    now.tab(); now.space()
+    check("and round to the picture again", now.focus == .picture && now.macGot == 6)
+    now.tab(); now.touchPicture(); now.space()
+    check("a touch of the picture brings the keys back to it", now.macGot == 7 && now.pressed.count == 2)
+    now.openSearch(); now.space(); now.touchPicture(); now.space()
+    check("with the Apps drawer's search open Space types there, whatever is touched", now.typedInSearch == 2 && now.macGot == 7)
+    now.tab()
+    check("and Tab never lands on the picture then", now.focus != .picture)
+    for _ in 0..<6 { now.tab(); check("nor later: \(now.focus.map { "\($0)" } ?? "nothing")", now.focus != .picture) }
+    now.closeSearch(); now.space()
+    check("the picture has both back when the drawer closes", now.macGot == 8 && now.focus == .picture)
+    for rule in [false, true] {
+        var plain = Pad(rule: rule, fullAccess: false)
+        plain.streamShows(); plain.space(); plain.tab(); plain.space()
+        check("without Full Keyboard Access every key is the Mac's, Tab too, as in 0.7.0", plain.macGot == 3 && plain.pressed.isEmpty)
+    }
 }
 
 print(fails == 0 ? "ok: \(passes) checks" : "FAILED: \(fails) of \(passes + fails) checks")

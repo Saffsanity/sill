@@ -189,26 +189,24 @@ struct HardwareKeyboardPolicy: Equatable {
     }
 }
 
-/// Where iPadOS's focus is while the picture has the keyboard (issue #471, whose reporter found the cause and tried the
-/// fix on an iPad Air). With a hardware keyboard, iPadOS keeps one item of a window focused (UIFocusSystem: Tab and the
-/// arrows move it) and hands every key to that item first, before the first responder. The stream's input view could not
-/// have it, so a button of the bar did: Space pressed that button, which opened the Apps drawer, and the Mac got no space.
+/// iPadOS's own focus and the picture (issue #471, whose reporter found the cause and tried the cure on an iPad Air). One item
+/// of a window can have that focus (UIFocusSystem), and then a hardware keyboard's keys go to it before the first responder.
+/// With Full Keyboard Access on, the bar's buttons can have it (without it none of Sill's can), and the stream's input view
+/// could not, so a button did as soon as the stream showed: Space pressed it, which opened the Apps drawer, and the Mac got no key.
 ///
-/// So the input view can have the focus while it holds the keyboard (`takes`), asks for it as it takes the keyboard and as
-/// one is attached (InputOverlayView.takeFocus), with no ring drawn round the picture, and keeps it (`leaves`): Tab, an
-/// arrow and a click on the bar move nothing, since every key is the Mac's then. Letting go of the keyboard (the Settings
-/// panel, the Apps drawer's search, the tour) lets the focus go with it, so those are gone through with Tab as ever.
+/// So the input view can have the focus while it holds the keyboard (`takes`), and asks for it whenever it could have it and has
+/// not (`asks`: as it takes the keyboard, as one is attached, and as the picture is touched or clicked), with no ring drawn round
+/// it. It does not hold on to it: Tab still goes on to the bar for whoever goes through Sill by keyboard, and Space presses the
+/// button it is on then. Letting go of the keyboard (Settings, the Apps drawer's search, the tour) lets the focus go too.
 ///
-/// An iPhone has no focus to move (UIFocusSystem.focusSystem(for:) is nil there), nor has an iPad without a keyboard.
-/// Pure: checked in Tests/checks/hardware-keyboard.
+/// An iPhone has no such focus (UIFocusSystem.focusSystem(for:) is nil). Pure: checked in Tests/checks/hardware-keyboard.
 enum PictureFocus {
     /// Whether the input view can have the focus: only while it is first responder, so no key ever goes to the Mac through it
     /// while something else has the keyboard.
     static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }
 
-    /// Whether the focus may move, asked of the view it is on and of the one it goes to: not away from the picture (`onIt`, not
-    /// `toIt`) while the picture holds the keyboard.
-    static func leaves(holdsKeyboard: Bool, onIt: Bool, toIt: Bool) -> Bool { !(holdsKeyboard && onIt && !toIt) }
+    /// Whether it asks for the focus now.
+    static func asks(holdsKeyboard: Bool, hasIt: Bool) -> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }
 }
 
 /// Send ⌘ Shortcuts to ‹Mac› (issue #129, PR #263 by addhumal, #404): on a Mac running the iPad app, whether the

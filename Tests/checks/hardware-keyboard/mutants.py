@@ -96,10 +96,9 @@ MUTANTS = [
      "static func takes(holdsKeyboard: Bool) -> Bool { false }"),
     ("F2 the picture has the focus while something else has the keyboard", "static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }",
      "static func takes(holdsKeyboard: Bool) -> Bool { true }"),
-    ("F3 a Tab takes the focus away", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { true }"),
-    ("F4 the focus never leaves the picture", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { !(onIt && !toIt) }"),
-    ("F5 the focus never comes to the picture", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { !holdsKeyboard }"),
-    ("F6 the bar's own moves held", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { !(holdsKeyboard && !toIt) }"),
+    ("F3 the picture never asks for it", "-> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }", "-> Bool { false }"),
+    ("F4 the picture asks again and again", "-> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }", "-> Bool { takes(holdsKeyboard: holdsKeyboard) }"),
+    ("F5 the picture asks for what it cannot have", "-> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }", "-> Bool { !hasIt }"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

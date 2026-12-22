@@ -306,7 +306,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
         addGestureRecognizer(strokes)
 
-        // iPadOS's focus stays on the picture while it holds the keyboard (PictureFocus), with no ring round it.
+        // The picture can have iPadOS's focus (PictureFocus), with no ring drawn round it.
         focusEffect = nil
 
         // iPadOS shows no input source switch while the hardware keyboard's hold draws nothing: the
@@ -1108,6 +1108,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Any new touch stops a coasting flick, the way touching a moving list does on iOS (and
         // before the Pencil clicks on content that is still sliding).
         momentum.stop()
+        takeFocus()             // the keyboard's keys go where the person is (PictureFocus)
         guard let touch = Self.pointerTouch(in: touches) else {
             super.touchesBegan(touches, with: event); return
         }
@@ -1144,6 +1145,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         switch phase {
         case .began:
             momentum.stop()
+            takeFocus()
             pointerBegan(touch, with: event)
         case .moved: pointerMoved(touch, with: event)
         case .ended: pointerEnded(touch)
@@ -1187,18 +1189,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     override var canBecomeFirstResponder: Bool { true }
 
-    // iPadOS's focus, which gets a hardware keyboard's keys before the first responder (PictureFocus, #471).
+    // iPadOS's own focus, which gets a hardware keyboard's keys before the first responder (PictureFocus, #471).
     override var canBecomeFocused: Bool { PictureFocus.takes(holdsKeyboard: isFirstResponder) }
 
-    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
-        PictureFocus.leaves(holdsKeyboard: isFirstResponder, onIt: context.previouslyFocusedItem === self,
-                            toIt: context.nextFocusedItem === self) && super.shouldUpdateFocus(in: context)
-    }
-
-    /// Asks iPadOS for the focus while this view holds the keyboard: as it takes it, and as a hardware one is attached.
-    /// Nothing on an iPhone, which has none.
+    /// Asks iPadOS for the focus while this view holds the keyboard and has not got it: as it takes the keyboard, as a
+    /// hardware one is attached and as the picture is touched. Nothing on an iPhone, which has none.
     func takeFocus() {
-        guard isFirstResponder, !isFocused else { return }
+        guard PictureFocus.asks(holdsKeyboard: isFirstResponder, hasIt: isFocused) else { return }
         UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: self)
     }
 

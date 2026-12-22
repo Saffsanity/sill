@@ -1688,8 +1688,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
   Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `PictureFocus`, when the
-  picture has iPadOS's own focus, which gets a key before the first responder does, and keeps it,
-  #471); pure,
+  picture can have iPadOS's own focus, which gets a key before the first responder does, and asks for
+  it, #471); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
