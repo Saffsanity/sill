@@ -2267,8 +2267,10 @@ final class InputOverlayProxy {
         let actions = step(&policy)
         #if DEBUG
         if !actions.isEmpty || before != policy.hold {
-            print("keyboard: \(event): \(before.rawValue) → \(policy.hold.rawValue)"
-                  + (actions.isEmpty ? "" : "; " + actions.map(\.description).joined(separator: ", ")))
+            let line = "\(event): \(before.rawValue) → \(policy.hold.rawValue)"
+                + (actions.isEmpty ? "" : "; " + actions.map(\.description).joined(separator: ", "))
+            print("keyboard: " + line)
+            KeyboardRecorder.note(line)
         }
         #endif
         for action in actions {
@@ -2277,6 +2279,16 @@ final class InputOverlayProxy {
             case .makeOwn: view?.setHoldsForHardwareKeyboard(false)
             case .makeAutomatic: view?.setHoldsForHardwareKeyboard(true)
             case .letGo: if view?.isFirstResponder == true { _ = view?.resignFirstResponder() }
+            case .makeOwnWhenPlaced:
+                // The view is first responder with nothing drawn; the system keyboard is swapped in once iOS has
+                // placed that (HardwareKeyboardPolicy.placementWait), if the hold is still the person's.
+                DispatchQueue.main.asyncAfter(deadline: .now() + HardwareKeyboardPolicy.placementWait) { [weak self, weak view] in
+                    guard let self, let view, view === self.view, self.policy.hold == .own, view.isFirstResponder else { return }
+                    #if DEBUG
+                    KeyboardRecorder.note("swap: the person's keyboard, \(Int(HardwareKeyboardPolicy.placementWait * 1000)) ms after the view took the keyboard with nothing drawn")
+                    #endif
+                    view.setHoldsForHardwareKeyboard(false)
+                }
             }
         }
         if policy.isOwn != reportedOwn {
@@ -2760,6 +2772,9 @@ final class KeyboardFrameMonitor: ObservableObject {
         let reading = DuoPosture.keyboardReportIsReading(at: at, reloadedAt: reloadedAt, hiding: hiding, animated: duration > 0,
                                                          begin: begin)
         #if DEBUG
+        KeyboardRecorder.report(note.name, begin: begin, end: end, duration: duration, hiding: hiding)
+        #endif
+        #if DEBUG
         // `-SillKeyboardProbe 1`: every notification as UIKit sends it (how the inner display's numbers
         // were measured).
         if UserDefaults.standard.bool(forKey: "SillKeyboardProbe") {
@@ -2925,6 +2940,74 @@ enum KeyboardShowPath {
 }
 
 #if DEBUG
+/// A record of every keyboard report and every change of who holds the keyboard, kept in the app's Documents
+/// (`keyboard-flash.log`, read from the device with `devicectl device copy from`), so what happened in ordinary use
+/// can be read afterwards without a console (keys-flash, 2026-12-22). A keyboard that comes after one has gone
+/// begins at the screen's top (its report's begin frame 0,0 0×0, or a frame near the top), where the keyboard's own
+/// process can draw its letters over the picture for a few frames: such a report is marked `FROM THE TOP`. One that
+/// begins at the screen's bottom, as a swap of a held view's input views does, is not. DEBUG only; at most 400 KB.
+enum KeyboardRecorder {
+    private static let url: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("keyboard-flash.log")
+    private static let queue = DispatchQueue(label: "me.saffer.sill.keyboard-recorder")
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm:ss.SSS"
+        return f
+    }()
+    private static var began = false
+    private(set) static var fromTheTop = 0
+
+    static func note(_ line: String) {
+        guard let url else { return }
+        let text = stamp.string(from: Date()) + " " + line + "\n"
+        queue.async {
+            if !began {
+                began = true
+                if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 400_000 {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off")\n", to: url)
+            }
+            append(text, to: url)
+        }
+    }
+
+    private static func append(_ text: String, to url: URL) {
+        guard let data = text.data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
+
+    private static func describe(_ rect: CGRect?) -> String {
+        guard let rect else { return "none" }
+        return "\(Int(rect.minX.rounded())),\(Int(rect.minY.rounded())) \(Int(rect.width.rounded()))×\(Int(rect.height.rounded()))"
+    }
+
+    /// One keyboard report (KeyboardFrameMonitor): where the keyboard begins and ends.
+    static func report(_ name: Notification.Name, begin: CGRect?, end: CGRect?, duration: Double, hiding: Bool) {
+        let short = name.rawValue.replacingOccurrences(of: "UIKeyboard", with: "").replacingOccurrences(of: "Notification", with: "")
+        var line = "report \(short): begin \(describe(begin)), end \(describe(end)), \(Int(duration * 1000)) ms"
+        // A keyboard with a height coming (not going), whose begin frame is empty or lies above where it ends by more
+        // than its own height: it starts at the top of the screen, not from below it.
+        if !hiding, let end, end.height > 1, name == UIResponder.keyboardWillShowNotification || name == UIResponder.keyboardWillChangeFrameNotification {
+            let top = begin.map { $0.height < 1 || $0.minY < end.minY - end.height } ?? true
+            if top {
+                fromTheTop += 1
+                line += "  FROM THE TOP (\(fromTheTop) this run)"
+            }
+        }
+        print("keyboard " + line)
+        note(line)
+    }
+}
+
 /// Each time the person's keyboard is asked for (keys-flash, 2026-12-21: on the Duo its letters were drawn over the
 /// picture for 2 to 4 frames as it came up, on every show soon after a hide and not on the first): the console's
 /// `keyboard: show 3 (first responder), 0.78 s after the last hide`, which path asked for it and when. With

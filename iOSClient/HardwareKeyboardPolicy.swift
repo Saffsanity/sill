@@ -43,6 +43,11 @@ struct HardwareKeyboardPolicy: Equatable {
         case makeAutomatic
         /// Resign first responder.
         case letGo
+        /// The view has just become first responder with nothing drawn, and the person's keyboard is
+        /// wanted: swap its input views to the system keyboard once the held (empty) keyboard is placed
+        /// (the proxy waits `HardwareKeyboardPolicy.placementWait`), if the hold is still the person's.
+        /// With the standing hold the person's keyboard is never asked for with a new first responder.
+        case makeOwnWhenPlaced
 
         var description: String {
             switch self {
@@ -50,6 +55,7 @@ struct HardwareKeyboardPolicy: Equatable {
             case .makeOwn: return "make it the person's"
             case .makeAutomatic: return "make it the hardware keyboard's"
             case .letGo: return "let go"
+            case .makeOwnWhenPlaced: return "the person's, once the held keyboard is placed"
             }
         }
     }
@@ -66,6 +72,15 @@ struct HardwareKeyboardPolicy: Equatable {
     /// the first-responder way, on 0 of 41 the swap way, minutes apart, by hand). The app sets it;
     /// `-SillKeyboardStanding 0` turns it off for a run.
     private(set) var standing: Bool
+    /// With the standing hold: the view was asked to take the keyboard with nothing drawn because the
+    /// person's keyboard is wanted (the button or `shown(true)` while nobody held it); `became` answers
+    /// with `makeOwnWhenPlaced`.
+    private(set) var ownWanted = false
+    /// How long the proxy waits after the view became first responder with nothing drawn before it
+    /// swaps the system keyboard in (`makeOwnWhenPlaced`): iOS places a new first responder's keyboard
+    /// (here an empty one, at the screen's bottom) within its report, 60 to 120 ms after the ask on an
+    /// iPhone Duo (keys-flash); the swap then starts from there and not from the screen's top.
+    static let placementWait: Double = 0.2
     /// What is open that takes the keyboard.
     private(set) var takers: Set<Taker> = []
     /// The current input view is in a window: a session's stream screen shows.
@@ -97,6 +112,19 @@ struct HardwareKeyboardPolicy: Equatable {
     /// Take it for the hardware keyboard when wanted and nobody holds it.
     private var takeIfWanted: [Action] { hold == .none && wantsAutomatic ? [.take(automatic: true)] : [] }
 
+    /// Nobody holds it and the person's keyboard is wanted, while a view is in a window. Standing: the
+    /// view takes the keyboard with nothing drawn and the system keyboard is swapped in once that is
+    /// placed (`became`, `makeOwnWhenPlaced`), so iOS never starts the person's keyboard from a new
+    /// first responder (it starts such a keyboard at the screen's top: keys-flash). Otherwise as before.
+    private var takeOwn: [Action] {
+        mutating get {
+            guard onScreen else { return [] }
+            guard standing else { return [.take(automatic: false)] }
+            ownWanted = true
+            return [.take(automatic: true)]
+        }
+    }
+
     // MARK: Events
 
     /// A new input view joined a window and is now the current one: a session's start, a rotation's
@@ -106,6 +134,7 @@ struct HardwareKeyboardPolicy: Equatable {
         onScreen = true
         hold = .none
         lastHeld = .none
+        ownWanted = false
         return takeIfWanted
     }
 
@@ -113,6 +142,7 @@ struct HardwareKeyboardPolicy: Equatable {
     mutating func left() {
         onScreen = false
         hold = .none
+        ownWanted = false
     }
 
     /// A hardware keyboard attached or the last one went. Only a change acts: an attach takes the
@@ -143,7 +173,7 @@ struct HardwareKeyboardPolicy: Equatable {
     /// is wanted, so the software keyboard goes and keys still reach the Mac.
     mutating func toggled() -> [Action] {
         switch hold {
-        case .none: return onScreen ? [.take(automatic: false)] : []
+        case .none: return takeOwn
         case .automatic:
             hold = .own
             return [.makeOwn]
@@ -159,9 +189,9 @@ struct HardwareKeyboardPolicy: Equatable {
     /// `-SillKeyboard 1`), while a view is in a window. False: whoever holds it lets go (the Settings
     /// panel, the tour and the pairing overlay opening).
     mutating func shown(_ show: Bool) -> [Action] {
-        guard show else { return hold == .none ? [] : [.letGo] }
+        guard show else { ownWanted = false; return hold == .none ? [] : [.letGo] }
         switch hold {
-        case .none: return onScreen ? [.take(automatic: false)] : []
+        case .none: return takeOwn
         case .automatic:
             hold = .own
             return [.makeOwn]
@@ -173,6 +203,7 @@ struct HardwareKeyboardPolicy: Equatable {
     /// becomes first responder, for its input view): what this view last held, else the hardware
     /// keyboard's when that is wanted, else the person's.
     var unpromptedKind: Hold {
+        if standing { return .automatic }
         if lastHeld != .none { return lastHeld }
         return wantsAutomatic ? .automatic : .own
     }
@@ -181,6 +212,19 @@ struct HardwareKeyboardPolicy: Equatable {
     /// did it by itself, which counts as `unpromptedKind`. A hardware keyboard's hold that is not
     /// wanted any more lets go at once.
     mutating func became(automatic: Bool?) -> [Action] {
+        if standing, automatic != false {
+            // Always with nothing drawn (`unpromptedKind`, `takeOwn`). The person's keyboard, when it is
+            // wanted (asked for, or what this view held before UIKit took and gave the keyboard back),
+            // comes by a swap once this is placed.
+            let own = ownWanted || (automatic == nil && lastHeld == .own)
+            ownWanted = false
+            if own {
+                hold = .own
+                return [.makeOwnWhenPlaced]
+            }
+            hold = .automatic
+            return wantsAutomatic ? [] : [.letGo]
+        }
         if let automatic {
             hold = automatic ? .automatic : .own
         } else {
@@ -194,6 +238,7 @@ struct HardwareKeyboardPolicy: Equatable {
     mutating func resigned() {
         if hold != .none { lastHeld = hold }
         hold = .none
+        ownWanted = false
     }
 }
 

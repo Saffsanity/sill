@@ -91,6 +91,10 @@ struct Sim {
                 guard responder != .none else { continue }
                 responder = .none
                 policy.resigned()
+            case .makeOwnWhenPlaced:
+                // The standing hold's swap, a moment later (these scenarios run without it).
+                guard responder != .none else { problems.append("\(event): makeOwnWhenPlaced with nothing held"); continue }
+                responder = .own
             }
         }
     }
@@ -568,7 +572,49 @@ do {
     _ = p.became(automatic: true)
     _ = p.toggled()
     p.resigned()
-    check("standing: after iOS takes the person's keyboard down, the button asks for it again", p.toggled() == [.take(automatic: false)])
+    let again = p.toggled()
+    let placed = p.became(automatic: true)
+    check("standing: after iOS takes the person's keyboard down, the button takes it with nothing drawn, then swaps",
+          again == [.take(automatic: true)] && placed == [.makeOwnWhenPlaced] && p.hold == .own)
+    // Settings opens over the person's keyboard (taken down), closes, and puts it back: never a fresh ask.
+    _ = p.shown(false); p.resigned(); _ = p.takers([.settings])
+    let reopened = p.takers([])
+    _ = p.became(automatic: true)
+    check("standing: Settings closed takes the keyboard with nothing drawn", reopened == [.take(automatic: true)] && p.hold == .automatic)
+    check("standing: the person's keyboard put back after Settings is a swap", p.shown(true) == [.makeOwn] && p.hold == .own)
+    // The same, with the put-back arriving before the takers empty (nobody holds it yet).
+    _ = p.shown(false); p.resigned(); _ = p.takers([.settings])
+    let early = p.shown(true)
+    let then = p.became(automatic: true)
+    check("standing: put back while Settings still counts as open: taken with nothing drawn, then swapped",
+          early == [.take(automatic: true)] && then == [.makeOwnWhenPlaced] && p.hold == .own)
+    _ = p.takers([])
+    // UIKit gives the keyboard back by itself after the person's was up: nothing drawn, then the swap.
+    p.resigned()
+    check("standing: a first responder UIKit gives back is taken with nothing drawn", p.unpromptedKind == .automatic)
+    check("standing: and the person's keyboard it had comes back by a swap", p.became(automatic: nil) == [.makeOwnWhenPlaced] && p.hold == .own)
+    // No event under the standing hold ever asks for the person's keyboard with a new first responder.
+    var rng = SystemRandomNumberGenerator()
+    var fresh = 0
+    for _ in 0..<5_000 {
+        var r = P(attached: Bool.random(using: &rng), standing: true)
+        var acts: [P.Action] = []
+        for _ in 0..<30 {
+            switch Int.random(in: 0..<9, using: &rng) {
+            case 0: acts += r.joined()
+            case 1: r.left()
+            case 2: acts += r.toggled()
+            case 3: acts += r.shown(Bool.random(using: &rng))
+            case 4: acts += r.takers(Bool.random(using: &rng) ? [] : [.drawer])
+            case 5: acts += r.keyboard(attached: Bool.random(using: &rng))
+            case 6: acts += r.became(automatic: Bool.random(using: &rng) ? true : nil)
+            case 7: r.resigned()
+            default: acts += r.toggled()
+            }
+        }
+        if acts.contains(.take(automatic: false)) { fresh += 1 }
+    }
+    check("standing: 5,000 random sessions: the person's keyboard is never asked for with a new first responder", fresh == 0)
     // Without the standing hold and without a keyboard: as before, nothing taken at the start, a detach lets go.
     var q = P(attached: false)
     check("not standing, no keyboard: nothing taken at the start", q.joined().isEmpty && !q.wantsAutomatic)
