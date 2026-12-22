@@ -14,7 +14,9 @@ Turn on **Sync the Sill Folder** on the Mac and on an iPhone or iPad. A folder c
 the same files on both: in the Mac's home folder, and in the Files app under On My iPhone › Sill › Sill Folder. Put
 a file in on one side and it appears on the other; change it, rename it or delete it, and the other side follows,
 while Sill is connected. When both sides changed the same file, both copies are kept. Nothing is deleted for good:
-a file deleted on one side goes to the Mac's Trash, or on the device to Files › Sill › Removed from Sill Folder.
+a file deleted on one side goes to the Mac's Trash, or on the device to Files › Sill › Removed from Sill Folder, and since
+2026-12-21 so does the version a change replaces (§3, 3a). A device syncs only with a Mac it paired with, by its own record
+(docs/COMPATIBILITY.md, "What a device does for a Mac it has not verified"), and a Mac plans a device's listings a second apart.
 
 ## 2. What the platforms allow (read 2026-12-15)
 
@@ -49,6 +51,7 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
 | 1 | One folder for all of a Mac's devices, or one for each pair | **One** `~/Sill Folder` for all; each device keeps one `Sill Folder` | one place to look on each side; each pair keeps its own record of what it last agreed on, so a second device fills in from the Mac |
 | 2 | Both sides changed a file | **Keep both**: the Mac's copy keeps the name on both sides, the device's copy is renamed `‹name› (‹device›).‹ext›` on both | nothing is lost; the Mac's file stays where its person left it |
 | 3 | A deletion | **Follows to the other side, recoverably**: the Mac's copy to the Trash, the device's to Removed from Sill Folder; only when the other side's copy is unchanged since they last agreed, else the changed copy is kept and comes back. A folder made anew (or replaced) deletes nothing on either side | nothing is lost by surprise; a deleted or replaced folder is not read as "delete everything" |
+| 3a | A file changed on one side only (2026-12-21) | **The old version is kept too**: when the other side's file takes its place, the one that was there goes where a deleted one does, under its own name (SyncDisk.place: the two change places in one move, so the folder never lacks the file). Not a step of one edit: a version that itself came from the other side less than ten minutes before is not kept, so a document that saves itself every half minute leaves one old version, not a hundred. What was made or changed on this side is always kept | the review of 0.7.1's test build: a deletion could be undone, a change could not; and the folder it fills is one the person empties |
 | 4 | Size limit, what is left out | Files up to **2 GB** each, **1,000** items a side (files and folders; §11); left out: hidden files (a name starting with a dot), packages, folders more than 8 deep (§11), links (never followed), aliases, names Sill would have to change to keep (`/`, `:`, invisible characters), and what is over the limits. What is left out is counted and said | small, and every limit says why |
 | 5 | While the Mac is locked | **Never**, as the files work: the list leaves `sync` out and a sync message is refused | the files work's rule |
 | 6 | Names | Mac: **Sync the Sill Folder with Devices** (Settings › General, the Files section), folder `~/Sill Folder`. Device: **Sync the Sill Folder** (Settings, the Files rows), folder On My iPhone › Sill › Sill Folder | plain words, the folder named by what it is |

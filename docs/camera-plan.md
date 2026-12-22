@@ -330,8 +330,8 @@ From the activation request's outcome, its properties and the CMIO device's pres
 - `CameraExtensionState.swift` (new, pure; §6.5).
 - `CameraSink.swift` (new): the CoreMediaIO C API client: Sill Camera's device by its UID, its sink stream,
   `CMIOStreamCopyBufferQueue`, `CMIODeviceStartStream` and `Stop`, `CMSimpleQueueEnqueue` of IOSurface-backed
-  `CMSampleBuffer`s stamped with this Mac's clock at arrival, the custom properties (`state` written, `demand` and
-  `clients` read) and `CMIOObjectAddPropertyListenerBlock` on `sill.camera`; implements `CameraOutput`.
+  `CMSampleBuffer`s stamped with this Mac's clock at arrival, the custom properties (`demand` and
+  `clients` read; what to show goes through the stream, §23.2) and `CMIOObjectAddPropertyListenerBlock` on `sill.camera`; implements `CameraOutput`.
 - `HostSettings.swift` (`deviceCamera` in `me.saffer.sill.mac`), `DevicesPane.swift` (the Camera section),
   `StatusText.swift` and `StatusCard.swift` (the card's camera line), `AppModel.swift` (owns the manager and the
   sink), `DebugHooks.swift` (previews of every state; the bare app's `-SillSetAfter '<s> deviceCamera=1'`),
@@ -489,11 +489,11 @@ the three `SILL_TEST_CAMERA*` variables (§7).
   Sill Camera shows the placeholder within a second.
 - **Another user on the Mac**: Sill Camera is one device for every user of the Mac, so off console nothing of this
   user's device reaches it and its placeholder names nobody; the list drops `camera`.
-- **A local process feeding Sill Camera** (§20): the extension takes a sink client only when its code is Sill's:
-  its running code checked by pid against Sill's requirement (identifier `me.saffer.sill.mac`, anchor apple generic,
-  the extension's own team), else, where the sandbox refuses that look (macOS 27 does), its program's app in
-  /Applications checked against the same requirement (read-only access to /Applications, the extension's one
-  exception). CoreMediaIO's identifier is never proof. What cannot be told is refused, never "anyone". **Reading Sill Camera**: every app needs the person's
+- **A local process feeding Sill Camera** (§23, which replaces §20.2's rule): the extension takes a sink client only
+  when the code its process runs is Sill's, asked by the audit token of the client's own connection against Sill's
+  requirement (identifier `me.saffer.sill.mac`, anchor apple generic, the extension's own team). Never by the file at
+  that program's path, nor by CoreMediaIO's identifier. What cannot be told is refused, never "anyone". What Sill Camera
+  shows comes through that feed too, never through a property, which any program may write. **Reading Sill Camera**: every app needs the person's
   camera permission, as for any camera; the extension publishes their signing identifiers so the card and the device
   can name the app.
 - **The device's person**: the camera runs only with the switch on, Sill in front and a Mac app using it; Sill's chip
@@ -690,6 +690,8 @@ Steps 1 to 9 need no profile and no device; step 10's first try needs the portal
 - V4: whether a newer extension (Update Now, a nightly) replaces an approved one without a second approval.
 - V5: whether macOS shows its camera-in-use indicator for a virtual camera.
 - V6: whether the extension's sandbox lets it check a sink client's signature by pid (`CMIOExtensionClient.pid`).
+  Answered on 2026-12-21 (§23): it does, by audit token, once Sill's read pass is taken (tried under the same process
+  rules with a program of our own; Sill Camera itself is Noah's to try).
   *Answered by reading, 2026-11-29 (§20): no. cmioextension.sb allows the code-signing calls only on the extension
   itself and no read of /Applications, so the look by pid fails (its status is now logged); the program's file in
   /Applications, read through a temporary exception, carries it, and Noah's next try proves it for real.*
@@ -840,7 +842,7 @@ none). The signature look by pid, which should have carried it, cannot run in th
 its answer was never logged. Sill for Mac's CMIODeviceStartStream did not return after the refusal, on the queue the
 receiver shares, so nothing more was said.
 
-**20.2 Who feeds Sill Camera now.** CameraFeedPolicy.`look`: the client's running code checked by pid against Sill's
+**20.2 Who feeds Sill Camera now** (until 2026-12-21; §23 replaces it: the code that runs, never the file). CameraFeedPolicy.`look`: the client's running code checked by pid against Sill's
 requirement (identifier `me.saffer.sill.mac`, anchor apple generic, Sill Camera's own team) proves the most; where the
 sandbox refuses it (macOS 27), its program's path (proc_pidpath, which the sandbox allows) must be an app's main
 executable in /Applications, and that app's file must meet the same requirement (SecStaticCodeCheckValidity, through
@@ -887,7 +889,7 @@ read passes (`(appsandbox-extensions)`: a sandbox extension token of class `com.
 - Sill Camera keeps the newest acceptable pass (at most 1,024 bytes, no control character), takes it for the length of
   the file's look (`seen`) and gives it back before answering: outside a check its sandbox reads nothing of
   /Applications, which is less than the entitlement gave.
-- The pass proves nothing and decides nothing: `look` and `sinkVerdict` are as in §20.2 (`Seen.pass` is logged only,
+- The pass proves nothing and decides nothing (`Seen.pass` is logged only,
   after a look that could not tell: "no read pass had come from Sill", "macOS refused the read pass (errno n)", "this
   macOS takes no read pass"). A stranger's pass opens to Sill Camera, for one check, a folder the stranger could read
   already; Sill Camera reads only the app whose path the kernel gave it.
@@ -925,6 +927,61 @@ macOS's and nothing Sill can change.
 Live (Sill 0.7.1 (2721) replacing 2719, 08:26): "replacing build 2719 with 2721", "activated (build 2721)" at 26.661,
 Sill Camera 2721 started at 26.871, Sill's first CoreMediaIO read at 28.840, "Sill Camera found" at 28.878, "took
 Sill's feed" at 28.901, and Sill Camera's "fed by Sill … its program … is Sill's, signed by team 9B2KKVM937".
+
+## 23. Sill Camera takes its feed, and its words, only from the Sill that runs (2026-12-21)
+
+(§22 is the fix of Sill's hang after a user switch, branch `fix-host-stall`.)
+
+The security review of 0.7.1's test build (docs/steps/2026-12-21-security-fixes-071.md) found that §20.2's check asked
+the wrong question. The file at a program's path says what is there now, not what the process runs, so it proved too little;
+and what Sill Camera shows came through a property of its device, which any program on the Mac may write.
+
+**23.1 The code that runs.** `CameraFeedLook.seen` (Foundation and Security only, so a check runs it) asks for the code of
+the very process at the other end of the client's connection, by that connection's **audit token**, and holds it to Sill's
+requirement. Only a clean yes is taken (`CameraFeedPolicy.look`). The program's file is still looked at after a no, but only
+to tell the reasons apart: `changed` is new, "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit
+Sill and open it again.", which is what an update installed under a running Sill also gives.
+- Why it works now: the look at the running code reads the program's file as well, and until now it ran *before* Sill's read
+  pass was taken, so the sandbox answered it with 100001 and §20.2 concluded that the extension's sandbox refuses the
+  code-signing calls. Taken first, the pass lets it through: tried under `sandbox-exec` with the two profiles
+  cmioextension.sb takes its process rules from, on macOS 27.3, against the Sill then running (0), a stale token (refused),
+  without the pass (100001) and after it was given back (100001 again).
+- Where the token comes from: `CMIOExtensionClient` holds it (`auditToken`), though the SDK does not say so; it is read by
+  name, only where the object has it, and must name the client's own pid. On a macOS without it, one is made of the client's
+  pid and the version of that pid as the client connected (`connect(to:)`).
+- **What macOS guarantees here.** An audit token names one process in one life of its pid: the kernel gives a new version at
+  every start and every exec, so an answer is never about a process that took the pid later, and a process that becomes
+  another program is no longer the one its token names. The identity of the running code is the kernel's, taken as the program
+  was loaded, and `SecCodeCheckValidity` holds the file at the path to it before it reads that file's signature. Signing as
+  this team takes the team's own private key. The connection is the process's own and does not outlive it.
+- **What macOS does not guarantee.** That Sill does only what its own code says once another program may drive it: against
+  that stand the hardened runtime and library validation of a Sill signed for release (no foreign library, no debugger), and
+  a program the person has given Accessibility may still click in Sill as they can. That the Sill is this version: any
+  program Noah's team signed with Sill's identifier is Sill. That nobody else speaks: a second genuine Sill (another user's)
+  is refused only because one already feeds (`busy`). That the private name `auditToken` stays (the second way then stands
+  in, whose one gap is a pid reused between a connection and the moment Sill Camera is told of it).
+
+**23.2 The words.** The state (§7's `state`) no longer is a property: `4cc_SilS_glob_0000` is gone. Sill for Mac puts its
+JSON into a small NV12 buffer of a size no picture has (`CameraFeedPolicy.wordsLuma`: 256×32, a mark, the length, the text in
+the luma) and queues it like a frame, before any frame and again at each change, ahead of a frame that waits. Sill Camera
+takes it only from the client whose code it checked, as it takes frames. The demand's `v` is 3; Sill feeds no Sill Camera
+below it (none was ever in a public build) and waits for macOS to put its own in place, as §20.3 says. The demand also says
+`told` once words came through, so Sill's log can say when none do ("Camera: Sill Camera took Sill's feed, but none of what
+Sill says to show has reached it in 5 s, so it shows no picture.").
+
+**23.3 The properties that are left.** `demand` is read-only, and readable by any program: whether an app uses Sill Camera, its
+size and rate, those apps' identifiers and pids, and the last refusal's pid and reason. `pass` may be written by anyone: Sill
+Camera tries each as it comes (taken, the Applications folder opened, given back) and keeps the newest that works, so a
+rubbish one stops nothing, and a stranger's good one opens only a folder that stranger could read already. The source stream's
+size and rate are any app's to choose, as with every camera.
+
+**Checked**: `camera-feed` (the rules, the buffer, 20,000 lives in which strangers speak and Sill's file proves nothing),
+`camera-app` (Sill's side, the words), and `camera-look`, new: the look on programs of its own, a genuine one, a stranger's, and
+a stranger's with the genuine one in its place in four ways, outside a sandbox and inside one with a camera extension's process
+rules, with and without the pass. **Not tried here**: Sill Camera itself (an agent installs no extension), so also that
+CoreMediaIO hands the small buffer over as it does a frame. The framework's own sample object was asked in a program of its own
+(no camera, no extension): the buffer comes back out of the message it is sent in, byte for byte. Noah's first try shows both:
+Sill Camera's words ("Turn on Share Camera in Sill on your iPhone or iPad.") come up only if they came through the feed.
 
 ## Progress
 
