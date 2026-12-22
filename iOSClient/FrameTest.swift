@@ -47,7 +47,7 @@ enum FrameTest {
     }
 
     static func cases(_ raw: String) -> [Case] {
-        raw.split(separator: ",").compactMap { part in
+        raw.split(separator: ",").compactMap { part -> Case? in
             let words = part.split(separator: "/").map(String.init)
             let numbers = words[0] == "touch" ? [0, 0, 1] : words[0].split(whereSeparator: { $0 == "x" || $0 == "@" }).compactMap { Int($0) }
             guard numbers.count == 3, words[0] == "touch" || numbers.allSatisfy({ $0 > 0 }) else { print("frametest: no case \(part)"); return nil }
