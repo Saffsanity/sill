@@ -30,7 +30,7 @@
 #   Scripts/pacing/run.sh --home           every case at home (the four gates below and the rest of
 #                                          docs/steps/2026-11-29-home-pacing.md's, about 30 minutes)
 #   Scripts/pacing/run.sh --icons          the picture before the icons (issue #427, CatalogHold): the
-#                                          icons… cases below, about 16 minutes
+#                                          icons… cases below, about 20 minutes
 #   Scripts/pacing/run.sh --list           the cases and their arguments
 #   Scripts/pacing/run.sh --max-seconds 53 every case at most 53 s, so no host runs a minute (run.py gives
 #                                          it 6 s more); gates that count a minute count what ran
@@ -125,8 +125,10 @@
 #   iconspick1  icons1 with nothing streaming until 1.5 s after the device connected (--pick-after): the
 #            device asks for the Desktop on its first window list
 #   iconsstill1  icons1's link with nothing streaming at all: the icons of a device that only lists windows
-#   iconsgood  Balanced's sizes on a good link away (40 Mbit/s, 40 ms, bottleneck.py, which hides 256 KB):
-#            the icons come as fast as the link takes them once the picture is there
+#   iconsfit03d, iconsfit1d, iconsstill1d  the same three on a path whose TCP ends at the device, as a VPN's
+#            does (bottleneck.py --tell: the harness's own ends at the relay, which hides its queue)
+#   iconsgood  Balanced's sizes on a good link away (40 Mbit/s, 40 ms, --tell): the icons come as fast as the
+#            link takes them once the picture is there
 #   --full adds ext60 (Extreme at 60 fps, 400 Mbit/s), fastbig (150 KB deltas on 100 Mbit/s),
 #   low, switch (Pro-sized to Low-sized at 30 s), over8 (a stream bigger than the link), slowkf
 #   (the old device's liveness: whole messages), home (a home client, plain TCP: unchanged),
@@ -225,7 +227,10 @@ icons_cases=(
   "iconsfit1|45|1|Remote|sillrelay|--audio --kf 40000 --delta 2000 --fps 30 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
   "iconspick1|45|1|Remote|sillrelay|--audio --kf 150000 --delta 8000 --pick-after 1.5 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
   "iconsstill1|45|1|Remote|sillrelay|--pick-after 600 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes"
-  "iconsgood|30|1|Remote|bottleneck|--kf 500000 --delta 30000 -- --rate-mbps 40 --delay-ms 40 --queue-bytes 262144 -- --reconnect --liveness-bytes"
+  "iconsfit03d|53|1|Remote|bottleneck|--kf 30000 --delta 1500 --fps 15 -- --rate-mbps 0.3 --delay-ms 380 --queue-bytes 8000000 --tell -- --reconnect --liveness-bytes"
+  "iconsfit1d|45|1|Remote|bottleneck|--audio --kf 40000 --delta 2000 --fps 30 -- --rate-mbps 1 --delay-ms 380 --queue-bytes 8000000 --tell -- --reconnect --liveness-bytes --audio"
+  "iconsstill1d|45|1|Remote|bottleneck|--pick-after 600 -- --rate-mbps 1 --delay-ms 380 --queue-bytes 8000000 --tell -- --reconnect --liveness-bytes"
+  "iconsgood|30|1|Remote|bottleneck|--kf 500000 --delta 30000 -- --rate-mbps 40 --delay-ms 40 --queue-bytes 8000000 --tell -- --reconnect --liveness-bytes"
 )
 # How many devices a case runs at once behind its one relay (run.py's DEVICES); one unless named here.
 devices_for() { case "$1" in homefive|r359five6) echo 5 ;; *) echo 1 ;; esac; }

@@ -332,6 +332,10 @@ GATES = {
                   lambda r, b: had(r, "frame", 2) and trails(r, 600) and whole(r)),
     "iconspick1": ("the first picture within 3 s of the pick (1.5 s)", lambda r, b: had(r, "frame", 4.5)),
     "iconsstill1": ("every icon within the run, with nothing streaming", lambda r, b: whole(r)),
+    "iconsfit03d": ("the first picture within 3 s, then at most 0.4 s behind while the icons come", lambda r, b: had(r, "frame", 3) and trails(r, 400)),
+    "iconsfit1d": ("the first picture within 2 s, at most 0.3 s behind while the icons come, every icon within the run",
+                   lambda r, b: had(r, "frame", 2) and trails(r, 300) and whole(r)),
+    "iconsstill1d": ("every icon within the run, with nothing streaming", lambda r, b: whole(r)),
     "iconsgood": ("the first picture within 1.5 s, every icon within 3 s, no worse than its base run",
                   lambda r, b: had(r, "frame", 1.5) and had(r, "icons", 3) and whole(r) and (b is None or no_worse(r, b))),
 }
