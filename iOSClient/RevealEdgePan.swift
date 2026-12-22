@@ -74,7 +74,18 @@ enum EdgeRecognizers {
 /// the window read the device's upright left edge as "left" (Noah's iPhone and iPad on their side, 2026-11-12:
 /// every swipe from the interface's left edge failed). Once begun, it is the system's pan: its translation and
 /// velocity feed EdgeReveal, which says at the lift whether the interface comes in.
+///
+/// At the right edge (`side`) it is the swipe in that brings up the keyboard (FullScreenKeyboard, issue #528): the same rule
+/// on the distance from that edge, with its own band, never in the corners nor on the key row over the keyboard. Its
+/// translation and velocity are the pan's, leftward ones negative.
 final class RevealEdgePan: UIPanGestureRecognizer {
+    enum Side { case left, right }
+    let side: Side
+    /// The right edge's: how much of the window has no picture there, and where the key row over the keyboard begins (nil
+    /// without one).
+    var free: Double = 0
+    var rowTop: Double?
+
     /// The touch rig's trace of each stroke it judges (nil in the app); a Debug build prints the same as
     /// `reveal:` lines on Xcode's console.
     var trace: ((String) -> Void)?
@@ -92,10 +103,17 @@ final class RevealEdgePan: UIPanGestureRecognizer {
     private var clock: Timer?
     private var began = false
 
-    override init(target: Any?, action: Selector?) {
-        super.init(target: target, action: action)
+    init(side: Side) {
+        self.side = side
+        super.init(target: nil, action: nil)
         maximumNumberOfTouches = 1
         allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    }
+
+    /// The left edge's.
+    override convenience init(target: Any?, action: Selector?) {
+        self.init(side: .left)
+        if let target, let action { addTarget(target, action: action) }
     }
 
     override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool {
@@ -104,13 +122,28 @@ final class RevealEdgePan: UIPanGestureRecognizer {
     /// It never waits for anything.
     override func shouldRequireFailure(of other: UIGestureRecognizer) -> Bool { false }
 
-    /// The band in this window: EdgeSwipe's, or the window's own left margin where that is wider.
-    private var band: Double { EdgeSwipe.reach(leftInset: Double(view?.safeAreaInsets.left ?? 0)) }
+    /// The band in this window: EdgeSwipe's, or the window's own left margin where that is wider; at the right edge
+    /// FullScreenKeyboard's, and none for a finger that lands in a corner or on the key row.
+    private func band(landing p: CGPoint) -> Double {
+        switch side {
+        case .left: return EdgeSwipe.reach(leftInset: Double(view?.safeAreaInsets.left ?? 0))
+        case .right:
+            let takes = FullScreenKeyboard.takes(y: Double(p.y), height: Double(view?.bounds.height ?? 0), rowTop: rowTop)
+            return takes ? FullScreenKeyboard.reach(free: free) : -1
+        }
+    }
+
+    /// How far `p` is in from this recognizer's edge.
+    private func inward(_ p: CGPoint) -> Double {
+        side == .left ? Double(p.x) : Double((view?.bounds.width ?? 0) - p.x)
+    }
+
+    private var numbers: String { rule.numbers(edge: side == .left ? "left" : "right") }
 
     private func say(_ what: String) {
         trace?(what)
         #if DEBUG
-        print("reveal: " + what)
+        print((side == .left ? "reveal: " : "keyboard swipe: ") + what)
         #endif
     }
 
@@ -125,18 +158,18 @@ final class RevealEdgePan: UIPanGestureRecognizer {
         }
         let down = (event.allTouches ?? touches).filter { $0.phase != .ended && $0.phase != .cancelled }
         guard let touch = touches.first else { return }
-        let p = touch.location(in: view)
-        let verdict = rule.began(x: Double(p.x), y: Double(p.y), t: touch.timestamp, band: band,
+        let p = touch.location(in: view), band = band(landing: p)
+        let verdict = rule.began(x: inward(p), y: Double(p.y), t: touch.timestamp, band: band,
                                  alone: touches.count == 1 && down.count == 1)
         if verdict.decided {
             // Landed further in than the band (said for the touches near it only: every touch on the picture
             // comes here), or beside another finger.
-            if verdict != .notASwipe(.outsideBand) || p.x <= 120 { say("not a swipe in: \(reason(verdict)) (\(rule.numbers), the band \(Int(band)) pt)") }
+            if verdict != .notASwipe(.outsideBand) || inward(p) <= 120 { say("not a swipe in: \(reason(verdict)) (\(numbers), the band \(Int(band)) pt)") }
             state = .failed
             return
         }
         tracked = touch
-        say("a finger landed \(String(format: "%.1f", p.x)) pt from the left edge (y \(Int(p.y))), inside the \(Int(band)) pt band")
+        say("a finger landed \(String(format: "%.1f", inward(p))) pt from the \(side == .left ? "left" : "right") edge (y \(Int(p.y))), inside the \(Int(band)) pt band")
         clock?.invalidate()
         clock = Timer.scheduledTimer(withTimeInterval: EdgeSwipe.decideWithin + 0.005, repeats: false) { [weak self] _ in
             guard let self else { return }
@@ -153,14 +186,14 @@ final class RevealEdgePan: UIPanGestureRecognizer {
         if state == .possible, !rule.verdict.decided, let touch = tracked, touches.contains(touch), let view {
             for sample in event.coalescedTouches(for: touch) ?? [touch] {
                 let p = sample.location(in: view)
-                let verdict = rule.moved(x: Double(p.x), y: Double(p.y), t: sample.timestamp)
+                let verdict = rule.moved(x: inward(p), y: Double(p.y), t: sample.timestamp)
                 if case .notASwipe = verdict {
                     // Before the pan's own processing, so it never begins: the stroke goes on to the Mac.
                     letGo(verdict)
                     super.touchesMoved(touches, with: event)
                     return
                 }
-                if verdict == .swipe { say("a swipe in: \(rule.numbers)"); break }
+                if verdict == .swipe { say("a swipe in: \(numbers)"); break }
             }
         }
         super.touchesMoved(touches, with: event)
@@ -174,9 +207,9 @@ final class RevealEdgePan: UIPanGestureRecognizer {
         let held = state == .possible
         if held, !rule.verdict.decided, let touch = tracked, touches.contains(touch), let view {
             let p = touch.location(in: view)
-            _ = rule.ended(x: Double(p.x), y: Double(p.y), t: touch.timestamp)
+            _ = rule.ended(x: inward(p), y: Double(p.y), t: touch.timestamp)
             noteHeld(rule.verdict)
-            say("not a swipe in: \(reason(rule.verdict)) (\(rule.numbers))")
+            say("not a swipe in: \(reason(rule.verdict)) (\(numbers))")
         }
         super.touchesEnded(touches, with: event)
         // Let go at the lift: whatever waited begins and ends now (EdgeRecognizers.releasedAtLift).
@@ -197,7 +230,7 @@ final class RevealEdgePan: UIPanGestureRecognizer {
         clock?.invalidate()
         clock = nil
         noteHeld(verdict)
-        if tracked != nil { say("not a swipe in: \(reason(verdict)) (\(rule.numbers))") }
+        if tracked != nil { say("not a swipe in: \(reason(verdict)) (\(numbers))") }
         state = .failed
     }
 
@@ -205,7 +238,9 @@ final class RevealEdgePan: UIPanGestureRecognizer {
     private func noteHeld(_ verdict: EdgeSwipe.Verdict) {
         guard tracked != nil, case .notASwipe(let why) = verdict, why != .outsideBand, why != .secondTouch, why != .cancelled,
               let landing = rule.landing else { return }
-        heldLanding = (CGPoint(x: landing.x, y: landing.y), ProcessInfo.processInfo.systemUptime)
+        // In the window's own space, whichever edge the rule counts from.
+        let x = side == .left ? landing.x : Double(view?.bounds.width ?? 0) - landing.x
+        heldLanding = (CGPoint(x: x, y: landing.y), ProcessInfo.processInfo.systemUptime)
     }
 
     private func reason(_ verdict: EdgeSwipe.Verdict) -> String {

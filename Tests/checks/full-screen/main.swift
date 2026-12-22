@@ -101,7 +101,7 @@ _ = near.began(x: 4, y: 300, t: 0, band: 24)
 check(near.moved(x: 11.9, y: 300, t: 0.02) == .undecided, "7.9 pt in, undecided")
 check(near.moved(x: 12, y: 300, t: 0.03) == .swipe, "8 pt in, a swipe in")
 check(near.moved(x: 0, y: 300, t: 0.04) == .swipe && near.ended(x: 0, y: 300, t: 0.05) == .swipe, "a verdict never changes after it is given")
-check(near.numbers.contains("landed 4.0 pt from the left edge"), "the console's numbers say where it landed")
+check(near.numbers().contains("landed 4.0 pt from the left edge"), "the console's numbers say where it landed")
 
 // MARK: - Touches that are not swipes in
 

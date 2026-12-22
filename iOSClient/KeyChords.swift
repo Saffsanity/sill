@@ -112,9 +112,10 @@ enum ModifierLock {
     /// halves, a phone's; none on its side has a key row), its controls shown (full screen hides them),
     /// and its caps in view (`rowDisplaced`: the laptop pose's software keyboard has taken their place
     /// with no row of its own, only the Keyboard toggle, or nothing while a reading of the keyboard is on
-    /// its way: DuoPosture.KeyboardStandIn without a `row`).
-    static func keyRowOnScreen(upright: Bool, controlsHidden: Bool, rowDisplaced: Bool) -> Bool {
-        upright && !controlsHidden && !rowDisplaced
+    /// its way: DuoPosture.KeyboardStandIn without a `row`). `fullScreenRow`: Full Screen's own row over the
+    /// device's keyboard (issue #528, FullScreenKeyboard) is there, whichever way the device is held.
+    static func keyRowOnScreen(upright: Bool, controlsHidden: Bool, rowDisplaced: Bool, fullScreenRow: Bool = false) -> Bool {
+        fullScreenRow || (upright && !controlsHidden && !rowDisplaced)
     }
 
     /// What a key, a character or a click carries of `modifiers` (what is latched, or what of it is

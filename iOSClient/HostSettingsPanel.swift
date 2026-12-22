@@ -133,6 +133,8 @@ struct HostSettingsPanel: View {
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Swipe to Show Keyboard (issue #528, FullScreenKeyboard): on unless turned off, read by the stream screen, never sent.
+    @AppStorage(FullScreenKeyboard.switchKey) private var keyboardSwipe = FullScreenKeyboard.defaultOn
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
     /// off, never sent.
@@ -1063,6 +1065,7 @@ struct HostSettingsPanel: View {
         case .largerPicture: return AnyView(largerPictureRow)
         case .startInFullScreen: return AnyView(startInFullScreenRow)
         case .shake: return AnyView(shakeRow)
+        case .keyboardSwipe: return AnyView(keyboardSwipeRow)
         case .pictureInPicture: return AnyView(pictureInPictureRow)
         case .statsForNerds: return AnyView(statsForNerdsRow)
         case .sendAudio: return AnyView(sendAudio)
@@ -1306,6 +1309,20 @@ struct HostSettingsPanel: View {
                 }
             }
             Footnote(text: FullScreenPolicy.Copy.shakeFootnote(device: device))
+        }
+    }
+
+    /// Swipe to Show Keyboard (issue #528): Full Screen's keyboard by a swipe in from the right edge, on unless turned off.
+    @ViewBuilder private var keyboardSwipeRow: some View {
+        if fullScreen != nil {
+            Rows {
+                Toggle(isOn: $keyboardSwipe) {
+                    Text(FullScreenKeyboard.Copy.title).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: keyboardSwipe) { _, _ in client.noteAction() }
+            }
+            Footnote(text: FullScreenKeyboard.Copy.footnote)
         }
     }
 

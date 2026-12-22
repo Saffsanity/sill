@@ -3233,6 +3233,9 @@ do {
                 let shown = ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced)
                 check(shown == (upright && !hidden && !displaced),
                       "upright \(upright), the controls hidden \(hidden), the row displaced \(displaced): a key row on screen \(shown)")
+                // Full Screen's own row over the device's keyboard (issue #528) shows them whichever way the device is held.
+                check(ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced, fullScreenRow: true),
+                      "upright \(upright), the controls hidden \(hidden): Full Screen's row is one")
             }
         }
     }

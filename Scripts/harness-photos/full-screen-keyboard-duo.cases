@@ -1,0 +1,24 @@
+# The device's keyboard in Full Screen (issue #528; FullScreenKeyboard) on the agents' Duo (iOS 27.1): the controls hidden,
+# the keyboard's swipe in from the right edge done 2 s in (-SillFullScreenKeys 2), the real software keyboard
+# (-SillHardwareKeyboard 0), a 16:9 picture drawn blue with a white rim (-SillPictureFill 1). The first case folds the Duo.
+#   Scripts/harness-photos.sh Scripts/harness-photos/full-screen-keyboard-duo.cases
+# The cover: before, with the keyboard, both ways up (the mockups' two), put away again, and the controls back over it.
+cover-up-before    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 --wait=5
+cover-up           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 --wait=6
+cover-side         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 --wait=6
+cover-up-away      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2,4 --wait=7
+cover-up-controls  -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 -SillFullScreenToggle 4 --wait=7
+# Arrow Keys on, ⌘ latched, a taller keyboard, a picture taller than the room: whole, clear of the camera.
+cover-up-latched   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 -Sill.arrowKeys 1 -SillLatched cmd --wait=6
+cover-up-tall      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1200x1600 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 -SillTallKeyboard 60 --wait=6
+# The two cards as the controls hide, both ways up.
+hints-up           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillFullScreenHint hold --wait=5
+hints-side         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillFullScreenHint hold --wait=5
+hints-off          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillFullScreenHint hold -Sill.fullScreenKeyboard 0 --wait=5
+# The inner display: open flat both ways up, half folded both ways up (the hinge does not count in Full Screen).
+inner-up           -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 --wait=6
+inner-side         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 --wait=6
+laptop             -SillLayout 669x951 -SillHinge half --pose=laptop -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 --wait=7
+# Stats for Nerds keeps off the row; the switch in Settings.
+stats              -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillHardwareKeyboard 0 -SillFullScreenKeys 2 -SillStats full --wait=6
+settings           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keyboardswipe --wait=5

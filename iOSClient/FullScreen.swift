@@ -15,6 +15,12 @@ import UIKit
 /// Stage Manager window resized, Split View): FullScreenPolicy.offered.
 struct FullScreenEdges: UIViewRepresentable {
     var hidden: Bool
+    /// The keyboard's swipe in from the right edge (FullScreenKeyboard, issue #528): its switch, how much of the window has
+    /// no picture there, and where the key row over the keyboard begins. It listens only while hidden, as the left edge's.
+    var keyboardSwipe = false
+    var keyboardFree: CGFloat = 0
+    var keyboardRowTop: CGFloat? = nil
+    var onKeyboardSwipe: () -> Void = {}
     /// The swipe in: `.began`, `.changed` with the finger's travel, `.ended` or `.cancelled` with its travel
     /// and speed (points, points a second, rightward).
     var onReveal: (UIGestureRecognizer.State, CGFloat, CGFloat, CGFloat) -> Void
@@ -32,6 +38,10 @@ struct FullScreenEdges: UIViewRepresentable {
 
     func updateUIView(_ anchor: Anchor, context: Context) {
         anchor.reveal.isEnabled = hidden
+        anchor.keyboard.isEnabled = hidden && keyboardSwipe
+        anchor.keyboard.free = Double(keyboardFree)
+        anchor.keyboard.rowTop = keyboardRowTop.map(Double.init)
+        anchor.onKeyboardSwipe = onKeyboardSwipe
         anchor.hover.isEnabled = hidden
         anchor.dwellArmed = hidden
         anchor.onReveal = onReveal
@@ -45,7 +55,11 @@ struct FullScreenEdges: UIViewRepresentable {
     static func dismantleUIView(_ anchor: Anchor, coordinator: ()) { anchor.detach() }
 
     final class Anchor: UIView, UIGestureRecognizerDelegate {
-        let reveal = RevealEdgePan(target: nil, action: nil)
+        let reveal = RevealEdgePan(side: .left)
+        let keyboard = RevealEdgePan(side: .right)
+        var onKeyboardSwipe: () -> Void = {}
+        /// This swipe has brought the keyboard, or put it away: the rest of it does nothing.
+        private var keyboardSwiped = false
         let hover = UIHoverGestureRecognizer(target: nil, action: nil)
         var dwellArmed = false {
             didSet {
@@ -73,6 +87,8 @@ struct FullScreenEdges: UIViewRepresentable {
             isAccessibilityElement = false
             reveal.addTarget(self, action: #selector(revealChanged))
             reveal.isEnabled = false
+            keyboard.addTarget(self, action: #selector(keyboardChanged))
+            keyboard.isEnabled = false
             hover.addTarget(self, action: #selector(hovered))
             hover.isEnabled = false
             hover.delegate = self
@@ -92,6 +108,7 @@ struct FullScreenEdges: UIViewRepresentable {
             guard host !== window else { return }
             detach()
             window.addGestureRecognizer(reveal)
+            window.addGestureRecognizer(keyboard)
             window.addGestureRecognizer(hover)
             host = window
         }
@@ -107,7 +124,7 @@ struct FullScreenEdges: UIViewRepresentable {
         }
 
         func detach() {
-            for recognizer in [reveal, hover] as [UIGestureRecognizer] { host?.removeGestureRecognizer(recognizer) }
+            for recognizer in [reveal, keyboard, hover] as [UIGestureRecognizer] { host?.removeGestureRecognizer(recognizer) }
             host = nil
             dwellCheck?.invalidate()
             dwellCheck = nil
@@ -140,6 +157,19 @@ struct FullScreenEdges: UIViewRepresentable {
             let travel = reveal.translation(in: window).x
             let speed = reveal.velocity(in: window).x
             onReveal(reveal.state, travel, speed, window?.bounds.width ?? 0)
+        }
+
+        // The keyboard's swipe: once, as soon as the finger has come far enough, or at a flick's lift.
+        @objc private func keyboardChanged() {
+            if keyboard.state == .began { keyboardSwiped = false }
+            guard [.began, .changed, .ended].contains(keyboard.state), !keyboardSwiped else { return }
+            let travel = Double(-keyboard.translation(in: window).x), speed = Double(-keyboard.velocity(in: window).x)
+            guard FullScreenKeyboard.fires(travel: travel, speed: speed, lifted: keyboard.state == .ended) else { return }
+            keyboardSwiped = true
+            #if DEBUG
+            print(String(format: "keyboard swipe: after %.0f pt at %.0f pt/s", travel, speed))
+            #endif
+            onKeyboardSwipe()
         }
 
         // The pointer at the left edge (EdgeDwell): hovering only, a Pencil never.
@@ -190,16 +220,20 @@ extension EnvironmentValues {
 /// While hidden: no status bar, the home indicator fades (`persistentSystemOverlays`, UIKit's
 /// prefersHomeIndicatorAutoHidden), and iPadOS's own left-edge gesture (Stage Manager's recent apps) waits for
 /// a second swipe (`defersSystemGestures`, UIKit's preferredScreenEdgesDeferringSystemGestures), so the first is
-/// Sill's swipe in; asked for only then. The status bar's preference in a background, as `duoStatusBar` puts
-/// its own, so that hiding and showing it never rebuilds the screen's views.
+/// Sill's swipe in; asked for only then. With the keyboard's swipe on (`trailing`) the same at the right edge, where an
+/// iPad brings a window put aside there back in; an iPhone has no gesture of its own at that edge, held either way (its
+/// Home bar is the lower edge's in every orientation, Control Center the top corner's, and neither is asked to wait). The
+/// status bar's preference in a background, as `duoStatusBar` puts its own, so that hiding and showing it never rebuilds
+/// the screen's views.
 struct FullScreenSystem: ViewModifier {
     let hidden: Bool
+    var trailing = false
 
     func body(content: Content) -> some View {
         content
             .background { if hidden { Color.clear.statusBarHidden(true) } }
             .persistentSystemOverlays(hidden ? .hidden : .automatic)
-            .defersSystemGestures(on: hidden ? .leading : [])
+            .defersSystemGestures(on: hidden ? (trailing ? .horizontal : .leading) : [])
     }
 }
 
@@ -258,6 +292,40 @@ struct FullScreenHint: View {
     }
 }
 
+/// The other card, the first few times the interface hides (FullScreenKeyboard.hintsKey), by the right edge: where the
+/// keyboard's swipe starts (issue #528). As the first, no touch and nothing for VoiceOver, whose own way is the hidden
+/// picture's action.
+struct FullScreenKeyboardHint: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(FullScreenKeyboard.Copy.hintTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.text)
+                Text(FullScreenKeyboard.Copy.hintLine)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 2) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                Capsule().fill(Palette.accent).frame(width: 3, height: 22)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.bar.opacity(0.94)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+        .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
+        .frame(maxWidth: 340, alignment: .trailing)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - The hidden picture for assistive technologies
 
 /// While hidden, the picture is the only thing on the screen, and the stream's input view is not an element
@@ -269,6 +337,9 @@ struct HiddenPictureElement: View {
     let hidden: Bool
     let mac: String
     let show: () -> Void
+    /// The device's keyboard, up or not, and the step to the other (issue #528): the swipe's work without the swipe.
+    var keyboardShown = false
+    var keyboard: () -> Void = {}
 
     var body: some View {
         Color.clear
@@ -279,6 +350,7 @@ struct HiddenPictureElement: View {
             .accessibilityInputLabels(FullScreenPolicy.Copy.inputLabels)
             .accessibilityAction { show() }
             .accessibilityAction(named: FullScreenPolicy.Copy.action) { show() }
+            .accessibilityAction(named: FullScreenKeyboard.Copy.action(shown: keyboardShown)) { keyboard() }
             .accessibilityAction(.escape) { show() }
             .accessibilityHidden(!hidden)
     }
@@ -294,7 +366,8 @@ struct HiddenPictureElement: View {
 /// `-SillFullScreenToggle <s>[,<s>…]` hidden or shown at those seconds after the stream screen shows (as
 /// Settings › Full Screen and the swipe in do), `-SillFullScreenSwipe <s>[,<s>…]` a swipe in from the left edge
 /// played at those seconds (its progress in steps, then its lift), `-SillFullScreenTakeBack <s>[,<s>…]` one taken
-/// back (in 60 % of the width, then lifted moving back: it springs back), `-SillRevealSlow F` the swipe in's own
+/// back (in 60 % of the width, then lifted moving back: it springs back), `-SillFullScreenKeys <s>[,<s>…]` the keyboard's
+/// swipe in from the right edge done (FullScreenKeyboard), `-SillRevealSlow F` the swipe in's own
 /// animations F times slower (photos mid-way), and `-SillShakeAt <s>[,<s>…]` a shake (the
 /// window's notification) at those seconds.
 struct FullScreenDebug {
@@ -307,6 +380,8 @@ struct FullScreenDebug {
     var swipes: [Double] = []
     var takeBacks: [Double] = []
     var shakes: [Double] = []
+    /// `-SillFullScreenKeys <s>[,<s>…]`: the keyboard's swipe in from the right edge done at those seconds (issue #528).
+    var keys: [Double] = []
     /// The swipe in's own animations (its landing, its spring back) this many times slower, for photos of them
     /// mid-way (`-SillRevealSlow`; 1 to 50).
     var slow: Double = 1
@@ -329,6 +404,7 @@ struct FullScreenDebug {
         debug.swipes = seconds("SillFullScreenSwipe")
         debug.takeBacks = seconds("SillFullScreenTakeBack")
         debug.shakes = seconds("SillShakeAt")
+        debug.keys = seconds("SillFullScreenKeys")
         if let raw = d.string(forKey: "SillRevealSlow"), let f = Double(raw) { debug.slow = min(max(f, 1), 50) }
         return debug
     }()

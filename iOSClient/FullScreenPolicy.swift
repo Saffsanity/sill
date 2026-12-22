@@ -155,11 +155,11 @@ struct EdgeSwipe: Equatable {
     }
 
     /// The console's numbers: where it landed, where it was last seen, how long after (Debug builds, `reveal:`
-    /// lines).
-    var numbers: String {
+    /// lines). `edge`: the one its x counts from, the left or, for the keyboard's swipe (FullScreenKeyboard), the right.
+    func numbers(edge: String = "left") -> String {
         guard let landing, let last else { return "no samples" }
-        return String(format: "landed %.1f pt from the left edge (y %.0f), last seen %.1f pt right and %.1f pt %@ of it, %.0f ms",
-                      landing.x, landing.y, last.x - landing.x, abs(last.y - landing.y), last.y >= landing.y ? "below" : "above",
+        return String(format: "landed %.1f pt from the %@ edge (y %.0f), last seen %.1f pt further in and %.1f pt %@ it, %.0f ms",
+                      landing.x, edge, landing.y, last.x - landing.x, abs(last.y - landing.y), last.y >= landing.y ? "below" : "above",
                       (last.t - landing.t) * 1000)
     }
 }

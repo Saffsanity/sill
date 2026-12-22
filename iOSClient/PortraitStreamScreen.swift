@@ -206,6 +206,10 @@ struct PortraitStreamScreen: View {
     var chromeTransition: AnyTransition = .identity
     /// The hidden picture's Show Controls (HiddenPictureElement).
     var showChrome: () -> Void = {}
+    /// Full Screen's own key row over the device's keyboard is on screen (StreamScreen's, issue #528), so what it latched and
+    /// locked rides the keys; and the hidden picture's Show the Keyboard.
+    var fullScreenRow = false
+    var fullScreenKeyboard: () -> Void = {}
 
     private var streamShape: RoundedRectangle { RoundedRectangle(cornerRadius: hidden ? 0 : 12, style: .continuous) }
     /// The Duo's fold across this screen (StreamScreen, iOS 27.1): where the halves split.
@@ -262,7 +266,8 @@ struct PortraitStreamScreen: View {
         let keyFold = keyboardFold(origin: origin, split: split)
         // What the picture's input view carries of the key row's modifiers: nothing while no key row is on
         // screen to show them (full screen; the toggle, or nothing yet, in the row's place), #268.
-        let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false)
+        let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false,
+                                               fullScreenRow: fullScreenRow)
         return ZStack(alignment: .topLeading) {
             // The swipe in's preview draws the controls with the black they sit on and nothing of the picture's
             // place (RevealCut.halves): the black only behind the controls' block, its top margin included.
@@ -600,7 +605,8 @@ struct PortraitStreamScreen: View {
             // the strip but for its first thumbnail's badge, which sticks out past row 1's leading
             // edge; the strip goes while it is open, so nothing cut shows beside it.
             PhoneRows(size: layout.size, rects: rects) {
-                picturePane(measured: false, keys: ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: false))
+                picturePane(measured: false, keys: ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: false,
+                                                                               fullScreenRow: fullScreenRow))
                     .accessibilityHidden(drawerOpen)
                 if !hidden {
                     phoneRow1(lift.layout, menus: larger && client.menus.hasMenus)
@@ -796,7 +802,8 @@ struct PortraitStreamScreen: View {
         .overlay { RecordingLight(client: client, linkLineShown: linkLine != nil) }
         .overlay(alignment: .top) { LinkLineView(text: linkLine, lines: linkLineLines) }
         // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
-        .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName, show: showChrome) }
+        .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName, show: showChrome,
+                                        keyboardShown: keyboardShown, keyboard: fullScreenKeyboard) }
         .clipShape(streamShape)
         .overlay(streamShape.strokeBorder(Color.white.opacity(hidden ? 0 : 0.09), lineWidth: 1))
         .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { if measured { onPanelSize($0) } })
@@ -1133,7 +1140,8 @@ private enum Key {
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
 /// accessibility text sizes, whose long press shows the cap large (`capsHold`).
 private struct KeyRow: View {
-    enum Keys { case full, phone }
+    /// `bare`: the halves' row without its last two, the keyboard and Spotlight (Full Screen's, FullScreenKeyRow).
+    enum Keys { case full, phone, bare }
 
     let metrics: PortraitMetrics
     let keys: Keys
@@ -1191,6 +1199,7 @@ private struct KeyRow: View {
         // Spotlight, which a phone has elsewhere.
         case .phone: return Array(Self.all.prefix(PhoneKeyRow.capCount(arrowKeys: arrowKeys)))
         case .full: return showSpotlight ? Self.all : Self.all.filter { if case .spotlight = $0 { return false } else { return true } }
+        case .bare: return Array(Self.all.prefix(10))
         }
     }
 
@@ -1431,6 +1440,44 @@ private struct KeyRow: View {
         }
     }
     #endif
+}
+
+/// Full Screen with the device's keyboard up (issue #528; FullScreenKeyboard.Layout says where): one row of keys over the
+/// keyboard and nothing else of Sill's. Esc, tab and the modifiers, with the arrows where they fit whole (a phone upright has
+/// them with Arrow Keys on, as in its own row), and at its end the Keyboard key, lit: a tap puts the keyboard away. The black
+/// it stands on is nobody's to touch, so a finger that misses a cap never clicks what the picture has there.
+struct FullScreenKeyRow: View {
+    @ObservedObject var client: StreamClient
+    let layout: FullScreenKeyboard.Layout
+    /// The stream screen's, in whose space the layout is.
+    let size: CGSize
+    @Binding var latched: KeyModifiers
+    @Binding var locked: KeyModifiers
+    let hide: () -> Void
+
+    var body: some View {
+        let upright = size.height > size.width
+        ZStack(alignment: .topLeading) {
+            Color.black
+                .contentShape(Rectangle())
+                .onTapGesture {}
+                .accessibilityHidden(true)
+                .statsKeepOff()     // Stats for Nerds never covers the row (StatsOverlay)
+                .placed(layout.ground, in: size)
+            KeyRow(metrics: upright ? .phone : PortraitMetrics.phone.keyboardRow(caps: FullScreenKeyboard.capHeight),
+                   keys: layout.arrows ? .bare : .phone, latched: $latched, locked: $locked, keyboardShown: true,
+                   send: { client.sendFromKeyRow($0) }, toggleKeyboard: hide, showSpotlight: false)
+                .placed(layout.caps, in: size)
+            BarButton(open: true, width: layout.key.width, height: layout.key.height, radius: 11,
+                      accessibilityLabel: FullScreenKeyboard.Copy.hide, action: hide) {
+                Image(systemName: "keyboard")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Palette.accent)
+            }
+            .accessibilityShowsLargeContentViewer { Label("Keyboard", systemImage: "keyboard") }
+            .placed(layout.key, in: size)
+        }
+    }
 }
 
 /// Where the Keyboard toggle is, in the stream screen's space (TourSpace), for the clipboard's chip to keep
