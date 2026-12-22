@@ -103,8 +103,8 @@ final class HEVCEncoder {
     /// The frame inside VideoToolbox, the one waiting behind it, whether the session is dead, and
     /// what the next frame to go in carries (its timestamp, a requested keyframe).
     private var mailbox: EncoderMailbox<(CVPixelBuffer, CMTime)>
-    /// The last frames' own turns inside VideoToolbox, newest last, for the second place (EncoderSecondPlace). Under `lock`.
-    private var turns: [CFTimeInterval] = []
+    /// Whether the second place is open, judged from each frame's own turn inside VideoToolbox. Under `lock`.
+    private var secondPlace = EncoderSecondPlace.Judge()
     /// Forced keyframes VideoToolbox dropped and we asked for again (bounded, see `submit`).
     private var forcedRetries = 0
     /// Most recent captured frame. ScreenCaptureKit only delivers frames when the window repaints,
@@ -159,6 +159,11 @@ final class HEVCEncoder {
         self.mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
                                                                           stored: UserDefaults.standard.string(forKey: EncoderSecondPlace.key)))
         self.mailbox.secondOpen = self.mailbox.limit > 1
+        // TEST ONLY (SILL_TEST_ENC secondAfter=N): the second place stays closed for the session's first N seconds.
+        if let n = Self.trialTokens.first(where: { $0.hasPrefix("secondAfter=") }).flatMap({ Double($0.dropFirst(12)) }), self.mailbox.limit > 1 {
+            self.secondPlace = EncoderSecondPlace.Judge(closedUntil: CACurrentMediaTime() + n)
+            self.mailbox.secondOpen = false
+        }
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
                                        software: software)
@@ -540,9 +545,7 @@ final class HEVCEncoder {
             // behind one (EncoderMailbox.returned starts its clock again).
             let turnaround = now - inside.since
             if mailbox.limit > 1 {
-                turns.append(turnaround)
-                if turns.count > EncoderSecondPlace.window { turns.removeFirst(turns.count - EncoderSecondPlace.window) }
-                let open = EncoderSecondPlace.open(turns: turns, fps: fps)
+                let open = secondPlace.returned(turn: turnaround, now: now, fps: fps)
                 if open != mailbox.secondOpen { mailbox.secondOpen = open; if !quiet { Stats.shared.bump(open ? "enc.secondOpened" : "enc.secondClosed") } }
             }
             event = slowState?.returned(turnaround: turnaround, bytes: bytes, at: now)
