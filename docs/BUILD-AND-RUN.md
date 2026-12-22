@@ -516,7 +516,7 @@ vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|remove
 remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
 remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
-opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `cameracorner`, `getfiles`, `sync`,
+opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `cameracorner`, `hinge`, `getfiles`, `sync`,
 `unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus; `fullscreen` stays on the first
 screen; Settings itself always opens on its first screen), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
@@ -781,6 +781,12 @@ Sill's bare keyboard is what brings them (what it corrects goes to the Mac).
 `-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
 typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).
+The closed Duo's way up (CoverTurning, 2026-12-22): `-Sill.coverHingeDownOnly NO` turns Hinge Down When Sideways off for
+one run (the normal app too), `-SillTurningNote 1` writes which way up iOS has the app over everything, with a ring where
+iOS says the real camera is (a screenshot follows the interface, so both ways sideways look alike), and the console says
+`turning: asked|now: …` each time UIKit asks which ways up Sill takes. A cases file's `--pose=closed-side-hinge-up` is the
+cover with the hinge at the top, `--then=orient:landscape-right,hinge:0` turns and folds the running app before the photo and
+`--log=1` keeps its console: `Scripts/harness-photos/cover-turning-duo.cases`.
 The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover in either closed pose
 (`-SillLayout 466x678 -SillHinge closed` or `678x466`, `--pose=closed-upright|closed-side`; the harness stands in
 for the camera and its box on both sides, `-SillCoverBox none` for nothing read, which draws nothing),

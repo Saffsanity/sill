@@ -56,7 +56,7 @@ let expected: [Page: [Row]] = [
     .files: [.sendFiles, .getFiles, .syncFolder, .camera],
     .recording: [.recording],
     .connection: [.directWireless, .sillHostNote, .awayFromHome, .name, .keepInBackground, .unlock],
-    .look: [.appIcon, .cameraCorner],
+    .look: [.appIcon, .cameraCorner, .hingeDown],
     .about: [.tour, .thanks],
 ]
 for p in Page.allCases { check("\(p.rawValue): its rows in order", M.rows(p) == expected[p]) }
@@ -197,8 +197,9 @@ check("Connection and Security", M.summary(.connection, all, device: "iPhone")
       == "Direct wireless, away from home, this iPhone’s name, the background, Unlock")
 check("Connection and Security, an older Mac and no Unlock", M.summary(.connection, { var h = older; h.unlock = false; return h }(), device: "iPad")
       == "This iPad’s name, the background")
-check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the Camera" && M.summary(.look, phone, device: "iPhone") == "App Icon"
-      && M.summary(.look, duo, device: "iPhone") == "Around the Camera")
+check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the Camera, turning sideways" && M.summary(.look, phone, device: "iPhone") == "App Icon"
+      && M.summary(.look, duo, device: "iPhone") == "Around the Camera, turning sideways")
+check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
 check("About and Help", M.summary(.about, all, device: "iPad") == "The tour, What’s New, Sponsors and Contributors")
 check("a capital first, the rest as it is", M.capitalized("the tour, What’s New") == "The tour, What’s New" && M.capitalized("") == ""
       && M.capitalized("⌘ shortcuts") == "⌘ shortcuts")
@@ -225,7 +226,7 @@ for key in M.anchorKeys {
 let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "typing": .hideThumbnails,
-                               "stats": .statsForNerds]
+                               "stats": .statsForNerds, "hinge": .hingeDown]
 for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }
 check("Full Screen's key: the first screen", M.startPage(page: nil, scroll: "fullscreen") == nil)
 check("-SillSettingsPage names a page, and wins", M.startPage(page: "look", scroll: "touch") == .look

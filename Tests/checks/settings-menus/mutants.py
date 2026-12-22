@@ -14,7 +14,7 @@ MUTANTS = [
     ("A2 a row on none", M, "case .controllers: return [.gameController]", "case .controllers: return []"),
     ("A3 a row on the first screen too", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
      "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .smoothing, .menus, .version]"),
-    ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner]", "case .look: return [.appIcon, .cameraCorner, .name]"),
+    ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner, .hingeDown]", "case .look: return [.appIcon, .cameraCorner, .hingeDown, .name]"),
     ("A5 Full Screen off the first screen", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
      "static let firstScreenRows: [Row] = [.notices, .stream, .menus, .version]"),
     # The menus.
@@ -38,7 +38,10 @@ MUTANTS = [
      "                 .sendAudio, .directWireless, .sillHostNote, .awayFromHome:"),
     # What shows.
     ("D1 Apple Pencil on an iPhone", M, "case .pencil: return h.iPad", "case .pencil: return true"),
-    ("D2 Around the Camera off the Duo", M, "case .cameraCorner: return h.duo", "case .cameraCorner: return true"),
+    ("D2 Around the Camera off the Duo", M, "case .cameraCorner, .hingeDown: return h.duo", "case .cameraCorner: return true\n        case .hingeDown: return h.duo"),
+    ("D11 Hinge Down When Sideways off the Duo", M, "case .cameraCorner, .hingeDown: return h.duo", "case .cameraCorner: return h.duo\n        case .hingeDown: return true"),
+    ("D12 turning sideways not in Look's summary", M, '            add("turning sideways", h.duo)\n', ""),
+    ("D13 the row's key lands on Around the Camera", M, 'case "hinge": return .hingeDown', 'case "hinge": return .cameraCorner'),
     ("D3 Files' menu without its rows", M, "case .camera: return h.camera", "case .camera: return true"),
     ("D4 the Mac's pages hidden for an older Mac", M, "rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }",
      "rows(page).contains { $0.kind == .setting && shows($0, h) }"),

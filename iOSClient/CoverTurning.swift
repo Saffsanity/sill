@@ -42,6 +42,6 @@ enum CoverTurning {
     enum Copy {
         /// Settings › Look, on the iPhone Duo, under Around the Camera.
         static let rowTitle = "Hinge Down When Sideways"
-        static let footnote = "Closed, Sill turns sideways only with the hinge at the bottom. Turn this off to use it either way."
+        static let footnote = "On the cover, Sill turns sideways only with the hinge at the bottom. Turn this off to turn it either way."
     }
 }
