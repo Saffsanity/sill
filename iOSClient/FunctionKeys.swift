@@ -1,8 +1,8 @@
 import Foundation
 import StreamProtocol
 
-/// F1 to F12 in the key row, with the icons an Apple keyboard has on them (issue #297: "Each key shows the icon from the
-/// Mac keyboard … so it's clear what it does"), while Function Keys is on (PhoneKeyRow.functionKeysKey).
+/// F1 to F12 on Sill's own keys, with the icons an Apple keyboard has on them (issue #297: "Each key shows the icon from the
+/// Mac keyboard … so it's clear what it does").
 ///
 /// A tap does what the icon shows, as the key does on the Mac's own keyboard: brightness, Mission Control, Spotlight,
 /// dictation, Do Not Disturb, the media keys, the volume (`SpecialKey`, one press, with what is latched). A finger held on
