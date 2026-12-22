@@ -24,6 +24,8 @@ final class FrameClock {
     /// There is a display link for this screen and stream (`follow`), and whether it ticks now.
     private var hasLink = false
     private var ticking = false
+    /// When it last ticked, or was last started.
+    private var tickedAt = 0.0
     // Main thread:
     private var link: CADisplayLink?
     private var ask: FramePace.Ask?
@@ -50,15 +52,20 @@ final class FrameClock {
     // MARK: From main
 
     /// The picture is on `scene`'s screen (nil: on none) and the Mac streams at `stream` frames a second; `counting`:
-    /// Stats for Nerds shows. Makes the screen's display link, makes it again for another screen or another ask, or lets
-    /// it go. Called at every change and once a second: nothing happens while nothing changed. Main thread.
+    /// Stats for Nerds shows. Makes the screen's display link, makes it again for another screen, another ask, or when it
+    /// should tick and has not for a second (its display went: an iPhone Duo folded, one screen with two displays), or
+    /// lets it go. Called at every change and once a second: nothing happens while nothing changed. Main thread.
     func follow(_ scene: UIWindowScene?, stream: Int?, counting: Bool, asks: Bool = FrameClock.asks) {
         let on = scene?.screen
         let fastest = on.map { StreamClient.screenMaximumFPS($0) } ?? 0
         let ask = asks ? FramePace.ask(stream: stream, screen: fastest) : nil
         // Counting alone never raises a screen's rate: only where the screen has no faster one to raise it to.
         let wanted = on != nil && (ask != nil || (counting && fastest <= FramePace.unasked))
-        guard wanted != (link != nil) || (wanted && (on !== screen || ask != self.ask)) else { return }
+        let now = CACurrentMediaTime()
+        lock.lock()
+        let stopped = ticking && now - tickedAt > 1 && scene?.activationState != .background
+        lock.unlock()
+        guard wanted != (link != nil) || (wanted && (on !== screen || ask != self.ask || stopped)) else { return }
         link?.invalidate()
         link = nil
         self.ask = ask
@@ -76,14 +83,15 @@ final class FrameClock {
         }
         lock.lock()
         hasLink = link != nil
-        ticking = hasLink && motion.moves(at: CACurrentMediaTime())
+        ticking = hasLink && motion.moves(at: now)
+        tickedAt = now
         let tick = ticking
         lock.unlock()
         link?.isPaused = !tick
         link?.add(to: .main, forMode: .common)
         #if DEBUG
         print("screen clock: " + (link == nil ? "off" : ask.map { "asks for \($0.preferred) Hz (\($0.minimum) to \($0.maximum)) while anything moves" } ?? "counts only")
-              + " (the stream \(stream.map { "\($0) fps" } ?? "unknown"), the screen \(fastest) Hz at most)")
+              + " (the stream \(stream.map { "\($0) fps" } ?? "unknown"), the screen \(fastest) Hz at most)" + (stopped ? "; made again, it had stopped" : ""))
         #endif
     }
 
@@ -92,9 +100,10 @@ final class FrameClock {
     func used() {
         guard link != nil else { return }
         lock.lock()
-        motion.input(at: CACurrentMediaTime())
+        let now = CACurrentMediaTime()
+        motion.input(at: now)
         let starts = !ticking
-        ticking = true
+        if starts { ticking = true; tickedAt = now }
         lock.unlock()
         if starts { link?.isPaused = false }
     }
@@ -106,7 +115,7 @@ final class FrameClock {
         lock.lock()
         motion.frame(at: t)
         let starts = hasLink && !ticking && motion.moves(at: t)
-        if starts { ticking = true }
+        if starts { ticking = true; tickedAt = t }
         counts.came(at: t, own: own, clocked: ticking)
         lock.unlock()
         if starts { DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false } }
@@ -135,9 +144,11 @@ final class FrameClock {
 
     /// A refresh began. Main thread.
     private func ticked(_ link: CADisplayLink) {
+        let now = CACurrentMediaTime()
         lock.lock()
+        tickedAt = now
         counts.refreshed(at: link.timestamp, next: link.targetTimestamp, asked: ask != nil)
-        let moves = motion.moves(at: CACurrentMediaTime())
+        let moves = motion.moves(at: now)
         if !moves { ticking = false }
         lock.unlock()
         // A frame that comes from here on finds the clock stopped and starts it again (`came`), after this returns.

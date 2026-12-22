@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "harness-photos"))
 import photos  # noqa: E402  the agents' simulator, the lock, the build of a commit
 
-# name: (kind, what it runs, the app's own arguments)
+# name: (kind, what it runs, the app's own arguments[, the Duo's poses while it runs: (seconds from the first report, pose)])
 SCREEN = ["-SillScreenFPS", "120"]      # the simulator's 60 Hz screen stands in for a 120 Hz one: the stream asked at 120
 CASES = {
     # The app's own test: iOS's layer and Sill's renderer at 120 and 60 on this 60 Hz screen.
@@ -39,6 +39,8 @@ CASES = {
     "feed-60-smoothing": ("feed", "2804x1700 60 20", ["-Sill.pictureSmoothing", "low"]),
     "feed-120-pad": ("feed", "2732x2048 120 20", SCREEN),
     "feed-limit": ("feed", "2804x1700 60 14 --limit 60 --still-after 6", SCREEN),
+    # Folded shut in a session, and opened again: the clock goes on with the display the app is on.
+    "feed-fold": ("feed", "2804x1700 120 26", SCREEN, [(4, "closed-upright"), (13, "flat-landscape")]),
 }
 
 
@@ -163,7 +165,7 @@ def main():
         time.sleep(1)
         first.stop()
         for name in names:
-            kind, what, more = CASES[name]
+            kind, what, more, *poses = CASES[name]
             log = os.path.join(out, f"{name}.console.txt")
             say(f"{name}: {what} {' '.join(more)}")
             if kind == "test":
@@ -182,8 +184,15 @@ def main():
                 c = launch(udid, log, "-SillConnect", f"127.0.0.1:{m.group(1)}", "-SillFrameLog", "1", "-SillStats", "full", *more)
                 pid = c.wait_for(r": (\d+)$", 30)
                 f.wait_for(r"the device: ", 40)
-                time.sleep(4)
-                share = cpu(int(pid.group(1)), 6) if pid else None
+                began, share = time.time(), None
+                for at, pose in (poses[0] if poses else []):
+                    time.sleep(max(0, began + at - time.time()))
+                    c.log.write(f"-- {pose}\n")
+                    c.lines.append(f"-- {pose}")
+                    photos.set_pose(udid, pose)
+                if not poses:
+                    time.sleep(4)
+                    share = cpu(int(pid.group(1)), 6) if pid else None
                 ctl("io", udid, "screenshot", "--type=png", "--display=primary-1", os.path.join(out, f"{name}.png"), check=False)
                 f.wait_for(r"frames sent in", 120)
                 time.sleep(0.5)
@@ -195,6 +204,8 @@ def main():
                 device = [l for l in f.lines if "the device: " in l][2:-1]
                 if app_lines:
                     lines.append(f"the app, {len(app_lines)} seconds, one of the middle: {app_lines[len(app_lines) // 2]}")
+                    if poses:
+                        lines += [f"  {l}" for l in c.lines if l.startswith(("-- ", "frames: ", "screen clock: "))]
                     for label, pattern in (("came", r"frames: (\d+) came"), ("shown", r", (\d+) shown"), ("dropped", r", (\d+) dropped"), ("overtaken", r", (\d+) overtaken"),
                                            ("screen Hz", r"screen (\d+) Hz"), ("decoded in ms", r"decoded in ([\d.]+) ms"), ("decoded worst", r"decoded in [\d.]+ ms \(worst ([\d.]+)"),
                                            ("arriving to shown ms", r"shown in ([\d.]+) ms"), ("arriving to shown worst", r"shown in [\d.]+ ms \(worst ([\d.]+)")):
