@@ -278,21 +278,26 @@ check(raises > 10_000 && lowers > 3_000, "and exercise both steps (\(raises) up,
 // MARK: - The field in view, on a screen on its side
 
 typealias L = TextFieldLift
-// The Duo's inner display on its side: a pane from 82 to 661, a keyboard from 330.
-func up(_ tapped: Double?, _ glass: Double? = 330) -> Double { L.lift(tapped: tapped, top: 82, bottom: 661, glass: glass) }
+// The Duo's inner display on its side: a pane from 82 to 661, a keyboard from 330 to the screen's foot.
+let pane = CGRect(x: 8, y: 82, width: 935, height: 579)
+func keys(_ top: Double, width: Double = 951, foot: Double = 669) -> CGRect { CGRect(x: 0, y: top, width: width, height: foot - top) }
+func up(_ tapped: Double?, _ keyboard: CGRect? = keys(330)) -> Double { L.lift(tapped: tapped, pane: pane, keyboard: keyboard) }
 check(up(nil) == 0 && up(500, nil) == 0, "no tap in a field, or no keyboard: the picture stays")
 check(up(100) == 0 && up(330 - 82 - L.clearance) == 0, "a field that shows over the keyboard: it stays")
 check(up(330 - 82 - L.clearance + 1) == 1, "one that would be a point too low: a point up")
 check(up(400) == 82 + 400 + L.clearance - 330, "a field under the keyboard: up until it shows, with the room under it")
 check(up(570) == 661 - 330, "one at the foot of the picture: the picture's foot on the keyboard, no further")
 check(up(300.3) == (82 + 300.3 + L.clearance - 330).rounded(.up), "in whole points")
-check(L.lift(tapped: 400, top: 82, bottom: 661, glass: 700) == 0 && L.lift(tapped: 400, top: 82, bottom: 661, glass: 661) == 0,
-      "a keyboard under the pane covers nothing of it")
-check(L.lift(tapped: 100, top: 400, bottom: 661, glass: 330) == 0, "one over all of it leaves nothing to show it in")
+check(up(560, keys(620)) == 661 - 620 && up(400, keys(620)) == 0, "a hardware keyboard's bar alone moves it for what it covers")
+check(up(400, keys(661)) == 0 && up(400, keys(700, foot: 800)) == 0, "a keyboard under the pane covers nothing of it")
+check(up(400, keys(82)) == 0 && up(400, keys(20)) == 0, "one over all of it leaves nothing to show it in")
+check(up(400, CGRect(x: 300, y: 330, width: 320, height: 339)) == 0, "a small keyboard afloat moves nothing")
+check(up(400, keys(330, foot: 560)) == 0, "nor one that ends over the picture's foot")
+check(up(400, keys(330, width: 800)) == up(400), "one drawn narrower than the pane, beside the cover's camera, does")
 check(L.clearance >= 20 && L.clearance <= 60, "room for the rest of the field and a line under it")
-for tapped in stride(from: 0.0, through: 579, by: 7) { for glass in stride(from: 90.0, through: 660, by: 19) {
-    let y = L.lift(tapped: tapped, top: 82, bottom: 661, glass: glass)
-    if y < 0 || y > 661 - glass + 1 || (y > 0 && 82 + tapped - y > glass) { check(false, "a tap at \(tapped) with the keyboard at \(glass): \(y)") }
+for tapped in stride(from: 0.0, through: 579, by: 7) { for top in stride(from: 90.0, through: 660, by: 19) {
+    let y = up(tapped, keys(top))
+    if y < 0 || y > 661 - top + 1 || (y > 0 && 82 + tapped - y > top) { check(false, "a tap at \(tapped) with the keyboard at \(top): \(y)") }
 } }
 
 // MARK: - What the Mac is told

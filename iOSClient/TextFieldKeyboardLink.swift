@@ -18,6 +18,9 @@ final class TextFieldKeyboardLink: ObservableObject {
     /// How far down the picture's pane the field last tapped is, in points, while the cursor is in it or the keyboard up
     /// (TextFieldLift).
     @Published private(set) var tapped: Double?
+    /// Where the app's window begins on the screen, as of the last click (an iPad's window beside another): the keyboard's
+    /// frame is the screen's.
+    private(set) var window = CGPoint.zero
     private var clicked: Double?
     private unowned let proxy: InputOverlayProxy
     private(set) var rule = TextFieldKeyboard()
@@ -53,6 +56,7 @@ final class TextFieldKeyboardLink: ObservableObject {
         guard let view = proxy.view else { return nil }
         let picture = HEVCDisplayView.videoRect(in: view.bounds, videoSize: view.videoSize, screenScale: view.window?.screen.scale)
         guard !picture.isEmpty else { return nil }
+        window = view.window.map { $0.convert(CGPoint.zero, to: $0.screen.coordinateSpace) } ?? .zero
         let at = CGPoint(x: picture.minX + place.x * picture.width, y: picture.minY + place.y * picture.height)
         return Double(view.zoom.zoomedPoint(at, in: view.bounds.size).y)
     }
@@ -133,7 +137,7 @@ struct TextFieldInView: ViewModifier {
     init(_ link: TextFieldKeyboardLink) { self.link = link }
 
     private var lift: Double {
-        TextFieldLift.lift(tapped: link.tapped, top: pane.minY, bottom: pane.maxY, glass: keyboard.frame.map { Double($0.minY) })
+        TextFieldLift.lift(tapped: link.tapped, pane: pane.offsetBy(dx: link.window.x, dy: link.window.y), keyboard: keyboard.frame)
     }
 
     func body(content: Content) -> some View {

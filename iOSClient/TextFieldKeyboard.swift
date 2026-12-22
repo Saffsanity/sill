@@ -159,11 +159,12 @@ enum TextFieldLift {
     static let clearance: Double = 36
 
     /// How far up, in whole points. `tapped`, the tap's place down the pane, with the picture where it is without this;
-    /// the pane's `top` and `bottom` and the keyboard's top (`glass`, nil for none) on the screen. Never further than the
-    /// keyboard covers of the pane: more would show nothing but what is under the picture.
-    static func lift(tapped: Double?, top: Double, bottom: Double, glass: Double?) -> Double {
-        guard let tapped, let glass, glass > top, glass < bottom else { return 0 }
-        return max(0, min(top + tapped + clearance - glass, bottom - glass)).rounded(.up)
+    /// the `pane` and the `keyboard` (nil for none) on the screen. Never further than the keyboard covers of the pane: more
+    /// would show nothing but what is under the picture. A small keyboard afloat on an iPad moves nothing: it can be moved.
+    static func lift(tapped: Double?, pane: CGRect, keyboard: CGRect?) -> Double {
+        guard let tapped, let keyboard, keyboard.width * 2 > pane.width, keyboard.maxY >= pane.maxY,
+              keyboard.minY > pane.minY, keyboard.minY < pane.maxY else { return 0 }
+        return max(0, min(pane.minY + tapped + clearance - keyboard.minY, pane.maxY - keyboard.minY)).rounded(.up)
     }
 }
 
