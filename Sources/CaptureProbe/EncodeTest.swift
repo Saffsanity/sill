@@ -24,6 +24,7 @@ final class EncTester: NSObject, SCStreamOutput, SCStreamDelegate {
     private(set) var captured = 0, dropped = 0, encoded = 0, errors = 0
     private var described = false
     private var submittedCount = 0
+    private var startedAt = 0.0, sparseCount = 0, warming = false
     private var pool: CVPixelBufferPool?
 
     init(width: Int, height: Int, fps: Int, mbps: Int, variants: Set<String>) throws {
@@ -99,6 +100,16 @@ final class EncTester: NSObject, SCStreamOutput, SCStreamDelegate {
               let raw = a.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
               let pb = CMSampleBufferGetImageBuffer(sb) else { return }
         lock.lock()
+        // sparse: for the first 5 s only every 30th frame is handed over (a desktop where little repaints); the
+        // figures count from then on.
+        if v.contains("sparse") {
+            if startedAt == 0 { startedAt = CACurrentMediaTime() }
+            if CACurrentMediaTime() - startedAt < 5 {
+                sparseCount += 1
+                if sparseCount % 30 != 1 || busy { lock.unlock(); return }
+                warming = true
+            } else if warming { warming = false; times.removeAll(); captured = 0; dropped = 0; encoded = 0 }
+        }
         captured += 1
         let first = !described; described = true
         if busy { dropped += 1; lock.unlock(); return }
@@ -162,13 +173,39 @@ func runEncodeTest(window w: SCWindow, seconds: Double) async {
             if v.contains("matrix709") { cfg.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2 }
             print("variant \(name): capture \(cfg.width)×\(cfg.height) at 120 asked, \(mbps) Mbit/s")
             let tester = try EncTester(width: cfg.width, height: cfg.height, fps: 120, mbps: mbps, variants: v)
+            // idle2: a second full-size hardware session kept open and unused, as Sill keeps a spare. busy2: a second
+            // full-size session that encodes a burst of 7 frames every 2 s, as Sill's speed probe does.
+            var second: EncTester?
+            var burst: DispatchSourceTimer?
+            if v.contains("idle2") || v.contains("busy2") {
+                second = try EncTester(width: cfg.width, height: cfg.height, fps: 120, mbps: mbps, variants: [])
+            }
+            if v.contains("busy2"), let second {
+                var pb: CVPixelBuffer?
+                let attrs: [CFString: Any] = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+                CVPixelBufferCreate(nil, cfg.width, cfg.height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, attrs as CFDictionary, &pb)
+                let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "probe.second"))
+                var n: Int64 = 0
+                t.schedule(deadline: .now() + 0.5, repeating: 2.0)
+                t.setEventHandler {
+                    guard let pb else { return }
+                    for _ in 0 ..< 7 {
+                        n += 1
+                        VTCompressionSessionEncodeFrame(second.session, imageBuffer: pb, presentationTimeStamp: CMTime(value: n, timescale: 60),
+                                                        duration: .invalid, frameProperties: nil, infoFlagsOut: nil) { _, _, _ in }
+                    }
+                    VTCompressionSessionCompleteFrames(second.session, untilPresentationTimeStamp: .invalid)
+                }
+                t.resume(); burst = t
+            }
+            defer { burst?.cancel(); if let second { VTCompressionSessionInvalidate(second.session) } }
             let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: w), configuration: cfg, delegate: tester)
             try stream.addStreamOutput(tester, type: .screen, sampleHandlerQueue: DispatchQueue(label: "probe.enc"))
             try await stream.startCapture()
             try await Task.sleep(for: .seconds(seconds))
             try await stream.stopCapture()
             VTCompressionSessionCompleteFrames(tester.session, untilPresentationTimeStamp: .invalid)
-            tester.report(name: name, seconds: seconds)
+            tester.report(name: name, seconds: v.contains("sparse") ? max(0.1, seconds - 5) : seconds)
             VTCompressionSessionInvalidate(tester.session)
             try await Task.sleep(for: .milliseconds(400))
         } catch { print("variant \(name): error \(error)") }
