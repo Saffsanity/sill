@@ -237,6 +237,7 @@ swift run -c release SillHost --remote --internet    # also admit paired devices
 swift run -c release SillHost --print-reachability   # the addresses a device would get away from home, then exit
 swift run -c release SillHost --pairing              # the home door speaks TLS with pairing required, as Sill.app's does
 swift run -c release SillHost --print-cable          # what the USB cable rule reads on this Mac, then exit
+swift run -c release SillHost --print-windows        # this Mac's windows and Spaces, and what the devices' list makes of each, then exit
 swift run -c release SillHost --encoder-selftest     # is the hardware encoder alive? 5 s, then it exits
 swift run -c release SillHost --virtual-display-selftest   # create and destroy one display, report what sees it ([Hz] [WxH] after it)
 swift run -c release SillHost --menu-selftest=TextEdit     # the menus a device would get for an app (a pid, or its name), read once

@@ -306,6 +306,14 @@ if CommandLine.arguments.contains("--print-cable") {
     exit(0)
 }
 
+// `SillHost --print-windows`: this Mac's windows and Spaces, and what the devices' list makes of each (a tile, one in full
+// screen, or left out and why), read once, no title printed and nothing captured, moved or asked for; then exits. For a
+// thumbnail that should not be there, or a window that is not (issues #456, #457, #422).
+if CommandLine.arguments.contains("--print-windows") {
+    for line in WindowsReport.lines() { print(line) }
+    exit(0)
+}
+
 // `SillHost --encoder-selftest`: no capture, no network. Pushes synthetic frames through the real
 // HEVCEncoder (hardware, then software) and reports what came back, so the watchdog and the
 // fallback can be exercised without Screen Recording. Exits when done.

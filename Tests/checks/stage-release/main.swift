@@ -173,8 +173,9 @@ if let quit = coordinator.range(of: "package func shutdownForExit() {") {
 } else { check(false, "shutdownForExit not found") }
 check(coordinator.contains("guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }"),
       "a shutdown mid-switch keeps the synchronous way out")
-// A pick of another window keeps the display: the old window home, nothing removed.
-check(coordinator.contains("if let staged = stage.placement, staged.windowID != id {\n                    await stage.leaveFullScreenIfNeeded()\n                    await stage.releaseHome(keepingDisplay: true)\n                }"),
+// A pick of another window keeps the display: the old window home, nothing removed; but for one in the Mac's own full screen,
+// which streams from the Mac's screen (FullScreenPick): then it goes the way out's way, the old window watched after it.
+check(coordinator.contains("if let staged = stage.placement, staged.windowID != id {\n                    await stage.leaveFullScreenIfNeeded()\n                    await stage.releaseHome(keepingDisplay: catalog.fullScreen[id] == nil)"),
       "a pick of another window waits for the home frame and normally keeps the display")
 
 // Verify restoration after a cross-display move leaves the phone-sized window behind.

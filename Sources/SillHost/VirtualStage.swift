@@ -55,6 +55,9 @@ final class VirtualStage {
         case notOnDisplay(CGRect)
         case windowMissing
         case captureContentUnavailable
+        /// In the Mac's own full screen, on a screen of the Mac's: never moved (FullScreenPick, which streams it as it is; here
+        /// only one the window list did not know so), and no display is made for it. It streams where it is.
+        case inFullScreen
         /// This Mac read locked as the display was about to be made (LockPolicy: no virtual display while
         /// locked). Never counted as a creation failure; the coordinator streams nothing of the window.
         case locked
@@ -77,6 +80,7 @@ final class VirtualStage {
             case .notOnDisplay(let r): return String(format: "notOnDisplay (the window stayed at %.0f,%.0f %.0f×%.0f; fullscreen Space or clamped origin?)", r.minX, r.minY, r.width, r.height)
             case .windowMissing: return "windowMissing (the window vanished while being staged)"
             case .captureContentUnavailable: return "captureContentUnavailable (could not read the apps to leave out of the display's capture)"
+            case .inFullScreen: return "inFullScreen (it is in the Mac's own full screen, where Sill moves nothing)"
             }
         }
 
@@ -94,6 +98,7 @@ final class VirtualStage {
             case .notOnDisplay: return "the window didn’t move"
             case .windowMissing: return "the window went away"
             case .captureContentUnavailable: return "the apps on the display could not be read"
+            case .inFullScreen: return "it’s in the Mac’s full screen"
             case .locked: return "this Mac is locked"
             case .guarded: return DisplayMakeGuard.stageSummary
             }
@@ -243,17 +248,10 @@ final class VirtualStage {
         let policy = snapshot.membership(for: selected)
         let filter: SCContentFilter
         if policy.filter == .display, let owner = selected.owningApplication {
-            // This process's own windows are left out by its application, which its status item or any window of it
-            // lists (`resolveOwnApplication`'s two places); the CLI has none to leave out.
-            var apps = content.applications
-            if let own = content.windows.first(where: { WindowCatalog.isOwn($0) })?.owningApplication,
-               !apps.contains(where: { $0.processID == own.processID }) { apps.append(own) }
-            let leftOut = apps.filter {
-                StageCaptureWindows.leavesOut(.init(pid: $0.processID, bundleID: $0.bundleIdentifier), ownPID: WindowCatalog.ownPID)
-            }
-            filter = SCContentFilter(display: scDisplay, excludingApplications: leftOut, exceptingWindows: [])
+            let whole = WindowCatalog.wholeDisplay(scDisplay, content)
+            filter = whole.filter
             print("Virtual display \(d.displayID): another copy of \(owner.applicationName) is running, so window \(windowID) "
-                  + "is captured with the whole display but Sill's and macOS's own windows (\(leftOut.count) apps left out), not by its app")
+                  + "is captured with the whole display but Sill's and macOS's own windows (\(whole.leftOut) apps left out), not by its app")
         } else {
             // The other copy quit meanwhile: the app's filter, or a window with no owner alone, as main.
             filter = selected.owningApplication.map { SCContentFilter(display: scDisplay, including: [$0], exceptingWindows: []) }
@@ -402,6 +400,7 @@ final class VirtualStage {
         } else {
             throw Failure.axWindowNotFound
         }
+        if placement?.windowID != p.windowID, WindowSizer.isFullScreen(p.element) { throw Failure.inFullScreen }
 
         // (3) A→B: A goes home first; the display stays for B.
         if let other = placement, other.windowID != p.windowID || other.pid != p.pid {
@@ -814,6 +813,11 @@ final class VirtualStage {
         let stagedOnScreen = placement.map { p in
             list.contains { ($0[kCGWindowNumber as String] as? CGWindowID) == p.windowID }
         } ?? false
+        // The staged window in full screen has its toolbar beside it in a window of its own (CatalogWindows.isStrip): the
+        // picture's, not a stranger.
+        let stagedPlace = (placement?.windowID).flatMap { id in WindowSizer.liveBounds(of: id).map { frame in
+            CatalogWindows.Placed(id: id, pid: placement?.pid ?? -1, title: placement?.title ?? "", listable: true, frame: frame)
+        } }
         for info in list {
             guard (info[kCGWindowLayer as String] as? Int) == 0,
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
@@ -827,6 +831,8 @@ final class VirtualStage {
             if keeping == nil, !stagedOnScreen, let p = placement, pid == p.pid { continue }
             let name = (info[kCGWindowName as String] as? String) ?? ""
             if name.lowercased().contains("layerprobe") { continue }
+            if let staged = stagedPlace,
+               CatalogWindows.isStrip(.init(id: id, pid: pid, title: name, listable: true, frame: rect), of: staged) { continue }
             let owner = (info[kCGWindowOwnerName as String] as? String) ?? "?"
             // The window just sent home may still be listed at its staged frame (see `lastReleased`):
             // judge it by its own element's live frame, not by matching the listed one.

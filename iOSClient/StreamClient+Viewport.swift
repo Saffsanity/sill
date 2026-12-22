@@ -71,10 +71,18 @@ extension StreamClient {
 
     /// Whether Aa can be used now: only while a window streams (`TextScale.selectable`; Noah,
     /// 2026-10-29). Every bar's Aa asks here, and the harness's `-SillScaleOpen`.
-    var textScaleSelectable: Bool { TextScale.selectable(streaming: active) && !lockView }
+    var textScaleSelectable: Bool { TextScale.selectable(streaming: active, fullScreen: watchesFullScreen) && !lockView }
+
+    /// The window that streams is in the Mac's own full screen (`WindowInfo.fullScreen`), where nothing sizes it.
+    private var watchesFullScreen: Bool {
+        guard case .window(let id) = active else { return false }
+        return windows.first { $0.id == id }?.fullScreen == true
+    }
 
     /// What VoiceOver hears after a dimmed Aa: in the off-console view no window is sized (docs/off-console-plan.md).
-    var textScaleUnavailableHint: String { lockView ? LockedMac.viewTextScaleHint : TextScale.unavailableHint }
+    var textScaleUnavailableHint: String {
+        lockView ? LockedMac.viewTextScaleHint : watchesFullScreen ? TextScale.fullScreenHint : TextScale.unavailableHint
+    }
 
     /// The session ended (`tearDown`): its last viewport and a pointer re-send still waiting go with
     /// it, so neither reaches the next connection, whose stream screen sends a viewport of its own

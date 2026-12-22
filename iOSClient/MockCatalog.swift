@@ -68,6 +68,9 @@ enum MockCatalog {
         client.status = "Connected to \(macName)"
         client.macName = macName
         client.windows = mockWindows
+        // `-SillWindowFullScreen N`: the Nth of them is in the Mac's own full screen (`WindowInfo.fullScreen`), 1 the first.
+        let inFullScreen = UserDefaults.standard.integer(forKey: "SillWindowFullScreen")
+        if inFullScreen > 0, inFullScreen <= client.windows.count { client.windows[inFullScreen - 1].fullScreen = true }
         client.active = active
         client.apps = mockApps
         client.videoSize = CGSize(width: 2800, height: 1800)

@@ -321,7 +321,22 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and macOS's native tab switches, #366: a window gone and a new one of its
   app at its frame, ±2 pt, `tabSwaps`, the new tab in its tile's slot,
   `orderedIDs`, and the switches still to follow, `mergedSwaps`;
-  pure, `Tests/checks/catalog-windows`), `InstalledApps`
+  pure, `Tests/checks/catalog-windows`; and since 2026-12-22 the Mac's own full
+  screen, `look`: the untitled window an app's toolbar has there left out
+  (`isStrip`, #456's white thumbnail by Sill's own log), the windows in full
+  screen marked with their part of their display (`filling`; `covering` where the
+  Spaces cannot be read), and what is listed though no screen shows it: a window
+  in full screen (#422), the desktop such an app covers, the window a device
+  watches while it is open (#346); `Tests/checks/full-screen-windows`),
+  `MacSpaces` (the Mac's Spaces as the window server answers, read, and which
+  desktop an app in full screen covers; pure, the same check), `SpaceReader`
+  (SkyLight's three readings of them by `dlsym`, 0.15 ms and 0.07 ms a Space, no
+  permission; and `bringForward`, a window of a Space no screen shows brought
+  forward as a click would), `FullScreenPick` (Noah's option A of 2026-12-21, on
+  trial, in ONE place, `way`: a picked window in the Mac's full screen streams as
+  it is, where it is; its picture, when that is made again, how a window's Space
+  is brought back, `Coming`; pure, the same check), `WindowsReport`
+  (`--print-windows`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
   at any depth (#135's), never inside a bundle, another package or a
   framework, and never walking into a link or a Finder alias inside a scanned
@@ -894,7 +909,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
-  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
+  on its own stdout), `--print-cable`, `--print-windows`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
   `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
   `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
   `--darken-voiceover=lock|pass` and `--darken-speakers=silence|play` (with `--synthetic` only: a dry run);

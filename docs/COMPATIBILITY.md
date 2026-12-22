@@ -188,6 +188,11 @@ device keeps working with Macs from the first public build on, or each says why
   `sill/1` handshake and reads its hello through the gate before refusing it: a host that stopped
   offering `sill/1` would leave it a failed handshake (-9838), "disconnected" and a redial every
   few seconds, for ever.
+- A window in the Mac's own full screen (issues #422, #457), once a public build carries it: `WindowInfo.fullScreen` in the
+  window list, `true` or left out. A device then shows that window's green light as Exit Full Screen and dims Aa while it
+  streams; an older device skips the key and picks, streams and commands the window as any other. A host may list a
+  window no screen shows (one in full screen while another Space shows, the windows of the desktop it covers): a device
+  can tell nothing of that and needs nothing for it, for a pick, a touch or a button brings it back on the Mac.
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.

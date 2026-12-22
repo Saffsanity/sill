@@ -26,6 +26,7 @@ swift run -c release SillHost --remote --internet   # also admit paired devices 
 swift run -c release SillHost --print-reachability  # the addresses a device would get away from home, then exit
 swift run -c release SillHost --pairing     # the home door speaks TLS, pairing required, a throwaway identity; the code and link print here (with --remote, one pairing for both doors)
 swift run -c release SillHost --print-cable # what the cable rule reads on each interface, and whether the console is unlocked; read-only, then exit
+swift run -c release SillHost --print-windows # this Mac's windows and Spaces, and what the devices' list makes of each: listed, in full screen, or left out and why (#456, #457, #422); no title printed, nothing captured or moved, then exit
 swift run -c release SillHost --menu-selftest=TextEdit   # the menus a device would be sent for that app (a pid, or the start of its name), read once; read-only
 swift run -c release SillHost --pen-selftest   # what AppKit reads from the tablet events Sill would post for a Pencil (docs/pencil-pressure-plan.md, H0), and the event clock's unit (a timestamp is CLOCK_UPTIME_RAW's nanoseconds); posts nothing
 swift run -c release PenProbe                  # P0's tool: says what it would do; `--canvas` a window that draws what it receives; `--post-to-this-mac` POSTS three test strokes where the pointer is (a person runs it by hand at the Mac, never an agent)
@@ -430,7 +431,8 @@ and Core Animation's, so a photo at a wait shows one frame of it),
 `-SillSpotlightPlace bar|menus` (Spotlight on its side, issue #549, as a bar button
 after Keyboard or as the Menus pull-down's first item whatever the room, while the
 Desktop streams; DuoPosture.spotlightPlace without it), `-SillWindowMenu N`
-(the Nth thumbnail's lights open; 1 the first),
+(the Nth thumbnail's lights open; 1 the first), `-SillWindowFullScreen N` (the Nth mock window is in the Mac's
+own full screen: its green light says Exit Full Screen, and Aa is dimmed while it streams),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
 stick pushed and A and RT held; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
