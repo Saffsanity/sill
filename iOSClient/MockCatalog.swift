@@ -151,6 +151,8 @@ enum MockCatalog {
         // away); neither goes away by itself here.
         if ClipboardPolicy.hostTakes(client.hostClipboard) {
             if UserDefaults.standard.bool(forKey: "SillClipboardChip") { client.clipboardChip = true }
+            // `-SillClipboardScript '<t> <step>; …'`: a clipboard of the app's own played through the chip's rule.
+            if let script = UserDefaults.standard.string(forKey: "SillClipboardScript") { client.runClipboardScript(script) }
             switch UserDefaults.standard.string(forKey: "SillClipboardNote") {
             case "sent":
                 client.clipboardNote = ClipboardNote(text: ClipboardPolicy.Copy.sent(mac: "Mac mini"), spoken: ClipboardPolicy.Copy.sentSpoken(mac: "Mac mini"),

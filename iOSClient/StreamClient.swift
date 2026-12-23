@@ -1268,7 +1268,7 @@ final class StreamClient: ObservableObject {
     }
     /// "Unlocking…"'s timeout.
     private var lockShadeExpiry: DispatchWorkItem?
-    /// The chip "Paste on ‹Mac›" is offered (ClipboardPolicy.offersChip) until it is used, dismissed or
+    /// The chip "Paste on ‹Mac›" is offered (ClipboardPolicy.chipLook) until it is used, dismissed or
     /// its time is up; the stream screen hides it while something is open over the stream.
     @Published var clipboardChip = false
     /// "Sent to ‹Mac›’s clipboard…" or "Too long to send…", for a moment after a Paste.
@@ -1308,6 +1308,10 @@ final class StreamClient: ObservableObject {
     var clipboardChipShownFor: TimeInterval = 0
     var clipboardChipCountingSince: TimeInterval?
     var clipboardChipAnnounced = false
+    /// The change count the chip was offered for, and the last one's with its time on screen when Sill left or the
+    /// session ended (StreamClient+Clipboard, `settleClipboardChip`).
+    var clipboardChipChange: Int?
+    var clipboardChipSpent: (changeCount: Int, shownFor: Double)?
     var clipboardAppActive = UIApplication.shared.applicationState == .active
     /// A Paste waiting for the pong that says the Mac has read it (ClipboardPolicy.receiptLength), and
     /// its timeout (`receiptWait`).

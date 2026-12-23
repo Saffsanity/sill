@@ -690,7 +690,11 @@ alone with `-SillMockClipboard 1`, its group then without Include Images; `-Sill
 the device's Include Images on for one run, in the normal app too, and `-SillSettingsScroll clipboardgroup`
 the panel at the group's first row, its switches in view; live, `-SillSettingsScript
 '<t> paste TEXT'` sends TEXT as the Paste control hands it over, and
-`-SillSettingsCloseAt <s>` closes the panel `-SillSettings 1` opened),
+`-SillSettingsCloseAt <s>` closes the panel `-SillSettings 1` opened;
+`-SillClipboardScript '<t> <step>; …'` plays a clipboard of the app's own, never the general one, through the chip's
+rule over the mock: `copy|remote|secret|code|mac TEXT`, `macbrief TEXT` (the Mac's copy, gone after 1 s), `copyimage`, `copylink`, `copyfile`, `clear`, `leave`,
+`return`, `session`, `toolong`, `hide`, `handled N|none|=|=N`, a "clipboard script: …" line a step, kept by the harness's `--log`:
+`Scripts/harness-photos/clipboard-chip-duo.cases`),
 `-SillFilesHost off|old|none|gives` and `-SillFiles preparing|offering|sending|finishing|
 saved|saved3|cancelled|refused|lost|folder|ask` (files and photos, docs/files-plan.md: the mock
 Mac's `files`, 1 in every settings case but `legacy` and `cli`, and a transfer to the Mac on the
