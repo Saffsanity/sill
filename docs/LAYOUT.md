@@ -1791,8 +1791,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   camera, for the rows and the picture past its column; DEBUG's `duo: cover:` line,
   `coverReport`, `duoCoverLog`); StreamScreen hands it to
   its layouts as `\.duoFold` (and where the fold lies, in the way or not, as `\.duoFoldBand`, for the keyboard's
-  rule alone) and asks for the status bar with `SystemDotsBar` (hidden on the inner display and in Full
-  Screen, but while the microphone or the camera runs: `SystemDots`);
+  rule alone) and hides the status bar with `duoStatusBar`;
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
   around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
@@ -1946,9 +1945,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   camera and type 3's demand; `updateCamera`, the one decision, with CameraPolicy; the capture's short stop
   delay; `DeviceCamera`, the stream on `sill.camera.media` from the source through CameraStream and the
   encoder to SessionLink; ClientStats' camera fields and DeviceIdlePolicy's camera; A466/F466) and
-  `SystemDots` (iOS's own dots for a live microphone or camera, which are the sign while either runs: the status bar never
-  hidden meanwhile, over the picture on the Duo's inner display, and the strip the bar and Settings keep out of; pure,
-  `Tests/checks/system-dots`; pbxproj A467/F467; `SystemDotsBar` in DuoPostureReader.swift asks iOS) and `ChipCorner` (how far
+  `ChipCorner` (how far`ChipCorner` (how far
   the one chip over the picture begins from its edge, past the recording's light; pure, `Tests/checks/chip-corner`; pbxproj
   A911/F911); the key row's Mic, Camera and Flip (`flipCamera`, the same choice as Camera: Front | Back) are `ShareKeys` in StreamClient+Trust.swift; the Settings panel's This iPad
   group has Share Camera (a beta), Camera: Front | Back and Mirror Camera,
@@ -2028,9 +2025,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
   (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
   while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
-  Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera
-  while that is on, the row settling with Camera in view as it comes and goes, `Strip.settled`) right after
-  shift, and after the last cap in the halves' one line (`halves`); a row is one ordered list of `Group`s, from which all else
+  Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera,
+  grey while that is off, `live`, so no tap changes the row) right after
+  shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
+  (`Pinned`: every arrow in its first view, Spotlight a slide on where there is no room); every cap has one name wherever it
+  stands (`Cap`); a row is one ordered list of `Group`s, from which all else
   follows; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
   panel's `keys` group has the switches), `VersionLabel` (this app's version and build as its bundle says

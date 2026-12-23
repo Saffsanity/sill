@@ -159,8 +159,8 @@ extension StreamClient {
 
 /// Mic, Camera and Flip in the key row (PhoneKeyRow.Toggle; Noah, 2026-12-23): which this Mac takes from this device now, which are
 /// on, and what a tap does: the switch, as Settings' own row turns it, and on from off where iOS refuses the microphone or the
-/// camera, Settings at that row, where Open Settings is. And Flip beside Camera while this device shares its camera: Settings'
-/// Camera: Front | Back, the other one. Made afresh by the screen that draws the row; empty, there are none.
+/// camera, Settings at that row, where Open Settings is. And Flip beside Camera, live while this device shares its camera: Settings'
+/// Camera: Front | Back, the other one; grey and without a tap while it does not. Made afresh by the screen that draws the row; empty, there are none.
 @MainActor struct ShareKeys {
     private(set) var shown: [PhoneKeyRow.Toggle] = []
     private(set) var on: Set<PhoneKeyRow.Toggle> = []
@@ -174,11 +174,13 @@ extension StreamClient {
         self.openSettingsAt = openSettingsAt
         let camera = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
         shown = PhoneKeyRow.toggles(microphone: MicrophonePolicy.offersKey(client.microphoneInputs),
-                                    camera: CameraPolicy.offersKey(row: camera, state: client.cameraState?.state),
-                                    sharing: client.sharesCamera)
+                                    camera: CameraPolicy.offersKey(row: camera, state: client.cameraState?.state))
         if client.sharesMicrophone || MicrophoneSwitch.shared.asking { on.insert(.microphone) }
         if client.sharesCamera { on.insert(.camera) }
     }
+
+    /// Whether a tap on it does something now (PhoneKeyRow.live): not Flip while Share Camera is off.
+    func live(_ toggle: PhoneKeyRow.Toggle) -> Bool { PhoneKeyRow.live(toggle, sharing: on.contains(.camera)) }
 
     static func symbol(_ toggle: PhoneKeyRow.Toggle, on: Bool) -> String {
         switch toggle {
@@ -209,7 +211,7 @@ extension StreamClient {
     }
 
     func tap(_ toggle: PhoneKeyRow.Toggle) {
-        guard let client else { return }
+        guard let client, live(toggle) else { return }
         client.noteAction()
         let turnOn = !on.contains(toggle)
         switch toggle {
