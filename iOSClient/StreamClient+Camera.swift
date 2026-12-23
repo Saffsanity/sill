@@ -125,7 +125,7 @@ extension StreamClient {
         updateCamera(why: "the Mac's demand")
     }
 
-    /// The Settings row's switch moved, or the chip's Stop turned it off: this window's camera at once, then every other
+    /// The switch moved, in Settings or on the key row's Camera: this window's camera at once, then every other
     /// window's (`shareCameraChanged`), or one with a session of its own went on sending to its Mac with the switch off.
     func cameraSwitchChanged() {
         if sharesCamera {
@@ -138,9 +138,6 @@ extension StreamClient {
 
     /// Camera: Front | Back.
     func cameraPositionChanged() { updateCamera(why: "the \(Self.cameraPosition) camera chosen") }
-
-    /// The chip's Stop: Share Camera off (CameraPolicy's Q14: Stop turns it off).
-    func stopSharingCamera() { shareCamera(false) }
 
     /// A move handed the session to its new connection (`finishMove`): the Mac knows the new one afresh, so the offer
     /// goes again on it (no claim) and the camera waits for its kind 16; the capture stays warm meanwhile.

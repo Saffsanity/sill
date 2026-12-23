@@ -15,8 +15,19 @@ import CoreGraphics
 ///   there is more, and where (KeyRowDots). VoiceOver's actions on every cap take the row to each other group
 ///   (`Copy.show`), and to its first cap.
 ///
+/// Mic and Camera (Noah, 2026-12-23: "a mic toggle to the command row … if Microphone is turned on, same with Sill Camera.
+/// Scrollable and snappable the same way the arrow keys and f1-f12 work"; "Put the icons right after shift"): Share Microphone
+/// and Share Camera as caps, each there only while this Mac takes it from this device (MicrophonePolicy.offersKey,
+/// CameraPolicy.offersKey), right after shift, before the arrows. With either the row slides, or holds them all where they fit
+/// (the iPhone Duo's cover: eight caps).
+///
 /// The halves' key row (an iPad's, the iPhone Duo's inner display upright, the laptop pose's row over the keyboard) has the
 /// arrows already; Function Keys adds F1 to F12 there as a second page of the same row, which snaps the same way (`Pages`).
+/// Mic and Camera come after its last cap there (`halves`): its twelve fill the row, and Keyboard has to stay in reach. Its
+/// split row (an iPad window narrower than 600 pt) has them right after shift, in its first line.
+///
+/// A row is one ordered list of groups, and where it rests, what VoiceOver offers and which cap is which all follow from that
+/// list: a person's own order of the groups needs another list, no other rule (Noah wants one later, with widths).
 ///
 /// The switches are the device's own, never sent to the Mac, and the row's room is the same either way, so nothing else on the
 /// screen moves. Pure (CoreGraphics only): checked with swiftc, against PhonePortraitLayout's row at every width, in
@@ -38,25 +49,43 @@ enum PhoneKeyRow {
     static let functions = 12
 
     /// What a row's caps are, group by group, in their order.
-    enum Group: CaseIterable {
-        case modifiers, arrows, functions
+    enum Group: Hashable {
+        case modifiers, toggles([Toggle]), arrows
+        /// The halves' own last caps: Keyboard, and Spotlight while the Desktop streams.
+        case tools(spotlight: Bool)
+        case functions
 
         var caps: Int {
             switch self {
             case .modifiers: return PhoneKeyRow.named
+            case .toggles(let toggles): return toggles.count
             case .arrows: return PhoneKeyRow.arrows
+            case .tools(let spotlight): return spotlight ? 2 : 1
             case .functions: return PhoneKeyRow.functions
             }
         }
     }
 
-    /// The groups a phone's row has with these switches.
-    static func groups(arrowKeys: Bool, functionKeys: Bool) -> [Group] {
-        [.modifiers] + (arrowKeys ? [.arrows] : []) + (functionKeys ? [.functions] : [])
+    /// This device's share switches as caps of the row: Share Microphone and Share Camera.
+    enum Toggle: Hashable, CaseIterable { case microphone, camera }
+
+    /// The toggles in the row, in their order: each while this Mac takes it from this device.
+    static func toggles(microphone: Bool, camera: Bool) -> [Toggle] {
+        (microphone ? [.microphone] : []) + (camera ? [.camera] : [])
     }
 
-    /// Whether the row slides (`Strip`): with either switch on. Both off, it is the six equal caps, as before.
-    static func scrolls(arrowKeys: Bool, functionKeys: Bool) -> Bool { arrowKeys || functionKeys }
+    /// The groups a phone's row has with these switches, the toggles right after shift.
+    static func groups(toggles: [Toggle] = [], arrowKeys: Bool, functionKeys: Bool) -> [Group] {
+        [.modifiers] + (toggles.isEmpty ? [] : [.toggles(toggles)]) + (arrowKeys ? [.arrows] : []) + (functionKeys ? [.functions] : [])
+    }
+
+    /// The groups of the halves' row with toggles in it, in one line: its own twelve caps (eleven without Spotlight) first.
+    static func halves(toggles: [Toggle], spotlight: Bool, functionKeys: Bool) -> [Group] {
+        [.modifiers, .arrows, .tools(spotlight: spotlight)] + (toggles.isEmpty ? [] : [.toggles(toggles)]) + (functionKeys ? [.functions] : [])
+    }
+
+    /// Whether the row slides (`Strip`): with either switch on, or a toggle in it. Else it is the six equal caps, as before.
+    static func scrolls(toggles: [Toggle] = [], arrowKeys: Bool, functionKeys: Bool) -> Bool { arrowKeys || functionKeys || !toggles.isEmpty }
 
     /// Whether Settings offers Arrow Keys: where the stream screen draws a phone's arrangement upright (an
     /// iPhone, the iPhone Duo's cover among them: DuoLayout.phoneArrangement), never on an iPad. Function Keys is offered
@@ -81,14 +110,18 @@ enum PhoneKeyRow {
         /// The caps the row rests with at its leading edge, in order: 0 first, the last with F12 or → at the trailing edge.
         let stops: [Int]
 
-        init(rowWidth: CGFloat, gap: CGFloat, groups: [Group]) {
+        /// `least`: the caps in view whatever their width, a phone's six that name a key. The halves' row has twelve, F1 to F12
+        /// at once, and never more than the caps before F1, so those stay as large as they are without it.
+        init(rowWidth: CGFloat, gap: CGFloat, groups: [Group], least: Int = PhoneKeyRow.named) {
             self.rowWidth = rowWidth
             self.gap = gap
             self.groups = groups
             count = groups.reduce(0) { $0 + $1.caps }
             // A hundredth of a point's grace: a row where the last cap would be exactly `minCapWidth` keeps it.
             let fits = Int(((rowWidth + gap + 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))
-            whole = max(1, min(count, max(PhoneKeyRow.named, fits)))
+            let most = groups.contains(.tools(spotlight: true)) || groups.contains(.tools(spotlight: false))
+                ? max(least, groups.filter { $0 != .functions }.reduce(0) { $0 + $1.caps }) : count
+            whole = max(1, min(count, most, max(least, fits)))
             capWidth = max(0, (rowWidth - CGFloat(whole - 1) * gap) / CGFloat(whole))
             stops = Self.stops(groups, count: count, whole: whole)
         }
@@ -96,11 +129,16 @@ enum PhoneKeyRow {
         private static func stops(_ groups: [Group], count: Int, whole: Int) -> [Int] {
             let last = max(0, count - whole)
             var stops = [0], start = 0
-            for group in groups {
+            for (i, group) in groups.enumerated() {
                 let end = start + group.caps
                 switch group {
-                case .modifiers: break
-                // Brought in beside what stands before them, the last arrow at the trailing edge.
+                case .modifiers, .tools: break
+                // Brought in beside what stands before them, the last one at the trailing edge; no stop of their own where the
+                // arrows after them come in with all of them still in view.
+                case .toggles:
+                    if groups[(i + 1)...].first == .arrows, end + PhoneKeyRow.arrows - whole <= start { break }
+                    stops.append(max(0, end - whole))
+                // The same, the last arrow at the trailing edge.
                 case .arrows: stops.append(max(0, end - whole))
                 // F1 at the leading edge, then each next whole group; the last stands with F12 at the trailing edge.
                 case .functions: stops += stride(from: start, to: end, by: whole).map { min($0, last) }
@@ -118,17 +156,25 @@ enum PhoneKeyRow {
         var maxScroll: CGFloat { max(0, content - rowWidth) }
 
         /// The first cap of `group`, and the cap at the leading edge where the row rests with that group in view: where
-        /// VoiceOver's action takes the row. Nil for a group this row does not have.
+        /// VoiceOver's action takes the row, the first rest with all of it (F1 to F12: with F1 there). Nil for a group this
+        /// row does not have.
         func reach(_ group: Group) -> (cap: Int, stop: Int)? {
             guard let i = groups.firstIndex(of: group) else { return nil }
             let cap = groups[..<i].reduce(0) { $0 + $1.caps }
-            return (cap, group == .arrows ? max(0, cap + group.caps - whole) : cap)
+            let stop = group == .functions ? min(cap, max(0, count - whole))
+                : stops.first { $0 <= cap && cap + group.caps <= $0 + whole }
+            return (cap, stop ?? cap)
         }
 
-        /// The group the row stands at, slid `scrolled` from its start: the one its stop was made for.
-        func standing(scrolled: CGFloat) -> Group {
+        /// The groups VoiceOver's actions offer where the row stands, slid `scrolled` from its start: each one not all in view
+        /// there, but F1 to F12 where some of them are at the leading edge.
+        func offered(scrolled: CGFloat) -> [Group] {
             let stop = stops[PhoneKeyRow.stop(scrolled: scrolled, rests: rests)]
-            return groups.last { (reach($0)?.stop ?? .max) <= stop } ?? .modifiers
+            return groups.filter { group in
+                guard let reach = reach(group) else { return false }
+                if group == .functions { return stop < reach.stop }
+                return stop > reach.cap || reach.cap + group.caps > stop + whole
+            }
         }
     }
 
@@ -178,11 +224,17 @@ enum PhoneKeyRow {
         static let title = "Arrow Keys"
         /// Under the switch.
         static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
-        /// VoiceOver's action on every cap of the row that slides (#293's), one for each group but the one the row stands at.
+        /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera).
+        static func word(_ toggle: Toggle) -> String { toggle == .microphone ? "Mic" : "Camera" }
+        /// VoiceOver's action on every cap of the row that slides (#293's), one for each group not in view (`offered`).
         static func show(_ group: Group) -> String {
             switch group {
             case .modifiers: return "Show the modifier keys"
+            case .toggles(let toggles):
+                return toggles == [.microphone] ? "Show the microphone key" : toggles == [.camera] ? "Show the camera key"
+                    : "Show the microphone and camera keys"
             case .arrows: return "Show the arrow keys"
+            case .tools: return "Show the keyboard key"
             case .functions: return "Show the function keys"
             }
         }

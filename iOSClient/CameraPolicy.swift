@@ -24,6 +24,12 @@ enum CameraPolicy {
         return camera >= CameraCodec.generation ? .enabled : .disabled
     }
 
+    /// Whether the key row has Camera (PhoneKeyRow, ShareKeys): while this Mac takes this device's camera, its switch on, Sill
+    /// Camera ready and this device paired (`state`, kind 16's word), whatever Share Camera says here.
+    static func offersKey(row: Row, state: String?) -> Bool {
+        row == .enabled && state != CameraState.off && state != CameraState.notReady && state != CameraState.unpaired
+    }
+
     // MARK: Offering and capturing
 
     /// The iOS side's pressure (AVCaptureDevice.SystemPressureState.Level), in order.
@@ -288,22 +294,6 @@ enum CameraPolicy {
         (capturing, offering && state?.wanted == true ? pause : nil)
     }
 
-    // MARK: The chip
-
-    /// The indicator (App Review 2.5.14: a clear sign whenever the camera runs): "Camera" and who uses it while
-    /// frames go, "Camera Paused" while the Mac wants it and it pauses, nothing otherwise. In Full Screen, the
-    /// camera symbol alone.
-    enum Chip: Equatable {
-        case none
-        case on(app: String?)
-        case paused
-    }
-
-    static func chip(offering: Bool, state: CameraState?, capturing: Bool) -> Chip {
-        guard offering, state?.wanted == true else { return .none }
-        return capturing ? .on(app: state?.app) : .paused
-    }
-
     // MARK: The words
 
     enum Copy {
@@ -313,19 +303,10 @@ enum CameraPolicy {
         static let front = "Front"
         static let back = "Back"
         static let openSettings = "Open Settings"
-        static let chipTitle = "Camera"
-        static let chipPaused = "Camera Paused"
-        static let chipStop = "Stop"
-        static let chipStopLabel = "Stop sharing the camera"
-        static let chipFullScreenLabel = "Camera on"
-        static let chipPausedLabel = "Camera paused."
 
-        /// The chip's second line: "FaceTime on Mac mini", or "On" when the app is not known.
-        static func chipDetail(app: String?, mac: String) -> String { app.map { "\($0) on \(mac)" } ?? "On" }
-
-        /// VoiceOver's words for the chip while the camera runs.
-        static func chipLabel(app: String?, mac: String) -> String {
-            app.map { "Camera on. \($0) on \(mac) is using it." } ?? "Camera on. An app on \(mac) is using it."
+        /// The state VoiceOver reads after "Share Camera" on the key row's Camera; `capturing`: the camera runs for ‹Mac› now.
+        static func keySpoken(on: Bool, capturing: Bool, app: String?, mac: String) -> String {
+            on ? (capturing ? "On. \(app ?? "An app") on \(mac) is using this camera." : "On") : "Off"
         }
 
         /// The footnote under the row: the Mac's word (kind 16's camera), the pause, or what the switch does.
@@ -347,7 +328,7 @@ enum CameraPolicy {
             if state?.state == CameraState.unpaired { return "Pair this \(device) with \(mac) to share its camera." }
             guard switchOn else {
                 return "Lets apps on \(mac), such as FaceTime or Zoom, use this \(device)’s camera as “Sill Camera”. "
-                    + "The camera turns on only while one of them uses it, and Sill shows when it’s on."
+                    + "The camera turns on only while one of them uses it, and a green dot shows when it’s on."
             }
             switch pause {
             case CameraFormat.denied?: return "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill."

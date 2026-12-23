@@ -502,53 +502,20 @@ extension StreamClient {
         if enabled, sharesMicrophone, micHold.told(starting: micRecording && !micRuns) == .restless {
             return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? "The Mac" : macName))
         }
-        return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: MicrophoneLight.shows(self),
+        return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: microphoneHeard,
                                                                             device: StreamClient.deviceWord))
     }
-}
 
-/// The sign over the stream while the Mac hears this device's microphone (docs/microphone-plan.md §8): while this
-/// window records and the Mac says `inUse`, a small capsule with the microphone and its word, over both stream screens
-/// and Full Screen. Placed by StreamScreen with Share Camera's in the chips' corner (LiveSigns): in one stack with the
-/// chips, so none of them can cover it. Never hidden by a setting: it is how the person sees, in Sill itself, that their
-/// microphone is live on the Mac (iOS's own dot is gone in Full Screen).
-struct MicrophoneLight: View {
-    @ObservedObject var client: StreamClient
-    /// The symbol alone (a panel open over the picture: LiveSigns.compact).
-    var compact = false
-
-    /// The harness's photos (`-SillMicCase inuse`): the mock records nothing, so the sign is shown as if it did.
+    /// The harness's photos (`-SillMicCase inuse`): the mock records nothing, so the microphone counts as heard as if it did.
     #if DEBUG
-    static var debugShown = false
+    static var debugMicrophoneHeard = false
     #else
-    static let debugShown = false
+    static let debugMicrophoneHeard = false
     #endif
 
-    /// Whether the Mac hears this window's microphone now: it runs, and the Mac says an app uses it.
-    static func shows(_ client: StreamClient) -> Bool {
-        (client.micRuns || debugShown) && client.micState?.state == MicrophoneState.inUse
-    }
-
-    var body: some View {
-        if Self.shows(client) {
-            HStack(spacing: 5) {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(minHeight: 16)
-                if !compact {
-                    Text(MicrophonePolicy.Copy.light)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(.black.opacity(0.55), in: Capsule())
-            .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
-            .foregroundStyle(Color.orange)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(MicrophonePolicy.Copy.lightSpoken(mac: client.macName.isEmpty ? "Your Mac" : client.macName))
-            .allowsHitTesting(false)
-        }
+    /// Whether the Mac hears this window's microphone now: it runs, and the Mac says an app uses it. What the Settings
+    /// footnote and VoiceOver say; on the screen iOS's own dot shows it (SystemDots).
+    var microphoneHeard: Bool {
+        (micRuns || Self.debugMicrophoneHeard) && micState?.state == MicrophoneState.inUse
     }
 }

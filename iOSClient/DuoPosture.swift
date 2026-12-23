@@ -31,6 +31,12 @@ enum FoldInfo: Equatable {
         return nil
     }
 
+    /// The same fold in the space of a view whose origin is `x`, `y` back from this one's (minus: further on).
+    func moved(x: CGFloat, y: CGFloat) -> FoldInfo {
+        guard let band, x != 0 || y != 0 else { return self }
+        return .known(band.offsetBy(dx: x, dy: y))
+    }
+
     /// A fold down the middle of a screen held sideways: the book pose.
     var verticalBand: CGRect? {
         guard let band, band.height > band.width else { return nil }
@@ -132,7 +138,7 @@ struct DuoPosture: Equatable {
     /// width, so Sill has all 951 pt and the book pose's bar keeps its regular size (`bookBar`). It
     /// stays on the cover, as on an iPhone, and on every other screen in every pose (the connect
     /// screen keeps the clock and the Wi-Fi it asks about). The alternatives: `pose == .laptop ||
-    /// pose == .flatPortrait` here keeps it sideways; dropping StreamScreen's `.duoStatusBar` line
+    /// pose == .flatPortrait` here keeps it sideways; dropping it from StreamScreen's `SystemDotsBar`
     /// keeps it everywhere.
     static func hidesStatusBar(_ pose: Pose) -> Bool {
         pose == .laptop || pose == .flatPortrait || pose == .book || pose == .flatLandscape

@@ -155,3 +155,64 @@ extension StreamClient {
         MicrophoneSwitch.shared.set(on)
     }
 }
+
+/// Mic and Camera in the key row (PhoneKeyRow.Toggle; Noah, 2026-12-23): which this Mac takes from this device now, which are
+/// on, and what a tap does: the switch, as Settings' own row turns it, and on from off where iOS refuses the microphone or the
+/// camera, Settings at that row, where Open Settings is. Made afresh by the screen that draws the row; empty, there are none.
+@MainActor struct ShareKeys {
+    private(set) var shown: [PhoneKeyRow.Toggle] = []
+    private(set) var on: Set<PhoneKeyRow.Toggle> = []
+    private var client: StreamClient?
+    private var openSettingsAt: (SettingsMenus.Row) -> Void = { _ in }
+
+    nonisolated init() {}
+
+    init(_ client: StreamClient, openSettingsAt: @escaping (SettingsMenus.Row) -> Void) {
+        self.client = client
+        self.openSettingsAt = openSettingsAt
+        let camera = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
+        shown = PhoneKeyRow.toggles(microphone: MicrophonePolicy.offersKey(client.microphoneInputs),
+                                    camera: CameraPolicy.offersKey(row: camera, state: client.cameraState?.state))
+        if client.sharesMicrophone || MicrophoneSwitch.shared.asking { on.insert(.microphone) }
+        if client.sharesCamera { on.insert(.camera) }
+    }
+
+    static func symbol(_ toggle: PhoneKeyRow.Toggle, on: Bool) -> String {
+        switch toggle {
+        case .microphone: return on ? "mic.fill" : "mic.slash"
+        case .camera: return on ? "video.fill" : "video.slash"
+        }
+    }
+
+    /// VoiceOver's name for the cap: the switch's own, as in Settings.
+    func label(_ toggle: PhoneKeyRow.Toggle) -> String {
+        toggle == .microphone ? MicrophonePolicy.Copy.rowTitle : CameraPolicy.Copy.row
+    }
+
+    /// And its state.
+    func value(_ toggle: PhoneKeyRow.Toggle) -> String {
+        guard let client else { return "" }
+        let mac = client.macName.isEmpty ? "the Mac" : client.macName, lit = on.contains(toggle)
+        switch toggle {
+        case .microphone: return MicrophonePolicy.Copy.keySpoken(on: lit, heard: client.microphoneHeard, mac: mac)
+        case .camera: return CameraPolicy.Copy.keySpoken(on: lit, capturing: client.cameraLook.capturing, app: client.cameraState?.app, mac: mac)
+        }
+    }
+
+    func tap(_ toggle: PhoneKeyRow.Toggle) {
+        guard let client else { return }
+        client.noteAction()
+        let turnOn = !on.contains(toggle)
+        switch toggle {
+        case .microphone:
+            client.shareMicrophone(turnOn)
+            if turnOn, MicrophoneSwitch.shared.permission == .denied { openSettingsAt(.microphone) }
+        case .camera:
+            client.shareCamera(turnOn)
+            if turnOn, [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) { openSettingsAt(.camera) }
+        }
+        #if DEBUG
+        print("share: \(toggle) \(turnOn ? "on" : "off") from the key row")
+        #endif
+    }
+}

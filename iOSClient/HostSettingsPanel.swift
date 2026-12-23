@@ -74,6 +74,9 @@ struct HostSettingsPanel: View {
     /// pane's content keeps clear of it. The window's (StreamScreen's `deviceInsets`; in the harness its fake
     /// screen's), since a reader that ignores an edge reports no inset there, this pane's own included.
     var bottomInset: CGFloat = 0
+    /// The row it opens at, on its menu's page (StreamScreen's `openSettings(at:)`); nil: the first screen, as ever.
+    var startRow: SettingsMenus.Row? = nil
+    @State private var startRowSeen = false
 
     /// Full Screen's row: whether a hide can start now (FullScreenPolicy.hideAllowed, the panel itself not
     /// counted), whether Sill's window covers the screen (FullScreenPolicy.offered: the footnote says why the
@@ -402,12 +405,21 @@ struct HostSettingsPanel: View {
             }
             .ignoresSafeArea()
         }
-        .onAppear { headerFocus = page == nil ? .first : .page }
+        .onAppear {
+            // Opened at a row: its menu's page at once, with no motion of its own under the pane's.
+            if let startRow, page == nil, let its = SettingsMenus.page(of: startRow) {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { page = its }
+            }
+            headerFocus = page == nil ? .first : .page
+        }
         #if DEBUG
         .task { await SettingsHarness.run(harnessStep) }
         #endif
         // VoiceOver goes to the new page's title, and back to the menu it came from.
         .onChange(of: page) { old, new in
+            if new == nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
                 if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
@@ -607,7 +619,7 @@ struct HostSettingsPanel: View {
             // Where the person left these rows, through a turn, a fold or a closing (SettingsPlaceKeeper).
             .environment(\.settingsScreen, screen)
             .settingsPlace(screen, reader)
-            .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
+            .onAppear { if let id = startRow ?? Self.startsAt, startRow == nil || !startRowSeen { reader.scrollTo(id, anchor: .top) } }
             #if DEBUG
             .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
             #endif

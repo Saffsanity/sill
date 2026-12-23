@@ -876,7 +876,11 @@ struct LayoutHarness: View {
                 guard n.count == 4 else { return nil }
                 return EdgeInsets(top: n[0], leading: n[1], bottom: n[2], trailing: n[3])
             }
-            let hidden = streamScreen && DuoPosture.hidesStatusBar(DuoPosture(hinge: hinge ?? .unknown).pose(size))
+            // But while the mock's microphone or camera runs, when Sill leaves it shown for iOS's dot (SystemDots).
+            let defaults = UserDefaults.standard
+            let live = SystemDotsBar.asks(defaults.string(forKey: "SillMicCase") == "inuse"
+                || defaults.string(forKey: "SillCameraCase") == "inuse" && defaults.bool(forKey: StreamClient.shareCameraKey))
+            let hidden = streamScreen && !live && DuoPosture.hidesStatusBar(DuoPosture(hinge: hinge ?? .unknown).pose(size))
             return DuoPosture.displayInsets(size, statusBarHidden: hidden)
                 .map { EdgeInsets(top: $0.top, leading: $0.leading, bottom: $0.bottom, trailing: $0.trailing) }
         }
