@@ -247,10 +247,17 @@ enum StatsForNerds {
         // Only of a second in which the picture ran at the screen's rate: else there is no rhythm to miss.
         if let e = f.even, let longest = e.longest {
             let macs = e.macs > 0 ? " (\(e.macs) the Mac skipped)" : ""
-            let held = e.held > 0 ? ["\(e.held) held"] : []
-            let lead = f.lead.map { "\(EvenMotion.title) \(number($0))" }
-            picture.append(Row(text: (["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"] + held + (lead.map { [$0 + " ms"] } ?? [])).joined(separator: " · "),
-                               spoken: (["\(e.repeats) refreshes repeated\(macs)", "longest \(number(longest)) milliseconds"] + held + (lead.map { [$0 + " milliseconds"] } ?? [])).joined(separator: ", ")))
+            var text: [String] = ["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"]
+            var spoken: [String] = ["\(e.repeats) refreshes repeated\(macs)", "longest \(number(longest)) milliseconds"]
+            if e.held > 0 {
+                text.append("\(e.held) held")
+                spoken.append("\(e.held) held")
+            }
+            if let lead = f.lead {
+                text.append("\(EvenMotion.title) \(number(lead)) ms")
+                spoken.append("\(EvenMotion.title) \(number(lead)) milliseconds")
+            }
+            picture.append(Row(text: text.joined(separator: " · "), spoken: spoken.joined(separator: ", ")))
         }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"
