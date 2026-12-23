@@ -595,6 +595,9 @@ final class HEVCDisplayView: UIView {
             guard isKeyframe else { waitedCount += 1; return }
             waitingForKeyframe = false
         }
+        #if DEBUG
+        if HDRTest.logs, isKeyframe, hdr.isOn { measure(data, desc) }
+        #endif
 
         let count = data.count
         var block: CMBlockBuffer?
@@ -711,6 +714,16 @@ final class HEVCDisplayView: UIView {
     var asksOnlyTheNewerWay = false
     /// An HDR picture shows (HDRTest.look). Main thread.
     private(set) var showsHDR = false
+    /// `-SillHDRLog 1`: how many times white the last keyframe's brightest is (HDRTest.brightest). Main thread.
+    private(set) var brightest: Double?
+
+    /// On `renderQueue`: that keyframe measured, off it.
+    private func measure(_ frame: Data, _ format: CMVideoFormatDescription) {
+        HDRTest.measures.async { [weak self] in
+            let top = HDRTest.brightest(frame, format)
+            DispatchQueue.main.async { self?.brightest = top < 0 ? nil : top }
+        }
+    }
     /// When the picture was first interrupted, for the console's "back, N ms after" line.
     private var interruptedAt: CFTimeInterval?
     /// `-SillKeyframeLost <n>` (ContentView's harness contract): the first n keyframes that end a wait

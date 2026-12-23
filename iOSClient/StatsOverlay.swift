@@ -179,6 +179,10 @@ final class StatsSampler: ObservableObject {
             f.codec = HDRWords.codec(client.hdrPicture)     // the only codec the display view decodes, and its light
             if client.hdrPicture.isOn, let room = HDRScreen.room(of: client.displayView.window?.windowScene?.screen) {
                 f.room = HDRWords.room(now: room.now, most: room.most)
+                #if DEBUG
+                // -SillHDRLog: what the frames hold, beside what the screen gives, for one screenshot.
+                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most) + " · picture up to \(client.displayView.brightest.map(HDRTestPlan.times) ?? "?")×" }
+                #endif
             }
         }
         f.scale = host?.settings.captureScale

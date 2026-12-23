@@ -4,6 +4,7 @@ import CoreMedia
 import StreamProtocol
 import SwiftUI
 import UIKit
+import VideoToolbox
 
 /// `-SillHDRTest 1` (Noah, 2026-12-23: "I can't see the HDR in the right square"): whether this device's screen goes over white
 /// for Sill, with no Mac and no network in it, and what stands in the way if not. The letters HDR at 4 times white in a white
@@ -65,10 +66,43 @@ enum HDRTest {
         return out.isEmpty ? "nothing round it clips, masks or fades" : out.reversed().joined(separator: "; ")
     }
 
+    /// The frame as a sample to be shown at once.
+    static func sample(_ frame: Data, _ format: CMVideoFormatDescription) -> CMSampleBuffer? {
+        var block: CMBlockBuffer?, sample: CMSampleBuffer?, size = frame.count
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil, customBlockSource: nil, offsetToData: 0,
+                                                 dataLength: size, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr, let block else { return nil }
+        _ = frame.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: size) }
+        guard CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: 1, sampleTimingEntryCount: 0, sampleTimingArray: nil,
+                                        sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == noErr, let sample else { return nil }
+        if let first = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?)?.firstObject as? NSMutableDictionary {
+            first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
+        }
+        return sample
+    }
+
+    /// With `-SillHDRLog 1`: how many times white the brightest of a stream's keyframe is, by a decoder of the test's own, so a
+    /// picture that came with nothing over white is told from a screen that shows none of it. On `measures`; -1 for none.
+    static func brightest(_ frame: Data, _ format: CMVideoFormatDescription) -> Double {
+        let curve = HDRPicture.curve(format)
+        var session: VTDecompressionSession?
+        let wants = [kCVPixelBufferPixelFormatTypeKey: HDRPicture.decodedFormat] as CFDictionary
+        guard curve.isOn, let sample = sample(frame, format),
+              VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil, imageBufferAttributes: wants,
+                                           outputCallback: nil, decompressionSessionOut: &session) == noErr, let session else { return -1 }
+        defer { VTDecompressionSessionInvalidate(session) }
+        var top = -1.0
+        VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { _, _, image, _, _ in
+            if let image { top = HDRPicture.brightest(image, curve: curve) }
+        }
+        VTDecompressionSessionWaitForAsynchronousFrames(session)
+        return top
+    }
+    static let measures = DispatchQueue(label: "sill.hdrlog", qos: .utility)
+
     /// A stream's line, once a second while its picture is HDR (HEVCDisplayView.followScreen).
     @MainActor static func look(_ view: HEVCDisplayView) {
         guard !asked, view.showsHDR else { return }
-        print("hdr: \(screens(view.window)); \(device(view)); \(layers(view.layer)); \(parents(view))")
+        print("hdr: brightest in the frames \(view.brightest.map(HDRTestPlan.times) ?? "not measured yet")× white; \(screens(view.window)); \(device(view)); \(layers(view.layer)); \(parents(view))")
     }
 }
 
@@ -190,7 +224,7 @@ final class HDRTestRun: ObservableObject {
             view.video.videoGravity = .resizeAspect
             guard let format = HEVCDisplayView.format(sets) else { say("The frame's format was refused."); return 1 }
             print("hdrtest:   \(HDRPicture.told(format))")
-            feed = { if let sample = Self.sample(frame, format) { view.video.enqueue(sample) } }
+            feed = { if let sample = HDRTest.sample(frame, format) { view.video.enqueue(sample) } }
             shown = view
         case .before, .sill, .stream, .streamHLG:
             // The view and the queue the stream uses: `apply` and `enqueue` off the main thread.
@@ -220,20 +254,6 @@ final class HDRTestRun: ObservableObject {
         end()
         if placed { shown.removeFromSuperview() }
         return most
-    }
-
-    /// The frame as a sample to be shown at once.
-    private static func sample(_ frame: Data, _ format: CMVideoFormatDescription) -> CMSampleBuffer? {
-        var block: CMBlockBuffer?, sample: CMSampleBuffer?, size = frame.count
-        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil, customBlockSource: nil, offsetToData: 0,
-                                                 dataLength: size, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr, let block else { return nil }
-        _ = frame.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: size) }
-        guard CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: 1, sampleTimingEntryCount: 0, sampleTimingArray: nil,
-                                        sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == noErr, let sample else { return nil }
-        if let first = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?)?.firstObject as? NSMutableDictionary {
-            first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
-        }
-        return sample
     }
 
     /// The same picture as an image in PQ, which iOS shows in HDR by itself.

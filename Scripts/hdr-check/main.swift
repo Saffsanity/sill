@@ -55,7 +55,7 @@ func description(_ sets: ParameterSets) -> CMVideoFormatDescription? {
 
 /// The luma code (0 to 1) in the middle of the letter H's left bar, and of the white beside it, out of a keyframe decoded in
 /// 10 bits by the software decoder.
-func decodedCodes(_ data: Data, _ desc: CMVideoFormatDescription) -> (letter: Double, white: Double)? {
+func decodedCodes(_ data: Data, _ desc: CMVideoFormatDescription) -> (letter: Double, white: Double, brightest: Double)? {
     var session: VTDecompressionSession?
     VTDecompressionSessionCreate(allocator: nil, formatDescription: desc,
                                  decoderSpecification: [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: false] as CFDictionary,
@@ -68,13 +68,13 @@ func decodedCodes(_ data: Data, _ desc: CMVideoFormatDescription) -> (letter: Do
     CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: desc, sampleCount: 1, sampleTimingEntryCount: 0, sampleTimingArray: nil,
                               sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
     guard let sample else { return nil }
-    var out: (Double, Double)?
+    var out: (Double, Double, Double)?
     VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { _, _, image, _, _ in
         guard let image else { return }
         CVPixelBufferLockBaseAddress(image, .readOnly); defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
         let row = CVPixelBufferGetBaseAddressOfPlane(image, 0)! + height / 2 * CVPixelBufferGetBytesPerRowOfPlane(image, 0)
         func code(_ x: Double) -> Double { (Double(row.assumingMemoryBound(to: UInt16.self)[Int(x * Double(width))] >> 6) - 64) / 876 }
-        out = (code(HDRTestPlan.inLetter), code(HDRTestPlan.besideLetter))
+        out = (code(HDRTestPlan.inLetter), code(HDRTestPlan.besideLetter), HDRPicture.brightest(image, curve: HDRPicture.curve(desc)))
     }
     VTDecompressionSessionWaitForAsynchronousFrames(session)
     return out
@@ -149,6 +149,7 @@ for hdr in [HDRChoice.pq, .hlg] {
     guard let got = decodedCodes(data, desc) else { check(false, "\(name): the letters' frame decoded"); continue }
     let letter = HDRPicture.timesWhite(got.letter, in: hdr), white = HDRPicture.timesWhite(got.white, in: hdr)
     check(abs(letter - 4) < 0.15 && abs(white - 1) < 0.03, "\(name): 4 times white comes out as \(String(format: "%.2f", letter)), white as \(String(format: "%.2f", white))")
+    check(abs(got.brightest - 4) < 0.3, "\(name): the brightest of the frame, as Stats for Nerds says it with -SillHDRLog: \(String(format: "%.2f", got.brightest))")
 }
 if let at = CommandLine.arguments.firstIndex(of: "--write"), CommandLine.arguments.count > at + 1, pictures.count == 2 {
     var text = "#if DEBUG\nimport Foundation\n\n/// The HDR test's picture (HDRTest) as Sill's encoder makes it, a keyframe with its parameter sets in each curve. Written by\n"
