@@ -23,3 +23,8 @@ Issue #154 asks for an area in the app acknowledging all supporters and contribu
   people. Each name opens the person’s GitHub page."
 - Photos: `-SillSettings 1 -SillSettingsScroll thanks` (the row), `-SillThanks 1` (the page, DEBUG only); the Mac's
   sheet in `-SillRenderPreviews` as thanks-light.png and thanks-dark.png.
+- 2026-12-22: Noah is first among the contributors in both apps, with one line, "Creator and maintainer of Sill" (his
+  word of 2026-12-21; until now only in the 0.7.1 test tree, a0f7b01b, #575). `Thanks.maker`, apart from
+  `contributors`, which stays what the site's page lists: the site has no line for him. The contributors' footnote is
+  now "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page." The check
+  has three cases more and three mutants (W3 to W5). `-SillThanks 2` opens the page at that row (DEBUG only).

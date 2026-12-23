@@ -524,7 +524,8 @@ Sill asking to be sent; `-SillFiles incoming|picking|receiving|received|received
 receiveStopped`: a transfer from the Mac, the mock Mac then giving files, so Get Files and the
 receiving switches show; `-SillSettingsScroll files` starts the panel at the Files rows),
 `-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
-`-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only),
+`-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only; `-SillThanks 2` the same scrolled to
+the Contributors, Sill's maker first),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in
