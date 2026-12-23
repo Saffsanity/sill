@@ -1,0 +1,131 @@
+#if DEBUG
+import QuartzCore
+import SwiftUI
+
+/// DEBUG: how many frames a second each of Sill's own moves draws (docs/full-rate-plan.md). Each move's line is on the console,
+/// and the latest three at the screen's foot (`MoveCountLine`) with `-SillMoveFrames 1`, or on a device while Stats for Nerds is
+/// on: "open settings 120 · scrolled 119 a second", the last one last.
+///
+/// A frame is a refresh of the screen before which an animation of Sill's gave its place, or rows under a finger, or gliding
+/// after it, changed theirs. A move is named by the code that began it, or the view it is in. On a simulator the screen is the
+/// Mac's window at 60: there the numbers that count are Sill's own work for a frame and, with `-SillFullRateBeat 120`, the
+/// `places` a second; the rate itself only a device says. What moves in Core Animation (the style round the camera, the
+/// microphone's level) is not counted here, for no code of Sill's runs at its frames.
+/// * `-SillFullRate 0`: nothing asked and nothing told, as before 2026-12-23, to compare.
+@MainActor final class MoveCount: ObservableObject {
+    static let shared = MoveCount()
+    nonisolated static let asks = UserDefaults.standard.object(forKey: "SillFullRate") == nil || UserDefaults.standard.bool(forKey: "SillFullRate")
+    nonisolated static let timed = UserDefaults.standard.integer(forKey: "SillFullRateBeat")
+    nonisolated static let shown = UserDefaults.standard.bool(forKey: "SillMoveFrames")
+
+    @Published private(set) var said = ""
+    var asked: Int?
+
+    private struct Run {
+        let site: UInt?         // nil: rows scrolled
+        let began: Double
+        var others = 0
+        var first: Double?
+        var last: Double?
+        var frames = 0          // steps of `spans`
+        var spans = 0.0         // seconds between one frame and the next, the hand's rests left out
+        var longest = 0.0
+        var work: [Double] = []
+        var refreshes = 0
+        var since: Double?
+        var until: Double?
+        var places = 0
+    }
+    private var run: Run?
+    private var latest: [(name: String, rate: Int)] = []
+
+    private init() { Moves.names = Self.shown }
+
+    func names(_ on: Bool) { Moves.names = on || Self.shown }
+
+    /// The screen refreshed: what gave a place since the last time is a frame.
+    func refreshed(at t: Double, draws: Bool, scrolled: Bool, over: Bool) {
+        let drawn = Moves.takeDrawn()
+        if let new = drawn.began, new.site != run?.site || run?.first != nil {
+            end()
+            run = Run(site: new.site, began: new.at)
+        }
+        if run != nil, run!.site != nil, !draws { end() }
+        if run?.site == nil, let site = drawn.sites.first { end(); run = Run(site: site, began: t) }
+        if run == nil, scrolled { run = Run(site: nil, began: t) }
+        if over { end(); return }
+        guard run != nil else { return }
+        run!.refreshes += 1
+        if run!.since == nil { run!.since = t }
+        run!.until = t
+        run!.others = max(run!.others, drawn.sites.filter { $0 != run!.site }.count)
+        run!.places = drawn.places
+        if run!.site == nil ? scrolled : !drawn.sites.isEmpty {
+            if let last = run!.last {
+                // A finger that rests, or the moment between two flicks, is no late frame.
+                if run!.site != nil || t - last < 0.1 {
+                    run!.frames += 1; run!.spans += t - last; run!.longest = max(run!.longest, t - last)
+                }
+            } else {
+                run!.first = t
+            }
+            run!.last = t
+        }
+        // Sill's own work for this refresh, from its tick to the end of the main thread's turn, Core Animation's commit in it.
+        let began = CACurrentMediaTime()
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 3_000_000) { [weak self] _, _ in
+            let took = CACurrentMediaTime() - began
+            MainActor.assumeIsolated { self?.run?.work.append(took) }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }
+
+    private func end() {
+        guard let r = run else { return }
+        run = nil
+        guard let first = r.first, let last = r.last, r.frames > 4, r.spans > 0 else { return }
+        let rate = Int((Double(r.frames) / r.spans).rounded())
+        let screen = r.refreshes > 1 ? Int((Double(r.refreshes - 1) / max((r.until ?? 0) - (r.since ?? 0), 0.001)).rounded()) : 0
+        let work = r.work.sorted()
+        func ms(_ s: Double) -> String { String(format: "%.1f", s * 1000) }
+        let name = r.site.map(Moves.name) ?? "scrolled"
+        var line = "move frames: \(name)\(r.others > 0 ? " and \(r.others) more" : ""): \(r.frames + 1) frames, \(rate) a second, the longest \(ms(r.longest)) ms; the screen \(screen) Hz"
+        line += asked.map { ", asked for \($0)" } ?? ", not asked"
+        if let typical = work.isEmpty ? nil : work[work.count / 2], let worst = work.last {
+            line += "; Sill's work for one \(ms(typical)) ms (worst \(ms(worst)))"
+        }
+        if r.site != nil {
+            line += "; the first \(ms(first - r.began)) ms after it began; \(r.places) places, \(Int((Double(r.places) / max(last - r.began, 0.001)).rounded())) a second"
+        }
+        print(line)
+        latest.removeAll { $0.name == name }
+        latest.append((name, rate))
+        latest = latest.suffix(3)
+        said = latest.map { "\($0.name) \($0.rate)" }.joined(separator: " · ") + " a second"
+    }
+}
+
+/// MoveCount's line, at the screen's foot in the home indicator's room.
+struct MoveCountLine: View {
+    @ObservedObject private var count = MoveCount.shared
+    @AppStorage(StatsForNerds.key) private var stats = StatsForNerds.defaultOn
+    private var shows: Bool { MoveCount.shown || (stats && UserDefaults.standard.string(forKey: "SillLayout") == nil) }
+
+    var body: some View {
+        Group {
+            if shows, !count.said.isEmpty {
+                Text(verbatim: count.said)
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Color.orange)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 60)
+                    .padding(.bottom, 1)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: shows, initial: true) { _, shows in MoveCount.shared.names(shows) }
+    }
+}
+#endif

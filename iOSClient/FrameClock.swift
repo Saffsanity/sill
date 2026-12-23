@@ -137,6 +137,7 @@ final class FrameClock {
         lock.unlock()
         link?.isPaused = !tick
         link?.add(to: .main, forMode: .common)
+        say()
         #if DEBUG
         let asked = ask.map { "asks for \($0.preferred) Hz (\($0.minimum) to \($0.maximum)) while anything moves" } ?? "counts only"
         let of = stream.map { "\($0) fps" } ?? "unknown"
@@ -154,8 +155,11 @@ final class FrameClock {
         let starts = !ticking
         if starts { ticking = true; tickedAt = now }
         lock.unlock()
-        if starts { link?.isPaused = false }
+        if starts { link?.isPaused = false; say() }
     }
+
+    /// Whether the screen runs at its full rate for the picture now (ScreenPace). Main thread.
+    private func say() { ScreenPace.runs(self, at: link?.isPaused == false ? ask : nil) }
 
     // MARK: The frames, from any queue
 
@@ -179,7 +183,7 @@ final class FrameClock {
             }
         }
         lock.unlock()
-        if starts { DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false } }
+        if starts { DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false; self?.say() } }
     }
 
     /// With Even Motion on, the refresh the frame that arrived at `t` is for and when to show it; nil, at once: the switch off,
@@ -292,7 +296,7 @@ final class FrameClock {
         if !moves { ticking = false }
         lock.unlock()
         // A frame that comes from here on finds the clock stopped and starts it again (`came`), after this returns.
-        if !moves { link.isPaused = true }
+        if !moves { link.isPaused = true; say() }
     }
 
     /// The link's target, which it holds: the clock itself goes with its view.

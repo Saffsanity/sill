@@ -18,30 +18,6 @@ var fails = 0, passes = 0
 func check(_ name: String, _ ok: Bool) { if !ok { fails += 1; print("FAIL", name) } else { passes += 1; print("ok  ", name) } }
 func near(_ a: CGFloat, _ b: CGFloat, _ by: CGFloat = 0.01) -> Bool { abs(a - b) <= by }
 
-// MARK: - The screen at its full rate (Noah, 2026-12-23: "It should run at 120Hz for 120Hz displays")
-
-do {
-    var rate = SettingsRate()
-    check("at rest: nothing drawn for nothing, the screen asked for nothing", !rate.draws(at: 100) && !rate.asks(at: 100))
-    rate.moves(at: 100, lasting: 0.35)
-    /// How far from its place a spring that takes `duration` (bounce 0: critically damped) still is, `t` after its start.
-    func left(_ travel: Double, _ duration: Double, _ t: Double) -> Double {
-        let w = 2 * Double.pi / duration
-        return travel * (1 + w * t) * exp(-w * t)
-    }
-    let refreshes = stride(from: 100.0, to: 102.0, by: 1.0 / 120)
-    check("while it moves it is drawn at each refresh until it stands still, the Duo's inner screen its whole height",
-          refreshes.allSatisfy { rate.draws(at: $0) || left(1_100, 0.35, $0 - 100) < 0.1 })
-    check("and the screen asked for its full rate all that time", refreshes.allSatisfy { !rate.draws(at: $0) || rate.asks(at: $0) })
-    check("not a second longer than it takes", !rate.draws(at: 101) && !rate.asks(at: 101))
-    rate.moves(at: 100.1, lasting: 0.25)
-    check("a shorter move begun meanwhile ends none sooner", rate.draws(at: 100.69))
-    rate.used(at: 200)
-    check("a finger or a scroll: the full rate, and nothing for SwiftUI to draw", rate.asks(at: 200) && !rate.draws(at: 200))
-    check("and on between two steps of a scroll, or while a switch turns", rate.asks(at: 200.4))
-    check("then the screen rests", !rate.asks(at: 200.6))
-}
-
 // MARK: - A page over the first screen
 
 for width: CGFloat in [320, 382, 466, 594, 678, 669, 951, 1024, 1366] {
@@ -358,8 +334,8 @@ func source(_ n: Int, _ path: String) -> String {
 }
 let pager = source(1, "iOSClient/SettingsPager.swift"), panel = source(2, "iOSClient/HostSettingsPanel.swift")
 let streamScreen = source(3, "iOSClient/StreamScreen.swift")
-let pace = source(4, "iOSClient/SettingsPace.swift"), client = source(5, "iOSClient/StreamClient.swift")
-check("the sources read", pager.count > 5_000 && panel.count > 10_000 && streamScreen.count > 10_000 && pace.count > 5_000 && client.count > 100_000)
+let client = source(4, "iOSClient/StreamClient.swift")
+check("the sources read", pager.count > 5_000 && panel.count > 10_000 && streamScreen.count > 10_000 && client.count > 100_000)
 /// The code of a declaration, from its first line to the next blank line at its own depth.
 func part(_ text: String, _ from: String, to: String) -> String {
     guard let a = text.range(of: from), let b = text.range(of: to, range: a.upperBound..<text.endIndex) else { return "" }
@@ -386,24 +362,8 @@ check("Settings comes up and goes down the same way, ground and rows as one",
       pager.contains(".modifier(active: MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout())")
       && streamScreen.contains("reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))")
       && streamScreen.contains(".transition(settingsTransition(height: geo.size.height, topInset: insets.top))"))
-// SwiftUI's animations ask an iPhone's screen for nothing, which then gives 60 (Noah, 2026-12-23: "The settings menu looks low
-// frame rate when it appears and is in use").
-check("each of Settings' moves told as it begins", streamScreen.contains("        settingsPace.moves(.open)\n        withAnimation(")
-      && streamScreen.contains("        settingsPace.moves(.close)\n        withAnimation(")
-      && panel.contains("        pace.moves(.page)\n        withAnimation(pageMotion) { page = p }")
-      && panel.contains("        pace.moves(.back)\n        withAnimation(pageMotion) { page = nil }")
-      && pager.contains("        pace.moves(.settle)\n        withAnimation(motion) { pull = 0 }")
-      && panel.components(separatedBy: "withAnimation(").count == 3 && pager.components(separatedBy: "withAnimation(").count == 2)
-check("each step of a scroll, and each touch", pager.contains("screen.pace.scrolled()")
-      && pace.contains("let new = TouchWatch { [weak self] in self?.touched() }"))
-check("the screen asked for its fastest, whatever the stream's rate", pace.contains("FramePace.ask(stream: fastest, screen: fastest)")
-      && pace.contains("link?.preferredFrameRateRange = CAFrameRateRange(minimum: Float(ask.minimum), maximum: Float(ask.maximum), preferred: Float(ask.preferred))"))
-check("SwiftUI draws at each refresh while something moves, and the link goes at rest",
-      pace.contains("        #else\n        if rate.draws(at: now) { beat.count &+= 1 }\n        #endif\n        if !rate.asks(at: now) { stop() }")
-      && pace.contains("Anchor(pace: pace, count: beat.count)")
-      && streamScreen.contains(".modifier(SettingsPaced(pace: settingsPace, client: client, open: settingsOpen))"))
-check("the watch of the touches takes none", pace.contains("cancelsTouchesInView = false") && pace.contains("func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }")
-      && !pace.contains("state = .began") && !pace.contains("state = .recognized"))
+// Settings moves at the screen's full rate as everything of Sill's does (Tests/checks/full-rate); a frame of it is late where the
+// screen under it is drawn anew.
 check("under Settings nothing is published that only the screen under it shows",
       client.contains("if !underSettings || remoteRoute != nil { objectWillChange.send() }")
       && client.contains("if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }")
@@ -411,8 +371,9 @@ check("under Settings nothing is published that only the screen under it shows",
       && client.contains("if !self.underSettings || self.windows != list.windows { self.windows = list.windows }")
       && client.contains("if !self.underSettings || self.active != list.active { self.active = list.active }"))
 check("and the windows' pictures that came meanwhile are shown once it has gone", client.contains("if !came.isEmpty { thumbnails.merge(came) { $1 } }")
-      && pace.contains("if self?.open != true { client?.underSettings = false }")
-      && pace.contains("        open = false\n        watches()\n        stop()\n        client.underSettings = false"))
+      && streamScreen.contains(".modifier(SettingsCovers(client: client, open: settingsOpen))")
+      && pager.contains("{ if opening == left { client.underSettings = false } }")
+      && pager.contains(".onDisappear { client.underSettings = false }") && pager.contains("static let gone = 2.0"))
 let scroller = part(panel, "    private func part<Content: View>(", to: "    // MARK: Header and foot (pinned)")
 check("a scroll view's width and its rows' are said", scroller.contains(".frame(width: column.width, alignment: .leading)")
       && scroller.contains(".frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)"))
@@ -428,7 +389,7 @@ check("each row known by its place, but the menus' group by its menus", panel.co
       && panel.contains(".modifier(SettingsMark(.menu(p)))"))
 check("the rows go back to their place whenever they are laid out again", scroller.contains(".settingsPlace(screen, reader)")
       && pager.contains("onAppear { screen.place.restore(reader, in: screen.layout) }") && pager.contains(".onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }"))
-check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        pace.moves(.page)\n        withAnimation(pageMotion) { page = p }"))
+check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
       && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))

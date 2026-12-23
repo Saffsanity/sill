@@ -22,6 +22,7 @@ struct SillApp: App {
             ContentView()
                 .keepsHingeDown()       // closed, sideways only with the hinge at the bottom (CoverTurning)
                 .readsDuoPosture()
+                .runsAtFullRate()       // every animation and move of Sill's at the screen's own rate (FullRate)
         }
     }
 }

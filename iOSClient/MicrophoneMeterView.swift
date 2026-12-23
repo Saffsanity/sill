@@ -40,6 +40,7 @@ final class MicrophoneMeterLayers: UIView, MicrophoneMeterSink {
     private var bars: [CALayer] = []
     private let track = CALayer(), fill = CALayer(), mark = CALayer()
     private let wave = CAShapeLayer()
+    private let steps = Steps()
 
     var meter: MicrophoneMeter? {
         didSet {
@@ -62,7 +63,7 @@ final class MicrophoneMeterLayers: UIView, MicrophoneMeterSink {
             track.backgroundColor = UIColor(Palette.text).withAlphaComponent(0.15).cgColor
             fill.backgroundColor = colour
             mark.backgroundColor = UIColor(Palette.text).cgColor
-            for l in [track, fill, mark] { l.anchorPoint = .zero; layer.addSublayer(l) }
+            for l in [track, fill, mark] { l.anchorPoint = .zero; l.delegate = steps; layer.addSublayer(l) }
         case .wave:
             wave.fillColor = colour
             layer.addSublayer(wave)
@@ -70,6 +71,18 @@ final class MicrophoneMeterLayers: UIView, MicrophoneMeterSink {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    /// While the screen runs at its full rate a level goes to its next place at that rate too (ScreenPace); else as Core
+    /// Animation moves any layer, at whatever the screen runs.
+    private final class Steps: NSObject, CALayerDelegate {
+        func action(for layer: CALayer, forKey event: String) -> CAAction? {
+            guard ScreenPace.fast, !CATransaction.disableActions(), event == "position" || event == "bounds" else { return nil }
+            let step = CABasicAnimation(keyPath: event)     // its length and curve are the transaction's (`place`)
+            step.fromValue = (layer.presentation() ?? layer).value(forKey: event)
+            step.preferredFrameRateRange = ScreenPace.range()
+            return step
+        }
+    }
 
     /// On screen and off it: the levels are measured only in between.
     override func didMoveToWindow() {
@@ -87,6 +100,7 @@ final class MicrophoneMeterLayers: UIView, MicrophoneMeterSink {
                     let bar = CALayer()
                     bar.backgroundColor = UIColor(Palette.accent).cgColor
                     bar.cornerRadius = Self.barWidth / 2
+                    bar.delegate = steps
                     layer.addSublayer(bar)
                     return bar
                 }
@@ -150,6 +164,7 @@ final class MicrophoneMeterLayers: UIView, MicrophoneMeterSink {
             wave.path = path
             if seconds > 0, slid > 0 {
                 let slide = CABasicAnimation(keyPath: "transform.translation.x")
+                slide.preferredFrameRateRange = ScreenPace.range()
                 slide.fromValue = Self.waveStep * CGFloat(slid)
                 slide.toValue = 0
                 slide.duration = seconds

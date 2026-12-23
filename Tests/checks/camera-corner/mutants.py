@@ -44,7 +44,7 @@ M = [
     ("moves behind a panel", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && !reduceMotion && !lowPower"),
     ("moves with Reduce Motion", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && front && !lowPower"),
     ("moves in Low Power Mode", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && front && !reduceMotion"),
-    ("60 fps", C, "(minimum: Float(10), maximum: Float(20), preferred: Float(15))", "(minimum: Float(10), maximum: Float(60), preferred: Float(60))"),
+    ("60 fps", C, "(minimum: Float(20), maximum: Float(30), preferred: Float(30))", "(minimum: Float(20), maximum: Float(60), preferred: Float(60))"),
     # Where.
     ("drawn open too", C, "guard closed, !fullScreen, size.width > 0, size.height > 0 else { return nil }",
      "guard !fullScreen, size.width > 0, size.height > 0 else { return nil }"),

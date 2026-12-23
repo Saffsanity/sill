@@ -510,7 +510,7 @@ final class StreamClient: ObservableObject {
     /// Each second as it closes (`linkStats`), whoever draws.
     let linkSeconds = CurrentValueSubject<LinkStats?, Never>(nil)
 
-    /// Settings covers the stream screen, from its opening until it has gone (SettingsPace.covers). Meanwhile what only the
+    /// Settings covers the stream screen, from its opening until it has gone (SettingsCovers). Meanwhile what only the
     /// screen under it shows is not published: each publish draws that whole screen and Settings anew, which is a frame or
     /// more late in whatever Settings is moving (Noah, 2026-12-23: "The settings menu looks low frame rate when it appears and
     /// is in use"). The windows' pictures wait here and are shown as Settings goes. Main thread.

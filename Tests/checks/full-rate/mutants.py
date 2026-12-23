@@ -1,0 +1,116 @@
+"""Mutants of what gives Sill's animations the screen's full rate (docs/full-rate-plan.md). RULES change one file of iOSClient/
+as text, and rules.py must refuse it: most are an animation, a layer or a sheet added without it, as someone would write it.
+CODE changes a rule or a curve, is compiled with the check as one module (../module.py) and must make it fail.
+usage: mutants.py [rules]   with `rules`, the text ones alone (seconds, nothing compiled)"""
+import os, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import module
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+APP = os.path.join(ROOT, "iOSClient")
+ACTION = "        withAnimation(.easeOut(duration: 0.2)) { tour = nil }"
+RULES = [
+    ("a curve of SwiftUI's nobody declared", "StreamScreen.swift", ACTION, ACTION.replace(".easeOut(duration: 0.2)", ".smooth(duration: 0.2)")),
+    ("one by its type's name", "StreamScreen.swift", ACTION, ACTION.replace(".easeOut(duration: 0.2)", "Animation.bouncy")),
+    ("a declared one's namesake without a length", "StreamScreen.swift", ACTION, ACTION.replace(".easeOut(duration: 0.2)", ".easeOut")),
+    ("the older spring", "StreamScreen.swift", ACTION, ACTION.replace(".easeOut(duration: 0.2)", ".spring(response: 0.3)")),
+    ("SwiftUI's own withAnimation", "StreamScreen.swift", ACTION, ACTION.replace("withAnimation", "SwiftUI.withAnimation")),
+    ("the default curve by name", "CameraChip.swift", ".animation(.easeOut(duration: 0.2), value: chip)", ".animation(.default, value: chip)"),
+    ("a keyframe animator", "CameraChip.swift", ".animation(.easeOut(duration: 0.2), value: chip)", ".keyframeAnimator(initialValue: 0, trigger: chip) { v, _ in v } keyframes: { _ in LinearKeyframe(1, duration: 1) }"),
+    ("an animation by UIKit", "StreamScreen.swift", ACTION, "        UIView.animate(withDuration: 0.2) { tour = nil }"),
+    ("rows scrolled by UIKit", "StreamScreen.swift", ACTION, "        rows.setContentOffset(.zero, animated: true)"),
+    ("a layer animated at iOS's 60", "UnlockChip.swift", "import SwiftUI\n", "import SwiftUI\nlet pulse = CABasicAnimation(keyPath: \"opacity\")\n"),
+    ("a style's animation outside its pace", "CameraCornerView.swift", 'run(turn, duration: CameraCorner.rayTurn, offset: 0, on: wheel, "turn")', 'wheel.add(turn, forKey: "turn")'),
+    ("a style's pace never changed", "CameraCornerView.swift", "            next.preferredFrameRateRange = Self.range(now)\n", ""),
+    ("a style that starts again as its pace changes", "CameraCornerView.swift", "        animation.beginTime = epoch\n", ""),
+    ("the wave at iOS's 60", "MicrophoneMeterView.swift", "                slide.preferredFrameRateRange = ScreenPace.range()\n", ""),
+    ("a layer moved by Core Animation of itself", "TouchPadView.swift", "        CATransaction.setDisableActions(true)\n", ""),
+    ("a display link of its own", "UnlockChip.swift", "import SwiftUI\n", "import SwiftUI\nlet link = CADisplayLink(target: Ticker(), selector: #selector(Ticker.tick))\n"),
+    ("a timeline", "UnlockChip.swift", "import SwiftUI\n", "import SwiftUI\nlet clock = TimelineView(.animation) { _ in Text(\"\") }\n"),
+    ("a sheet nobody looked at", "CameraChip.swift", ".animation(.easeOut(duration: 0.2), value: chip)", ".animation(.easeOut(duration: 0.2), value: chip).sheet(isPresented: $more) { More() }"),
+    ("the window's content outside it", "SillApp.swift", "                .runsAtFullRate()", "                "),
+    ("a curve declared and not watched", "FullRateAnimation.swift", "Animation.timingCurve(.easeOut, duration: duration).watched", "Animation.timingCurve(.easeOut, duration: duration)"),
+    ("a curve's line gone, SwiftUI's own in its place", "FullRateAnimation.swift", "    static func easeIn(duration: TimeInterval) -> Animation { Animation.timingCurve(.easeIn, duration: duration).watched }\n", ""),
+    ("the pointer at the stream's rate", "HEVCDisplayView.swift", "        if place != cursorLayer.position { Moves.moved() }", "        "),
+    ("a glide after a finger not followed", "FullRate.swift", "        if scrolled { Moves.moved() }\n", ""),
+    ("the watch of the touches in others' way", "FullRate.swift", "func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }", "func canPrevent(_ other: UIGestureRecognizer) -> Bool { true }"),
+    ("only the stream's rate asked for", "FullRate.swift", "FramePace.ask(stream: fastest, screen: fastest)", "FramePace.ask(stream: 60, screen: fastest)"),
+    ("the screen at 120 and SwiftUI still at 60", "FullRate.swift", "        #else\n        if draws { beat.count &+= 1 }\n        #endif\n", "        #endif\n"),
+    ("the link never let go", "FullRate.swift", "        if !asks { stop() }\n", ""),
+    ("the beat read by nothing", "FullRate.swift", "Anchor(pace: pace, count: beat.count)", "Anchor(pace: pace, count: 0)"),
+    ("the style at rest beside a moving picture", "FrameClock.swift", "link?.isPaused = false; say()", "link?.isPaused = false"),
+]
+P, A, C = "iOSClient/FullRatePolicy.swift", "iOSClient/FullRateAnimation.swift", "iOSClient/CameraCorner.swift"
+CODE = [
+    ("the screen never at rest again", P, "static let linger = 0.5", "static let linger = 5.0"),
+    ("let go between two steps of a flick", P, "static let linger = 0.5", "static let linger = 0.2"),
+    ("SwiftUI drawing for nothing long after", P, "static let still = 0.1", "static let still = 0.6"),
+    ("a finger at rest let go", P, "{ fingers > 0 || now - max(drawnAt, usedAt) < Self.linger }", "{ now - max(drawnAt, usedAt) < Self.linger }"),
+    ("nothing asked for an animation", P, "{ fingers > 0 || now - max(drawnAt, usedAt) < Self.linger }", "{ fingers > 0 || now - usedAt < Self.linger }"),
+    ("nothing asked for rows that glide", P, "{ fingers > 0 || now - max(drawnAt, usedAt) < Self.linger }", "{ fingers > 0 || now - drawnAt < Self.linger }"),
+    ("fewer fingers than none", P, "fingers = max(0, fingers + change)", "fingers += change"),
+    ("an older time ending it sooner", P, "{ drawnAt = max(drawnAt, now) }", "{ drawnAt = now }"),
+    ("another curve", A, "Animation.timingCurve(.easeOut, duration: duration)", "Animation.timingCurve(.easeIn, duration: duration)"),
+    ("another spring", A, "Spring(duration: duration, bounce: bounce)", "Spring(duration: duration, bounce: 0)"),
+    ("a withAnimation that wakes nothing", A, "    let animation = animation?.watched\n    Moves.begins(animation)\n    return try SwiftUI.withAnimation(animation, body)",
+     "    let animation = animation?.watched\n    return try SwiftUI.withAnimation(animation, body)"),
+    ("the default curve not watched", A, "    let animation = animation?.watched\n    Moves.begins(animation)\n    return try SwiftUI.withAnimation(animation, body)",
+     "    Moves.begins(animation)\n    return try SwiftUI.withAnimation(animation, body)"),
+    ("a change with no animation waking it", A, "        guard let animation else { return }\n        #if DEBUG", "        #if DEBUG"),
+    ("a frame that says nothing", A, "        Moves.drew()\n        #endif\n        return animation.animate", "        #endif\n        return animation.animate"),
+    ("woken at each of a finger's moves", A, "guard !s.asking || now - s.tickedAt > 0.5 else { return false }", ""),
+    ("a link that stopped by itself never made again", A, "guard !s.asking || now - s.tickedAt > 0.5 else { return false }", "guard !s.asking else { return false }"),
+    ("a style that holds the screen at 120 for good", C, "static let alwaysFull = false", "static let alwaysFull = true"),
+    ("a style at its resting rate beside a moving picture", C, "alwaysFull || fast || since < paceHolds ? .full : .rest", "alwaysFull || since < paceHolds ? .full : .rest"),
+    ("a style changing its rate at each word typed", C, "static let paceHolds = 1.0", "static let paceHolds = 0.0"),
+    ("a style alone at 60", C, "static let rest = (minimum: Float(20), maximum: Float(30), preferred: Float(30))", "static let rest = (minimum: Float(20), maximum: Float(60), preferred: Float(60))"),
+    ("a style alone at 15 again", C, "static let rest = (minimum: Float(20), maximum: Float(30), preferred: Float(30))", "static let rest = (minimum: Float(10), maximum: Float(20), preferred: Float(15))"),
+]
+
+
+def rules():
+    caught = 0
+    with tempfile.TemporaryDirectory() as t:
+        for name in os.listdir(APP):
+            if name.endswith(".swift"):
+                os.symlink(os.path.join(APP, name), os.path.join(t, name))
+        for name, file, old, new in RULES:
+            text = open(os.path.join(APP, file), encoding="utf-8").read()
+            # The first of them: an example of its kind.
+            if old not in text:
+                print(f"NOT APPLIED {name}: pattern not found in {file}")
+                continue
+            path = os.path.join(t, file)
+            os.remove(path)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace(old, new, 1))
+            r = subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True, text=True)
+            os.remove(path)
+            os.symlink(os.path.join(APP, file), path)
+            failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            hit = r.returncode == 1 and bool(failed)
+            caught += hit
+            print(f"{'caught' if hit else 'MISSED'} {name}{': ' + failed[0][:140] if failed else ''}", flush=True)
+    print(f"text: {caught} of {len(RULES)}")
+    return caught
+
+
+def code():
+    """module.mutate, its count added to the text ones' (one last line for run_mutants)."""
+    import contextlib, io, re
+    class Tee(io.StringIO):
+        def write(self, s):
+            if "mutants caught" not in s: sys.__stdout__.write(s); sys.__stdout__.flush()
+            return super().write(s)
+    out = Tee()
+    with contextlib.redirect_stdout(out):
+        module.mutate("full-rate", CODE, ROOT)
+    return int(re.search(r"(\d+) of \d+ mutants caught", out.getvalue()).group(1))
+
+
+text_only = sys.argv[1:] == ["rules"]
+caught, all_of_them = rules(), len(RULES)
+if not text_only:
+    caught, all_of_them = caught + code(), all_of_them + len(CODE)
+print(f"\n{caught} of {all_of_them} mutants caught")
+sys.exit(0 if caught == all_of_them else 1)

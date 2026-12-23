@@ -12,7 +12,7 @@ import Foundation
 /// * `swipe <0…1>` — a finger's swipe in from the leading edge, holding the page drawn back that share of the width;
 /// * `lift` — that finger lifted: the page goes back;
 /// * `roll <s>` — the rows scrolled up and down for that long, a step at each refresh, as a finger that never rests would
-///   (SettingsPace.roll), for the frames' count (`-SillSettingsFrames 1`);
+///   (FullRate.roll), for the frames' count (`-SillMoveFrames 1`);
 /// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
 ///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
 ///   simulator.
