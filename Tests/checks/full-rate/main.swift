@@ -85,13 +85,13 @@ Moves.wake = { woken += 1 }
 final class Model: ObservableObject { @Published var on = false; @Published var by = false; @Published var held = false }
 struct Moving: View {
     @ObservedObject var model: Model
-    let drew: (CGFloat) -> Void
+    let drew: (Int, CGFloat) -> Void
     var body: some View {
         ZStack {
-            Color.red.frame(width: 20, height: 20).modifier(Slide(x: model.on ? 200 : 0, drew: drew))
-            Color.blue.frame(width: 20, height: 20).modifier(Slide(x: model.by ? 200 : 0, drew: drew))
+            Color.red.frame(width: 20, height: 20).modifier(Slide(x: model.on ? 200 : 0) { drew(0, $0) })
+            Color.blue.frame(width: 20, height: 20).modifier(Slide(x: model.by ? 200 : 0) { drew(1, $0) })
                 .animation(.easeOut(duration: 0.3), value: model.by)
-            Color.green.frame(width: 20, height: 20).modifier(Slide(x: model.held ? 200 : 0, drew: drew))
+            Color.green.frame(width: 20, height: 20).modifier(Slide(x: model.held ? 200 : 0) { drew(2, $0) })
                 .animation(model.held ? .easeInOut(duration: 0.1).repeatForever(autoreverses: true) : .easeOut(duration: 0.1), value: model.held)
         }
         .frame(width: 300, height: 100)
@@ -106,59 +106,89 @@ struct Slide: GeometryEffect {
 
 @MainActor func drawn() {
     let model = Model()
-    var seen: [CGFloat] = []
-    let host = NSHostingView(rootView: Moving(model: model) { seen.append($0) })
+    var seen: [CGFloat] = [], places: [Int: CGFloat] = [:]
+    /// When one of the three was last drawn at a new place: its animation was asked for it just before.
+    var placed = -Double.infinity
+    let host = NSHostingView(rootView: Moving(model: model) { who, x in
+        seen.append(x)
+        if places.updateValue(x, forKey: who) != x { placed = CACurrentMediaTime() }
+    })
     host.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
     // In a window that is never shown: SwiftUI draws in it when it is laid out.
     let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: true)
     window.contentView = host
-    /// `seconds` of the run loop, the view laid out 100 times a second; whether SwiftUI was to draw at each hundredth.
-    func run(_ seconds: Double) -> [Bool] {
+
+    // Judged by the clock and by what SwiftUI drew, never by how many looks there were (until 2026-12-23: a fifth to three
+    // fifths of them had to draw). A busy Mac wakes a resting run loop five times a second, not a hundred, while SwiftUI keeps a
+    // moving one awake, so there most looks are the move's: CI's runner failed on it (#622), and `taskpolicy -b` on the
+    // built check does here.
+    /// A look: when, whether SwiftUI was to draw then, and when something was last drawn at a new place.
+    typealias Look = (at: Double, draws: Bool, placed: Double)
+    /// The run loop, the view laid out up to 100 times a second, a look after each, for `seconds`, or for as long as `more`.
+    func run(_ seconds: Double, while more: () -> Bool = { true }) -> [Look] {
         let began = CACurrentMediaTime()
-        var draws: [Bool] = []
-        while CACurrentMediaTime() - began < seconds {
+        var looks: [Look] = []
+        while CACurrentMediaTime() - began < seconds, more() {
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
             host.needsLayout = true
             host.layoutSubtreeIfNeeded()
-            draws.append(Moves.refreshed(at: CACurrentMediaTime()).draws)
+            let now = CACurrentMediaTime()
+            looks.append((now, Moves.refreshed(at: now).draws, placed))
         }
-        return draws
+        return looks
     }
-    _ = run(0.8)
-    check("nothing of Sill's moves in a view at rest", run(0.3).allSatisfy { !$0 } && !Moves.refreshed(at: CACurrentMediaTime()).asks)
+    /// Until the screen is no longer asked: half a second after the last move; a minute at most, on any Mac.
+    func rest() -> [Look] {
+        var asks = true
+        return run(60) { defer { asks = Moves.refreshed(at: CACurrentMediaTime()).asks }; return asks }
+    }
+    /// At every look just after a new place SwiftUI was to draw (a look a stall kept waiting says nothing), and at more than one.
+    func asked(_ looks: [Look]) -> Bool {
+        let moving = looks.filter { $0.at - $0.placed < 0.05 }
+        return moving.count > 1 && moving.allSatisfy(\.draws)
+    }
+    /// And from a fifth of a second after the last of them, at none; the screen let go.
+    func over(_ looks: [Look]) -> Bool {
+        let rested = looks.filter { $0.at - placed > 0.2 }
+        return !rested.isEmpty && rested.allSatisfy { !$0.draws } && !Moves.refreshed(at: CACurrentMediaTime()).asks
+    }
+    func between() -> Int { Set(seen.filter { $0 > 1 && $0 < 199 }).count }
+
+    _ = rest()
+    check("nothing of Sill's moves in a view at rest", run(0.3).allSatisfy { !$0.draws } && !Moves.refreshed(at: CACurrentMediaTime()).asks)
 
     var before = woken
     withAnimation(.easeOut(duration: 0.3)) { model.on = true }
-    check("withAnimation wakes the screen at once, before a frame is drawn", woken == before + 1)
-    var draws = run(1)
-    check("SwiftUI asks its place until it stands still, and no longer", draws.first == true && draws.filter { $0 }.count > draws.count / 5
-          && draws.filter { $0 }.count < draws.count * 3 / 5 && draws.last == false && !Moves.refreshed(at: CACurrentMediaTime()).asks)
-    check("and it goes all the way, through places between", seen.contains(200) && Set(seen.filter { $0 > 1 && $0 < 199 }).count > 5)
+    check("withAnimation wakes the screen at once, before a frame is drawn", woken == before + 1 && Moves.refreshed(at: CACurrentMediaTime()).draws)
+    var looks = rest()
+    check("SwiftUI asks its place until it stands still, and no longer", asked(looks) && over(looks))
+    check("and it goes all the way, through places between", seen.contains(200) && between() > 5)
 
     seen = []; before = woken
     model.by = true
-    draws = run(1)
-    check(".animation(_:value:) wakes it too, with nothing said where it is written", woken > before && draws.contains(true) && draws.last == false
-          && Set(seen.filter { $0 > 1 && $0 < 199 }).count > 5)
+    // SwiftUI sees the change at its next frame, which wakes the screen.
+    looks = run(60) { woken == before } + rest()
+    check(".animation(_:value:) wakes it too, with nothing said where it is written", woken > before && asked(looks) && over(looks) && between() > 5)
 
     model.held = true
-    draws = run(1.2)
-    check("one that repeats until it is stopped moves all the while", draws.last == true && draws.dropFirst(5).allSatisfy { $0 })
+    looks = run(1.2)
+    check("one that repeats until it is stopped moves all the while", asked(looks) && looks.contains { $0.placed > looks[0].at + 0.6 })
     model.held = false
-    check("and then rests", run(1).last == false)
+    _ = run(0.3)
+    looks = rest()
+    check("and then rests", over(looks))
 
     before = woken
     withAnimation(nil) { model.on = false }
-    check("a change with no animation wakes nothing", woken == before && !run(0.2).contains(true))
+    check("a change with no animation wakes nothing", woken == before && run(0.2).allSatisfy { !$0.draws })
     withAnimation { model.on = true }
-    check("no curve named: SwiftUI's own, watched", woken > before && run(0.3).contains(true))
-    before = woken
-    _ = run(1.6)
+    check("no curve named: SwiftUI's own, watched", woken > before && asked(rest()))
     var ended = false
+    before = woken
     withAnimation(.spring(duration: 0.2, bounce: 0.1)) { model.on = false } completion: { ended = true }
-    check("with a completion as well", woken == before + 1 && !run(1.2).allSatisfy { !$0 } && ended)
+    check("with a completion as well", woken == before + 1 && asked(rest()) && ended)
     Moves.moved()
-    _ = run(0.6)
+    _ = rest()
     before = woken
     Moves.touched(by: 1)
     check("a finger wakes it", woken == before + 1 && Moves.refreshed(at: CACurrentMediaTime()).asks)
