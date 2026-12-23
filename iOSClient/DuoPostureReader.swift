@@ -35,6 +35,8 @@ struct DuoEnvironment: Equatable {
     var windowOcclusions: [CGRect]? = nil
     /// The window's frame in that space (the harness: its fake display, in the display's space).
     var window: CGRect? = nil
+    /// The inner display's camera in that space, in use or not (InnerCamera); nil on every other screen.
+    var innerCamera: InnerCamera? = nil
 
     enum Source: Equatable {
         case reservedRegions
@@ -101,19 +103,23 @@ private struct DuoPostureReader: ViewModifier {
     struct WindowReading: Equatable {
         var occlusions: [CGRect]
         var frame: CGRect
+        var camera: InnerCamera?
     }
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content
-                .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge, windowOcclusions: window?.occlusions, window: window?.frame))
+                .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge, windowOcclusions: window?.occlusions, window: window?.frame,
+                                                                       innerCamera: window?.camera))
                 // Over the whole window: what iOS reports as occluded, wherever it is (a reader inside the safe area gets
                 // nothing of what lies outside it on the device).
                 .background {
                     GeometryReader { geo in
                         let frame = geo.frame(in: .global)
+                        let camera = InnerCamera.among(geo.reservedRegions(kind: .occlusion, options: .includeInactive)
+                                                           .map { InnerCamera(frame: $0.frame, inUse: $0.isActive) }, size: geo.size)
                         let now = WindowReading(occlusions: geo.reservedRegions(kind: .occlusion).map { $0.frame.offsetBy(dx: frame.minX, dy: frame.minY) },
-                                                frame: frame)
+                                                frame: frame, camera: camera)
                         Color.clear.onChange(of: now, initial: true) { _, now in window = now }
                     }
                     .ignoresSafeArea()
