@@ -287,6 +287,22 @@ public struct CameraState: Codable, Hashable, Sendable {
     public var wanted: Bool { state == Self.inUse }
 }
 
+/// Kind 16's `hdr` (HDR.swift), the same for every connection: from a Mac that can stream HDR, nil from any other. Plain
+/// strings, never enums, as everything in kind 16.
+public struct HDRState: Codable, Hashable, Sendable {
+    /// What streams now: "hlg" or "pq"; nil while it is today's picture.
+    public var running: String?
+    /// HDR is chosen, and this connected device's screen can't show it, so every device gets today's picture: its name;
+    /// "" for one that has none yet. Nil when none stands in the way.
+    public var without: String?
+    /// The encoder can't hold the stream's rate in HDR: about how many frames a second it does. Nil while it holds it.
+    public var keepsUpAt: Int?
+
+    public init(running: String? = nil, without: String? = nil, keepsUpAt: Int? = nil) {
+        self.running = running; self.without = without; self.keepsUpAt = keepsUpAt
+    }
+}
+
 /// Host → device (`.hostSettings`): on connect (right after the window list), whenever it changes,
 /// and, with `answering` set, as the reply to one device's `HostSettingsChange`. Each connection gets
 /// its own (`away`, `link` and `sessionPaired` are the connection's, and so are `settings.bitrate`

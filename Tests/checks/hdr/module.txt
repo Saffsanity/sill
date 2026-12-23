@@ -1,0 +1,4 @@
+# Compiled as one module by ../module.py with main.swift.
+Sources/StreamProtocol/HostSettings.swift
+Sources/StreamProtocol/HDR.swift
+Sources/SillHost/HDRPolicy.swift

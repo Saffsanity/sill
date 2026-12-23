@@ -5,6 +5,12 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
+    # HDR (a trial, HDR.swift).
+    ("the hello's hdr not on the wire", "Compatibility.swift", "    public var hdr: Int?\n", "    public var hdr: Int? { get { nil } set {} }\n"),
+    ("hdr left out of isEmpty", "HostSettings.swift", " && hdr == nil\n", "\n"),
+    ("hdr left out of applied(to:)", "HostSettings.swift", "        if let v = hdr { r.hdr = v }\n", ""),
+    ("a device that never said it shows HDR", "HDR.swift", "{ (said ?? 0) >= generation }", "{ true }"),
+    ("an unknown curve read as PQ", "HDR.swift", "raw.flatMap(HDRChoice.init(rawValue:)) ?? .off", "raw.map { HDRChoice(rawValue: $0) ?? .pq } ?? .off"),
     # Stats for Nerds (kind 58, MacStats.swift).
     ("the hello's stats not on the wire", "Compatibility.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
     ("the list's stats not on the wire", "Switcher.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),

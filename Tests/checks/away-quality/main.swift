@@ -439,6 +439,33 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// HDR on the Virtual Desktop (a trial; HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
+// device; set from a paired session alone, home or away, as the Virtual Desktop, on only where this Mac can, off always,
+// and to one of its three words alone; moving no other knob.
+do {
+    check(standard.hdr == .off && HostConfig.app.hdr == .off, "standard and app: HDR off")
+    var pq = standard
+    pq.hdr = .pq
+    eq(standard.changes(to: pq), "HDR Off → PQ", "changes: HDR")
+    eq(pq.changes(to: standard), "HDR PQ → Off", "changes: and back")
+    check(pq.validated().hdr == .pq && pq.streamSettings(away: true).hdr == "pq" && standard.streamSettings(away: false).hdr == "off", "kept by validated, and reported")
+    func change(_ w: String) -> HostSettingsChange { var c = HostSettingsChange(token: 1); c.hdr = w; return c }
+    for remote in [false, true] {
+        for paired in [false, true] {
+            for can in [false, true] {
+                for w in ["off", "hlg", "pq", "PQ", "dolby"] {
+                    let (ok, refused) = DeviceSettings.accepted(change(w), virtualDisplayAvailable: true, virtualDesktopAvailable: true, hdrAvailable: can,
+                                                                fromRemote: remote, paired: paired)
+                    let takes = paired && (w == "off" || (can && ["hlg", "pq"].contains(w)))
+                    check(ok.hdr == (takes ? w : nil) && refused.isEmpty == takes, "HDR \(w) (away \(remote), paired \(paired), the Mac can \(can)): \(takes ? "taken" : "refused")")
+                }
+            }
+        }
+    }
+    check(standard.applying(change("pq")) == pq && standard.applyingAway(change("pq")) == pq && pq.applying(change("off")) == standard
+          && pq.applying(HostSettingsChange(maxFPS: 60)).hdr == .pq, "it moves no other knob, and a change without it leaves it")
+}
+
 // Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;
 // named in the log's line both ways, kept by `validated`, reported to every device, and any device's to set, on or off, from
 // home or away, paired or not, as Virtual Display's off is; moving no other knob.

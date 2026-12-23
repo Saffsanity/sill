@@ -10,6 +10,7 @@ MUTANTS = [
     ("the renderer cleared at once (black until the keyframe)", MODEL, "keepOwn: from.own && !from.system && to.system && !to.own)", "keepOwn: false)"),
     ("the system's picture kept though the renderer already drew", MODEL, "keepSystem: from.system && !from.own && to.own", "keepSystem: from.system && to.own"),
     ("the renderer kept though the system's layer already had a picture", MODEL, "keepOwn: from.own && !from.system && to.system", "keepOwn: from.own && to.system"),
+    ("an HDR picture drawn in 8 bits by Sill's renderer", MODEL, "guard level.usesOwnRenderer, metal, !hdr else", "guard level.usesOwnRenderer, metal else"),
     ("an unknown value kept", MODEL, "raw.flatMap(PictureSmoothing.init(rawValue:)) ?? .automatic", ".automatic"),
     ("Automatic uses Sill's renderer", MODEL, "var usesOwnRenderer: Bool { self != .automatic }", "var usesOwnRenderer: Bool { true }"),
     ("Low is nearest", MODEL, "case .low: return .bilinear", "case .low: return .nearest"),

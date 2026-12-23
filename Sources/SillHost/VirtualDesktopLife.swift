@@ -213,8 +213,8 @@ struct VirtualDesktopLife: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
-        if s.shares { return spaced(.remove(.shares), now: now) }
         if s.remakes { return spaced(.remove(.hdr), now: now) }
+        if s.shares { return spaced(.remove(.shares), now: now) }
         if s.shown { return .keep(until: nil) }
         let end = max(lastShown ?? madeAt ?? now, unlockedAt ?? -Double.infinity) + graceSeconds
         return now >= end ? spaced(.remove(.grace), now: now) : .keep(until: end)

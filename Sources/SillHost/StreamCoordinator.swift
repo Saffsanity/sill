@@ -6201,18 +6201,18 @@ package final class StreamCoordinator {
         let screen = follows ? vp.flatMap(Self.screen) : nil
         let works = follows ? vp.flatMap(worksSize) : nil
         let pixels = VirtualDesktopSize.pixelWords(asked, space: space, screen: screen)
+        // HDR from its first settings, or never in its life (HDRPolicy).
+        let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))
         sayVirtualDesktopWaited(.make, now: now)
         // The guard's marker from just before the private calls until Sill has lived with the display, or it failed (#380;
         // SillDisplays).
         displays.willMake(.desktop)
-        // HDR from its first settings, or never in its life (HDRPolicy).
-        let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))
         let t0 = CFAbsoluteTimeGetCurrent()
         if testVirtualDesktop {
-            testDisplayHDR = hdr
             // TEST ONLY: said, never made (SillDisplays.say); one more test stop, at the size and rate a Mac's would be asked for.
             displays.say(.desktop)
             desktopLife.made(.virtualDesktop, at: now)
+            testDisplayHDR = hdr
             testVirtualDisplay = VirtualDesktopSize.TestDisplay(made: asked, backing: backing, hz: hz, knobs: testVirtualDesktopKnobs)
             // What it came up at, as Noah's probes P3 and P4 saw macOS make a size (nil: at no mode, as a Mac's that never
             // comes up): an iPhone's not kept is made again at the size that works, as a Mac's.

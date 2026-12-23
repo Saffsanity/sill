@@ -1791,6 +1791,32 @@ check(shared.look(sn, at: 130) == .headless, "the Mac's only display: Watch's, k
 check(Life.removedLine(.shares, moved: 2, of: 2, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: another display came with its number, and a stream of either may show the other; moved 2 windows to DELL P2219H and removed it.",
       "its line")
+// HDR turned on or off (HDRPolicy.remakes; the HDR trial): made anew, though a device shows it, 3 s after its removal; not
+// under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
+var light = Life(grace: 30)
+var hn = asked
+_ = light.look(hn, at: 0)
+light.made(.virtualDesktop, at: 0)
+hn.exists = true
+hn.remakes = true
+check(light.look(hn, at: 2) == .spaced(.remove(.hdr), until: 3), "HDR turned on 2 s after its make: the spacing holds")
+check(light.look(hn, at: 50) == .remove(.hdr), "HDR turned on: gone, though a device shows it")
+hn.locked = true
+check(light.look(hn, at: 51) == .keep(until: nil), "…not under a locked screen")
+hn.locked = false
+hn.switchOn = false
+check(light.look(hn, at: 52) == .remove(.switchedOff), "…switched off meanwhile: for that")
+hn.switchOn = true
+light.removed(at: 53)
+hn.exists = false
+hn.remakes = false
+check(light.look(hn, at: 54) == .spaced(.make, until: 56) && light.look(hn, at: 56) == .make, "made again for the device, 3 s after")
+hn.exists = true
+hn.remakes = true
+hn.realScreens = 0
+check(light.look(hn, at: 90) == .headless, "the Mac's only display: Watch's, kept as it is")
+check(Life.removedLine(.hdr, moved: 1, of: 1, to: "DELL P2219H", grace: 5)
+      == "Virtual Desktop: HDR was turned on or off, and it is made anew for that; moved 1 window to DELL P2219H and removed it.", "its line")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
 var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
