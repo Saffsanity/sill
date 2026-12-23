@@ -565,7 +565,15 @@ opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor
 them, `cameracorner`, `hinge`, `getfiles`, `sync`,
 `unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus, `awayrate` High Frame Rate Away's
 since 2026-12-22, whose row shows with `-SillScreenFPS 120`; `fullscreen` stays on the first
-screen; Settings itself always opens on its first screen), `-SillSettingsEnd 1` (Settings'
+screen; Settings itself always opens on its first screen), `-SillSettingsLook current|a|b|c` (since 2026-12-22, one of
+the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),
+`-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
+takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
+holding the page drawn back that far, `lift` it lifted, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
+screen that size, folded or not, at the corner of this one; with `-SillSlowMotion 20` a photo at a wait shows one frame
+of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
+and all, in the mock too), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
+size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out
 to its edges, each page around the fold; none where the rows fit), `-SillSettingsSystemEdge 1`

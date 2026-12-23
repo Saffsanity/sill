@@ -26,6 +26,11 @@ enum SettingsPane {
     static let footGap: CGFloat = 16
     /// Under Disconnect at the foot of the laptop pose's upper page, over the fold.
     static let foldGap: CGFloat = 12
+    /// Between a menu's page's way back and the page's name under it, at the ordinary text size (it grows with the text):
+    /// the pane's margin, which the header keeps from the screen's top and the rows from the header, and clear of the way
+    /// back's tap area, 11 pt past its words (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
+    /// settings button").
+    static let titleGap: CGFloat = 16
 
     /// A scroll view's edges, from its leading one (the pure layout's names for SwiftUI's `Edge.Set`).
     struct Edges: OptionSet, Equatable {
@@ -141,6 +146,14 @@ enum SettingsPane {
         func page(_ scroll: CGRect) -> CGRect {
             let from = max(0, scroll.minX), to = min(max(0, size.width), scroll.maxX)
             return CGRect(x: from, y: scroll.minY, width: max(0, to - from), height: scroll.height)
+        }
+
+        /// The pane's whole width in that space, from the screen's leading edge to its trailing one, the insets beside the
+        /// stream screen in it: x is 0 or less, the leading inset. The first screen and a menu's page are each this wide
+        /// (SettingsPager), so a page slides from the screen's own edge.
+        var span: (x: CGFloat, width: CGFloat) {
+            let from = min(macScroll.minX, deviceScroll.minX), to = max(macScroll.maxX, deviceScroll.maxX)
+            return (from, to - from)
         }
 
         /// A screen rect (left to right) in the leading-edge space.

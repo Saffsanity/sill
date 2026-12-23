@@ -24,12 +24,12 @@ enum SettingsMenus {
         var title: String {
             switch self {
             case .picture: return "Picture and Display"
-            case .sound: return "Sound and Microphone"
+            case .sound: return "Sound, Camera and Microphone"
             case .touch: return "Touch and Trackpad"
             case .keyboard: return "Keyboard and Dictation"
             case .controllers: return "Game Controllers"
             case .pencil: return "Apple Pencil"
-            case .files: return "Files, Photos and Camera"
+            case .files: return "Files and Photos"
             case .recording: return "Recording"
             case .connection: return "Connection and Security"
             case .look: return "Look"
@@ -78,9 +78,10 @@ enum SettingsMenus {
         case bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
         /// Stats for Nerds (docs/stats-plan.md): this device's switch, last on the page.
         case statsForNerds
-        // Sound and Microphone.
-        /// Send Audio, with Mute under it.
-        case sendAudio, microphone
+        // Sound, Camera and Microphone (Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the
+        // other section as Files and Photos").
+        /// Send Audio, with Mute under it; Share Camera, with Front | Back under it; Share Microphone.
+        case sendAudio, camera, microphone
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
         // Keyboard and Dictation.
@@ -92,8 +93,8 @@ enum SettingsMenus {
         case gameController
         // Apple Pencil: Pencil Pressure and Tilt and the three under it.
         case pencil
-        // Files, Photos and Camera.
-        case sendFiles, getFiles, syncFolder, camera
+        // Files and Photos.
+        case sendFiles, getFiles, syncFolder
         // Recording: Start Recording and Record Sound.
         case recording
         // Connection and Security.
@@ -148,12 +149,13 @@ enum SettingsMenus {
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
             return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,
                     .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
-        case .sound: return [.sendAudio, .microphone]
+        // In the order its name says them.
+        case .sound: return [.sendAudio, .camera, .microphone]
         case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
         case .keyboard: return [.textFields, .hideThumbnails, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
-        case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]
+        case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
         case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown]
@@ -295,9 +297,14 @@ enum SettingsMenus {
 
     // MARK: - The summaries
 
-    /// The line under a menu's name: what its page holds here, in its order, the first word a capital. New words for
-    /// people (Noah reads them in the pull request).
-    static func summary(_ page: Page, _ h: Here, device: String) -> String {
+    /// The line under a menu's name: what its page holds here (`summaryItems`).
+    static func summary(_ page: Page, _ h: Here, device: String) -> String { line(summaryItems(page, h, device: device)) }
+
+    /// Some of it as a line: between commas, the first word a capital.
+    static func line(_ items: [String]) -> String { capitalized(items.joined(separator: ", ")) }
+
+    /// What a menu's page holds here, in its order. New words for people (Noah reads them in the pull request).
+    static func summaryItems(_ page: Page, _ h: Here, device: String) -> [String] {
         var items: [String] = []
         func add(_ item: String, _ when: Bool = true) { if when { items.append(item) } }
         switch page {
@@ -313,7 +320,12 @@ enum SettingsMenus {
         case .sound:
             add("Send Audio", h.macSettings)
             add("Mute", h.macSettings && h.macHasSound)
-            add("the microphone to your Mac", h.microphone)
+            switch (h.camera, h.microphone) {
+            case (true, true): add("the camera and microphone")
+            case (true, false): add("the camera")
+            case (false, true): add("the microphone")
+            case (false, false): break
+            }
         case .touch:
             add("Touch Mode", h.touchMode)
             add("Trackpad Speed")
@@ -344,7 +356,6 @@ enum SettingsMenus {
             case (false, false): break
             }
             add("the Sill Folder", h.syncFolder)
-            add("Share Camera", h.camera)
         case .recording:
             add("Start Recording")
             add("its sound", h.macHasSound)
@@ -363,7 +374,7 @@ enum SettingsMenus {
             add("What’s New")
             add("Sponsors and Contributors")
         }
-        return capitalized(items.joined(separator: ", "))
+        return items
     }
 
     /// The first letter a capital: "the tour, …" starts "The tour, …"; "⌘ shortcuts" and a name stay as they are.
