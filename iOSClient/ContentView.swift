@@ -881,7 +881,8 @@ struct LayoutHarness: View {
             return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
                                   occlusions: turned
                                       ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
-                                      : occlusions, window: CGRect(origin: .zero, size: size))
+                                      : occlusions, window: CGRect(origin: .zero, size: size),
+                                  innerCamera: hinge == .closed ? nil : DuoPosture.standInCamera(size).map { InnerCamera(frame: $0, inUse: false) })
         }
 
         static var fromLaunchArguments: Spec? {
@@ -990,7 +991,9 @@ struct LayoutHarness: View {
             .map { EdgeInsets(top: $0.top, leading: $0.leading, bottom: $0.bottom, trailing: $0.trailing) } ?? spec.insets
     }
     private var duoNow: DuoEnvironment {
-        spec.duoEnvironment
+        var now = spec.duoEnvironment
+        if let iosDots { now.innerCamera?.inUse = iosDots }
+        return now
     }
 
     var body: some View {
