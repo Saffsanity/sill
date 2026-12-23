@@ -500,8 +500,14 @@ final class StreamClient: ObservableObject {
     /// What this device measured over the last second: frames, frame age and round trip. The
     /// network queue closes a window every second while connected and publishes it here; nil
     /// before the first one closes and after a disconnect. The HUD shows it, and
-    /// `ClientStatsReporter` sends each one to the host exactly once. Main thread.
-    @Published private(set) var linkStats: LinkStats?
+    /// `ClientStatsReporter` sends each one to the host exactly once. Announced by `linkSecond` alone, to the
+    /// few that show it: published here, it drew the whole stream screen again every second for figures nobody
+    /// saw (the battery audit's A5). Main thread.
+    private(set) var linkStats: LinkStats? {
+        get { linkSecond.stats }
+        set { linkSecond.stats = newValue }
+    }
+    let linkSecond = LinkSecond()
 
     /// The Settings panel's slow-link callout (docs/remote-access-plan.md §7.11): on a remote route,
     /// the median of the last five one-second round-trip medians is over 250 ms
@@ -509,6 +515,11 @@ final class StreamClient: ObservableObject {
     @Published private(set) var slowLink = false
     /// The last five seconds' round-trip medians that had a pong, oldest first. Main thread.
     private var recentRttMedians: [Int] = []
+
+    /// The last second's measurements, an object of their own so that only what shows them follows them.
+    final class LinkSecond: ObservableObject {
+        @Published fileprivate(set) var stats: LinkStats?
+    }
 
     /// One second of measurements.
     struct LinkStats: Equatable {

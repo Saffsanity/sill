@@ -658,42 +658,45 @@ struct HostSettingsPanel: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($headerFocus, equals: .first)
                 if let state = client.settings.host {
-                    VStack(alignment: .leading, spacing: 1) {
-                        // Wraps rather than cutting the bitrate off at larger text sizes; each
-                        // value keeps its unit (no-break spaces), and a wrap falls after a "·".
-                        // It ends in how this device's connection reaches the Mac, the connect
-                        // screen's word; "Direct" is the old "Connected directly" line.
-                        Text(Self.readout(state.stream, route: client.route))
-                            .fixedSize(horizontal: false, vertical: true)
-                        // Its own line: beside the numbers it never fit the panel's width, and it
-                        // is what confirms the Virtual Display switch took effect.
-                        if state.stream?.onVirtualDisplay == true {
-                            Text("On the virtual display")
-                        }
-                        // From afar, how, with the round trip (it needs no clock agreement between
-                        // the two devices, unlike frame age); the readout above then ends in the
-                        // bitrate. Wraps like the readout (larger text on the outer display cut it
-                        // off), after a "·" as the readout does, and never inside the route: its
-                        // spaces are no-break ones, as on the Mac's card (at xxLarge on the outer
-                        // display it read "Connected through" / "Tailscale · 48 ms").
-                        if let r = remoteRoute {
-                            Text("Connected \(r.phrase.replacingOccurrences(of: " ", with: "\u{00A0}"))\u{00A0}· \(Self.rttText(client.linkStats))")
+                    // The round trip follows the client's closed seconds; nothing else of the panel does.
+                    EachSecond(second: client.linkSecond) { second in
+                        VStack(alignment: .leading, spacing: 1) {
+                            // Wraps rather than cutting the bitrate off at larger text sizes; each
+                            // value keeps its unit (no-break spaces), and a wrap falls after a "·".
+                            // It ends in how this device's connection reaches the Mac, the connect
+                            // screen's word; "Direct" is the old "Connected directly" line.
+                            Text(Self.readout(state.stream, route: client.route))
                                 .fixedSize(horizontal: false, vertical: true)
+                            // Its own line: beside the numbers it never fit the panel's width, and it
+                            // is what confirms the Virtual Display switch took effect.
+                            if state.stream?.onVirtualDisplay == true {
+                                Text("On the virtual display")
+                            }
+                            // From afar, how, with the round trip (it needs no clock agreement between
+                            // the two devices, unlike frame age); the readout above then ends in the
+                            // bitrate. Wraps like the readout (larger text on the outer display cut it
+                            // off), after a "·" as the readout does, and never inside the route: its
+                            // spaces are no-break ones, as on the Mac's card (at xxLarge on the outer
+                            // display it read "Connected through" / "Tailscale · 48 ms").
+                            if let r = remoteRoute {
+                                Text("Connected \(r.phrase.replacingOccurrences(of: " ", with: "\u{00A0}"))\u{00A0}· \(Self.rttText(second))")
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            // Away from home (docs/remote-bundle-plan.md §5.8): which quality this
+                            // connection's Mac runs for it, from the Mac's word. Its own line, wrapping
+                            // like the readout; the quality kept whole.
+                            if let line = AwayCopy.headerLine(state.away) {
+                                Text(line.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                        // Away from home (docs/remote-bundle-plan.md §5.8): which quality this
-                        // connection's Mac runs for it, from the Mac's word. Its own line, wrapping
-                        // like the readout; the quality kept whole.
-                        if let line = AwayCopy.headerLine(state.away) {
-                            Text(line.text)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(Palette.muted)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
+                                                               rttMs: second?.rtt?.median)
+                                            + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
                     }
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Palette.muted)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
-                                                           rttMs: client.linkStats?.rtt?.median)
-                                        + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
                 }
                 // A locked Mac's lists have no windows while it shows nothing of itself (its LockPolicy,
                 // docs/locked-mac-plan.md): why, under the readout, its own element for VoiceOver.
@@ -3419,4 +3422,11 @@ extension EnvironmentValues {
         get { self[LargerPictureOfferedKey.self] }
         set { self[LargerPictureOfferedKey.self] = newValue }
     }
+}
+
+/// What shows a figure of the client's last second (`StreamClient.linkSecond`), drawn again as each closes, alone.
+private struct EachSecond<Content: View>: View {
+    @ObservedObject var second: StreamClient.LinkSecond
+    @ViewBuilder let content: (StreamClient.LinkStats?) -> Content
+    var body: some View { content(second.stats) }
 }

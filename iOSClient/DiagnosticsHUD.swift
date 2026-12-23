@@ -23,7 +23,7 @@ final class ClientStatsReporter: ObservableObject {
     func attach(to client: StreamClient) {
         guard self.client !== client else { return }
         self.client = client
-        subscription = client.$linkStats
+        subscription = client.linkSecond.$stats
             .compactMap { $0 }   // nil is "not measured yet" or a teardown, never a report
             .sink { [weak self] stats in self?.report(stats) }
     }

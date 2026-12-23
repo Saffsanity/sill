@@ -20,3 +20,8 @@ A6; each is a commit of its own here, so any one can be dropped. Its section B, 
   (ImageIO gives the same bytes for the same picture) is not sent, and the streamed window's is not even taken again while no frame of
   its picture came since, but every 30 s. A device that joins, or a Mac unlocked, still brings every one (`thumbStamps` emptied, as
   before). A device drops one it has from an older Mac before it draws. `thumb.sent` and `thumb.same` in the log's second lines.
+- **A5, the stream screen is not drawn again every second** for figures nobody sees: `linkStats` was `@Published` on `StreamClient`, so each
+  closed second drew every view that observes it. It is now `LinkSecond`'s, an object of its own, followed by the Settings panel's readout
+  (`EachSecond`, while the panel is open), Stats for Nerds' sampler, the reporter to the Mac and the DEBUG readout. Read through for
+  views that leaned on that second's redraw for something not published (the pointer's feed, Start in Full Screen's look, the
+  idle hold, the pads' readings): each is asked for as it is used, or set beside something published.

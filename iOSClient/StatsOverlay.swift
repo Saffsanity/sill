@@ -64,7 +64,7 @@ enum BatteryWatch {
 
 // MARK: - The sampler
 
-/// The overlay's figures, built once a second from the client's closed second (`linkStats`) while the switch is on, and
+/// The overlay's figures, built once a second from the client's closed second (`linkSecond`) while the switch is on, and
 /// nothing at all while it is off: no subscription, no timer, no battery reading. Only the overlay observes it, so a
 /// second's figures redraw the overlay alone, never the stream screen. Main thread.
 final class StatsSampler: ObservableObject {
@@ -100,7 +100,7 @@ final class StatsSampler: ObservableObject {
             self.client = client
             if !watchesBattery { watchesBattery = true; BatteryWatch.hold() }
             client.displayView.countsRefreshes = true
-            subscription = client.$linkStats.sink { [weak self] stats in self?.tick(stats) }
+            subscription = client.linkSecond.$stats.sink { [weak self] stats in self?.tick(stats) }
         } else {
             if subscription != nil { self.client?.displayView.countsRefreshes = false }
             subscription = nil
