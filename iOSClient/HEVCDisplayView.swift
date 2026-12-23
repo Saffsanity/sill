@@ -69,6 +69,10 @@ final class HEVCDisplayView: UIView {
     /// When a keyframe last ended a wait (`CACurrentMediaTime`): a decode failure posted before then
     /// is about a frame from before the picture came back. On `renderQueue`.
     private var resumedAt: CFTimeInterval = 0
+    /// The last time a frame carried. On `renderQueue`.
+    private var lastTime = 0.0
+    /// Times how long this device decodes a frame of this stream, over the first after a keyframe (FramePace.Lead). On `renderQueue`.
+    private var decodeTimer: DecodeTimer?
 
     // MARK: The pointer sprite
     //
@@ -163,6 +167,7 @@ final class HEVCDisplayView: UIView {
     func followScreen() {
         clock.register(in: window)
         clock.follow(window?.windowScene, stream: streamRate, counting: countsRefreshes)
+        shownRenderer?.refreshes(fast: clock.asksFast)
     }
 
     override func layoutSubviews() {
@@ -353,6 +358,8 @@ final class HEVCDisplayView: UIView {
         formatDescription = desc
         waitingForKeyframe = true
         ownRenderer?.setFormat(desc)
+        decodeTimer = nil
+        clock.sized()
         let dimensions = CMVideoFormatDescriptionGetDimensions(desc)
         let size = CGSize(width: CGFloat(dimensions.width), height: CGFloat(dimensions.height))
         DispatchQueue.main.async { [weak self] in
@@ -434,6 +441,7 @@ final class HEVCDisplayView: UIView {
         }
         renderer.awaitFirstDraw()
         layer.insertSublayer(renderer.layer, below: cursorLayer)
+        renderer.refreshes(fast: clock.asksFast)
         layoutRenderer()
     }
 
@@ -544,12 +552,14 @@ final class HEVCDisplayView: UIView {
         }
     }
 
-    func enqueue(_ data: Data, isKeyframe: Bool) {
+    /// One frame of the stream; `stamp`: when the Mac made it (the message's header), for what `clock` counts.
+    func enqueue(_ data: Data, isKeyframe: Bool, stamp: Double = .nan) {
         // Picture in Picture paused: nothing decoded, the last picture kept (`setFrozen`).
         guard let desc = formatDescription, !frozen else { return }
         let arrived = CACurrentMediaTime()
         let resuming = waitingForKeyframe
         if waitingForKeyframe {
+            decodeTimer = nil           // what follows no longer builds on what it decoded
             guard isKeyframe else { waitedCount += 1; return }
             waitingForKeyframe = false
         }
@@ -566,8 +576,24 @@ final class HEVCDisplayView: UIView {
         guard replaced == noErr else { return }
 
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)
+        // While the screen's refreshes are known a frame carries a time, on the host's clock, which the layer reads it on with no
+        // timebase of its own: Even Motion's, at which it shows (FramePace.Cushion; the layer decodes it now), else when it
+        // arrived, so that it shows as soon as it can. Without one iOS counts a frame it never showed as shown: on Noah's iPhone
+        // Duo, 2026-12-22, "482 of 482" of which a look at each refresh found 437, and with times 436 (docs/frame-pacing-plan.md).
+        let turn = clock.turn(at: arrived)
+        var time = turn?.at ?? (clock.counts(at: arrived) ? arrived : nil)
         #if DEBUG
-        if stampsFrames { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
+        if bareFrames, turn == nil { time = nil }
+        #endif
+        if let t = time {
+            // In order over a change between the two, by a refresh or so.
+            if lastTime - t < 0.1 { time = max(t, lastTime + 1e-5) }
+            lastTime = time ?? t
+            timing.presentationTimeStamp = CMTime(seconds: lastTime, preferredTimescale: 1_000_000_000)
+        }
+        #if DEBUG
+        LatencyTest.shared?.came(stamp: stamp, arrived: arrived, at: time)      // -SillLatency
+        if stampsFrames, time == nil { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
         #endif
         var size = count
         var sample: CMSampleBuffer?
@@ -576,8 +602,8 @@ final class HEVCDisplayView: UIView {
                                         sampleSizeEntryCount: 1, sampleSizeArray: &size,
                                         sampleBufferOut: &sample) == noErr, let sample else { return }
 
-        // Show each frame as soon as it decodes instead of scheduling by timestamp.
-        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
+        // One without a time shows as soon as it is decoded.
+        if time == nil, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
            let first = attachments.firstObject as? NSMutableDictionary {
             first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
         }
@@ -588,12 +614,17 @@ final class HEVCDisplayView: UIView {
         // that ends a wait, or the client would go on asking the Mac for one.
         var back = resuming
         if let ownRenderer {
-            clock.came(at: arrived, own: true)
-            switch ownRenderer.decode(sample, isKeyframe: isKeyframe, arrived: arrived) {
+            clock.came(at: arrived, own: true, stamp: stamp, turn: turn)
+            switch ownRenderer.decode(sample, isKeyframe: isKeyframe, arrived: arrived, at: turn?.at) {
             case .wait: if !feedsSystem { waitedCount += 1 }
             case .restart: back = true
             case .decode: break
             }
+        } else {
+            if decodeTimer == nil, isKeyframe, clock.timesDecoding(at: arrived) {
+                decodeTimer = DecodeTimer(desc) { [weak clock] in clock?.decodes(in: $0) }
+            }
+            if let timer = decodeTimer, !timer.decode(sample, arrived: arrived) { decodeTimer = nil }
         }
         guard feedsSystem else {
             if back { onPictureBack?() }
@@ -610,7 +641,7 @@ final class HEVCDisplayView: UIView {
         #endif
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
-        if ownRenderer == nil { clock.came(at: arrived, own: false) }
+        if ownRenderer == nil { clock.came(at: arrived, own: false, stamp: stamp, turn: turn) }
         displayLayer.enqueue(sample)
         if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {
@@ -663,6 +694,8 @@ final class HEVCDisplayView: UIView {
     /// The frame test (FrameTest, `stamped`): each frame carries when it arrived, on the host's clock, beside being shown
     /// at once. Before the first frame.
     var stampsFrames = false
+    /// The frame test (FrameTest, `bare`): no frame carries a time but Even Motion's, as before 2026-12-22.
+    var bareFrames = false
     /// When the picture was first interrupted, for the console's "back, N ms after" line.
     private var interruptedAt: CFTimeInterval?
     /// `-SillKeyframeLost <n>` (ContentView's harness contract): the first n keyframes that end a wait

@@ -129,6 +129,11 @@ enum FramePace {
         /// Frames a newer one overtook: both came before the screen's next refresh, which shows the newer alone. Nil
         /// while the screen's refreshes are not counted.
         var overtaken: Int?
+        /// How evenly the frames filled the screen's refreshes, and what the cushion held (FrameCushion.swift). Nil while the
+        /// refreshes are not counted.
+        var even: Even?
+        /// Even Motion's lead (FramePace.Lead) in milliseconds to a tenth, in a second it gave frames their refreshes.
+        var lead: Double?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them.
         var screen: Int?
         /// Sill asked the screen for its full rate in this second.
@@ -143,6 +148,12 @@ enum FramePace {
             if let shown { parts.append("\(shown) shown" + time(toShown)) }
             if let dropped { parts.append("\(dropped) dropped") }
             if let overtaken { parts.append("\(overtaken) overtaken") }
+            if let even {
+                parts.append("\(even.repeats) repeated" + (even.macs > 0 ? " (\(even.macs) the Mac skipped)" : ""))
+                if let longest = even.longest { parts.append("longest \(longest) ms") }
+                if even.held > 0 { parts.append("\(even.held) held") }
+            }
+            if let lead { parts.append("Even Motion \(lead) ms") }
             parts.append(screen.map { "screen \($0) Hz" + (asked ? " (asked)" : "") } ?? "screen not counted")
             return parts.joined(separator: ", ")
         }
@@ -163,6 +174,9 @@ enum FramePace {
         private var overtaken = 0
         private var intervals: [Double] = []
         private var asked = false
+        private var evenness = Evenness()
+        /// The cushion gave the frames their refreshes: overtaken are those that shared one, not those that came for one.
+        private var cushioned = false
         /// iOS's own running totals (frames, dropped) when last read, and what they grew by between the last two
         /// readings: how many a second it showed, and those it dropped.
         private var layerTotal: (frames: Int, dropped: Int, at: Double)?
@@ -176,6 +190,12 @@ enum FramePace {
             handed += 1
             self.own = own
             if clocked { waiting.append(t) } else { waiting.removeAll() }
+        }
+
+        /// The refresh a frame is for, or was on the screen at (Evenness); `cushioned`: the cushion gave it.
+        mutating func placed(at refresh: Double, stamp: Double, interval: Double, held: Bool, cushioned: Bool) {
+            evenness.placed(at: refresh, stamp: stamp, interval: interval, held: held)
+            self.cushioned = cushioned
         }
 
         /// Sill's renderer decoded the frame that arrived at `arrived`.
@@ -237,11 +257,14 @@ enum FramePace {
                 s.dropped = lost
                 s.toShown = Spread(shownMs)
             } else if let layer = layerGrew {
-                s.shown = layer.shown
+                // Never more than the screen's refreshes: the two readings are a little more or less than a second apart.
+                s.shown = min(layer.shown, FramePace.rate(intervals) ?? .max)
                 s.dropped = layer.dropped
             }
+            let even = evenness.close()
             if !intervals.isEmpty {
-                s.overtaken = overtaken
+                s.even = even
+                s.overtaken = overtaken + (cushioned ? even.unseen : 0)
                 s.screen = FramePace.rate(intervals)
                 s.asked = asked
             }
@@ -249,6 +272,7 @@ enum FramePace {
             // whole second the clock stands still (Sill in the background), and nothing is kept for it.
             var next = Counts()
             next.layerTotal = layerTotal
+            next.evenness = evenness
             if !intervals.isEmpty { next.waiting = waiting }
             self = next
             return s

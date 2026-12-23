@@ -10,7 +10,12 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        root.onAppear { statsReporter.attach(to: client) }
+        root.onAppear {
+                statsReporter.attach(to: client)
+                #if DEBUG
+                LatencyTest.shared?.attach(client)      // -SillLatency
+                #endif
+            }
             // This window's sound: a scene in the background is not heard, though another keeps the app
             // active (inactive is still on screen: Control Center over it, a headless simulator).
             .onChange(of: scenePhase, initial: true) { _, phase in client.sound.setSceneForeground(phase != .background) }

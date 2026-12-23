@@ -161,6 +161,12 @@ MUTANTS = [
     ("a frame count shown when none came", "Viewport.swift", "        if let shown { words += \", shown \\(shown)\" }\n",
      "        words += \", shown \\(shown ?? 0)\"\n"),
     ("the worst time never said", "Viewport.swift", "(showMaxMs.map { \"/\\($0)\" } ?? \"\")", "\"\""),
+    ("the repeats not on the wire", "Viewport.swift", "    public var repeats: Int?\n", "    public var repeats: Int? { get { nil } set {} }\n"),
+    ("the Mac's skips not on the wire", "Viewport.swift", "    public var macSkips: Int?\n", "    public var macSkips: Int? { get { nil } set {} }\n"),
+    ("the longest not on the wire", "Viewport.swift", "    public var longestMs: Int?\n", "    public var longestMs: Int? { get { nil } set {} }\n"),
+    ("the held not on the wire", "Viewport.swift", "    public var held: Int?\n", "    public var held: Int? { get { nil } set {} }\n"),
+    ("none held said", "Viewport.swift", "if let held, held > 0 {", "if let held {"),
+    ("a Mac that skipped none said to", "Viewport.swift", "$0 > 0 ? \" (\\($0) this Mac skipped)\"", "$0 >= 0 ? \" (\\($0) this Mac skipped)\""),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil, name: String? = nil) {",

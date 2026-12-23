@@ -637,7 +637,7 @@ final class StreamClient: ObservableObject {
             }
         }
         onParameterSets = { ps in view.apply(ps) }
-        onFrame = { data, isKey in view.enqueue(data, isKeyframe: isKey) }
+        onFrame = { data, isKey, stamp in view.enqueue(data, isKeyframe: isKey, stamp: stamp) }
         onBlank = { view.blank() }
         takeWaited = { view.takeWaited() }
         takePace = { view.clock.close(elapsed: $0) }
@@ -664,7 +664,7 @@ final class StreamClient: ObservableObject {
             }
         }
     }
-    var onFrame: ((_ data: Data, _ isKeyframe: Bool) -> Void)?
+    var onFrame: ((_ data: Data, _ isKeyframe: Bool, _ stamp: Double) -> Void)?
 
     // Discovery (main thread). Two browsers: the network one always runs and never uses
     // peer-to-peer; the nearby one runs only when DiscoveryPolicy says, never while connected.
@@ -5471,6 +5471,9 @@ final class StreamClient: ObservableObject {
             #endif
             return
         }
+        #if DEBUG
+        LatencyTest.shared?.heard(header, bytes: data.count)       // -SillLatency: the Mac's clock beside this one
+        #endif
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -5508,7 +5511,7 @@ final class StreamClient: ObservableObject {
             // The recording takes every frame as it came, before the display's own waits (Picture in Picture's
             // pause, a flushed layer, a locked Mac's blank): docs/recording-plan.md, rule 5.
             recordingTap?.frame(data, stamp: header.timestamp, isKeyframe: header.isKeyframe, arrival: arrival)
-            onFrame?(data, header.isKeyframe)
+            onFrame?(data, header.isKeyframe, header.timestamp)
         case .windowList:
             guard let list = Wire.decode(WindowList.self, from: data) else { return }
             let from = connection
@@ -5740,6 +5743,9 @@ final class StreamClient: ObservableObject {
             let sent = Double(bitPattern: data.readBigEndianUInt64())
             let rtt = (CACurrentMediaTime() - sent) * 1000
             if rtt.isFinite, rtt >= 0 { rttSamples.append(min(rtt, Self.sampleCeilingMs)) }
+            #if DEBUG
+            LatencyTest.shared?.wentRound(rtt / 1000)
+            #endif
             // For DiscoveryPolicy.pongSilence: over a cable the browser no longer lists, no pong means
             // no path.
             let at = ProcessInfo.processInfo.systemUptime

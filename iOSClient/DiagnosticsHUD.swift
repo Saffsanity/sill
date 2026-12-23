@@ -59,6 +59,12 @@ final class ClientStatsReporter: ObservableObject {
             stats.overtaken = pace.overtaken
             stats.showMs = pace.toShown.map { Int($0.typical.rounded()) }
             stats.showMaxMs = pace.toShown.map { Int($0.worst.rounded()) }
+            if let even = pace.even, let longest = even.longest {       // the picture ran
+                stats.repeats = even.repeats
+                stats.macSkips = even.macs
+                stats.longestMs = Int(longest.rounded())
+                stats.held = even.held
+            }
         }
         // The app icon, which only a session's Settings change: the Mac's menu bar can match it (issue #495).
         stats.appIcon = AppIconNow.name

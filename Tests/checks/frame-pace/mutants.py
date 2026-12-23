@@ -1,4 +1,4 @@
-"""Mutants of FramePace.swift (iOSClient): each changes it in one place and must make the check (main.swift) fail.
+"""Mutants of FramePace.swift and FrameCushion.swift (iOSClient): each changes it in one place and must make the check (main.swift) fail.
 A mutant that does not compile counts as not caught. usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
@@ -7,6 +7,8 @@ OUT = os.path.join(ROOT, ".build", "checks", "frame-pace")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/FramePace.swift")
 orig = open(SRC).read()
+SRC2 = os.path.join(ROOT, "iOSClient/FrameCushion.swift")
+orig2 = open(SRC2).read()
 MUTANTS = [
     # What Sill asks the screen for, and for how long
     ("A1 a stream of 60 asks too", "guard let stream, stream > unasked, screen > unasked else { return nil }\n        return Ask(",
@@ -61,13 +63,18 @@ MUTANTS = [
      "            func perSecond(_ n: Int) -> Int { n }\n"),
     ("C12 asked though it was not", "            if asked { self.asked = true }\n", "            self.asked = true\n"),
     ("C12b never said that it was", "                s.asked = asked\n", ""),
-    ("C13 0 overtaken though nothing was counted", "            if !intervals.isEmpty {\n                s.overtaken = overtaken\n",
-     "            s.overtaken = overtaken\n            if !intervals.isEmpty {\n"),
+    ("C13 0 overtaken though nothing was counted", "            if !intervals.isEmpty {\n                s.even = even\n                s.overtaken = overtaken + (cushioned ? even.unseen : 0)\n",
+     "            s.overtaken = overtaken\n            if !intervals.isEmpty {\n                s.even = even\n"),
     ("C14 a waiting frame lost at the second's end", "            if !intervals.isEmpty { next.waiting = waiting }\n", ""),
     ("C15 frames kept with the clock standing still", "            if !intervals.isEmpty { next.waiting = waiting }\n", "            next.waiting = waiting\n"),
     ("C16 the counts run on", "            self = next\n", ""),
     ("C17 decoded never said", "                s.decoded = perSecond(decoded)\n", ""),
     ("C18 the renderer's drops never said", "                s.dropped = lost\n", ""),
+    ("C19 the cushion's own count of the overtaken left out", "overtaken + (cushioned ? even.unseen : 0)", "overtaken"),
+    ("C20 counted twice without the cushion", "overtaken + (cushioned ? even.unseen : 0)", "overtaken + even.unseen"),
+    ("C21 the run forgotten at the second's end", "            next.evenness = evenness\n", ""),
+    ("C22 evenness said with no refreshes", "            if !intervals.isEmpty {\n                s.even = even\n", "            s.even = even\n            if !intervals.isEmpty {\n"),
+    ("C23 the line never says what the Mac skipped", "(even.macs > 0 ? ", "(even.macs > 1000 ? "),
     # iOS's running totals
     ("L1 the totals themselves", "            layerGrew = (Int((Double(f - d) / (t - last.at)).rounded()), d)\n", "            layerGrew = (frames - dropped, dropped)\n"),
     ("L2 the dropped counted as shown", "            layerGrew = (Int((Double(f - d) / (t - last.at)).rounded()), d)\n", "            layerGrew = (Int((Double(f) / (t - last.at)).rounded()), d)\n"),
@@ -102,18 +109,87 @@ MUTANTS += [
     ("R10 the Mac's word on its encoder ignored", "        case \"software\": return .softwareEncoder\n", ""),
     ("R11 a later word taken for the display's", "        default: break\n        }\n        if let limit", "        case nil: break\n        default: return .display\n        }\n        if let limit"),
 ]
+# FrameCushion.swift: the refreshes, how evenly they were filled, the cushion.
+MUTANTS += [
+    ("I1 121 shown on a screen of 120", "min(layer.shown, FramePace.rate(intervals) ?? .max)", "layer.shown"),
+    ("I2 Even Motion's lead not in the line", "            if let lead { parts.append(\"Even Motion \\(lead) ms\") }\n", ""),
+]
+CUSHION = [
+    ("G1 the refresh before", ".rounded(.up) * interval", ".rounded(.down) * interval"),
+    ("G2 a frame on a refresh waits for the next", "(t - tick - 1e-6)", "(t - tick + 1e-6)"),
+    ("E1 the refresh a frame is on counted as a repeat", "second.repeats += steps - 1", "second.repeats += steps"),
+    ("E2 every repeat the Mac's", "second.macs += min(steps - 1, max(0, Int((apart / interval).rounded()) - 1))", "second.macs += steps - 1"),
+    ("E3 more blamed on the Mac than was repeated", "second.macs += min(steps - 1, max(0, Int((apart / interval).rounded()) - 1))", "second.macs += max(0, Int((apart / interval).rounded()) - 1)"),
+    ("E4 none the Mac's", "            second.macs += min(steps - 1, max(0, Int((apart / interval).rounded()) - 1))\n", ""),
+    ("E5 a frame never shown not counted", "guard steps > 0 else { second.unseen += 1; return }", "guard steps > 0 else { return }"),
+    ("E6 a still picture repeats", "guard apart >= 0, apart <= Self.still else { last = (refresh, stamp); made = []; return }", "guard apart >= 0 else { last = (refresh, stamp); made = []; return }"),
+    ("E7 a clock set back believed", "guard apart >= 0, apart <= Self.still else", "guard apart <= Self.still else"),
+    ("E8 a film of 60 repeats", "            guard runs else { return }\n", ""),
+    ("E9 60 a second is the screen's rate", "< interval * 1.5\n", "< interval * 2.5\n"),
+    ("E10 counted from the first frames", "made.count == Self.run && made.sorted()[Self.run / 2]", "!made.isEmpty && made.sorted()[made.count / 2]"),
+    ("E11 the run begins again after a still picture as if it never stopped", "last = (refresh, stamp); made = []; return }", "last = (refresh, stamp); return }"),
+    ("E12 the shortest, not the longest", "max(second.longest ?? 0,", "min(second.longest ?? 1e9,"),
+    ("E13 the held never counted", "            if held { second.held += 1 }\n", ""),
+    ("E14 the second never starts again", "            defer { second = Even() }\n", ""),
+    ("E15 a stall taken for a still picture", "static let still = 0.25", "static let still = 0.05"),
+    ("E16 a frame with no stamp counted", ", refresh.isFinite, stamp.isFinite else { return }", " else { return }"),
+    ("E17 the times between frames never forgotten", "            if made.count > Self.run { made.removeFirst() }\n", ""),
+    ("K1 a frame waits two refreshes", "                refresh = own + grid.interval\n", "                refresh = max(own, last) + grid.interval\n"),
+    ("K2 none ever held", "                refresh = own + grid.interval\n                held = true\n", ""),
+    ("K3 every frame held", "if let last, last > own - half {", "if let last, last > own - 40 * grid.interval {"),
+    ("K6 let go although two come for one refresh", "if let last, last > own - half {", "if let last, last > own + half {"),
+    ("K7 the first after a still picture waits for its time", "?? false\n            last = refresh", "?? true\n            last = refresh"),
+    ("K8 a frame after a gap timed", "own - $0 < grid.interval * 1.5", "own - $0 < grid.interval * 1e9"),
+    ("K9 a time before the last one's", "lastAt = max(even ? refresh - half : arrived, lastAt + 1e-5)", "lastAt = even ? refresh - half : arrived"),
+    ("K10 on the refresh before", "even ? refresh - half : arrived", "even ? refresh - 1.5 * grid.interval : arrived"),
+    ("K11 the held one not said", "once: !even, held: held)", "once: !even)"),
+    ("K12 decoding takes no time", "refresh(from: arrived + lead)", "refresh(from: arrived)"),
+    ("K13 the lead asked for ignored", "refresh(from: arrived + lead)", "refresh(from: arrived + FramePace.ready)"),
+    ("K14 one that goes at once waits for its refresh", "even ? refresh - half : arrived", "refresh - half"),
+    # How long before its refresh
+    ("D1 no half refresh over the decoding", ".rounded(.up))) + 1 }", ".rounded(.up))) }"),
+    ("D2 rounded down", "- 1e-6).rounded(.up)", "- 1e-6).rounded(.down)"),
+    ("D3 a refresh over the decoding", ".rounded(.up))) + 1 }", ".rounded(.up))) + 2 }"),
+    ("D4 one refresh before anything is measured", "static let unmeasured = 4", "static let unmeasured = 2"),
+    ("D5 no most", "Double(min(Self.most, steps + extra)) * half", "Double(steps + extra) * half"),
+    ("D6 four refreshes the most", "static let most = 6", "static let most = 8"),
+    ("D7 whatever the screen's rate", "            let half = interval / 2\n            let steps", "            let half = 1.0 / 240\n            let steps"),
+    ("D8 slower only after three", "guard let now = decode, time < now else { decode = time;", "guard let now = decode else { decode = time;"),
+    ("D9 quicker at once", "static let calm = 3", "static let calm = 1"),
+    ("D10 a little quicker counts", "static let room = 0.001", "static let room = 0.0"),
+    ("D11 three in all, not running", "guard time < now - Self.room else { quicker = []; return }", "guard time < now - Self.room else { return }"),
+    ("D12 the quickest of the three", "decode = quicker.max()", "decode = quicker.min()"),
+    ("D13 no time a reading", "            guard time > 0, time.isFinite else { return }\n", ""),
+    ("D14 what was lost never counted", "lost += max(0, n - shared - sharedBefore)", "lost += 0"),
+    ("D15 a burst blamed on the lead", "n - shared - sharedBefore", "n - sharedBefore"),
+    ("D16 the burst of the second before blamed", "n - shared - sharedBefore", "n - shared"),
+    ("D17 one lost now and then raises it", "if lost >= Self.short { extra = min(Self.raises, extra + 1) } else if seconds < Self.window { return }",
+     "if lost >= Self.short { extra = min(Self.raises, extra + 1) } else { return }"),
+    ("D18 raised without end", "min(Self.raises, extra + 1)", "extra + 1"),
+    ("D19 a dozen lost, not six", "static let short = 6", "static let short = 12"),
+    ("D20 another size keeps the time", "sameSize ? Self(decode) : Self()", "Self(decode)"),
+    ("D21 the warmth changes nothing", "{ self = sameSize ? Self(decode) : Self() }", "{ if !sameSize { self = Self() } }"),
+    ("D22 the decoder's start counted", "static let starting = 4", "static let starting = 0"),
+    ("D23 the middle, not the quicker quarter", "sorted[sorted.count / 4]", "sorted[sorted.count / 2]"),
+    # The switch
+    ("W1 off unless turned on", "static let defaultOn = true", "static let defaultOn = false"),
+    ("W2 on a screen of 60 too", "screen > FramePace.unasked }", "screen >= FramePace.unasked }"),
+    ("W3 what was chosen ignored", "defaults.object(forKey: key) == nil ? defaultOn : defaults.bool(forKey: key)", "defaultOn"),
+    ("W4 other words", "Slightly more delay. Recommended on.\"\n    /// The same", "Adds a little delay.\"\n    /// The same"),
+]
 only = sys.argv[1:]
 caught = ran = 0
-for name, old, new in MUTANTS:
+for source, name, old, new in [(orig, *m) for m in MUTANTS] + [(orig2, *m) for m in CUSHION]:
     if only and name.split()[0] not in only: continue
     ran += 1
-    n = orig.count(old)
+    n = source.count(old)
     if n != 1:
         print(f"PATTERN FOUND {n} TIMES  {name}"); continue
     src = os.path.join(OUT, "Mutant.swift")
-    open(src, "w").write(orig.replace(old, new))
+    open(src, "w").write(source.replace(old, new))
+    other = SRC2 if source is orig else SRC
     exe = os.path.join(OUT, "mutant")
-    built = subprocess.run(["swiftc", "-Onone", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    built = subprocess.run(["swiftc", "-O" if source is orig2 else "-Onone", src, other, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if built.returncode != 0:
         print(f"DOES NOT COMPILE  {name}: {built.stderr.strip().splitlines()[:2]}"); continue
     try:

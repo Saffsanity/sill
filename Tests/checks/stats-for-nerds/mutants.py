@@ -145,6 +145,11 @@ MUTANTS = [
     ("FP7 Low Power Mode blamed on the Mac", "            case .lowPower: return \"this \\(device)’s Low Power Mode\"\n", "            case .lowPower: return \"its Low Power Mode\"\n"),
     ("FP8 the software encoder called its display", "            case .softwareEncoder: return \"its software encoder\"\n", "            case .softwareEncoder: return \"its display\"\n"),
     ("FP9 the graph a row later", "graphAfter: f.history.count >= 2 ? 2 : nil))", "graphAfter: f.history.count >= 2 ? 3 : nil))"),
+    ("N10 the repeats of a picture that did not run", "if let e = f.even, let longest = e.longest {", "if let e = f.even { let longest = e.longest ?? 0"),
+    ("N11 the Mac's part never said", "e.macs > 0 ? \" (", "e.macs > 1000 ? \" ("),
+    ("N14 Even Motion's lead not said", "if let lead = f.lead {", "if let lead = f.lead, lead < 0 {"),
+    ("N12 none held said", "if e.held > 0 {", "if e.held >= 0 {"),
+    ("N13 the minute's repeats never said", "        if let r = f.repeatedMinute { minute.append(\"\\(r) repeated\") }\n", ""),
     # The link and the Mac's frames
     ("K1 the cable's speed never said", "route == \"Wired\" ? route + speed : route", "route"),
     ("K2 a cable's speed on Wi-Fi", "route == \"Wired\" ? route + speed : route", "route + speed"),
@@ -168,7 +173,7 @@ for name, old, new, *where in MUTANTS:
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
     c = subprocess.run(["swiftc", "-O", src, *(f for f in (SRC, L, W) if f != target), os.path.join(ROOT, "iOSClient/FramePace.swift"),
-                        os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+                        os.path.join(ROOT, "iOSClient/FrameCushion.swift"), os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
     r = subprocess.run([exe], capture_output=True, text=True, timeout=600)

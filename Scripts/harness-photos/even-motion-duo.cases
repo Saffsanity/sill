@@ -1,0 +1,14 @@
+# Even Motion (docs/frame-pacing-plan.md) on the agents' Duo (iOS 27.1): its row under Picture Smoothing on Picture and
+# Display, on (the default) and off, open flat, on the cover and as a book, in light, in large type; no row on a screen of
+# 60 Hz (the simulator's own; -SillScreenFPS 120 stands in for the Duo's); and Stats for Nerds' row with its lead.
+#   Scripts/harness-photos.sh Scripts/harness-photos/even-motion-duo.cases
+flat-on           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll evenmotion -SillScreenFPS 120
+flat-off          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll evenmotion -SillScreenFPS 120 -Sill.evenMotion 0
+flat-60-no-row    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll smoothing
+flat-first        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillScreenFPS 120
+book-on           -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScroll evenmotion -SillScreenFPS 120 --pose=book
+cover-on          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll evenmotion -SillScreenFPS 120 --pose=closed-upright
+flat-ax3          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll evenmotion -SillScreenFPS 120 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+flat-light        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll evenmotion -SillScreenFPS 120 --appearance=light
+stats-panel       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full --appearance=dark
+stats-cover       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillStats full

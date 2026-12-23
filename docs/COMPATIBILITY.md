@@ -159,7 +159,8 @@ device keeps working with Macs from the first public build on, or each says why
 - The picture between arriving and the device's screen (docs/frame-pace-plan.md), once a public build carries it: kind 12's
   `shown`, `screenHz`, `overtaken`, `showMs` and `showMaxMs`, each an optional whole number a device leaves out where it does
   not know it (and in a second without a frame). For the Mac's log alone; an older host skips the keys, an older device sends
-  none, and no host may act on them.
+  none, and no host may act on them. Beside them, on the same terms, how evenly the frames came (docs/frame-pacing-plan.md):
+  `repeats`, `macSkips`, `longestMs` and `held`.
 - Text focus (kind 64, TextFocus.swift; pull request #500's number, hello field and message, issues #310 and #470; branch
   text-focus), once a public build carries it. Host → device: JSON `editable` and `secure`,
   both written, missing `secure` read as false, and secure true only with editable true. Only to a
