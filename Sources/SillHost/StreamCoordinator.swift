@@ -96,6 +96,10 @@ package final class StreamCoordinator {
     let syntheticCapture = SyntheticCapture()
     /// A locked Mac's placeholder (LockPolicy): a black still, no ScreenCaptureKit.
     let stillCapture = StillCapture()
+    /// The Connection Test's picture, in the capture's place while a test asks for it (docs/connection-test-plan.md).
+    private let testPicture = ConnectionTestPicture()
+    /// The encoder's figures of each second it ran.
+    private var testTimes: [(averageMs: Double, longestMs: Double)] = []
     let injector = InputInjector()
     /// The field that has the Mac's keyboard, read when a device asks after a dictated line break (kind 56,
     /// LineBreakField): its number and whether ⇧Return is a new line there, nothing of its text.
@@ -909,6 +913,7 @@ package final class StreamCoordinator {
             + [padHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
+        let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
@@ -1064,7 +1069,7 @@ package final class StreamCoordinator {
         // Desktop that showed it starts again on what is left (SillDisplays already forgot it).
         displays.onLost[.desktop] = { [weak self] in self?.desktopDisplayLost() }
         let guardHeld = self.displayGuard?.holds ?? false
-        status.update { $0.synthetic = synthetic; $0.virtualDisplayOn = config.virtualDisplay; $0.displayMakeHeld = guardHeld }
+        status.update { $0.synthetic = synthetic; $0.virtualDisplayOn = config.virtualDisplay; $0.displayMakeHeld = guardHeld; $0.connectionTest = keptTest }
         // Every change of the snapshot re-publishes the devices' settings state (deduplicated, so
         // the once-a-second stats send nothing). One before `server.start()` reaches nobody, and
         // every device gets a fresh state in `sendCatalog`, so early calls are harmless.
@@ -1493,6 +1498,12 @@ package final class StreamCoordinator {
                 self.deviceNamed(id, model: model.isEmpty ? nil : model, name: hello.name, firstOnly: true)
             }
         }
+        server.onTestAsk = { [weak self] connection, ask, skip in
+            Task { @MainActor in await self?.testAsked(ask, serverSkips: skip, by: connection) }
+        }
+        server.onTestEnded = { [weak self] in
+            Task { @MainActor in self?.testPicture.stop() }
+        }
         server.onClientStats = { [weak self] connection, stats in
             let id = ObjectIdentifier(connection)
             // The device's own words, cleaned before the menu, Settings or a log line shows them.
@@ -1537,6 +1548,7 @@ package final class StreamCoordinator {
     /// starts never sees a longer stretch than its first second.
     private func sendMacStats(_ counts: [String: Int]) {
         let times = encoder?.takeEncodeTimes()
+        if testPicture.isRunning, let times { testTimes.append((times.averageMs, times.longestMs)) }
         guard server.statsWanted else { return }
         // What holds the running stream under the rate its devices ask, if it runs at the rate the rule gives now (one
         // about to restart at another says nothing).
@@ -1553,14 +1565,113 @@ package final class StreamCoordinator {
         server.sendMacStats(stats)
     }
 
+    // MARK: Connection Test (kind 62; docs/connection-test-plan.md)
+
+    /// Why neither a speed nor a picture is tested now, nil for nothing: what uses the connection, or the Mac locked.
+    private func testBlocked(_ id: ObjectIdentifier) -> ConnectionTest.Skip? {
+        if lockReading.locked { return .locked }
+        let s = status.snapshot
+        if s.devices.contains(where: { $0.recording }) { return .recording }
+        if s.fileTransfers > 0 || s.devices.contains(where: { $0.camera != nil || $0.microphone }) { return .busy }
+        return s.devices.contains { $0.id != id } ? .streaming : nil
+    }
+
+    /// The stream as the test names it: its size, rate and what its quality needs.
+    private func testStream(_ enc: HEVCEncoder) -> ConnectionTest.Picture {
+        var p = ConnectionTest.Picture()
+        p.width = enc.width; p.height = enc.height; p.fps = fps
+        p.mbps = max(1, streamBitrate / 1_000_000); p.bitrate = bitrate; p.software = enc.software
+        return p
+    }
+
+    /// A step of a device's test that is not the server's: the Mac's own side at its start, the moving picture, the result.
+    private func testAsked(_ ask: ConnectionTestWire.Ask, serverSkips: ConnectionTest.Skip?, by connection: NWConnection) async {
+        guard let step = ask.step.flatMap(ConnectionTestWire.Step.init(rawValue:)) else { return }
+        let id = ObjectIdentifier(connection)
+        let blocked = serverSkips ?? testBlocked(id)
+        let still = encoder == nil || active == .none || placeholderStreams
+        var answer = ConnectionTestWire.Answer(test: ask.test, to: step)
+        switch step {
+        case .start:
+            if let enc = encoder, !still { answer.picture = testStream(enc) }
+            answer.speedSkip = blocked?.rawValue
+            answer.pictureSkip = (blocked ?? (still ? .still : nil))?.rawValue
+            guard let link = await server.testLink(of: connection) else { return }
+            answer.away = link.away
+            answer.mac = await testSide(link: link)
+            print("Connection test: \(deviceName(connection)) started one" + (blocked.map { " (\($0.rawValue): no speeds, no picture)" } ?? ""))
+            server.answerTest(answer, to: connection, refuses: blocked)
+        case .picture:
+            guard blocked == nil, !still, let enc = encoder else {
+                answer.pictureSkip = (blocked ?? .still).rawValue
+                server.answerTest(answer, to: connection)
+                return
+            }
+            let away = routes[id]?.isRemote == true || ask.away == true
+            let seconds = ConnectionTest.Limits.pictureSeconds(mbps: streamBitrate / 1_000_000, away: away)
+            testTimes = []
+            var stream = testStream(enc)
+            let test = ask.test
+            let started = testPicture.start(enc, fps: fps, seconds: seconds) { [weak self] fed, took, whole in
+                Task { @MainActor in
+                    guard let self else { return }
+                    var end = ConnectionTestWire.Answer(test: test, to: .picture)
+                    if whole, took > 0 {
+                        stream.sent = (Double(fed) / took * 10).rounded() / 10
+                        if !self.testTimes.isEmpty {
+                            stream.encodeMs = (self.testTimes.map(\.averageMs).reduce(0, +) / Double(self.testTimes.count) * 10).rounded() / 10
+                            stream.encodeMaxMs = self.testTimes.map(\.longestMs).max().map { ($0 * 10).rounded() / 10 }
+                        }
+                        end.picture = stream
+                    } else {
+                        end.pictureSkip = ConnectionTest.Skip.stopped.rawValue
+                    }
+                    self.server.answerTest(end, to: connection)
+                }
+            }
+            guard started else { return }
+            answer.seconds = seconds
+            server.answerTest(answer, to: connection)
+        case .result:
+            guard var report = ask.report else { return }
+            report.device = report.device.cleaned()
+            report.mac = report.mac?.cleaned()
+            report.at = Date().timeIntervalSince1970
+            keepTest(ConnectionTestNote(report: report, device: deviceName(connection)))
+            print("Connection test: \(deviceName(connection)): \(ConnectionTest.Words.headline(report))")
+        case .down, .up, .upEnd, .end: break
+        }
+    }
+
+    /// This Mac's side: what the host knows, then what macOS says. A synthetic host asks the router and the Wi-Fi nothing.
+    private func testSide(link: (interface: String?, link: String?, speed: Int?, away: Bool)?) async -> ConnectionTest.Side {
+        await ConnectionTestMac.read(.init(interface: link?.interface, link: link?.link, speed: link?.speed, away: link?.away ?? false,
+                                           directWireless: config.directWireless, firewall: status.snapshot.firewall, app: hostVersion,
+                                           asks: !synthetic))
+    }
+
+    /// Test This Mac… in Sill's Settings: its link, its way to the router and the internet, no device needed.
+    package func testThisMac() async -> ConnectionTest.Report {
+        var report = ConnectionTest.Report(at: Date().timeIntervalSince1970)
+        report.macAlone = true
+        report.mac = await testSide(link: nil)
+        return report
+    }
+
+    /// The last test with a device, for Settings › Devices; Sill.app's own outlives a quit.
+    private func keepTest(_ note: ConnectionTestNote) {
+        status.update { $0.connectionTest = note }
+        if isSillApp { UserDefaults.standard.set(Wire.encode(note), forKey: ConnectionTestNote.key) }
+    }
+
     /// "27.2.1": macOS's version as Stats for Nerds shows it (no patch when it is 0).
-    static let macOSVersion: String = {
+    nonisolated static let macOSVersion: String = {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         return "\(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "")
     }()
 
     /// "Mac15,3": the model identifier (sysctl hw.model), nil when it cannot be read.
-    static let macModel: String? = {
+    nonisolated static let macModel: String? = {
         var size = 0
         guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 1 else { return nil }
         var bytes = [CChar](repeating: 0, count: size)
@@ -3822,6 +3933,7 @@ package final class StreamCoordinator {
             Task { @MainActor in self.lookAtVirtualDesktop() }
         }
 
+        testPicture.stop(givesBack: false)      // a Connection Test's picture ends with the stream it measured
         await capture.stop()
         await syntheticCapture.stop()
         await stillCapture.stop()
@@ -4542,12 +4654,12 @@ package final class StreamCoordinator {
             stillCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
             stillCapture.start(width: width, height: height)
         } else if let filter {
-            capture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
+            capture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
             try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: shown.sills,
                                     showsCursor: false, sourceRect: sourceRect,
                                     scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale))
         } else {
-            syntheticCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
+            syntheticCapture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
             syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: shown.sills)
         }
         encoder = enc
@@ -8273,6 +8385,8 @@ package final class StreamCoordinator {
         list.pinch = Pinch.generation
         // This host sends a device that subscribes its own figures for Stats for Nerds (kind 58, docs/stats-plan.md).
         list.stats = StatsWire.generation
+        // This host takes part in a device's Connection Test (kind 62, docs/connection-test-plan.md).
+        list.connectionTest = ConnectionTestWire.generation
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation

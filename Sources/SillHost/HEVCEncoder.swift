@@ -100,6 +100,8 @@ final class HEVCEncoder {
     /// so a client that connects while the window is static would otherwise never get a keyframe.
     private var lastFrame: CVPixelBuffer?
     private var lastFrameAt: CFTimeInterval = 0
+    /// The newest picture given to it: what the Connection Test gives back at its end (ConnectionTestPicture). Any thread.
+    var lastPicture: CVPixelBuffer? { lock.lock(); defer { lock.unlock() }; return lastFrame }
     /// The watchdog gave up on this session (not `abandon`): its deinit says whether the frame came back.
     private var hungReported = false
     /// Stats for Nerds (docs/stats-plan.md): the time each frame that came back encoded spent inside VideoToolbox since

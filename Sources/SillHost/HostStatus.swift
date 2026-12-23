@@ -122,6 +122,8 @@ package struct HostStatusSnapshot: Equatable {
     }
 
     package var network: Network = .starting
+    /// The last Connection Test with a device (docs/connection-test-plan.md), for Settings › Devices.
+    package var connectionTest: ConnectionTestNote?
     package var devices: [Device] = []
     package var stream: Stream?
     /// Frames the encoder put out in the last stats second (the stats line's `enc.out`).
@@ -461,4 +463,13 @@ package final class HostStatus {
         change(&next)
         if next != snapshot { snapshot = next; onChange?() }
     }
+}
+
+/// A Connection Test's result and the name Sill for Mac shows for the device it was with. The name stays on this Mac.
+package struct ConnectionTestNote: Codable, Equatable {
+    package var report: ConnectionTest.Report
+    package var device: String
+    /// Where Sill.app keeps the last one (UserDefaults).
+    static let key = "Sill.connectionTest"
+    package init(report: ConnectionTest.Report, device: String) { self.report = report; self.device = device }
 }

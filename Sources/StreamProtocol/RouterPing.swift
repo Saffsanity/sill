@@ -5,17 +5,24 @@ import Network
 /// (`PathOnce`, Network framework's word), and how long small packets take there and back (`RouterPing`). Everything stays on
 /// the local network.
 public enum PathOnce {
-    /// The path as it is now over `interface`, or over any where nil; nil when the system does not answer within a second.
-    public static func read(over interface: NWInterface? = nil, type: NWInterface.InterfaceType? = nil) async -> NWPath? {
-        let monitor = interface.map { NWPathMonitor(requiredInterface: $0) } ?? type.map { NWPathMonitor(requiredInterfaceType: $0) } ?? NWPathMonitor()
+    /// The path as it is now over a link of `type`, or the system's own choice where nil; nil when it does not answer within a
+    /// second.
+    public static func read(_ type: NWInterface.InterfaceType? = nil) async -> NWPath? {
+        let monitor = type.map { NWPathMonitor(requiredInterfaceType: $0) } ?? NWPathMonitor()
         let queue = DispatchQueue(label: "sill.path.once", qos: .userInitiated)
+        let answer = Once()
         return await withCheckedContinuation { (done: CheckedContinuation<NWPath?, Never>) in
-            var waiting: CheckedContinuation<NWPath?, Never>? = done        // on `queue`
-            func finish(_ path: NWPath?) { waiting?.resume(returning: path); waiting = nil; monitor.cancel() }
-            monitor.pathUpdateHandler = { finish($0) }
+            answer.waiting = done
+            monitor.pathUpdateHandler = { path in answer.say(path); monitor.cancel() }
             monitor.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + 1) { finish(nil) }
+            queue.asyncAfter(deadline: .now() + 1) { answer.say(nil); monitor.cancel() }
         }
+    }
+
+    /// One answer to one question; set before the monitor starts, then on its queue alone.
+    private final class Once: @unchecked Sendable {
+        var waiting: CheckedContinuation<NWPath?, Never>?
+        func say(_ path: NWPath?) { waiting?.resume(returning: path); waiting = nil }
     }
 
     /// The router's IPv4 address on this path; nil where it names none.
