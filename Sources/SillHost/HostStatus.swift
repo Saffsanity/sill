@@ -214,6 +214,9 @@ package struct HostStatusSnapshot: Equatable {
     /// Settings › General shows why with the Terminal command that unblocks Sill, and the menu says
     /// "Devices Can’t Connect".
     package var firewall: FirewallRule.Verdict?
+    /// Direct Wireless Connection is on and rests, because a device is connected another way (DirectRest): the
+    /// menu's subtitle under its item.
+    package var directResting = false
     /// Lock this Mac when the last device leaves (PrivacyLock; docs/privacy-mode-plan.md, part 1): Settings › Devices'
     /// warning under the switch, and whether a wait runs, for Sill.app's App Nap hold.
     package var privacyLock = PrivacyLockStatus()

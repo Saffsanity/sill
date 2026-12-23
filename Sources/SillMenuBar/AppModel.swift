@@ -209,6 +209,8 @@ final class AppModel {
                     settings.config = away ? settings.config.applyingAway(change) : settings.config.applying(change)
                     return settings.config
                 }
+                // Direct Wireless Connection is used (DirectUse): no hint that it isn't.
+                c.onDirectSession = { [settings] in settings.directUsed() }
                 // The app icon a paired device shows, for the menu bar's (issue #495).
                 c.onDeviceIcon = { [settings, weak remote] key, icon in
                     settings.deviceIconHeard(icon, from: key, paired: Set(remote?.pairedPrefixes ?? []))
@@ -252,7 +254,9 @@ final class AppModel {
         settings.onChange = { [settings, weak c, weak self] in
             c?.setTarget(settings.config)
             self?.applyCameraSwitch()
+            settings.noteDirectUse()
         }
+        settings.noteDirectUse()
         cameraSink.onStatus = { [weak self] status in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.cameraSinkStatus = status } }
         }

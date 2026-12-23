@@ -43,6 +43,8 @@ struct StatusPresentation: Equatable {
     var virtualDisplayNote: String
     /// Under the menu's Virtual Desktop item (phase 2b): off, on, shown on a device, or why it cannot be made.
     var virtualDesktopNote: String
+    /// Under the menu's Direct Wireless Connection item: what it does and costs, or that it rests (DirectWirelessWords).
+    var directWirelessNote = DirectWirelessWords.menuSubtitle(resting: false)
     var tooltip: String
     var accessibilityLabel: String
     /// The name devices see this Mac as, once Bonjour has registered it.
@@ -164,6 +166,7 @@ enum StatusText {
                                   source: sourceRow(s), devices: s.devices.flatMap { [deviceRow($0)] + cameraRow($0) }, attention: attention,
                                   virtualDisplayNote: virtualDisplayNote(s),
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
+                                  directWirelessNote: DirectWirelessWords.menuSubtitle(resting: s.directResting),
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,

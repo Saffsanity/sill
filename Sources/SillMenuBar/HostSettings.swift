@@ -43,6 +43,8 @@ final class HostSettings {
         static let maxFPS = "maxFPS", captureScale = "captureScale", bitrate = "bitrate"
         static let awayBitrate = "awayBitrate", awayCaptureScale = "awayCaptureScale"
         static let prioritizeSpeed = "prioritizeSpeed", virtualDisplay = "virtualDisplay", directWireless = "directWireless"
+        /// Whether Direct Wireless is used (DirectUse): since when not, and that its hint was answered.
+        static let directUnusedSince = "directUnusedSince", directHintAnswered = "directHintAnswered"
         static let remoteAccess = "remoteAccess", remotePort = "remotePort", internetAccess = "internetAccess"
         static let remoteAddressName = "remoteAddressName", remoteDevicesSeen = "remoteDevicesSeen"
         static let settingsTab = "settingsTab", permissionsOnboardingDismissed = "permissionsOnboardingDismissed"
@@ -97,6 +99,27 @@ final class HostSettings {
             onChange?()
         }
     }
+    /// Whether Direct Wireless Connection is used (DirectUse), for the hint that it isn't. Written only once the app runs
+    /// (`noteDirectUse`), so a preview changes nothing.
+    private(set) var directUse: DirectUse {
+        didSet {
+            guard directUse != oldValue else { return }
+            if let since = directUse.unusedSince { defaults.set(since.timeIntervalSince1970, forKey: Key.directUnusedSince) } else { defaults.removeObject(forKey: Key.directUnusedSince) }
+            defaults.set(directUse.answered, forKey: Key.directHintAnswered)
+        }
+    }
+    var directHintDue: Bool { config.directWireless && directUse.hintDue(now: Date()) }
+
+    /// The setting as it is now: at launch, and after every change of `config`.
+    func noteDirectUse() { directUse.setting(on: config.directWireless, now: Date()) }
+    /// A device is connected directly.
+    func directUsed() { directUse.used(now: Date()) }
+    /// The hint's buttons.
+    func answerDirectHint(turnOff: Bool) {
+        directUse.answered = true
+        if turnOff { config.directWireless = false }
+    }
+
     /// Called after `config` changed and was saved, on the main actor, before the assignment returns.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
@@ -418,6 +441,9 @@ final class HostSettings {
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
+        let unusedSince = defaults.double(forKey: Key.directUnusedSince)
+        directUse = DirectUse(unusedSince: unusedSince > 0 ? Date(timeIntervalSince1970: unusedSince) : nil,
+                              answered: defaults.bool(forKey: Key.directHintAnswered))
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)

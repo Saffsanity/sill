@@ -31,6 +31,8 @@ struct MenuEntry: Equatable {
         case showPairingRequest(name: String, showing: Bool)
         /// Sill 0.4 Is Available…: the release's page on GitHub, in the browser (UpdateChecker).
         case openUpdate(URL)
+        /// The answer to the hint that Direct Wireless Connection isn’t used (DirectUse): off, or kept on.
+        case answerDirectHint(turnOff: Bool)
         /// Send Files to ‹device›…: the Open panel, its files to that device.
         case sendFiles(HostStatusSnapshot.FileTarget)
         /// Stop Transfer: that device's transfer one way stops (the device told).
@@ -85,7 +87,7 @@ enum MenuBuilder {
     static func entries(presentation p: StatusPresentation, config: HostConfig, login: LoginState,
                         permissions: PermissionState,
                         update: (offer: UpdatePolicy.Offer, running: SillVersion)? = nil,
-                        install: UpdateMenuState = .none) -> [MenuEntry] {
+                        install: UpdateMenuState = .none, directHint: Bool = false) -> [MenuEntry] {
         var menu: [MenuEntry] = [MenuEntry(kind: .card, title: p.header)]
         for a in p.attention {
             let action: MenuEntry.Action = switch a.action {
@@ -111,6 +113,14 @@ enum MenuBuilder {
                 menu.append(MenuEntry(kind: .item, title: UpdatePolicy.menuTitle(update.offer),
                                       subtitle: UpdatePolicy.menuSubtitle(running: update.running), action: .openUpdate(update.offer.url)))
             }
+        }
+        // Direct Wireless Connection on for two weeks and never used (DirectUse): said until it is answered, once. Like an
+        // update it needs nothing of the person, so no warning and no glyph.
+        if directHint {
+            menu.append(MenuEntry(kind: .item, title: DirectWirelessWords.hintTitle, subtitle: DirectWirelessWords.hintSubtitle, children: [
+                MenuEntry(kind: .item, title: DirectWirelessWords.turnOff, action: .answerDirectHint(turnOff: true)),
+                MenuEntry(kind: .item, title: DirectWirelessWords.keepOn, action: .answerDirectHint(turnOff: false)),
+            ]))
         }
         menu.append(.separator)
 
@@ -172,7 +182,7 @@ enum MenuBuilder {
         // How Sill runs on this Mac, not the picture: devices reach it over peer-to-peer Wi-Fi too.
         // Here as well as in Settings because it is situational (on in a café, off at home).
         menu.append(MenuEntry(kind: .item, title: "Direct Wireless Connection",
-                              subtitle: "No shared network needed; Wi\u{2011}Fi streams can stutter",
+                              subtitle: p.directWirelessNote,
                               checked: config.directWireless, action: .setDirectWireless(!config.directWireless)))
         // Opens the pane rather than toggling: turning it on is worth reading what it does, and the
         // internet switch stays one deliberate step deeper, never in the menu.
@@ -220,7 +230,7 @@ enum MenuBuilder {
         let update = (model.updater.offered ?? model.updates.offer).flatMap { offer in model.updates.runningVersion.map { (offer: offer, running: $0) } }
         if update != nil { model.updater.refresh() }
         return entries(presentation: model.presentation, config: model.settings.config, login: login, permissions: permissions,
-                       update: update, install: model.updater.menu)
+                       update: update, install: model.updater.menu, directHint: model.settings.directHintDue)
     }
 
     /// The menu as text, for the previews: "✓" checked, "⚠" attention, "(off)" disabled.
@@ -445,6 +455,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .showPairing: model.pairDevice()
         case .showPairingRequest(let name, let showing): model.showPairingRequest(name: name, showing: showing)
         case .openUpdate(let url): NSWorkspace.shared.open(url)   // the browser; no modal loop
+        case .answerDirectHint(let turnOff): model.settings.answerDirectHint(turnOff: turnOff)
         case .sendFiles(let target): model.sendFiles(to: target)   // the Open panel's `begin`
         case .stopFiles(let id, let toDevice): model.coordinator?.stopFiles(device: id, toDevice: toDevice)
         case .revealFiles(let urls): NSWorkspace.shared.activateFileViewerSelecting(urls)

@@ -165,11 +165,8 @@ private struct GeneralPane: View {
             // How devices reach this Mac, so beside its name on the network. Applies at once without
             // restarting the stream (the listener is replaced); enabled in test pattern mode too,
             // where it is saved and changes only the listener.
-            Section {
-                Toggle("Direct wireless connection", isOn: $settings.config.directWireless)
-            } footer: {
-                Footnote("Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, this Mac’s Wi\u{2011}Fi keeps stepping away from your network, so streaming over Wi\u{2011}Fi can stutter. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off.")
-            }
+            DirectWirelessSection(on: $settings.config.directWireless, hint: settings.directHintDue,
+                                  answer: { settings.answerDirectHint(turnOff: $0) })
             // The clipboard both ways (HostClipboard): at once, no restart. Each device has its own
             // switch too. macOS's answer is read with the permissions (once a second while this pane
             // shows, and when Sill becomes active), never in a preview.
@@ -264,6 +261,34 @@ private struct MacNameField: View {
         guard let d = draft else { return }
         draft = nil
         name = NameRules.macName(d)
+    }
+}
+
+// MARK: Direct Wireless Connection
+
+/// The switch, what it does and costs under it (it rests while a device is connected another way, DirectRest), and, once it
+/// has been on for two weeks with no device connected directly, the hint with its two answers (DirectUse). Drawn alone in the
+/// previews with and without the hint.
+struct DirectWirelessSection: View {
+    @Binding var on: Bool
+    let hint: Bool
+    let answer: (_ turnOff: Bool) -> Void
+
+    var body: some View {
+        Section {
+            Toggle("Direct wireless connection", isOn: $on)
+            if hint {
+                Text(DirectWirelessWords.hint)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button(DirectWirelessWords.turnOff) { answer(true) }
+                    Button(DirectWirelessWords.keepOn) { answer(false) }
+                }
+            }
+        } footer: {
+            Footnote(DirectWirelessWords.footnote)
+        }
     }
 }
 
