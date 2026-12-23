@@ -6349,9 +6349,10 @@ package final class StreamCoordinator {
         guard !switching, !virtualDesktopChanging else { return }
         let seen = hdrSeen()
         if HDRPolicy.remakes(seen), desktopLife.role == .virtualDesktop { lookAtVirtualDesktop(); return }
-        guard active == .desktop, !placeholderStreams, HDRPolicy.runs(seen) != hdrRuns else { return }
+        // The last device leaving ends the stream anyway: never started again for that.
+        guard active == .desktop, !connections.isEmpty, !placeholderStreams, HDRPolicy.runs(seen) != hdrRuns else { return }
         Task { @MainActor in
-            guard self.active == .desktop, !self.switching, !self.virtualDesktopChanging, !self.placeholderStreams,
+            guard self.active == .desktop, !self.connections.isEmpty, !self.switching, !self.virtualDesktopChanging, !self.placeholderStreams,
                   HDRPolicy.runs(self.hdrSeen()) != self.hdrRuns else { return }
             await self.select(.desktop)
         }

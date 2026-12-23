@@ -11,7 +11,7 @@ import QuartzCore
 
 /// HDR's stand-ins (the HDR trial): every encoder here is an 8-bit one, which asks for none of its properties.
 enum HDRChoice { case off }
-enum HDRPolicy { static func encoderProperties(_ c: HDRChoice) -> [(key: CFString, value: CFTypeRef)] { [] } }
+enum HDRPolicy { static func encoderProperties(_ c: HDRChoice) -> [(key: CFString, value: CFTypeRef, must: Bool)] { [] } }
 
 final class UnfairLock {
     private let p: UnsafeMutablePointer<os_unfair_lock>

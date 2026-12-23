@@ -56,26 +56,17 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// `displayHz`: the refresh rate of the display the content is on (nil when not known). Frames are asked for sooner
     /// than one frame's time apart (`StreamRate.captureInterval`), or the capture gives fewer than `fps`: 107 of 120.
     ///
-    /// `hdr`: 10-bit frames in that curve, from a display made as an HDR one (HDRPolicy); off: today's 420f in sRGB. Set by
-    /// hand on the canonical-display way, as next/hdr-build's display tool measures it, so macOS 15 has it too (26's HDR10
-    /// preset gives the same values, and none for HLG).
+    /// `hdr`: 10-bit frames in that curve, from a display made as an HDR one; off: today's 420f in sRGB
+    /// (HDRPolicy.captureConfiguration).
     func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, displayHz: Double? = nil, showsCursor: Bool,
                sourceRect: CGRect? = nil, scaleWords: String? = nil, hdr: HDRChoice = .off) async throws {
-        let config: SCStreamConfiguration
-        if hdr.isOn, #available(macOS 15.0, *) {
-            config = SCStreamConfiguration(preset: .captureHDRStreamCanonicalDisplay)
-        } else {
-            config = SCStreamConfiguration()
-        }
+        let config = HDRPolicy.captureConfiguration(hdr)
         config.width = width
         config.height = height
-        config.pixelFormat = hdr.isOn ? HDRPolicy.pixelFormat : kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         config.minimumFrameInterval = CMTime(value: Int64((StreamRate.captureInterval(rate: fps, displayHz: displayHz) * 1_000_000).rounded()),
                                              timescale: 1_000_000)
         config.queueDepth = 5   // headroom: a wedged encoder may keep one buffer forever
         config.showsCursor = showsCursor
-        config.colorSpaceName = hdr.isOn ? HDRPolicy.colorSpaceName(hdr) : CGColorSpace.sRGB
-        if hdr.isOn { config.colorMatrix = kCVImageBufferYCbCrMatrix_ITU_R_2020 }
         if let sourceRect {
             config.sourceRect = sourceRect
             config.ignoreShadowsDisplay = true                 // the crop is the window's frame; its shadow would be clipped anyway

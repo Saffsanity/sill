@@ -47,13 +47,14 @@ public enum HDRLever: CaseIterable, Sendable {
     case standard
     case off
 
-    /// Those that would change something at `rate` frames a second and `captureScale` (2 Retina, 1 Standard).
-    public static func offered(rate: Int, captureScale: Double) -> [HDRLever] {
+    /// Those that would change something at `rate` frames a second and `captureScale` (2 Retina, 1 Standard). `paired`: the Mac
+    /// takes HDR's own choice from this session (HostSettingsState.takesVirtualDesktop).
+    public static func offered(rate: Int, captureScale: Double, paired: Bool) -> [HDRLever] {
         allCases.filter {
             switch $0 {
             case .sixty: return rate > 60
             case .standard: return captureScale >= 1.5
-            case .off: return true
+            case .off: return paired
             }
         }
     }

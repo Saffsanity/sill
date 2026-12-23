@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreVideo
 import Foundation
+import ScreenCaptureKit
 import StreamProtocol
 import VideoToolbox
 
@@ -102,24 +103,48 @@ enum HDRPolicy {
     static func colorSpaceName(_ c: HDRChoice) -> CFString { c == .hlg ? CGColorSpace.itur_2100_HLG : CGColorSpace.itur_2100_PQ }
     /// 10-bit 4:2:0, which the encoder takes as it comes.
     static let pixelFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+    /// BT.2020's matrix by CoreVideo's own constant, and never a string made here: SCStreamConfiguration keeps `colorMatrix`
+    /// and `colorSpaceName` without holding them (`assign`, SCStream.h), and a string made for the call is gone by the
+    /// capture's start, which then ends the whole process with an exception no `catch` sees (next/hdr-build's display tool,
+    /// 2026-12-23: "Class objects may not be encoded"). `colorSpaceName`'s are CoreGraphics' constants too.
+    static let matrix: CFString = kCVImageBufferYCbCrMatrix_ITU_R_2020
+
+    /// The capture's settings for a stream in `c`, today's for `off` (WindowCapture adds the size, the rate and the rest).
+    /// HDR: macOS's canonical-display way with the values set by hand, so macOS 15 has it too (26's HDR10 preset gives the
+    /// same ones for PQ, and there is none for HLG).
+    static func captureConfiguration(_ c: HDRChoice) -> SCStreamConfiguration {
+        guard c.isOn, #available(macOS 15.0, *) else {
+            let config = SCStreamConfiguration()
+            config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            config.colorSpaceName = CGColorSpace.sRGB
+            return config
+        }
+        let config = SCStreamConfiguration(preset: .captureHDRStreamCanonicalDisplay)
+        config.pixelFormat = pixelFormat
+        config.colorSpaceName = colorSpaceName(c)
+        config.colorMatrix = matrix
+        return config
+    }
 
     /// The encoder's properties beside today's (which stay): Main 10 and the colours; for PQ, HDR10's mastering display and
     /// light levels. HLG with no HDR data for each frame: left to itself VideoToolbox adds Dolby Vision's to every HLG frame,
-    /// which cost it more than half its rate with one frame inside (46 against 103 a second), and which has the screen treat
-    /// each frame differently, wrong for a desktop.
-    static func encoderProperties(_ c: HDRChoice) -> [(key: CFString, value: CFTypeRef)] {
+    /// which cost it more than half its rate with one frame inside (46 a second against 106 to 109 without it, 2026-12-23, M2
+    /// Pro, 2804×1700; with two inside 118 to 119 in every form), and which has the screen treat each frame differently,
+    /// wrong for a desktop.
+    /// `must`: without it the picture would be wrong, so an encoder that refuses it is not used; the others are only hints.
+    static func encoderProperties(_ c: HDRChoice) -> [(key: CFString, value: CFTypeRef, must: Bool)] {
         guard c.isOn else { return [] }
-        var p: [(key: CFString, value: CFTypeRef)] = [
-            (kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main10_AutoLevel),
-            (kVTCompressionPropertyKey_ColorPrimaries, kCVImageBufferColorPrimaries_ITU_R_2020),
-            (kVTCompressionPropertyKey_TransferFunction, transfer(c)),
-            (kVTCompressionPropertyKey_YCbCrMatrix, kCVImageBufferYCbCrMatrix_ITU_R_2020),
+        var p: [(key: CFString, value: CFTypeRef, must: Bool)] = [
+            (kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main10_AutoLevel, true),
+            (kVTCompressionPropertyKey_ColorPrimaries, kCVImageBufferColorPrimaries_ITU_R_2020, true),
+            (kVTCompressionPropertyKey_TransferFunction, transfer(c), true),
+            (kVTCompressionPropertyKey_YCbCrMatrix, matrix, true),
         ]
         if c == .hlg {
-            p.append((kVTCompressionPropertyKey_HDRMetadataInsertionMode, kVTHDRMetadataInsertionMode_None))
+            p.append((kVTCompressionPropertyKey_HDRMetadataInsertionMode, kVTHDRMetadataInsertionMode_None, false))
         } else {
-            p.append((kVTCompressionPropertyKey_MasteringDisplayColorVolume, masteringDisplay as CFData))
-            p.append((kVTCompressionPropertyKey_ContentLightLevelInfo, lightLevels as CFData))
+            p.append((kVTCompressionPropertyKey_MasteringDisplayColorVolume, masteringDisplay as CFData, false))
+            p.append((kVTCompressionPropertyKey_ContentLightLevelInfo, lightLevels as CFData, false))
         }
         return p
     }

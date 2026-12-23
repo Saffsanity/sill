@@ -1,6 +1,7 @@
 // HDR on the Virtual Desktop (a trial, branch hdr-trial; Noah, 2026-12-22): run.sh says what this compiles and checks.
 import CoreVideo
 import Foundation
+import ScreenCaptureKit
 import VideoToolbox
 
 var passes = 0, fails = 0
@@ -88,10 +89,27 @@ for c in [HDRChoice.hlg, .pq] {
 check(value(kVTCompressionPropertyKey_TransferFunction, .hlg) == kCVImageBufferTransferFunction_ITU_R_2100_HLG as String
       && value(kVTCompressionPropertyKey_TransferFunction, .pq) == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String, "each in its own curve")
 check(value(kVTCompressionPropertyKey_HDRMetadataInsertionMode, .hlg) == kVTHDRMetadataInsertionMode_None as String, "HLG without data for each frame, which made it slow")
+check([HDRChoice.hlg, .pq].allSatisfy { P.encoderProperties($0).filter(\.must).count == 4 && P.encoderProperties($0).prefix(4).allSatisfy(\.must) }, "the profile and the three colours are musts, the rest hints")
 check(value(kVTCompressionPropertyKey_HDRMetadataInsertionMode, .pq) == nil && value(kVTCompressionPropertyKey_MasteringDisplayColorVolume, .hlg) == nil
       && P.masteringDisplay.count == 24 && P.lightLevels == Data([0x03, 0xE8, 0, 200]), "PQ with HDR10's two, 24 and 4 bytes")
 check(P.colorSpaceName(.hlg) == CGColorSpace.itur_2100_HLG && P.colorSpaceName(.pq) == CGColorSpace.itur_2100_PQ
       && P.pixelFormat == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, "the capture asks for the same curve, in 10 bits as the encoder takes them")
+
+// The capture's settings, read back once everything made on the way is gone: the two strings are held by nobody (SCStream.h's
+// `assign`), so each must be a constant of the system's. No stream is made of them here.
+if #available(macOS 15.0, *) {
+    for c in HDRChoice.allCases {
+        let config = autoreleasepool { P.captureConfiguration(c) }
+        let churn = (0 ..< 2_000).map { "ITU_R_\($0)_something longer than a tagged string" as NSString }
+        check(config.colorSpaceName as String == (c == .hlg ? CGColorSpace.itur_2100_HLG : c == .pq ? CGColorSpace.itur_2100_PQ : CGColorSpace.sRGB) as String
+              && config.pixelFormat == (c.isOn ? P.pixelFormat : kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
+              && config.captureDynamicRange == (c.isOn ? .hdrCanonicalDisplay : .SDR), "\(c.rawValue): the capture's colour space, pixels and range")
+        if c.isOn {
+            check(config.colorMatrix as String == "ITU_R_2020" && Unmanaged.passUnretained(config.colorMatrix).toOpaque() == Unmanaged.passUnretained(kCVImageBufferYCbCrMatrix_ITU_R_2020).toOpaque(),
+                  "\(c.rawValue): its matrix is CoreVideo's own constant, never a string that goes (\(churn.count))")
+        }
+    }
+}
 
 // MARK: Whether the encoder holds the rate
 
@@ -110,14 +128,15 @@ check(run(120, of(2, 90, 20) + of(9, 90, 28) + of(1, 118, 0) + of(9, 90, 28)).al
 check(run(120, of(2, 90, 20) + of(9, 90, 28) + of(30, 2, 0) + of(1, 90, 28)).last! == 90, "still seconds between say nothing either way")
 let back = run(120, of(12, 90, 28) + of(9, 118, 0))
 check(back.last! == 90 && run(120, of(12, 90, 28) + of(10, 118, 0)).last! == nil, "said until ten seconds held it again")
+check(run(120, of(12, 90, 28) + of(9, 118, 0) + of(1, 90, 28) + of(9, 118, 0)).last! == 90, "a slow second starts the good ten again")
 check(run(120, of(12, 88, 28) + of(10, 71, 40)).last! == 70, "the number follows the last ten seconds, to the nearest five")
 check(run(120, of(12, 0, 119)).last! == 5, "never about nothing")
 
 // MARK: The levers and the notice
 
-check(HDRLever.offered(rate: 120, captureScale: 2) == [.sixty, .standard, .off], "at 120 and Retina: 60, a smaller picture, off, in that order")
-check(HDRLever.offered(rate: 60, captureScale: 2) == [.standard, .off] && HDRLever.offered(rate: 120, captureScale: 1) == [.sixty, .off]
-      && HDRLever.offered(rate: 60, captureScale: 1) == [.off], "none that would change nothing")
+check(HDRLever.offered(rate: 120, captureScale: 2, paired: true) == [.sixty, .standard, .off], "at 120 and Retina: 60, a smaller picture, off, in that order")
+check(HDRLever.offered(rate: 60, captureScale: 2, paired: true) == [.standard, .off] && HDRLever.offered(rate: 120, captureScale: 1, paired: true) == [.sixty, .off]
+      && HDRLever.offered(rate: 60, captureScale: 1, paired: true) == [.off] && HDRLever.offered(rate: 120, captureScale: 2, paired: false) == [.sixty, .standard], "none that would change nothing, nor that the Mac would refuse")
 check(HDRLever.sixty.change == HostSettingsChange(maxFPS: 60) && HDRLever.standard.change == HostSettingsChange(captureScale: 1)
       && HDRLever.off.change.hdr == "off" && HDRLever.off.change.maxFPS == nil && !HDRLever.off.change.isEmpty, "each the setting of its name, and no other")
 var n = HDRNotice()
@@ -176,6 +195,7 @@ check(server.contains("                if hdr, !client.takesHDR {\n             
       && server.contains("client.takesHDR = HDRWire.deviceTakes(hello.hdr)"), "and go to no device that did not say it takes them")
 check(host.contains("if hdrMacCan { state.hdr = s.hdr } else { state.settings.hdr = nil }"), "a Mac that can't says nothing of it")
 check(host.contains("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))") && host.contains("s.remakes = HDRPolicy.remakes(hdrSeen())"), "the Virtual Desktop is made by the rule, and made anew by it")
+check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRPolicy.captureConfiguration(hdr)"), "the capture is set up there alone")
 check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), "a device says it only for a screen that shows it")
 check(view.contains("if let ownRenderer, !hdr.isOn {"), "Picture Smoothing's 8-bit renderer is given no HDR frame")
 

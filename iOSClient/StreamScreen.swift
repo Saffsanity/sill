@@ -599,7 +599,7 @@ struct StreamScreen: View {
                    let place = tourTargets[.trackpad] ?? tourTargets[.stream] {
                     let onPad = tourTargets[.trackpad] != nil
                     HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, rate: fps, about: about,
-                                  levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale),
+                                  levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
                                   choose: { client.changeSettings($0.change); client.hdrNotice.close() },
                                   close: { withAnimation(.easeOut(duration: 0.2)) { client.hdrNotice.close() } })
                         .frame(maxWidth: onPad ? HDRNoticeCard.widest : HDRNoticeCard.inPicture)

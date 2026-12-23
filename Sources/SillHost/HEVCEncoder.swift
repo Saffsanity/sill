@@ -213,9 +213,11 @@ final class HEVCEncoder {
             set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
         }
         // HDR: Main 10 in the chosen curve, over the 8-bit profile above. A colour refused would show wrong on every device.
-        for (key, value) in HDRPolicy.encoderProperties(hdr) {
-            let status = VTSessionSetProperty(session, key: key, value: value)
-            guard status == noErr else { VTCompressionSessionInvalidate(session); throw EncoderError.create(status) }
+        for p in HDRPolicy.encoderProperties(hdr) {
+            let status = VTSessionSetProperty(session, key: p.key, value: p.value)
+            guard status != noErr else { continue }
+            print("HDR: the encoder refused \(p.key) (\(status))")
+            if p.must { VTCompressionSessionInvalidate(session); throw EncoderError.create(status) }
         }
         VTCompressionSessionPrepareToEncodeFrames(session)
         return session
