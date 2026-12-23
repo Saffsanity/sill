@@ -48,6 +48,19 @@ Under Sill's own identity, games on macOS's framework do not see the controller 
 they know would make it work everywhere at once; it would be another company's vendor and product numbers. The plan keeps
 that for Noah, and nothing of it is built.
 
-## Verified, and not
+## Verified (2026-12-23, this Mac; no controller made, nothing posted, no built app run)
 
-See the end of this file (filled in as the queued jobs finish).
+- `gamepad-host`, 1,380 checks: every button, direction, stick and trigger through the wire, the rules and the report, read back
+  by place under its own name; a hold of 20 s as one report; the log's lines. `gamepad`, 1,186,036 checks: L3 and R3 in every
+  real area and size, no stick smaller than before; the D-pad round and held; the sticks' steps. permission-rows, repo-rules.
+- The iOS app (but for `Thanks`, which its build generates) and SillHostCore type-check. Every mutant's pattern is found once.
+- How an engine reads a controller it has no map for: its public source and its joystick library's.
+
+Queued then, results to be added here: the release build, `Scripts/pad-check/live.py` (its own copy of the report's layout changed
+with it), the mutants of both checks that this touches, the photos (touch-controller-duo.cases), CI on #620.
+
+## Not verified
+
+- The new report as a controller macOS made: Noah's to try, with `SillControllerLog` on. Whether a held stick and D-pad repeat in
+  his game, above all: the cause given for that is the likely one, not a proven one.
+- Real thumbs on the D-pad, L3 and R3, and the slide from L3 onto the stick.
