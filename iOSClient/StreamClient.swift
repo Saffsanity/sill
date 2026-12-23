@@ -273,6 +273,8 @@ final class StreamClient: ObservableObject {
         }
     }
     @Published var thumbnails: [UInt32: UIImage] = [:] // by window ID
+    /// What each was made from, as it came, to know the same one again. Main thread.
+    private var thumbnailData: [UInt32: Data] = [:]
     @Published var icons: [String: UIImage] = [:]      // by bundle ID
     @Published var apps: [AppInfo] = []                // installed apps, for "All apps"
 
@@ -4687,6 +4689,7 @@ final class StreamClient: ObservableObject {
         queue.async { [weak self] in self?.lockListed = false; self?.offConsoleListed = false; self?.unlockWaitsForKeyframe = false }
         active = .none
         thumbnails = [:]
+        thumbnailData = [:]
         icons = [:]
         apps = []
         videoSize = .zero
@@ -5753,7 +5756,12 @@ final class StreamClient: ObservableObject {
         case .thumbnail:
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
                   let image = UIImage(data: jpeg) else { return }
-            DispatchQueue.main.async { self.thumbnails[windowID] = image }
+            DispatchQueue.main.async {
+                // The same picture again (a Mac before 0.7.1 sends each anew): nothing to draw.
+                guard self.thumbnails[windowID] == nil || self.thumbnailData[windowID] != jpeg else { return }
+                self.thumbnailData[windowID] = jpeg
+                self.thumbnails[windowID] = image
+            }
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }

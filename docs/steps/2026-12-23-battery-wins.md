@@ -16,3 +16,7 @@ A6; each is a commit of its own here, so any one can be dropped. Its section B, 
   picture again and the Mac sends a keyframe at once, of the newest frame, as when a device joins. Picture in Picture counts as
   Sill running, so its picture goes on; a glance under 3 s costs nothing. A window of Sill's alone in the background on an iPad, with
   another in front, still gets its picture.
+- **A4, a window's thumbnail is sent only when it changed** (`CatalogLook.takesThumbnail`, `sendsThumbnail`): byte for byte the last one
+  (ImageIO gives the same bytes for the same picture) is not sent, and the streamed window's is not even taken again while no frame of
+  its picture came since, but every 30 s. A device that joins, or a Mac unlocked, still brings every one (`thumbStamps` emptied, as
+  before). A device drops one it has from an older Mac before it draws. `thumb.sent` and `thumb.same` in the log's second lines.

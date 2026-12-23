@@ -1394,6 +1394,7 @@ package final class StreamCoordinator {
             self.broadcastList()
             Task { @MainActor in await self.followDesktopDisplay() }
         }
+        catalog.streamRepaintedAt = { [weak self] in self?.encoder?.repaintedAt }
         catalog.onThumbnail = { [weak self] id, jpeg in
             self?.server.broadcast(StreamMessage(kind: .thumbnail, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeThumbnail(windowID: id, jpeg: jpeg)))

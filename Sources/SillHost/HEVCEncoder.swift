@@ -319,6 +319,10 @@ final class HEVCEncoder {
         if let admission { count(admission) }
     }
 
+    /// When the capture last gave a frame, which it does as the picture changes (CACurrentMediaTime); nil before the first.
+    /// Any thread.
+    var repaintedAt: CFTimeInterval? { lock.withLock { lastFrameAt > 0 ? lastFrameAt : nil } }
+
     /// Every connected device says it takes no picture now (the server's `pictureRests`): a captured frame is kept as the
     /// last one, for the keyframe the first device back asks for, and none is encoded. Set before the first frame.
     var rests: (() -> Bool)?
