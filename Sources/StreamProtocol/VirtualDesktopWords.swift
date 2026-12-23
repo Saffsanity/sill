@@ -90,7 +90,7 @@ public enum VirtualDesktopWords {
     /// Its choices: "5 seconds", "30 seconds".
     public static func waitChoice(seconds: Int) -> String { "\(seconds) second\(seconds == 1 ? "" : "s")" }
     /// Under the Resolution and Refresh Rate pickers.
-    public static let pickersFootnote = "A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad."
+    public static let pickersFootnote = "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is 120 Hz for every iPhone and iPad: your frame rate limit and the device’s screen hold what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad."
     /// Beside a size more than 4096 pixels wide.
     public static let wideFootnote = "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly."
     /// Its status while it can be made and nothing shows it.

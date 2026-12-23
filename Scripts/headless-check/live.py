@@ -33,12 +33,13 @@ the Desktop, and prints one verdict per rule:
   counts; no Headless display line at all.
 Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution and refresh of client device"):
 - size: a screenless Mac, locked (#298); an iPad mini's viewport (1133×744 at 30 Hz, a rate the software encoder can
-  show held) asks for the Desktop: made at 1218×800 at 30 Hz for it; an iPhone at 60 joins: the Desktop stays at 30.
-- nosize: a client that sends no viewport: #200's 1920×1080 at 60, and the line says no device's screen is known.
-- software120: a late 120 fps viewport leaves the software stream and its 60 Hz headless display alone.
-- raise (#561, on #568's machine): the display made at an iPad's 30 Hz goes up to 60 in place when an iPhone at 60 joins,
+  show held) asks for the Desktop: made at 1218×800 for it, at 120 Hz as for every device (2026-12-23); the Desktop at the
+  iPad's 30, and at 60 while an iPhone at 60 is there, the display left alone.
+- nosize: a client that sends no viewport: #200's 1920×1080, at 120 Hz, and the line says no device's screen is known.
+- software120: a late 120 fps viewport leaves the software stream and its headless display alone.
+- raise (#561, on #568's machine): a display macOS brought up at 30 Hz (SILL_TEST_VD_STEPS=made-30) goes up to 60 in place when an iPhone at 60 joins,
   the Desktop started again once at 60; the iPhone gone, the stream is the iPad's 30 again and the display stays at 60.
-- raiseno: a said display that will not change its rate (SILL_TEST_VD_STEPS=rate-refused): it stays at 30, asked once
+- raiseno: a said display that will not change its rate (SILL_TEST_VD_STEPS=made-30,rate-refused): it stays at 30, asked once
   however many viewports come, and once more when a device connects after the last one left.
 - guard: the guard for #380 (SILL_TEST_MAKE_GUARD, a folder of the test's own): the last run left a marker with one
   stop kept: two in a row, it holds; the Desktop with no real screen makes nothing, one line; the marker taken.
@@ -478,11 +479,12 @@ def run_size(out):
     c2 = client(h, out, "size-c2", 8, ["desktop", "--hello=0.6.3", "--device=iPhone", f"--raw9={iphone}@0.2"], start=8.0)
     c1.join(); c2.join(); h.at(19.0); h.stop()
     created = h.first(CREATED)
-    verdict(created[1] is not None and created[1].startswith("Headless display: created 1218×800 pt @2× at 30 Hz ")
+    verdict(created[1] is not None and created[1].startswith("Headless display: created 1218×800 pt @2× at 120 Hz ")
             and re.search(TEST_LINE + r" for iPad mini, its screen\.$", created[1]) is not None,
-            f"made at the asking iPad mini's size, grown to 800, at its 30 Hz: {created[1]!r}")
+            f"made at the asking iPad mini's size, grown to 800, at 120 Hz whatever it asks: {created[1]!r}")
     rates = streaming_fps(h, created[0] or 99)
-    verdict(rates and all(r == 30 for r in rates), f"the Desktop's rate held to Sill's display's 30 Hz, the iPhone's 60 joining too: {rates}")
+    verdict(rates == [30, 60, 30], f"the Desktop at the iPad's 30, at 60 while the iPhone is there: {rates}")
+    verdict(not h.all(RAISED), "the display's rate never changed")
     verdict(len(h.all(CREATED)) == 1, f"one display for both: {h.all(CREATED)}")
 
 
@@ -493,8 +495,8 @@ def run_nosize(out):
     c = client(h, out, "nosize-c1", 8, ["desktop"], start=1.0)
     c.join(); h.at(11.0); h.stop()
     created = h.first(CREATED)[1]
-    verdict(created == "Headless display: created 1920×1080 pt @2× at 60 Hz (TEST ONLY: none made, SILL_TEST_HEADLESS) at 1920×1080: no device's screen known yet.",
-            f"no viewport: #200's 1920×1080 at 60, said so: {created!r}")
+    verdict(created == "Headless display: created 1920×1080 pt @2× at 120 Hz (TEST ONLY: none made, SILL_TEST_HEADLESS) at 1920×1080: no device's screen known yet.",
+            f"no viewport: #200's 1920×1080, at 120 Hz, said so: {created!r}")
 
 
 def run_software120(out):
@@ -504,8 +506,8 @@ def run_software120(out):
     c = client(h, out, "software120-c1", 10, ["desktop", "--fps=60", "--fps-after=120@6"], start=1.0)
     c.join(); h.stop()
     made_at, created = h.first(CREATED)
-    verdict(created is not None and " at 60 Hz " in created and len(h.all(CREATED)) == 1,
-            f"one display made at 60 Hz: {created!r}")
+    verdict(created is not None and " at 120 Hz " in created and len(h.all(CREATED)) == 1,
+            f"one display made at 120 Hz: {created!r}")
     rates = streaming_fps(h, made_at or 99)
     verdict(rates == [60], f"the late 120 fps request did not restart the 60 fps software stream: {rates}")
 
@@ -515,9 +517,9 @@ REFUSED = r"^Headless display: did not take (\d+) Hz in place \(applySettings: a
 
 
 def run_raise(out):
-    print("== raise: made at an iPad's 30 Hz, an iPhone at 60 joins", flush=True)
+    print("== raise: come up at 30 Hz, an iPad at 30 on it, an iPhone at 60 joins", flush=True)
     d, l = files(out, "raise", STANDIN, "0")
-    h = Host(out, "raise", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    h = Host(out, "raise", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_VD_STEPS": "made-30"})
     a = client(h, out, "raise-ipad", 18, ["desktop", "--fps=30", "--panel=1133x744", "--device=iPad mini"], start=1.0)
     b = client(h, out, "raise-iphone", 6, ["none", "--no-select", "--fps=60", "--device=iPhone"], start=7.0)
     a.join(); b.join(); h.stop()
@@ -535,7 +537,7 @@ def run_raise(out):
 def run_raiseno(out):
     print("== raiseno: a display that will not change its rate", flush=True)
     d, l = files(out, "raiseno", STANDIN, "0")
-    h = Host(out, "raiseno", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_VD_STEPS": "rate-refused"})
+    h = Host(out, "raiseno", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_VD_STEPS": "made-30,rate-refused"})
     a = client(h, out, "raiseno-a", 10, ["desktop", "--fps=30", "--fps-after=60@4", "--fps-after=60@6", "--room-after=1100x700@7"], start=1.0)
     a.join()
     b = client(h, out, "raiseno-b", 7, ["desktop", "--fps=60"], start=13.0)

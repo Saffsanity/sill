@@ -1,0 +1,5 @@
+# `even-cap`
+
+**Checks:** which of a display's frames a slower stream takes (`EvenCap`; Noah, 2026-12-22: "rock solid frametimes, framerates and consistency with lowest latency reasonable"), driven as `CappedFrames` drives it, against a model of a display at R Hz, its capture (display times a little early or late, deliveries late by a few ms, missed refreshes) and the timer of a held frame. R = 120 with the stream at 120, 60, 30 and 24, R = 60 at 60 and 30, 119.88 and 59.94 Hz: in motion exactly every Nth refresh, 60 or 30 taken in every second for ten minutes, no drift; a missed refresh and a late delivery keep the slots; after a still stretch the first change at once; the last change of a movement always goes out, within its slot and half a refresh; never two frames closer than the slot; a rate that does not divide the display's takes every frame given; 3,000 random lives of motion, stillness and typing
+
+**Compiles:** `Sources/SillHost/EvenCap.swift`, `Sources/SillHost/StreamRate.swift`

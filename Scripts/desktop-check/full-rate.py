@@ -9,7 +9,8 @@ captured.
   frames a second out of the encoder and to the device; the Mac says nothing holds it.
 - One step on, a 60 Hz monitor: 60, held by the display. One more, the Virtual Desktop: said at 120 Hz, the Desktop on it
   at 120. The picture's size changes (its bar goes): followed in place, still at 120 Hz and 120 fps.
-- Its Frame Rate limit 60: 60 Hz in place, 60 fps, held by the limit. The limit 120 again: 120 Hz in place, 120 fps.
+- Its Frame Rate limit 60: 60 fps, held by the limit, the Virtual Desktop still at 120 Hz (2026-12-23). The limit 120 again:
+  120 fps, the display never touched.
 - On a USB 2 cable (SILL_TEST_CABLE_MBPS=480, what Noah's Duo links at with each of four cables): the device is told its
   cable, its speed and its own frames, sent and kept back; the Quality is asked as it stands, 300 Mb/s for Extreme at 120.
 
@@ -79,12 +80,13 @@ def main(out):
     verdict(len(follow) == 1 and " at 120 Hz" in follow[0], f"full rate: its picture's size changed, followed in place at 120 Hz: {follow or said(h, 14, 18)}")
     verdict(bool(again) and again[-1][3] == 120, f"full rate: the Desktop at the new size at 120 fps: {again}")
     limited = [x for x in streams(h, 18, 22) if x[1] == "Virtual Desktop"]
-    low = [l for _, l in h.all(r"^Virtual Desktop: 60 Hz now \(was 120 Hz\)", 18, 22)]
-    verdict(bool(limited) and limited[-1][3] == 60 and len(low) == 1, f"full rate: the limit 60: 60 fps, the display at 60 Hz in place: {limited} {low}")
-    verdict(held(20.9) == ("120", "limit", "60"), f"full rate: held by the limit: {holds}")
+    low = [l for _, l in h.all(r"^Virtual Desktop: .* Hz (now|from now)", 18, 22)]
+    verdict(bool(limited) and limited[-1][3] == 60 and not low, f"full rate: the limit 60: 60 fps, the display left at 120 Hz: {limited} {low}")
+    verdict(held(20.9) == ("120", "limit", "120"), f"full rate: held by the limit: {holds}")
     back = [x for x in streams(h, 22, 27) if x[1] == "Virtual Desktop"]
-    high = [l for _, l in h.all(r"^Virtual Desktop: 120 Hz now \(was 60 Hz\)", 22, 27)]
-    verdict(bool(back) and back[-1][3] == 120 and len(high) == 1, f"full rate: the limit 120 again: 120 fps, the display at 120 Hz in place: {back} {high}")
+    high = [l for _, l in h.all(r"^Virtual Desktop: .* Hz (now|from now)", 22, 27)]
+    verdict(bool(back) and back[-1][3] == 120 and not high and len(limited) == len(back) == 1,
+            f"full rate: the limit 120 again: 120 fps, one restart each way, the display never touched: {back} {high}")
 
     h2 = Host(out, "fullrate-cable", {**ENV, "SILL_TEST_CABLE_MBPS": "480"}, args=["--virtual-desktop"])
     try:

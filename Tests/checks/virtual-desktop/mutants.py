@@ -1,7 +1,7 @@
 """Mutants of VirtualDesktopSize.swift, DisplayMakeGuard.swift, VirtualDesktopLife.swift, MainDisplay.swift and
 DesktopWindowLedger.swift (Sources/SillHost) and VirtualDesktopWords.swift (Sources/StreamProtocol): each changes one of them in one place, is
 compiled with the check (main.swift; WindowRestore.swift and DesktopDisplays.swift too, unmutated) and must make it fail. A mutant that does not compile is not counted as caught.
-usage: mutants.py"""
+usage: mutants.py [NAME…] (only those whose names begin so)"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -47,14 +47,24 @@ MUTANTS = [
     ("the fallback at 1x", "size", "static let fallback = Size(widthPt: 1920, heightPt: 1080, scale: 2)",
      "static let fallback = Size(widthPt: 1920, heightPt: 1080, scale: 1)"),
     # The rate
-    ("the rate not held to the Mac's limit", "size", "        min(max(24, limit), max(24, viewportFPS ?? 60))",
-     "        max(24, viewportFPS ?? 60)"),
-    ("the rate with no viewport 120", "size", "        min(max(24, limit), max(24, viewportFPS ?? 60))",
-     "        min(max(24, limit), max(24, viewportFPS ?? 120))"),
-    ("the rate's floor left out", "size", "        min(max(24, limit), max(24, viewportFPS ?? 60))",
-     "        min(max(24, limit), viewportFPS ?? 60)"),
-    ("the limit's floor left out", "size", "        min(max(24, limit), max(24, viewportFPS ?? 60))",
-     "        min(limit, max(24, viewportFPS ?? 60))"),
+    ('made at the rate asked, the bug of 2026-12-22', "size", '        evenRate(min(max(24, limit), max(24, viewportFPS ?? 60)), upTo: fullRate)',
+     '        min(max(24, limit), max(24, viewportFPS ?? 60))'),
+    ("the limit left out of the stream's rate", "size", '        evenRate(min(max(24, limit), max(24, viewportFPS ?? 60)), upTo: fullRate)',
+     '        evenRate(max(24, viewportFPS ?? 60), upTo: fullRate)'),
+    ("the device left out of the stream's rate", "size", '        evenRate(min(max(24, limit), max(24, viewportFPS ?? 60)), upTo: fullRate)',
+     '        evenRate(max(24, limit), upTo: fullRate)'),
+    ("the rate's floor left out", "size", '        evenRate(min(max(24, limit), max(24, viewportFPS ?? 60)), upTo: fullRate)',
+     '        evenRate(min(max(24, limit), viewportFPS ?? 60), upTo: fullRate)'),
+    ("the limit's floor left out", "size", '        evenRate(min(max(24, limit), max(24, viewportFPS ?? 60)), upTo: fullRate)',
+     '        evenRate(min(limit, max(24, viewportFPS ?? 60)), upTo: fullRate)'),
+    ('the full rate 60', "size", '    static let fullRate = 120\n',
+     '    static let fullRate = 60\n'),
+    ('the full rate whatever divides it', "size", '        stream >= most ? most : most / max(1, stream) * max(1, stream)',
+     '        most'),
+    ("the stream's own rate, not the highest it divides", "size", '        stream >= most ? most : most / max(1, stream) * max(1, stream)',
+     '        min(stream, most)'),
+    ('a rate of 0 divides', "size", '        stream >= most ? most : most / max(1, stream) * max(1, stream)',
+     '        stream >= most ? most : most / stream * stream'),
     # Whose viewport
     ("the newest before the asker", "size", "        if let asker, sent.contains(asker) { return asker }\n", ""),
     ("an asker without a viewport taken", "size", "        if let asker, sent.contains(asker) { return asker }",
@@ -271,7 +281,10 @@ MUTANTS = [
      "static func id(_ s: Size) -> String { \"\\(s.widthPt)x\\(s.heightPt)\" }"),
     ("8K offered", "size", "Size(widthPt: 1920, heightPt: 1200, scale: 2), Size(widthPt: 2560, heightPt: 1440, scale: 2),",
      "Size(widthPt: 1920, heightPt: 1200, scale: 2), Size(widthPt: 3840, heightPt: 2160, scale: 2),"),
-    ("a chosen rate past the limit", "size", "        return min(max(24, limit), choice)\n", "        return choice\n"),
+    ('a chosen rate the limit does not divide', "size", '        return evenRate(max(24, limit), upTo: choice)\n',
+     '        return choice\n'),
+    ('a chosen rate held to the limit', "size", '        return evenRate(max(24, limit), upTo: choice)\n',
+     '        return min(max(24, limit), choice)\n'),
     ("a rate not allowed taken", "size", "        guard choice != 0, customRates.contains(choice) else {", "        guard choice != 0 else {"),
     ("the main display's scale ignored", "size", "        let s = scale >= 2 ? 2 : 1\n", "        let s = 2\n"),
     ("the box never turned", "size", "        let box = w >= h ? (wide: 3840.0, high: 2160.0) : (wide: 2160.0, high: 3840.0)\n",
@@ -287,7 +300,7 @@ MUTANTS = [
     ("the flag's rate unchecked", "size", "        guard let hz = Int(parts[1]), String(hz) == parts[1], customRates.contains(hz) else { return nil }\n",
      "        guard let hz = Int(parts[1]) else { return nil }\n"),
     ("the flag's rate dropped", "size", "        return (parts[0], hz)\n", "        return (parts[0], 0)\n"),
-    ("a rate not allowed named", "size", "hz == 0 || !customRates.contains(hz) ? \"Match the device\"", "hz == 0 ? \"Match the device\""),
+    ("a rate not allowed named", "size", "hz == 0 || !customRates.contains(hz) ? \"Automatic\"", "hz == 0 ? \"Automatic\""),
     # VirtualDesktopLife: when it exists (plan §6, §10)
     # Its grace is Settings' since 2026-11-29 (HostConfig.virtualDesktopWait, 5 or 30 s), given at the make of the rule.
     ("the grace given ignored", "life", "    init(grace: Double) { graceSeconds = grace }\n", "    init(grace: Double) { graceSeconds = 30 }\n"),
@@ -735,6 +748,20 @@ MUTANTS = [
     ("R28 TEST ONLY: a size's rate never lands", "size", "            if let rate { pendingHz = (rate, t + Self.lands) }\n", ""),
     ("R24 the rate's time in seconds", "size", "        func ms(_ now: Double) -> Int { Int((1000 * (now - started)).rounded()) }",
      "        func ms(_ now: Double) -> Int { Int((now - started).rounded()) }"),
+    ('R29 a higher rate raised in place', "size", '        return wanted < asked ? .inPlace : .remake\n',
+     '        return .inPlace\n'),
+    ('R30 a lower rate made again', "size", '        return wanted < asked ? .inPlace : .remake\n',
+     '        return .remake\n'),
+    ('R31 a higher rate taken with a size', "size", '{ min(wanted ?? asked, asked) }',
+     '{ wanted ?? asked }'),
+    ('R32 a lower rate not taken with a size', "size", '{ min(wanted ?? asked, asked) }',
+     '{ asked }'),
+    ("R33 the higher rate's line turned round", "size", 'from now on (it is at \\(from) Hz',
+     'from now on (it is at \\(to) Hz'),
+    ('R34 TEST ONLY: made-30 not read', "size", 'k.madeHz = Int(w.dropFirst(5))\n',
+     'break\n'),
+    ('R35 TEST ONLY: made-9 taken', "size", 'Int(w.dropFirst(5)).map(customRates.contains) == true',
+     'Int(w.dropFirst(5)) != nil'),
     # The headless display's rate (#561, on #568's machine).
     ("H1 raised from an unknown rate", "size", "        guard let refreshHz, refreshHz > 0 else { return false }\n        return wantedFPS > Int", "        guard let refreshHz else { return true }\n        return wantedFPS > Int"),
     ("H2 lowered too", "size", "return wantedFPS > Int(refreshHz.rounded()) && wantedFPS != refused", "return wantedFPS != Int(refreshHz.rounded()) && wantedFPS != refused"),
@@ -744,6 +771,8 @@ MUTANTS = [
     ("H7 the line's old rate the new", "size", "\"Headless display: \\(machine.to) Hz now (was \\(machine.from) Hz), in place", "\"Headless display: \\(machine.to) Hz now (was \\(machine.to) Hz), in place"),
     ("H6 the line says the rate asked, not the one it is at", "size", "+ \"it stays at \\(now) Hz until a device connects again.\"", "+ \"it stays at \\(machine.to) Hz until a device connects again.\""),
 ]
+only = sys.argv[1:]        # the mutants whose names begin with any of these; none: all
+if only: MUTANTS = [m for m in MUTANTS if any(m[0].startswith(o) for o in only)]
 caught = 0
 for name, which, old, new in MUTANTS:
     path = FILES[which]

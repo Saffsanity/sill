@@ -11,7 +11,8 @@ SRC = os.path.join(ROOT, "Sources/SillHost/StreamRate.swift")
 src = open(SRC).read()
 RATE = "        let rate = min(asked, limit, display ?? asked, software ?? asked)\n"
 HELD = "heldBy: rate == limit ? .limit : rate == display ? .display : .software)"
-HALF = "        if let hz = usable(displayHz), hz < Double(rate) + 0.5 { return 0.5 / hz }\n"
+HALF = "        if let hz = usable(displayHz), every(rate: rate, displayHz: hz) != nil { return 0.5 / hz }\n"
+STEP = "        return abs(steps - whole) <= 0.005 * whole ? Int(whole) : nil\n"
 MUTANTS = [
     ("the software encoder asked for 120", "static let softwareMost = 60", "static let softwareMost = 120"),
     ("no floor of 24", "static let least = 24, unsaid = 60", "static let least = 1, unsaid = 60"),
@@ -27,16 +28,22 @@ MUTANTS = [
     ("the software encoder named before the display", HELD, "heldBy: rate == limit ? .limit : rate == software ? .software : .display)"),
     ("the capture asked as before: one frame's time", "static let late = 0.001", "static let late = 0.0"),
     ("twice what the capture adds taken off", "static let late = 0.001", "static let late = 0.002"),
-    ("a whole refresh asked for", HALF, "        if let hz = usable(displayHz), hz < Double(rate) + 0.5 { return 1 / hz }\n"),
+    ("a whole refresh asked for", HALF, "        if let hz = usable(displayHz), every(rate: rate, displayHz: hz) != nil { return 1 / hz }\n"),
     ("the display's rate not used", HALF, ""),
-    ("half a refresh on a faster display too", HALF, "        if let hz = usable(displayHz) { return 0.5 / hz }\n"),
-    ("a display at the stream's own rate taken for a faster one", HALF, "        if let hz = usable(displayHz), hz < Double(rate) - 0.5 { return 0.5 / hz }\n"),
+    ("half a refresh on any faster display", HALF, "        if let hz = usable(displayHz) { return 0.5 / hz }\n"),
+    ("a faster display that the rate divides asked for the rate, as until 2026-12-23", HALF, "        if let hz = usable(displayHz), hz < Double(rate) + 0.5 { return 0.5 / hz }\n"),
+    ("a display slower than the stream has no step", "        if hz < Double(rate) + 0.5 { return 1 }\n", ""),
+    ("a rate that does not divide the display's rounded", STEP, "        return Int(whole)\n"),
+    ("119.88 Hz no multiple of 60", STEP, "        return steps == whole ? Int(whole) : nil\n"),
+    ("a step loosely whole", STEP, "        return abs(steps - whole) <= 0.3 * whole ? Int(whole) : nil\n"),
+    ("the refreshes taken not said", "        return n == 1 ? of : of + ", "        return n >= 1 ? of : of + "),
+    ("an uneven rate not said", ' + " (\\(rate) does not divide it: not evenly)"', ""),
     ("nothing left of the wait at an absurd rate", "min(late, frame / 4)", "late"),
     ("a rate of 0 divides", "let frame = 1 / Double(max(1, rate))", "let frame = 1 / Double(rate)"),
     ("a display that reports 0 Hz taken at its word", "guard let hz, hz > 0, hz < 1000 else { return nil }", "guard let hz, hz >= 0, hz < 1000 else { return nil }"),
     ("nonsense taken for a refresh rate", "guard let hz, hz > 0, hz < 1000 else { return nil }", "guard let hz, hz > 0 else { return nil }"),
     ("the line in tenths of a tenth", "* 10_000).rounded() / 10", "* 1_000).rounded() / 10"),
-    ("the line without its display", '.map { " of a \\(Int($0.rounded())) Hz display" } ?? "")', '.map { _ in "" } ?? "")'),
+    ("the line without its display", '" of a \\(Int(hz.rounded())) Hz display"', '""'),
 ]
 only = sys.argv[1:]
 caught = 0

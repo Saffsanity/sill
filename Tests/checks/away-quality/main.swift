@@ -586,14 +586,14 @@ do {
     }
     var typedSize = standard
     typedSize.virtualDesktopSize = "2752x2064@2"; typedSize.virtualDesktopHz = 90
-    eq(standard.changes(to: typedSize), "virtual desktop size Match the device → Custom: 5504 × 4128 pixels, Retina, virtual desktop rate Match the device → 90 Hz",
+    eq(standard.changes(to: typedSize), "virtual desktop size Match the device → Custom: 5504 × 4128 pixels, Retina, virtual desktop rate Automatic → 90 Hz",
        "changes: a typed size and rate, in pixels")
     var sized = standard
     sized.virtualDesktopSize = "1920x1080@2"; sized.virtualDesktopHz = 60
-    eq(standard.changes(to: sized), "virtual desktop size Match the device → 1920 × 1080 (Retina), virtual desktop rate Match the device → 60 Hz",
+    eq(standard.changes(to: sized), "virtual desktop size Match the device → 1920 × 1080 (Retina), virtual desktop rate Automatic → 60 Hz",
        "changes: its size and rate")
     var mainSized = standard; mainSized.virtualDesktopSize = "main"
-    eq(sized.changes(to: mainSized), "virtual desktop size 1920 × 1080 (Retina) → Same as main display, virtual desktop rate 60 Hz → Match the device",
+    eq(sized.changes(to: mainSized), "virtual desktop size 1920 × 1080 (Retina) → Same as main display, virtual desktop rate 60 Hz → Automatic",
        "changes: back, by words")
     check(standard.applying(HostSettingsChange(token: 1, maxFPS: 60, virtualDesktop: true)).virtualDesktopSize == "device"
           && sized.applyingAway(HostSettingsChange(bitrate: 8_000_000)).virtualDesktopSize == "1920x1080@2",
