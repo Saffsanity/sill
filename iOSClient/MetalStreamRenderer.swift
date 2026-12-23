@@ -27,6 +27,9 @@ final class MetalStreamRenderer {
     /// Its first frame drawn since `awaitFirstDraw` (the GPU done with it), on main: HEVCDisplayView shows its layer
     /// then, so the picture under it stays until there is one here (PictureSmoothing.handover).
     var onFirstDraw: (() -> Void)?
+    /// Hears when each frame was decoded, replaced by a newer one or on the screen (FrameClock's second). Set on the
+    /// stream's queue, before the first frame.
+    weak var clock: FrameClock?
 
     private let commands: MTLCommandQueue
     private let toIntermediate: MTLRenderPipelineState
@@ -47,8 +50,9 @@ final class MetalStreamRenderer {
     private var plan: PictureSmoothing.Plan?
     /// The last frame decoded, drawn again when the layout or the filter changes; nil after `blank` and `clear`.
     private var last: CVPixelBuffer?
-    /// The frame waiting to be drawn, and whether a draw is queued for it (`decoded`, `redraw`).
-    private var pending: CVPixelBuffer?
+    /// The frame waiting to be drawn with when it arrived (nil: drawn before, and drawn again), and whether a draw is
+    /// queued for it (`decoded`, `redraw`).
+    private var pending: (image: CVPixelBuffer, arrived: Double?)?
     private var drawQueued = false
     /// A frame of this stream did not decode, and that was said: once a stream, not every frame.
     private var decodeFailureSaid = false
@@ -180,10 +184,10 @@ final class MetalStreamRenderer {
         drawBlack()
     }
 
-    /// One frame of the stream, handed to the decoder; drawn when it is decoded (`decoded`). Never waits for
-    /// the decode or the draw. A decoder iOS invalidated in the background (`markBroken`) is made again here,
+    /// One frame of the stream, which arrived at `arrived`, handed to the decoder; drawn when it is decoded (`decoded`).
+    /// Never waits for the decode or the draw. A decoder iOS invalidated in the background (`markBroken`) is made again here,
     /// at the next frame, which it then decodes: the keyframe the Mac sends for the ask starts the new one.
-    func decode(_ sample: CMSampleBuffer) {
+    func decode(_ sample: CMSampleBuffer, arrived: Double) {
         lock.lock()
         var current = session
         let fmt = format
@@ -199,7 +203,7 @@ final class MetalStreamRenderer {
         let status = VTDecompressionSessionDecodeFrame(current, sampleBuffer: sample,
                                                        flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
                                                        infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
-            self?.decoded(status: status, image: image, generation: gen)
+            self?.decoded(status: status, image: image, generation: gen, arrived: arrived)
         }
         if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
         else if status != noErr { sayDecodeFailure(status) }
@@ -236,7 +240,7 @@ final class MetalStreamRenderer {
     // MARK: Decoded, and drawn
 
     /// VideoToolbox's thread: a frame decoded (or not).
-    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int) {
+    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double) {
         guard status == noErr, let image else {
             if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
             else if status != noErr { sayDecodeFailure(status) }
@@ -245,17 +249,20 @@ final class MetalStreamRenderer {
         lock.lock()
         guard gen == generation else { lock.unlock(); return }
         last = image
-        pending = image
+        let overtakes = pending?.arrived != nil
+        pending = (image, arrived)
         let queueOne = !drawQueued
         drawQueued = true
         lock.unlock()
+        clock?.decoded(arrived: arrived, at: CACurrentMediaTime())
+        if overtakes { clock?.replaced() }
         if queueOne { drawQueue.async { [weak self] in self?.drawPending() } }
     }
 
     /// The last frame drawn again (a new layout or filter), unless a newer one already waits.
     private func redraw() {
         lock.lock()
-        if pending == nil { pending = last }
+        if pending == nil { pending = last.map { (image: $0, arrived: nil) } }
         let queueOne = pending != nil && !drawQueued
         if queueOne { drawQueued = true }
         lock.unlock()
@@ -265,7 +272,7 @@ final class MetalStreamRenderer {
     /// On `drawQueue`: the newest frame waiting, drawn.
     private func drawPending() {
         lock.lock()
-        let image = pending
+        let image = pending?.image, arrived = pending?.arrived
         pending = nil
         drawQueued = false
         let filter = self.filter, plan = self.plan
@@ -277,8 +284,8 @@ final class MetalStreamRenderer {
            let space = CVImageBufferCreateColorSpaceFromAttachments(attachments)?.takeRetainedValue() {
             DispatchQueue.main.async { [layer] in layer.colorspace = space }
         }
-        guard let plan else { return }
-        draw(image, filter: filter, plan: plan)
+        let drawn = plan.map { draw(image, filter: filter, plan: $0, arrived: arrived) } ?? false
+        if !drawn, arrived != nil { clock?.replaced() }     // nowhere to draw it: it never shows
     }
 
     /// Black, at once: on `drawQueue`, after any frame already there.
@@ -301,13 +308,13 @@ final class MetalStreamRenderer {
     }
 
     /// One frame, on `drawQueue`: across into the intermediate texture, then down into the drawable, where
-    /// `plan` says; black around it.
-    private func draw(_ image: CVPixelBuffer, filter: PictureSmoothing.Filter, plan: PictureSmoothing.Plan) {
+    /// `plan` says; black around it. False when there was nothing to draw it with or into.
+    private func draw(_ image: CVPixelBuffer, filter: PictureSmoothing.Filter, plan: PictureSmoothing.Plan, arrived: Double?) -> Bool {
         if layer.drawableSize != plan.drawable { layer.drawableSize = plan.drawable }
         let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
         var cvTexture: CVMetalTexture?
         guard CVMetalTextureCacheCreateTextureFromImage(nil, textures, image, nil, .bgra8Unorm, width, height, 0, &cvTexture) == kCVReturnSuccess,
-              let cvTexture, let source = CVMetalTextureGetTexture(cvTexture) else { return }
+              let cvTexture, let source = CVMetalTextureGetTexture(cvTexture) else { return false }
         let across = plan.across(sourceRows: height), down = plan.down()
         let columns = Int(across.viewport.width)
         if intermediate?.width != columns || intermediate?.height != height {
@@ -316,7 +323,7 @@ final class MetalStreamRenderer {
             d.storageMode = .private
             intermediate = device.makeTexture(descriptor: d)
         }
-        guard let intermediate, let drawable = layer.nextDrawable(), let buffer = commands.makeCommandBuffer() else { return }
+        guard let intermediate, let drawable = layer.nextDrawable(), let buffer = commands.makeCommandBuffer() else { return false }
 
         func pass(into texture: MTLTexture, pipeline: MTLRenderPipelineState, from src: MTLTexture,
                   _ step: (viewport: CGRect, origin: CGPoint, size: CGSize), axis: Int32, last: Bool) {
@@ -339,6 +346,15 @@ final class MetalStreamRenderer {
         }
         pass(into: intermediate, pipeline: toIntermediate, from: source, across, axis: 0, last: false)
         pass(into: drawable.texture, pipeline: toDrawable, from: intermediate, down, axis: 1, last: true)
+        // When the screen showed it, by its own word: arriving to the screen, whole (0: it never did). A simulator has no
+        // such word: there it is when the picture was drawn, without the wait for the screen.
+        if let arrived, let clock {
+            #if targetEnvironment(simulator)
+            buffer.addCompletedHandler { [weak clock] _ in clock?.presented(arrived: arrived, at: CACurrentMediaTime()) }
+            #else
+            drawable.addPresentedHandler { [weak clock] d in clock?.presented(arrived: arrived, at: d.presentedTime) }
+            #endif
+        }
         buffer.present(drawable)
         lock.lock(); let first = firstDrawOwed; firstDrawOwed = false; lock.unlock()
         buffer.addCompletedHandler { [weak self] _ in
@@ -346,5 +362,6 @@ final class MetalStreamRenderer {
             if first { DispatchQueue.main.async { self?.onFirstDraw?() } }
         }
         buffer.commit()
+        return true
     }
 }

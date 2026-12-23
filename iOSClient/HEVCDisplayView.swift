@@ -59,6 +59,13 @@ final class HEVCDisplayView: UIView {
     var onPictureBack: (() -> Void)?
     /// The layer's notifications (`observeLayer`).
     private var layerObservers: [NSObjectProtocol] = []
+    /// The screen's clock beside the picture (FrameClock, docs/frame-pace-plan.md): what Sill asks the screen for while the
+    /// picture moves, and what became of each second's frames.
+    let clock = FrameClock()
+    /// The rate the Mac says it streams at, else the one this device asked it for; nil between sessions. Main thread.
+    var streamRate: Int? { didSet { if streamRate != oldValue { followScreen() } } }
+    /// Stats for Nerds shows: the screen's refreshes are counted on a 60 Hz screen too. Main thread.
+    var countsRefreshes = false { didSet { if countsRefreshes != oldValue { followScreen() } } }
     /// When a keyframe last ended a wait (`CACurrentMediaTime`): a decode failure posted before then
     /// is about a frame from before the picture came back. On `renderQueue`.
     private var resumedAt: CFTimeInterval = 0
@@ -148,6 +155,14 @@ final class HEVCDisplayView: UIView {
         // A standalone layer renders at 1× unless told otherwise; the arrow should be crisp.
         if let scale = window?.screen.scale { cursorLayer.contentsScale = scale }
         if shownRenderer != nil { setNeedsLayout() }      // Picture Smoothing's drawable: this screen's pixels
+        followScreen()
+    }
+
+    /// The screen's clock on the screen this view is on now, for the stream that runs (FrameClock.follow). At each change
+    /// and once a second (`StreamClient.secondClosed`: a window can go to another display with no other word). Main thread.
+    func followScreen() {
+        clock.register(in: window)
+        clock.follow(window?.windowScene, stream: streamRate, counting: countsRefreshes)
     }
 
     override func layoutSubviews() {
@@ -476,6 +491,7 @@ final class HEVCDisplayView: UIView {
             if let renderer, renderer === clearAfterSystem { clearAfterSystem = nil }
             ownRenderer = renderer
             renderer?.onNeedsKeyframe = { [weak self] in self?.onNeedsKeyframe?() }
+            renderer?.clock = clock
             if let renderer, let desc = formatDescription { renderer.setFormat(desc) }
         }
         feedsSystem = system
@@ -502,6 +518,7 @@ final class HEVCDisplayView: UIView {
         flushAfterOwn = false
         // The pointer's copy of the size is main-thread state; the client zeroes its own alongside.
         DispatchQueue.main.async { [weak self] in
+            self?.streamRate = nil
             self?.pointerVideoSize = .zero
             self?.placeCursor()
             if let gone = self?.leavingRenderer, self?.shownRenderer !== gone { self?.leavingRenderer = nil; gone.layer.removeFromSuperlayer() }
@@ -518,18 +535,19 @@ final class HEVCDisplayView: UIView {
         return waitedCount
     }
 
-    /// Stats for Nerds: what the display layer's renderer says of the frames it showed and dropped (iOS 17.4 on), since
-    /// it was made: (frames, dropped); nil where iOS does not say. Main thread; the answer on any thread.
-    func loadShownFrames(_ done: @escaping ((frames: Int, dropped: Int)?) -> Void) {
-        guard #available(iOS 17.4, *) else { done(nil); return }
-        displayLayer.sampleBufferRenderer.loadVideoPerformanceMetrics { metrics in
-            done(metrics.map { ($0.totalNumberOfFrames, $0.numberOfDroppedFrames) })
+    /// What the display layer's renderer says of the frames it showed and dropped since it was made (iOS 17.4 on), for the
+    /// clock's next second. Main thread.
+    func readLayer() {
+        guard #available(iOS 17.4, *) else { return }
+        displayLayer.sampleBufferRenderer.loadVideoPerformanceMetrics { [clock] metrics in
+            clock.layer(metrics.map { ($0.totalNumberOfFrames, $0.numberOfDroppedFrames) }, at: CACurrentMediaTime())
         }
     }
 
     func enqueue(_ data: Data, isKeyframe: Bool) {
         // Picture in Picture paused: nothing decoded, the last picture kept (`setFrozen`).
         guard let desc = formatDescription, !frozen else { return }
+        let arrived = CACurrentMediaTime()
         let resuming = waitingForKeyframe
         if waitingForKeyframe {
             guard isKeyframe else { waitedCount += 1; return }
@@ -548,6 +566,9 @@ final class HEVCDisplayView: UIView {
         guard replaced == noErr else { return }
 
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)
+        #if DEBUG
+        if stampsFrames { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
+        #endif
         var size = count
         var sample: CMSampleBuffer?
         guard CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: desc, sampleCount: 1,
@@ -563,7 +584,10 @@ final class HEVCDisplayView: UIView {
 
         // Picture Smoothing (`useRoute`): Sill's renderer decodes its own copy; the system's layer is fed only
         // when the route says so (always but with Picture Smoothing).
-        ownRenderer?.decode(sample)
+        if let ownRenderer {
+            clock.came(at: arrived, own: true)
+            ownRenderer.decode(sample, arrived: arrived)
+        }
         guard feedsSystem else {
             if resuming { onPictureBack?() }
             return
@@ -578,6 +602,7 @@ final class HEVCDisplayView: UIView {
         #endif
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
+        if ownRenderer == nil { clock.came(at: arrived, own: false) }
         displayLayer.enqueue(sample)
         if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {
@@ -627,6 +652,9 @@ final class HEVCDisplayView: UIView {
     }
 
     #if DEBUG
+    /// The frame test (FrameTest, `stamped`): each frame carries when it arrived, on the host's clock, beside being shown
+    /// at once. Before the first frame.
+    var stampsFrames = false
     /// When the picture was first interrupted, for the console's "back, N ms after" line.
     private var interruptedAt: CFTimeInterval?
     /// `-SillKeyframeLost <n>` (ContentView's harness contract): the first n keyframes that end a wait

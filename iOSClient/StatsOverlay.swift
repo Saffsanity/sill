@@ -53,14 +53,11 @@ final class StatsSampler: ObservableObject {
     private weak var client: StreamClient?
     private var subscription: AnyCancellable?
     private var deviceKind = "iPhone"
-    /// The last minute's seconds, oldest first: frames the display dropped (nil where iOS does not say), frames thrown
-    /// away waiting for a keyframe, keyframes.
-    private var minute: [(dropped: Int?, waited: Int, keyframes: Int)] = []
+    /// The last minute's seconds, oldest first: frames that never reached the screen and those a newer one overtook (nil
+    /// where not known: FramePace.Second), frames thrown away waiting for a keyframe, keyframes.
+    private var minute: [Second] = []
+    typealias Second = (dropped: Int?, overtaken: Int?, waited: Int, keyframes: Int)
     private var history: [Int] = []
-    /// The display layer's renderer's counts at the last reading, and what the second since showed and dropped.
-    private var lastRenderer: (frames: Int, dropped: Int, at: TimeInterval)?
-    private var shown: Int?
-    private var dropped: Int?
     /// Battery monitoring as it was before the sampler turned it on, put back when it stops.
     private var batteryMonitoringBefore: Bool?
     #if DEBUG
@@ -80,14 +77,13 @@ final class StatsSampler: ObservableObject {
                 batteryMonitoringBefore = UIDevice.current.isBatteryMonitoringEnabled
                 UIDevice.current.isBatteryMonitoringEnabled = true
             }
+            client.displayView.countsRefreshes = true
             subscription = client.$linkStats.sink { [weak self] stats in self?.tick(stats) }
         } else {
+            if subscription != nil { self.client?.displayView.countsRefreshes = false }
             subscription = nil
             minute = []
             history = []
-            lastRenderer = nil
-            shown = nil
-            dropped = nil
             if let before = batteryMonitoringBefore { UIDevice.current.isBatteryMonitoringEnabled = before }
             batteryMonitoringBefore = nil
         }
@@ -97,45 +93,32 @@ final class StatsSampler: ObservableObject {
     private func tick(_ stats: StreamClient.LinkStats?) {
         guard let client else { return }
         if let stats, client.connected {
-            minute = Array((minute + [(dropped, stats.waited, stats.keyframes)]).suffix(60))
+            minute = Array((minute + [(stats.pace?.dropped, stats.pace?.overtaken, stats.waited, stats.keyframes)]).suffix(60))
             history = StatsForNerds.history(history, adding: stats.fps)
-            readRenderer(client)
         } else {
             minute = []
             history = []
-            lastRenderer = nil
-            shown = nil
-            dropped = nil
         }
-        figures = Self.figures(client: client, stats: stats, minute: minute, history: history, shown: shown,
-                               deviceKind: deviceKind)
-    }
-
-    /// The display layer's own count of the frames it showed and dropped, read for the next second (iOS 17.4 on).
-    private func readRenderer(_ client: StreamClient) {
-        client.displayView.loadShownFrames { [weak self] counts in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                let now = ProcessInfo.processInfo.systemUptime
-                defer { self.lastRenderer = counts.map { ($0.frames, $0.dropped, now) } }
-                guard let counts, let last = self.lastRenderer, now > last.at else { self.shown = nil; self.dropped = nil; return }
-                let frames = counts.frames - last.frames, lost = counts.dropped - last.dropped
-                // A flushed layer may count again from 0: that second says nothing.
-                guard frames >= 0, lost >= 0, lost <= frames else { self.shown = nil; self.dropped = nil; return }
-                self.shown = Int((Double(frames - lost) / (now - last.at)).rounded())
-                self.dropped = lost
-            }
-        }
+        figures = Self.figures(client: client, stats: stats, minute: minute, history: history, deviceKind: deviceKind)
     }
 
     /// What the device knows this second, from the client and the system.
-    static func figures(client: StreamClient, stats s: StreamClient.LinkStats?, minute: [(dropped: Int?, waited: Int, keyframes: Int)],
-                        history: [Int], shown: Int?, deviceKind: String) -> StatsForNerds.Figures {
+    static func figures(client: StreamClient, stats s: StreamClient.LinkStats?, minute: [Second],
+                        history: [Int], deviceKind: String) -> StatsForNerds.Figures {
         var f = StatsForNerds.Figures()
         let host = client.settings.host
         // Picture
         f.arriving = s?.fps ?? 0
-        f.shown = shown
+        // Between arriving and the screen (FramePace): shown, the wait, the screen's own rate.
+        f.shown = s?.pace?.shown
+        f.screenRate = s?.pace?.screen
+        f.toShown = s?.pace?.toShown
+        f.decode = s?.pace?.decode
+        // The Mac's own word on what holds the rate, while it is this second's.
+        let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
+        f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
+                                        limit: host?.settings.maxFPS, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                        away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true, heldBy: heldBy)
         if client.videoSize.width > 0, client.videoSize.height > 0 {
             f.pixelWidth = Int(client.videoSize.width)
             f.pixelHeight = Int(client.videoSize.height)
@@ -147,6 +130,7 @@ final class StatsSampler: ObservableObject {
         f.mbps = Double(s?.videoBytes ?? 0) * 8 / 1_000_000
         f.frameAge = s?.frameAge.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.droppedMinute = minute.contains { $0.dropped != nil } ? minute.compactMap(\.dropped).reduce(0, +) : nil
+        f.overtakenMinute = minute.contains { $0.overtaken != nil } ? minute.compactMap(\.overtaken).reduce(0, +) : nil
         f.waitedMinute = minute.reduce(0) { $0 + $1.waited }
         f.keyframesMinute = minute.reduce(0) { $0 + $1.keyframes }
         f.keyframeAsks = client.keyframeAsks
@@ -176,6 +160,11 @@ final class StatsSampler: ObservableObject {
                 f.captured = mac.figures.captured
                 f.encoded = mac.figures.encoded
                 f.skipped = mac.figures.skipped
+                f.sent = mac.figures.sent
+                f.linkDropped = mac.figures.dropped
+                f.link = mac.figures.link
+                f.linkMbps = mac.figures.linkMbps
+                f.askedMbps = mac.figures.askedMbps
             }
         }
         f.streaming = streaming(client)
@@ -237,6 +226,8 @@ final class StatsSampler: ObservableObject {
         var f = StatsForNerds.Figures()
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
         f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
+        f.screenRate = 120; f.overtakenMinute = 14
+        f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }
         f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_300_000
@@ -249,6 +240,7 @@ final class StatsSampler: ObservableObject {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil
             f.captured = nil; f.encoded = nil; f.skipped = nil
+            f.sent = nil; f.linkDropped = nil; f.link = nil; f.linkMbps = nil
         }
         f.deviceKind = deviceKind; f.deviceModel = "\(UIDevice.current.model) (iPhone18,9)"; f.system = UIDevice.current.systemVersion
         f.appVersion = "0.7.1"; f.appBuild = "4"; f.thermal = .nominal; f.lowPower = false; f.battery = 64

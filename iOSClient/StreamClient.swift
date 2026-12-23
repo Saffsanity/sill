@@ -531,6 +531,8 @@ final class StreamClient: ObservableObject {
         var keyframes = 0
         var waited = 0
         var received: Int64 = 0
+        /// What became of the second's frames between arriving and the screen (FramePace, FrameClock).
+        var pace: FramePace.Second? = nil
     }
 
     /// The typical and the worst of one second's samples, in whole milliseconds.
@@ -640,6 +642,7 @@ final class StreamClient: ObservableObject {
         onFrame = { data, isKey in view.enqueue(data, isKeyframe: isKey) }
         onBlank = { view.blank() }
         takeWaited = { view.takeWaited() }
+        takePace = { view.clock.close(elapsed: $0) }
         return view
     }()
     /// On `queue`: the picture removed until the next keyframe (a locked Mac, docs/locked-mac-plan.md).
@@ -648,6 +651,8 @@ final class StreamClient: ObservableObject {
     /// On `queue`: the frames the display view threw away waiting for a keyframe since the last call (Stats for Nerds);
     /// nil until the display view exists.
     private var takeWaited: (() -> Int)?
+    /// On `queue`: what became of the frames of the second that just ended, this long (FrameClock); nil as `takeWaited`.
+    private var takePace: ((Double) -> FramePace.Second)?
 
     var onParameterSets: ((ParameterSets) -> Void)? {
         didSet {
@@ -1384,9 +1389,8 @@ final class StreamClient: ObservableObject {
     private static let sampleCeilingMs = 86_400_000.0
 
     // Pointer-move coalescing, all touched on `queue` only.
-    private static let moveInterval = 0.008   // 125 Hz ceiling; a Pencil can report at 120+ Hz
+    private var movePace = FramePace.MovePace()   // 125 Hz ceiling; a Pencil can report at 120+ Hz
     private var pendingMove: (kind: StreamMessageKind, payload: Data)?   // a pointer move, or a Pencil's hover
-    private var lastMoveAt = 0.0              // CACurrentMediaTime
     private var moveFlushScheduled = false
 
     /// DEBUG: saved Macs seeded for this run by `-Sill.savedMacs '<JSON>'`; nothing is written back.
@@ -4728,6 +4732,7 @@ final class StreamClient: ObservableObject {
             DeviceIdleTimer.shared.used()      // the person is at the device: auto-lock held off again (PR #230)
             PictureInPictureHub.shared.used(self)   // with several windows, the one used last offers it (#291)
             MicrophoneHub.shared.used(self)         // …and sends the microphone
+            displayView.clock.used()                // the screen's full rate, and with it the touches' (FrameClock)
         }
         // A click or a key from any view: what the input view remembers of what was typed goes (#138).
         if TextInputRules.movesCaret(event) { onCaretMayMove?() }
@@ -4751,20 +4756,20 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), at
-    /// most one per `moveInterval`; one that comes sooner waits, replacing any that waited.
+    /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), as
+    /// often as `movePace` lets it; one that comes sooner waits, replacing any that waited.
     private func sendLatest(_ kind: StreamMessageKind, _ payload: Data) {
         let now = CACurrentMediaTime()
-        let due = lastMoveAt + Self.moveInterval
-        if now >= due {
+        let wait = movePace.wait(at: now)
+        if wait <= 0 {
             pendingMove = nil
-            lastMoveAt = now
+            movePace.went(at: now)
             send(kind, payload)
         } else {
             pendingMove = (kind, payload)   // replaces any older pending move
             if !moveFlushScheduled {
                 moveFlushScheduled = true
-                queue.asyncAfter(deadline: .now() + (due - now)) { [weak self] in
+                queue.asyncAfter(deadline: .now() + wait) { [weak self] in
                     guard let self else { return }
                     self.moveFlushScheduled = false
                     self.flushPendingMove()
@@ -4838,7 +4843,7 @@ final class StreamClient: ObservableObject {
     private func flushPendingMove() {
         guard let move = pendingMove else { return }
         pendingMove = nil
-        lastMoveAt = CACurrentMediaTime()
+        movePace.went(at: CACurrentMediaTime())
         send(move.kind, move.payload)
     }
 
@@ -5596,7 +5601,8 @@ final class StreamClient: ObservableObject {
                               soundBehindMs: audio.map { $0.behindMs ?? -1 }, soundLate: audio?.late,
                               jitterMs: StatsForNerds.jitter(rttSamples),
                               videoBytes: Int(bytesPerSecond.rounded()),
-                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes)
+                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes,
+                              pace: takePace?(elapsed))
         frameCounter = 0
         videoBytesCounter = 0
         keyframeCounter = 0
@@ -5607,6 +5613,7 @@ final class StreamClient: ObservableObject {
         DispatchQueue.main.async {
             guard self.connection === c else { return }   // torn down meanwhile: stay nil
             self.linkStats = stats
+            self.secondClosed(stats)
             if let rtt = stats.rtt {
                 self.lastRttMaxMs = rtt.max   // for the settings timeout
                 self.recentRttMedians = Array((self.recentRttMedians + [rtt.median]).suffix(5))
@@ -5702,7 +5709,7 @@ extension StreamClient {
         let linkBefore = settings.host?.link
         #endif
         let refused = settings.receive(state)
-        if let fps = state.stream?.fps { sound.setStreamFPS(fps) }
+        if let fps = state.stream?.fps { sound.setStreamFPS(fps); displayView.streamRate = fps }
         microphoneStateChanged(state.microphone)
         // Share Camera: this connection's word on the camera (StreamClient+Camera).
         cameraStateChanged(state.camera)
