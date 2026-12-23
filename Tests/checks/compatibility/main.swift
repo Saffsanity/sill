@@ -253,6 +253,13 @@ check(json(MacStats(asked: 120, heldBy: "limit", displayHz: 60)) == #"{"asked":1
       "their names on the wire: \(json(MacStats(asked: 120, heldBy: "limit", displayHz: 60)))")
 check(MacStats.limit == "limit" && MacStats.display == "display", "what holds a rate, in the wire's words")
 check(MacStats(asked: -1, displayHz: -60, ageMs: .infinity, ageMaxMs: -3) == MacStats(asked: 0, displayHz: 0, ageMaxMs: 0), "no nonsense in them either")
+// The frames sent and kept back for the device it goes to, and its link (Noah, 2026-12-22: "Can this be added to stats for nerds as well?").
+let linked = MacStats(encoder: MacStats.hardware, captured: 76, encoded: 31, skipped: 45, sent: 29, dropped: 2, link: MacStats.cable, linkMbps: 480, askedMbps: 300)
+check(Wire.decode(MacStats.self, from: Wire.encode(linked)) == linked, "a device's own frames and link round-trip")
+check(json(MacStats(sent: 29, dropped: 2, link: MacStats.cable, linkMbps: 480, askedMbps: 300)) == #"{"askedMbps":300,"dropped":2,"link":"cable","linkMbps":480,"sent":29}"#,
+      "their names on the wire: \(json(MacStats(sent: 29, dropped: 2, link: MacStats.cable, linkMbps: 480, askedMbps: 300)))")
+check([MacStats.cable, MacStats.ethernet, MacStats.wifi, MacStats.direct] == ["cable", "ethernet", "wifi", "direct"], "a link's kinds, in the wire's words")
+check(MacStats(sent: -1, dropped: -2, linkMbps: -480, askedMbps: -3) == MacStats(sent: 0, dropped: 0, linkMbps: 0, askedMbps: 0), "never negative")
 do {
     // An older device's reader of this second: the fields it does not know are skipped.
     struct Before: Codable, Equatable { var encoder: String?; var captured: Int?; var encodeMs: Double? }

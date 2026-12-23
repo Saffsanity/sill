@@ -99,8 +99,10 @@ Kind 58 (`macStats`, Sources/StreamProtocol/MacStats.swift), both ways as the cl
 - A device whose switch is on sends `{}` to a host whose list says `stats` 1; `{"stop":true}` when the switch goes off.
   A move to a new connection asks again (the Mac keeps an ask per connection).
 - The host sends `MacStats` (`macOS`, `model`, `encoder`, `captured`, `encoded`, `skipped`, `encodeMs`, `encodeMaxMs`,
-  and since 2026-12-22 `asked`, `heldBy`, `displayHz`, `ageMs`, `ageMaxMs`, each optional) once a second, at the stats line's own tick (no timer of its own), only to a connection whose hello
-  said `stats` and that asked with no stop since, and builds it only while one has. At most 4 KB; about 150 bytes.
+  and since 2026-12-22 `asked`, `heldBy`, `displayHz`, `ageMs`, `ageMaxMs`, and each device's own `sent`, `dropped`, `link`
+  and `linkMbps` (`askedMbps`, a target held under what the Quality asks, is in the message and sent by no Mac yet), each
+  optional) once a second, at the stats line's own tick (no timer of its own), only to a connection whose hello
+  said `stats` and that asked with no stop since, and builds it only while one has. At most 4 KB; about 250 bytes.
 - An older Mac never says `stats`, so it is never asked and the Mac rows show what the device knows and the line about
   a newer Sill for Mac; an older device never says it, so it never gets the kind (and 58 is `.unknown` to it anyway).
 

@@ -138,7 +138,9 @@ device keeps working with Macs from the first public build on, or each says why
   kind 58 is a JSON `MacStats` (`macOS`, `model`, `encoder` a string, `captured`, `encoded`, `skipped`, `encodeMs`,
   `encodeMaxMs`, `asked` (the rate the devices ask), `heldBy` (what holds the stream under it: "limit", "display" or
   "software", a later word shown as nothing), `displayHz`, `ageMs`, `ageMaxMs` (a frame's time from its capture until it
-  left the encoder), each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
+  left the encoder), and of the one connection it goes to `sent`, `dropped`, `link` ("cable", "ethernet", "wifi" or
+  "direct", a later word shown as nothing; none away from home) and `linkMbps`; `askedMbps` is kept for a target held
+  under what the Quality asks, and no Mac sends it yet; each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
   hello said `stats` 1 or more and that subscribed with no stop since. A later generation says 2 in both places.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");

@@ -109,7 +109,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/stats-plan.md): `StatsWire` (the hello's and the window list's `stats` generation, the 4 KB cap, the device's
   ask `{}` and `{"stop":true}` and how a host reads one), `StatsAsk` and `MacStats` (the Mac's last second: macOS, model,
   encoder, frames captured, encoded and skipped, encode time and its longest, the rate the devices ask, what holds the
-  stream under it and the display's refresh rate, a frame's time from its capture until it left the encoder);
+  stream under it and the display's refresh rate, a frame's time from its capture until it left the encoder, the frames
+  sent to and kept back from the one device it goes to, that device's link and its speed);
   `Tests/checks/compatibility` and `protocol`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
   `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
@@ -604,7 +605,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   it off), `isTestHost`: a host that does not advertise and is not
   Sill.app's own executable; pure, `Tests/checks/door-policy`), `CableLink`
   (whether a connection came over the USB cable to an iPhone or iPad, from
-  InterfaceSnapshot's IOKit reading, and the device's ID; pure,
+  InterfaceSnapshot's IOKit reading, the device's ID and the cable's speed; pure,
   `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
@@ -1333,7 +1334,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/desktop-check/full-rate.py OUT` (TEST ONLY; Noah, 2026-12-22) runs it on one test host whose software encoder
   may run at 120: an iPhone Duo's 120 on a 120 Hz display (at least 110 frames a second encoded and sent), a 60 Hz
   monitor, the Virtual Desktop, its picture at another size and the Frame Rate limit at 60 and back, each with what the
-  Mac says holds it (kind 58); it imports live.py's host and client.
+  Mac says holds it (kind 58); and on a second host a device on a said USB 2 cable (SILL_TEST_CABLE_MBPS), told its cable,
+  its speed and its own frames; it imports live.py's host and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
