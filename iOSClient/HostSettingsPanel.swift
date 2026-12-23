@@ -109,6 +109,7 @@ struct HostSettingsPanel: View {
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
     /// off, never sent.
     @AppStorage(StreamClient.recordSoundKey) private var recordSound = true
@@ -904,9 +905,10 @@ struct HostSettingsPanel: View {
         .rowFrame()
     }
 
-    /// Full Screen (docs/full-screen-plan.md) and Shake to Show Controls, each with its words under it: the one
-    /// way in (a button, not a switch: nothing is remembered, and the interface is shown whenever this row is
-    /// seen) and whether a shake brings the controls back. Two groups, a footnote under each, so they never touch.
+    /// Full Screen (docs/full-screen-plan.md), Start in Full Screen (#416) and Shake to Show Controls, each with its words
+    /// under it: the way in now (a button: the interface is shown whenever this row is seen), whether each connection
+    /// hides the controls by itself, and whether a shake brings them back. Three groups, a footnote under each, so they
+    /// never touch.
     @ViewBuilder private var fullScreenRows: some View {
         if let fullScreen {
             Rows {
@@ -929,6 +931,20 @@ struct HostSettingsPanel: View {
             }
             .id(Self.fullScreenRowID)
             Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            // Start in Full Screen (#416): each connection hides the controls once the picture comes. Off by default.
+            Rows {
+                Toggle(isOn: $startInFullScreen) {
+                    Text(FullScreenPolicy.Copy.startTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: startInFullScreen) { _, on in
+                    client.noteAction()
+                    #if DEBUG
+                    print("full screen: Start in Full Screen \(on ? "on" : "off")")
+                    #endif
+                }
+            }
+            Footnote(text: FullScreenPolicy.Copy.startFootnote)
             Rows {
                 Toggle(isOn: $shakeShowsControls) {
                     Text(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
