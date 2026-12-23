@@ -177,7 +177,7 @@ package struct HostConfig: Equatable, Sendable {
     /// the Mac (Sill.app's Settings › Displays, its key `virtualDesktopSize`; the CLI's --virtual-desktop=…); a device's
     /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
     package var virtualDesktopSize: String
-    /// Its refresh rate: 0 (Automatic, the default: 120 Hz, VirtualDesktopSize.rate), or 24 to 120 Hz
+    /// Its refresh rate: 0 (Automatic, the default: the fastest device's screen's, VirtualDesktopSize.rate), or 24 to 120 Hz
     /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60 and 120, or one typed), whatever the Frame Rate limit, which
     /// holds what is sent; anything else is Automatic (`validated`).
     package var virtualDesktopHz: Int

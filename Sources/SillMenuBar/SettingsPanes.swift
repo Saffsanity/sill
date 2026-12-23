@@ -846,7 +846,7 @@ private struct VirtualDisplayPane: View {
 /// Settings › Displays' Virtual Desktop section: the switch, the size and rate the person may choose (This device by
 /// default), and what it is doing now (VirtualDesktopWords: every sentence that names it). Resolution's Custom… (part B of
 /// 2026-11-25; Noah, 2026-11-24: custom sizes and rates "up to 2x native resolution of device panel and 120Hz"): a width
-/// and a height in pixels, Retina or not, a rate of 24 to 120 Hz (none: Automatic, 120), refused with one sentence over the
+/// and a height in pixels, Retina or not, a rate of 24 to 120 Hz (none: Automatic), refused with one sentence over the
 /// largest budget among the devices this Mac knows (VirtualDesktopBudget), each known device's line beside it (as it is,
 /// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Open apps on the Virtual
 /// Desktop's row (HostConfig.virtualDesktopApps, 2026-11-29) is gone: a device's own Bring Windows to the Desktop took its

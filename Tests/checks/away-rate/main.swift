@@ -71,12 +71,27 @@ eq(StreamRate.bitrate(per60: 4_000_000, fps: 30), 2_000_000, "Low at 30 fps: hal
 
 // MARK: When the switch is why the stream is fast
 
+// MARK: What this device says of its screen itself (ViewportScreen.hz), for the Mac's Virtual Desktop
+
+func said(_ reading: Int, _ low: Bool, _ kept: Int?) -> [Int?] { let r = F.screen(reading: reading, lowPowerMode: low, kept: kept); return [r.say, r.keep] }
+eq(said(120, false, nil), [120, 120], "a ProMotion screen: 120, and kept")
+eq(said(60, false, nil), [60, 60], "a 60 Hz screen: 60, and kept")
+eq(said(60, false, 120), [60, 60], "Low Power Mode off, 60 now (iOS's own Limit Frame Rate, or another display of those pixels): 60, and kept")
+eq(said(120, true, nil), [120, 120], "Low Power Mode, the screen still reads 120: 120")
+eq(said(60, true, 120), [120, nil], "Low Power Mode, should it read 60 there: the 120 kept from before")
+eq(said(60, true, 60), [60, nil], "Low Power Mode on a 60 Hz screen: its own 60")
+eq(said(60, true, nil), [nil, nil], "Low Power Mode since the first run: not known, nothing said")
+eq(said(100, true, 60), [100, 100], "a reading over 60 is the screen's whatever was kept")
+check("kept under each screen's own pixels", F.screenKey(pixelWidth: 1488, pixelHeight: 2266) == "Sill.screenRate.1488x2266"
+      && F.screenKey(pixelWidth: 1488, pixelHeight: 2266) != F.screenKey(pixelWidth: 2266, pixelHeight: 1488))
+
 func reason(_ route: RemoteRoute?, _ on: Bool, _ wanted: Int, _ running: Int?) -> Int? {
     F.rateFromSwitch(route: route, highFrameRateAway: on, wanted: wanted, running: running)
 }
 eq(reason(.internet, true, 120, 120), 120, "away, on, 120 asked for and running: the switch is why")
 eq(reason(.vpn("Tailscale"), true, 120, 100), 100, "… at the rate that runs (a display of 100 Hz)")
 eq(reason(.internet, false, 60, 120), nil, "off: another device asked for 120")
+eq(reason(.internet, false, 120, 120), nil, "off: not the reason, whatever was asked for")
 eq(reason(.internet, true, 120, 60), nil, "on, but the Mac runs at 60 (its Frame Rate, or its software encoder)")
 eq(reason(.internet, true, 60, 120), nil, "on, but this device asked for 60 (Low Power Mode): another device asked for 120")
 eq(reason(.internet, true, 120, nil), nil, "nothing streams")

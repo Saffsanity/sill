@@ -144,10 +144,13 @@ extension StreamClient {
             if UserDefaults.standard.bool(forKey: "SillFrameLog") { print("frames: \(stats.fps) came, " + pace.line) }
             #endif
         }
-        guard displayView.window != nil, !shownOnlyInPictureInPicture, var v = lastViewport, let asked = v.fps,
-              asked != askedFPS else { return }
+        // Or a screen whose own fastest rate is not the one last said (`ViewportScreen.hz`): in Low Power Mode or away from
+        // home both screens ask for 60, and Low Power Mode going off can be what tells it.
+        guard displayView.window != nil, !shownOnlyInPictureInPicture, var v = lastViewport, let asked = v.fps else { return }
+        let hz = Self.screenFacts(displayView.window?.windowScene?.screen).flatMap { ViewportBounds.screen($0) }?.hz
+        guard asked != askedFPS || (hz != nil && hz != v.screen?.hz) else { return }
         #if DEBUG
-        print("viewport: the picture's screen shows \(askedFPS) fps now, not \(asked): asking again")
+        print("viewport: the picture's screen shows \(askedFPS) fps now, not \(asked) (\(hz.map(String.init) ?? "?") Hz itself): asking again")
         #endif
         v.fps = askedFPS
         v.screen = nil          // this screen's own facts (`sendViewport`)
@@ -158,13 +161,18 @@ extension StreamClient {
     /// (`nativeBounds`: an iPhone 15 Pro's 1179 × 2556), the pixels a point Sill draws the picture at (`scale`: 3 there),
     /// and whether it is an iPhone's (the idiom; the iPhone Duo's both screens, whichever its window is on as it folds).
     /// A Mac makes an iPhone's Virtual Desktop pixel for pixel from it (Noah, 2026-11-24), the picture's space counted in
-    /// those pixels. `of`: the screen the picture is on, where its window is known. Nil before a scene is connected.
+    /// those pixels; and the fastest the screen itself refreshes, Low Power Mode or not (`StreamFrameRate.screen`), which a Mac
+    /// makes the Virtual Desktop at. `of`: the screen the picture is on, where its window is known. Nil before a scene is connected.
     static func screenFacts(_ of: UIScreen? = nil) -> ViewportScreen? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let screen = of ?? (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen else { return nil }
-        let px = screen.nativeBounds.size
-        return ViewportScreen(pixelWidth: Int(px.width.rounded()), pixelHeight: Int(px.height.rounded()), scale: Double(screen.scale),
-                              phone: UIDevice.current.userInterfaceIdiom == .phone)
+        let px = screen.nativeBounds.size, width = Int(px.width.rounded()), height = Int(px.height.rounded())
+        let key = StreamFrameRate.screenKey(pixelWidth: width, pixelHeight: height), stored = UserDefaults.standard
+        let kept = stored.object(forKey: key) as? Int
+        let own = StreamFrameRate.screen(reading: screenMaximumFPS(screen), lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled, kept: kept)
+        if let keep = own.keep, keep != kept { stored.set(keep, forKey: key) }
+        return ViewportScreen(pixelWidth: width, pixelHeight: height, scale: Double(screen.scale),
+                              phone: UIDevice.current.userInterfaceIdiom == .phone, hz: own.say)
     }
 
     /// The fastest rate this device's screen shows, Low Power Mode aside: 120 on ProMotion, 60 on
