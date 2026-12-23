@@ -31,3 +31,26 @@ A6; each is a commit of its own here, so any one can be dropped. Its section B, 
   after; twice a second else (`CursorPace`). One read took 0.2 ms here, about 0.4% of a core at twenty a second; asking the window
   server whether there was input took under 0.1 µs. Sill Camera's own asks, four a second, are left as they are: its queue drops
   words a second old, the saving is under 0.07% of a core, and a changed camera extension is one macOS has to replace.
+
+## What an older device or Mac gets
+
+Exactly what it got: silence is left out only while every listening device says `soundRests` in its hello, and kind 65 goes only to a
+Mac whose window list says `deviceTakes` (docs/COMPATIBILITY.md). A4 to A6 change nothing on the wire but how often a thumbnail goes.
+
+## What a person could notice
+
+- A sound that ends 10 s or more of silence starts whole, up to about a tenth of a second behind the picture (as long as the
+  device's output takes to start, 300 ms at most), and is back in step within about a minute.
+- Unmuted, the sound is back after one round trip and the output's start; it was at once before.
+- Back in Sill after more than 3 s away: the last picture until the new full one, one round trip later. A glance under 3 s: nothing.
+- A pointer whose shape an app changes by itself, nobody touching anything, shows up to half a second late.
+
+## Verified, and not
+
+- Loopback (`Scripts/quiet-check/run.sh`, two synthetic hosts, 26 gates): a silent minute's sound was 6,000 messages and 174 kB and is
+  none; the first sound after it left within 40 ms, whole, its seqs unbroken; an older device beside a new one got every packet; muted,
+  none came; away, no picture, sound or tick came and no frame was encoded; the picture was back 61 ms after it was asked for, a
+  keyframe first.
+- The pure checks named above, their new cases and mutants.
+- Not tried: a real device (how long its output takes to start, on Bluetooth too; the return after 3 s away; Picture in Picture's
+  start within those 3 s), thumbnails of real windows, and any battery figure. How much a device saves is not known.
