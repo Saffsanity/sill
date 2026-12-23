@@ -547,10 +547,12 @@ the device encodes a moving picture itself and plays it at 120 frames a second t
 asked for its full rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
 handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
 `-SillHDRTest 1` (HDRTest.swift; no connect screen, no Mac, no network: whether this device's screen goes over white for Sill. The
-letters HDR at 4 times white in a white square, six pictures one after another in under a minute: Sill's as the build before
-asked for it, iOS's bare video layer, Sill's as now, the same in the stream's own screen, that in HLG, and iOS's own HDR picture; for each
-the most room iOS gave the screen, then what that means, on the screen for one screenshot and as "hdrtest: …" on the console with each
-layer's settings and the frames' format), `-SillHDRLog 1` (a session's own "hdr: …" line once a second while its picture is HDR:
+letters HDR at 4 times white in a white square, by Sill's frames and view (five ways) and by four references with nothing of Sill's in them
+(an HDR image, light drawn by Metal, and a video file written on the device, in iOS's player and its frames in iOS's layer). First
+one after another, half a minute, with the most room iOS says the screen has; then all at once in numbered boxes, one of them plain: tap those
+that shine brighter than their white frames, then Done. What it means stays on the screen for one screenshot and prints as "hdrtest: …"
+with each layer's settings and the frames' format. What was tapped goes before iOS's number. `-SillHDRTestTap 1,4` taps for the harness, 0 for
+none; on a simulator, whose screen never goes over white, the two video references stay empty), `-SillHDRLog 1` (a session's own "hdr: …" line once a second while its picture is HDR:
 every screen's room now and at most, the brightness, Low Power Mode, the heat, the layer's settings and what is round it, and how many
 times white the brightest of the last keyframe is, which Stats for Nerds then says too: "… 8× at most · picture up to 4.9×"),
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
