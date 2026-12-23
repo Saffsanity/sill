@@ -21,7 +21,7 @@ for _ in 0..<2_000 {
 
 func source(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }      // run from the repository's root
 let catalog = source("Sources/SillHost/WindowCatalog.swift"), device = source("iOSClient/StreamClient.swift")
-check(catalog.components(separatedBy: "WindowsByID.first(").count == 3 && !catalog.contains("uniqueKeysWithValues"),
+check(catalog.components(separatedBy: "WindowsByID.first(").count == 4 && !catalog.contains("uniqueKeysWithValues"),
       "the Mac's catalog keys no list of windows by an ID it takes for unique")
 check(device.contains("let byID = WindowsByID.first(windows, id: \\.id)") && !device.contains("Dictionary(uniqueKeysWithValues: windows"),
       "nor does the device what a Mac sent it")
