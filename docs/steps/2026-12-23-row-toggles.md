@@ -54,7 +54,7 @@ among them), `camera` 271 with Flip's words, and the mutants Flip added, 11 of 1
 
 Mirror Camera, checked at once: `camera` (upright, and left and right changed only with it on, in four postures with either
 camera, before and after the switch and through 128 turns, on a stand-in for the connection written from Apple's headers),
-`camera-stream` (no new encoder, epoch or keyframe), `settings-menus`, their new mutants (NUMBERS), both typechecks. Three photos
+`camera-stream` (no new encoder, epoch or keyframe), `settings-menus`, all 12 new mutants of `camera`, both typechecks; the 4 new mutants of `settings-menus` are queued. Three photos
 of its row wait in the queue (`mirror-off`, `mirror-on`, `mirror-inner`).
 
 Not verified: Mirror Camera on a real camera. The headers do not say in so many words that the turn comes before the mirroring; if
