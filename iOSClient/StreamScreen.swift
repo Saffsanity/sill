@@ -233,6 +233,8 @@ struct StreamScreen: View {
     /// The Settings panel (the Mac's streaming settings) is open. Up here, next to the drawer, so a
     /// rotation keeps it open and it re-anchors in the other layout.
     @State private var settingsOpen = false
+    /// The screen at its full rate while Settings moves or is used (SettingsPace).
+    @StateObject private var settingsPace = SettingsPace()
     /// The Unlock button's memory at a locked Mac (docs/unlock-biometric-plan.md); held here so hiding the
     /// button under the panel or the drawer forgets nothing.
     @StateObject private var unlockModel = UnlockModel()
@@ -624,7 +626,7 @@ struct StreamScreen: View {
                 // reader ignores the bottom edge and so reports none there (the review of #393: Disconnect sat
                 // 16 pt from the edge, in the home indicator's 34).
                 if settingsOpen {
-                    HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
+                    HostSettingsPanel(client: client, pace: settingsPace, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
                                       takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom,
                                       startRow: settingsRow)
                         .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
@@ -874,6 +876,7 @@ struct StreamScreen: View {
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
+        .modifier(SettingsPaced(pace: settingsPace, client: client, open: settingsOpen))
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
@@ -1504,6 +1507,7 @@ struct StreamScreen: View {
         scaleOpen = false
         keyboardBeforeSettings = keyboardShown
         overlay.setKeyboard(shown: false)
+        settingsPace.moves(.open)
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: SettingsPane.openSeconds, bounce: 0)) {
             settingsOpen = true
             largerPictureHeld = largerPictureNow
@@ -1516,6 +1520,7 @@ struct StreamScreen: View {
     /// overlay, the tour, full screen, a bar's control). It goes down to the bottom edge.
     private func closeSettings(_ why: SettingsPane.Close) {
         guard settingsOpen else { return }
+        settingsPace.moves(.close)
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: SettingsPane.closeSeconds)) {
             settingsOpen = false
             largerPictureHeld = nil

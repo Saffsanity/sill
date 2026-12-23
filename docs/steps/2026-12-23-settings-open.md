@@ -25,3 +25,22 @@ What it does:
 Verified without a simulator: settings-look (732), settings-pane (489), settings-menus (410); the 23 mutants of the pager and of
 the move all caught; the new modifier typechecks alone. The build and the photos: see the handoff's next/settings-open/PROGRESS.md
 until they are written here.
+
+Second part, the same day. Noah, with the above on his Duo: "The settings menu looks low frame rate when it appears and is in use
+to me on duo outer screen and inner screen. It should run at 120Hz for 120Hz displays."
+
+Cause: SwiftUI's animations ask the screen for nothing, and an iPhone then gives 60; read in the iOS 27.1 simulator's SwiftUICore
+(disassembled: `ViewGraphDisplayLink.setFrameInterval` gives the link `CAFrameRateRangeDefault` for interval 0, 80 to 120 only for
+an interval of 1/80 or less, and the interval comes from the transaction's `animationFrameInterval`, which is Apple's own and nil).
+While Settings is used, every second's figures and every window's picture also drew the whole stream screen and the pane anew.
+`MovedWhole` leaves nothing flattened.
+
+- `SettingsPace` (new, iOSClient/SettingsPace.swift) and `SettingsRate` (SettingsPlace.swift): the screen asked for its fastest
+  while Settings moves or is used, SwiftUI told to draw at each refresh of a move, nothing at rest.
+- `StreamClient.underSettings`: what only the covered screen shows is not published.
+- DEBUG `SettingsFrames`: the frames a second of each move and scroll, on the console, and at the pane's foot on a device while
+  Stats for Nerds is on. `Scripts/harness-photos/settings-frames-duo.cases` compares before and now on the simulator.
+- Checks: settings-look 748, its new mutants H1 to H21 caught, and C10, an older one no case caught, by a case of its own.
+
+Only a device says the rate: a simulator's screen is 60 Hz. Measured there (queued): Sill's work for a frame, the time from the
+tap to the first, and whether SwiftUI draws at each of 120 beats a second.
