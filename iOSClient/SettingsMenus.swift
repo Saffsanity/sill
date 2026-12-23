@@ -107,7 +107,8 @@ enum SettingsMenus {
         /// This device's name.
         case name, keepInBackground, unlock
         // Look.
-        case appIcon, cameraCorner
+        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's.
+        case appIcon, cameraCorner, hingeDown
         // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
         case tour, thanks
 
@@ -155,7 +156,7 @@ enum SettingsMenus {
         case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]
         case .recording: return [.recording]
         case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
-        case .look: return [.appIcon, .cameraCorner]
+        case .look: return [.appIcon, .cameraCorner, .hingeDown]
         case .about: return [.tour, .thanks]
         }
     }
@@ -209,7 +210,7 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Around the Camera).
+        /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
         var duo = false
 
         init() {}
@@ -244,7 +245,7 @@ enum SettingsMenus {
         case .camera: return h.camera
         case .unlock: return h.unlock
         case .appIcon: return h.appIcon
-        case .cameraCorner: return h.duo
+        case .cameraCorner, .hingeDown: return h.duo
         }
     }
 
@@ -356,6 +357,7 @@ enum SettingsMenus {
         case .look:
             add("App Icon", h.appIcon)
             add("Around the Camera", h.duo)
+            add("turning sideways", h.duo)
         case .about:
             add("the tour")
             add("What’s New")
@@ -398,6 +400,7 @@ enum SettingsMenus {
         case "keys": return .keys
         case "camera": return .camera
         case "cameracorner": return .cameraCorner
+        case "hinge": return .hingeDown
         case "appicon": return .appIcon
         case "recording": return .recording
         case "pencil": return .pencil
@@ -423,7 +426,7 @@ enum SettingsMenus {
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "bring", "keys",
-                             "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
+                             "camera", "cameracorner", "hinge", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "away", "awayrate", "smoothing", "tour",
                              "stats"]
 

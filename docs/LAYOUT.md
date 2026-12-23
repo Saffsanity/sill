@@ -1779,6 +1779,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again only when the style, place or motion changes, upright every shape outside the pill (no mask), the Mac
   Battery's still ring or outline and percent, the swipe and its name, VoiceOver's adjustable element; AC0D02/FC0D02; Settings' Around the
   Camera group under App Icon on the Duo, `CameraCornerPicker`'s tiles and `CameraCornerPreview`'s still pictures),
+  `CoverTurning` (2026-12-22, docs/steps/2026-12-22-cover-landscape.md: which ways up Sill takes on the closed iPhone
+  Duo, sideways only with the hinge at the bottom unless Settings' Hinge Down When Sideways is off; its words; pure,
+  `Tests/checks/cover-turning`; pbxproj AC1D01/FC1D01) and `CoverTurningKeeper` (the app delegate's supported
+  orientations by it for every screen, asked again when the hinge or the switch changes, upright asked for when the Duo closed with the hinge at the top,
+  `keepsHingeDown` at the app's root; DEBUG's `-SillTurningNote`; AC1D02/FC1D02),
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input
   says what drew this device's pointer; hardware keys through `ForwardedKeys`,
   the characters too while `KeyTyping` says the Mac types them, let go when the
@@ -2557,7 +2562,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   builds each commit's committed tree once (cached by commit and Xcode build in
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
-  sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
+  sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end; `--then=`
+  folds and turns the Duo with the app running before the photo, `--log=1` keeps its console, `cover-turning-duo.cases`;
   `--then=S:WHAT`, repeated, folds, bends or turns the Duo while that launch goes on (a pose, `hinge=DEG`), does what a
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;

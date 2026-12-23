@@ -54,6 +54,8 @@
 		A1000001000000000000A428 /* SoftNewlines.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F428 /* SoftNewlines.swift */; };
 		A1000001000000000000A554 /* DictationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F554 /* DictationRecord.swift */; };
 		A10000010000000000AC0D01 /* CameraCorner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC0D01 /* CameraCorner.swift */; };
+		A10000010000000000AC1D02 /* CoverTurningKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1D02 /* CoverTurningKeeper.swift */; };
+		A10000010000000000AC1D01 /* CoverTurning.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1D01 /* CoverTurning.swift */; };
 		A10000010000000000AC0D02 /* CameraCornerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC0D02 /* CameraCornerView.swift */; };
 		A1000001000000000000A00A /* TrackpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F00B /* TrackpadView.swift */; };
 		A1000001000000000000A701 /* TrackpadGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F701 /* TrackpadGestures.swift */; };
@@ -206,6 +208,8 @@
 		A1000001000000000000F428 /* SoftNewlines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoftNewlines.swift; sourceTree = "<group>"; };
 		A1000001000000000000F554 /* DictationRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationRecord.swift; sourceTree = "<group>"; };
 		A10000010000000000FC0D01 /* CameraCorner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCorner.swift; sourceTree = "<group>"; };
+		A10000010000000000FC1D02 /* CoverTurningKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTurningKeeper.swift; sourceTree = "<group>"; };
+		A10000010000000000FC1D01 /* CoverTurning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTurning.swift; sourceTree = "<group>"; };
 		A10000010000000000FC0D02 /* CameraCornerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCornerView.swift; sourceTree = "<group>"; };
 		A1000001000000000000F00B /* TrackpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadView.swift; sourceTree = "<group>"; };
 		A1000001000000000000F701 /* TrackpadGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadGestures.swift; sourceTree = "<group>"; };
@@ -360,6 +364,8 @@
 				A1000001000000000000F428 /* SoftNewlines.swift */,
 				A1000001000000000000F554 /* DictationRecord.swift */,
 				A10000010000000000FC0D01 /* CameraCorner.swift */,
+				A10000010000000000FC1D02 /* CoverTurningKeeper.swift */,
+				A10000010000000000FC1D01 /* CoverTurning.swift */,
 				A10000010000000000FC0D02 /* CameraCornerView.swift */,
 				A1000001000000000000F013 /* HostSettingsPanel.swift */,
 				A1000001000000000000FC64 /* StreamClient+Clipboard.swift */,
@@ -614,6 +620,8 @@
 				A1000001000000000000A428 /* SoftNewlines.swift in Sources */,
 				A1000001000000000000A554 /* DictationRecord.swift in Sources */,
 				A10000010000000000AC0D01 /* CameraCorner.swift in Sources */,
+				A10000010000000000AC1D02 /* CoverTurningKeeper.swift in Sources */,
+				A10000010000000000AC1D01 /* CoverTurning.swift in Sources */,
 				A10000010000000000AC0D02 /* CameraCornerView.swift in Sources */,
 				A1000001000000000000A013 /* HostSettingsPanel.swift in Sources */,
 				A1000001000000000000AC64 /* StreamClient+Clipboard.swift in Sources */,

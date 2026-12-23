@@ -26,7 +26,9 @@ Options of harness-photos.sh:
 A CASES file has one photo a line: a name, then the app's launch arguments, as a shell would split
 them; `--wait=S` among them sets that photo's wait, `--pose=NAME` the Duo's pose (Tests/duorig's:
 flat-portrait by default, so the inner display shows the app at 669x951 points; closed-upright and
-closed-side photograph the cover) and `--appearance=light|dark` the simulator's appearance for that
+closed-side photograph the cover, closed-side-hinge-up the cover on its other side, the hinge at the top),
+`--then=STEP[,STEP...]` what is done to the Duo after that with the app running, each step a pose or orient:O or hinge:DEG
+(Tests/duorig's), three seconds apart, the photo after the last, and `--appearance=light|dark` the simulator's appearance for that
 photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
 on; `--then=S:WHAT`, as many as a sequence takes and in their order, what happens to the Duo while that launch goes on:
 S seconds after the step before, a pose (`--then=5:laptop`, Tests/duorig's, which settles for 3 s), a hinge angle
@@ -66,6 +68,7 @@ and bin/pixeldiff. The photos and report go to --out.
 """
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -84,10 +87,11 @@ DEVICES = {
 }
 DUO_SIZES = {"951x669", "669x951", "466x678", "678x466"}
 # The Duo's poses (Tests/duorig) and the display each shows: the cover is "primary", the inner "primary-1".
-DUO_POSES = {"closed-upright": "primary", "closed-side": "primary", "flat-portrait": "primary-1",
+DUO_POSES = {"closed-upright": "primary", "closed-side": "primary", "closed-side-hinge-up": "primary", "flat-portrait": "primary-1",
              "flat-landscape": "primary-1", "laptop": "primary-1", "book": "primary-1"}
 DUO_DEFAULT_POSE = "flat-portrait"
 HARNESS_DOES = {"keyboard", "fullscreen", "swipe"}         # HarnessDo's (iOSClient/HarnessDevice.swift)
+DUO_STEP = re.compile(r"orient:(portrait|pud|landscape-left|landscape-right|faceup|facedown)|hinge:(\d{1,2}|1[0-7]\d|180)")
 BUNDLE = "me.saffer.sill"
 # The disk floor: 25 GB unless SILL_DISK_FLOOR_GB says the day's (the orchestrator's DISK-FLOOR.txt, which Noah sets).
 FLOOR_GB = int(os.environ.get("SILL_DISK_FLOOR_GB", "25"))
@@ -323,6 +327,13 @@ def read_cases(path, default_wait, device):
                 look = w.split("=", 1)[1]
                 if look not in ("light", "dark"):
                     die(f"{path}:{n}: {name}: --appearance is light or dark, not {look!r}")
+            elif w.startswith("--then=") and not re.match(r"--then=[\d.]+:", w):
+                # The short form: poses, orient:O and hinge:DEG with commas, one after the other, the first 2 s in.
+                then = w.split("=", 1)[1].split(",")
+                bad = [t for t in then if t not in DUO_POSES and not DUO_STEP.fullmatch(t)]
+                if bad or device != "duo":
+                    die(f"{path}:{n}: {name}: --then is the Duo's, of poses, orient:O and hinge:DEG, not {bad}")
+                steps += [(0 if i else 2, "step:" + t) for i, t in enumerate(then)]
             elif w.startswith("--then="):
                 after, _, what = w.split("=", 1)[1].partition(":")
                 try:
@@ -338,7 +349,7 @@ def read_cases(path, default_wait, device):
                 if device != "duo":
                     die(f"{path}:{n}: {name}: --then is the Duo's")
                 steps.append((after, what))
-            elif w == "--log":
+            elif w in ("--log", "--log=1"):
                 log = True
             elif w.startswith("--pose="):
                 pose = w.split("=", 1)[1]
@@ -401,6 +412,18 @@ def status_bar(udid, battery):
          battery[1], "--batteryLevel", battery[0], "--wifiBars", "3"], check=False)
 
 
+def do_step(udid, step, pose):
+    """One step of --then's short form, and a pose that shows the display it leaves lit: the cover when closed (duorig's
+    hinge 0), else the inner."""
+    if step in DUO_POSES:
+        set_pose(udid, step)
+        return step
+    what, value = step.split(":")
+    rig(udid, what, value)
+    time.sleep(3)
+    return pose if what == "orient" else ("closed-upright" if value == "0" else "flat-portrait")
+
+
 def photograph(udid, app, cases, folder, blank):
     os.makedirs(folder, exist_ok=True)
     run(["xcrun", "simctl", "uninstall", udid, BUNDLE], check=False)     # fresh data for each commit
@@ -440,6 +463,10 @@ def photograph(udid, app, cases, folder, blank):
                 run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", "me.saffer.sill.harness." + what.split("=", 1)[1]])
             elif what.startswith("hinge="):
                 rig(udid, "hinge", what.split("=", 1)[1])
+                current = None
+            elif what.startswith("step:"):
+                # The pose whose display is lit after it: the cover's when closed, else the inner's.
+                pose = do_step(udid, what[len("step:"):], pose)
                 current = None
             else:
                 set_pose(udid, what)

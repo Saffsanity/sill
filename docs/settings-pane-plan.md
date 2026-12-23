@@ -214,7 +214,7 @@ app's own, then "settings looks good go for it".
   | Files, Photos and Camera | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder, Share Camera and its camera |
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
-  | Look | App Icon, Around the Camera (the Duo's) |
+  | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under

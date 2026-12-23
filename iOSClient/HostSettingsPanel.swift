@@ -217,6 +217,7 @@ struct HostSettingsPanel: View {
     @Environment(\.duoEnvironment) private var duoEnvironment
     /// Around the Camera (CameraCorner): the style around the Duo's cover camera, this device's own, never sent.
     @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
+    @AppStorage(CoverTurning.key) private var hingeDownOnly = CoverTurning.defaultOn
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
     /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
@@ -1121,6 +1122,7 @@ struct HostSettingsPanel: View {
         case .unlock: return AnyView(unlockRow)
         case .appIcon: return AnyView(appIcon)
         case .cameraCorner: return AnyView(cameraCorner)
+        case .hingeDown: return AnyView(hingeDownRow)
         case .tour: return AnyView(tour)
         case .thanks: return AnyView(thanks)
         }
@@ -1216,6 +1218,21 @@ struct HostSettingsPanel: View {
                 .accessibilityAddTraits(.isHeader)
             Rows { CameraCornerPicker(battery: client.macBattery, stored: $cameraCornerRaw) }
             Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery)))
+        }
+    }
+
+    /// Hinge Down When Sideways (CoverTurning): the closed iPhone Duo turned sideways only with the hinge at the bottom, on
+    /// unless turned off; on the Duo alone. The app's root hears the change (CoverTurningKeeper).
+    @ViewBuilder private var hingeDownRow: some View {
+        if duoEnvironment.hinge != .unknown {
+            Rows {
+                Toggle(isOn: $hingeDownOnly) {
+                    Text(CoverTurning.Copy.rowTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: hingeDownOnly) { client.noteAction() }
+            }
+            Footnote(text: CoverTurning.Copy.footnote)
         }
     }
 
