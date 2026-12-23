@@ -1836,7 +1836,8 @@ struct ConnectScreen: View {
     /// VoiceOver reads a nicknamed Mac's own name after its title: "Studio, Mac mini, Wi‑Fi".
     private func rowLabel(_ mac: FoundMac) -> String {
         let name = MacTitles.Copy.spoken(title: title(mac), own: mac.name)
-        return mac.route == .remote ? "\(name), Remote" : mac.homeWord.label(name: name)
+        return mac.route == .remote ? "\(name), Remote"
+            : mac.homeWord.label(name: name) + VersionTXT.spoken(version: mac.version, saysRoute: mac.homeWord.saysRoute)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {

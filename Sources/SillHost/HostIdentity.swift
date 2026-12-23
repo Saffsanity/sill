@@ -100,11 +100,13 @@ package final class HostIdentity: @unchecked Sendable {
     }
 
     /// A fresh TXT record for one Bonjour registration: `r` = a new tag, and `p` (HomeDoorTXT) when
-    /// the home door speaks TLS: "1" pairing required, "0" open. A plain door carries no `p`.
-    package func txtRecord(homeDoor p: String? = nil) -> NWTXTRecord? {
+    /// the home door speaks TLS: "1" pairing required, "0" open. A plain door carries no `p`. `v`
+    /// (VersionTXT, #496): this Sill's version for the connect screen, when it has one.
+    package func txtRecord(homeDoor p: String? = nil, version v: String? = nil) -> NWTXTRecord? {
         guard let tag = RecognitionTag.make(recognitionKey: recognitionKey) else { return nil }
         var entries = [RecognitionTag.txtKey: tag]
         if let p { entries[HomeDoorTXT.key] = p }
+        if let v { entries[VersionTXT.key] = v }
         return NWTXTRecord(entries)
     }
 }

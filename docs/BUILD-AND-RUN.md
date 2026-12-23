@@ -137,8 +137,8 @@ menu click; the CLI keeps a device's change until SillHost quits. Test arguments
 defaults domain `SillMenuBar`; delete it after): `--synthetic` (test pattern,
 off Bonjour; the port is in the "Status: Test Pattern Mode" line),
 `-SillLogFile <path>`, `-SillSetAfter '<s> key=value[,key=value][; <s> …]'` (`macName=Kitchen` renames this Mac for Sill live),
-`-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs,
-menu.txt; no permission needed), and for the Settings window's height
+`-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs, the thank-you sheet as
+`thanks-light.png` and `thanks-dark.png`, menu.txt; no permission needed), and for the Settings window's height
 `-SillSettingsAfter '<s> <tab>|close|report|end|height=<points>[; …]'` (opens it,
 then prints its frame, the pane's whole height and how much shows),
 `-SillTestScreenHeight <points>` and `-SillSettingsShot <dir>`
@@ -159,6 +159,11 @@ step), and the bare binary draws the pre-26 look. `--encoder-selftest` and
 `--virtual-display-selftest` work in the app too.
 iOS side: open `iOSClient/Sill.xcodeproj`, set your team, run on a real
 device on the same Wi-Fi (or with the Mac's Direct Wireless Connection on).
+The app's main thread has a 16 MB stack (the Sill target's `OTHER_LDFLAGS` `-Wl,-stack_size,0x1000000`
+in Debug and Release, and `ENABLE_DEBUG_DYLIB = NO` in Debug so the flag reaches the app's own binary;
+`otool -l` shows `LC_MAIN` `stacksize 16777216`; never on an extension): on an iPhone Duo on iOS 27.3
+opening Settings overflowed the 1 MB one inside the Swift runtime's type decoder (thisDevice, then
+filesRows; docs/steps/2026-12-22-settings-stack.md).
 AWDL, headless and without touching a running Sill.app: the synthetic hosts do
 not advertise, but `SILL_TEST_SERVICE_TYPE=_silltest._tcp` registers them as
 "Sill test ‹pid›" under that test type (never `_sill._tcp`, so no device sees
@@ -424,8 +429,10 @@ and SILL_TEST_REMOTE_DIR, dialed pinned to the saved Mac's key), `-SillDialSaved
 remotely` (as Connect Remotely: never moves home),
 `-SillConnectCase names` (this device's names for its saved Macs on proven rows; `-Sill.macNicknames '<JSON>'`
 seeds them for one run, nothing written back), `-SillSettingsScroll name` (This iPad's Name row), and
-`-SillConnectCase looking|hint|nearby|methods|denied|update|notice` (the connect screen in a discovery
-state; `methods` has a row ending in each word, none, and long names; `update` a
+`-SillConnectCase looking|hint|nearby|methods|versions|denied|update|notice` (the connect screen in a discovery
+state; `methods` has a row ending in each word, none, and long names; `versions` each Mac's version of Sill
+beside its word, #496: 0.7.1, a nightly's build, an older Mac's none, none beside Not paired, a long name, a
+Remote row; `update` a
 Mac's refusal with "Update Sill in the App Store" when `-SillAppStoreURL
 https://apps.apple.com/app/id000000000` gives it an address, `notice` a goodbye
 reason the device does not know; the mock never browses) and remote access's `remote|addmac|addcode|addcodeerror|
@@ -527,6 +534,9 @@ chip over the stream and the line under the Settings panel's Files rows, or a fi
 Sill asking to be sent; `-SillFiles incoming|picking|receiving|received|received3|photosSaved|
 receiveStopped`: a transfer from the Mac, the mock Mac then giving files, so Get Files and the
 receiving switches show; `-SillSettingsScroll files` starts the panel at the Files rows),
+`-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
+`-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only; `-SillThanks 2` the same scrolled to
+the Contributors, Sill's maker first),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in

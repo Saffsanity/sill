@@ -109,6 +109,7 @@ struct HostSettingsPanel: View {
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
     /// off, never sent.
     @AppStorage(StreamClient.recordSoundKey) private var recordSound = true
@@ -172,6 +173,8 @@ struct HostSettingsPanel: View {
     /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
     @State private var filesPickerShown = false
     @State private var photosPickerShown = false
+    /// The thank-you page (ThanksPage, issue #154) over the pane. DEBUG `-SillThanks 1` opens it at once, for a photo.
+    @State private var thanksShown = HostSettingsPanel.thanksAtStart
     /// Files from the Mac (docs/files-plan.md §9): Ask Before Receiving Files, on unless turned off; Save Photos and
     /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
@@ -217,6 +220,16 @@ struct HostSettingsPanel: View {
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
+    /// `thanks`, to Sponsors and Contributors' row (issue #154), its footnote and the version under it.
+    /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
+    private static var thanksAtStart: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillThanks")
+        #else
+        false
+        #endif
+    }
+
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -241,6 +254,7 @@ struct HostSettingsPanel: View {
         case "recording"?: return recordingRowsID
         case "pencil"?: return pencilRowID
         case "files"?: return filesRowsID
+        case "thanks"?: return thanksRowID
         case "name"?: return nameRowID
         default: return nil
         }
@@ -271,6 +285,7 @@ struct HostSettingsPanel: View {
     private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
     private static let filesRowsID = "files"
+    private static let thanksRowID = "thanks"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -328,6 +343,8 @@ struct HostSettingsPanel: View {
         .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { client.sendFiles(FilePickers.sources(files: urls)) }
         }
+        // Sponsors and Contributors' page, here once for the same reason.
+        .sheet(isPresented: $thanksShown) { ThanksPage() }
         .sheet(isPresented: $photosPickerShown) {
             PhotosPickerSheet { results in
                 photosPickerShown = false
@@ -812,6 +829,7 @@ struct HostSettingsPanel: View {
             thisDevice
             tour
             appIcon
+            thanks
             versionLine
         }
     }
@@ -832,6 +850,29 @@ struct HostSettingsPanel: View {
             Rows { AppIconPicker() }
             Footnote(text: AppIconChoice.Copy.footnote(device: device))
         }
+    }
+
+    /// Sponsors and Contributors (issue #154): one row, before the version, that opens the thank-you page (ThanksPage,
+    /// its list built in from `Thanks`), with its footnote. On every device; nothing is sent or fetched.
+    @ViewBuilder private var thanks: some View {
+        Rows {
+            Button { thanksShown = true } label: {
+                HStack(spacing: 10) {
+                    Text(Thanks.Copy.rowTitle).foregroundStyle(Palette.accent)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .rowFrame()
+        }
+        .id(Self.thanksRowID)
+        Footnote(text: Thanks.Copy.rowFootnote)
     }
 
     /// The last line, after Take the Tour's footnote (Noah, 2026-11-11: "at the bottom of settings";
@@ -874,9 +915,10 @@ struct HostSettingsPanel: View {
         .rowFrame()
     }
 
-    /// Full Screen (docs/full-screen-plan.md) and Shake to Show Controls, each with its words under it: the one
-    /// way in (a button, not a switch: nothing is remembered, and the interface is shown whenever this row is
-    /// seen) and whether a shake brings the controls back. Two groups, a footnote under each, so they never touch.
+    /// Full Screen (docs/full-screen-plan.md), Start in Full Screen (#416) and Shake to Show Controls, each with its words
+    /// under it: the way in now (a button: the interface is shown whenever this row is seen), whether each connection
+    /// hides the controls by itself, and whether a shake brings them back. Three groups, a footnote under each, so they
+    /// never touch.
     @ViewBuilder private var fullScreenRows: some View {
         if let fullScreen {
             Rows {
@@ -899,6 +941,20 @@ struct HostSettingsPanel: View {
             }
             .id(Self.fullScreenRowID)
             Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            // Start in Full Screen (#416): each connection hides the controls once the picture comes. Off by default.
+            Rows {
+                Toggle(isOn: $startInFullScreen) {
+                    Text(FullScreenPolicy.Copy.startTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: startInFullScreen) { _, on in
+                    client.noteAction()
+                    #if DEBUG
+                    print("full screen: Start in Full Screen \(on ? "on" : "off")")
+                    #endif
+                }
+            }
+            Footnote(text: FullScreenPolicy.Copy.startFootnote)
             Rows {
                 Toggle(isOn: $shakeShowsControls) {
                     Text(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
@@ -1176,7 +1232,23 @@ struct HostSettingsPanel: View {
     /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
     /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
     /// `gestures`, the Desktop first while a window streams).
+    ///
+    /// In parts, each its own property, so no one getter makes a large type: with every row in one builder, making it
+    /// overflowed the main thread's stack as Settings opened (the combined 0.7.1 test build on an iPhone Duo on iOS
+    /// 27.3, 2026-12-20: SIGSEGV in the Swift runtime's type decoder under `thisDevice.getter`). The parts alone were not
+    /// enough (it then overflowed under `filesRows.getter`): the app's 16 MB stack ended it (docs/BUILD-AND-RUN.md). A
+    /// new row goes into the part it belongs to; one more part before any passes ten rows.
     @ViewBuilder private var thisDevice: some View {
+        thisDevice1
+        thisDevice2
+        thisDevice3
+        thisDevice4
+        thisDevice5
+        thisDevice6
+    }
+
+    /// The heading, the recording, Picture in Picture.
+    @ViewBuilder private var thisDevice1: some View {
         Text("This \(device)")
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.muted)
@@ -1230,6 +1302,10 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
         }
+    }
+
+    /// The picture's rows: Full Screen where the Mac's settings do not show, Larger Picture, Hide Thumbnails While Typing.
+    @ViewBuilder private var thisDevice2: some View {
         // Full Screen and Shake to Show Controls here only while the Mac's settings do not show (loading, or a
         // Mac without them): FullScreenPolicy.rowsPlace.
         if fullScreenPlace == .thisDevice { fullScreenRows }
@@ -1255,6 +1331,10 @@ struct HostSettingsPanel: View {
             .id(Self.hideThumbnailsRowID)
             Footnote(text: PhoneKeyboardLift.Copy.footnote)
         }
+    }
+
+    /// Files and photos, and the clipboard.
+    @ViewBuilder private var thisDevice3: some View {
         // Files and photos (docs/files-plan.md §9), before the clipboard as the overview's §2.2 orders This
         // ‹device›: they move into settings-pane's whole-screen pane with the rest of this group.
         filesRows
@@ -1298,6 +1378,10 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+    }
+
+    /// Touch: Touch Mode, Hold, Then Drag, Reverse Scrolling.
+    @ViewBuilder private var thisDevice4: some View {
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
         // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
@@ -1340,6 +1424,10 @@ struct HostSettingsPanel: View {
         }
         .id(Self.reverseScrollRowID)
         Footnote(text: Self.reverseScrollFooter(device: device))
+    }
+
+    /// Follow the Pointer, how long a thumbnail is held, the gestures.
+    @ViewBuilder private var thisDevice5: some View {
         // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
         // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
         // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
@@ -1375,6 +1463,10 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+    }
+
+    /// Pinch, and the Apple Pencil's switches.
+    @ViewBuilder private var thisDevice6: some View {
         // Pinch (PinchRouting; issue #260, PR #261 and its review of 2026-11-18): Zoom Picture or Zoom on ‹Mac›, this
         // device's own, never sent, and Rotate on ‹Mac› under it while Zoom on ‹Mac› is. For every Mac: one that cannot
         // take the pinch shows Zoom Picture, dimmed, whatever is stored (the picture zooms there), and says to update

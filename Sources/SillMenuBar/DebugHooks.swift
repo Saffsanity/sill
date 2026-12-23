@@ -89,7 +89,7 @@ import StreamProtocol
 ///                                              update section in each of its, General with the
 ///                                              macOS firewall's line and that line alone in each
 ///                                              of its verdicts), the pairing
-///                                              window's states and the cable notice,
+///                                              window's states and the cable notice, the thank-you sheet,
 ///                                              status cards, glyphs and menu.txt to <dir>, then
 ///                                              exit (no Screen Recording needed: views render
 ///                                              offscreen; no identity is loaded, no listener)
@@ -477,6 +477,12 @@ enum DebugHooks {
                 .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-audio-\(state)-\(name).png"))
             }
+        }
+        // Sponsors and Contributors' sheet (issue #154, ThanksView): the page as it opens, its Done bar included
+        // (thanks-<appearance>), at the sheet's width and the whole list's height.
+        for (name, appearance) in appearances {
+            render(ThanksView(done: {}).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                   appearance: appearance, to: out.appendingPathComponent("thanks-\(name).png"))
         }
         // Virtual Display while Sill's own display shows on a Mac with no working screen (PR #200), and while the
         // guard for #380 holds (pane-virtualDisplay-<state>).
