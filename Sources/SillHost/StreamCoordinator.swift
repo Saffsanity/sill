@@ -7001,7 +7001,11 @@ package final class StreamCoordinator {
         if !testVirtualDesktop { await catalog.refreshWindows() }
         guard active == .desktop, !placeholderStreams, !shuttingDown, !switching, desktopOnSills(desktopStreamDisplay) else { return }
         let rate = streamRate(for: .desktop)
-        guard rate != fps else { return }
+        guard rate != fps else {
+            // A stream that went down first (the Frame Rate limit) read the display at its old rate as it started.
+            streamDisplayHz = desktopHz(onDisplay: desktopStreamDisplay)
+            return
+        }
         print("Desktop: the Virtual Desktop is at \(hz) Hz now; restarting at \(rate) fps (was \(fps)).")
         await select(.desktop)
     }
