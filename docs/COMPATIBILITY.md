@@ -294,6 +294,10 @@ device keeps working with Macs from the first public build on, or each says why
   1 from a device that plays a sound's start whole after one. A Mac stops kind 43 after 10 s of pure silence, and starts it with
   the next sound as a new segment of the same epoch (its seqs go on), only while every device it sends sound to says so; with
   one that does not, or an older one, listening, all of them get the silence as packets, as before. An older Mac skips the key.
+- What a device takes of the stream (kind 65, DeviceTakes.swift), once a public build carries it: device → host only to a host
+  whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
+  kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
+  host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,
@@ -360,7 +364,7 @@ What a Mac that is not verified can still make a device do, which is what the pe
 
 And what goes to it: what the person picks, presses, types, draws or pastes there with their own hand (also with a game
 controller), and what a session needs: the hello (version, build, model, never the device's name), the size and rate of the
-picture, pings and the second's figures.
+picture, whether it takes picture and sound now, pings and the second's figures.
 
 Every later kind is placed in MacTrust as it is added. Sill for iPhone and iPad 0.7.0, the first with files, still takes a Mac's
 word for them (it asks before it keeps any, unless that was turned off), and its clipboard's copies from any Mac; the Sill

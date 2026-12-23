@@ -1042,6 +1042,36 @@ check(json(says).contains(#""textFocus":1"#) && Wire.decode(WindowList.self, fro
 check(decodedOld != nil && decodedOld?.textFocus == nil, "an older host's list has none")
 check(Wire.decode(ReaderBefore.self, from: Wire.encode(says))?.macName == "Mac mini", "an older reader skips it")
 
+// What a device takes of the stream (kind 65, DeviceTakes): whole each time, `{}` everything.
+check(DeviceTakes.generation == 1 && StreamMessageKind.deviceTakes.rawValue == 65, "device takes generation 1, kind 65")
+check(json(DeviceTakes()) == "{}" && json(DeviceTakes(sound: false)) == #"{"sound":false}"# && json(DeviceTakes(picture: false)) == #"{"picture":false}"#
+      && json(DeviceTakes(picture: false, sound: false)) == #"{"picture":false,"sound":false}"#, "its four forms: \(json(DeviceTakes(sound: false)))")
+for picture in [false, true] { for sound in [false, true] {
+    let takes = DeviceTakes(picture: picture, sound: sound)
+    check(DeviceTakes.read(Wire.encode(takes)) == takes && takes.takesPicture == picture && takes.takesSound == sound, "round trip, picture \(picture), sound \(sound)")
+} }
+check(DeviceTakes.read(Data(#"{"picture":true,"later":2}"#.utf8)) == .everything, "true and a later key read as everything")
+check(DeviceTakes.read(Data("no".utf8)) == nil && DeviceTakes.read(Data()) == nil && DeviceTakes.read(Data(#"{"sound":"no"}"#.utf8)) == nil, "what is none changes nothing")
+check(DeviceTakes.read(ask(weighing: DeviceTakes.maxPayload)) == .everything && DeviceTakes.read(ask(weighing: DeviceTakes.maxPayload + 1)) == nil,
+      "one of its most is read, a larger one dropped whole")
+var reads = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(reads).contains("deviceTakes") && !DeviceTakes.hostSays(reads.deviceTakes), "a list without it says nothing")
+reads.deviceTakes = DeviceTakes.generation
+check(json(reads).contains(#""deviceTakes":1"#) && Wire.decode(WindowList.self, from: Wire.encode(reads))?.deviceTakes == 1, "the list's deviceTakes round trip")
+check(decodedOld != nil && decodedOld?.deviceTakes == nil && Wire.decode(ReaderBefore.self, from: Wire.encode(reads))?.macName == "Mac mini", "none in an older list; an older reader skips it")
+let quietOne = DeviceTakes(sound: false)
+check(DeviceTakes.next(hostSays: 1, said: .everything, now: quietOne) == quietOne && DeviceTakes.next(hostSays: 2, said: quietOne, now: .everything) == .everything,
+      "a change is told, to a later host too")
+check(DeviceTakes.next(hostSays: 1, said: quietOne, now: quietOne) == nil && DeviceTakes.next(hostSays: nil, said: .everything, now: quietOne) == nil
+      && DeviceTakes.next(hostSays: 0, said: .everything, now: quietOne) == nil, "the same is not said again, and nothing to an older host")
+// A sound that wakes a device's output (AudioRest): the hello's `soundRests`.
+var rests = Hello(appVersion: "0.7.1")
+check(!json(rests).contains("soundRests") && AudioRest.generation == 1, "a hello without it says nothing")
+rests.soundRests = AudioRest.generation
+check(json(rests).contains(#""soundRests":1"#) && Wire.decode(Hello.self, from: Wire.encode(rests))?.soundRests == 1, "the hello's soundRests round trip")
+check(Wire.decode(BeforeTextFocusHello.self, from: Wire.encode(rests))?.appVersion == "0.7.1" && Wire.decode(Hello.self, from: Wire.encode(beforeFocus))?.soundRests == nil,
+      "an older host skips it, an older device says none")
+
 // The app icon a device shows (issue #495): `appIcon` in its hello, and again in each second's stats. A string, so a later
 // icon's name reads; additive both ways: a device before it says none, a host before it skips the key.
 var iconHello = Hello(appVersion: "0.7.1", device: "iPad (iPad14,1)", files: 1)

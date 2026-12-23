@@ -1072,6 +1072,10 @@ final class StreamClient: ObservableObject {
     /// this session asked for. Main thread; cleared with the session.
     var hostStats: Int?
     var statsAsked = false
+    /// The window list's `deviceTakes`, and what this connection's Mac was last told this device takes (kind 65,
+    /// DeviceTakes): everything, as each connection starts. Main thread.
+    private var hostTakes: Int?
+    private var takesSaid = DeviceTakes.everything
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
@@ -3569,6 +3573,9 @@ final class StreamClient: ObservableObject {
         // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
         statsAsked = false
         updateStatsAsk()
+        // And what this device takes: the new connection starts with everything.
+        takesSaid = .everything
+        updateTakes()
         // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
         textFocusStopped = false
         updateTextFocusAsk()
@@ -4587,6 +4594,8 @@ final class StreamClient: ObservableObject {
         hostGestures = nil
         hostStats = nil
         statsAsked = false
+        hostTakes = nil
+        takesSaid = .everything
         hostTextFocus = nil
         textFocusStopped = false
         macStats = nil
@@ -4971,6 +4980,19 @@ final class StreamClient: ObservableObject {
         let message = StreamMessage(kind: kind, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         link.send(message.serialized())
     }
+
+    /// Tells the Mac what this device takes of the stream now, when that changed (kind 65): at each list, after a move,
+    /// and wherever `takesNow` can change. A Mac from before it is told nothing and sends everything. Main thread.
+    func updateTakes() {
+        guard let next = DeviceTakes.next(hostSays: hostTakes, said: takesSaid, now: takesNow) else { return }
+        takesSaid = next
+        send(.deviceTakes, payload: Wire.encode(next))
+        #if DEBUG
+        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")
+        #endif
+    }
+
+    private var takesNow: DeviceTakes { .everything }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
     /// (kind 46 type 1) through `link.send`, kept in order across a move's fence; a frame (type 2) through
@@ -5575,6 +5597,8 @@ final class StreamClient: ObservableObject {
                 if self.hostVersion != list.hostVersion { self.hostVersion = list.hostVersion }
                 self.hostStats = list.stats
                 self.updateStatsAsk()
+                self.hostTakes = list.deviceTakes
+                self.updateTakes()
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }

@@ -211,6 +211,8 @@ final class StreamServer {
         /// Text focus (kind 64, TextFocus.swift): only the first hello can opt this connection in (`Hello.textFocus`); it is
         /// `textFocusOn` until its own switch goes off (TextFocusAsk), and again once it is on. What it was last told.
         var takesTextFocus = false
+        /// What it takes of the stream now, by its last kind 65 (DeviceTakes): everything, until it says otherwise.
+        var takes = DeviceTakes.everything
         var textFocusOn = false
         var lastTextFocus: TextFocus?
         init(_ c: NWConnection) { connection = c }
@@ -2267,6 +2269,13 @@ final class StreamServer {
                         client.statsOn = on
                         self.statsSubscribersChanged()
                     }
+                } else if header.kind == .deviceTakes {
+                    // What the device takes from now on (DeviceTakes). Read here, never by the coordinator.
+                    if let takes = DeviceTakes.read(payload), takes != client.takes {
+                        let before = client.takes
+                        client.takes = takes
+                        self.takesChanged(client, from: before)
+                    }
                 } else if header.kind == .textFocus {
                     // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
                     // anything else changes nothing. Read here, never by the coordinator.
@@ -2303,6 +2312,10 @@ final class StreamServer {
             if header.payloadLength == 0 { deliver(Data()); return }
             self.readPayload(client, length: header.payloadLength, into: nil, deliver: deliver)
         }
+    }
+
+    /// On `queue`: `client` said it takes something else of the stream than `before` (kind 65).
+    private func takesChanged(_ client: Client, from before: DeviceTakes) {
     }
 
     /// The most of a client's payload one read asks for: every message but a clipboard image is one read,

@@ -150,7 +150,7 @@ public enum StreamMessageKind: UInt8 {
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
     //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
-    //   62, 63, 65–249 free
+    //   62, 63, 66–249 free (64: textFocus, 65: deviceTakes, below)
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -194,6 +194,11 @@ public enum StreamMessageKind: UInt8 {
                              // a device whose hello says `textFocus` 1 or more. Device → host JSON TextFocusAsk, its
                              // switch off (`{"stop":true}`) or on again (`{}`), only to a host whose window list says
                              // `textFocus` 1 or more. Never a person (DisplayWake)
+    // What a device takes of the stream now (DeviceTakes.swift), 65: the lowest number free on 2026-12-23 (57 and 59 are
+    // held, 62 and 63 open branches'). Older hosts map it to `.unknown` and skip it.
+    case deviceTakes = 65    // device → host: JSON DeviceTakes — no sound while it is muted, no picture while nobody can see
+                             // it (`{"sound":false}`, `{"picture":false}`), `{}` everything again. Only to a host whose
+                             // window list says `deviceTakes` 1 or more. Never a person (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

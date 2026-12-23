@@ -8274,6 +8274,8 @@ package final class StreamCoordinator {
         list.pinch = Pinch.generation
         // This host sends a device that subscribes its own figures for Stats for Nerds (kind 58, docs/stats-plan.md).
         list.stats = StatsWire.generation
+        // This host stops sending a device what it says it does not take now (kind 65, DeviceTakes), in every list too.
+        list.deviceTakes = DeviceTakes.generation
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
