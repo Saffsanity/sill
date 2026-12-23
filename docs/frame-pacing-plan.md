@@ -15,8 +15,9 @@ A refresh of the device's screen that has no new frame shows the last one again.
    other, so the same link can look perfect for a while and rough a minute later.
 
 Measured in his Mac's log that night (22:25 to 22:31, the Duo's build with the ask; 240 seconds at the full rate): the Mac skipped
-at least 43 refreshes, 0.18 a second, in 39 of the seconds. Every one was at 2804×1700 or larger; the log's one line a second gives
-the longest gap alone, so it is a floor. In the same time the worst frame of a second came 6 ms later than the usual one (the
+at least 43 refreshes, 0.18 a second, in 39 of the seconds: 42 in the 182 seconds at 2804×1700, 1 in the 58 at the two smaller sizes
+(another link and other content too, so the size is a lead, not a finding). The log's one line a second gives the longest gap
+alone, so these are floors. In the same time the worst frame of a second came 6 ms later than the usual one (the
 middle of 121 reports; 11 ms in one of ten).
 
 iOS's own count of frames shown does not tell either: on the simulator's 60 Hz screen it said "120 shown, 0 dropped" for a
