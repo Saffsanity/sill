@@ -1,13 +1,14 @@
 import Foundation
 
 /// Sill for Mac's side of Sill Camera's feed (docs/camera-plan.md §7, step 8), beside the extension's own rules
-/// (CameraFeedPolicy) because both speak the same encodings: what Sill.app's CameraSink writes into Sill Camera's `state`
-/// property for what the receiver says Sill Camera shows, which app uses Sill Camera by the `demand` the extension
-/// publishes, and the sink's two frames, the newest winning. Pure: Foundation and CameraFeedPolicy, checked with swiftc
+/// (CameraFeedPolicy) because both speak the same encodings: what Sill.app's CameraSink says through its feed for what the
+/// receiver says Sill Camera shows, which app uses Sill Camera by the `demand` the extension publishes, and the sink's two
+/// frames, the newest winning. Pure: Foundation and CameraFeedPolicy, checked with swiftc
 /// (Tests/checks/camera-app). CameraSink carries it out with CoreMediaIO's C API.
 ///
-/// - The state: what the receiver says (CameraHostPolicy.Feed) as CameraFeedPolicy's JSON, written before any frame
-///   (Sill Camera counts a frame only while the state names a live device), and again each time it changes. The Mac's
+/// - The state: what the receiver says (CameraHostPolicy.Feed) as CameraFeedPolicy's JSON, in a buffer of its own through
+///   the feed (CameraFeedPolicy.wordsLuma, since 2026-12-21), before any frame (Sill Camera counts a frame only while the
+///   state names a live device), and again each time it changes, ahead of a frame that waits. The Mac's
 ///   switch never reaches here: with it off Sill does not feed Sill Camera at all, so the extension shows its own words
 ///   for no feeder ("Open Sill on this Mac, and turn on Use iPhone and iPad cameras in its Settings.").
 /// - The app: Sill Camera's demand lists the apps running its source stream by signing identifier and pid; Sill names
@@ -18,9 +19,10 @@ import Foundation
 ///   and goes in when the extension takes one, unless it is a second old by then (Sill Camera would not show it).
 /// - The answer (2026-11-29, after Noah's first try stayed on "Starting Sill Camera…" in silence): Sill's feed counts as
 ///   taken only once Sill Camera's demand names Sill's pid as its feeder, and as refused when it names Sill's pid as
-///   refused, with the reason; a Sill Camera from before then (no `v`) refused every Sill, so Sill does not feed it at
-///   all (its start could hang) and waits for macOS to put this Sill's in its place. No answer within `answerWait`, or no
-///   Sill Camera within `deviceWait` of its activation, is said too.
+///   refused, with the reason; a Sill Camera from before then (no `v`) refused every Sill, and one from before 2026-12-21
+///   (`v` 2) takes its words from any program and none through the feed, so Sill does not feed either and waits for macOS
+///   to put this Sill's in its place. No answer within `answerWait`, or no Sill Camera within `deviceWait` of its
+///   activation, is said too, and a Sill Camera that takes the feed but has none of its words by then (`unheard`).
 /// - This account's place on the Mac's screen, and the bound on every call (2026-12-21, docs/camera-plan.md §22): Sill
 ///   feeds Sill Camera only while its account is on the screen (`Screen`), because a user switch with the feed running
 ///   can hang CoreMediaIO inside Sill, and Sill's main thread with it; and each call of CoreMediaIO's has a name and a
@@ -137,7 +139,6 @@ package enum CameraSinkPolicy {
         case start = "starting Sill's feed"
         case stop = "stopping Sill's feed"
         case devices = "listing the Mac's cameras"
-        case write = "telling Sill Camera what to show"
         case read = "reading what Sill Camera asks for"
         case check = "a check that it still answers"
 
@@ -208,7 +209,7 @@ package enum CameraSinkPolicy {
 
     /// What Sill Camera's demand says of the feed of the Sill whose pid is `me`.
     package enum Answer: Equatable {
-        /// A Sill Camera from before 2026-11-29 (its demand has no `v`): it refuses every Sill.
+        /// A Sill Camera from before 2026-12-21 (its demand's `v` is under `demandVersion`, or missing): never fed.
         case old
         /// It names `me` as its feeder.
         case taken
@@ -220,22 +221,67 @@ package enum CameraSinkPolicy {
 
     package static func answer(_ demandText: String?, me: Int32) -> Answer {
         guard let text = demandText, let d = CameraFeedPolicy.decodeDemand(text) else { return .nothing }
-        guard d.v != nil else { return .old }
+        guard (d.v ?? 0) >= CameraFeedPolicy.demandVersion else { return .old }
         if d.feeder == me { return .taken }
         if let r = d.refused, r.pid == me { return .refused(r.reason) }
         return .nothing
+    }
+
+    /// Whether the Sill Camera that `me` feeds since `since` still has none of its words: said in the log, since it then
+    /// shows no picture either.
+    package static func unheard(_ demandText: String?, me: Int32, since: Double, at now: Double) -> Bool {
+        guard now - since >= answerWait, let text = demandText, let d = CameraFeedPolicy.decodeDemand(text), d.feeder == me else { return false }
+        return d.told != true
     }
 
     /// A refusal's reason in the log's words, for any reason Sill Camera may give (one this Sill does not know too).
     package static func refusalWords(_ reason: String?) -> String {
         switch reason.flatMap(CameraFeedPolicy.Refusal.init(rawValue:)) {
         case .notSill?: return "it says this copy of Sill isn’t signed by Sill’s developer"
+        case .changed?: return "it says the Sill that runs isn’t the one in the Applications folder now, so Sill was replaced since it was opened"
         case .elsewhere?: return "it looks for Sill only in the Applications folder"
         case .unchecked?: return "it couldn’t check that this is Sill"
         case .busy?: return "another Sill feeds it"
         case nil: return reason.map { "it said \"\(String($0.unicodeScalars.filter { $0.isASCII && $0.value >= 0x20 && $0.value < 0x7F }.prefix(32).map(Character.init)))\"" } ?? "it gave no reason"
         }
     }
+
+    // MARK: The pass, asked again (2026-12-22, docs/camera-plan.md §24)
+
+    /// macOS lets one process at a time control a camera's properties: an app takes that for the moment in which it chooses
+    /// a camera's size or stops it (Photo Booth, 0.4 to 173 ms at a time), and every other program's write is refused
+    /// meanwhile with paramErr (-50; "Invalid deviceControlPID" in macOS's log). Sill's one write, the read pass Sill Camera
+    /// checks it with, is made again after this many seconds; nil: not (it went, another failure, or tried long enough).
+    package static let passTries = 12
+    package static func passAgain(after status: Int32, tries: Int) -> Double? {
+        status == -50 && tries < passTries ? 0.05 : nil
+    }
+
+    /// Sill Camera could not check that this is Sill, which a pass that never reached it also gives: Sill asks again this
+    /// many seconds later, a few times. Any other refusal stands until something changes.
+    package static let uncheckedTries = 5
+    package static func asksAgain(refusedFor reason: String?, tries: Int) -> Double? {
+        reason == CameraFeedPolicy.Refusal.unchecked.rawValue && tries < uncheckedTries ? 5 : nil
+    }
+
+    // MARK: What the app sees
+
+    /// Why the device's pictures are not shown though they come (the demand's `why`), in the log's words, for any word
+    /// Sill Camera may say; nil when it says none.
+    package static func whyWords(_ why: String?) -> String? {
+        guard let why else { return nil }
+        switch why {
+        case CameraFeedPolicy.Trouble.size.word: return "they aren't of the size the app takes"
+        case CameraFeedPolicy.Trouble.format.word: return "they aren't in the format apps take"
+        case CameraFeedPolicy.Trouble.notLive.word: return "Sill's word that this camera is live hasn't reached it"
+        default:
+            if why.hasPrefix("status "), let status = Int32(why.dropFirst(7)) { return "macOS made no picture of them for apps (\(status))" }
+            return "it says \"\(why)\""
+        }
+    }
+
+    /// An app has seen Sill Camera's words for this many seconds while the device's pictures went in: Settings says so.
+    package static let unseenAfter = 3
 
     // MARK: The state
 
@@ -253,11 +299,11 @@ package enum CameraSinkPolicy {
         switch feed {
         case .unavailable: return .unavailable
         case .waiting: return .waiting
-        case .device(let name, let pause): return .device(name: name, paused: pause != nil)
+        case .device(let name, let pause): return .device(name: name, paused: pause != nil, why: pause)
         }
     }
 
-    /// The text the sink writes into Sill Camera's `state` property for `feed`.
+    /// The text the sink says to Sill Camera for `feed`.
     package static func state(_ feed: Feed) -> String { CameraFeedPolicy.encode(show(feed)) }
 
     // MARK: The app

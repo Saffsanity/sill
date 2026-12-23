@@ -2,9 +2,10 @@ import Foundation
 
 /// This device's own rules for Share Microphone, beside MicrophonePolicy's, which both ends share
 /// (docs/microphone-plan.md §3.3, §3.5): what a call or an engine that would not start does to the recording and when it
-/// is tried again (`Hold`), how often the voice engine may be made again as the sound's route changes (`Restarts`), the
-/// device's auto-lock while it records (`lastUse`), and what the row adds then (`footnote`). Pure: Foundation only,
-/// checked by Tests/checks/mic-device. StreamClient+Microphone and AudioOutput carry them out.
+/// is tried again (`Hold`), how often the voice engine may be made again as the sound's route changes (`Restarts`), how
+/// often the Mac's word may start the recording over (`Starts`), the device's auto-lock while it records (`lastUse`), and
+/// what the row adds then (`footnote`, `restless`). Pure: Foundation only, checked by Tests/checks/mic-device.
+/// StreamClient+Microphone and AudioOutput carry them out.
 enum DeviceMicrophone {
     // MARK: A call, and trying again
 
@@ -23,6 +24,8 @@ enum DeviceMicrophone {
             case call
             /// The voice engine would not start, or its route never settled (`Restarts`).
             case noMicrophone
+            /// The Mac stopped and started it over and over (`Starts`): it rests.
+            case restless
         }
         private(set) var why: Why?
         /// The microphone is being tried again: nothing is taken to hold it, though nothing shows yet that it is free.
@@ -34,12 +37,16 @@ enum DeviceMicrophone {
         var stands: Bool { why != nil && !trying }
         var interrupted: Bool { stands && why == .call }
         var failed: Bool { stands && why == .noMicrophone }
+        var rests: Bool { stands && why == .restless }
 
         /// iOS: an interruption began.
         mutating func began() { why = .call; trying = false }
 
         /// iOS: it ended.
         mutating func ended() { self = Hold() }
+
+        /// The Mac's word started it over once too often (`Starts`).
+        mutating func startedTooOften() { why = .restless; trying = false }
 
         /// Something says the microphone may be free again. True when there was something to try again.
         mutating func lookAgain() -> Bool {
@@ -85,6 +92,31 @@ enum DeviceMicrophone {
         }
     }
 
+    // MARK: A Mac that keeps stopping it
+
+    /// The recording starts and stops at the Mac's word (kind 16: an app uses Sill Microphone, or none does), and a Mac whose
+    /// word keeps turning would have it begin again and again, each time a new voice engine here and a new decoder there,
+    /// and never a sound: on 2026-12-22 one did, six times in 1.3 s, each minute anew. At most `limit` starts in `span`
+    /// seconds; past that the microphone rests for `rest` seconds, the Mac hears a pause, and the row says why
+    /// (`restless`). Whatever the person does starts it afresh, and so does a new session. A Mac before 0.7.2 refuses the
+    /// seventh start in a minute, and that refusal never ended: five and a minute's rest never reach it.
+    struct Starts: Equatable {
+        static let limit = 5
+        static let span: Double = 10
+        static let rest: Double = 60
+        private(set) var made: [Double] = []
+
+        init() {}
+
+        /// Whether the recording may start at `now` (seconds of a clock that never goes back); counted when it may.
+        mutating func start(at now: Double) -> Bool {
+            made.removeAll { now - $0 >= Self.span }
+            guard made.count < Self.limit else { return false }
+            made.append(now)
+            return true
+        }
+    }
+
     // MARK: Awake
 
     /// When the microphone last counted as the person's use (DeviceIdlePolicy.Uses.microphone; docs/microphone-plan.md
@@ -98,6 +130,10 @@ enum DeviceMicrophone {
     /// hears its microphone (`heard`).
     static func footnote(_ words: String, heard: Bool, device: String) -> String {
         heard ? words + " " + awake(device: device) : words
+    }
+
+    static func restless(mac: String) -> String {
+        "\(mac) kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now."
     }
 
     static func awake(device: String) -> String { "This \(device) stays awake meanwhile." }

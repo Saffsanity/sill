@@ -233,12 +233,9 @@ final class UnlockModel: ObservableObject {
         refresh(macID: macID)
     }
 
-    /// Whether the session is with the saved Mac the password is kept for, over TLS pinned to its key.
-    static func verified(_ client: StreamClient) -> Bool {
-        let plain = client.session?.home == .plain
-        let sameMac = client.session?.macID != nil && client.macInfoVerified?.info.macID == client.session?.macID
-        return UnlockPolicy.verified(plain: plain, macInfoSaved: client.macInfoSaved, sameMac: sameMac)
-    }
+    /// Whether the session is with the Mac `macID`'s password is kept for: the one this device paired with, by the key its
+    /// own connection showed (StreamClient.provenMacID, MacTrust), never by its word.
+    static func verified(_ client: StreamClient, macID: String?) -> Bool { macID != nil && client.provenMacID == macID }
 
     /// What the button offers now, if anything: UnlockPolicy.offer. StreamScreen asks
     /// too, since the button takes the chips' place while it offers.
@@ -246,7 +243,7 @@ final class UnlockModel: ObservableObject {
         _ = tick
         return UnlockPolicy.offer(screenLocked: client.lockWhy == .screenLocked,
                                   sessionPaired: client.settings.host?.sessionPaired,
-                                  verified: Self.verified(client),
+                                  verified: Self.verified(client, macID: client.session?.macID),
                                   hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping),
                                   saved: saved, availability: availability, phase: phase,
                                   now: ProcessInfo.processInfo.systemUptime,
@@ -301,11 +298,12 @@ final class UnlockModel: ObservableObject {
                 self.note = UnlockPolicy.Copy.couldNotRead
             case .success(let password):
                 // Sent, never typed from here: the Mac types it only if its own lock screen is up at that moment
-                // (UnlockTyping), and answers. Asked again here as well, since the check can take a while.
+                // (UnlockTyping), and answers. Asked again here as well, since the check can take a while: this must
+                // still be the Mac whose password it is.
                 guard let client,
                       UnlockPolicy.mayType(screenLocked: client.lockWhy == .screenLocked,
                                            sessionPaired: client.settings.host?.sessionPaired,
-                                           verified: Self.verified(client),
+                                           verified: Self.verified(client, macID: macID),
                                            hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping)) else { return }
                 let token = client.sendUnlock(password: password)
                 self.phase = .waiting(token: token, at: ProcessInfo.processInfo.systemUptime)

@@ -74,6 +74,7 @@ final class HostSettings {
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let deviceMicrophone = "deviceMicrophone"
         static let deviceCamera = "deviceCamera"
+        static let cameraFillsUpright = "cameraFillsUpright"
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
@@ -309,6 +310,7 @@ final class HostSettings {
             // Off, like the CLI's (which has no camera at all): Use iPhone and iPad cameras installs Sill Camera into
             // macOS, so it starts off, and off asks macOS nothing (docs/camera-plan.md §10).
             Key.deviceCamera: base.deviceCamera,
+            Key.cameraFillsUpright: base.cameraFillsUpright,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
             // On: it asks for this Mac's password, and a Mac nobody can see could not turn it on (TerminalPairing).
@@ -361,7 +363,8 @@ final class HostSettings {
                             deviceMicrophone: defaults.bool(forKey: Key.deviceMicrophone),
                             // Use iPhone and iPad cameras (Settings › Streaming; docs/camera-plan.md §10): the Mac's
                             // alone, never set by a device.
-                            deviceCamera: defaults.bool(forKey: Key.deviceCamera)).validated()
+                            deviceCamera: defaults.bool(forKey: Key.deviceCamera),
+                            cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
@@ -434,6 +437,7 @@ final class HostSettings {
         }
         if config.deviceMicrophone != old.deviceMicrophone { defaults.set(config.deviceMicrophone, forKey: Key.deviceMicrophone) }
         if config.deviceCamera != old.deviceCamera { defaults.set(config.deviceCamera, forKey: Key.deviceCamera) }
+        if config.cameraFillsUpright != old.cameraFillsUpright { defaults.set(config.cameraFillsUpright, forKey: Key.cameraFillsUpright) }
     }
 
     // MARK: Remote devices seen (display only)

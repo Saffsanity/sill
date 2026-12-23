@@ -405,8 +405,13 @@ check(fields.filter { $0.lowercased().contains("name") } == ["macName"], "the on
 // The numbers.
 check(S.mbps(18.44) == "18.4" && S.mbps(0) == "0" && S.mbps(-3) == "0" && S.mbps(.nan) == "0" && S.mbps(123.6) == "124" && S.mbps(99.94) == "99.9",
       "megabits")
+check(S.mbps(1e300) == "0" && S.mbps(.greatestFiniteMagnitude) == "0" && S.mbps(9e11) == "900000000000", "megabits past any link's: no number, and never the app's end")
 check(S.megabytes(412_345_678) == "412.3" && S.megabytes(-5) == "0.0", "megabytes")
-check(S.number(1) == "1" && S.number(0.75) == "0.75" && S.number(4.1) == "4.1" && S.number(2.006) == "2.01" && S.number(.infinity) == "0", "numbers")
+check(S.number(1) == "1" && S.number(0.75) == "0.75" && S.number(4.1) == "4.1" && S.number(2.006) == "2.01" && S.number(-0.5) == "-0.5", "numbers")
+// A Mac's figures come as it sends them (kind 58, kind 16's captureScale): one too large to count with ended the app.
+for v in [Double.nan, .infinity, -.infinity, 1e300, -1e300, 1e19, -1e19, .greatestFiniteMagnitude, 1e12] { check(S.number(v) == "–", "no measurement: \(v) reads \(S.number(v))") }
+check(S.number(9.99e11) == "999000000000" && S.number(1e-300) == "0" && S.number(-0.0) == "0", "the largest that is one, the smallest, and nothing")
+check(S.jitter([0, 1e300]) == nil && S.jitter([0, .infinity]) == nil && S.jitter([.nan, 1]) == nil, "jitter of what are no times: none")
 check(S.history(Array(repeating: 1, count: 60), adding: 9).count == 60 && S.history(Array(repeating: 1, count: 60), adding: 9).last == 9
       && S.history([], adding: -4) == [0], "the minute's history: 60 at most, newest last, never below 0")
 check(S.jitter([]) == nil && S.jitter([5]) == nil && S.jitter([5, 9, 7]) == 3 && S.jitter([10, 10, 10]) == 0, "jitter: the average change")

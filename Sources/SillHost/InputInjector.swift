@@ -706,7 +706,14 @@ final class InputInjector {
             posted.flags = CGEventFlags(rawValue: event.flags)
             _ = post(posted)
         }
-        if !dryRun { for _ in string { Stats.shared.bump("in.text") } }
+        if !dryRun { countTyped("in.text", string.count) }
+    }
+
+    /// Counts what was typed, but never at this Mac's locked screen: what is typed there is the password, and the log
+    /// prints the counters every second, so they would say how long it is (the security review of 2026-12-21).
+    private func countTyped(_ counter: String, _ n: Int = 1) {
+        guard lockReading?().locked != true else { return }
+        Stats.shared.bump(counter, by: n)
     }
 
     /// The Mac's keyboard layout and input source, for typed text (LayoutReader), and the unlock's password's keys.
@@ -786,7 +793,7 @@ final class InputInjector {
             // A dry run reads no table: what it would hold is the last event's flags, none of them the Mac's own.
             let table = stroke.down && !dryRun ? CGEventSource.flagsState(.hidSystemState).rawValue : lastKeyFlags
             let check = upCheck.posting(stroke, table: table, posted: lastKeyFlags)
-            if post(event) { Stats.shared.bump(letGo ? "in.keyLetGo" : "in.key") }
+            if post(event) { countTyped(letGo ? "in.keyLetGo" : "in.key") }
             guard let check else { continue }
             if !dryRun { checkKeyModifiersLeft(check.id, key: stroke.virtualKey); continue }
             // A dry run's table is its own: the check reads it at once, and it holds nothing it should not.
@@ -949,7 +956,7 @@ final class InputInjector {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: true) else { return }
         event.flags = CGEventFlags(rawValue: flags)
         event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
-        if post(event) { Stats.shared.bump("in.keyRepeat") }
+        if post(event) { countTyped("in.keyRepeat") }
     }
 
     // MARK: Gestures

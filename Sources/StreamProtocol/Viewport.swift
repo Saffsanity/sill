@@ -204,8 +204,9 @@ public struct ClientStats: Codable, Hashable {
     public var name: String?
     /// The device's camera (kind 46), for the Mac's client line: frames sent that second, the kilobits a
     /// second they took, the frames dropped before sending (its pacing, a hand-over), and its pause
-    /// (`CameraFormat.pauses`) while it pauses. Nil from a device whose camera has not run this session,
-    /// and from an older client. Display only: the Mac never acts on them. Set after the initializer.
+    /// (`CameraFormat.pauses`) while it pauses. Nil from a device whose camera does not run now (before
+    /// 2026-12-22 a device went on saying its camera's last second after it stopped), and from an older
+    /// client. Display only: the Mac never acts on them. Set after the initializer.
     public var cameraFps: Int?
     public var cameraKbps: Int?
     public var cameraDropped: Int?
@@ -260,9 +261,15 @@ public enum CursorShapeBlob {
         d.append(png)
         return d
     }
+    /// The most points a cursor may be across (macOS's own, at its largest, is far smaller).
+    public static let maxPoints: CGFloat = 2048
+
+    /// Nil for one that no Mac draws: no size, one past `maxPoints`, or a hotspot as far away (a layer given a size that is
+    /// not a number ends the app).
     public static func decode(_ d: Data) -> (hotspot: CGPoint, size: CGSize, png: Data)? {
         guard d.count > 16 else { return nil }
         func f(_ i: Int) -> CGFloat { CGFloat(Float(bitPattern: d.readBigEndian(UInt32.self, at: i * 4))) }
+        guard f(2) > 0, f(3) > 0, f(2) <= maxPoints, f(3) <= maxPoints, abs(f(0)) <= maxPoints, abs(f(1)) <= maxPoints else { return nil }
         return (CGPoint(x: f(0), y: f(1)), CGSize(width: f(2), height: f(3)), d.subdata(in: (d.startIndex + 16)..<d.endIndex))
     }
 }

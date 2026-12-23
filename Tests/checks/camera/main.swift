@@ -280,6 +280,20 @@ check(!P.keyframe(newEpoch: false, demanded: true, lastDemandedAt: 4.5, droppedS
 check(P.keyframe(newEpoch: false, demanded: true, lastDemandedAt: 4, droppedSince: false, at: 5), "a second later: yes")
 check(!P.keyframe(newEpoch: false, demanded: false, lastDemandedAt: nil, droppedSince: false, at: 5), "otherwise never (an infinite GOP)")
 
+// MARK: - What the Mac's client line hears (2026-12-22)
+
+do {
+    // Its last second's figures only while the camera runs: a camera that stopped said its last one for good ("camera 4
+    // fps" in the Mac's log for minutes after Share Camera was off). Its pause only while the Mac wants it.
+    for capturing in [true, false] { for offering in [true, false] { for pause in [nil, CameraFormat.background, CameraFormat.busy] {
+        for state in [nil, CameraState(state: CameraState.idle), CameraState(state: CameraState.inUse, app: "Zoom"), CameraState(state: CameraState.another, holder: "iPad")] {
+            let r = P.reports(offering: offering, state: state, capturing: capturing, pause: pause)
+            check(r.second == capturing, "the second's figures exactly while it runs (\(capturing), \(String(describing: state?.state)))")
+            check(r.pause == (offering && state?.state == CameraState.inUse ? pause : nil), "its pause exactly while the Mac wants it: \(String(describing: r.pause))")
+        }
+    } } }
+}
+
 // MARK: - The chip
 
 check(P.chip(offering: true, state: inUse, capturing: true) == .on(app: "FaceTime"), "frames going: Camera, FaceTime")

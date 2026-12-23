@@ -653,6 +653,27 @@ do {
     check(on.applying(all).deviceCamera && on.applyingAway(all).deviceCamera
           && !standard.applying(all).deviceCamera && !standard.applyingAway(all).deviceCamera,
           "a device's change never moves it, at home or away")
+
+    // Crop an upright picture to fill the frame (docs/camera-plan.md §24), under it and the Mac's alone too: on, as with
+    // Continuity Camera, in both and in a HostConfig made without it.
+    check(standard.cameraFillsUpright && HostConfig.app.cameraFillsUpright && made.cameraFillsUpright, "standard and app: an upright picture fills the frame")
+    var whole = standard
+    whole.cameraFillsUpright = false
+    eq(standard.changes(to: whole), "upright pictures cropped to fill on → off", "changes: the crop's switch")
+    eq(whole.changes(to: standard), "upright pictures cropped to fill off → on", "changes: and back")
+    check(!whole.validated().cameraFillsUpright && standard.validated().cameraFillsUpright, "validated keeps it either way")
+    check(!whole.applying(all).cameraFillsUpright && !whole.applyingAway(all).cameraFillsUpright && standard.applyingAway(all).cameraFillsUpright,
+          "a device's change never moves it")
+    let kept = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                          virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                          requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
+                          lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
+                          darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
+                          cameraFillsUpright: false)
+    check(!kept.cameraFillsUpright, "a HostConfig made with it off has it off")
 }
 
 // Open Apps on the Virtual Desktop (2026-11-29; VirtualDesktopApps): on in `standard` and `app` (Noah: "a settings toggle (on

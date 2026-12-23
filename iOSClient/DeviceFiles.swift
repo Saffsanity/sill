@@ -686,7 +686,7 @@ final class DeviceFiles: @unchecked Sendable {
                     // A Sill Folder file: the bytes the plan named, placed only where the plan saw what it may replace.
                     do {
                         guard sha == move.sha256 else { inbox.discard(part); throw DeviceInbox.Failure.damaged }
-                        _ = try inbox.finishSync(part, size: entry.size, sha256: sha, name: move.target, base: move.base, disk: syncDisk)
+                        _ = try inbox.finishSync(part, size: entry.size, sha256: sha, name: move.target, base: move.base, disk: syncDisk, away: syncAway)
                         result = .kept(move.target)
                     }
                     catch DeviceInbox.Failure.damaged { result = .damaged }
@@ -826,6 +826,9 @@ final class DeviceFiles: @unchecked Sendable {
         onSync?(syncStatus)
     }
 
+    /// Where a file the sync removes or replaces goes: Removed from Sill Folder.
+    private var syncAway: (URL) throws -> Void { { [syncRemoved] in try SyncDisk.moveAway($0, into: syncRemoved) } }
+
     /// The Mac's plan: its refusal (a wait, or its round's end for `busy`), or the device's steps, each only on a file
     /// still as it names, then the files it asked for as a sync offer.
     private func syncPlanned(_ t: FileTransfer, on connection: NWConnection) {
@@ -840,9 +843,8 @@ final class DeviceFiles: @unchecked Sendable {
         // Each step in order (folders made, renames, removals), only on paths as deep as this device listed, each only
         // if its item is still what the plan saw; then the files it asked for.
         var sends: [SyncStep] = []
-        let away: (URL) throws -> Void = { [syncRemoved] in try SyncDisk.moveAway($0, into: syncRemoved) }
         for s in t.steps ?? [] where SyncPaths.valid(s.name, depth: syncListedDepth) && (s.to.map { SyncPaths.valid($0, depth: syncListedDepth) } ?? true) {
-            if s.knownOp == .send { sends.append(s) } else { syncDisk.apply(s, away: away) }
+            if s.knownOp == .send { sends.append(s) } else { syncDisk.apply(s, away: syncAway) }
         }
         syncStatus.refusal = nil
         syncStatus.skipped = syncListed.skipped + max(0, min(t.skipped ?? 0, SyncPolicy.maxEntries))
@@ -1054,12 +1056,14 @@ struct DeviceInbox {
 
     /// A Sill Folder file is whole (docs/files-sync-plan.md §4): its size and SHA-256 checked against the Mac's, then
     /// 0644 (the app's default protection, so a listing while the device is locked can still read it) and moved into
-    /// the folder under `name` by `disk` only if what is there is what the plan saw (`base`). True: kept; false: what is
-    /// there changed meanwhile, left for the next round. The staging file is deleted either way.
-    func finishSync(_ p: Part, size: UInt64, sha256: String, name: String, base: String?, disk: SyncDisk) throws -> Bool {
+    /// the folder under `name` by `disk` only if what is there is what the plan saw (`base`), which goes out by `away`
+    /// (SyncDisk.place). True: kept; false: what is there changed meanwhile, left for the next round. The staging file is
+    /// deleted either way.
+    func finishSync(_ p: Part, size: UInt64, sha256: String, name: String, base: String?, disk: SyncDisk,
+                    away: @escaping (URL) throws -> Void) throws -> Bool {
         defer { discard(p) }
         try seal(p, size: size, sha256: sha256)
-        return disk.place(p.url, as: name, base: base)
+        return disk.place(p.url, as: name, base: base, sha256: sha256, away: away)
     }
 
     /// A whole file's first half of `finish` and `finishSync`: its size and SHA-256 checked against the Mac's, written

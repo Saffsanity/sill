@@ -130,10 +130,18 @@ do {
     check(X.shown(m, sink: .looking, use: nil) == .starting, "activated, the feed not there yet: starting")
     check(X.shown(m, sink: .feeding, use: nil) == .ready, "the feed reaches Sill Camera: ready")
     check(X.shown(m, sink: .feeding, use: X.Use(app: "FaceTime", device: "iPad")) == .inUse(app: "FaceTime", device: "iPad"), "an app uses it: in use")
+    // 2026-12-22: the app sees words though the pictures go in. Said while an app uses it; without one there is nothing to see.
+    let unseen = X.shown(m, sink: .unseen, use: X.Use(app: "Photo Booth", device: "iPhone Duo"))
+    check(unseen == .noPicture(app: "Photo Booth", device: "iPhone Duo") && X.shown(m, sink: .unseen, use: nil) == .ready, "pictures that no app sees: said (\(unseen))")
+    let wu = X.words(unseen, macOS: 27)
+    check(wu.line == "Photo Booth shows Sill Camera’s words, not iPhone Duo’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why."
+          && wu.attention && wu.button == nil && wu.remove, "its words: \(wu)")
+    check(X.words(.noPicture(app: nil, device: "iPad"), macOS: 27).line?.hasPrefix("An app shows") == true && X.words(.noPicture(app: "", device: "iPad"), macOS: 27).line?.hasPrefix("An app shows") == true, "an app Sill Camera cannot name")
+    check(X.extensionRow(unseen, macOS: 27) == .allowed && X.failure(.unseen, activated: true) == nil, "allowed in Permissions, and no failure of the feed")
     check(X.shown(m, sink: .refused(nil), use: nil) == .notFed(.unknown), "activated but the feed refused, no reason: said")
     check(X.shown(m, sink: .cameraDenied, use: nil) == .cameraDenied, "camera access denied: said")
     // 2026-11-29: never "Starting…" in silence. Each reason Sill Camera gives, no answer, no device, an older Sill Camera.
-    for (reason, why) in [("notSill", X.Why.notSill), ("elsewhere", .elsewhere), ("unchecked", .unchecked), ("busy", .busy), ("later", .unknown)] {
+    for (reason, why) in [("notSill", X.Why.notSill), ("changed", .changed), ("elsewhere", .elsewhere), ("unchecked", .unchecked), ("busy", .busy), ("later", .unknown)] {
         check(X.shown(m, sink: .refused(reason), use: nil) == .notFed(why), "activated, refused (\(reason)): \(X.shown(m, sink: .refused(reason), use: nil))")
     }
     check(X.shown(m, sink: .noAnswer, use: nil) == .notFed(.noAnswer), "activated, no answer: said")
@@ -271,7 +279,7 @@ do {
 do {
     let requests: [X.Request] = [.none, .activating(.install), .activating(.start), .activating(.update), .needsApproval, .activated, .rebootNeeded,
                                  .failed(.systemExtension(8)), .failed(.systemExtension(3)), .removing, .removed, .removeFailed(.systemExtension(13))]
-    let sinks: [X.Sink] = [.stopped, .looking, .notFound, .stale, .oldExtension, .connecting, .feeding, .refused(nil), .refused("notSill"), .refused("busy"),
+    let sinks: [X.Sink] = [.stopped, .looking, .notFound, .stale, .oldExtension, .connecting, .feeding, .unseen, .refused(nil), .refused("notSill"), .refused("busy"),
                            .noAnswer, .cameraDenied]
     for f in [facts(), facts(apps: false), facts(inside: false), facts(real: false)] {
         for r in requests { for sink in sinks { for disabled in [false, true] { for on in [false, true] {
@@ -285,6 +293,8 @@ do {
                 check(offStates, "off shows nothing working: \(shown) (\(r), \(sink))")
             } else if sink == .feeding {
                 check(shown == .ready && used == .inUse(app: "Zoom", device: "iPhone"), "Sill's feed reaches Sill Camera: it works, whatever was asked (\(r), \(shown))")
+            } else if sink == .unseen {
+                check(shown == .ready && used == .noPicture(app: "Zoom", device: "iPhone"), "fed, and the app sees none of it: said, whatever was asked (\(r), \(used))")
             } else {
                 check(shown != .ready, "no feed, never ready (\(r), \(sink))")
                 if case .inUse = shown { check(false, "no feed, never in use (\(r), \(sink))") }
@@ -345,7 +355,7 @@ do {
 }
 
 do {
-    let whys: [X.Why] = [.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
+    let whys: [X.Why] = [.notSill, .changed, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
     let all: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating, .awaitingApproval,
                                        .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied]
         + whys.map { CameraExtensionState.notFed($0) }
@@ -371,6 +381,7 @@ do {
         (.inUse(app: nil, device: "iPhone"), "In use by an app, with iPhone’s camera."), (.inUse(app: "", device: "iPhone"), "In use by an app, with iPhone’s camera."),
         (.removing, "Removing Sill Camera…"),
         (.notFed(.notSill), "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."),
+        (.notFed(.changed), "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again."),
         (.notFed(.elsewhere), "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."),
         (.notFed(.unchecked), "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."),
         (.notFed(.busy), "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."),
@@ -398,11 +409,11 @@ do {
 do {
     let allStates: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating,
         .awaitingApproval, .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied,
-        .notFed(.notSill), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
+        .notFed(.notSill), .notFed(.changed), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
         .notFed(.notFound), .notFed(.old), .notFed(.stale), .ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"),
         .failed("x"), .removing, .removed(afterRestart: false), .removed(afterRestart: true), .removeFailed("x")]
     for s in [CameraExtensionState.ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"), .cameraDenied]
-        + [X.Why.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
+        + [X.Why.notSill, .changed, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
         check(X.extensionRow(s, macOS: 27) == .allowed && X.extensionRow(s, macOS: 14) == .allowed,
               "\(s): Sill Camera runs, so the row says Allowed (whether it takes Sill's pictures is Streaming's line)")
     }
@@ -459,13 +470,38 @@ do {
     check(X.dryRunScript("2 approval; 2 complete")?.map(\.event) == [.needsApproval, .completed], "one time: written order")
 }
 
+// MARK: - How a picture goes into the app's frame (2026-12-22, CameraFitPolicy)
+
+do {
+    typealias F = CameraFitPolicy
+    let wide = (width: 1920, height: 1080), small = (width: 1280, height: 720)
+    // Upright, from any device in any pose: cropped to fill, or whole with the switch off.
+    for (w, h) in [(1080, 1920), (720, 1280), (1440, 1920), (1079, 1080)] {
+        for into in [wide, small] {
+            check(F.fit(width: w, height: h, into: into, fillsUpright: true) == .fill, "\(w)×\(h) upright: fills \(into)")
+            check(F.fit(width: w, height: h, into: into, fillsUpright: false) == .bars, "\(w)×\(h) with the switch off: whole")
+        }
+    }
+    // Sideways, square, or an upright frame: never cropped, whatever the switch says.
+    for (w, h) in [(1920, 1080), (1280, 720), (1920, 1440), (1080, 1080)] {
+        for on in [true, false] { check(F.fit(width: w, height: h, into: wide, fillsUpright: on) == .bars, "\(w)×\(h): whole") }
+    }
+    check(F.fit(width: 1080, height: 1920, into: (1080, 1920), fillsUpright: true) == .bars, "a tall picture into a tall frame: whole")
+    func words(_ w: Int, _ h: Int, _ on: Bool) -> String { F.words(width: w, height: h, into: wide, fillsUpright: on) }
+    check(words(1080, 1920, true) == "1080×1920 cropped to fill 1920×1080", "the log's words, upright: \(words(1080, 1920, true))")
+    check(words(1080, 1920, false) == "1080×1920 whole in 1920×1080, black around it", "with the switch off: \(words(1080, 1920, false))")
+    check(words(1920, 1080, true) == "1920×1080" && words(1280, 720, true) == "1280×720 scaled to 1920×1080", "sideways: \(words(1920, 1080, true)), \(words(1280, 720, true))")
+    check(words(1920, 1440, true) == "1920×1440 whole in 1920×1080, black around it", "another shape: \(words(1920, 1440, true))")
+    check(F.Copy.toggle == "Crop an upright picture to fill the frame" && F.Copy.footnote.contains("Continuity Camera"), "the switch")
+}
+
 // MARK: - The sink: what it writes, the app it names, its frames
 
 do {
     check(S.state(.unavailable) == "{\"show\":\"unavailable\"}" && S.state(.waiting) == "{\"show\":\"waiting\"}", "nothing of anyone, and waiting")
     check(S.show(.device(name: "iPad", pause: nil)) == .device(name: "iPad", paused: false), "a live device")
-    check(S.show(.device(name: "iPad", pause: "background")) == .device(name: "iPad", paused: true), "a pause")
-    check(CameraFeedPolicy.decode(S.state(.device(name: "iPad\n(x)", pause: "busy"))) == .device(name: "iPad (x)", paused: true), "round trip, cleaned")
+    check(S.show(.device(name: "iPad", pause: "background")) == .device(name: "iPad", paused: true, why: "background"), "a pause, and why")
+    check(CameraFeedPolicy.decode(S.state(.device(name: "iPad\n(x)", pause: "busy"))) == .device(name: "iPad (x)", paused: true, why: "busy"), "round trip, cleaned")
     check(S.lastPart("com.apple.FaceTime") == "FaceTime" && S.lastPart("Zoom") == "Zoom", "an identifier's last part")
 
     let named: [Int32: String] = [10: "FaceTime", 11: "zoom.us", 12: "Google Chrome", 13: "FaceTime"]
@@ -498,9 +534,9 @@ do {
           "nothing, not JSON, a size Sill Camera never offers: no use")
 
     // The answer (2026-11-29): taken only when Sill Camera names this Sill's pid; refused with its reason when it names
-    // this pid as refused; an older Sill Camera (no `v`) is never fed; anything else is no answer yet.
-    func v2(feeder: Int32? = nil, refused: CameraFeedPolicy.Refused? = nil, v: Int? = 2) -> String {
-        CameraFeedPolicy.encode(CameraFeedPolicy.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: feeder, refused: refused, v: v))
+    // this pid as refused; an older Sill Camera (`v` under 3, or none) is never fed; anything else is no answer yet.
+    func v2(feeder: Int32? = nil, refused: CameraFeedPolicy.Refused? = nil, v: Int? = 3, told: Bool? = nil) -> String {
+        CameraFeedPolicy.encode(CameraFeedPolicy.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: feeder, refused: refused, v: v, told: told))
     }
     check(S.answer(v2(feeder: 500), me: 500) == .taken, "it names this Sill as its feeder: taken")
     check(S.answer(v2(feeder: 501), me: 500) == .nothing, "another Sill feeds it: not this one's answer")
@@ -510,6 +546,15 @@ do {
     check(S.answer(v2(), me: 500) == .nothing && S.answer(nil, me: 500) == .nothing && S.answer("{", me: 500) == .nothing, "nothing yet, or no demand")
     check(S.answer(demand(false, 1280, 720, 30, []), me: 500) == .old && S.answer(v2(v: nil), me: 500) == .old,
           "a demand with no `v` (an older Sill Camera, 1799's): old, never fed")
+    check(S.answer(v2(feeder: 500, v: 2), me: 500) == .old && S.answer(v2(v: 2), me: 500) == .old && S.answer(v2(v: 0), me: 500) == .old,
+          "`v` 2 (its words from any program, none through the feed): old, even where it takes the feed")
+    check(S.answer(v2(feeder: 500, v: 4), me: 500) == .taken, "a later Sill Camera: read as this one")
+    // Fed for five seconds and none of Sill's words there: said, for this Sill's feed alone.
+    check(S.unheard(v2(feeder: 500), me: 500, since: 10, at: 15) && !S.unheard(v2(feeder: 500), me: 500, since: 10, at: 14.9),
+          "Sill's words have not come in the time an answer may take")
+    check(!S.unheard(v2(feeder: 500, told: true), me: 500, since: 10, at: 99) && !S.unheard(v2(feeder: 501), me: 500, since: 10, at: 99)
+          && !S.unheard(v2(), me: 500, since: 10, at: 99) && !S.unheard(nil, me: 500, since: 10, at: 99) && !S.unheard("{", me: 500, since: 10, at: 99),
+          "they have; another Sill feeds it; nobody does; nothing read")
     // The older Sill Camera's own demand, as it wrote it: no feeder, no refusal, no `v`.
     check(S.answer("{\"apps\":[],\"fps\":30,\"height\":720,\"running\":false,\"width\":1280}", me: 500) == .old, "1799's demand: old")
     // A later reason, unknown here, still reads (the reason is a string on the wire).
@@ -520,6 +565,25 @@ do {
     check(Set(CameraFeedPolicy.Refusal.allCases.map { S.refusalWords($0.rawValue) }).count == CameraFeedPolicy.Refusal.allCases.count, "each reason its own words")
     check(S.refusalWords(nil) == "it gave no reason" && S.refusalWords("lat\ner\"x") == "it said \"later\"x\"", "no reason; an unknown one, cleaned (\(S.refusalWords("lat\ner\"x")))")
     check(S.answerWait == 5 && S.deviceWait == 10, "the waits: an answer within 5 s, the device within 10 s")
+
+    // 2026-12-22: an app holds the camera's control for a moment, and macOS refuses every other write (-50): the pass goes again.
+    var tries = 1
+    while let wait = S.passAgain(after: -50, tries: tries) { check(wait == 0.05, "50 ms apart"); tries += 1; if tries > 99 { break } }
+    check(tries == 12, "twelve tries in all, 0.55 s: longer than any hold seen (\(tries))")
+    check(S.passAgain(after: 0, tries: 1) == nil && S.passAgain(after: -67050, tries: 1) == nil && S.passAgain(after: -50, tries: 12) == nil, "it went, or failed otherwise: once")
+    check(Double(S.passTries) * 0.05 < S.callWait, "well inside the call's own bound")
+    // Not checked for want of a pass: asked again a few times; any other refusal stands.
+    check((0..<5).allSatisfy { S.asksAgain(refusedFor: "unchecked", tries: $0) == 5 } && S.asksAgain(refusedFor: "unchecked", tries: 5) == nil, "unchecked: five times, 5 s apart")
+    for reason in ["notSill", "changed", "elsewhere", "busy", "later", nil] as [String?] {
+        check(S.asksAgain(refusedFor: reason, tries: 0) == nil, "\(reason ?? "no reason"): not asked again")
+    }
+    // Why the app sees none of the pictures, in the log's words.
+    check(S.whyWords(nil) == nil, "no reason said: none")
+    check(S.whyWords("size") == "they aren't of the size the app takes" && S.whyWords("format") == "they aren't in the format apps take"
+          && S.whyWords("notLive") == "Sill's word that this camera is live hasn't reached it", "Sill Camera's reasons")
+    check(S.whyWords("status -12743") == "macOS made no picture of them for apps (-12743)", "a status (\(S.whyWords("status -12743") ?? "nil"))")
+    check(S.whyWords("later") == "it says \"later\"" && S.whyWords("status x") == "it says \"status x\"", "a later reason, as it came")
+    check(S.unseenAfter == 3, "three seconds of words before Settings says so")
 
     var q = S.Slots()
     check(q.arrive(count: 0, capacity: 2, at: 0) == .enqueue && q.pendingSince == nil, "room: in")
@@ -564,7 +628,7 @@ do {
 do {
     typealias C = S.Call
     check(S.callWait == 5 && S.callWait == S.answerWait, "a call has five seconds")
-    check(C.allCases.count == 7 && Set(C.allCases.map(\.rawValue)).count == 7, "each call has its own words")
+    check(C.allCases.count == 6 && Set(C.allCases.map(\.rawValue)).count == 6, "each call has its own words")
     check(C.allCases.filter(\.waitsItsTurn) == [.stop], "only a stop waits behind a stuck call")
     var c = S.Calls()
     check(C.allCases.allSatisfy { c.takes($0) } && c.late(at: 100) == nil && c.dueIn(at: 100) == nil && c.ended(at: 100) == nil, "none runs: all taken, none late")
@@ -584,8 +648,8 @@ do {
     // A call that waited behind another is timed from when it began.
     c.began(.look, at: 50)
     _ = c.ended(at: 54)
-    c.began(.write, at: 54)
-    check(c.late(at: 58.9) == nil && c.dueIn(at: 58) == 1 && c.late(at: 59)?.call == .write, "timed from its own beginning")
+    c.began(.devices, at: 54)
+    check(c.late(at: 58.9) == nil && c.dueIn(at: 58) == 1 && c.late(at: 59)?.call == .devices, "timed from its own beginning")
     // Overdue and not looked at yet: due now, never below zero.
     c = S.Calls()
     c.began(.check, at: 0)

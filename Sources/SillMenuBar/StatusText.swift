@@ -167,7 +167,7 @@ enum StatusText {
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
-                                  fileTargets: s.fileTargets.map { .init(id: $0.id, name: shortName($0.name)) },
+                                  fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
                                   files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
     }
 
@@ -324,9 +324,11 @@ enum StatusText {
     }
 
     /// Under the header while a device's microphone is Sill Microphone's input (`Device.microphone`): "Sill
-    /// Microphone hears iPad."; nil while none is.
+    /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
     static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
-        guard let d = s.devices.first(where: \.microphone) else { return nil }
+        guard let d = s.devices.first(where: \.microphone) else {
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+        }
         return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
     }
 

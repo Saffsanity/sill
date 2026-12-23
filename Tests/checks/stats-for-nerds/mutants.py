@@ -8,6 +8,11 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/StatsForNerds.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    # A Mac's figures (the security review of 2026-12-21)
+    ("N1 any finite figure turned into a whole number", "        guard v.isFinite, abs(v) < most else { return \"–\" }\n", "        guard v.isFinite else { return \"–\" }\n"),
+    ("N2 only large positive ones refused", "        guard v.isFinite, abs(v) < most else { return \"–\" }\n", "        guard v.isFinite, v < most else { return \"–\" }\n"),
+    ("N3 megabits of any size", "        guard v.isFinite, v > 0, v < most else { return \"0\" }\n", "        guard v.isFinite, v > 0 else { return \"0\" }\n"),
+    ("N4 jitter of any size", "        return j.isFinite && j < most ? Int(j.rounded()) : nil\n", "        return j.isFinite ? Int(j.rounded()) : nil\n"),
     # The ask
     ("A1 asked again every list", "        guard wanted != asked else { return (asked, .none) }\n", ""),
     ("A2 a stop to a Mac that does not read it", "        return (false, hostSends ? .stop : .none)\n", "        return (false, .stop)\n"),

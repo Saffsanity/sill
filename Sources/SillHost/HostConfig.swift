@@ -189,6 +189,11 @@ package struct HostConfig: Equatable, Sendable {
     /// none (it cannot host Sill Camera, so it never says `camera`), a test host has one under
     /// SILL_TEST_CAMERA, and Sill.app gets its own with Sill Camera's extension (the plan's step 8).
     package var deviceCamera: Bool
+    /// Crop an upright picture to fill the frame (2026-12-22, docs/camera-plan.md §24; CameraFitPolicy): a device held
+    /// upright sends a tall picture and apps take wide ones, so its middle fills the frame, as Continuity Camera's does; off,
+    /// the whole picture with black at its sides. On in both `standard` and `app`. The Mac's alone, as `deviceCamera` is, and
+    /// read by Sill.app's CameraSink only: at once, with the next picture.
+    package var cameraFillsUpright: Bool
     /// Open Apps on the Virtual Desktop (Noah, 2026-11-29: "I'd also like to have a settings toggle (on by default) when the app
     /// launcher is used when virtual desktop is selected, it launches it on the virtual desktop instead of in its own
     /// window"; VirtualDesktopApps): while the stream shows the Virtual Desktop, an app picked from a device's Apps list
@@ -304,7 +309,7 @@ package struct HostConfig: Equatable, Sendable {
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
-                 deviceMicrophone: Bool = false, deviceCamera: Bool = false) {
+                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cameraFillsUpright: Bool = true) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -346,6 +351,7 @@ package struct HostConfig: Equatable, Sendable {
         self.deviceControllers = deviceControllers
         self.deviceMicrophone = deviceMicrophone
         self.deviceCamera = deviceCamera
+        self.cameraFillsUpright = cameraFillsUpright
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -534,6 +540,7 @@ package struct HostConfig: Equatable, Sendable {
         }
         if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \(onOff(deviceMicrophone)) → \(onOff(new.deviceMicrophone))") }
         if deviceCamera != new.deviceCamera { parts.append("device cameras \(onOff(deviceCamera)) → \(onOff(new.deviceCamera))") }
+        if cameraFillsUpright != new.cameraFillsUpright { parts.append("upright pictures cropped to fill \(onOff(cameraFillsUpright)) → \(onOff(new.cameraFillsUpright))") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 

@@ -14,12 +14,18 @@ import Foundation
 ///   anything else one does. Without it an app always does.
 /// - `SILL_TEST_MIC_SETUP=PATH`: Sill Microphone's state, read once a second: `missing` or `notloaded` is not
 ///   set up (the list then says `microphone` 0 and kind 16 `notReady`), anything else (or no file) set up.
+/// - `SILL_TEST_MIC_ENGINE=runs|stops|keepsStopping|stands`: its output says, 0.1 s after each start, that its
+///   configuration changed, as AVAudioEngine does once it was moved to Sill Microphone's feed (MicrophoneFeedPolicy):
+///   still running, stopped by it once, stopped again after every start, or running with a timeline that stands still.
 /// - `SILL_TEST_MIC_LOG=1`: one line per epoch the playout starts and one a second of its numbers.
 enum MicrophoneTestHook {
     static let sinkVariable = "SILL_TEST_MIC_SINK"
     static let appVariable = "SILL_TEST_MIC_APP"
     static let setupVariable = "SILL_TEST_MIC_SETUP"
+    static let engineVariable = "SILL_TEST_MIC_ENGINE"
     static let logVariable = "SILL_TEST_MIC_LOG"
+
+    enum Engine: String, Equatable { case runs, stops, keepsStopping, stands }
 
     enum Sink: Equatable {
         case dry
@@ -30,6 +36,7 @@ enum MicrophoneTestHook {
         var sink: Sink
         var appFile: String?
         var setupFile: String?
+        var engine: Engine?
         var log: Bool
     }
 
@@ -38,7 +45,7 @@ enum MicrophoneTestHook {
     /// others is set without it.
     static func read(testHost: Bool, environment: [String: String]) -> (hook: Hook?, line: String?) {
         guard let raw = environment[sinkVariable], !raw.isEmpty else {
-            for v in [appVariable, setupVariable, logVariable] where !(environment[v] ?? "").isEmpty {
+            for v in [appVariable, setupVariable, engineVariable, logVariable] where !(environment[v] ?? "").isEmpty {
                 return (nil, "\(v) ignored: it needs \(sinkVariable).")
             }
             return (nil, nil)
@@ -49,6 +56,7 @@ enum MicrophoneTestHook {
         }
         let app = path(environment[appVariable])
         let setup = path(environment[setupVariable])
+        let engine = environment[engineVariable].flatMap(Engine.init(rawValue:))
         let what: String
         switch sink {
         case .dry: what = "counts what it would play"
@@ -56,8 +64,9 @@ enum MicrophoneTestHook {
         }
         let line = "TEST: this host takes devices' microphones (\(sinkVariable)): its Sill Microphone \(what)"
             + (app.map { "; an app uses it while \($0) says so" } ?? "; an app always uses it")
-            + (setup.map { "; set up while \($0) does not say missing" } ?? "") + "."
-        return (Hook(sink: sink, appFile: app, setupFile: setup, log: environment[logVariable] == "1"), line)
+            + (setup.map { "; set up while \($0) does not say missing" } ?? "")
+            + (engine.map { "; its engine's configuration changes after each start (\($0.rawValue))" } ?? "") + "."
+        return (Hook(sink: sink, appFile: app, setupFile: setup, engine: engine, log: environment[logVariable] == "1"), line)
     }
 
     /// `dry`, or `file:PATH` with a path of 1 to 1,024 bytes.

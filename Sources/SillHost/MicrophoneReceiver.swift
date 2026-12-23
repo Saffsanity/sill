@@ -29,6 +29,8 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var paired: [Int: Bool] = [:]
     private var away: [Int: Bool] = [:]
     private var nextID = 1
+    /// What a device said before `joined` (EarlyMessages): read then.
+    private var early = EarlyMessages<(StreamMessage, NWConnection, LockPolicy.Reading)>()
     private var advertised: Int?
     private var inUse: ObjectIdentifier??
     private var timer: DispatchSourceTimer?
@@ -39,6 +41,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var source: (session: Int, epoch: Int, framesPerPacket: Int)?
     private var kept: [Int: [Float]] = [:]
     private var deadlineTimer: DispatchSourceTimer?
+    /// The path's last second, for the log's line on whether the sound arrives (MicrophoneWatch): the packets taken, and
+    /// where the output's timeline stood.
+    private var watch = MicrophoneWatch()
+    private var packetsNow = 0
+    private var lastSample: Double?
     /// When the playout last lost its source; the output stops `idleAfter` later.
     private var idleSince: Double?
     static let idleAfter = 10.0
@@ -71,6 +78,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         queue.async { [self] in
             output.onReady = { [weak self] ready in self?.handle(.readyChanged(ready)) }
             output.onApp = { [weak self] uses in self?.handle(.appChanged(uses)) }
+            output.onRestart = { [weak self] in self?.timelineRestarted() }
             handle(.switchChanged(switchOn))
             handle(.readyChanged(output.ready))
             handle(.appChanged(output.appUses))
@@ -100,12 +108,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
             paired[id] = isPaired
             away[id] = isAway
             handle(.joined(id, key: keys[id], paired: isPaired, name: name))
+            for (message, connection, arrived) in early.take(oid, at: now) { take(message, from: connection, arrived: arrived) }
         }
     }
 
     func left(_ connection: NWConnection) {
         let oid = ObjectIdentifier(connection)
         queue.async { [self] in
+            _ = early.take(oid, at: now)
             guard let id = ids.removeValue(forKey: oid) else { return }
             handle(.left(id))
             oids[id] = nil; names[id] = nil; keys[id] = nil; paired[id] = nil; away[id] = nil
@@ -142,20 +152,21 @@ final class MicrophoneReceiver: @unchecked Sendable {
     // MARK: From the network queue: kind 48
 
     /// A kind 48 from `connection`, with the lock's reading as it arrived. Never waits: past `maxBacklog` bytes
-    /// not yet dealt with, a packets message is dropped here and counted.
+    /// not yet dealt with, a packets message is dropped here and counted, as is anything else but a small message
+    /// (MediaBacklog).
     func received(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
         let size = message.payload.count
         let isPackets = message.payload.first == MicrophoneMessage.typePackets
         let taken = backlog.withLock { pending -> Bool in
-            guard pending + size <= Self.maxBacklog || !isPackets else { return false }
+            guard MediaBacklog.takes(size: size, pending: pending, most: Self.maxBacklog, sample: isPackets,
+                                     small: MicrophoneMessage.maxFormatPayload) else { return false }
             pending += size
             return true
         }
         guard taken else { Stats.shared.bump("mic.dropped.backlog"); return }
-        let oid = ObjectIdentifier(connection)
         queue.async { [self] in
             defer { backlog.withLock { $0 -= size } }
-            take(message, from: oid, arrived: arrived)
+            take(message, from: connection, arrived: arrived)
         }
     }
 
@@ -167,8 +178,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
         apply(policy.handle(event, at: now))
     }
 
-    private func take(_ message: StreamMessage, from oid: ObjectIdentifier, arrived: LockPolicy.Reading) {
-        guard let id = ids[oid] else { Stats.shared.bump("mic.refused.unknown"); return }
+    private func take(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
+        guard let id = ids[ObjectIdentifier(connection)] else {
+            // Not a session yet (EarlyMessages): what it says of itself waits for `joined`.
+            let waits = early.hold((message, connection, arrived), from: ObjectIdentifier(connection), sample: message.payload.first == MicrophoneMessage.typePackets,
+                                   size: message.payload.count, small: MicrophoneMessage.maxFormatPayload, at: now)
+            Stats.shared.bump(waits ? "mic.early" : "mic.refused.unknown")
+            return
+        }
         // Judged at the more restrictive of the reading as it arrived and the reading now (LockPolicy): what a
         // device sent while this Mac was locked never acts after the unlock.
         let reading = LockPolicy.restrictive(arrived, gate.reading)
@@ -195,6 +212,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         let r = policy.takesPackets(id, epoch: p.epoch, packets: p.packets.count, framesPerPacket: fpp, at: now)
         apply(r.effects)
         guard r.take, let src = source, src.session == id, src.epoch == p.epoch, let decoder else { return }
+        packetsNow += p.packets.count
         // A stamp more than a day from this Mac's clock is no capture time (a device's clock is seconds or minutes off at
         // most): dropped, so no placement the playout makes of it can leave the timeline's range.
         guard stamp.isFinite, abs(stamp - Date().timeIntervalSince1970) < Self.maxClockSkew else {
@@ -287,6 +305,15 @@ final class MicrophoneReceiver: @unchecked Sendable {
         model.latency(output: output.outputLatency, io: output.ioBuffer, refresh: 1.0 / 60, streamFPS: 60)
     }
 
+    /// The output's timeline began afresh by itself: what was placed on the old one is gone, and the next packet is placed on
+    /// the new one. The device's recording and its epoch go on.
+    private func timelineRestarted() {
+        apply(model.reset(.playback))
+        kept = [:]
+        guard output.running else { return }
+        model.latency(output: output.outputLatency, io: output.ioBuffer, refresh: 1.0 / 60, streamFPS: 60)
+    }
+
     /// No source: no packet is taken; what is in hand plays out and fades at its deadline (the playout's rule
     /// 10), then Sill Microphone hears silence, and the output stops `idleAfter` later.
     private func stopPlayout() {
@@ -348,12 +375,23 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private func second() {
         handle(.tick)
         let t = now
+        early.expire(at: t)
         let s = model.takeSecond(now: t)
         if testLog, source != nil || s.placed > 0 {
             print("Test microphone: delay \(Int((s.delay * 1000).rounded())) ms (cover \(Int((s.cover * 1000).rounded())) ms), placed \(s.placed), late \(s.late), "
                   + "jumps \(s.jumps), frames +\(s.framesAdded) -\(s.framesDropped), joins \(s.joins), duplicates \(s.duplicates)")
         }
         Stats.shared.bump("mic.late", by: s.late)
+        // Whether the app that records gets this, in one line; and a feed that stands still is started again.
+        let sample = output.running ? output.reading()?.sample : nil
+        let said = watch.second(policy.inUseSession(at: t).map { id in
+            MicrophoneWatch.Second(device: policy.inUse(at: t) ?? "A device", recording: source?.session == id, packets: packetsNow,
+                                   moved: sample != nil && sample != lastSample, delayMs: Int((s.delay * 1000).rounded()))
+        })
+        packetsNow = 0
+        lastSample = sample
+        if let line = said.line { print(line) }
+        if said.stands { output.stands() }
         if let since = idleSince, t - since >= Self.idleAfter, output.running {
             output.stop()
             apply(model.reset(.playback))

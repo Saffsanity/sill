@@ -1980,10 +1980,10 @@ final class StreamServer {
         }
     }
 
-    /// The client line's camera (docs/camera-plan.md §11), from ClientStats' camera fields, which a device sends once
-    /// its camera has run this session (display only): ", camera 30 fps 2.4 Mbps" and its drops that second, or the
+    /// The client line's camera (docs/camera-plan.md §11), from ClientStats' camera fields, which a device sends while
+    /// its camera runs (display only): ", camera 30 fps 2.4 Mbps" and its drops that second, or the
     /// pause it said, one of CameraFormat.pauses (anything else reads as `unavailable`: never a device's own text in the
-    /// log). Nothing for a device whose camera has not run, so the line of every other device is as it was.
+    /// log). Nothing for a device whose camera does not run, so the line of every other device is as it was.
     static func cameraPart(_ stats: ClientStats) -> String {
         if let pause = stats.cameraPause {
             return ", camera paused (\(CameraFormat.pauses.contains(pause) ? pause : CameraFormat.unavailable))"

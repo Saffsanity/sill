@@ -279,6 +279,15 @@ enum CameraPolicy {
         return now - (lastDemandedAt ?? -.infinity) >= 1
     }
 
+    // MARK: What the Mac's client line hears
+
+    /// The stream's last second goes into ClientStats only while the camera runs for the Mac, and its pause only while the
+    /// Mac wants it and it pauses. Until 2026-12-22 the second went on for good once the camera had run, so the Mac's log read
+    /// "camera 4 fps" for minutes after Share Camera was off (the last, cut-off second of a camera that had run at 30).
+    static func reports(offering: Bool, state: CameraState?, capturing: Bool, pause: String?) -> (second: Bool, pause: String?) {
+        (capturing, offering && state?.wanted == true ? pause : nil)
+    }
+
     // MARK: The chip
 
     /// The indicator (App Review 2.5.14: a clear sign whenever the camera runs): "Camera" and who uses it while

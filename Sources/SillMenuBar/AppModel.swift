@@ -257,6 +257,7 @@ final class AppModel {
     /// each change (the host's receiver follows the switch itself, through setTarget). Off asks macOS nothing.
     private func applyCameraSwitch() {
         guard coordinator != nil else { return }
+        cameraSink.setFillsUpright(settings.config.cameraFillsUpright)
         let on = settings.config.deviceCamera
         guard on != cameraSwitchApplied else { return }
         cameraSwitchApplied = on
@@ -412,8 +413,8 @@ final class AppModel {
     var remote: RemoteAccess? { coordinator?.remote }
 
     /// Send Files to ‹device›… in the menu: the Open panel, its files to that device.
-    func sendFiles(to id: ObjectIdentifier, name: String) {
-        filePanels.send(to: id, name: name, coordinator: coordinator)
+    func sendFiles(to target: HostStatusSnapshot.FileTarget) {
+        filePanels.send(to: target, coordinator: coordinator)
     }
 
     /// Pair iPhone or iPad… (the menu, the panes, -SillPairAfter): opens a pairing window, or

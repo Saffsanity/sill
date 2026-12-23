@@ -250,6 +250,9 @@ enum CameraExtensionPolicy {
         case connecting
         /// Sill Camera names Sill as its feeder: it takes Sill's frames.
         case feeding
+        /// The same, but the app that uses it has seen words for CameraSinkPolicy.unseenAfter seconds while the device's
+        /// pictures went in.
+        case unseen
         /// Sill Camera refused Sill's feed: its reason (a CameraFeedPolicy.Refusal's raw value), nil when the start
         /// failed and Sill Camera said nothing.
         case refused(String?)
@@ -263,6 +266,8 @@ enum CameraExtensionPolicy {
     enum Why: Equatable {
         /// Sill Camera says this copy of Sill isn't signed by Sill's developer.
         case notSill
+        /// Sill was replaced since it was opened, so the Sill that runs isn't the one Sill Camera finds.
+        case changed
         /// Sill Camera looks for Sill only in the Applications folder.
         case elsewhere
         /// Sill Camera couldn't check that this is Sill.
@@ -285,6 +290,7 @@ enum CameraExtensionPolicy {
     static func why(_ reason: String?) -> Why {
         switch reason {
         case "notSill"?: return .notSill
+        case "changed"?: return .changed
         case "elsewhere"?: return .elsewhere
         case "unchecked"?: return .unchecked
         case "busy"?: return .busy
@@ -301,7 +307,7 @@ enum CameraExtensionPolicy {
         case .notFound: return activated ? .notFound : nil
         case .stale: return .stale
         case .oldExtension: return activated ? .old : nil
-        case .stopped, .looking, .connecting, .feeding, .cameraDenied: return nil
+        case .stopped, .looking, .connecting, .feeding, .unseen, .cameraDenied: return nil
         }
     }
 
@@ -322,7 +328,8 @@ enum CameraExtensionPolicy {
             }
         }
         // Sill's feed reaches Sill Camera: it works, whatever this launch's request says.
-        if sink == .feeding { return use.map { .inUse(app: $0.app, device: $0.device) } ?? .ready }
+        if sink == .unseen, let use { return .noPicture(app: use.app, device: use.device) }
+        if sink == .feeding || sink == .unseen { return use.map { .inUse(app: $0.app, device: $0.device) } ?? .ready }
         if sink == .cameraDenied { return .cameraDenied }
         if m.disabledInSettings { return .disabledInSettings }
         if let r = refusal(m.facts) { return r }
@@ -420,6 +427,7 @@ enum CameraExtensionPolicy {
             let line: String
             switch why {
             case .notSill: line = "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."
+            case .changed: line = "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again."
             case .elsewhere: line = "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."
             case .unchecked: line = "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."
             case .busy: line = "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."
@@ -434,6 +442,9 @@ enum CameraExtensionPolicy {
             return Words(line: "Ready. Apps on this Mac can choose “Sill Camera”.", attention: false, button: nil, remove: true)
         case .inUse(let app, let device):
             return Words(line: "In use by \(app.flatMap { $0.isEmpty ? nil : $0 } ?? "an app"), with \(device)’s camera.", attention: false, button: nil, remove: true)
+        case .noPicture(let app, let device):
+            return Words(line: "\(app.flatMap { $0.isEmpty ? nil : $0 } ?? "An app") shows Sill Camera’s words, not \(device)’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why.",
+                         attention: true, button: nil, remove: true)
         case .failed(let reason):
             return Words(line: "Couldn’t install Sill Camera: \(reason).", attention: true, button: .tryAgain, remove: false)
         case .removing:
@@ -468,7 +479,7 @@ enum CameraExtensionPolicy {
     /// off, and plain words for everything else, which the switch's own line explains.
     static func extensionRow(_ s: CameraExtensionState, macOS: Int) -> Row {
         switch s {
-        case .ready, .inUse, .notFed, .cameraDenied: return .allowed
+        case .ready, .inUse, .noPicture, .notFed, .cameraDenied: return .allowed
         case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: macOS >= 15 ? .loginItems : .privacySecurity)
         case .disabledInSettings: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)
         case .off(let installed): return .words(installed ? RowCopy.installed : RowCopy.notInstalled)
@@ -566,6 +577,8 @@ enum CameraExtensionState: Equatable {
     case notFed(CameraExtensionPolicy.Why)
     case ready
     case inUse(app: String?, device: String)
+    /// In use, and the app shows words though the device's pictures come (CameraExtensionPolicy.Sink.unseen).
+    case noPicture(app: String?, device: String)
     case failed(String)
     case removing
     /// Removed, or removed once this Mac restarts.

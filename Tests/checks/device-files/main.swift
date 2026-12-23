@@ -231,7 +231,7 @@ final class Device {
         if sync == nil { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini")) }
         files.onSnapshot = { [weak self] s in self?.record(s) }
         files.onIncoming = { [weak self] s in self?.recordIn(s) }
-        connection = dial(mac) { [link] in link.connection = $0 }
+        connection = dial(mac) { [link] in link.connection = $0; link.prove($0, true) }      // a Mac this device paired with (MacTrust)
         check(waitFor(10) { mac.connections.count >= 1 }, "the stand-in Mac took the device's connection: \(String(describing: connection.state))")
         // Both switches on once connected (SyncPolicy.deviceSyncs): the folder lists at once.
         if syncOn { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini", syncOn: true, syncs: true)) }
@@ -546,7 +546,7 @@ do {
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(60) { dev.acked >= 500_000 }, "under way: \(why(dev, mac))")
     let old = dev.connection!
-    let other = dev.dial(mac) { dev.link.connection = $0 }   // a move without a fence: the session's connection is another
+    let other = dev.dial(mac) { dev.link.connection = $0; dev.link.prove($0, true) }   // a move without a fence: the session's connection is another
     let end = dev.end(5)
     mac.parts.set(nil)
     check(stopped(end).map { $0.reason == "lost" && !$0.byPeer } == true, "stopped lost: \(String(describing: end?.phase))")
@@ -927,6 +927,7 @@ do {
           "a second offer while one runs: refused, the running one goes on")
     let other = NWConnection(host: "127.0.0.1", port: mac.port, using: .tcp)
     dev.link.connection = other
+    dev.link.prove(other, true)
     let lost = dev.inEnd(10)
     mac.rooms.set(nil)
     if case .stopped(let r, _, let byPeer, _)? = lost?.phase { check(r == "lost" && !byPeer, "the session's connection changed: lost") }

@@ -15,6 +15,11 @@ protocol MicrophoneOutput: AnyObject {
     var appUses: Bool { get }
     var onReady: ((Bool) -> Void)? { get set }
     var onApp: ((Bool) -> Void)? { get set }
+    /// The timeline began afresh by itself (its sound engine stopped and was started again where it was): what was
+    /// scheduled on the old one is gone. Neither `onReady` nor the device hears of it.
+    var onRestart: (() -> Void)? { get set }
+    /// Its timeline stands still though it runs (MicrophoneWatch): it starts it again, or rests.
+    func stands()
     /// Starts watching Sill Microphone (its setup, the apps that read it).
     func watch()
     /// Starts the player's timeline; false when it cannot (no feed). Then `reading` gives its place.
@@ -49,6 +54,8 @@ enum MicrophoneClock {
 /// renders (`mic.dry`, and `mic.dryLate` for frames scheduled after their place went out) and, with
 /// `file:PATH`, writing it to a WAV, silence where nothing was scheduled. Once started its timeline runs until
 /// the host quits, so the file is one continuous recording whose sample 0's wall-clock time is printed once.
+/// With `SILL_TEST_MIC_ENGINE` it changes its configuration as Sill.app's engine does (MicrophoneFeedPolicy), and answers
+/// that by the same rule: `mic.engineStarts` counts the engines, `mic.engineRestarts` those started again in place.
 /// Opens no audio device, plays nothing.
 final class MicrophoneTestOutput: MicrophoneOutput {
     private let hook: MicrophoneTestHook.Hook
@@ -57,7 +64,12 @@ final class MicrophoneTestOutput: MicrophoneOutput {
     private(set) var appUses = true
     var onReady: ((Bool) -> Void)?
     var onApp: ((Bool) -> Void)?
+    var onRestart: (() -> Void)?
     private(set) var running = false
+    private var changes = MicrophoneFeedPolicy()
+    private var engine = 0
+    private var resting = false
+    private var stuck = false
     let ioBuffer = 0.010
     let outputLatency = 0.0
     private var watchTimer: DispatchSourceTimer?
@@ -102,7 +114,7 @@ final class MicrophoneTestOutput: MicrophoneOutput {
         t.schedule(deadline: .now() + 0.25, repeating: 0.25, leeway: .milliseconds(50))
         t.setEventHandler { [weak self] in
             guard let self else { return }
-            let r = Self.setUp(self.hook), a = Self.apps(self.hook)
+            let r = !self.resting && Self.setUp(self.hook), a = Self.apps(self.hook)
             if r != self.ready { self.ready = r; self.onReady?(r) }
             if a != self.appUses { self.appUses = a; self.onApp?(a) }
         }
@@ -111,6 +123,7 @@ final class MicrophoneTestOutput: MicrophoneOutput {
     }
 
     func start() -> Bool {
+        if !running, hook.engine != nil { engineStarted() }
         running = true
         guard t0 == nil else { return true }
         let now = MicrophoneClock.now()
@@ -132,8 +145,59 @@ final class MicrophoneTestOutput: MicrophoneOutput {
 
     func stop() { running = false }
 
+    /// SILL_TEST_MIC_ENGINE: a new engine, which says 0.1 s on that its configuration changed, having stopped itself or not.
+    private func engineStarted() {
+        engine += 1
+        Stats.shared.bump("mic.engineStarts")
+        stuck = hook.engine == .stands
+        engineChanges(engine, stopped: hook.engine == .stops || hook.engine == .keepsStopping)
+    }
+
+    func stands() { act(on: changes.stood(at: MicrophoneClock.now()), engine) }
+
+    private func engineChanges(_ n: Int, stopped: Bool) {
+        queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, self.running, self.engine == n else { return }
+            self.act(on: self.changes.changed(engineRuns: !stopped, feedThere: true, at: MicrophoneClock.now()), n)
+        }
+    }
+
+    /// As SillMicrophoneFeed does it, with no engine.
+    private func act(on answer: MicrophoneFeedPolicy.Answer, _ n: Int) {
+        switch answer {
+        case .keep:
+            break
+        case .restart:
+            Stats.shared.bump("mic.engineRestarts")
+            stuck = false
+            pending = []
+            lastEnd = nil
+            onRestart?()
+            // `keepsStopping`: whatever stops it stops it again.
+            if hook.engine == .keepsStopping { engineChanges(n, stopped: true) }
+        case .rest(let seconds):
+            print(MicrophoneFeedPolicy.restLine(seconds))
+            running = false
+            resting = true
+            ready = false
+            onReady?(false)
+            queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                guard let self else { return }
+                self.resting = false
+                self.ready = Self.setUp(self.hook)
+                if self.ready { self.onReady?(true) }
+            }
+        case .gone:
+            running = false
+            ready = false
+            onReady?(false)
+            ready = Self.setUp(hook)
+            if ready { onReady?(true) }
+        }
+    }
+
     func reading() -> (sample: Double, time: Double)? {
-        guard let t0 else { return nil }
+        guard let t0, !stuck else { return nil }
         return (Double(rendered), t0 + Double(rendered) / 48_000)
     }
 

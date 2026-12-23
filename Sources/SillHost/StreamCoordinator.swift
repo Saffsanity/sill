@@ -504,6 +504,8 @@ package final class StreamCoordinator {
     /// When the Mac last typed a device's password at its lock screen, for each paired device by its key (kind 51,
     /// UnlockTyping.spacing), so a reconnect does not start the spacing afresh. A few entries at most; kept.
     private var unlockTypedAt: [Data: CFAbsoluteTime] = [:]
+    /// When each refusal of a connection's was last said in the log (UnlockTyping.saysRefusal); gone with the connection.
+    private var unlockRefusedAt: [ObjectIdentifier: [UnlockTyping.Result: CFAbsoluteTime]] = [:]
     /// Each connected device's recording lines (#284, RecordingNotice): what the log last said of its
     /// reports, at most a line every 10 s. Forgotten when its connection closes, after its last line.
     private var recordingLines: [ObjectIdentifier: RecordingNotice.Lines] = [:]
@@ -880,7 +882,9 @@ package final class StreamCoordinator {
         clipboard = HostClipboard(server: server, enabled: config.shareClipboard, images: config.shareClipboardImages,
                                   launchID: launch, synthetic: synthetic)
         if let hook = cameraHook.hook {
-            camera = CameraReceiver(output: CameraTestOutput(hook: hook), server: server, gate: lockGate, software: true, testLog: hook.log)
+            let output: CameraOutput
+            if case .app(let folder) = hook.output { output = CameraTestApp(hook: hook, folder: folder) } else { output = CameraTestOutput(hook: hook) }
+            camera = CameraReceiver(output: output, server: server, gate: lockGate, software: true, testLog: hook.log)
         } else if let cameraOutput {
             // Sill.app's Sill Camera (the bare binary's is a dry run that never finds it): VideoToolbox's decoder,
             // hardware preferred, and its software decoder on a test host, as the hook's.
@@ -1115,6 +1119,7 @@ package final class StreamCoordinator {
                 self.settingsIgnoredLineAt[ObjectIdentifier(connection)] = nil
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
+                self.unlockRefusedAt[id] = nil
                 self.keyframeRequestAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
                 self.viewports[id] = nil
@@ -1235,6 +1240,7 @@ package final class StreamCoordinator {
                 status.update { $0.microphoneSetup = initial }
                 microphone.queue.async {
                     micFeed.onState = { [weak self] s in Task { @MainActor in self?.status.update { $0.microphoneSetup = s } } }
+                    micFeed.onTrouble = { [weak self] t in Task { @MainActor in self?.status.update { $0.microphoneTrouble = t } } }
                 }
             }
             microphone.start(switchOn: config.deviceMicrophone)
@@ -7892,6 +7898,10 @@ package final class StreamCoordinator {
     /// The receiver's kind 16 microphone for the connections whose microphone changed.
     private func micStatesChanged(_ states: [ObjectIdentifier: MicrophoneState?]) {
         for (id, s) in states { micStates[id] = s }
+        let refused = Set(micStates.filter { $0.value.state == MicrophoneState.refused }.keys)
+        status.update { s in
+            for i in s.devices.indices { s.devices[i].microphoneRefused = refused.contains(s.devices[i].id) }
+        }
         publishSettings()
     }
 
@@ -7997,19 +8007,22 @@ package final class StreamCoordinator {
             FilesMenu.Device(name: d.name ?? d.endpoint, helloFiles: filesTakers.contains(d.id) ? FilePolicy.deviceTakes : nil,
                              paired: sessionPaired(d.id))
         }
-        let targets = FilesMenu.targets(shareFiles: share, locked: lockReading.locked, devices: devices).map {
-            HostStatusSnapshot.FileTarget(id: connected[$0].id, name: devices[$0].name)
+        let targets = FilesMenu.targets(shareFiles: share, locked: lockReading.locked, devices: devices).compactMap { i in
+            routes[connected[i].id]?.fingerprint.map { HostStatusSnapshot.FileTarget(id: connected[i].id, key: $0, name: devices[i].name) }
         }
         if status.snapshot.fileTargets != targets { status.update { $0.fileTargets = targets } }
     }
 
-    /// Sill's menu: the files the Mac's person chose in the Open panel, to device `id` (FileHub offers them as
-    /// FilePolicy.macOffers allows; the device asks its person unless they turned that off). A device gone since
-    /// the menu opened: nothing, and a line says so.
-    package func sendFiles(_ urls: [URL], toDevice id: ObjectIdentifier) {
+    /// Sill's menu: the files the Mac's person chose in the Open panel, to `target`'s device (FileHub offers them as
+    /// FilePolicy.macOffers allows; the device asks its person unless they turned that off), on whichever connection is
+    /// that device's now (FilesMenu.route). A device with none any more: the menu's card and a line say so.
+    package func sendFiles(_ urls: [URL], to target: HostStatusSnapshot.FileTarget) {
         guard !urls.isEmpty else { return }
-        guard let connection = connections[id] else {
-            print(FilesCopy.notOfferedLine(FileReason.lost.rawValue, device: deviceName(id: id)))
+        let made = status.snapshot.devices.filter { connections[$0.id] != nil }.map { (id: $0.id, key: routes[$0.id]?.fingerprint) }
+        guard let id = FilesMenu.route(to: target.id, key: target.key, connections: made), let connection = connections[id] else {
+            print(FilesCopy.notOfferedLine(FileReason.lost.rawValue, device: target.name))
+            fileTransferChanged(target.id, FilesMenu.Transfer(way: .toDevice, device: target.name, names: urls.map { FileNames.clean($0.lastPathComponent) },
+                                                              total: 0, state: .stopped(FileReason.lost.rawValue, byPeer: false)))
             return
         }
         files.send(urls, to: connection)
@@ -8072,8 +8085,8 @@ package final class StreamCoordinator {
         pushFilesContext()
         guard let cue = filesTestOffer else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + cue.seconds) { [weak self] in
-            guard let self, self.connections[id] != nil else { return }
-            self.sendFiles(cue.urls, toDevice: id)          // the menu's own way in
+            guard let self, self.connections[id] != nil, let key = self.routes[id]?.fingerprint else { return }
+            self.sendFiles(cue.urls, to: .init(id: id, key: key, name: self.deviceName(id: id)))          // the menu's own way in
         }
     }
 
@@ -8108,16 +8121,19 @@ package final class StreamCoordinator {
     /// last window list, 2 s behind an unlock (the settle): typing by itself it could land the field's clearing,
     /// the password and Return in the app in front of a Mac unlocked at the Mac meanwhile. Typed in one go
     /// here, so no message of the device's falls between the decision and the keys. Answered to that device
-    /// alone; one line each, never the password.
+    /// alone; one line each, never the password, nor how long it is or how long its typing took, which says the same.
     private func handleUnlock(_ message: StreamMessage, from connection: NWConnection) {
-        guard let request = Wire.decode(UnlockRequest.self, from: message.payload) else { return }
+        guard message.payload.count <= UnlockTyping.maxPayload,
+              let request = Wire.decode(UnlockRequest.self, from: message.payload) else { return }
         let id = ObjectIdentifier(connection)
         let key = routes[id]?.fingerprint
         let now = CFAbsoluteTimeGetCurrent()
         let reading = lockGate.reading
-        // The layout's keys and Caps Lock, read only for a request that could be typed (both cost nothing to read).
-        let typing = UnlockKeys.typing(request.password, table: injector.layoutTable())   // typed text's table (LayoutKeys)
-        let result = UnlockTyping.decide(allowed: target.unlockByDevices,
+        // The switch, the pairing and the password itself first (any device may send this, as often as it likes); then the
+        // layout's keys, the lock screen and Caps Lock, looked at only for a request that could be typed.
+        let refused = UnlockTyping.refusedFirst(allowed: target.unlockByDevices, paired: sessionPaired(id), password: request.password)
+        let typing = refused == nil ? UnlockKeys.typing(request.password, table: injector.layoutTable()) : nil   // typed text's table (LayoutKeys)
+        let result = refused ?? UnlockTyping.decide(allowed: target.unlockByDevices,
                                          screenLockedNow: SessionLock.shared.lockScreenUpNow(),
                                          locked: reading == .screenLocked, offConsole: reading == .offConsole,
                                          unlocking: lockGate.unlocking, paired: sessionPaired(id),
@@ -8132,11 +8148,16 @@ package final class StreamCoordinator {
             let sent = injector.typeUnlock(typing, from: id)
             darken.deviceInputAtLockedScreen(device)  // the unlock that follows is the device's (rule 8)
             Stats.shared.bump("unlock.typed")
-            let took = (CFAbsoluteTimeGetCurrent() - now) * 1000
-            print("Unlock from \(device): typed its password at this Mac's lock screen (\(sent) key events in \(String(format: "%.1f", took)) ms).")
+            print("Unlock from \(device): typed its password at this Mac's lock screen.")
+            if injector.testLog {      // a test host alone, whose passwords are the gate's own
+                print("Test input: the unlock was \(sent) key events in \(String(format: "%.1f", (CFAbsoluteTimeGetCurrent() - now) * 1000)) ms")
+            }
         } else {
             Stats.shared.bump("unlock.refused")
-            print("Unlock from \(device) refused: \(Self.unlockRefusal(result)); nothing typed.")
+            if UnlockTyping.saysRefusal(lastSaidAt: unlockRefusedAt[id]?[result], now: now) {
+                unlockRefusedAt[id, default: [:]][result] = now
+                print("Unlock from \(device) refused: \(Self.unlockRefusal(result)); nothing typed.")
+            }
         }
         let answer = UnlockAnswer(token: request.token, result: result)
         server.send(StreamMessage(kind: .unlockTyping, timestamp: Date().timeIntervalSince1970, isKeyframe: false,

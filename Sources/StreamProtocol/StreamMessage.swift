@@ -252,12 +252,16 @@ public struct StreamMessage {
         return d
     }
 
+    /// A header's timestamp as every reader may count with it: seconds since 1970, or 0 for what is no time at all (not a
+    /// number, endless, or thousands of years away), which no Sill sends and whole-number arithmetic would stop at.
+    static func time(_ ts: Double) -> Double { ts.isFinite && abs(ts) < 1e11 ? ts : 0 }
+
     public static func parseHeader(_ data: Data) -> StreamHeader? {
         guard data.count >= headerLength else { return nil }
         // A kind this build does not know is skipped by the reader, not a reason to stop reading:
         // an older device must keep working against a newer host and the other way round.
         let kind = StreamMessageKind(rawValue: data[data.startIndex]) ?? .unknown
-        let ts = Double(bitPattern: data.readBigEndian(UInt64.self, at: 1))
+        let ts = time(Double(bitPattern: data.readBigEndian(UInt64.self, at: 1)))
         let key = data[data.startIndex + 9] == 1
         let len = Int(data.readBigEndian(UInt32.self, at: 10))
         return StreamHeader(kind: kind, timestamp: ts, isKeyframe: key, payloadLength: len)

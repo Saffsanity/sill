@@ -70,6 +70,10 @@ M = [
     ("every word decides again", F, "            return self != was", "            return true"),
     ("no word decides again", F, "            return self != was", "            return false"),
     ("a camera that would not open asked for at once", F, "    static let retryAfter: Double = 1", "    static let retryAfter: Double = 0"),
+    # What the Mac's client line hears.
+    ("the last second said for good", F, "        (capturing, offering && state?.wanted == true ? pause : nil)", "        (true, offering && state?.wanted == true ? pause : nil)"),
+    ("a pause nobody waits for", F, "        (capturing, offering && state?.wanted == true ? pause : nil)", "        (capturing, pause)"),
+    ("no pause", F, "        (capturing, offering && state?.wanted == true ? pause : nil)", "        (capturing, nil)"),
     # Keyframes, the chip.
     ("a demand's keyframe every time", F, "        return now - (lastDemandedAt ?? -.infinity) >= 1", "        return true"),
     ("a periodic keyframe", F, "        guard demanded else { return false }", "        guard demanded else { return true }"),

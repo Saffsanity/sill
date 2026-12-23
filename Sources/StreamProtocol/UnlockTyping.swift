@@ -53,6 +53,27 @@ public enum UnlockTyping {
     /// counts wrong passwords, and a device sends one try per tap.
     public static let spacing: Double = 2
 
+    /// The most a request's payload may be, in bytes: `maxLength` characters with room to spare. A longer one is no
+    /// password, and nothing is worked out for it, not even an answer.
+    public static let maxPayload = 8192
+
+    /// What becomes of a request by the Mac's switch, the pairing and the password alone (`decide`'s first answers), nil when
+    /// the rest must be asked. The host asks this first, so a request that can never be typed costs it no look at its keyboard
+    /// or its lock screen, whoever sends it and however often.
+    public static func refusedFirst(allowed: Bool, paired: Bool, password: String) -> Result? {
+        guard allowed else { return .off }
+        guard paired else { return .notPaired }
+        guard isValid(password) else { return .invalid }
+        return nil
+    }
+
+    /// How often a refusal for one reason is said in the log for one device's connection: once in this many seconds, so a
+    /// device that asks without end fills no log. Every request is answered all the same.
+    public static let refusalLineSpacing: Double = 10
+    public static func saysRefusal(lastSaidAt: Double?, now: Double) -> Bool {
+        lastSaidAt.map { now < $0 || now - $0 >= refusalLineSpacing } ?? true
+    }
+
     /// A password worth typing: not empty, `maxLength` characters at most, no control character (a Return or
     /// a Tab in it would end or leave the field before the end; the Return is sent by itself).
     public static func isValid(_ password: String) -> Bool {
@@ -101,9 +122,7 @@ public enum UnlockTyping {
     public static func decide(allowed: Bool, screenLockedNow: Bool, locked: Bool, offConsole: Bool, unlocking: Bool,
                               paired: Bool, password: String, lastTypedAt: Double?, now: Double,
                               typable: Bool, capsLock: Bool) -> Result {
-        guard allowed else { return .off }
-        guard paired else { return .notPaired }
-        guard isValid(password) else { return .invalid }
+        if let first = refusedFirst(allowed: allowed, paired: paired, password: password) { return first }
         if offConsole { return .offConsole }
         guard locked, screenLockedNow, !unlocking else { return .unlocked }
         if let last = lastTypedAt, now >= last, now - last < spacing { return .tooSoon }

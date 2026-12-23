@@ -1459,8 +1459,8 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var microphoneRows: some View {
         if case .shown(let enabled, let footnote) = client.microphoneRow {
             Rows {
-                Toggle(isOn: Binding(get: { microphoneSwitch.on || microphoneSwitch.asking },
-                                     set: { on in client.noteAction(); microphoneSwitch.set(on) })) {
+                Toggle(isOn: Binding(get: { client.sharesMicrophone || microphoneSwitch.asking },      // for this Mac (SharedWith)
+                                     set: { on in client.noteAction(); client.shareMicrophone(on) })) {
                     HStack(spacing: 8) {
                         Text(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
                         BetaTag()
@@ -1774,9 +1774,10 @@ struct HostSettingsPanel: View {
                     .padding(.bottom, -6)
                     .accessibilityHidden(true)      // announced as it came
             }
-            Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway,
-                                                         images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
-                                                         mac: mac, device: device))
+            Footnote(text: client.macUnproven && clipboardOn ? ClipboardPolicy.Copy.unpairedFootnote(mac: mac, device: device)
+                     : ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway,
+                                                     images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
+                                                     mac: mac, device: device))
         }
     }
 
@@ -2160,9 +2161,11 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var cameraRows: some View {
         let row = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
+        // On, and on for this window's Mac (SharedWith); `shareCamera` read so the row follows the switch from anywhere.
+        let sharing = shareCamera && client.sharesCamera
         if row != .hidden {
             Rows {
-                Toggle(isOn: $shareCamera) {
+                Toggle(isOn: Binding(get: { sharing }, set: { on in client.noteAction(); client.shareCamera(on) })) {
                     HStack(spacing: 8) {
                         Text(CameraPolicy.Copy.row).foregroundStyle(Palette.text)
                         BetaTag()
@@ -2172,18 +2175,14 @@ struct HostSettingsPanel: View {
                 .accessibilityLabel("\(CameraPolicy.Copy.row), beta")
                 .accessibilityInputLabels([CameraPolicy.Copy.row])
                 .rowFrame()
-                .onChange(of: shareCamera) { _, _ in
-                    client.noteAction()
-                    client.cameraSwitchChanged()
-                }
-                if shareCamera, row == .enabled {
+                if sharing, row == .enabled {
                     RowDivider()
                     cameraPositionRow
                 }
             }
-            Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: shareCamera, state: client.cameraState,
+            Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: sharing, state: client.cameraState,
                                                       pause: client.cameraLook.pause, mac: mac, device: device))
-            if shareCamera, CameraPolicy.Copy.showsOpenSettings(pause: client.cameraLook.pause) {
+            if sharing, CameraPolicy.Copy.showsOpenSettings(pause: client.cameraLook.pause) {
                 Button(CameraPolicy.Copy.openSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }

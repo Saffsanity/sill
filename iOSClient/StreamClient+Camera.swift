@@ -32,7 +32,7 @@ struct CameraSessionState {
     var askedAccess = false
     /// The last second the camera ran for the Mac (DeviceIdlePolicy.Uses.camera; systemUptime).
     var lastUseAt: Double?
-    /// The stream's last second, for ClientStats: nil before the camera ran this session.
+    /// The stream's last second, for ClientStats: nil while the camera does not run.
     var second: CameraStream.Second?
     /// DEBUG: the harness set what the camera looks like (MockCatalog.seedCamera); nothing decides it then.
     var mocked = false
@@ -43,7 +43,9 @@ struct CameraSessionState {
 // the encoder; this keeps the session's state and carries them out.
 //
 // - The switch (`shareCameraKey`, the Settings panel's This iPad group, a beta) starts off at every launch: the camera
-//   runs only after the person turned it on since Sill launched; it stays on through reconnects and moves.
+//   runs only after the person turned it on since Sill launched; it stays on through reconnects and moves, and goes off
+//   when a session starts with another Mac (StreamClient+Trust, SharedWith). A Mac this device has not proven to be one
+//   it paired with is read as one that says `unpaired` (MacTrust.heard), whatever it says.
 // - The offer (kind 46 type 1 without a codec): while the switch is on and the Mac's list says `camera` 1 or more,
 //   on each connection, again when the Mac's camera comes back from its switch, Sill Camera's readiness, a lock or
 //   pairing (it must be said again within 10 s: CameraHostPolicy.grace), with its pause when it changes; `claim` once
@@ -126,11 +128,11 @@ extension StreamClient {
     /// The Settings row's switch moved, or the chip's Stop turned it off: this window's camera at once, then every other
     /// window's (`shareCameraChanged`), or one with a session of its own went on sending to its Mac with the switch off.
     func cameraSwitchChanged() {
-        if Self.shareCameraOn {
+        if sharesCamera {
             cameraSession.offer.claimOwed = true
             cameraSession.offer.offered = false
         }
-        updateCamera(why: "the switch \(Self.shareCameraOn ? "on" : "off")")
+        updateCamera(why: "the switch \(sharesCamera ? "on" : "off")")
         NotificationCenter.default.post(name: Self.shareCameraChanged, object: nil)
     }
 
@@ -138,10 +140,7 @@ extension StreamClient {
     func cameraPositionChanged() { updateCamera(why: "the \(Self.cameraPosition) camera chosen") }
 
     /// The chip's Stop: Share Camera off (CameraPolicy's Q14: Stop turns it off).
-    func stopSharingCamera() {
-        UserDefaults.standard.set(false, forKey: Self.shareCameraKey)
-        cameraSwitchChanged()
-    }
+    func stopSharingCamera() { shareCamera(false) }
 
     /// A move handed the session to its new connection (`finishMove`): the Mac knows the new one afresh, so the offer
     /// goes again on it (no claim) and the camera waits for its kind 16; the capture stays warm meanwhile.
@@ -173,7 +172,7 @@ extension StreamClient {
     func updateCamera(why: String) {
         guard !cameraSession.mocked else { return }
         var s = cameraSession
-        let switchOn = Self.shareCameraOn
+        let switchOn = sharesCamera      // on, and on for this session's Mac (SharedWith)
         let position = Self.cameraPosition
         // What iOS says.
         let status = AVCaptureDevice.authorizationStatus(for: .video)
@@ -336,20 +335,22 @@ extension StreamClient {
     /// A second of the stream: its numbers for ClientStats, and the person's use while it ran (DeviceIdlePolicy).
     private func cameraSecond(_ second: CameraStream.Second) {
         guard connected else { return }
-        cameraSession.second = second
+        // A run's last second closes after the camera was told to stop: it counts as use, and its figures are over.
+        cameraSession.second = cameraLook.capturing ? second : nil
         if second.frames > 0 {
             cameraSession.lastUseAt = ProcessInfo.processInfo.systemUptime
             DeviceIdleTimer.shared.used()
         }
     }
 
-    /// ClientStats' camera fields for the second just closed: nil before the camera ran this session.
+    /// ClientStats' camera fields for the second just closed (CameraPolicy.reports): nil while the camera does not run.
     func cameraStatsFields(_ stats: inout ClientStats) {
-        guard let s = cameraSession.second else { return }
+        let says = CameraPolicy.reports(offering: cameraLook.offering, state: cameraState, capturing: cameraLook.capturing, pause: cameraLook.pause)
+        stats.cameraPause = says.pause
+        guard says.second, let s = cameraSession.second else { return }
         stats.cameraFps = s.frames
         stats.cameraKbps = s.kbps
         stats.cameraDropped = s.skipped + s.dropped
-        stats.cameraPause = cameraLook.offering && cameraState?.wanted == true ? cameraLook.pause : nil
     }
 
     /// When the camera last ran for the Mac (DeviceIdlePolicy.Uses.camera).

@@ -55,6 +55,10 @@ public final class SyncDisk {
     /// Whether looks use `lstat` (the Mac); else FileManager's attributes (the device; the check runs both).
     private let useStat: Bool
     private var cache: [String: (stamp: [Int64], read: Read)] = [:]
+    /// What the other side last put here, by item: its SHA-256 and when (`keepsOld`).
+    private var came: [String: (sha256: String, at: Double)] = [:]
+    /// TEST ONLY (the folder-sync check): what happens between `place`'s look at a file and its move.
+    var beforeSwap: (() -> Void)?
     /// The folders the last whole listing saw, and those made since: `make` makes none past SyncPolicy.maxFolders.
     private var folders = 0
 
@@ -396,16 +400,61 @@ public final class SyncDisk {
     /// the plan saw (`base` nil: nothing; else a regular file of that SHA-256), its folder is there, and it is not an
     /// alias. With nothing there the move never replaces anything (RENAME_EXCL); with a file there, the move replaces
     /// that file, never what a link points to. False: left for the next round (the caller deletes `staged`).
-    public func place(_ staged: URL, as name: String, base: String?) -> Bool {
+    ///
+    /// The version it replaces goes out by `away`, under its own name, as a removed file does (2026-12-21: until then it
+    /// was lost), unless it is a step of one edit on the other side (`keepsOld`; `sha256`, the new file's, is remembered for
+    /// that). The two change places in one move (RENAME_SWAP), so the folder never lacks the file, and what came out must be
+    /// the version the plan saw: one saved here in that moment goes back, and the round after sees it. A volume that cannot
+    /// swap replaces, as before.
+    public func place(_ staged: URL, as name: String, base: String?, sha256: String? = nil, away: ((URL) throws -> Void)? = nil,
+                      at time: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard SyncPaths.valid(name, depth: SyncPaths.maxDepth), !Self.isAlias(staged) else { return false }
         let now = state(name)
         if let base { guard now == .file(base) else { return false } } else { guard now == .none else { return false } }
         let pfd = openParent(name)
         guard pfd >= 0 else { return false }
         defer { Darwin.close(pfd) }
-        let ok = renameatx_np(AT_FDCWD, staged.path, pfd, SyncPaths.last(name), base == nil ? UInt32(RENAME_EXCL) : 0) == 0
-        if ok { forget(name) }
-        return ok
+        let last = SyncPaths.last(name)
+        func move(_ flags: Int32) -> Bool { renameatx_np(AT_FDCWD, staged.path, pfd, last, UInt32(flags)) == 0 }
+        beforeSwap?()
+        let done: Bool
+        if let base, let away, keepsOld(name, base, at: time) {
+            if move(RENAME_SWAP) {
+                done = Self.sha256(of: staged) == base && Self.putAway(staged, named: last, by: away)
+                if !done { _ = move(RENAME_SWAP) }
+            } else { done = errno == ENOTSUP && move(0) }
+        } else { done = move(base == nil ? RENAME_EXCL : 0) }
+        guard done else { return false }
+        forget(name)
+        came = came.filter { time - $0.value.at < Self.oneEdit }
+        came[SyncPaths.key(name)] = sha256.map { ($0, time) }
+        return true
+    }
+
+    /// How long a version that came from the other side must have stood here to be kept once that side changes it again.
+    public static let oneEdit: Double = 600
+
+    /// Whether the version of `name` with SHA-256 `base` is kept when the other side's replaces it: always, but for one that
+    /// itself came from there under `oneEdit` ago, a step of an edit going on over there (a document that saves itself every
+    /// half minute would else leave a hundred versions an hour here). What was made or changed here is always kept.
+    private func keepsOld(_ name: String, _ base: String, at time: Double) -> Bool {
+        guard let c = came[SyncPaths.key(name)], c.sha256 == base else { return true }
+        return time - c.at >= Self.oneEdit
+    }
+
+    /// The file at `url` out by `away` as `name`, from a folder of its own beside it, so that where it goes it has its own
+    /// name; back at `url` when `away` fails.
+    private static func putAway(_ url: URL, named name: String, by away: (URL) throws -> Void) -> Bool {
+        let folder = url.deletingLastPathComponent().appendingPathComponent("old-" + UUID().uuidString, isDirectory: true)
+        guard mkdir(folder.path, 0o700) == 0 else { return false }
+        defer { rmdir(folder.path) }
+        let named = folder.appendingPathComponent(name)
+        guard renamex_np(url.path, named.path, UInt32(RENAME_EXCL)) == 0 else { return false }
+        do { try away(named) } catch {
+            _ = renamex_np(named.path, url.path, UInt32(RENAME_EXCL))
+            return false
+        }
+        return true
     }
 
     /// File `rel` opened for reading, never through a link on its way or at its end; -1 when it cannot be.
@@ -485,4 +534,12 @@ public final class SyncDisk {
 
     /// The SHA-256 of what `fd` reads to its end, base64url; nil on a read error.
     public static func sha256(fd: Int32) -> String? { hash(fd: fd)?.0 }
+
+    /// The SHA-256 of the regular file at `url`, never through a link; nil for anything else or on a read error.
+    private static func sha256(of url: URL) -> String? {
+        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { return nil }
+        defer { Darwin.close(fd) }
+        return sha256(fd: fd)
+    }
 }

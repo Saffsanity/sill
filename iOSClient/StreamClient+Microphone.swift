@@ -190,7 +190,8 @@ final class MicrophoneHub {
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
                                                       session: client.personSessionAt, front: entries[i].frontSince))
             windows.append(MicrophonePolicy.Window(id: entries[i].id, foregroundActive: front,
-                                                   takes: MicrophonePolicy.macTakes(client.microphoneInputs), lastUsedAt: used))
+                                                   takes: MicrophonePolicy.macTakes(client.microphoneInputs)
+                                                       && (client.sharesMicrophone || !MicrophoneSwitch.shared.on), lastUsedAt: used))
         }
         #if DEBUG
         let was = chosen
@@ -216,7 +217,7 @@ extension StreamClient {
     var microphoneInputs: MicrophonePolicy.Device {
         var d = MicrophonePolicy.Device()
         let sw = MicrophoneSwitch.shared
-        d.switchOn = sw.on
+        d.switchOn = sharesMicrophone      // on, and on for this session's Mac (SharedWith)
         d.permission = sw.permission
         d.connected = connected
         d.list = hostMicrophone
@@ -225,7 +226,7 @@ extension StreamClient {
         d.foreground = sceneInFront
         d.chosen = micChosen
         d.interrupted = micHold.interrupted
-        d.inputAvailable = !micHold.failed && (MicrophoneCapture.source == .tone || AVAudioSession.sharedInstance().isInputAvailable)
+        d.inputAvailable = !micHold.failed && !micHold.rests && (MicrophoneCapture.source == .tone || AVAudioSession.sharedInstance().isInputAvailable)
         #if DEBUG
         if MicrophoneHub.debugNoInput { d.inputAvailable = false }
         if MicrophoneHub.debugOtherWindow { d.chosen = false }
@@ -263,6 +264,7 @@ extension StreamClient {
     func microphoneSessionStarted() {
         micDeviceLink = MicrophonePolicy.DeviceLink()
         micState = nil
+        micStarts = DeviceMicrophone.Starts()
         _ = micHold.lookAgain()
         microphoneUpdate()
     }
@@ -292,7 +294,7 @@ extension StreamClient {
         var d = microphoneInputs
         switch micHold.told(starting: starting) {
         case .call?: d.interrupted = true
-        case .noMicrophone?: d.inputAvailable = false
+        case .noMicrophone?, .restless?: d.inputAvailable = false
         case nil: break
         }
         return d
@@ -302,6 +304,16 @@ extension StreamClient {
     func microphoneUpdate() {
         let d = microphoneInputs
         let records = MicrophonePolicy.records(d)
+        if records, !micRecording, !micStarts.start(at: ProcessInfo.processInfo.systemUptime) {
+            // The Mac stopped and started it over and over: it rests, the Mac hears a pause, and it is tried again later.
+            #if DEBUG
+            print("mic: started \(DeviceMicrophone.Starts.limit) times in \(Int(DeviceMicrophone.Starts.span)) s at the Mac's word: it rests \(Int(DeviceMicrophone.Starts.rest)) s")
+            #endif
+            micHold.startedTooOften()
+            microphoneUpdate()
+            microphoneLooksLater()
+            return
+        }
         let step = micDeviceLink.step(microphoneTold(starting: records && !micRuns), claimOwed: MicrophoneSwitch.shared.claimOwed)
         if step.claimed { MicrophoneSwitch.shared.claimSpent() }
         for m in step.send { sendMicrophone(m) }
@@ -443,13 +455,18 @@ extension StreamClient {
     }
 
     /// While a call holds the microphone, the next look, `Hold.lookEvery` seconds on: a try only where the recording would
-    /// follow (Sill in front, the switch on, the Mac's app using it); none once nothing holds it. Main thread.
+    /// follow (Sill in front, the switch on, the Mac's app using it); while it rests (DeviceMicrophone.Starts), the rest's
+    /// end; none once nothing holds it. Main thread.
     private func microphoneLooksLater() {
         micLookWork?.cancel()
         micLookWork = nil
-        guard micHold.interrupted else { return }
+        guard micHold.interrupted || micHold.rests else { return }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.micHold.interrupted else { return }
+            guard let self, self.micHold.interrupted || self.micHold.rests else { return }
+            guard !self.micHold.rests else {
+                self.microphoneLookAgain(why: "it has rested")
+                return
+            }
             var free = self.microphoneInputs
             free.interrupted = false
             if MicrophonePolicy.records(free) { self.microphoneLookAgain(why: "\(Int(DeviceMicrophone.Hold.lookEvery)) s on") }
@@ -457,7 +474,7 @@ extension StreamClient {
             if self.micHold.interrupted { self.microphoneLooksLater() }
         }
         micLookWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + DeviceMicrophone.Hold.lookEvery, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (micHold.rests ? DeviceMicrophone.Starts.rest : DeviceMicrophone.Hold.lookEvery), execute: work)
     }
 
     /// The microphone tried again after a call whose end iOS never said, or an engine that would not start
@@ -466,6 +483,7 @@ extension StreamClient {
         #if DEBUG
         if mockDiscovery { return }        // the harness's case stays
         #endif
+        micStarts = DeviceMicrophone.Starts()
         guard micHold.lookAgain() else { return }
         #if DEBUG
         print("mic: tried again (\(why))")
@@ -481,6 +499,9 @@ extension StreamClient {
                                        mac: macName.isEmpty ? "the Mac" : macName,
                                        device: StreamClient.deviceWord, otherWindow: micOtherWindow)
         guard case .shown(let enabled, let words) = row else { return row }
+        if enabled, sharesMicrophone, micHold.told(starting: micRecording && !micRuns) == .restless {
+            return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? "The Mac" : macName))
+        }
         return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: MicrophoneLight.shows(self),
                                                                             device: StreamClient.deviceWord))
     }

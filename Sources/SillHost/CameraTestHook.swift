@@ -7,7 +7,9 @@ import Foundation
 ///
 /// - `SILL_TEST_CAMERA=count`: the test host takes devices' cameras (its Use iPhone and iPad cameras on,
 ///   its Sill Camera ready) and counts each decoded frame (`cam.decoded`); `dump:DIR` also writes every
-///   30th decoded frame, and the first of each epoch, as a PNG into DIR (an existing folder).
+///   30th decoded frame, and the first of each epoch, as a PNG into DIR (an existing folder). `app`: the frames go on
+///   through both ends' own code to a stand-in app (CameraTestApp), and what that app would show is counted once a second:
+///   the device's pictures and Sill Camera's words; `app:DIR` also writes the first of each into DIR.
 /// - `SILL_TEST_CAMERA_DEMAND='S on WxH@F [NAME]; S off; S notready; S ready'`: what Sill Camera's apps
 ///   would do, at S seconds after the host starts: an app opens it at that size and rate (named NAME,
 ///   "Test" when left out), closes it, or Sill Camera stops or starts being ready (the list then says
@@ -21,6 +23,7 @@ enum CameraTestHook {
     enum Output: Equatable {
         case count
         case dump(String)
+        case app(String?)
     }
 
     enum Step: Equatable {
@@ -49,7 +52,7 @@ enum CameraTestHook {
         }
         guard testHost else { return (nil, "\(variable) ignored: only a --synthetic test host takes it, never Sill.app.") }
         guard let output = parseOutput(raw) else {
-            return (nil, "\(variable)=\(raw.prefix(80)) ignored: it takes count, or dump:DIR with DIR an existing folder's path.")
+            return (nil, "\(variable)=\(raw.prefix(80)) ignored: it takes count or app, or dump:DIR or app:DIR with DIR an existing folder's path.")
         }
         var script: [(at: Double, step: Step)] = []
         if let s = environment[demandVariable], !s.isEmpty {
@@ -63,19 +66,21 @@ enum CameraTestHook {
         switch output {
         case .count: what = "counts each decoded frame"
         case .dump(let dir): what = "writes every 30th decoded frame as a PNG into \(dir)"
+        case .app(let dir): what = "shows the frames to a stand-in app and counts what it sees\(dir.map { ", its first picture and words as PNGs in \($0)" } ?? "")"
         }
         let line = "TEST: this host takes devices' cameras (\(variable)): its Sill Camera \(what)"
             + (script.isEmpty ? "; no app uses it." : "; \(script.count) scripted step\(script.count == 1 ? "" : "s") of its apps (\(demandVariable)).")
         return (Hook(output: output, script: script, log: log), line)
     }
 
-    /// `count`, or `dump:DIR` with an absolute or relative path of at most 1,024 bytes.
+    /// `count`, `app`, or `dump:DIR` or `app:DIR` with an absolute or relative path of at most 1,024 bytes.
     static func parseOutput(_ raw: String) -> Output? {
         if raw == "count" { return .count }
-        guard raw.hasPrefix("dump:") else { return nil }
-        let dir = String(raw.dropFirst(5))
+        if raw == "app" { return .app(nil) }
+        guard let kind = ["dump:", "app:"].first(where: raw.hasPrefix) else { return nil }
+        let dir = String(raw.dropFirst(kind.count))
         guard !dir.isEmpty, dir.utf8.count <= 1024 else { return nil }
-        return .dump(dir)
+        return kind == "app:" ? .app(dir) : .dump(dir)
     }
 
     /// Steps separated by ';', each `S on WxH@F [NAME]`, `S off`, `S notready` or `S ready`, S seconds from

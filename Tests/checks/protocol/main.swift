@@ -393,6 +393,22 @@ check("kind 22 decodes an unknown reason as a string", Wire.decode(Goodbye.self,
 func audioPackets(_ epoch: Int, _ seq: UInt32, _ start: Bool, _ packets: [Data]) -> Data {
     AudioMessage.packets(AudioPackets(epoch: epoch, seq: seq, segmentStart: start, packets: packets)).serialized()
 }
+// A header's time (2026-12-21): what a peer sends as one is one, or 0. A device and a Mac count with it in whole numbers.
+func stamped(_ ts: Double) -> Double? { StreamMessage.parseHeader(StreamMessage(kind: .frame, timestamp: ts, isKeyframe: false, payload: Data()).serialized())?.timestamp }
+check("a header's time comes back as it was sent", stamped(1_798_000_000.123456) == 1_798_000_000.123456 && stamped(0) == 0 && stamped(-5.5) == -5.5 && stamped(12.25) == 12.25)
+check("what is no time reads as 0", [Double.nan, .signalingNaN, .infinity, -.infinity, 1e300, -1e300, 1e11, .greatestFiniteMagnitude].allSatisfy { stamped($0) == 0 })
+// The Mac's cursor (kind 14): a shape some Mac could draw, or none.
+func cursor(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> (hotspot: CGPoint, size: CGSize, png: Data)? {
+    CursorShapeBlob.decode(CursorShapeBlob.encode(hotspot: CGPoint(x: x, y: y), size: CGSize(width: w, height: h), png: Data([1, 2, 3])))
+}
+check("a cursor's shape round-trips", cursor(4, 5.5, 28, 40).map { $0.hotspot == CGPoint(x: 4, y: 5.5) && $0.size == CGSize(width: 28, height: 40) && $0.png == Data([1, 2, 3]) } == true)
+check("a large one, its hotspot outside it, too", cursor(-30, 200, 2048, 128) != nil)
+for (what, c) in [("no width", cursor(0, 0, 0, 20)), ("a height below nothing", cursor(0, 0, 20, -1)), ("a width that is no number", cursor(0, 0, .nan, 20)),
+                  ("an endless height", cursor(0, 0, 20, .infinity)), ("a hotspot that is no number", cursor(.nan, 0, 20, 20)),
+                  ("an endless hotspot", cursor(0, -.infinity, 20, 20)), ("a size past any cursor's", cursor(0, 0, 2049, 20)), ("a hotspot as far away", cursor(0, 1e30, 20, 20))] {
+    check("a cursor with \(what) is none", c == nil)
+}
+
 // The plan's example: the first packet of a segment, epoch 3, 162 bytes of AAC-ELD.
 let eld = Data((0..<162).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ 1) })
 let audioExample = audioPackets(3, 0, true, [eld])

@@ -63,6 +63,8 @@ package struct HostStatusSnapshot: Equatable {
         /// Its microphone is Sill Microphone's input now (MicrophoneReceiver: the holder, while an app records from
         /// it). The menu's line and its row say so (StatusText).
         package var microphone: Bool
+        /// The Mac refuses its microphone for a minute (MicrophonePolicy.Host.refusedFor): the menu says so.
+        package var microphoneRefused = false
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -189,12 +191,14 @@ package struct HostStatusSnapshot: Equatable {
         package init(id: ObjectIdentifier, transfer: FilesMenu.Transfer) { self.id = id; self.transfer = transfer }
     }
 
-    /// A device Sill's menu may send files to.
+    /// A device Sill's menu may send files to: its connection as the menu shows it, and its paired key, which says whose
+    /// the files are if the connection is another by the time they are chosen (FilesMenu.route).
     package struct FileTarget: Equatable {
         package let id: ObjectIdentifier
+        package let key: Data
         package var name: String
 
-        package init(id: ObjectIdentifier, name: String) { self.id = id; self.name = name }
+        package init(id: ObjectIdentifier, key: Data, name: String) { self.id = id; self.key = key; self.name = name }
     }
     /// The Mac's sound while it is wanted (Send Audio on, something streams, a device plays it); nil
     /// otherwise.
@@ -202,6 +206,8 @@ package struct HostStatusSnapshot: Equatable {
     /// Sill Microphone's setup (SillMicrophoneFeed, MicrophoneSetup): Sill.app's Settings and Permissions show it;
     /// nil on a host without the feed (the CLI, a test host).
     package var microphoneSetup: MicrophoneSetup.State?
+    /// What Settings says of Sill Microphone's sound when it keeps stopping (MicrophoneSetup.Copy.restless); nil otherwise.
+    package var microphoneTrouble: String?
     /// What the macOS firewall does to devices connecting to this host (FirewallRule), as last asked:
     /// at launch, when the listener comes up, when Sill.app's menu or Settings › General opens, when a
     /// device gets in while it said none could. Nil before the first answer. While it blocks them,

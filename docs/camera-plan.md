@@ -303,8 +303,9 @@ From the activation request's outcome, its properties and the CMIO device's pres
 - `CameraReceiver.swift` (new): its queue `sill.camera`; the policy's state (offers, holder, epochs) with its inputs
   pushed in (the switch, the trust snapshot, the lock's reading, the app's demand); a `VTDecompressionSession` per
   epoch from its parameter sets (hardware preferred, VideoToolbox's software decoder as fallback, never an encoder);
-  `VTPixelTransferSession` fitting each frame into the app's size, letterboxed; the `CameraOutput` protocol it feeds
-  (Sill.app's `CameraSink`, or the TEST ONLY `CameraTestOutput`: a count, or every 30th frame as a PNG in a folder);
+  the `CameraOutput` protocol it feeds (Sill.app's `CameraSink`, which fits each frame into the app's size, §24.3; or the
+  TEST ONLY `CameraTestOutput`: a count, or every 30th frame as a PNG in a folder, and `CameraTestApp`, §24.5); once a
+  second the path's figures to `CameraWatch` (§24.4);
   type 3 out through the server; state changes to the main actor for the status, never per frame.
 - `StreamServer.swift`: kind 46 handed to `onCamera` on the network queue in arrival order, after the revoked check,
   with the gate's reading and the client's key fingerprint (`ClientRoute.fingerprint`, which the receiver checks
@@ -320,7 +321,7 @@ From the activation request's outcome, its properties and the CMIO device's pres
   `changes` names it.
 - `HostStatus.swift`: `Device.camera: CameraStatus?`.
 - `LockPolicy.swift`: `list` drops `camera` off console; `cameraAllowed(_ reading:)`.
-- `TestHooks.swift`: `SILL_TEST_CAMERA=count|dump:<dir>`, `SILL_TEST_CAMERA_DEMAND='<s> on 640x360@30; <s> keyframe;
+- `TestHooks.swift`: `SILL_TEST_CAMERA=count|dump:<dir>|app[:<dir>]`, `SILL_TEST_CAMERA_DEMAND='<s> on 640x360@30; <s> keyframe;
   <s> off'` (Sill Camera's demand, scripted), `SILL_TEST_CAMERA_LOG=1`; honoured only by a test host
   (`DoorPolicy.isTestHost`), one "ignored" line anywhere else.
 
@@ -333,8 +334,8 @@ From the activation request's outcome, its properties and the CMIO device's pres
 - `CameraExtensionState.swift` (new, pure; §6.5).
 - `CameraSink.swift` (new): the CoreMediaIO C API client: Sill Camera's device by its UID, its sink stream,
   `CMIOStreamCopyBufferQueue`, `CMIODeviceStartStream` and `Stop`, `CMSimpleQueueEnqueue` of IOSurface-backed
-  `CMSampleBuffer`s stamped with this Mac's clock at arrival, the custom properties (`state` written, `demand` and
-  `clients` read) and `CMIOObjectAddPropertyListenerBlock` on `sill.camera`; implements `CameraOutput`.
+  `CMSampleBuffer`s stamped with this Mac's clock at arrival, the custom properties (`demand` and
+  `clients` read; what to show goes through the stream, §23.2) and `CMIOObjectAddPropertyListenerBlock` on `sill.camera`; implements `CameraOutput`.
 - `HostSettings.swift` (`deviceCamera` in `me.saffer.sill.mac`), `DevicesPane.swift` (the Camera section),
   `StatusText.swift` and `StatusCard.swift` (the card's camera line), `AppModel.swift` (owns the manager and the
   sink), `DebugHooks.swift` (previews of every state; the bare app's `-SillSetAfter '<s> deviceCamera=1'`),
@@ -342,8 +343,11 @@ From the activation request's outcome, its properties and the CMIO device's pres
 
 **Sill Camera (new executable target `SillCameraExtension`, macOS only, no product the iOS project sees)**
 - `main.swift` (`CMIOExtensionProvider.startService`, the run loop), `SillCameraProvider.swift` (the provider, the
-  device "Sill Camera", its source and sink streams, the custom properties), `CameraFeedPolicy.swift` (pure, §6.4),
-  `Placeholder.swift` (the still, drawn with CoreGraphics into an IOSurface-backed buffer once per state).
+  device "Sill Camera", its source and sink streams, the custom properties). What it does between the two streams is in
+  the library `Sources/CameraFeed`, which Sill.app's sink, a test host and the checks share (since 2026-12-22, §24):
+  `CameraFeedPolicy.swift` (pure, §6.4), `CameraFeedEngine.swift` (Sill Camera without CoreMediaIO), `CameraSamples.swift`
+  (a picture as a sample; Sill's words as a small picture), `CameraFit.swift` with `CameraFitPolicy.swift` (a picture into
+  the app's frame), `Placeholder.swift` (the still, drawn with CoreGraphics into an IOSurface-backed buffer once per state).
 
 **Packaging and scripts**
 - `Package.swift`: the target. `Packaging/CameraExtension-Info.plist` (new): `CFBundleIdentifier`
@@ -425,6 +429,7 @@ drawn once per state.
 | Share Camera | the device's Settings panel, This iPad (This iPhone), after Share Clipboard | `Sill.shareCamera` (#193's) | off | per device, never sent; shown while the Mac says `camera` |
 | Camera (Front, Back) | under Share Camera while it is on | `Sill.cameraPosition` | `front` | sent as `position` |
 | Use iPhone and iPad cameras | Sill.app, Settings › Streaming, "Camera and Microphone (beta)" (§0; Devices in the first draft) | `deviceCamera` (`me.saffer.sill.mac`) | off | the Mac's alone; installs Sill Camera when turned on; applies at once |
+| Crop an upright picture to fill the frame | the same section, while the switch above it is on | `cameraFillsUpright` (`me.saffer.sill.mac`) | on | §24.3: off, the whole upright picture with black at its sides; the Mac's alone; applies with the next picture |
 | Remove Sill Camera… | the same section | none | | deactivates the extension (macOS may ask for an administrator) |
 
 DEBUG only: `-SillCameraCase off|idle|inuse|another|notready|unpaired|denied|paused|thermal|nocamera`,
@@ -466,9 +471,19 @@ the three `SILL_TEST_CAMERA*` variables (§7).
   ‹FaceTime›, with ‹iPad›’s camera." / "Couldn’t install Sill Camera: ‹reason›." with "Try Again" / "Removing Sill
   Camera…" / "Sill Camera was removed." Button: "Remove Sill Camera…".
 - The menu's device card, while in use: "Camera: ‹FaceTime›".
-- Sill Camera's placeholder (drawn into the video an app shows): "Sill Camera" over one line: "Turn on Share Camera in
-  Sill on your iPhone or iPad." / "‹iPad›’s camera is paused." / "Open Sill on this Mac." / off console, with no
-  names: "Sill Camera isn’t available right now."
+- Under it (§24.3): "Crop an upright picture to fill the frame", with "An iPhone or iPad held upright sends a tall picture,
+  and apps take wide ones. On, the middle of the picture fills the frame, as with Continuity Camera. Off, the whole picture
+  shows, with black at its sides. Held sideways, the whole picture fills the frame either way."
+- When the app sees words though the pictures come (§24.4): "‹Photo Booth› shows Sill Camera’s words, not ‹iPhone›’s picture,
+  though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why."
+- Sill Camera's placeholder (drawn into the video an app shows): "Sill Camera" over one line, or two where there is
+  something to do: "Turn on Share Camera in Sill on your iPhone or iPad." / "Open Sill on this Mac and turn on Use iPhone and
+  iPad cameras in its Settings." / off console, with no names: "Sill Camera isn’t available right now." / "Waiting for
+  ‹iPad›’s camera…" / after five seconds of that: "No picture is coming from ‹iPad›." over "Turn Share Camera off and on
+  there." / pictures that come and cannot be shown: "Sill Camera can’t show ‹iPad›’s picture." over "Quit Sill on this Mac
+  and open it again." / paused, by its reason: "‹iPad›’s camera is paused." over "Open Sill there and keep it in front.",
+  "Give Sill the whole screen there." or "Another app there is using it."; "‹iPad›’s camera is paused while it cools down.";
+  "Sill isn’t allowed to use the camera on ‹iPad›." over "Allow it in Settings there."; "‹iPad› has no camera Sill can use."
 - Sill.log: "Camera: ‹iPad (iPad14,1)› offers its front camera." / "Camera: ‹FaceTime› uses Sill Camera; asked ‹iPad›
   for 1280×720 at 30 fps." / "Camera: ‹iPad›’s camera is live: 1280×720, 30 fps, HEVC, 2.5 Mbps." / "Camera: ‹iPad›
   paused its camera (background)." / "Camera: ‹iPad› stopped sharing its camera." / "Camera: ‹iPhone› took Sill
@@ -476,7 +491,8 @@ the three `SILL_TEST_CAMERA*` variables (§7).
   this Mac’s screen." / "Camera: a frame from ‹iPad› did not decode (‹status›); asked for a keyframe." / "Camera
   extension: activation requested." / "…waits for approval in System Settings." / "…activated (build ‹n›)." /
   "…replaced build ‹n› with ‹m›." / "…failed: ‹reason›." / "…removed." The client line gains ", camera 30 fps 2.4
-  Mbps" (or ", camera paused (background)").
+  Mbps" (or ", camera paused (background)") while the camera runs. Since 2026-12-22 also whether the app sees the picture
+  (§24.4).
 
 ## 12. Security
 
@@ -492,11 +508,11 @@ the three `SILL_TEST_CAMERA*` variables (§7).
   Sill Camera shows the placeholder within a second.
 - **Another user on the Mac**: Sill Camera is one device for every user of the Mac, so off console nothing of this
   user's device reaches it and its placeholder names nobody; the list drops `camera`.
-- **A local process feeding Sill Camera** (§20): the extension takes a sink client only when its code is Sill's:
-  its running code checked by pid against Sill's requirement (identifier `me.saffer.sill.mac`, anchor apple generic,
-  the extension's own team), else, where the sandbox refuses that look (macOS 27 does), its program's app in
-  /Applications checked against the same requirement (read-only access to /Applications, the extension's one
-  exception). CoreMediaIO's identifier is never proof. What cannot be told is refused, never "anyone". **Reading Sill Camera**: every app needs the person's
+- **A local process feeding Sill Camera** (§23, which replaces §20.2's rule): the extension takes a sink client only
+  when the code its process runs is Sill's, asked by the audit token of the client's own connection against Sill's
+  requirement (identifier `me.saffer.sill.mac`, anchor apple generic, the extension's own team). Never by the file at
+  that program's path, nor by CoreMediaIO's identifier. What cannot be told is refused, never "anyone". What Sill Camera
+  shows comes through that feed too, never through a property, which any program may write. **Reading Sill Camera**: every app needs the person's
   camera permission, as for any camera; the extension publishes their signing identifiers so the card and the device
   can name the app.
 - **The device's person**: the camera runs only with the switch on, Sill in front and a Mac app using it; Sill's chip
@@ -527,6 +543,8 @@ the three `SILL_TEST_CAMERA*` variables (§7).
   priority; the format, bitrate and thermal tables; the pacing model of §6.2 on a virtual clock; the words.
 - `camera-feed` (new; `CameraFeedPolicy.swift`): the formats, the frame or placeholder at each tick, the sink client's
   acceptance, the placeholder's words (none names a device off console).
+- `camera-picture` (2026-12-22, §24; `Sources/CameraFeed`): what an app gets, picture by picture, through both ends' own
+  code with a stand-in for CoreMediaIO.
 - Changed: `display-wake` (kind 46 decided: not a person, frames flow by themselves; 35 kinds), `pointer-control`
   (kind 46 known), `lock-policy` (`list`'s `camera` at each reading), `device-idle` (the camera's use), `compatibility`.
 
@@ -559,6 +577,8 @@ each type 3 printed on a line. The fixture: three seconds of a 640×360 test pat
 - H10: a move (sillclient's second connection with the same identity within 10 s): the holder kept, a new epoch decoded.
 - H11: the pacing model's numbers against `Scripts/sillrelay.py --rate-mbps 2` in front of the host with a Python
   stand-in of §6.2: a tap's wait stays within the budget (the real check of the device's code is N13).
+- H13 (`seen`, 2026-12-22, §24): with `SILL_TEST_CAMERA=app`, the pictures and the words an app would show, second by
+  second, at 1920×1080 and at 1280×720, and the log's one line on it; `CAMERA_HOST` counts another tree's build the same way.
 
 ### 13.3 Harness photos and Mac previews (G list)
 
@@ -696,6 +716,8 @@ Steps 1 to 9 need no profile and no device; step 10's first try needs the portal
 - V4: whether a newer extension (Update Now, a nightly) replaces an approved one without a second approval.
 - V5: whether macOS shows its camera-in-use indicator for a virtual camera.
 - V6: whether the extension's sandbox lets it check a sink client's signature by pid (`CMIOExtensionClient.pid`).
+  Answered on 2026-12-21 (§23): it does, by audit token, once Sill's read pass is taken (tried under the same process
+  rules with a program of our own; Sill Camera itself is Noah's to try).
   *Answered by reading, 2026-11-29 (§20): no. cmioextension.sb allows the code-signing calls only on the extension
   itself and no read of /Applications, so the look by pid fails (its status is now logged); the program's file in
   /Applications, read through a temporary exception, carries it, and Noah's next try proves it for real.*
@@ -846,7 +868,7 @@ none). The signature look by pid, which should have carried it, cannot run in th
 its answer was never logged. Sill for Mac's CMIODeviceStartStream did not return after the refusal, on the queue the
 receiver shares, so nothing more was said.
 
-**20.2 Who feeds Sill Camera now.** CameraFeedPolicy.`look`: the client's running code checked by pid against Sill's
+**20.2 Who feeds Sill Camera now** (until 2026-12-21; §23 replaces it: the code that runs, never the file). CameraFeedPolicy.`look`: the client's running code checked by pid against Sill's
 requirement (identifier `me.saffer.sill.mac`, anchor apple generic, Sill Camera's own team) proves the most; where the
 sandbox refuses it (macOS 27), its program's path (proc_pidpath, which the sandbox allows) must be an app's main
 executable in /Applications, and that app's file must meet the same requirement (SecStaticCodeCheckValidity, through
@@ -893,7 +915,7 @@ read passes (`(appsandbox-extensions)`: a sandbox extension token of class `com.
 - Sill Camera keeps the newest acceptable pass (at most 1,024 bytes, no control character), takes it for the length of
   the file's look (`seen`) and gives it back before answering: outside a check its sandbox reads nothing of
   /Applications, which is less than the entitlement gave.
-- The pass proves nothing and decides nothing: `look` and `sinkVerdict` are as in §20.2 (`Seen.pass` is logged only,
+- The pass proves nothing and decides nothing (`Seen.pass` is logged only,
   after a look that could not tell: "no read pass had come from Sill", "macOS refused the read pass (errno n)", "this
   macOS takes no read pass"). A stranger's pass opens to Sill Camera, for one check, a folder the stranger could read
   already; Sill Camera reads only the app whose path the kernel gave it.
@@ -987,6 +1009,145 @@ thread for good; it needs a second signed program in the bundle and Sill Camera'
 to decide.
 
 **Not verified here**: a user switch with a feed running (it needs a signed Sill.app, Sill Camera and two accounts: §13.5, 26).
+
+## 23. Sill Camera takes its feed, and its words, only from the Sill that runs (2026-12-21)
+
+(§22 is the fix of Sill's hang after a user switch, branch `fix-host-stall`.)
+
+The security review of 0.7.1's test build (docs/steps/2026-12-21-security-fixes-071.md) found that §20.2's check asked
+the wrong question. The file at a program's path says what is there now, not what the process runs, so it proved too little;
+and what Sill Camera shows came through a property of its device, which any program on the Mac may write.
+
+**23.1 The code that runs.** `CameraFeedLook.seen` (Foundation and Security only, so a check runs it) asks for the code of
+the very process at the other end of the client's connection, by that connection's **audit token**, and holds it to Sill's
+requirement. Only a clean yes is taken (`CameraFeedPolicy.look`). The program's file is still looked at after a no, but only
+to tell the reasons apart: `changed` is new, "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit
+Sill and open it again.", which is what an update installed under a running Sill also gives.
+- Why it works now: the look at the running code reads the program's file as well, and until now it ran *before* Sill's read
+  pass was taken, so the sandbox answered it with 100001 and §20.2 concluded that the extension's sandbox refuses the
+  code-signing calls. Taken first, the pass lets it through: tried under `sandbox-exec` with the two profiles
+  cmioextension.sb takes its process rules from, on macOS 27.3, against the Sill then running (0), a stale token (refused),
+  without the pass (100001) and after it was given back (100001 again).
+- Where the token comes from: `CMIOExtensionClient` holds it (`auditToken`), though the SDK does not say so; it is read by
+  name, only where the object has it, and must name the client's own pid. On a macOS without it, one is made of the client's
+  pid and the version of that pid as the client connected (`connect(to:)`).
+- **What macOS guarantees here.** An audit token names one process in one life of its pid: the kernel gives a new version at
+  every start and every exec, so an answer is never about a process that took the pid later, and a process that becomes
+  another program is no longer the one its token names. The identity of the running code is the kernel's, taken as the program
+  was loaded, and `SecCodeCheckValidity` holds the file at the path to it before it reads that file's signature. Signing as
+  this team takes the team's own private key. The connection is the process's own and does not outlive it.
+- **What macOS does not guarantee.** That Sill does only what its own code says once another program may drive it: against
+  that stand the hardened runtime and library validation of a Sill signed for release (no foreign library, no debugger), and
+  a program the person has given Accessibility may still click in Sill as they can. That the Sill is this version: any
+  program Noah's team signed with Sill's identifier is Sill. That nobody else speaks: a second genuine Sill (another user's)
+  is refused only because one already feeds (`busy`). That the private name `auditToken` stays (the second way then stands
+  in, whose one gap is a pid reused between a connection and the moment Sill Camera is told of it).
+
+**23.2 The words.** The state (§7's `state`) no longer is a property: `4cc_SilS_glob_0000` is gone. Sill for Mac puts its
+JSON into a small NV12 buffer of a size no picture has (`CameraFeedPolicy.wordsLuma`: 256×32, a mark, the length, the text in
+the luma) and queues it like a frame, before any frame and again at each change, ahead of a frame that waits. Sill Camera
+takes it only from the client whose code it checked, as it takes frames. The demand's `v` is 3; Sill feeds no Sill Camera
+below it (none was ever in a public build) and waits for macOS to put its own in place, as §20.3 says. The demand also says
+`told` once words came through, so Sill's log can say when none do ("Camera: Sill Camera took Sill's feed, but none of what
+Sill says to show has reached it in 5 s, so it shows no picture.").
+
+**23.3 The properties that are left.** `demand` is read-only, and readable by any program: whether an app uses Sill Camera, its
+size and rate, those apps' identifiers and pids, and the last refusal's pid and reason. `pass` may be written by anyone: Sill
+Camera tries each as it comes (taken, the Applications folder opened, given back) and keeps the newest that works, so a
+rubbish one stops nothing, and a stranger's good one opens only a folder that stranger could read already. The source stream's
+size and rate are any app's to choose, as with every camera.
+
+**Checked**: `camera-feed` (the rules, the buffer, 20,000 lives in which strangers speak and Sill's file proves nothing),
+`camera-app` (Sill's side, the words), and `camera-look`, new: the look on programs of its own, a genuine one, a stranger's, and
+a stranger's with the genuine one in its place in four ways, outside a sandbox and inside one with a camera extension's process
+rules, with and without the pass. **Not tried here**: Sill Camera itself (an agent installs no extension), so also that
+CoreMediaIO hands the small buffer over as it does a frame. The framework's own sample object was asked in a program of its own
+(no camera, no extension): the buffer comes back out of the message it is sent in, byte for byte. Noah's first try shows both:
+Sill Camera's words ("Turn on Share Camera in Sill on your iPhone or iPad.") come up only if they came through the feed.
+
+## 24. The first live try: words where the picture should be (2026-12-22)
+
+Noah, on his iPhone Duo and Sill for Mac 0.7.1 (2721): "Sill Camera didn't work in photo booth, showed backwards text. Please
+review." Sill Camera had taken Sill's feed, the iPhone's camera ran, and Photo Booth showed Sill Camera's own words for a
+minute, mirrored as Photo Booth mirrors every preview. Zoom, in the same session, showed them too.
+
+**24.1 The cause.** Sill Camera could never show a device's picture, in any app, since the day it was written. CoreMedia makes
+a sample of a picture only with a format description that says what the picture says of itself, its colour tags among it,
+and where a tag missing on one side is missing on the other (`CMSampleBuffer.h`); anything else is -12743,
+`kCMSampleBufferError_InvalidMediaFormat`. Sill Camera kept the first description it made of each size for every later picture
+of that size. An app always gets Sill Camera's words first, which carry no colour tags; a decoded picture does. So every one
+of the device's pictures was refused, the failure returned without a word, and the words stood, "Waiting for ‹name›’s
+camera…", for as long as the app stayed open. Nothing that ran before a person's own try went through this line: Sill
+Camera's rules are checked apart from it, and the loopback gates ended where Sill hands its pictures over.
+
+What did *not* cause it, each looked for because the log suggested it:
+- "Camera 4 fps 0.6 Mbps" in the client line was no measurement: the camera ran at 30 fps and 4.0 Mbps while it was live
+  (`cam.decoded 30` each second), and the iPhone went on sending the last, cut-off second's figures after its camera had
+  stopped, for good. A device now says its camera's figures only while the camera runs (`CameraPolicy.reports`).
+- The upright 1080×1920 for the 1920×1080 asked was fitted as designed, black at its sides (§24.3 changes what is fitted how).
+- "Sill Camera did not take what to show (-50)" was the property that carried the words, gone since §23.2: macOS lets one
+  process at a time set a camera's properties, an app takes that for the moment in which it picks a size or stops, and
+  every other write is refused meanwhile. The one write Sill has left, the read pass (§21), is made again every 50 ms while
+  that is the answer, twelve times at most (`CameraSinkPolicy.passAgain`), and a refusal as "unchecked" asks again a few
+  times (`asksAgain`).
+
+**24.2 The fix.** `CameraSamples` makes every sample, on both sides of the sink stream: a description is used again only while
+it matches the picture at hand. `CameraFeedEngine` is Sill Camera without CoreMediaIO, everything from a buffer that came in to
+the sample that goes out; `SillCameraProvider` only joins it to CoreMediaIO's streams, so a check and a test host run the same
+code (§24.5). A picture that makes no sample, for whatever reason, is now said: in the demand (`why`), in Sill's log, in
+Settings, and in the picture itself. Beside it: Sill Camera asks for the next buffer four times a second while no app uses it
+(it was 200 times a second all day, 3% of a processor), at once when an app starts; an ask CoreMediaIO has not answered in 2 s is
+made again.
+
+An offer that came too soon was a second way to words without end, found by the gate `removed` (H6) on the way. The Mac hands a
+new connection its last window list at once and takes the session in a moment later, on its main thread; a device answers the
+list with its offer, once. While Sill was busy (just opened, its app list being read) the offer came first and was thrown away
+(`cam.refused.unknown`), and Share Camera stood on with nothing behind it. Now what a device says before its session is there
+waits for it (`EarlyMessages`, small messages alone, ten seconds at most; `cam.early`), and is judged then as any other, by its
+pairing and the lock. The microphone's offers go the same way (`mic.early`).
+
+**24.3 An upright picture.** Apps take 16 to 9. A device held upright sends a tall picture, whichever camera is chosen and
+whether a Duo is open or closed (the picture stands as the world does). Three ways to put it into the frame: turned to lie
+on its side (people in a call would see the person lying down: never), whole with black at its sides (what Sill did; under a
+third of the frame is picture, and a call's small tiles shrink or crop it again), or its middle across the whole frame. Sill
+now does the last, as Continuity Camera does: Apple says of an iPhone held upright that it "gives you a more zoomed in field
+of view compared to landscape orientation" ([Bring Continuity Camera to your macOS app](https://developer.apple.com/videos/play/wwdc2022/10018/)).
+Crop an upright picture to fill the frame (Settings › Streaming, on by default) turns it off, for someone who wants the whole
+picture. Held sideways, nothing is cropped or barred either way. Pure: `CameraFitPolicy`; done by VideoToolbox's pixel transfer
+(`CameraFit`), never an encoder. The switch counts from the next picture (the check found that a transfer session keeps its first
+way of fitting while the sizes stay, so each way has a session of its own).
+
+**24.4 Said where it can be read.** Whether the words should be drawn mirrored, so that they read right in a mirrored preview:
+no. The others in a call, a recording and a browser see the camera's picture as it is; only a person's own preview is turned
+round, and makers of other virtual cameras answer the same question the same way (the preview is mirrored, nobody else sees it
+so). No app says which it shows. So the same things are also said where they read right: on the device, in Settings, and in
+the log, which until now showed nothing wrong at all. `CameraWatch` (pure, `camera-host`) is fed once a second with the whole
+path and writes one line for each use:
+- "Camera: Photo Booth shows iPhone Duo's picture: 30 fps arriving of 30 asked, 4.0 Mbps, 1080×1920 cropped to fill
+  1920×1080."
+- after three seconds of words over a camera that is live, naming the first step that gave nothing: "Camera: Photo Booth shows
+  Sill Camera's words, not iPhone Duo's picture: 0 fps arriving of 30 asked." / "…, none decoded." / "…, 30 decoded, none
+  handed to Sill Camera." / "…, 30 decoded, 30 handed to Sill Camera, which shows none: macOS made no picture of them for apps
+  (-12743)." (or: they aren't of the size the app takes; they aren't in the format apps take; Sill's word that this camera is
+  live hasn't reached it).
+- "Camera: iPhone Duo's picture is slow in Photo Booth: 4 fps arriving of 30 asked, 0.6 Mbps.", at most once a minute.
+
+The words themselves now say what to do (§11): a pause by its reason, a device that sends nothing for five seconds, pictures
+that cannot be shown; two sentences on two lines.
+
+**24.5 Checked.** `camera-picture`, new: the first real try step by step at both sizes, a device's recorded stream through
+VideoToolbox's software decoder, the fit, the samples, the stream and the words; the fault put back is one of its mutants.
+`SILL_TEST_CAMERA=app` and the gate `seen` (H13): a paired device's frames through Sill's code and Sill Camera's own to a
+stand-in app, counted once a second. On 2026-12-22, the same gate on the same build but for one line, `CameraSamples`' question whether the
+description still matches: without it Photo Booth's stand-in got 0 pictures and 178 of Sill Camera's words in six seconds; with
+it 351 pictures and 3 words, all three in the first second, and a call at 1280×720 298 pictures and 2 words, at least 60 a
+second from then on (the stand-in app takes the last picture again between two of the device's 30).
+
+**Not tried here** (an agent installs no extension and opens no camera): CoreMediaIO between the two processes with these
+samples. Its own code was read for a refusal by format on the way out, and has none. Noah's try, two minutes, on a Sill for Mac
+with this in it (Sill Camera updates with it): Photo Booth, then QuickTime Player's New Movie Recording, each on Sill Camera with
+the iPhone upright and then sideways. The picture fills the frame, and the log has one "Camera: ‹app› shows ‹iPhone›'s picture"
+line for each; if words show instead, the line that says why is the one to send.
 
 ## Progress
 

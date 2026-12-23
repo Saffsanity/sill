@@ -91,6 +91,11 @@ MUTANTS = [
     ("AQ-C2 the cameras' change unnamed", H + "HostConfig.swift",
      '        if deviceCamera != new.deviceCamera { parts.append("device cameras \\(onOff(deviceCamera)) → \\(onOff(new.deviceCamera))") }\n', ""),
     ("AQ-C3 the cameras' switch never stored", H + "HostConfig.swift", "        self.deviceCamera = deviceCamera\n", "        self.deviceCamera = false\n"),
+    # Crop an upright picture to fill the frame (§24): on in both, named, stored.
+    ("AQ-C4 an upright picture whole unless asked", H + "HostConfig.swift", "cameraFillsUpright: Bool = true) {", "cameraFillsUpright: Bool = false) {"),
+    ("AQ-C5 the crop's change unnamed", H + "HostConfig.swift",
+     '        if cameraFillsUpright != new.cameraFillsUpright { parts.append("upright pictures cropped to fill \\(onOff(cameraFillsUpright)) → \\(onOff(new.cameraFillsUpright))") }\n', ""),
+    ("AQ-C6 the crop's switch never stored", H + "HostConfig.swift", "        self.cameraFillsUpright = cameraFillsUpright\n", "        self.cameraFillsUpright = true\n"),
     # Under it (run 6 of PR #400, Noah, 2026-11-24): Stay dark after the last device leaves (5 s) and Hide the pointer too (on).
     # (Their pattern since #452 put Open Apps on the Virtual Desktop on their line, and vd-keep the Virtual Desktop's wait under it.)
     ("AQ-D10 standard stays dark 30 s", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,\n",
