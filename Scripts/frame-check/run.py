@@ -34,8 +34,14 @@ CASES = {
     "test-count": ("test", "1734x1080@60,1734x1080@120,1734x1080@120/stamped,1734x1080@60/stamped,1734x1080@60/own,1734x1080@60/own/3,1734x1080@120/own/3", SCREEN),
     # Whether asking the screen for more costs a frame any time on its way: the same case asked and not, three times each.
     "test-asked": ("test", ",".join(["2804x1700@120/own/none", "2804x1700@120/own"] * 3 + ["1734x1080@120/none", "1734x1080@120"] * 3), SCREEN),
+    # Even Motion (docs/frame-pacing-plan.md) without and with it: frames that come unevenly at this screen's own rate. And 120 on
+    # this screen of 60, without times and with them: half can never show, which iOS's count says of the second alone.
+    "test-even": ("test", ",".join("1734x1080@" + c for c in ("60/wifi/bare", "60/wifi", "60/wifi/even", "60/wifi/even/lead12", "60/own/wifi", "60/own/wifi/even", "60/wifi/look",
+                                               "60/wifi/even/look", "120/bare", "120", "60", "60/even")), SCREEN),
     # A session with the stand-in Mac.
     "feed-60": ("feed", "2804x1700 60 20", []),
+    # Even Motion is on by default: off, for the difference. (feed-60: a stream of 60, where it holds nothing.)
+    "feed-120-uneven": ("feed", "2804x1700 120 20", SCREEN + ["-Sill.evenMotion", "0"]),
     "feed-120": ("feed", "2804x1700 120 20", SCREEN),
     "feed-120-notasked": ("feed", "2804x1700 120 20", SCREEN + ["-SillScreenAsk", "0"]),
     "feed-120-smoothing": ("feed", "2804x1700 120 20", SCREEN + ["-Sill.pictureSmoothing", "low"]),
@@ -217,7 +223,7 @@ def main():
                     lines.append(f"the app, {len(app_lines)} seconds, one of the middle: {app_lines[len(app_lines) // 2]}")
                     if poses:
                         lines += [f"  {l}" for l in c.lines if l.startswith(("-- ", "frames: ", "screen clock: "))]
-                    for label, pattern in (("came", r"frames: (\d+) came"), ("shown", r", (\d+) shown"), ("dropped", r", (\d+) dropped"), ("overtaken", r", (\d+) overtaken"),
+                    for label, pattern in (("came", r"frames: (\d+) came"), ("shown", r", (\d+) shown"), ("dropped", r", (\d+) dropped"), ("overtaken", r", (\d+) overtaken"), ("repeated", r", (\d+) repeated"), ("held", r", (\d+) held"),
                                            ("screen Hz", r"screen (\d+) Hz"), ("decoded in ms", r"decoded in ([\d.]+) ms"), ("decoded worst", r"decoded in [\d.]+ ms \(worst ([\d.]+)"),
                                            ("arriving to shown ms", r"shown in ([\d.]+) ms"), ("arriving to shown worst", r"shown in [\d.]+ ms \(worst ([\d.]+)")):
                         v = [float(g[0]) for g in numbers(app_lines, pattern)]

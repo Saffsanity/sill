@@ -378,6 +378,21 @@ check(pacedSpoken[1] == "116 frames a second arriving, 115 shown, the Mac stream
 check(copiedLines(paced).contains("116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)"), "and in the copy")
 var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
 check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
+var evenly = paced
+evenly.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 40); evenly.repeatedMinute = 21
+let evenRows = S.sections(evenly)[0].rows
+check(evenRows.count == 7 && evenRows[3].text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held"
+      && evenRows[3].spoken == "3 refreshes repeated (1 the Mac skipped), longest 16.7 milliseconds, 40 held", "how evenly the frames came: \(evenRows[3])")
+check(evenRows[5].text == "Last minute: 1 dropped · 14 overtaken · 21 repeated · 2 waited for a keyframe · 3 keyframes", "and in the minute: \(evenRows[5].text)")
+evenly.lead = 16.7
+let ledRow = S.sections(evenly)[0].rows[3]
+check(ledRow.text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held · Even Motion 16.7 ms"
+      && ledRow.spoken == "3 refreshes repeated (1 the Mac skipped), longest 16.7 milliseconds, 40 held, Even Motion 16.7 milliseconds", "Even Motion's lead: \(ledRow)")
+evenly.lead = nil
+evenly.even = .init(repeats: 0, longest: 8.3)
+check(S.sections(evenly)[0].rows[3].text == "0 repeated · longest 8.3 ms", "an even second: \(S.sections(evenly)[0].rows[3].text)")
+evenly.even = .init()
+check(S.sections(evenly)[0].rows.count == 6, "a second in which the picture did not run at the screen's rate says nothing of it")
 func copiedLines(_ figures: S.Figures) -> [String] { S.copied(figures, at: Date(timeIntervalSince1970: 0)).split(separator: "\n").map(String.init) }
 let reasons: [(FramePace.Reason, String)] = [(.setting, "its Frame Rate setting"), (.lowPower, "this iPad’s Low Power Mode"), (.away, "away from home"),
                                              (.softwareEncoder, "its software encoder"), (.display, "its display")]

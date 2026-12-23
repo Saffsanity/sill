@@ -5,7 +5,7 @@ import CoreGraphics
 /// and 2026-12-21: "Both sizes, add the copy button."): the switch, the figures as a person reads them, the text the Copy
 /// button puts on the pasteboard, where the overlay may sit, and when the device asks the Mac for its own figures.
 ///
-/// Pure: Foundation and CoreGraphics only, so Tests/checks/stats-for-nerds compiles it with FramePace alone. The overlay
+/// Pure: Foundation and CoreGraphics only, so Tests/checks/stats-for-nerds compiles it with FramePace and FrameCushion alone. The overlay
 /// (StatsOverlay.swift) draws what this says and measures nothing of its own.
 enum StatsForNerds {
     // MARK: The switch and the size
@@ -89,6 +89,10 @@ enum StatsForNerds {
         var screenRate: Int?
         var toShown: FramePace.Spread?
         var decode: FramePace.Spread?
+        /// How evenly the frames filled the screen's refreshes this second (FramePace.Even).
+        var even: FramePace.Even?
+        /// Even Motion's lead in milliseconds, while it gives the frames their refreshes (FramePace.Lead).
+        var lead: Double?
         /// Megabits a second of picture that arrived in the last second.
         var mbps: Double = 0
         /// From the Mac's encoder to here, over the last second's frames.
@@ -98,6 +102,8 @@ enum StatsForNerds {
         /// this device asked for this session.
         var droppedMinute: Int?
         var overtakenMinute: Int?
+        /// Refreshes of the last minute that showed the frame before again.
+        var repeatedMinute: Int?
         var waitedMinute = 0
         var keyframesMinute = 0
         var keyframeAsks = 0
@@ -311,6 +317,21 @@ enum StatsForNerds {
             screen[0] = s.prefix(1).uppercased() + s.dropFirst()
             picture.append(Row(text: screen.joined(separator: " · "), spoken: screenSpoken.joined(separator: ", ")))
         }
+        // Only of a second in which the picture ran at the screen's rate: else there is no rhythm to miss.
+        if let e = f.even, let longest = e.longest {
+            let macs = e.macs > 0 ? " (\(e.macs) the Mac skipped)" : ""
+            var text: [String] = ["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"]
+            var spoken: [String] = ["\(e.repeats) refreshes repeated\(macs)", "longest \(number(longest)) milliseconds"]
+            if e.held > 0 {
+                text.append("\(e.held) held")
+                spoken.append("\(e.held) held")
+            }
+            if let lead = f.lead {
+                text.append("\(EvenMotion.title) \(number(lead)) ms")
+                spoken.append("\(EvenMotion.title) \(number(lead)) milliseconds")
+            }
+            picture.append(Row(text: text.joined(separator: " · "), spoken: spoken.joined(separator: ", ")))
+        }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"
         if let t = f.targetMbps { data += " · " + targetText(t, asked: f.askedMbps); dataSpoken += ", " + targetText(t, asked: f.askedMbps) }
@@ -322,6 +343,7 @@ enum StatsForNerds {
         var minute: [String] = []
         if let d = f.droppedMinute { minute.append("\(d) dropped") }
         if let o = f.overtakenMinute { minute.append("\(o) overtaken") }
+        if let r = f.repeatedMinute { minute.append("\(r) repeated") }
         minute.append("\(f.waitedMinute) waited for a keyframe")
         minute.append("\(f.keyframesMinute) keyframes")
         picture.append(Row(text: "Last minute: " + minute.joined(separator: " · "), spoken: "In the last minute, " + minute.joined(separator: ", ")))

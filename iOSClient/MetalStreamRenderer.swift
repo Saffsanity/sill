@@ -55,6 +55,9 @@ final class MetalStreamRenderer {
     /// queued for it (`decoded`, `redraw`).
     private var pending: (image: CVPixelBuffer, arrived: Double?)?
     private var drawQueued = false
+    /// Even Motion: decoded, and drawn when their time comes (`drawHeld`), in order. The frame waits here and not in a drawable:
+    /// a layer has three at most, and one that waits for its refresh is one less to draw into (docs/frame-pacing-plan.md).
+    private var held: [(image: CVPixelBuffer, arrived: Double, at: Double)] = []
     /// A frame of this stream did not decode, and that was said: once a stream, not every frame.
     private var decodeFailureSaid = false
     private var colorSpaceSet = false
@@ -96,6 +99,7 @@ final class MetalStreamRenderer {
         layer.pixelFormat = .bgra8Unorm
         // Two drawables, not three: a frame waits for the screen at most one refresh (latency beats quality);
         // a frame decoded while both are taken waits as the newest, replaced by the next (`decoded`).
+        // At more than 60 Hz three (`refreshes`).
         layer.maximumDrawableCount = 2
         layer.isOpaque = true
         layer.backgroundColor = CGColor(gray: 0, alpha: 1)
@@ -112,6 +116,14 @@ final class MetalStreamRenderer {
     /// `onFirstDraw` at the next frame drawn. Main thread.
     func awaitFirstDraw() {
         lock.lock(); firstDrawOwed = true; lock.unlock()
+    }
+
+    /// The screen refreshes at more than 60 a second for this picture. A drawable is out from its drawing to the refresh after
+    /// the one that showed it, about four refreshes of 120 Hz, so with two of them only half the frames can show: 240 of 480
+    /// on Noah's iPhone Duo, 2026-12-22. Main thread.
+    func refreshes(fast: Bool) {
+        let count = fast ? 3 : 2
+        if layer.maximumDrawableCount != count { layer.maximumDrawableCount = count }
     }
 
     /// The level changed between None, Low, Medium and High: the last frame drawn again with the new filter.
@@ -154,6 +166,7 @@ final class MetalStreamRenderer {
         colorSpaceSet = false
         last = nil
         pending = nil
+        held = []
         lock.unlock()
         if let old { VTDecompressionSessionInvalidate(old) }
         drawBlack()
@@ -165,6 +178,7 @@ final class MetalStreamRenderer {
         generation += 1         // a frame still decoding is from before the lock: never shown
         last = nil
         pending = nil
+        held = []
         lock.unlock()
         drawBlack()
     }
@@ -180,6 +194,7 @@ final class MetalStreamRenderer {
         decodeFailureSaid = false
         last = nil
         pending = nil
+        held = []
         lock.unlock()
         if let old { VTDecompressionSessionInvalidate(old) }
         drawBlack()
@@ -189,7 +204,8 @@ final class MetalStreamRenderer {
     /// the decode or the draw. A decoder iOS invalidated in the background (`markBroken`), or that could not be made, is
     /// made again here, at the next keyframe and no other frame: the one the Mac sends for the ask. What became of the
     /// frame, for the display view (PictureSmoothing.feed).
-    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool, arrived: Double) -> PictureSmoothing.Feed {
+    /// `at`: when to draw it, half a refresh before the one it is for, on the media clock (nil, or past: as soon as it is decoded).
+    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool, arrived: Double, at: Double? = nil) -> PictureSmoothing.Feed {
         lock.lock()
         var current = session
         let fmt = format
@@ -207,7 +223,7 @@ final class MetalStreamRenderer {
         let status = VTDecompressionSessionDecodeFrame(current, sampleBuffer: sample,
                                                        flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
                                                        infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
-            self?.decoded(status: status, image: image, generation: gen, arrived: arrived)
+            self?.decoded(status: status, image: image, generation: gen, arrived: arrived, at: at)
         }
         // A new decoder gone at once: the picture is not back.
         if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen); return .wait }
@@ -227,7 +243,7 @@ final class MetalStreamRenderer {
         onNeedsKeyframe?()
     }
 
-    private static func makeSession(_ format: CMVideoFormatDescription) -> VTDecompressionSession? {
+    fileprivate static func makeSession(_ format: CMVideoFormatDescription) -> VTDecompressionSession? {
         let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
                                            kCVPixelBufferMetalCompatibilityKey: true]
         var made: VTDecompressionSession?
@@ -246,7 +262,7 @@ final class MetalStreamRenderer {
     // MARK: Decoded, and drawn
 
     /// VideoToolbox's thread: a frame decoded (or not).
-    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double) {
+    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double, at: Double?) {
         guard status == noErr, let image else {
             if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
             else if status != noErr { sayDecodeFailure(status) }
@@ -254,15 +270,42 @@ final class MetalStreamRenderer {
         }
         lock.lock()
         guard gen == generation else { lock.unlock(); return }
+        let now = CACurrentMediaTime()
+        if let at, at > now + Self.soon {
+            held.append((image, arrived, at))
+            lock.unlock()
+            clock?.decoded(arrived: arrived, at: now)
+            drawQueue.asyncAfter(deadline: .now() + (at - now), qos: .userInteractive, flags: .enforceQoS) { [weak self] in self?.drawHeld() }
+            return
+        }
         last = image
-        let overtakes = pending?.arrived != nil
+        let overtaken = held.count + (pending?.arrived != nil ? 1 : 0)      // the held ones came before it
+        held = []
         pending = (image, arrived)
         let queueOne = !drawQueued
         drawQueued = true
         lock.unlock()
-        clock?.decoded(arrived: arrived, at: CACurrentMediaTime())
-        if overtakes { clock?.replaced() }
+        clock?.decoded(arrived: arrived, at: now)
+        for _ in 0..<overtaken { clock?.replaced() }
         if queueOne { drawQueue.async { [weak self] in self?.drawPending() } }
+    }
+
+    /// Closer to its time than this, a frame is drawn at once.
+    private static let soon = 0.0005
+
+    /// On `drawQueue`: a held frame's time has come: the newest whose time it is, drawn.
+    private func drawHeld() {
+        lock.lock()
+        let now = CACurrentMediaTime()
+        let due = held.prefix(while: { $0.at <= now + Self.soon })
+        held.removeFirst(due.count)
+        guard let next = due.last else { lock.unlock(); return }
+        let overtaken = due.count - 1 + (pending?.arrived != nil ? 1 : 0)
+        last = next.image
+        pending = (next.image, next.arrived)
+        lock.unlock()
+        for _ in 0..<overtaken { clock?.replaced() }
+        drawPending()
     }
 
     /// The last frame drawn again (a new layout or filter), unless a newer one already waits.
@@ -369,5 +412,50 @@ final class MetalStreamRenderer {
         }
         buffer.commit()
         return true
+    }
+}
+
+/// How long this device takes to decode a frame of the running stream, for FramePace.Lead where iOS's layer draws, which
+/// decodes inside itself and does not say: a decoder of Sill's own, made as Picture Smoothing's is (whose time is the one
+/// measured on Noah's iPhone Duo), decodes the first frames after a keyframe beside it, shows none of them, and goes. Fed on
+/// the stream's queue; `said` hears the time on a queue of its own, once, unless too few frames decoded.
+final class DecodeTimer {
+    /// A fifth of a second at 120.
+    static let frames = 24
+
+    private let session: VTDecompressionSession
+    private let said: (Double) -> Void
+    private var fed = 0
+    private let lock = NSLock()
+    private var times: [Double] = []        // under `lock`
+
+    init?(_ format: CMVideoFormatDescription, said: @escaping (Double) -> Void) {
+        guard let session = MetalStreamRenderer.makeSession(format) else { return nil }
+        self.session = session
+        self.said = said
+    }
+
+    deinit { VTDecompressionSessionInvalidate(session) }
+
+    /// One frame, from the keyframe on, which arrived at `arrived`. False once it needs no more: let go of it.
+    func decode(_ sample: CMSampleBuffer, arrived: Double) -> Bool {
+        let status = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
+                                                       infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
+            if status == noErr, image != nil { self?.decoded(in: CACurrentMediaTime() - arrived) }
+        }
+        fed += 1
+        guard status == noErr else { return false }
+        guard fed == Self.frames else { return true }
+        // The last ones are still decoding: waited for off the stream's queue, and the decoder goes there too.
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            VTDecompressionSessionWaitForAsynchronousFrames(session)
+            lock.lock(); let all = times; lock.unlock()
+            if all.count > Self.frames / 2, let time = FramePace.Lead.typical(all) { said(time) }
+        }
+        return false
+    }
+
+    private func decoded(in time: Double) {
+        lock.lock(); times.append(time); lock.unlock()
     }
 }
