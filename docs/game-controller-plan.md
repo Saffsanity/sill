@@ -97,12 +97,12 @@ a controller is made (turn the device's switch off and on).
   away; and the game library most games and launchers use reads this report only from a controller whose transport begins with
   "Bluetooth": anything else ("Virtual") it takes for the cable's protocol, and would find no button at all.
 
-**Who calls it what, and what each reads** (the four readers of the `gamepad-host` check, written out from what each does):
+**Who should call it what, and what each reads** (the names from each one's own code; the four readers of the `gamepad-host` check, written out from what each does):
 
 | Reader | Its name for it | How it reads it |
 |---|---|---|
 | macOS's Game Controller framework, and games on it | "Sill controller"; its kind is "Xbox One", in detail "Xbox Series X" | by the product |
-| System Settings › Game Controllers | "Sill controller" | the framework's list |
+| System Settings › Game Controllers | "Sill controller" (expected from the framework's name; not read from its own code) | the framework's list |
 | Safari | "Sill controller Extended Gamepad" | through the framework, standard order |
 | Chrome | "Sill controller (… Vendor: 045e Product: 0b13)" | its own map for the product, standard order |
 | A launcher or a game on the common game library | "Xbox Series X Controller", the library's own name for the product | its driver for the product |
