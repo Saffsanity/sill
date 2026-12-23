@@ -120,7 +120,7 @@ MUTANTS += [
 # FrameCushion.swift: the refreshes, how evenly they were filled, the cushion.
 MUTANTS += [
     ("I1 121 shown on a screen of 120", "min(layer.shown, FramePace.rate(intervals).map { max($0, quicker) } ?? .max)", "layer.shown"),
-    ("I3 the count cut to the slower rate in the second of a change", ".map { max($0, quicker) } ?? .max", "?? .max"),
+    ("I3 the count cut to the slower rate in the second of a change", ".map { max($0, quicker) } ?? .max", " ?? .max"),
     ("I4 the slower of the two", "quicker = max(quicker, asked, before)", "quicker = min(asked, before)"),
     ("I2 Even Motion's lead not in the line", "            if let lead { parts.append(\"Even Motion \\(lead) ms\") }\n", ""),
 ]
@@ -197,7 +197,8 @@ CUSHION = [
     ("W1 off unless turned on", "static let defaultOn = true", "static let defaultOn = false"),
     ("W2 on a screen of 60 too", "screen > FramePace.unasked }", "screen >= FramePace.unasked }"),
     ("W3 what was chosen ignored", "defaults.object(forKey: key) == nil ? defaultOn : defaults.bool(forKey: key)", "defaultOn"),
-    ("W4 other words", "Slightly more delay. Recommended on.\"\n    /// The same", "Adds a little delay.\"\n    /// The same"),
+    ("W4 other words", "Avoids stutter. Recommended on.\"\n    /// The same", "Recommended on.\"\n    /// The same"),
+    ("W5 VoiceOver told less", "\"Better paced frame times. Slightly more delay. Avoids stutter. Recommended on.\"", "\"Better paced frame times. Recommended on.\""),
 ]
 only = sys.argv[1:]
 caught = ran = 0

@@ -231,14 +231,15 @@ extension FramePace {
 }
 
 /// Even Motion's switch (Settings, Picture and Display, under Picture Smoothing): this device's own, never sent, on unless
-/// turned off. Noah, 2026-12-22: "Build it as a switch that is on by default", the words his.
+/// turned off. Noah, 2026-12-22: "Build it as a switch that is on by default", the words his
+/// (2026-12-23: they name no rate, as it works at 60 and 30 too).
 enum EvenMotion {
     static let key = "Sill.evenMotion"
     static let defaultOn = true
     static let title = "Even Motion"
-    static let footnote = "Better paced frametimes at 120 fps. Slightly more delay. Recommended on."
-    /// The same for VoiceOver, which spells "fps" out.
-    static let footnoteSpoken = "Better paced frame times at 120 frames per second. Slightly more delay. Recommended on."
+    static let footnote = "Better paced frametimes. Slightly more delay. Avoids stutter. Recommended on."
+    /// The same for VoiceOver, "frame times" as two words.
+    static let footnoteSpoken = "Better paced frame times. Slightly more delay. Avoids stutter. Recommended on."
 
     /// Where it does something: a screen faster than 60 Hz (FramePace.ask: at 60 or less nothing is asked and nothing held).
     static func offered(screen: Int) -> Bool { screen > FramePace.unasked }

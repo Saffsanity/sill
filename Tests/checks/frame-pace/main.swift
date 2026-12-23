@@ -268,6 +268,22 @@ capped.layer(frames: 100, dropped: 0, at: 10); capped.layer(frames: 222, dropped
 capped.refreshed(at: 11, next: 11 + hz120, asked: 120)
 let cap = capped.close(elapsed: 1)
 check(cap.shown == 120 && cap.dropped == 1, "121 shown on a screen of 120 is 120: \(cap)")
+// A second in which Sill asks for another rate: iOS's count is capped at the faster of the two, whichever came first, and what
+// is said to be asked for is the last.
+for (first, then) in [(120, 60), (60, 120)] as [(Int, Int)] {
+    var changed = FramePace.Counts(), t = 11.0
+    changed.layer(frames: 100, dropped: 0, at: 10); changed.layer(frames: 180, dropped: 0, at: 11)
+    // More refreshes at 60 than at 120, so that 60 is the second's typical rate.
+    for (asked, n) in [(first, first == 60 ? 40 : 20), (then, then == 60 ? 40 : 20)] {
+        for _ in 0..<n { changed.refreshed(at: t, next: t + 1 / Double(asked), asked: asked); t += 1 / Double(asked) }
+    }
+    let c = changed.close(elapsed: 1)
+    check(c.shown == 80 && c.screen == 60 && c.asked == then, "from \(first) to \(then) in one second: 80 shown is not cut to 60: \(c)")
+}
+var letGo = FramePace.Counts()
+letGo.refreshed(at: 11, next: 11 + hz120, asked: 60); letGo.refreshed(at: 11 + hz120, next: 11 + 2 * hz120, asked: nil)
+let free = letGo.close(elapsed: 1)
+check(free.asked == nil && free.screen == 120, "nothing asked any more: not what was asked before: \(free)")
 ios.layerSilent()
 ios.layer(frames: 200, dropped: 21, at: 58.6)
 check(ios.closedAlone.shown == nil, "after silence the next reading starts afresh")
@@ -461,6 +477,16 @@ for n in 0..<400 {
     wobbly.append(ticks.turn(arrived: Double(n) / 60 + 0.004, grid: g, lead: 0.004, period: 1.0 / 60))
 }
 check(zip(wobbly, wobbly.dropFirst()).allSatisfy { abs($1.refresh - $0.refresh - 1.0 / 60) < 1e-4 } && !wobbly.contains(where: \.held), "a tick's own few millionths hold nothing")
+// The refreshes a little closer together than the clock says they are: each frame goes by the refresh it had, so nothing adds up
+// to a refresh too many.
+var drifting = FramePace.Cushion(), drifted: [Turn] = []
+let closer = 0.999 / 60
+for n in 0..<2_000 {
+    let g = FramePace.Grid(tick: Double(n) * closer, interval: 1.0 / 60)
+    drifted.append(drifting.turn(arrived: Double(n) * closer + 0.004, grid: g, lead: 0.004, period: 1.0 / 60))
+}
+check(zip(drifted, drifted.dropFirst()).allSatisfy { abs($1.refresh - $0.refresh - closer) < 1e-4 } && !drifted.contains(where: \.held),
+      "a clock a thousandth off adds nothing up: \(drifted.firstIndex(where: \.held).map(String.init) ?? "none held")")
 
 // Another lead: a frame is given the first refresh it can be ready for by that.
 var longer = FramePace.Cushion()
@@ -576,8 +602,8 @@ check(duoLoses(nil).mean > 30 && duoLoses(0.012).mean > 1 && duoLoses(0.016).mos
 
 // MARK: The switch
 
-check(EvenMotion.title == "Even Motion" && EvenMotion.footnote == "Better paced frametimes at 120 fps. Slightly more delay. Recommended on.", "Noah's words")
-check(!EvenMotion.footnoteSpoken.contains("fps") && EvenMotion.footnoteSpoken.contains("120 frames per second"), "and as VoiceOver says them")
+check(EvenMotion.title == "Even Motion" && EvenMotion.footnote == "Better paced frametimes. Slightly more delay. Avoids stutter. Recommended on.", "Noah's words")
+check(EvenMotion.footnoteSpoken == EvenMotion.footnote.replacingOccurrences(of: "frametimes", with: "frame times"), "and as VoiceOver says them")
 check(EvenMotion.offered(screen: 120) && EvenMotion.offered(screen: 80) && !EvenMotion.offered(screen: 60) && !EvenMotion.offered(screen: 30), "only on a screen faster than 60 Hz")
 let suite = "sill.frame-pace.check"
 let kept = UserDefaults(suiteName: suite)!

@@ -38,8 +38,8 @@ taken); with Picture Smoothing it is the screen's own word (`MTLDrawable.present
 
 Noah, 2026-12-22, after trying it at 16 ms on his Duo: "The microstutter is so close to gone"; "Delay doesn't bother me right now. Build
 it as a switch that is on by default". Settings, Picture and Display, under Picture Smoothing, only on a screen faster than 60 Hz;
-each device its own, never sent (`EvenMotion`, key `Sill.evenMotion`). The words are his: "Even Motion", "Better paced frametimes at
-120 fps. Slightly more delay. Recommended on."
+each device its own, never sent (`EvenMotion`, key `Sill.evenMotion`). The words are his: "Even Motion", "Better paced frametimes.
+Slightly more delay. Avoids stutter. Recommended on." (2026-12-23; until then "… at 120 fps", but it works at 60 and 30 too)
 
 Each frame gets a refresh of its own, in order: the first it can be ready for, or the one after where the frame before has that
 one. So one frame is held at most, one refresh at most (8.3 ms at 120). It starts empty; the first two frames that come for one
@@ -161,6 +161,11 @@ In a session after it (2804×1700 at 120, a lead of 16): "The microstutter is so
 varying from 119-121 same with shown", and "I can see it hitch for a frame though", while the Mac's log had a refresh the Mac itself
 skipped about every 4 s. Those no device can fill.
 
+## A session with the switch (2026-12-23)
+
+Noah, streaming to the same Duo with the build of 8ad7cfb37 (the switch, the measured lead): "Even motion works great on and off". No
+numbers were taken from that session, and it was before the screen's rate below, which has not run on a device.
+
 ## The next run on the Duo
 
 `-SillFrameTest motion` (a Debug build, no Mac, under a minute): A without Even Motion, B with it, C with it and looked at, by iOS's
@@ -242,7 +247,9 @@ capped at the screen's refreshes, in a second with a change the faster ones.
 
 ## Open
 
-- The run above: the rule on a real device (the numbers it is made from are the device's, the measuring itself has run only in a
-  simulator, if there), and whether the second decoder costs the picture anything in its fifth of a second.
+- The screen at the stream's rate on a device (`-SillFrameTest rates`).
+- A Mac display of 75: the device's screen stays at 120 until Noah or the Duo's case G says otherwise.
+- The run above: the lead the rule comes to on the Duo, in numbers (by hand Even Motion was good there, on and off), and whether the
+  second decoder costs the picture anything in its fifth of a second.
 - Sill's renderer at 120.
 - The refreshes the Mac skips: the Mac's side.

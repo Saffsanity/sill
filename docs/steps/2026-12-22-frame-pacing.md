@@ -42,3 +42,10 @@ second (`FramePace.ask`, `Hand`; the plan, "The screen at the stream's rate", ha
 - `-SillFrameTest rates` compares them on a device; `test-rates`, `feed-60-asked` and `feed-30-asked` in Scripts/frame-check on the simulator.
 - The simulator's run of the version before (photos, the honest count, Even Motion at 60) is in the plan too: nothing to fix in it.
 Not verified: any of it on a device; what a slower screen saves in battery.
+
+**The words, and Noah's try (2026-12-23).** Noah on his Duo, with the version before the screen's rate (8ad7cfb37): "Even motion works great on
+and off". The line under the switch is now his "Better paced frametimes. Slightly more delay. Avoids stutter. Recommended on.": it names no
+rate, as the switch works at 60 and 30 too. VoiceOver says "frame times".
+- The whole run of `frame-pace`'s mutants left three that no case caught and one that did not compile: the count's cap in a second in which
+  the rate changes (two), what is said to be asked for once nothing is, and a clock a little off adding up. The code was right in all of
+  them; the check has the cases now, and all four are caught.
