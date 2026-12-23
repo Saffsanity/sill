@@ -1031,7 +1031,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   amounts to, and holds it in order with the input around it (`Held.pen`); the
   window list says `pencil` 1, locked or not (as `gestures` and `keyRepeat`: the
   lock refuses the Pencil as it refuses kind 8, and a list without it would have a
-  device say "Update Sill"). `CursorClass` (whether the Mac's cursor is one of
+  device say "Update Sill"). `CursorClass` (`CursorPace`, how often the cursor is read; and whether the Mac's cursor is one of
   AppKit's standard ones, by its fingerprint or its 1×–10× images; pure,
   `Tests/checks/pen`), which `CursorShapeWatcher` asks of each new shape for kind 50.
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs

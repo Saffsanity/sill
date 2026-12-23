@@ -218,6 +218,9 @@ struct CameraHostPolicy {
     /// The holder's name, as its offer last gave it.
     var holderName: String? { holder.map { name(ofKey: $0) } }
 
+    /// No session and no offer: time changes nothing here (`tick`), so nobody need count it.
+    var resting: Bool { sessions.isEmpty && offers.isEmpty }
+
     /// What a demand to session `id` asks for, without its keyframe and token: the app's size and rate
     /// (away, fitted into 1280×720 keeping its shape, sides even), and the bitrate ceiling.
     func demandShape(for id: Int) -> CameraDemand? {

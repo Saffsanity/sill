@@ -25,3 +25,9 @@ A6; each is a commit of its own here, so any one can be dropped. Its section B, 
   (`EachSecond`, while the panel is open), Stats for Nerds' sampler, the reporter to the Mac and the DEBUG readout. Read through for
   views that leaned on that second's redraw for something not published (the pointer's feed, Start in Full Screen's look, the
   idle hold, the pads' readings): each is asked for as it is used, or set beside something published.
+- **A6, the Mac's small timers**: the microphone's and the camera's once-a-second timers run only while there is something to count (a
+  session, an offer in its grace, the output still running: `resting`, `keepTime`), so a Mac with no device wakes for neither. The
+  pointer's shape is read twenty times a second only while the Mac is used, by its own mouse and keys or a device's, and for a second
+  after; twice a second else (`CursorPace`). One read took 0.2 ms here, about 0.4% of a core at twenty a second; asking the window
+  server whether there was input took under 0.1 µs. Sill Camera's own asks, four a second, are left as they are: its queue drops
+  words a second old, the saving is under 0.07% of a core, and a changed camera extension is one macOS has to replace.

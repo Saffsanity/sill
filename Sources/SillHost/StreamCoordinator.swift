@@ -2627,6 +2627,7 @@ package final class StreamCoordinator {
             await bringToDesktop(req, asker: ObjectIdentifier(connection))
         case .input:
             guard let event = passed?.event else { return }     // it does not decode, or a release held back
+            cursorShapes.used()
             let device = ObjectIdentifier(connection)
             guard let rect = currentSourceRect() else {
                 // Nothing streams (between sources, or the stream stopped: the window closed under a

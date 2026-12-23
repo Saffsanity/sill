@@ -223,6 +223,22 @@ do {
     check(r.p.holder == "A", "A turned on again after B: A takes the freed camera")
 }
 
+// MARK: - Nothing to count: the Mac's side keeps no time (`resting`)
+
+do {
+    var r = Run()
+    r.ready()
+    r.on(.appChanged(faceTime))
+    check(r.p.resting, "no device: at rest, an app using Sill Camera or not")
+    r.join(1, key: "A", name: "iPad")
+    check(!r.p.resting, "a session: its limits are counted")
+    r.on(.format(1, offer))
+    r.on(.left(1), after: 1)
+    check(!r.p.resting, "gone with its offer standing: the grace is counted")
+    r.on(.tick, after: P.grace + 0.5)
+    check(r.p.resting && r.p.holder == nil, "the grace over: at rest again")
+}
+
 // MARK: - Moves, leaves, removals: the grace
 
 do {

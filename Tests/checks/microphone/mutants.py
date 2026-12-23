@@ -8,6 +8,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MP = "MicrophonePolicy.swift"
 MW = "Microphone.swift"
 MUTANTS = [
+    ("no time kept for an offer's grace", MP, "{ sessions.isEmpty && offers.isEmpty }", "{ sessions.isEmpty }"),
+    ("no time kept for a session", MP, "{ sessions.isEmpty && offers.isEmpty }", "{ offers.isEmpty }"),
+    ("time kept with nothing to count", MP, "{ sessions.isEmpty && offers.isEmpty }", "{ false }"),
     # The wire.
     ("kind 48 as 250", "StreamMessage.swift", "case microphone = 48", "case microphone = 250"),
     ("the end as type 4", MW, "public static let typeEnd: UInt8 = 3", "public static let typeEnd: UInt8 = 4"),

@@ -72,7 +72,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     }
 
     /// Starts: the switch, Sill Microphone's readiness, the apps and the lock's reading pushed in, the output's
-    /// callbacks set, the policy's second.
+    /// callbacks set (the policy's second: `keepTime`).
     func start(switchOn: Bool) {
         let unlocked = gate.reading == .unlocked
         queue.async { [self] in
@@ -84,12 +84,28 @@ final class MicrophoneReceiver: @unchecked Sendable {
             handle(.appChanged(output.appUses))
             handle(.unlockedChanged(unlocked))
             output.watch()
-            let t = DispatchSource.makeTimerSource(queue: queue)
-            t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(100))
-            t.setEventHandler { [weak self] in self?.second() }
-            t.resume()
-            timer = t
         }
+    }
+
+    /// Whether there is a second to close: a session, an offer, what a device said before its session, or the output
+    /// still running (it stops `idleAfter` after its last source).
+    private var busy: Bool { !policy.resting || !early.isEmpty || output.running }
+
+    /// The policy's second, only while there is something to count. With no device connected Sill's microphone wakes
+    /// nothing.
+    private func keepTime() {
+        guard timer == nil, busy else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(100))
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            second()
+            guard !busy else { return }
+            timer?.cancel()
+            timer = nil
+        }
+        t.resume()
+        timer = t
     }
 
     // MARK: From the coordinator (the main actor): sessions, the trust list, the lock, the switch
@@ -176,6 +192,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
 
     private func handle(_ event: MicrophonePolicy.Host.Event) {
         apply(policy.handle(event, at: now))
+        keepTime()
     }
 
     private func take(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
@@ -184,6 +201,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
             let waits = early.hold((message, connection, arrived), from: ObjectIdentifier(connection), sample: message.payload.first == MicrophoneMessage.typePackets,
                                    size: message.payload.count, small: MicrophoneMessage.maxFormatPayload, at: now)
             Stats.shared.bump(waits ? "mic.early" : "mic.refused.unknown")
+            keepTime()
             return
         }
         // Judged at the more restrictive of the reading as it arrived and the reading now (LockPolicy): what a
