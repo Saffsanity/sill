@@ -483,7 +483,7 @@ console's "audio: …" lines say what happened (the format, the engine and its
 latencies, a line a second, each jump with its size and cause, and in manual
 rendering where each click of a synthetic host's test tone was heard),
 `-SillStats compact|full|off` (Stats for Nerds, docs/stats-plan.md: the overlay on for the run at that size, made-up
-figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery` (the mock's Mac: an
+figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery|cable` (the mock's Mac: an
 older Sill for Mac, whose rows say a newer one shows more; one with a battery), `-SillStatsTick 1` (the mock's figures
 change once a second, as a session's do: the CPU cases), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
 `-statsForNerds 1` (the switch itself, stored on for the run),

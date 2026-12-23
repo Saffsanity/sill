@@ -220,7 +220,7 @@ final class StatsSampler: ObservableObject {
     }
 
     #if DEBUG
-    /// The harness's figures (`-SillStats compact|full`, `-SillStatsMac old|battery`): made up, still, every row shown.
+    /// The harness's figures (`-SillStats compact|full`, `-SillStatsMac old|battery|cable`): made up, still, every row shown.
     func mock(deviceKind: String, mac: String?) {
         mocked = true
         var f = StatsForNerds.Figures()
@@ -236,6 +236,12 @@ final class StatsSampler: ObservableObject {
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
         f.encoder = MacStats.hardware; f.encodeMs = 4.1; f.encodeMaxMs = 9.3; f.captured = 118; f.encoded = 117; f.skipped = 1
         if mac == "battery" { f.macBattery = 82; f.macCharging = true }
+        if mac == "cable" {     // the longest rows: the USB cable, a rate and a target with their reasons, Picture Smoothing
+            f.route = "Wired"; f.link = MacStats.cable; f.linkMbps = 480; f.targetMbps = 160; f.askedMbps = 300
+            f.arriving = 58; f.shown = 58; f.macRate = 60; f.rateReason = .setting
+            f.toShown = .init(typical: 7.9, worst: 14.1); f.decode = .init(typical: 2.1, worst: 4)
+            f.captured = 76; f.encoded = 31; f.sent = 29; f.skipped = 45; f.linkDropped = 2
+        }
         if mac == "old" {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil

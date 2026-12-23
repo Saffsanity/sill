@@ -32,6 +32,8 @@ CASES = {
     # The app's own test: iOS's layer and Sill's renderer at 120 and 60 on this 60 Hz screen.
     "test-duo": ("test", "duo", SCREEN),
     "test-count": ("test", "1734x1080@60,1734x1080@120,1734x1080@120/stamped,1734x1080@60/stamped,1734x1080@60/own,1734x1080@60/own/3,1734x1080@120/own/3", SCREEN),
+    # Whether asking the screen for more costs a frame any time on its way: the same case asked and not, three times each.
+    "test-asked": ("test", ",".join(["2804x1700@120/own/none", "2804x1700@120/own"] * 3 + ["1734x1080@120/none", "1734x1080@120"] * 3), SCREEN),
     # A session with the stand-in Mac.
     "feed-60": ("feed", "2804x1700 60 20", []),
     "feed-120": ("feed", "2804x1700 120 20", SCREEN),
@@ -100,6 +102,13 @@ def ctl(*args, timeout=300, check=True):
 def launch(udid, log, *args):
     return Follow(["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, photos.BUNDLE,
                    "-SillServiceType", "_silltest._tcp", *args], log)
+
+
+def app_pid(udid):
+    """The app's process in the simulator (simctl's own "BUNDLE: PID" does not come through its console)."""
+    r = subprocess.run(["pgrep", "-f", f"/{udid}/.*/Sill.app/Sill"], capture_output=True, text=True)
+    pids = r.stdout.split()
+    return int(pids[-1]) if pids else None
 
 
 def cpu(pid, seconds):
@@ -183,9 +192,10 @@ def main():
                     f.stop()
                     continue
                 c = launch(udid, log, "-SillConnect", f"127.0.0.1:{m.group(1)}", "-SillFrameLog", "1", "-SillStats", "full", *more)
-                pid = c.wait_for(r": (\d+)$", 30)
-                f.wait_for(r"the device: ", 40)
+                if not f.wait_for(r"the device: ", 40):
+                    say(f"{name}: the device reported nothing")
                 began, share = time.time(), None
+                pid = app_pid(udid)
                 for at, pose in (poses[0] if poses else []):
                     time.sleep(max(0, began + at - time.time()))
                     c.log.write(f"-- {pose}\n")
@@ -193,7 +203,7 @@ def main():
                     photos.set_pose(udid, pose)
                 if not poses:
                     time.sleep(4)
-                    share = cpu(int(pid.group(1)), 6) if pid else None
+                    share = cpu(pid, 6) if pid else None
                 ctl("io", udid, "screenshot", "--type=png", "--display=primary-1", os.path.join(out, f"{name}.png"), check=False)
                 f.wait_for(r"frames sent in", 120)
                 time.sleep(0.5)
