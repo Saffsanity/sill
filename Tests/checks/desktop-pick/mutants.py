@@ -1,7 +1,7 @@
 """Mutants of DesktopPick.swift (Sources/StreamProtocol) and DesktopBring.swift (Sources/SillHost): each changes one of them
 in one place, is compiled with the check (main.swift; VirtualDesktopApps.swift, DesktopWindowLedger.swift and
 WindowRestore.swift too, unmutated) and must make it fail. A mutant that does not compile is not counted as caught.
-usage: mutants.py"""
+usage: mutants.py [K9 H1 …]   (only those, by their first word)"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -12,6 +12,9 @@ FILES = {"pick": os.path.join(ROOT, "Sources/StreamProtocol/DesktopPick.swift"),
          "apps": os.path.join(ROOT, "Sources/SillHost/VirtualDesktopApps.swift"),        # compiled, never mutated
          "ledger": os.path.join(ROOT, "Sources/SillHost/DesktopWindowLedger.swift"),     # compiled, never mutated
          "restore": os.path.join(ROOT, "Sources/SillHost/WindowRestore.swift")}         # compiled, never mutated
+# Read by the check as text (where an app is asked for its windows), never compiled here.
+TEXTS = {"coordinator": os.path.join(ROOT, "Sources/SillHost/StreamCoordinator.swift"),
+         "reach": os.path.join(ROOT, "Sources/SillHost/AppWindows.swift")}
 MUTANTS = [
     # The device
     ("D1 off by default", "pick", "    public static let defaultOn = true\n", "    public static let defaultOn = false\n"),
@@ -37,9 +40,24 @@ MUTANTS = [
     ("K6 the app asked without a window", "bring", "        list.contains { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && (", "        list.isEmpty || list.contains { ("),
     ("K7 a menu bar item counts", "bring", " && ($0[kCGWindowLayer as String] as? Int) == 0\n", "\n"),
     ("K8 an unseen window counts", "bring", "\n            && ($0[kCGWindowAlpha as String] as? Double ?? 1) > 0 }", " }"),
-    ("K9 a look a second long", "bring", "    static let lookTimeout = 0.2\n", "    static let lookTimeout = 1.0\n"),
-    ("K10 a slow app asked as often", "bring", "min(1, max(lookEvery, 4 * took))", "lookEvery"),
-    ("K11 a slow app all but forgotten", "bring", "min(1, max(lookEvery, 4 * took))", "max(lookEvery, 40 * took)"),
+    ("K9 no time for a slow app", "bring", "    static let lookTimeout = 1.0\n", "    static let lookTimeout = 0.1\n"),
+    ("K10 a waited app asked on the main thread", "coordinator", "        let told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }", "        let told = AppReach.bring(ask)"),
+    ("K11 the old way's app asked on the main thread", "coordinator", "        let windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: pid) }", "        let windows = WindowSizer.appWindows(pid: pid)"),
+    ("K12 the Dock's windows asked on the main thread", "coordinator", "        return await AppReach.run(on: AppReach.picks) { WindowSizer.unminimize(pid: pid) }", "        return WindowSizer.unminimize(pid: pid)"),
+    ("K13 AppReach on any thread", "reach", "                dispatchPrecondition(condition: .notOnQueue(.main))\n", ""),
+    # An app opened hidden
+    ("H1 taken as shown before it is hidden", "bring", "            if !hidden, done { return .shown }", "            if !hidden { return .shown }"),
+    ("H2 one that shows itself not noticed", "bring", "            if !hidden, done { return .shown }\n", ""),
+    ("H3 hidden for good", "bring", "            if now - opened >= Self.most || now < opened { return .show }\n", ""),
+    ("H4 a clock gone back", "bring", "Self.most || now < opened {", "Self.most {"),
+    ("H5 a panel hidden longer", "bring", ">= Self.otherWindow ? .show : .wait", ">= Self.noWindow ? .show : .wait"),
+    ("H6 a panel shown at once", "bring", "otherWindow = 1.0", "otherWindow = 0.0"),
+    ("H7 no window: only shown", "bring", ">= Self.noWindow ? .showAndAsk : .wait", ">= Self.noWindow ? .show : .wait"),
+    ("H8 three seconds from the opening", "bring", "            if launched == nil { launched = now }", "            if launched == nil { launched = opened }"),
+    ("H9 asked while it launches", "bring", "            guard done else { return .wait }\n", ""),
+    ("H10 the splash's second goes on", "bring", "            other = nil\n", ""),
+    ("H11 the three seconds go on past a window", "bring", "                launched = nil\n", ""),
+    ("H12 the shown line without the device", "bring", "shown as macOS opens it for \\(device).\"", "shown as macOS opens it.\""),
     ("K1 the catalog's 2 s again", "bring", "    static let lookEvery = 0.1\n", "    static let lookEvery = 2.0\n"),
     ("K2 looked at after it was brought", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        waited && elapsed >= 0 && elapsed < wait"),
     ("K3 looked at when no longer waited for", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        fill != nil && elapsed >= 0 && elapsed < wait"),
@@ -111,9 +129,10 @@ MUTANTS = [
     ("X3 said: never filling", "bring", "screens: screens, fill: fill, keepsHome: target.virtual,", "screens: screens, fill: false, keepsHome: target.virtual,"),
     ("X4 said: the Virtual Desktop keeps no home", "bring", "fill: fill, keepsHome: target.virtual,", "fill: fill, keepsHome: false,"),
 ]
+if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[0].split()[0] in sys.argv[1:]]
 caught = 0
 for name, key, old, new in MUTANTS:
-    src = open(FILES[key]).read()
+    src = open(FILES.get(key) or TEXTS[key]).read()
     n = src.count(old)
     if n != 1:
         print(f"{name}: NOT APPLIED (pattern found {n} times)"); continue
@@ -123,11 +142,16 @@ for name, key, old, new in MUTANTS:
         p = os.path.join(OUT, "mutant-" + os.path.basename(f))
         open(p, "w").write(text)
         paths.append(p)
+    texts = []
+    for k, f in TEXTS.items():
+        p = os.path.join(OUT, "mutant-text-" + os.path.basename(f))
+        open(p, "w").write(src.replace(old, new) if k == key else open(f).read())
+        texts.append(p)
     b = subprocess.run(["swiftc", "-O", "-package-name", "sill", *paths, os.path.join(SP, "main.swift"), "-o", os.path.join(OUT, "mutant")],
                        capture_output=True, text=True)
     if b.returncode != 0:
         print(f"{name}: DOES NOT COMPILE\n{b.stderr[:600]}"); continue
-    r = subprocess.run([os.path.join(OUT, "mutant")], capture_output=True, text=True, timeout=300)
+    r = subprocess.run([os.path.join(OUT, "mutant"), *texts], capture_output=True, text=True, timeout=300)
     failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
     ok = r.returncode != 0
     caught += ok

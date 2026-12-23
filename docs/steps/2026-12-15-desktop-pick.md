@@ -135,3 +135,24 @@ launch held taps, typing and picks for up to a second at a time. Now:
 - `desktop-pick`: a launch of eight seconds, the rule before beside the new one: before, held a second at a time for most
   of it; now not at all until its window is there, and at most 0.2 s at a time, a fifth of it, with a splash up. Six mutants (K6
   to K11). Proven as a model and by reading: how long a real launching app holds the call was never measured.
+
+**2026-12-23: the three known defects Noah wanted fixed before the merge ("Just fix them first please.").**
+- *Input held up while an app opens.* The 0.2 s looks above still ran on the main thread, and so did a person's own pick
+  (up to a second an ask, and an app picked again while it launched) and the look in the Dock (`unminimize`). Now every one is
+  asked off it (`AppReach` in AppWindows.swift: picks one after the other, waited apps side by side; it refuses the main
+  thread), and the window is moved and brought forward there too. A slow app has its whole second again, so one that needs
+  more than 0.2 s is no longer brought late. `pause` is gone. For a device on Sill 0.7.x, Open Apps on the Virtual
+  Desktop's look is off the main thread too; its move, of an app that has just answered, is where it was.
+- *An app that was not running showed on its own screen for a moment.* It is opened hidden now (NSWorkspace's
+  `OpenConfiguration.hides`), its first window moved and sized while hidden, and only then shown and brought forward
+  (`DesktopBring.Hidden`). Tried on macOS 27.3 with a small app of our own (one window at 2 % opacity, nothing else
+  touched): opened hidden, its window was never on the window server's on-screen list until it was shown, Accessibility
+  gave the window and took its new place and size while hidden, and its first frame on screen was the new one. AppKit
+  calls a window of a hidden app a dialog (AXDialog) until it shows, so while hidden a window with a minimize button
+  counts as standard. An app that makes no window while hidden is shown after 3 s and asked for one as a Dock click
+  would; one with only a panel or a splash after 1 s; none stays hidden past 10 s, the lock or Quit. Not covered, as before:
+  an app that comes forward by itself as it launches, one running without a window, one whose first window is a splash or
+  a panel (its next window shows where macOS puts it until the next look, 0.1 s).
+- *Two footnotes untrue while Bring Windows to the Desktop is on*: Virtual Display's and Larger Picture's say so now. New
+  words, Noah's to read.
+- `desktop-pick` 152 passed; mutants K9 to K13 and H1 to H12 are this change's.

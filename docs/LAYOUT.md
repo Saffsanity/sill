@@ -666,6 +666,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   way there, `bring`, the Virtual Desktop's home kept as #452's; the lines; TEST ONLY `TestApps.bringToDesktop`; pure,
   `Tests/checks/desktop-pick`) and
   `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
+  `AppReach`, where Bring Windows to the Desktop asks an app for its windows and brings one, on queues of its own and
+  never on the main thread, every device's input's; an app that was not running is opened hidden until its window is
+  where it goes, DesktopBring's `Hidden`;
   `unminimize`, a window back from the Dock; an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
