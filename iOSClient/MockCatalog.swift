@@ -83,6 +83,8 @@ enum MockCatalog {
         let inDock = UserDefaults.standard.integer(forKey: "SillWindowMinimized")
         if inDock > 0, inDock <= client.windows.count { client.windows[inDock - 1].minimized = true }
         client.active = active
+        // `-SillAppsFewOpen 1`: two apps open alone (Code and Notes), so the Apps list's other sections are in view.
+        if UserDefaults.standard.bool(forKey: "SillAppsFewOpen") { client.windows = Array(client.windows[1...2]) }
         client.apps = mockApps
         // `-SillAppsMore 1`: a Mac's worth of apps in the Apps list, with a day each for its sorts by date (kind 63), as a Mac
         // answers; `-SillAppDatesOld 1`: a Mac from before the dates.

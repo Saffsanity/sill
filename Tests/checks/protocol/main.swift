@@ -378,6 +378,8 @@ check("kind 58 is Stats for Nerds' (macStats); 57 and 59 unknown (skipped); the 
       header(58)?.kind == .macStats && header(57)?.kind == .unknown && header(59)?.kind == .unknown
       && StreamMessage.maxHostPayload(for: .macStats) >= StatsWire.maxPayload
       && StreamMessage.maxClientPayload(for: .macStats, clipboardImages: false) >= StatsWire.maxPayload)
+check("kind 63 is the apps' dates (appDates); 62 and 65 unknown (skipped)",
+      header(63)?.kind == .appDates && header(62)?.kind == .unknown && header(65)?.kind == .unknown)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)

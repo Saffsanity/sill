@@ -156,6 +156,13 @@ device keeps working with Macs from the first public build on, or each says why
   "direct", a later word shown as nothing; none away from home) and `linkMbps`; `askedMbps` is kept for a target held
   under what the Quality asks, and no Mac sends it yet; each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
   hello said `stats` 1 or more and that subscribed with no stop since. A later generation says 2 in both places.
+- When the Mac's apps were last used and updated (kind 63, AppDates.swift; branch apps-favorites), once a public build carries it:
+  the window list's `appDates` (1), left out by every host before and while the Mac is locked; a device's kind 63, JSON
+  `{"of":"used"}` or `{"of":"updated"}`, only to a host whose list says 1 or more, and only while its Apps list is open and
+  sorted by that date; the host's, only in answer and to that device alone, `{"of":…,"dates":{bundle identifier: seconds since
+  1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
+  host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
+  favorites themselves, the sort and Show Favorites are the device's own and never sent.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
