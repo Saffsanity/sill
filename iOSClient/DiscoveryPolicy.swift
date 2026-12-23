@@ -882,7 +882,7 @@ enum DiscoveryPolicy {
     struct RowRecord: Hashable {
         var tag: String?
         var door: HomeDoor
-        /// The Mac's version of Sill (`v`, VersionTXT.shown, #496): nil from a Mac before 0.8.0, or a value not in its form.
+        /// The Mac's version of Sill (`v`, VersionTXT.shown, #496): nil from a Mac before 0.7.1, or a value not in its form.
         var version: String? = nil
     }
 

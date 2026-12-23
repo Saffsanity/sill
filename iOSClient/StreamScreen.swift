@@ -333,9 +333,9 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
-    /// Start in Full Screen (#416): the connection the controls last hid for by themselves (`connectedAt`).
+    /// Start in Full Screen (#416): its switch, and this session's start (FullScreenPolicy.Start).
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
-    @State private var startedFor: Date?
+    @State private var start = FullScreenPolicy.Start()
     /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
     /// undo the picture's zoom as fingers' pinch changes hands (`fingersPinch`), and for the tour's pinch row.
     @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
@@ -672,12 +672,10 @@ struct StreamScreen: View {
         .onChange(of: FullScreenPolicy.mustShow(fullScreenSituation)) { _, reason in
             if let reason, chrome != .shown { showChrome(by: reason.rawValue, person: false) }
         }
-        // Start in Full Screen (#416): once per connection, as soon as a hide may start.
-        .onChange(of: FullScreenPolicy.startHides(switchOn: startInFullScreen, connectedAt: client.connectedAt,
-                                                  startedFor: startedFor, fullScreenSituation), initial: true) { _, hides in
-            guard hides else { return }
-            startedFor = client.connectedAt
-            hideChrome(by: "Start in Full Screen")
+        // Start in Full Screen (#416): once, at the session's start, after what the tour owes; turned on during a
+        // session, from the next one (FullScreenPolicy.Start).
+        .onChange(of: startLook, initial: true) { _, look in
+            if start.look(look), hideChrome(by: "Start in Full Screen") { start.hid() }
         }
         // The stream rate follows the panel (`StreamClient.wantedFPS`): re-send when Low Power Mode
         // toggles or the screen's mode changes. Both notifications can arrive off the main thread.
@@ -1248,7 +1246,7 @@ struct StreamScreen: View {
     /// `waitsForClose`: the tour, full screen), and only if the session is still the one it closed in.
     private func afterSettings(_ why: SettingsPane.Close, _ then: @escaping @MainActor () -> Void) {
         guard why.waitsForClose else { then(); return }
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(SettingsPane.closeSeconds))
             guard sameSession(mark) else { return }         // the session ended meanwhile
@@ -1324,6 +1322,15 @@ struct StreamScreen: View {
                                    offConsoleView: client.lockView)
     }
 
+    /// What Start in Full Screen goes by now (FullScreenPolicy.Start). The tour has decided once `considerTour` said so for
+    /// this session, or where it never runs by itself (a Debug build without `-SillTourState`).
+    private var startLook: FullScreenPolicy.Start.Look {
+        let used = [client.lastInputAt, client.lastActionAt].compactMap { $0 }.max()
+        return .init(switchOn: startInFullScreen, session: client.sessionBeganAt,
+                     tourDecided: client.tourSession.decided || !tourStore.automatic,
+                     used: used.flatMap { u in pictureAt.map { u > $0 } } ?? false, situation: fullScreenSituation)
+    }
+
     /// Settings › Full Screen's row: dimmed while a hide could not start (nothing streams, the window does
     /// not fill the screen, something that would bring the controls straight back); the panel itself is
     /// not counted, as the row closes it first.
@@ -1377,13 +1384,14 @@ struct StreamScreen: View {
     /// may start (FullScreenPolicy.hideAllowed). The person's own software keyboard goes with it (a hardware
     /// keyboard's hold stays, and keeps typing to the Mac: HardwareKeyboardPolicy.toggled), and comes back with
     /// the interface. The hint the first few times; VoiceOver hears where the controls went every time.
-    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) {
-        guard chrome == .shown else { return }
+    @discardableResult
+    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) -> Bool {
+        guard chrome == .shown else { return true }
         guard FullScreenPolicy.hideAllowed(fullScreenSituation) else {
             #if DEBUG
             print("full screen: \(how): not now (" + (FullScreenPolicy.mustShow(fullScreenSituation)?.rawValue ?? "something is open") + ")")
             #endif
-            return
+            return false
         }
         keyboardBeforeHide = keyboardWasUp ?? keyboardShown
         if keyboardShown { overlay.toggleKeyboard() }
@@ -1401,6 +1409,7 @@ struct StreamScreen: View {
         #if DEBUG
         print("full screen: hidden by \(how)" + (keyboardBeforeHide ? "; the keyboard comes back with the controls" : ""))
         #endif
+        return true
     }
 
     /// Brings the interface back: the swipe in, a shake, an assistive technology, the pointer at the edge, the
@@ -1578,11 +1587,12 @@ struct StreamScreen: View {
     /// The tour is on screen (not put aside under the pairing overlay).
     private var tourOnScreen: Bool { tour != nil && !overlayShown }
 
-    /// Whether the session a piece of the tour's delayed work began in (`client.connectedAt` then) is
+    /// Whether the session a piece of the tour's delayed work began in (`client.sessionBeganAt` then) is
     /// still the one on screen. A stream screen that has gone keeps its last state, and work it left
     /// waiting would act on it (a DEBUG stand-in pressed a card's Next after its session ended), and
-    /// now write the next session's `client.tourSession`.
-    private func sameSession(_ mark: Date?) -> Bool { client.connected && client.connectedAt == mark }
+    /// now write the next session's `client.tourSession`. A move to another connection is the same session
+    /// (one often moves within its first second, when the tour's decision waits out its beat).
+    private func sameSession(_ mark: Date?) -> Bool { client.connected && client.sessionBeganAt == mark }
     /// The card on screen, if any.
     private var tourCard: TourTopic? { tourOnScreen ? tour?.at : nil }
 
@@ -1685,7 +1695,7 @@ struct StreamScreen: View {
         pictureAt = ProcessInfo.processInfo.systemUptime
         #if DEBUG
         let debug = TourDebug.current
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         if let step = debug.start {
             // A turn later, once the screen has said which layout it is.
             Task { @MainActor in
@@ -1773,7 +1783,7 @@ struct StreamScreen: View {
                 tourLog("waiting until 1.0 s after the \(session.decided && layoutAt > (pictureAt ?? 0) ? "turn" : "picture")")
             }
             #endif
-            let mark = client.connectedAt
+            let mark = client.sessionBeganAt
             tourWait = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(max(0.01, until - ProcessInfo.processInfo.systemUptime)))
                 if !Task.isCancelled, sameSession(mark) { considerTour() }
@@ -1915,7 +1925,7 @@ struct StreamScreen: View {
         case .skip(let s): seconds = s; skip = !tourSkipPressed
         }
         if skip { tourSkipPressed = true }
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(seconds))
             guard sameSession(mark), tour?.at == run.at, tourOnScreen else { return }

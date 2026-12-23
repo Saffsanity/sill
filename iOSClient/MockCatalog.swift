@@ -504,7 +504,7 @@ enum MockCatalog {
 
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
-        client.connectedAt = Date().addingTimeInterval(c == .legacy ? -10 : -60)
+        client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.
@@ -696,7 +696,7 @@ enum MockCatalog {
         case pairingrequired // Require pairing turned on while this device was connected without pairing
         case asleep          // the automatic reconnect's dials of a listed row not answered: "Mac mini isn’t answering. It may be asleep…" (issue #69)
         case tiles           // tiles with stored preview pictures and Home / Work / Other groups
-        case versions        // each Mac's version of Sill beside its word (#496): 0.8.0, a nightly's build, an older Mac's none, Not paired's none, a long name, a Remote row
+        case versions        // each Mac's version of Sill beside its word (#496): 0.7.1, a nightly's build, an older Mac's none, Not paired's none, a long name, a Remote row
     }
 
     /// How the connect screen starts in a case: the card unfolded, on the typed path, and the
@@ -862,15 +862,15 @@ enum MockCatalog {
             client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), studio]
             client.status = DiscoveryPolicy.reconnectLine(mac: "Mac mini", failed: DiscoveryPolicy.reconnectQuietAfter, direct: false)
         case .versions:
-            // A 0.8.0 Mac on Wi-Fi, a nightly over the cable (its build too), one reached Direct, an older Mac (no `v`:
+            // A 0.7.1 Mac on Wi-Fi, a nightly over the cable (its build too), one reached Direct, an older Mac (no `v`:
             // nothing extra), a Mac this device has not paired (no version beside "Not paired"), a long name whose title
             // truncates before the word does, and a Remote row (no Bonjour record: none).
-            client.macs = [versioned(studio, "0.8.0"),
-                           versioned(home("Mac mini", .wired, saved: true, homeTLS: true, cable: true), "0.8.0 (1712)"),
-                           versioned(home("MacBook Air", .direct, saved: true, homeTLS: true), "0.8.0"),
+            client.macs = [versioned(studio, "0.7.1"),
+                           versioned(home("Mac mini", .wired, saved: true, homeTLS: true, cable: true), "0.7.1 (1712)"),
+                           versioned(home("MacBook Air", .direct, saved: true, homeTLS: true), "0.7.1"),
                            home("Office iMac", .wifi, saved: true, homeTLS: true),
-                           versioned(home("Living Room iMac", .wifi), "0.8.0"),
-                           versioned(home("Noah Saffer’s MacBook Pro in the Studio", .wifi, saved: true, homeTLS: true), "0.8.0 (1712)"),
+                           versioned(home("Living Room iMac", .wifi), "0.7.1"),
+                           versioned(home("Noah Saffer’s MacBook Pro in the Studio", .wifi, saved: true, homeTLS: true), "0.7.1 (1712)"),
                            remote("Mac mini (2)", "0123456789ABCDEF")]
         case .tiles:
             // The Mac mini twice, as on Noah's iPad (2026-10-27): its Wired row, taken for it by its Bonjour

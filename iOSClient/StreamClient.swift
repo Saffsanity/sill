@@ -48,8 +48,8 @@ struct FoundMac: Identifiable, Hashable {
     /// The row's word, and VoiceOver's label and hint for it (DiscoveryPolicy.rowWord): how the Mac is
     /// reachable, as before, or "Not paired", "Wired" for an unpaired Mac over the cable, "Update Sill".
     let homeWord: DiscoveryPolicy.RowWord
-    /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.8.0". Nil
-    /// for a Mac before 0.8.0, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
+    /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.7.1". Nil
+    /// for a Mac before 0.7.1, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
     let version: String?
 
     init(name: String, endpoint: NWEndpoint?, route: Route, macID: String? = nil, savedByName: String? = nil,
@@ -71,7 +71,7 @@ struct FoundMac: Identifiable, Hashable {
     var id: String { route == .remote ? "remote:\(macID ?? name)" : "\(route.rawValue):\(name)" }
     /// The word at the end of its row: "Remote" for a saved Mac dialed away from home, else its home
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
-    /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.8.0".
+    /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.7.1".
     var word: String? {
         route == .remote ? "Remote" : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
     }
@@ -294,10 +294,14 @@ final class StreamClient: ObservableObject {
     /// Bumped once per answer that refused something: the panel plays the warning haptic and
     /// announces it.
     @Published var settingsRefusals = 0
-    /// When this connection became ready (a remote one: its first window list, since with TLS 1.3
-    /// the device is ready before the Mac has judged its certificate); nil while disconnected. The
-    /// panel gives the first state two seconds before it calls the Mac an older one.
-    @Published var connectedAt: Date?
+    /// When this session's connection became ready (a remote one: its first window list, since with TLS 1.3
+    /// the device is ready before the Mac has judged its certificate), and when the session did, which a move to
+    /// another connection keeps (SessionClock); nil while disconnected.
+    @Published var sessionClock = SessionClock()
+    /// The connection's: the panel gives its first state two seconds before it calls the Mac an older one.
+    var connectedAt: Date? { sessionClock.connectedAt }
+    /// The session's: what it does once is marked by it (StreamScreen).
+    var sessionBeganAt: Date? { sessionClock.beganAt }
     /// The next pick's token: strictly increasing for the life of the process, never reset, so an
     /// answer can never be taken for one to an earlier connection's pick.
     private var settingsToken = 1
@@ -431,8 +435,9 @@ final class StreamClient: ObservableObject {
     }
     /// What the automatic tour decided (TourPolicy.nextSession): this session's, kept here rather
     /// than with the stream screen, which goes with its session, so the automatic reconnect's
-    /// session can go on with it. StreamScreen reads and writes it. Main thread.
-    var tourSession = TourSession()
+    /// session can go on with it. StreamScreen reads and writes it. Published: Start in Full Screen waits for its
+    /// decision (FullScreenPolicy.Start). Main thread.
+    @Published var tourSession = TourSession()
 
     /// A session is connected (markConnected, remoteSessionReady), `reconnected` when the automatic
     /// reconnect made it: the tour's decision and the device's auto-lock hold both carry the session
@@ -2299,7 +2304,7 @@ final class StreamClient: ObservableObject {
         cancelHomeAsk(idleStatus: false)
         connected = true
         askedNearby = false
-        connectedAt = Date()
+        sessionClock.began(at: Date())
         pinRefusedRows = []
         status = "Connected to \(name)"
         updateDiscovery()   // stops the nearby browser; the network one keeps running
@@ -2976,7 +2981,7 @@ final class StreamClient: ObservableObject {
         settingsExpiry?.cancel()
         settingsExpiry = nil
         lastRttMaxMs = nil
-        connectedAt = Date()
+        sessionClock.moved(at: Date())
         lastAutoDesktop = .distantPast
         desktopRecheck?.cancel()           // the new connection's first list decides afresh
         desktopRecheck = nil
@@ -3990,7 +3995,7 @@ final class StreamClient: ObservableObject {
         settings.reset()
         soundAcrossMove = nil
         settingsProblem = nil
-        connectedAt = nil
+        sessionClock.ended()
         settingsExpiry?.cancel()
         settingsExpiry = nil
         lastRttMaxMs = nil
