@@ -90,7 +90,8 @@ enum SettingsMenus {
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
-        /// The Keys group: Arrow Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        /// The Keys group: Arrow Keys, Function Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
+        /// Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
@@ -343,6 +344,7 @@ enum SettingsMenus {
             add("text fields")
             add("the clipboard", h.clipboard)
             add("arrow keys", h.arrowKeys)
+            add("function keys")
             add("the Apps list")
             add("modifier keys")
             add("dictated line breaks")

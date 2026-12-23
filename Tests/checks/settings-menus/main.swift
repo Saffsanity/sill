@@ -213,10 +213,10 @@ check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mod
 check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h = all; h.touchMode = false; return h }(), device: "iPad")
       == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
 check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") 
-      == "Text fields, the clipboard, arrow keys, the Apps list, modifier keys, dictated line breaks, ⌘ shortcuts")
-check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, the clipboard, the Apps list")
+      == "Text fields, the clipboard, arrow keys, function keys, the Apps list, modifier keys, dictated line breaks, ⌘ shortcuts")
+check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, the clipboard, function keys, the Apps list")
       && M.summary(.keyboard, { var h = pad; h.clipboard = false; return h }(), device: "iPad")
-      == "Text fields, the Apps list, modifier keys, dictated line breaks")
+      == "Text fields, function keys, the Apps list, modifier keys, dictated line breaks")
 check("Keyboard for Text Fields on every device and Mac, an older one too", [all, phone, pad, duo, older].allSatisfy { h in
     [Row.textFields].allSatisfy { M.shows($0, h) && !$0.macs && $0.kind == .setting } })
 check("Game Controllers", M.summary(.controllers, all, device: "iPad") == "A connected controller, the touch controller")

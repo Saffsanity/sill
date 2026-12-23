@@ -163,7 +163,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyboard's Hangul and Hanja): their usages, the window list's `keyRepeat` from which a
   Mac has them (`generation` 3, `macHasThem`), and why they are the Mac's keys 104 and
   102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); pure, checked by
-  `Tests/checks/key-strokes` and `key-repeat`. `InputSource.swift` — the Mac's input source
+  `Tests/checks/key-strokes` and `key-repeat`. `SpecialKey.swift` — an Apple keyboard's
+  function row as its icons say (#297, `InputEvent.specialKey`): the twelve names of the wire,
+  brightness to volume, and the window list's `specialKeys` from which a Mac takes them
+  (`generation` 1, `macTakes`); pure, checked by `Tests/checks/special-keys` and `protocol`.
+  `InputSource.swift` — the Mac's input source
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
   tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `Audio.swift` — the Mac's sound
@@ -530,6 +534,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   numeric pad on the arrows, which the Mac's own ⌃← and F11 look for, on a key's down and
   repeats and never its up, and which key of a pair is down; pure, `Tests/checks/key-flags`,
   against the events CoreGraphics makes),
+  `SpecialKeys` (a device's press of the function row as its icon says, #297: which key of its
+  own with fn, or which button of `ev_keymap.h`'s in a system event, an Apple keyboard's posts
+  on the Mac, with the modifiers held on its down alone; pure, `Tests/checks/special-keys`,
+  against CoreGraphics' events and the header's numbers),
   `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
   `PointerTravel`, where it is counted from: the last event while a device drives, else the
   Mac's pointer; pure, `Tests/checks/pointer-delta`),
@@ -1509,6 +1517,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the shortcut and by selection, on input sources of the host's own
   (`SILL_TEST_INPUT_SOURCES`); and a key held after Caps Lock or a switch, in each of Caps
   Lock's choices, now and before, by `Tests/checks/keyboard-switch`'s scripted iPad (#513).
+  `Scripts/special-keys-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-12-21-function-keys.md) runs one such host and one that is locked (about
+  15 s): each of the function row's icons, ⇧⌥ with the volume and a plain F5 as they would be
+  posted, a name nobody knows, and a locked Mac's list and presses (#297).
   `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
@@ -2008,14 +2020,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
   in StreamScreen.swift take it, issue #113), `BackgroundStay` (Stay Connected in the Background, PR #448:
   `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
-  time as Sill leaves; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
-  Keys, `Sill.arrowKeys`, off unless turned on, offered on an iPhone alone: Settings › This iPhone › Keys,
-  issue #287, PR #315; off the six caps that name a key, as before; on the four arrows after shift in a row
-  that scrolls, `Strip`: every cap 44 pt or wider, as many whole as fit so, six at most (five at 320 pt), 0.6
-  of the next showing, the fades at an edge with caps past it, the end; VoiceOver's action on every cap and
-  the cap it moves to, `voiceOverFocus`; the words, `Copy`; pure, `Tests/checks/phone-key-row` with
-  PhonePortraitLayout's row; pbxproj A315/F315; KeyRow and `PhoneKeyStrip` in PortraitStreamScreen.swift
-  draw it, the Settings panel's `keys` group has the switch), `VersionLabel` (this app's version and build as its bundle says
+  time as Sill leaves; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
+  off unless turned on: Arrow Keys, `Sill.arrowKeys`, offered on an iPhone alone, issue #287, PR #315, and Function
+  Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
+  caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:
+  as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
+  (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
+  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
+  `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
+  `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
+  panel's `keys` group has the switches), `VersionLabel` (this app's version and build as its bundle says
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
@@ -2220,7 +2234,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
-  to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `TouchHold` (the
+  to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `FunctionKey` (F1 to F12
+  on Sill's own keys, FunctionKeys.swift, issue #297: each one's icon, words, F key and `SpecialKey`; what a tap and a
+  hold press, `presses`, by Standard Function Keys, `Sill.standardFunctionKeys`, and by whether the Mac takes the icons;
+  `FunctionCaps`, the caps under fingers: a tap at its lift, a hold after half a second, down until the finger leaves;
+  pure, `Tests/checks/function-keys`; pbxproj A297/F297) and `FunctionCapFace` (its cap, the icon over the F number;
+  pbxproj A297A/F297F), `TouchHold` (the
   picture's touch and hold in Direct Touch, issue #178, PR #292: with this
   device's Hold, Then Drag on, `Sill.holdThenDrag`, on unless turned off (Noah,
   2026-11-20), never sent, a right click at the lift, or a drag with the left

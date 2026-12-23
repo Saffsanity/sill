@@ -1097,6 +1097,9 @@ final class StreamClient: ObservableObject {
     var macSwitching: HardwareKeyMap.Mac {
         HardwareKeyMap.Mac(takesInputSource: InputSource.macTakes(hostInputSource), capsLockSwitches: hostCapsLockSwitches)
     }
+    /// Whether this session's Mac takes a press of the function row as its icons say (`WindowList.specialKeys`: 1, SpecialKey);
+    /// nil from a Mac before it and while it is locked, which gets the plain F1 to F12. Cleared with the session.
+    @Published var hostSpecialKeys: Int?
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
     /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
     /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
@@ -4586,6 +4589,7 @@ final class StreamClient: ObservableObject {
         keyframeAsks = 0
         hostPinch = nil
         hostInputSource = nil
+        hostSpecialKeys = nil
         hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
@@ -4980,6 +4984,8 @@ final class StreamClient: ObservableObject {
         case .magnify, .rotate: guard PinchRouting.macTakes(hostPinch) else { return }
         // Nor a switch of its input source, but to one that says it takes it (`inputSource`, InputSource).
         case .inputSource: guard InputSource.macTakes(hostInputSource) else { return }
+        // Nor a key of the function row as its icon says (`specialKeys`, SpecialKey).
+        case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { return }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -5314,6 +5320,7 @@ final class StreamClient: ObservableObject {
         case .text: pointerNote(.other, "text")
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
         case .inputSource: pointerNote(.other, "a keyboard switch")
+        case .specialKey(let name, _): pointerNote(.other, "the \(name) key")
         case .magnify(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a pinch's \(phase)")
         case .rotate(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a turn's \(phase)")
         }
@@ -5556,6 +5563,7 @@ final class StreamClient: ObservableObject {
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostInputSource = list.inputSource
+                if self.hostSpecialKeys != list.specialKeys { self.hostSpecialKeys = list.specialKeys }
                 if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
