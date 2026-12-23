@@ -281,6 +281,9 @@ public enum DesktopDisplays {
     /// VoiceOver's label for today's button: with one stop, and from a Mac before this.
     public static let todaysLabel = "Show the full Mac desktop"
 
+    /// VoiceOver's hint while a tap takes the Mac back from an app in its full screen.
+    public static let returnsHint = "Goes back from the full-screen app to the desktop."
+
     /// The button's symbols: a screen's, and the Virtual Desktop's (a dashed screen).
     public static let desktopSymbol = "desktopcomputer"
     public static let virtualSymbol = "rectangle.dashed"
@@ -304,7 +307,7 @@ public enum DesktopDisplays {
         public var accessibilityValue: String?
         /// "Shows the next display." while a tap steps, else "Shows the Mac’s desktop."; nil with today's.
         public var accessibilityHint: String?
-        /// A tap asks the Mac for the next stop (kind 47) rather than picking the Desktop.
+        /// A tap sends kind 47 rather than picking the Desktop: the Mac's next stop, or back from an app in full screen.
         public var steps: Bool
     }
 
@@ -315,12 +318,14 @@ public enum DesktopDisplays {
     /// the Desktop, it does not step. `virtual`: the Virtual Desktop's stop (`WindowList.desktopVirtual`,
     /// phase 2b); on it, `virtualSymbol` over "Virtual", and VoiceOver's "Virtual Desktop, 3 of 3". `virtualFirst`: this
     /// device starts on the Virtual Desktop, so the places count from it (`place`): it is the first dot, and VoiceOver's
-    /// "Virtual Desktop, 1 of 3", then "Display 1, DELL U2723QE, 2 of 3" on "Desktop 1".
+    /// "Virtual Desktop, 1 of 3", then "Display 1, DELL U2723QE, 2 of 3" on "Desktop 1". `returns`: a tap takes the Mac back
+    /// from an app in its full screen (`WindowList.desktopReturns`); the label names the stop it comes back to, which is the
+    /// one shown, and never the next.
     public static func button(displays: Int?, current: Int?, names: [String]?, desktopStreams: Bool, virtual: Int? = nil,
-                              virtualFirst: Bool = false) -> Button {
+                              virtualFirst: Bool = false, returns: Bool = false) -> Button {
         guard let n = shown(displays: displays, current: current), let count = displays else {
             return Button(symbol: desktopSymbol, label: "Desktop", dots: 0, lit: 0, counter: nil, accessibilityLabel: todaysLabel,
-                          accessibilityValue: nil, accessibilityHint: nil, steps: false)
+                          accessibilityValue: nil, accessibilityHint: returns ? returnsHint : nil, steps: returns)
         }
         let onVirtual = virtual == n
         let at = place(n, of: count, virtual: virtual, virtualFirst: virtualFirst)
@@ -330,8 +335,8 @@ public enum DesktopDisplays {
                       counter: desktopStreams && count > maxDots ? "\(at)/\(count)" : nil,
                       accessibilityLabel: "Desktop",
                       accessibilityValue: onVirtual ? "\(virtualDesktopName), \(at) of \(count)" : value(n, of: count, names: names, at: at),
-                      accessibilityHint: desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",
-                      steps: desktopStreams)
+                      accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",
+                      steps: desktopStreams || returns)
     }
 
     /// The button's words under its symbol: "Desktop" with one stop, from a Mac before this, or when which

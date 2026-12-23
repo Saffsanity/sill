@@ -294,6 +294,21 @@ final class WindowSizer {
         return Self.axWindow(matching: window, in: app)
     }
 
+    /// The Accessibility element of a window minimized to the Dock: among its app's minimized windows (Accessibility lists
+    /// them, whichever desktop shows) by title, else frame, else the only one there is.
+    func minimizedElement(for window: SCWindow) -> AXUIElement? {
+        guard AXIsProcessTrusted(), let pid = window.owningApplication?.processID else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        let its = Self.minimizedWindows(of: app)
+        return Self.axWindow(matching: window, among: its) ?? (its.count == 1 ? its[0] : nil)
+    }
+
+    /// Out of the Dock, as a click on it there. False when the app says no; one too busy to answer may still do it.
+    static func unminimize(_ element: AXUIElement) -> Bool {
+        CommandOutcome(AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)) != .refused
+    }
+
     /// Resolves `window` to its AX element and records its current frame, without moving it.
     /// Nil if Accessibility is off or the window cannot be matched (see `axWindow`).
     func placement(for window: SCWindow) -> Placement? {
@@ -422,7 +437,12 @@ final class WindowSizer {
     private static func axWindow(matching window: SCWindow, in app: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let candidates = value as? [AXUIElement], !candidates.isEmpty else { return nil }
+              let candidates = value as? [AXUIElement] else { return nil }
+        return axWindow(matching: window, among: candidates)
+    }
+
+    private static func axWindow(matching window: SCWindow, among candidates: [AXUIElement]) -> AXUIElement? {
+        guard !candidates.isEmpty else { return nil }
         // The timeout on `app` does not carry over to its windows: a busy app would otherwise hold
         // the main thread for the ~1.5 s default per candidate.
         for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }

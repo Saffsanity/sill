@@ -3524,7 +3524,9 @@ struct WindowLightsMenu: View {
                 // The circles in one line, also with the green light's words on two ("Exit Full Screen").
                 HStack(alignment: .top, spacing: 6) {
                     light(.close, Color(hex: 0xFF5F57), "xmark", "Close")
-                    light(.minimize, Color(hex: 0xFEBC2E), "minus", "Minimize")
+                    // In the Dock already: the yellow light brings it back, as a tap on the thumbnail does.
+                    light(.minimize, Color(hex: 0xFEBC2E), MinimizedWindow.light(window).symbol, MinimizedWindow.light(window).label,
+                          spoken: MinimizedWindow.light(window).action)
                     light(.fullScreen, Color(hex: 0x28C840), FullScreenLight.symbol(window), FullScreenLight.label(window),
                           spoken: window.fullScreen == true ? FullScreenLight.label(window) : nil)
                 }
@@ -3590,7 +3592,7 @@ private struct WindowThumbnail: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default) { onSelect() }
             .accessibilityAction(named: "Close window") { onCommand(.close) }
-            .accessibilityAction(named: "Minimize window") { onCommand(.minimize) }
+            .accessibilityAction(named: Text(MinimizedWindow.light(window).action)) { onCommand(.minimize) }
             .accessibilityAction(named: Text(FullScreenLight.action(window))) { onCommand(.fullScreen) }
             .accessibilityAction(named: "Move left") { onMove(-1) }
             .accessibilityAction(named: "Move right") { onMove(1) }
@@ -3623,7 +3625,35 @@ private struct WindowThumbnail: View {
             .anchorPreference(key: WindowMenuAnchorKey.self, value: .bounds) { menuOpen ? $0 : nil }
     }
 
+    /// In the Dock (`WindowInfo.minimized`): its last picture dimmed, or its app's icon where the Mac has none, under the mark.
     @ViewBuilder private var preview: some View {
+        if window.minimized == true {
+            ZStack {
+                if image != nil {
+                    picture.overlay(Color.black.opacity(0.5))
+                    minimizedMark(height * 0.36)
+                } else {
+                    Palette.thumbBody
+                    AppIcon(image: icon, name: window.appName, size: height * 0.5, radius: height * 0.5 * 0.29, fontSize: height * 0.2)
+                        .opacity(0.6)
+                    minimizedMark(height * 0.24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(4)
+                }
+            }
+        } else {
+            picture
+        }
+    }
+
+    private func minimizedMark(_ size: CGFloat) -> some View {
+        Image(systemName: MinimizedWindow.symbol)
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.92))
+            .shadow(color: .black.opacity(0.6), radius: 2)
+    }
+
+    @ViewBuilder private var picture: some View {
         if let image {
             Image(uiImage: image)
                 .resizable()
@@ -3732,7 +3762,7 @@ struct AppDrawer: View {
                                 DrawerRow(height: 50,
                                           highlighted: app.bundleID == activeBundleID,
                                           title: app.name,
-                                          trailing: app.windows.count == 1 ? "1 window" : "\(app.windows.count) windows",
+                                          trailing: MinimizedWindow.count(app.windows),
                                           action: { show(app) }) {
                                     AppIcon(image: client.icons[app.bundleID], name: app.name,
                                             size: 32, radius: 9, fontSize: 12)
@@ -3929,12 +3959,9 @@ struct AppDrawer: View {
             launch(app.bundleID)
             return
         }
-        guard !app.windows.isEmpty else { return }
-        var target = app.windows[0]
-        if case .window(let id) = client.active,
-           let index = app.windows.firstIndex(where: { $0.id == id }) {
-            target = app.windows[(index + 1) % app.windows.count]
-        }
+        var streaming: UInt32?
+        if case .window(let id) = client.active { streaming = id }
+        guard let target = MinimizedWindow.next(of: app.windows, streaming: streaming) else { return }
         client.select(.window(target.id))
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
     }

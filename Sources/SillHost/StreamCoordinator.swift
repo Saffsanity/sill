@@ -265,7 +265,7 @@ package final class StreamCoordinator {
         case .none: return SourceChange.nothing
         case .desktop: return SourceChange.desktop
         case .window(let id):
-            guard let w = catalog.infos.first(where: { $0.id == id }) else { return "window \(id)" }
+            guard let w = catalog.listed.first(where: { $0.id == id }) else { return "window \(id)" }
             return SourceChange.name(window: w.appName, title: w.title)
         }
     }
@@ -508,6 +508,13 @@ package final class StreamCoordinator {
     /// The window that streams, when its Space did not come to a screen though a device touched it: nothing of a device
     /// lands meanwhile, for what shows there is another window (`comesBack`).
     private var outOfReach: CGWindowID?
+    /// The Mac is on its way back from an app in its full screen (`goBackFromFullScreen`): a second press meanwhile is none.
+    private var goingBack = false
+    /// What streamed when a window list last said that the Desktop button goes back (`WindowList.desktopReturns`): a press
+    /// that comes once the Mac left the app by itself still shows the Desktop.
+    private var saidReturns: StreamSource?
+    /// The devices' picks, counted: one that waited for its window to come out of the Dock gives way to a later one.
+    private var picks = 0
     /// The app of the window `select` last resolved, so the sound still finds it while a regular-mode
     /// window streams on off the catalog's list (`windowsChanged`'s looks, issue #57; `audioKey`).
     private var streamedPID: (window: CGWindowID, pid: pid_t)?
@@ -3512,6 +3519,7 @@ package final class StreamCoordinator {
         guard now - lastActivationAt > 2 else { return }
         lastActivationAt = now
         holdUntil = now + FullScreenPick.Coming.all + FullScreenPick.Coming.first + 0.5
+        if catalog.fullScreen[w.windowID] != nil { catalog.openingFullScreen(w.windowID) }      // the person swiped away, and is back in it
         Task { @MainActor in
             let came = await self.bringSpaceForward(w)
             guard self.active == .window(w.windowID) else { return }     // another source meanwhile, whose select took the held input
@@ -3543,6 +3551,8 @@ package final class StreamCoordinator {
         if found == nil { found = await catalog.resolveWindow(id: cmd.id) }
         guard let w = found else { return .refused }
         if cmd.action == .fullScreen { pressedFullScreen = (cmd.id, CFAbsoluteTimeGetCurrent()) }
+        // Full screen for one in the Dock: out of it first. Its close button works there; Minimize has nothing to do.
+        if cmd.action == .fullScreen, inDock(cmd.id), !(await bringOutOfDock(cmd.id)) { return .refused }
         guard !synthetic, isAway(cmd.id) else { return sizer.perform(cmd.action, on: w) }
         if cmd.action != .fullScreen, let element = sizer.element(for: w) { return WindowSizer.perform(cmd.action, element: element) }
         var watched: SCWindow?
@@ -3552,6 +3562,118 @@ package final class StreamCoordinator {
         let outcome = sizer.perform(cmd.action, on: w)
         if let watched, active == .window(watched.windowID), !WindowCatalog.isOnScreen(watched.windowID) { _ = await bringSpaceForward(watched) }
         return outcome
+    }
+
+    // MARK: Back from the Mac's full screen (DesktopReturn; Noah, 2026-12-23)
+
+    /// The displays the Desktop button's press goes back on, as `spaces` are: the app in full screen that streams, or a picked
+    /// one the Desktop's stop shows.
+    private func desktopReturns(_ spaces: MacSpaces?) -> [String] {
+        guard let spaces, active != .none, lockAllowed.actsOnWindows else { return [] }
+        var leaving: CGWindowID?
+        if case .window(let id) = active, asItIs?.window == id { leaving = id }
+        return catalog.desktopReturn.returns(spaces, stop: catalog.desktopStop?.uuid, leaving: leaving)
+    }
+
+    /// The displays `keys` from the full-screen app back to the desktop each showed last: by a window there, else by the
+    /// Mac's own shortcut for the Space beside it (DesktopReturn.Going). Whether it came or not, the next press steps.
+    private func goBackFromFullScreen(_ keys: [String], askedBy who: String) async {
+        goingBack = true
+        defer { goingBack = false }
+        let streams = active
+        for key in keys {
+            guard let now = SpaceReader.read(),
+                  var going = catalog.desktopReturn.way(key, in: now, last: catalog.lastDesktops, listed: catalog.windows.map(\.windowID)) else { continue }
+            let started = CFAbsoluteTimeGetCurrent()
+            var asked = started, refused = false, byShortcut = false
+            steps: while !shuttingDown, lockAllowed.actsOnWindows, active == streams, !switching {
+                let spaces = SpaceReader.read(), at = CFAbsoluteTimeGetCurrent()
+                let step = going.next(spaces, elapsed: at - asked, refused: refused)
+                refused = false
+                switch step {
+                case .window(let id):
+                    if let w = catalog.window(id: id) { refused = !(await bringSpaceForward(w)) } else { refused = true }
+                    asked = CFAbsoluteTimeGetCurrent()
+                case .left, .right:
+                    byShortcut = true
+                    refused = !(await pressSpaceShortcut(step == .left ? .previousSpace : .nextSpace, onDisplay: key))
+                    asked = CFAbsoluteTimeGetCurrent()
+                case .wait:
+                    try? await Task.sleep(for: .milliseconds(Int(DesktopReturn.Going.look * 1000)))
+                case .here:
+                    Stats.shared.bump("desk.back")
+                    print(DesktopReturn.backLine(spaces.flatMap { DesktopReturn.number(of: going.desktop, on: key, in: $0) }, device: who,
+                                                 ms: Int((at - started) * 1000), byShortcut: byShortcut))
+                    break steps
+                case .givenUp:
+                    print(DesktopReturn.stayedLine(device: who))
+                    break steps
+                }
+            }
+            catalog.desktopReturn.done(key)
+        }
+        await catalog.refreshWindows()
+        broadcastList()
+    }
+
+    /// The Mac's own shortcut for the Space beside the one display `key` shows, as a device's three-finger swipe posts it
+    /// (GestureChords). macOS takes it for the display the pointer is on, so the pointer goes there first. False when that
+    /// shortcut is off, or this host posts none.
+    private func pressSpaceShortcut(_ action: GestureAction, onDisplay key: String) async -> Bool {
+        guard !gesturesDry, case .chord(_, _, let keyCode, let flags) = GestureChords.chord(for: action, table: hotKeyTable()) else { return false }
+        let id = WindowCatalog.activeDisplayIDs().first {
+            CGDisplayCreateUUIDFromDisplayID($0).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } == key
+        }
+        if let id, let to = DesktopDisplays.pointerTarget(pointer: CGEvent(source: nil)?.location, on: CGDisplayBounds(id)) {
+            pointer.sillMoved()
+            CGWarpMouseCursorPosition(to)
+            darken.stepped()
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        injector.chord(keyCode: keyCode, flags: flags)
+        return true
+    }
+
+    // MARK: Windows in the Dock (Noah, 2026-12-23)
+
+    /// Whether the window is minimized to the Dock: by the last look, or now (a device's list can be two seconds behind).
+    private func inDock(_ id: CGWindowID) -> Bool {
+        guard !synthetic else { return false }
+        return catalog.minimized[id] != nil || SpaceReader.read()?.minimized.contains(id) == true
+    }
+
+    /// A minimized window out of the Dock, by Accessibility, as a click on it there would bring it: true once a screen shows
+    /// it and the list has it as any other. One that comes back on a desktop no screen shows has that desktop brought too.
+    /// What streams goes on meanwhile, and stays when it does not come.
+    private func bringOutOfDock(_ id: CGWindowID) async -> Bool {
+        guard !synthetic, lockAllowed.actsOnWindows else { return false }
+        var found = catalog.minimized[id] ?? catalog.window(id: id)
+        if found == nil { found = await catalog.resolveWindow(id: id) }
+        guard let w = found else { return false }
+        let app = w.owningApplication?.applicationName ?? "?", started = CFAbsoluteTimeGetCurrent()
+        if !WindowCatalog.isOnScreen(id) {
+            let staged = stage.placement.flatMap { $0.windowID == id ? $0.element : nil }
+            guard let element = staged ?? sizer.minimizedElement(for: w), WindowSizer.unminimize(element) else {
+                print(DesktopBring.staysInDockLine(app: app))
+                return false
+            }
+            while CFAbsoluteTimeGetCurrent() - started < DesktopBring.dockWait, !WindowCatalog.isOnScreen(id) {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            if !WindowCatalog.isOnScreen(id), !(await bringSpaceForward(w)) { return false }
+        }
+        // ScreenCaptureKit's list has it a moment after the window server does.
+        for _ in 0..<5 {
+            await catalog.refreshWindows()
+            if catalog.minimized[id] == nil, catalog.window(id: id) != nil {
+                Stats.shared.bump("win.outOfDock")
+                print(DesktopBring.outOfDockLine(app: app, ms: Int((CFAbsoluteTimeGetCurrent() - started) * 1000)))
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        print(DesktopBring.staysInDockLine(app: app))
+        return false
     }
 
     // MARK: Source switching
@@ -3576,6 +3698,15 @@ package final class StreamCoordinator {
             if let r = restartOf, source != r || stageHold?.blocksStaging == true {
                 pickArrivedWhileSwitching = source; pickArrivedWhy = why
             }
+            return
+        }
+        picks += 1
+        if case .window(let id) = source, inDock(id) {
+            // Minimized: out of the Dock first, while what streams goes on; then a pick like any (this rule again, for a
+            // restart may have begun meanwhile). A later pick has won.
+            let mine = picks
+            guard await bringOutOfDock(id), picks == mine else { return }
+            await handlePick(source, why: why, caller: caller)
             return
         }
         // A pick of a window the catalog lists is the person's choice of it as it shows now: a tab switch
@@ -3832,6 +3963,8 @@ package final class StreamCoordinator {
             // covers): that Space first. Accessibility reaches it only then, and only then is it drawn. A restart leaves
             // the Mac as it is.
             let onSills = virtualDisplay && stage.isStaged && stage.placement?.windowID == id
+            // In the Mac's full screen: the desktop its display shows now is where the Desktop button goes back to.
+            if comeForward, !onSills, lockAllowed.actsOnWindows, catalog.fullScreen[id] != nil { catalog.openingFullScreen(id) }
             if comeForward, !onSills, lockAllowed.actsOnWindows, isAway(id) {
                 if await bringSpaceForward(w) {
                     await catalog.refreshWindows()
@@ -4098,8 +4231,18 @@ package final class StreamCoordinator {
     /// pointer to its centre so the device's arrow shows at once. Ignored unless the Desktop streams, and
     /// mid-switch, so a second quick tap never skips a stop. A step whose stop does not stream goes back to
     /// the choice before it. A test host steps through its SILL_TEST_DISPLAYS and never moves the pointer.
+    ///
+    /// First of all it goes back from an app in the Mac's full screen that a device picked (DesktopReturn), a window
+    /// streaming or not: the Desktop shows, then the Mac slides to the desktop the app was picked from. The press after that steps.
     private func nextDesktopDisplay(askedBy who: String) async {
-        guard active == .desktop, !switching else { return }
+        guard !switching, !goingBack, !shuttingDown else { return }
+        let back = synthetic ? [] : desktopReturns(SpaceReader.read())
+        if !back.isEmpty || active != .none && active != .desktop && saidReturns == active {
+            if active != .desktop { await handlePick(.desktop, why: .picked(device: who, fromNothing: false)) }
+            if !back.isEmpty { await goBackFromFullScreen(back, askedBy: who) }
+            return
+        }
+        guard active == .desktop else { return }
         // A fresh look at the displays before every step, whatever the last one's age: a display that went since (the
         // stage's, removed as the Desktop came back: "display 1 of 3" with two screens, 2026-11-12) is no stop.
         if !synthetic { await catalog.refreshWindows() }
@@ -7371,6 +7514,8 @@ package final class StreamCoordinator {
         if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }
         // On the desktop an app in full screen covers: that desktop first, for Accessibility moves nothing on it till then.
         if let id = listed, isAway(id), let w = catalog.window(id: id), await bringSpaceForward(w) { await catalog.refreshWindows() }
+        // A thumbnail's window in the Dock: out of it, then brought as any.
+        if let id = req.window, inDock(id), !(await bringOutOfDock(id)) { return }
         if let bundleID = req.app {
             pendingLaunch = nil             // nothing is picked, an earlier launch's window neither
             desktopLaunches.took(bundleID)  // asked again: waited for afresh below if it still has no window
@@ -7862,6 +8007,9 @@ package final class StreamCoordinator {
         if case .window(let id) = active {
             if await followTabSwap(for: id) { return }
             guard let w = infos.first(where: { $0.id == id }) else {
+                // Minimized while it streamed: the Desktop in its place, as a device asked for it by itself while such a
+                // window left its list. It is listed still, so no device would ask now (DiscoveryPolicy.autoDesktop).
+                if catalog.minimized[id] != nil { missingPolls = 0; await select(.desktop, why: .minimized); return }
                 // Alive on the virtual display even if the on-screen list dropped it.
                 if virtualDisplay, stage.isStaged, Self.liveBounds(of: id) != nil { broadcastList(); return }
                 // Leaving full screen, a window is off every list for a second or two. Give it
@@ -8055,7 +8203,7 @@ package final class StreamCoordinator {
     }
 
     private func listMessage(offConsoleView: Bool = false) -> StreamMessage {
-        var list = WindowList(macName: macName, windows: catalog.infos, active: active, launchID: launchID,
+        var list = WindowList(macName: macName, windows: catalog.listed, active: active, launchID: launchID,
                               hostVersion: hostVersion, protocol: SillProtocol.current,
                               gestures: TrackpadGesture.generation, clipboard: clipboard.advertised,
                               pencil: PenInput.generation)
@@ -8124,6 +8272,9 @@ package final class StreamCoordinator {
             // The Virtual Desktop's stop, while it is in the cycle (phase 2b): the button's "Virtual" there.
             list.desktopVirtual = DesktopDisplays.virtualNumber(in: stops)
         }
+        // The Desktop button goes back from an app in the Mac's full screen (DesktopReturn): with one stop too.
+        saidReturns = !goingBack && !desktopReturns(catalog.spaces).isEmpty ? active : nil
+        list.desktopReturns = saidReturns != nil ? true : nil
         // A locked Mac's list: no windows, no clipboard, `locked`, and off console `offConsole`
         // (LockPolicy); unlocked, as it is, byte for byte. Which went last, for `lockChanged`.
         let reading = lockReading
@@ -8156,7 +8307,7 @@ package final class StreamCoordinator {
         // Mac locks before they go).
         let shows = lockAllowed.appsAndIcons
         if shows {
-            print("Catalog → \(connection.endpoint): \(catalog.infos.count) windows, \(catalog.allIcons.count) icons, \(catalog.installedApps.count) apps")
+            print("Catalog → \(connection.endpoint): \(catalog.listed.count) windows, \(catalog.allIcons.count) icons, \(catalog.installedApps.count) apps")
         } else {
             print("Catalog → \(connection.endpoint): no windows, icons or apps (this Mac is locked)")
         }
