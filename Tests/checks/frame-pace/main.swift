@@ -11,15 +11,28 @@ typealias Spread = FramePace.Spread
 // MARK: What Sill asks the screen for
 
 let full = FramePace.Ask(minimum: 80, maximum: 120, preferred: 120)
+func only(_ hz: Int) -> FramePace.Ask { .init(minimum: hz, maximum: hz, preferred: hz) }
 check(FramePace.ask(stream: 120, screen: 120) == full, "a stream of 120 on a screen of 120: \(String(describing: FramePace.ask(stream: 120, screen: 120)))")
-check(FramePace.ask(stream: 61, screen: 120) == full, "61 is more than an unasked screen shows")
-check(FramePace.ask(stream: 75, screen: 120) == full, "a 75 Hz monitor's stream: the screen's rate, not the stream's")
-check(FramePace.ask(stream: 60, screen: 120) == nil, "a stream of 60 asks for nothing: as before")
-check(FramePace.ask(stream: 30, screen: 120) == nil, "nor one of 30")
-check(FramePace.ask(stream: nil, screen: 120) == nil, "nothing streams: nothing asked")
-check(FramePace.ask(stream: 120, screen: 60) == nil, "a screen of 60 has no more to give")
+check(FramePace.ask(stream: 60, screen: 120) == only(60), "60 for a stream of 60: no more than it takes")
+check(FramePace.ask(stream: 30, screen: 120) == only(30) && FramePace.ask(stream: 24, screen: 120) == only(24) && FramePace.ask(stream: 40, screen: 120) == only(40), "30, 24 and 40, which both kinds of ProMotion screen have")
+check(FramePace.ask(stream: 20, screen: 120) == only(40) && FramePace.ask(stream: 15, screen: 120) == only(30) && FramePace.ask(stream: 10, screen: 120) == only(30), "a rate only an iPhone has, or none: each frame twice or three times as long")
+for stream in [48, 50, 59, 61, 72, 75, 80, 90, 100, 119, 144] {
+    check(FramePace.ask(stream: stream, screen: 120) == full, "\(stream) fits no slower rate both kinds of screen have: the fastest")
+}
+// While the hand moves: never less than 60, and no less than at rest.
+check(FramePace.ask(stream: 30, screen: 120, hand: true) == only(60) && FramePace.ask(stream: 60, screen: 120, hand: true) == only(60), "60 while the hand moves over 30 or 60")
+check(FramePace.ask(stream: 24, screen: 120, hand: true) == full && FramePace.ask(stream: 40, screen: 120, hand: true) == full, "24 and 40 do not fit 60")
+for stream in 1...144 {
+    let rest = FramePace.ask(stream: stream, screen: 120)!, hand = FramePace.ask(stream: stream, screen: 120, hand: true)!
+    check(hand.preferred >= 60 && hand.preferred >= rest.preferred && (hand == full || hand.preferred % stream == 0), "\(stream): no less than 60 nor than at rest, and as even: \(rest) \(hand)")
+    if stream > 60 { check(hand == rest && rest == full, "\(stream): over 60 the touches come as often as they did, and nothing changes under a gesture") }
+    if rest.preferred < 120 { check(rest.preferred % stream == 0, "\(stream): every frame as long as the next at \(rest)") }
+}
+check(FramePace.ask(stream: nil, screen: 120) == nil && FramePace.ask(stream: 0, screen: 120) == nil, "nothing streams: nothing asked")
+check(FramePace.ask(stream: 120, screen: 60) == nil && FramePace.ask(stream: 30, screen: 60) == nil, "a screen of 60: iOS decides, as before")
 check(FramePace.ask(stream: 120, screen: 0) == nil, "no screen")
-check(FramePace.ask(stream: 120, screen: 75) == .init(minimum: 75, maximum: 75, preferred: 75), "a 75 Hz external display: never past what it has")
+check(FramePace.ask(stream: 120, screen: 75) == only(75) && FramePace.ask(stream: 75, screen: 75) == only(75), "a 75 Hz external display: never past what it has")
+check(FramePace.ask(stream: 60, screen: 75) == only(75), "nor a rate it cannot show, 60 on one of 75")
 check(FramePace.ask(stream: 120, screen: 100) == .init(minimum: 80, maximum: 100, preferred: 100), "a 100 Hz one")
 for screen in 61...240 {
     let a = FramePace.ask(stream: 120, screen: screen)!
@@ -27,8 +40,8 @@ for screen in 61...240 {
 }
 
 // A flicked scroll's coast: a step for each picture the stream can show.
-check(FramePace.steps(full) == 120 && FramePace.steps(FramePace.ask(stream: 75, screen: 120)) == 120, "a coast at the screen's rate while it is asked for")
-check(FramePace.steps(nil) == 60 && FramePace.steps(FramePace.ask(stream: 60, screen: 120)) == 60, "60 steps otherwise, as before")
+check(FramePace.steps(full) == 120 && FramePace.steps(FramePace.ask(stream: 75, screen: 120, hand: true)) == 120, "a coast at the screen's rate while it is asked for")
+check(FramePace.steps(nil) == 60 && FramePace.steps(FramePace.ask(stream: 60, screen: 120, hand: true)) == 60 && FramePace.steps(FramePace.ask(stream: 30, screen: 120, hand: true)) == 60, "60 steps otherwise, as before")
 check(FramePace.steps(.init(minimum: 75, maximum: 75, preferred: 75)) == 75, "never more than the screen has")
 
 // MARK: When, and for how long
@@ -53,6 +66,22 @@ check(moves([1, 1.01, 1.02, 1.03], at: 1.52) && !moves([1, 1.01, 1.02, 1.03], at
 check(moves([1, 1.01, 1.02, 1.03, 1.6], at: 1.5) && !moves([1, 1.01, 1.02, 1.03, 1.6], at: 1.61), "a lone frame afterwards does not carry it on")
 check(moves([], inputs: [2], at: 2) && moves([], inputs: [2], at: 2.49) && !moves([], inputs: [2], at: 2.51), "a touch counts at once, and as long")
 check(FramePace.linger >= 0.25 && FramePace.linger <= 1, "between a pause in a scroll and a wasted screen: \(FramePace.linger) s")
+
+/// The hand's rate and the one at rest: when each is asked for, by touches at `touches` on a screen that refreshes 60 times a second.
+func changes(_ touches: [Double], until end: Double) -> [(Double, Bool)] {
+    var h = FramePace.Hand(), out: [(Double, Bool)] = [], due = touches[...]
+    for n in 0..<Int(end * 60) {
+        let t = Double(n) / 60
+        while let touch = due.first, touch <= t { due.removeFirst(); if h.used(at: touch) { out.append((touch, true)) } }
+        if h.refreshed(at: t) { out.append((t, false)) }
+        check(h.on == (out.last?.1 ?? false), "said when it changes")
+    }
+    return out
+}
+let gesture = changes((0..<120).map { 1 + Double($0) / 60 }, until: 6)
+check(gesture.count == 2 && gesture[0] == (1, true) && abs(gesture[1].0 - 4) < 0.05 && !gesture[1].1, "once up at the first touch, once down a second after the last: \(gesture)")
+check(changes([1, 1.9, 2.8, 3.7], until: 4.6).count == 1, "a finger that stands still for less than a second changes nothing")
+check(changes([], until: 3).isEmpty && changes([1, 3], until: 5).map(\.1) == [true, false, true, false], "nobody there; and twice")
 
 // MARK: Spread
 
@@ -109,7 +138,7 @@ check(FramePace.rate([1.0 / 80, 1.0 / 80]) == 80, "80")
 // MARK: A second of iOS's layer
 
 /// Frames at `times`, ticks at `ticks` (each `interval` after the last), one second closed.
-func second(_ times: [Double], ticks: [Double], interval: Double, own: Bool = false, asked: Bool = true) -> FramePace.Second {
+func second(_ times: [Double], ticks: [Double], interval: Double, own: Bool = false, asked: Int? = 120) -> FramePace.Second {
     var c = FramePace.Counts()
     var all = times.map { ($0, true) } + ticks.map { ($0, false) }
     all.sort { $0.0 == $1.0 ? $0.1 && !$1.1 : $0.0 < $1.0 }
@@ -122,10 +151,10 @@ func every(_ interval: Double, from: Double = 0, count: Int) -> [Double] { (0..<
 
 let at120 = second(every(hz120, from: 0.004, count: 120), ticks: every(hz120, from: hz120, count: 120), interval: hz120)
 var ideal = FramePace.Second()
-ideal.handed = 120; ideal.overtaken = 0; ideal.even = FramePace.Even(); ideal.screen = 120; ideal.asked = true
+ideal.handed = 120; ideal.overtaken = 0; ideal.even = FramePace.Even(); ideal.screen = 120; ideal.asked = 120
 check(at120 == ideal, "120 on 120: \(at120)")
-let at60 = second(every(hz120, from: 0.004, count: 120), ticks: every(1.0 / 60, from: 1.0 / 60, count: 60), interval: 1.0 / 60, asked: false)
-check(at60.handed == 120 && at60.overtaken == 60 && at60.screen == 60 && !at60.asked, "120 on a screen held to 60: every other one overtaken: \(at60)")
+let at60 = second(every(hz120, from: 0.004, count: 120), ticks: every(1.0 / 60, from: 1.0 / 60, count: 60), interval: 1.0 / 60, asked: nil)
+check(at60.handed == 120 && at60.overtaken == 60 && at60.screen == 60 && at60.asked == nil, "120 on a screen held to 60: every other one overtaken: \(at60)")
 let slow = second(every(1.0 / 60, from: 0.004, count: 60), ticks: every(hz120, from: hz120, count: 120), interval: hz120)
 check(slow.handed == 60 && slow.overtaken == 0, "60 on 120: none")
 let pair = second([0.001, 0.002, 0.003, 0.012], ticks: every(hz120, from: hz120, count: 3), interval: hz120)
@@ -142,7 +171,7 @@ check(lateTwo.overtaken == 1, "and still finds two in one: \(lateTwo)")
 var bare = FramePace.Counts()
 for t in every(hz120, count: 60) { bare.came(at: t, own: false, clocked: false) }
 let unclocked = bare.close(elapsed: 0.5)
-check(unclocked.handed == 120 && unclocked.overtaken == nil && unclocked.screen == nil && !unclocked.asked,
+check(unclocked.handed == 120 && unclocked.overtaken == nil && unclocked.screen == nil && unclocked.asked == nil,
       "no ticks: the screen is not counted, and nothing was asked of it: \(unclocked)")
 check(unclocked.shown == nil && unclocked.dropped == nil && unclocked.decoded == nil && unclocked.toShown == nil && unclocked.decode == nil,
       "what iOS's layer did not say is nil, never 0")
@@ -159,24 +188,24 @@ extension FramePace.Counts {
 // A tick with no length is no tick.
 var broken = FramePace.Counts()
 broken.came(at: 0.1, own: false, clocked: true)
-broken.refreshed(at: 0.2, next: 0.2, asked: true)
+broken.refreshed(at: 0.2, next: 0.2, asked: 120)
 check(broken.closedAlone.screen == nil && broken.closedAlone.overtaken == nil, "a tick of no length counts nothing")
 
 // Frames that came after the tick, before the clock's thread told of it, wait for the next one.
 var after = FramePace.Counts()
 for t in [0.5, 0.5005, 0.5006] { after.came(at: t, own: false, clocked: true) }
-after.refreshed(at: 0.5002, next: 0.5002 + hz120, asked: true)
-after.refreshed(at: 0.5002 + hz120, next: 0.5002 + 2 * hz120, asked: true)
+after.refreshed(at: 0.5002, next: 0.5002 + hz120, asked: 120)
+after.refreshed(at: 0.5002 + hz120, next: 0.5002 + 2 * hz120, asked: 120)
 check(after.closedAlone.overtaken == 1, "two after the tick are one picture at the next, once: \(after.closedAlone)")
 
 // Across a second's end: a frame that waits for its refresh is the next second's.
 var across = FramePace.Counts()
 across.came(at: 0.990, own: false, clocked: true)
-across.refreshed(at: 0.992, next: 1.0, asked: true)
+across.refreshed(at: 0.992, next: 1.0, asked: 120)
 across.came(at: 0.994, own: false, clocked: true)
 let before = across.close(elapsed: 1)
 across.came(at: 0.996, own: false, clocked: true)
-across.refreshed(at: 1.0, next: 1.008, asked: true)
+across.refreshed(at: 1.0, next: 1.008, asked: 120)
 let next = across.close(elapsed: 1)
 check(before.handed == 2 && before.overtaken == 0 && next.handed == 1 && next.overtaken == 1, "a frame waiting at the second's end is overtaken in the next: \(before) \(next)")
 // The clock stands still (Sill in the background) while frames go on: none of them wait for it.
@@ -184,13 +213,13 @@ var still = FramePace.Counts()
 for t in every(hz120 / 2, count: 240) { still.came(at: t, own: false, clocked: true) }
 _ = still.close(elapsed: 1)
 still.came(at: 5.001, own: false, clocked: true)
-still.refreshed(at: 5.002, next: 5.002 + hz120, asked: true)
+still.refreshed(at: 5.002, next: 5.002 + hz120, asked: 120)
 check(still.closedAlone.overtaken == 0, "frames of a second without one refresh are forgotten: \(still.closedAlone)")
 // A frame that came unclocked drops what waited.
 var off = FramePace.Counts()
 off.came(at: 1.999, own: false, clocked: true)
 off.came(at: 1.9995, own: false, clocked: false)
-off.refreshed(at: 2, next: 2 + hz120, asked: true)
+off.refreshed(at: 2, next: 2 + hz120, asked: 120)
 check(off.closedAlone.overtaken == 0, "a clock that stopped forgets the frames that waited for it")
 
 // Against an oracle: random frames and rates, ticks on time or missing.
@@ -236,9 +265,25 @@ check(ios.closedAlone.shown == nil, "two readings at one time say nothing")
 // Beside the screen's refreshes: never more shown than those, however far apart the two readings were.
 var capped = FramePace.Counts()
 capped.layer(frames: 100, dropped: 0, at: 10); capped.layer(frames: 222, dropped: 1, at: 11)
-capped.refreshed(at: 11, next: 11 + hz120, asked: true)
+capped.refreshed(at: 11, next: 11 + hz120, asked: 120)
 let cap = capped.close(elapsed: 1)
 check(cap.shown == 120 && cap.dropped == 1, "121 shown on a screen of 120 is 120: \(cap)")
+// A second in which Sill asks for another rate: iOS's count is capped at the faster of the two, whichever came first, and what
+// is said to be asked for is the last.
+for (first, then) in [(120, 60), (60, 120)] as [(Int, Int)] {
+    var changed = FramePace.Counts(), t = 11.0
+    changed.layer(frames: 100, dropped: 0, at: 10); changed.layer(frames: 180, dropped: 0, at: 11)
+    // More refreshes at 60 than at 120, so that 60 is the second's typical rate.
+    for (asked, n) in [(first, first == 60 ? 40 : 20), (then, then == 60 ? 40 : 20)] {
+        for _ in 0..<n { changed.refreshed(at: t, next: t + 1 / Double(asked), asked: asked); t += 1 / Double(asked) }
+    }
+    let c = changed.close(elapsed: 1)
+    check(c.shown == 80 && c.screen == 60 && c.asked == then, "from \(first) to \(then) in one second: 80 shown is not cut to 60: \(c)")
+}
+var letGo = FramePace.Counts()
+letGo.refreshed(at: 11, next: 11 + hz120, asked: 60); letGo.refreshed(at: 11 + hz120, next: 11 + 2 * hz120, asked: nil)
+let free = letGo.close(elapsed: 1)
+check(free.asked == nil && free.screen == 120, "nothing asked any more: not what was asked before: \(free)")
 ios.layerSilent()
 ios.layer(frames: 200, dropped: 21, at: 58.6)
 check(ios.closedAlone.shown == nil, "after silence the next reading starts afresh")
@@ -263,7 +308,7 @@ check(noTime.close(elapsed: 0).handed == 1, "no time: the count itself")
 
 // MARK: The console's line
 
-check(at120.line == "120 to iOS's layer, 0 overtaken, 0 repeated, screen 120 Hz (asked)", at120.line)
+check(at120.line == "120 to iOS's layer, 0 overtaken, 0 repeated, screen 120 Hz (asked for 120)", at120.line)
 check(unclocked.line == "120 to iOS's layer, screen not counted", unclocked.line)
 check(said.line == "0 to iOS's layer, 117 shown, 4 dropped, screen not counted", said.line)
 var full1 = drawn
@@ -333,6 +378,25 @@ check(twice.close() == Even(repeats: 1, longest: 16.7), "a second's first frame 
 twice.placed(at: 12 * hz120, stamp: 11 * hz120, interval: 0)
 check(twice.close() == Even(), "no interval, nothing counted")
 
+
+// A stream slower than the screen: each frame has as many refreshes as the two rates make, and only more are repeats.
+/// As `even`, for a stream of `rate`: (refresh number, the Mac's frame number) on a screen of 120.
+func evenAt(_ rate: Double, _ frames: [(Double, Double)], period: Bool = true) -> Even {
+    var e = FramePace.Evenness()
+    let each = 120 / rate
+    for n in 0..<10 { e.placed(at: (Double(n) * each).rounded(.up) * hz120, stamp: Double(n) / rate, interval: hz120, period: period ? 1 / rate : nil) }
+    _ = e.close()
+    for (r, m) in frames { e.placed(at: ((9 * each).rounded(.up) + r) * hz120, stamp: (9 + m) / rate, interval: hz120, period: period ? 1 / rate : nil) }
+    return e.close()
+}
+check(evenAt(60, [(2, 1), (4, 2), (6, 3)]) == Even(longest: 16.7), "60 on 120: two each: \(evenAt(60, [(2, 1), (4, 2), (6, 3)]))")
+check(evenAt(60, [(2, 1), (5, 2), (6, 3)]) == Even(repeats: 1, longest: 25), "one a refresh late: \(evenAt(60, [(2, 1), (5, 2), (6, 3)]))")
+check(evenAt(60, [(2, 1), (6, 3)]) == Even(repeats: 2, macs: 2, longest: 33.3), "one the Mac never made leaves two: \(evenAt(60, [(2, 1), (6, 3)]))")
+check(evenAt(60, [(2, 1), (7, 3)]) == Even(repeats: 3, macs: 2, longest: 41.7), "and the third is not the Mac's: \(evenAt(60, [(2, 1), (7, 3)]))")
+check(evenAt(75, [(2, 1), (3, 2), (5, 3), (6, 4), (8, 5)]) == Even(longest: 16.7), "75 on 120: one and two in turn, no repeat: \(evenAt(75, [(2, 1), (3, 2), (5, 3), (6, 4), (8, 5)]))")
+check(evenAt(60, [(2, 1), (5, 2)], period: false) == Even(), "with no word of the stream's rate, 60 has no rhythm of the screen's")
+check(evenAt(60, (1...40).map { (Double(4 * $0), Double(2 * $0)) }).repeats == 8, "a film of 30 in a stream of 60: until it is known for one")
+
 // In a second's count: said with the refreshes, and with the cushion in place of what came for one refresh.
 var evened = FramePace.Counts()
 for n in 0..<10 {
@@ -340,11 +404,11 @@ for n in 0..<10 {
     evened.placed(at: Double(n == 9 ? 8 : n) * hz120, stamp: Double(n) * hz120, interval: hz120, held: n > 6, cushioned: true)
 }
 check(evened.closedAlone.even == nil && evened.closedAlone.overtaken == nil, "no refreshes, nothing of them")
-evened.refreshed(at: 10 * hz120, next: 11 * hz120, asked: true)
+evened.refreshed(at: 10 * hz120, next: 11 * hz120, asked: 120)
 let evenSecond = evened.close(elapsed: 1)
 check(evenSecond.even == Even(unseen: 1, longest: nil, held: 3) && evenSecond.overtaken == 1, "with the cushion, overtaken is what it could not place: \(evenSecond)")
 evened.placed(at: 10 * hz120, stamp: 10 * hz120, interval: hz120, held: false, cushioned: false)
-evened.refreshed(at: 11 * hz120, next: 12 * hz120, asked: true)
+evened.refreshed(at: 11 * hz120, next: 12 * hz120, asked: 120)
 let evenNext = evened.close(elapsed: 1)
 check(evenNext.even == Even(repeats: 1, longest: 16.7) && evenNext.overtaken == 0, "the run goes on over a second's end: \(evenNext)")
 var plain = FramePace.Counts()
@@ -352,16 +416,16 @@ for t in [0.5, 0.501] {
     plain.came(at: t * hz120, own: false, clocked: true)
     plain.placed(at: hz120, stamp: t * hz120, interval: hz120, held: false, cushioned: false)
 }
-plain.refreshed(at: hz120, next: 2 * hz120, asked: true)
+plain.refreshed(at: hz120, next: 2 * hz120, asked: 120)
 check(plain.closedAlone.overtaken == 1 && plain.closedAlone.even?.unseen == 1, "without the cushion one overtaken is one, not two: \(plain.closedAlone)")
 var saidEven = at120
 saidEven.even = Even(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 40)
-check(saidEven.line == "120 to iOS's layer, 0 overtaken, 3 repeated (1 the Mac skipped), longest 16.7 ms, 40 held, screen 120 Hz (asked)", saidEven.line)
+check(saidEven.line == "120 to iOS's layer, 0 overtaken, 3 repeated (1 the Mac skipped), longest 16.7 ms, 40 held, screen 120 Hz (asked for 120)", saidEven.line)
 saidEven.lead = 16.7
-check(saidEven.line == "120 to iOS's layer, 0 overtaken, 3 repeated (1 the Mac skipped), longest 16.7 ms, 40 held, Even Motion 16.7 ms, screen 120 Hz (asked)", saidEven.line)
+check(saidEven.line == "120 to iOS's layer, 0 overtaken, 3 repeated (1 the Mac skipped), longest 16.7 ms, 40 held, Even Motion 16.7 ms, screen 120 Hz (asked for 120)", saidEven.line)
 saidEven.lead = nil
 saidEven.even = Even()
-check(saidEven.line == "120 to iOS's layer, 0 overtaken, 0 repeated, screen 120 Hz (asked)", saidEven.line)
+check(saidEven.line == "120 to iOS's layer, 0 overtaken, 0 repeated, screen 120 Hz (asked for 120)", saidEven.line)
 
 // MARK: The cushion
 
@@ -383,6 +447,46 @@ check(turns([0.5, 0.6, 0.7, 0.8]) == "1! 2+ 2+ 2+", "a burst: one held, never mo
 check(turns([0.5, 0.7, 1.5, 2.5, 4.5, 5.5]) == "1! 2+ 3+ 4+ 5 6", "a refresh nothing came for empties it: \(turns([0.5, 0.7, 1.5, 2.5, 4.5, 5.5]))")
 check(turns([0.5, 0.7, 40.5, 41.5]) == "1! 2+ 41! 42", "after a still picture the first goes at once: \(turns([0.5, 0.7, 40.5, 41.5]))")
 check(turns([0.5, 2.5, 4.5, 6.5]) == "1! 3! 5! 7!", "60 a second on 120: all at once")
+
+// A stream slower than the screen: as many refreshes apart as its frames are, whatever jitter, once one came late.
+func turns(_ ready: [Double], every: Double) -> String {
+    var c = FramePace.Cushion()
+    return ready.map { r -> String in
+        let t = c.turn(arrived: r * hz120 - 0.004, grid: zero, lead: 0.004, period: every * hz120)
+        return "\(Int((t.refresh / hz120).rounded()))" + (t.once ? "!" : "") + (t.held ? "+" : "")
+    }.joined(separator: " ")
+}
+check(turns([0.5, 2.5, 4.5, 6.5], every: 2) == "1! 3 5 7", "60 on 120, even: none held: \(turns([0.5, 2.5, 4.5, 6.5], every: 2))")
+check(turns([0.9, 2.9, 5.1, 6.9, 8.9, 11.1], every: 2) == "1! 3 6! 8+ 10+ 12", "one late, and from then on each two after the last: \(turns([0.9, 2.9, 5.1, 6.9, 8.9, 11.1], every: 2))")
+check(turns([0.5, 0.6, 0.7, 0.8], every: 2) == "1! 2+ 2+ 2+", "a burst: one held, one refresh at most: \(turns([0.5, 0.6, 0.7, 0.8], every: 2))")
+check(turns([0.5, 4.5, 6.5], every: 2) == "1! 5! 7", "a frame missing: the next at once")
+check(turns((0..<11).map { Double($0) * 1.6 + 0.99 }, every: 1.6) == "1! 3 5 7+ 8 10+ 11 13 15+ 16 18+", "75 on 120: eight refreshes for five frames: \(turns((0..<11).map { Double($0) * 1.6 + 0.99 }, every: 1.6))")
+check(turns([0.5, 1.5, 2.5, 3.5], every: 0.5) == "1! 2 3 4", "a screen slower than the stream (heat): a refresh each")
+// Its time: half a refresh of 120 before, on a slower screen too, so that no other refresh of a faster panel lies between.
+for (hz, before) in [(120.0, hz120 / 2), (80, hz120 / 2), (60, hz120 / 2), (30, hz120 / 2), (240, 1.0 / 480)] {
+    var c = FramePace.Cushion()
+    let g = FramePace.Grid(tick: 0, interval: 1 / hz)
+    _ = c.turn(arrived: 0.001, grid: g, lead: 0)
+    let t = c.turn(arrived: 0.001 + 1 / hz, grid: g, lead: 0, period: 1 / hz)
+    check(!t.once && near(t.refresh - t.at, before) && near(FramePace.slot(1 / hz), before), "at \(hz): \(t)")
+}
+// The refreshes are a few millionths off from tick to tick, and the frame before was placed by an older one: no extra refresh.
+var ticks = FramePace.Cushion(), wobbly: [Turn] = []
+for n in 0..<400 {
+    let g = FramePace.Grid(tick: Double(n) / 60 + (n % 2 == 0 ? 8e-6 : -8e-6), interval: 1.0 / 60)
+    wobbly.append(ticks.turn(arrived: Double(n) / 60 + 0.004, grid: g, lead: 0.004, period: 1.0 / 60))
+}
+check(zip(wobbly, wobbly.dropFirst()).allSatisfy { abs($1.refresh - $0.refresh - 1.0 / 60) < 1e-4 } && !wobbly.contains(where: \.held), "a tick's own few millionths hold nothing")
+// The refreshes a little closer together than the clock says they are: each frame goes by the refresh it had, so nothing adds up
+// to a refresh too many.
+var drifting = FramePace.Cushion(), drifted: [Turn] = []
+let closer = 0.999 / 60
+for n in 0..<2_000 {
+    let g = FramePace.Grid(tick: Double(n) * closer, interval: 1.0 / 60)
+    drifted.append(drifting.turn(arrived: Double(n) * closer + 0.004, grid: g, lead: 0.004, period: 1.0 / 60))
+}
+check(zip(drifted, drifted.dropFirst()).allSatisfy { abs($1.refresh - $0.refresh - closer) < 1e-4 } && !drifted.contains(where: \.held),
+      "a clock a thousandth off adds nothing up: \(drifted.firstIndex(where: \.held).map(String.init) ?? "none held")")
 
 // Another lead: a frame is given the first refresh it can be ready for by that.
 var longer = FramePace.Cushion()
@@ -421,7 +525,8 @@ check(lead(11.3) == 16.7 && lead(11.5) == 16.7, "the Duo's at 2804×1700: 16.7 m
 check([lead(0.5), lead(4.1), lead(4.2), lead(8.3), lead(8.4), lead(12.4), lead(12.6)] == [8.3, 8.3, 12.5, 12.5, 16.7, 16.7, 20.8],
       "the decoding and half a refresh, up to the next half: \([lead(0.5), lead(4.1), lead(4.2), lead(8.3), lead(8.4), lead(12.4), lead(12.6)])")
 check(lead(20) == 25 && lead(200) == 25, "three refreshes at most")
-check(lead(11.4, 1 / 60) == 25 && lead(11.4, 1 / 80) == 18.8, "in the screen's own refreshes: \(lead(11.4, 1 / 60)) \(lead(11.4, 1 / 80))")
+check(lead(11.4, 1 / 60) == 16.7 && lead(11.4, 1 / 80) == 16.7 && lead(11.4, 1 / 30) == 16.7 && lead(nil, 1 / 30) == 16.7, "the same on a screen asked for less: \(lead(11.4, 1 / 60)) \(lead(11.4, 1 / 30))")
+check(lead(11.4, 1 / 240) == 12.5, "and in smaller steps on a faster one: \(lead(11.4, 1 / 240))")
 for ms in stride(from: 0.5, through: 16.6, by: 0.1) {
     check(lead(ms) >= ms + 4.1 && lead(ms) < ms + 8.5, "\(ms) ms: decoded by the frame's time, half a refresh before its refresh, and no refresh more than it needs: \(lead(ms))")
 }
@@ -497,8 +602,8 @@ check(duoLoses(nil).mean > 30 && duoLoses(0.012).mean > 1 && duoLoses(0.016).mos
 
 // MARK: The switch
 
-check(EvenMotion.title == "Even Motion" && EvenMotion.footnote == "Better paced frametimes at 120 fps. Slightly more delay. Recommended on.", "Noah's words")
-check(!EvenMotion.footnoteSpoken.contains("fps") && EvenMotion.footnoteSpoken.contains("120 frames per second"), "and as VoiceOver says them")
+check(EvenMotion.title == "Even Motion" && EvenMotion.footnote == "Better paced frametimes. Slightly more delay. Avoids stutter. Recommended on.", "Noah's words")
+check(EvenMotion.footnoteSpoken == EvenMotion.footnote.replacingOccurrences(of: "frametimes", with: "frame times"), "and as VoiceOver says them")
 check(EvenMotion.offered(screen: 120) && EvenMotion.offered(screen: 80) && !EvenMotion.offered(screen: 60) && !EvenMotion.offered(screen: 30), "only on a screen faster than 60 Hz")
 let suite = "sill.frame-pace.check"
 let kept = UserDefaults(suiteName: suite)!
@@ -608,6 +713,79 @@ for link in [links[0], links[2]] {
         check(right < 0.15, "\(link.name), \(lead): with the right lead none is lost: \(right)")
         if lead > FramePace.ready + hz120 { check(short > now * 0.9, "\(link.name), \(lead): and a refresh too short it does nothing: \(now) \(short)") }
     }
+}
+
+// MARK: The screen at the stream's rate (docs/frame-pacing-plan.md): which of its rates shows a stream evenly
+
+/// What a screen shows of 20 seconds of a stream of `rate` over Wi-Fi as Noah's Duo had it, each frame ready 11.5 to 14.5 ms after
+/// it came as there: `screen` gives the refreshes a second at each time (it may change, as with the hand's). Counted from the
+/// refreshes alone: frames never shown, frames that stayed longer than their share (rounded to whole refreshes), the longest, how
+/// far apart the soonest and the latest twentieth were from the Mac's own time (what an eye that follows the movement sees), and the wait.
+struct Look { var unseen = 0.0, long = 0.0, longest = 0.0, spread = 0.0, wait = 0.0 }
+func look(rate: Double, even: Bool, phases: Int = 40, screen: (Double) -> Double) -> Look {
+    var out = Look(), lags: [Double] = []
+    let seconds = 20.0
+    for phase in 0..<phases {
+        lags = []
+        defer { lags.sort(); out.spread += (lags[lags.count * 19 / 20] - lags[lags.count / 20]) * 1000 / Double(phases) }
+        var rng = LCG(s: UInt64(31 + phase)), c = FramePace.Cushion(), arrived = 0.0
+        // The refreshes: each as long after the last as the rate asked for then makes it.
+        var grid: [(at: Double, interval: Double)] = [(0, 1 / screen(0))]
+        while let l = grid.last, l.at < seconds + 1 { let i = 1 / screen(l.at); grid.append((l.at + i, i)) }
+        var at = 0, shown: [(refresh: Int, stamp: Double)] = [], before = -1.0
+        for n in 0..<Int(seconds * rate) {
+            let stamp = (Double(n) + Double(phase) / Double(phases)) / rate
+            arrived = max(arrived + 1e-5, stamp + 0.002 - log(max(1e-9, rng.next())) * 0.0013)
+            while grid[at + 1].at <= arrived { at += 1 }
+            let g = FramePace.Grid(tick: grid[at].at, interval: grid[at].interval)
+            var time = arrived
+            if even { time = c.turn(arrived: arrived, grid: g, lead: known.value(interval: g.interval), period: 1 / rate).at }
+            time = max(before + 1e-6, max(time, arrived + 0.0115 + rng.next() * 0.003))      // shown in order, once decoded
+            before = time
+            var r = at
+            while grid[r].at < time { r += 1 }
+            shown.append((r, stamp))
+            out.wait += grid[r].at - arrived
+        }
+        var seen: [(refresh: Int, stamp: Double)] = []
+        for f in shown { if seen.last?.refresh == f.refresh { seen.removeLast(); out.unseen += 1 }; seen.append(f) }
+        for (a, b) in zip(seen, seen.dropFirst()) where a.stamp > 1 {
+            let stayed = grid[b.refresh].at - grid[a.refresh].at, share = max(1, (1 / rate / grid[a.refresh].interval).rounded()) * grid[a.refresh].interval
+            if stayed > share + 0.001 { out.long += 1 }
+            out.longest = max(out.longest, stayed)
+            lags.append(grid[a.refresh].at - a.stamp)
+        }
+    }
+    let all = Double(phases) * seconds
+    out.wait = out.wait / (all * rate) * 1000
+    out.unseen /= all; out.long /= all; out.longest *= 1000
+    return out
+}
+print("a stream on a screen asked for a rate, in a model, a second:              never shown   too long   longest ms   apart ms   arriving to shown ms")
+func row(_ rate: Double, _ hz: Double, _ even: Bool) -> Look {
+    let l = look(rate: rate, even: even) { _ in hz }
+    print("  \(Int(rate)) on \(Int(hz))\(even ? ", Even Motion" : "")".padding(toLength: 66, withPad: " ", startingAt: 0)
+          + String(format: "%12.2f %10.2f %12.1f %10.1f %14.1f", l.unseen, l.long, l.longest, l.spread, l.wait))
+    return l
+}
+let sixty = [row(60, 60, false), row(60, 60, true), row(60, 120, false), row(60, 120, true)]
+let seventyFive = [row(75, 60, true), row(75, 80, true), row(75, 120, true)]
+let thirty = [row(30, 30, false), row(30, 30, true), row(30, 60, true), row(30, 120, true)]
+let oneTwenty = row(120, 120, true)
+check(sixty[1].unseen < 0.05 && sixty[1].long < 0.1 && sixty[1].longest < 34 && sixty[0].long > 2, "60 on 60 is as even as on 120 with Even Motion, and not without: \(sixty)")
+check(thirty[1].unseen < 0.05 && thirty[1].long < 0.1, "30 on 30 too: \(thirty)")
+check(oneTwenty.unseen < 0.05, "120 as before: \(oneTwenty)")
+check(seventyFive[2].longest < 26 && seventyFive[2].long < 0.5 && seventyFive[1].long > 4 && seventyFive[1].spread > seventyFive[2].spread + 2 && seventyFive[0].unseen > 10,
+      "75: on 120 no frame stays too long, on 80 five a second do, on 60 fifteen are never seen: \(seventyFive)")
+
+// The hand's rate in between, as the frame test's `hand`: 1.3 s of every 1.8. The change itself must cost nothing.
+func handed(_ rest: Double, _ hand: Double) -> (Double) -> Double { { t in t.truncatingRemainder(dividingBy: 1.8) < 0.5 ? rest : hand } }
+for (rate, rest, hand, alone) in [(30.0, 30.0, 60.0, thirty[1]), (60, 60, 120, sixty[1])] {
+    let l = look(rate: rate, even: true, screen: handed(rest, hand))
+    print("  \(Int(rate)) on \(Int(rest)), \(Int(hand)) while the hand moves".padding(toLength: 66, withPad: " ", startingAt: 0)
+          + String(format: "%12.2f %10.2f %12.1f %10.1f %14.1f", l.unseen, l.long, l.longest, l.spread, l.wait))
+    check(l.unseen < alone.unseen + 0.05, "\(rate): no frame lost by the change: \(l)")
+    check(l.long < 0.6 && l.longest <= alone.longest + 1, "\(rate): at most one frame a gesture stays a refresh longer, when the hand has gone: \(l)")
 }
 
 print("frame-pace: \(passed) checks passed, \(failed) failed")

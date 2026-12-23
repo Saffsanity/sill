@@ -18,6 +18,9 @@ enum FramePace {
     /// The least of the range Sill asks for, Apple's own for full-motion pictures (80 to 120, 120 preferred): where the
     /// screen cannot have 120 (heat), 80 is still better than a picture half as fast.
     static let least = 80
+    /// The slower rates an iPhone's and an iPad's ProMotion screens both have (Apple's table, the same page: an iPhone also 80
+    /// and 48, and some under 24). None has 75 or 90; asked for one it has not, iOS gives "the closest refresh rate possible".
+    static let slower = [24, 30, 40, 60]
     /// How long after the picture last moved, or the person last did something, Sill goes on asking: at rest the screen
     /// rests.
     static let linger = 0.5
@@ -33,18 +36,48 @@ enum FramePace {
         var preferred: Int
     }
 
-    /// What to ask the screen for while anything moves: its own fastest rate, once the Mac streams at more than an
-    /// unasked screen shows (`stream`: the rate the Mac says it runs, else the one this device asked for). Nil, nothing
-    /// asked and iOS decides as it always did: a stream of 60 or less (away from home, Low Power Mode, the Mac's Frame
-    /// Rate at 60), a screen of 60, nothing streaming. The screen's rate, not the stream's: a frame waits for the next
-    /// refresh, so a finer grid shows a stream of 75 or 90 sooner too, and never two of its frames as one.
-    static func ask(stream: Int?, screen: Int) -> Ask? {
-        guard let stream, stream > unasked, screen > unasked else { return nil }
+    /// What to ask the screen for while anything moves (docs/frame-pacing-plan.md, "The screen at the stream's rate"; Noah,
+    /// 2026-12-23: "Let's not waste power unnecessarily"): the slowest rate it has that shows each frame of the stream for as
+    /// many refreshes as the next, so 60 for a stream of 60 and 30 for one of 30; where it has none, its fastest: for 120, and
+    /// for 75, which 80 would show with one frame in sixteen twice as long as the others. `hand`: the person touches or moves
+    /// something, or did a moment ago (`Hand`): never less than 60, as the touches come once a refresh.
+    ///
+    /// `stream`: the rate the Mac says it runs, else the one this device asked for. Nil, nothing asked and iOS decides: nothing
+    /// streams, or the screen has no more than 60.
+    static func ask(stream: Int?, screen: Int, hand: Bool = false) -> Ask? {
+        guard let stream, stream > 0, screen > unasked else { return nil }
+        if let step = slower.first(where: { $0 % stream == 0 && screen % $0 == 0 && (!hand || $0 >= unasked) }) {
+            return Ask(minimum: step, maximum: step, preferred: step)
+        }
         return Ask(minimum: min(least, screen), maximum: screen, preferred: screen)
     }
 
-    /// How many steps a second a flicked scroll coasts in (ScrollMomentum), under `ask`: the screen's rate while Sill asks
-    /// for it, as each step is a picture of its own on the Mac, else 60 as before.
+    /// Whether the person's hand is at it, for `ask`: from the first touch, move or key until a second after the last. So a
+    /// screen that rests at 30 goes to 60 once for a gesture, at its start, and back once, after its end, never during it.
+    struct Hand {
+        static let linger = 1.0
+        private(set) var on = false
+        private var last = -Double.infinity
+
+        init() {}
+
+        /// The person did something at `t`; whether that changed `on`.
+        mutating func used(at t: Double) -> Bool {
+            last = t
+            defer { on = true }
+            return !on
+        }
+
+        /// A refresh at `t`; whether that changed `on`.
+        mutating func refreshed(at t: Double) -> Bool {
+            guard on, t - last >= Self.linger else { return false }
+            on = false
+            return true
+        }
+    }
+
+    /// How many steps a second a flicked scroll coasts in (ScrollMomentum), under `ask` (the hand's): the screen's rate while
+    /// Sill asks for it, as each step is a picture of its own on the Mac, else 60.
     static func steps(_ ask: Ask?) -> Int { ask?.preferred ?? unasked }
 
     /// Whether anything moves: the picture (`burst`), or the person's hand, whose touches come at the screen's rate and
@@ -136,8 +169,8 @@ enum FramePace {
         var lead: Double?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them.
         var screen: Int?
-        /// Sill asked the screen for its full rate in this second.
-        var asked = false
+        /// The rate Sill asked the screen for (`FramePace.ask`), the last of this second; nil: it asked for nothing.
+        var asked: Int?
 
         /// The second in one line, for the console (`-SillFrameLog 1`, the frame test): "118 to Sill's renderer, 118
         /// decoded in 2.1 ms (worst 4), 116 shown in 7.9 ms (worst 14.1), 2 dropped, 2 overtaken, screen 120 Hz (asked)".
@@ -154,7 +187,7 @@ enum FramePace {
                 if even.held > 0 { parts.append("\(even.held) held") }
             }
             if let lead { parts.append("Even Motion \(lead) ms") }
-            parts.append(screen.map { "screen \($0) Hz" + (asked ? " (asked)" : "") } ?? "screen not counted")
+            parts.append(screen.map { "screen \($0) Hz" + (asked.map { " (asked for \($0))" } ?? "") } ?? "screen not counted")
             return parts.joined(separator: ", ")
         }
     }
@@ -173,7 +206,9 @@ enum FramePace {
         private var waiting: [Double] = []
         private var overtaken = 0
         private var intervals: [Double] = []
-        private var asked = false
+        private var asked: Int?
+        /// The faster of two rates asked for in this second, when that changed; else 0.
+        private var quicker = 0
         private var evenness = Evenness()
         /// The cushion gave the frames their refreshes: overtaken are those that shared one, not those that came for one.
         private var cushioned = false
@@ -193,8 +228,8 @@ enum FramePace {
         }
 
         /// The refresh a frame is for, or was on the screen at (Evenness); `cushioned`: the cushion gave it.
-        mutating func placed(at refresh: Double, stamp: Double, interval: Double, held: Bool, cushioned: Bool) {
-            evenness.placed(at: refresh, stamp: stamp, interval: interval, held: held)
+        mutating func placed(at refresh: Double, stamp: Double, interval: Double, period: Double? = nil, held: Bool, cushioned: Bool) {
+            evenness.placed(at: refresh, stamp: stamp, interval: interval, period: period, held: held)
             self.cushioned = cushioned
         }
 
@@ -214,15 +249,16 @@ enum FramePace {
         /// Decoded, and a newer frame took its place before it was drawn.
         mutating func replaced() { lost += 1 }
 
-        /// The screen's clock ticked: a refresh began at `tick`, the next one `next`, the screen asked for its full rate or
-        /// not (`asked`). Of the frames that came before it, those within one refresh of each other are one picture, the
+        /// The screen's clock ticked: a refresh began at `tick`, the next one `next`, the screen asked for `asked` a second
+        /// or for nothing. Of the frames that came before it, those within one refresh of each other are one picture, the
         /// newest; the others were overtaken. A tick that came late (the clock's thread had no time) covers several
         /// refreshes, so the frames are laid out over them by when they came. A frame since `tick` waits for the next one.
-        mutating func refreshed(at tick: Double, next: Double, asked: Bool) {
+        mutating func refreshed(at tick: Double, next: Double, asked: Int?) {
             let interval = next - tick
             guard interval > 0 else { return }
             intervals.append(interval)
-            if asked { self.asked = true }
+            if let asked, let before = self.asked, asked != before { quicker = max(quicker, asked, before) }
+            self.asked = asked
             let due = waiting.filter { $0 <= tick }
             guard !due.isEmpty else { return }
             waiting.removeAll { $0 <= tick }
@@ -258,7 +294,8 @@ enum FramePace {
                 s.toShown = Spread(shownMs)
             } else if let layer = layerGrew {
                 // Never more than the screen's refreshes: the two readings are a little more or less than a second apart.
-                s.shown = min(layer.shown, FramePace.rate(intervals) ?? .max)
+                // In a second in which the screen changed its rate, the faster one's.
+                s.shown = min(layer.shown, FramePace.rate(intervals).map { max($0, quicker) } ?? .max)
                 s.dropped = layer.dropped
             }
             let even = evenness.close()

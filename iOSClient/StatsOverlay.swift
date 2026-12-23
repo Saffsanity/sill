@@ -167,6 +167,7 @@ final class StatsSampler: ObservableObject {
         // Between arriving and the screen (FramePace): shown, the wait, the screen's own rate.
         f.shown = s?.pace?.shown
         f.screenRate = s?.pace?.screen
+        f.screenAsked = s?.pace?.asked
         f.toShown = s?.pace?.toShown
         f.decode = s?.pace?.decode
         f.even = s?.pace?.even
@@ -287,7 +288,7 @@ final class StatsSampler: ObservableObject {
         var f = StatsForNerds.Figures()
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
         f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
-        f.screenRate = 120; f.overtakenMinute = 14; f.repeatedMinute = 21
+        f.screenRate = 120; f.screenAsked = 120; f.overtakenMinute = 14; f.repeatedMinute = 21
         f.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 64); f.lead = 16.7
         f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1

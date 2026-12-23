@@ -38,9 +38,15 @@ CASES = {
     # this screen of 60, without times and with them: half can never show, which iOS's count says of the second alone.
     "test-even": ("test", ",".join("1734x1080@" + c for c in ("60/wifi/bare", "60/wifi", "60/wifi/even", "60/wifi/even/lead12", "60/own/wifi", "60/own/wifi/even", "60/wifi/look",
                                                "60/wifi/even/look", "120/bare", "120", "60", "60/even")), SCREEN),
+    # The screen at the stream's rate: 60 and 30 on a screen that could do more, as asked for, without Even Motion and with it; 30
+    # shown at 60 for the difference; and the hand's 60 in between, which must cost nothing.
+    "test-rates": ("test", ",".join("1734x1080@" + c for c in ("60/wifi", "60/wifi/even", "30/wifi", "30/wifi/even", "30/wifi/even/look", "30/wifi/even/ask60", "30/wifi/even/hand",
+                                                "30/wifi/even/hand/look", "60/own/wifi/even", "30/own/wifi/even")), SCREEN),
     # A session with the stand-in Mac.
-    "feed-60": ("feed", "2804x1700 60 20", []),
-    # Even Motion is on by default: off, for the difference. (feed-60: a stream of 60, where it holds nothing.)
+    "feed-60": ("feed", "2804x1700 60 20", []),      # on a screen of 60 itself: nothing asked, nothing held
+    "feed-60-asked": ("feed", "2804x1700 60 20", SCREEN),
+    "feed-30-asked": ("feed", "2804x1700 30 20", SCREEN),
+    # Even Motion is on by default: off, for the difference.
     "feed-120-uneven": ("feed", "2804x1700 120 20", SCREEN + ["-Sill.evenMotion", "0"]),
     "feed-120": ("feed", "2804x1700 120 20", SCREEN),
     "feed-120-notasked": ("feed", "2804x1700 120 20", SCREEN + ["-SillScreenAsk", "0"]),

@@ -376,9 +376,14 @@ let pacedSpoken = S.sections(paced)[0].rows.map(\.spoken)
 check(pacedSpoken[1] == "116 frames a second arriving, 115 shown, the Mac streams at 60: its Frame Rate setting"
       && pacedSpoken[2] == "Screen 120 hertz, arriving to shown 6.1 milliseconds, worst 14, decoding 2.4 milliseconds", "spoken: \(pacedSpoken)")
 check(copiedLines(paced).contains("116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)"), "and in the copy")
+paced.screenRate = 60; paced.screenAsked = 60; paced.toShown = nil; paced.decode = nil
+check(S.sections(paced)[0].rows[2].text == "Screen 60 Hz (asked for 60)" && S.sections(paced)[0].rows[2].spoken == "Screen 60 hertz (asked for 60)", "what the screen was asked for: \(S.sections(paced)[0].rows[2])")
+paced.screenRate = 80; paced.screenAsked = 120
+check(copiedLines(paced).contains("Screen 80 Hz (asked for 120)"), "and where iOS gives another")
 var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
 check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
 var evenly = paced
+evenly.screenAsked = nil; evenly.toShown = .init(typical: 6.1, worst: 14)
 evenly.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 40); evenly.repeatedMinute = 21
 let evenRows = S.sections(evenly)[0].rows
 check(evenRows.count == 7 && evenRows[3].text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held"

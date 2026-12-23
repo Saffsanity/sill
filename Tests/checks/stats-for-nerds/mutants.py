@@ -137,7 +137,9 @@ MUTANTS = [
     ("LR8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
     # Between arriving and the screen (docs/frame-pace-plan.md)
     ("FP1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
-    ("FP2 the screen's rate never said", "        if let hz = f.screenRate { screen.append(\"Screen \\(hz) Hz\"); screenSpoken.append(\"Screen \\(hz) hertz\") }\n", ""),
+    ("FP2 the screen's rate never said", "        if let hz = f.screenRate {\n", "        if let hz = f.screenRate, hz < 0 {\n"),
+    ("N15 what the screen was asked for never said", "f.screenAsked.map { \" (asked for \\($0))\" } ?? \"\"", "\"\""),
+    ("N16 the asked said for the screen's own", "Screen \\(hz) Hz\\(asked)", "Screen \\(f.screenAsked ?? hz) Hz\\(asked)"),
     ("FP3 the time to the screen never said", "        if let t = f.toShown {\n", "        if let t = f.toShown, t.worst < 0 {\n"),
     ("FP4 the decoding's time never said", "        if let d = f.decode {\n", "        if let d = f.decode, d.worst < 0 {\n"),
     ("FP5 a row that starts small", "            screen[0] = s.prefix(1).uppercased() + s.dropFirst()\n", "            screen[0] = String(s)\n"),

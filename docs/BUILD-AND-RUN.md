@@ -545,12 +545,13 @@ microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, 
 `-statsForNerds 1` (the switch itself, stored on for the run),
 `-SillFrameTest duo|pad|touches|<cases>` (docs/frame-pace-plan.md, FrameTest.swift: no connect screen, no Mac, no network:
 the device encodes a moving picture itself and plays it at 120 frames a second through the stream's own path, the screen
-asked for its full rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
+asked for the stream's rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
 handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
 session too), `-Sill.evenMotion 0|1` (Even Motion's switch for the run, docs/frame-pacing-plan.md; on unless turned off; in every build,
 with `-SillEvenLead <ms>`, a fixed lead in place of the one from this device's decoding; `-SillFrameTest motion` plays uneven frames
-without it and with it, by iOS's layer and Sill's renderer, `even` with each of four leads; its cases' words `bare`, `leadN` and `look` are
+without it and with it, by iOS's layer and Sill's renderer, `even` with each of four leads, `rates` streams of 60, 75, 30 and 120
+on a screen asked for the stream's rate and for others (`askN`), with the hand at it now and then (`hand`); its cases' words `bare`, `leadN` and `look` are
 in FrameTest.swift; `-SillSettingsScroll evenmotion`, its row, which needs `-SillScreenFPS 120` on a simulator), `-SillLatency 1` (docs/latency-plan.md, DEBUG: in a session, how long after the Mac draws something this screen shows it, and a tap there and
 back, with `Scripts/latency/build.sh codewindow`'s window on the desktop shown; `picture` or `taps`: one of the two; `-SillLatencySeconds N` a
 stretch, 8; `-SillLatencyTaps N`, the test clicks by itself, for the simulator), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
