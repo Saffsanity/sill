@@ -212,7 +212,7 @@ for h in [all, phone, pad, duo, older] {
 
 // Every key the panel took before the menus still lands, on its row's page.
 let oldKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing", "camera",
-               "clipboard", "pinch", "clipboardgroup", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys", "appicon",
+               "clipboard", "pinch", "clipboardgroup", "pip", "holddrag", "fullscreen", "vdesk", "fill", "bring", "keys", "appicon",
                "recording", "pencil", "files", "thanks", "name", "gamepad", "mic", "stats"]
 check("every key from before the menus still taken", oldKeys.allSatisfy { M.anchorKeys.contains($0) && M.anchor($0) != nil })
 check("every key listed is taken, and once", M.anchorKeys.allSatisfy { M.anchor($0) != nil } && Set(M.anchorKeys).count == M.anchorKeys.count)
@@ -223,7 +223,7 @@ for key in M.anchorKeys {
     check("\(key): opens on \(row.rawValue)'s page", page == M.page(of: row) && (page.map { M.rows($0).contains(row) } ?? M.firstScreenRows.contains(row)))
 }
 let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
-                               "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "commands": .keys,
+                               "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "fill": .virtualDisplay, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "typing": .hideThumbnails,
                                "stats": .statsForNerds]
 for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }

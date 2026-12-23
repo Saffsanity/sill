@@ -131,6 +131,17 @@ MUTANTS = [
     ("the camera's generation 2", "Camera.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
     ("a later camera state read as idle", "HostSettings.swift", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.off }", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
     ("a frame's capture time lost", "Camera.swift", "StreamMessage(kind: .camera, timestamp: captured,", "StreamMessage(kind: .camera, timestamp: 0,"),
+    # Fill the Picture (issue #518): the settings' and the change's `fillPicture`.
+    ("fillPicture left out of isEmpty", "HostSettings.swift", "            && fillPicture == nil\n", ""),
+    ("fillPicture left out of applied(to:)", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", ""),
+    ("fillPicture laid over Virtual Display", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", "        if let v = fillPicture { r.fillPicture = v; r.virtualDisplay = v }\n"),
+    # A window in the Mac's own full screen (issues #422, #457): its field and the device's words.
+    ("fullScreen not on the wire", "Switcher.swift", "    public var fullScreen: Bool?\n", "    public var fullScreen: Bool? { get { nil } set {} }\n"),
+    ("the green light always goes in", "Switcher.swift", 'window.fullScreen == true ? "Exit Full Screen" : "Full Screen"', '"Full Screen"'),
+    ("the light's arrows the other way", "Switcher.swift", 'window.fullScreen == true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"',
+     'window.fullScreen != true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"'),
+    ("VoiceOver's action always goes in", "Switcher.swift", 'window.fullScreen == true ? "Exit full screen" : "Full screen"', '"Full screen"'),
+    ("VoiceOver not told of full screen", "Switcher.swift", '(window.fullScreen == true ? ", in full screen" : "")', '""'),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil, name: String? = nil) {",

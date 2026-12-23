@@ -249,7 +249,7 @@ struct HostSettingsPanel: View {
     /// DEBUG `-SillSettingsScroll <key>`: Settings opens on the page of the key's row and scrolls to it, so a photo of
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
     /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
-    /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
+    /// `vdesk`, `fill` (Fill the Picture, under Virtual Display), `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
     /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
@@ -834,11 +834,23 @@ struct HostSettingsPanel: View {
                 .disabled(unavailable)
                 .accessibilityHint(state.virtualDisplayNote ?? "")
                 .rowFrame()
+                // Fill the Picture (issue #518), right under it: how a window that can't get as small as the picture
+                // shows, on the virtual display or where it is. No row for a Mac without it.
+                if let fills = shown.fillPicture {
+                    RowDivider()
+                    Toggle(isOn: binding(fills) { HostSettingsChange.fillPicture($0) }) {
+                        RowTitle(title: FillPictureWords.row, since: client.settings.pendingSince(.fillPicture))
+                    }
+                    .rowFrame()
+                }
             }
             if let note = state.virtualDisplayNote {
                 Footnote(text: note, warning: true)
             } else {
                 Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+            }
+            if let fills = shown.fillPicture {
+                Footnote(text: FillPictureWords.footnote(on: fills), top: 0)
             }
         }
     }

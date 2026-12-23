@@ -439,6 +439,31 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;
+// named in the log's line both ways, kept by `validated`, reported to every device, and any device's to set, on or off, from
+// home or away, paired or not, as Virtual Display's off is; moving no other knob.
+do {
+    check(standard.fillPicture && HostConfig.app.fillPicture, "standard and app: Fill the Picture on")
+    var off = standard
+    off.fillPicture = false
+    eq(standard.changes(to: off), "fill the picture on → off", "changes: Fill the Picture")
+    eq(off.changes(to: standard), "fill the picture off → on", "changes: and back")
+    check(!off.validated().fillPicture && standard.validated().fillPicture, "validated keeps it either way")
+    check(standard.streamSettings(away: false).fillPicture == true && off.streamSettings(away: true).fillPicture == false, "reported to a device as it is, home or away")
+    for value in [true, false] {
+        var change = HostSettingsChange(token: 1)
+        change.fillPicture = value
+        for (vd, remote, paired) in [(true, false, true), (false, true, false), (false, false, false), (true, true, true)] {
+            let (ok, refused) = DeviceSettings.accepted(change, virtualDisplayAvailable: vd, virtualDesktopAvailable: false, fromRemote: remote, paired: paired)
+            check(ok.fillPicture == value && refused.isEmpty, "a device sets it \(value ? "on" : "off") (away \(remote), paired \(paired))")
+        }
+        var wants = standard
+        wants.fillPicture = value
+        check(standard.applying(change) == wants && standard.applyingAway(change) == wants && off.applying(change) == wants, "and it moves no other knob")
+    }
+    check(off.applying(HostSettingsChange(maxFPS: 60)).fillPicture == false, "a change without it leaves it")
+}
+
 // Wait before locking (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has"; HostConfig.lockWait, Settings ›
 // Devices under Lock this Mac when the last device leaves), the Mac's alone like the dark's: 30 s in `standard` and `app`
 // and in a HostConfig made without it (the lock's old wait, so no Mac's changes by itself), the two waits' seconds,

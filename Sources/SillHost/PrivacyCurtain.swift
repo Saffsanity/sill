@@ -333,9 +333,9 @@ final class PointerHider {
 /// and darkening goes on. On macOS 27.2.1 CoreGraphics re-exports both from SkyLight (`dyld_info -exports`, run 6 of
 /// PR #400: `_CGSMainConnectionID` and `_CGSSetConnectionProperty`, from `_SLSMainConnectionID` and
 /// `_SLSSetConnectionProperty`); SkyLight's own names are the second place looked. With the virtual display's surface
-/// (VirtualDisplay.privateAPISurface), the lock's SACLockScreenImmediate (ScreenLocker) and the shortcuts' two getters
-/// (SymbolicHotKeys), these are the private calls Sill makes. A dry run (DryCurtain) only looks them up, to say whether
-/// they are there.
+/// (VirtualDisplay.privateAPISurface), the lock's SACLockScreenImmediate (ScreenLocker), the shortcuts' two getters
+/// (SymbolicHotKeys) and the Spaces' three with the one that brings a window forward (SpaceReader), these are the private
+/// calls Sill makes. A dry run (DryCurtain) only looks them up, to say whether they are there.
 enum PointerCalls {
     /// `CGSConnectionID CGSMainConnectionID(void)`: this process's own connection to the window server.
     typealias MainConnectionID = @convention(c) () -> Int32

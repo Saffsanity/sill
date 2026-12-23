@@ -321,7 +321,22 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and macOS's native tab switches, #366: a window gone and a new one of its
   app at its frame, ±2 pt, `tabSwaps`, the new tab in its tile's slot,
   `orderedIDs`, and the switches still to follow, `mergedSwaps`;
-  pure, `Tests/checks/catalog-windows`), `InstalledApps`
+  pure, `Tests/checks/catalog-windows`; and since 2026-12-22 the Mac's own full
+  screen, `look`: the untitled window an app's toolbar has there left out
+  (`isStrip`, #456's white thumbnail by Sill's own log), the windows in full
+  screen marked with their part of their display (`filling`; `covering` where the
+  Spaces cannot be read), and what is listed though no screen shows it: a window
+  in full screen (#422), the desktop such an app covers, the window a device
+  watches while it is open (#346); `Tests/checks/full-screen-windows`),
+  `MacSpaces` (the Mac's Spaces as the window server answers, read, and which
+  desktop an app in full screen covers; pure, the same check), `SpaceReader`
+  (SkyLight's three readings of them by `dlsym`, 0.15 ms and 0.07 ms a Space, no
+  permission; and `bringForward`, a window of a Space no screen shows brought
+  forward as a click would), `FullScreenPick` (Noah's option A of 2026-12-21, on
+  trial, in ONE place, `way`: a picked window in the Mac's full screen streams as
+  it is, where it is; its picture, when that is made again, how a window's Space
+  is brought back, `Coming`; pure, the same check), `WindowsReport`
+  (`--print-windows`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
   at any depth (#135's), never inside a bundle, another package or a
   framework, and never walking into a link or a Finder alias inside a scanned
@@ -358,7 +373,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `VirtualDisplaySize`, the size of Sill's virtual display, no side under 800
   points, which macOS kept at 2x (an iPhone's 754×784 came up at 1x), and of
   the window on it, 1 to 65536 points a side, the most a host takes, so a
-  full-screen window's crop keeps the panel's shape (`windowSize`); and `EncoderLimit` (#295, addhumal's, merged
+  full-screen window's crop keeps the panel's shape (`windowSize`), and the smallest size of the panel's shape that
+  holds the size an app insists on (`aspectSize`, conradwhitmore's, #385); and `EncoderLimit` (#295, addhumal's, merged
   2026-11-25: a stream past 4096 pixels on its longer side held to 4096, its shape kept, when this Mac's hardware
   encoder makes no session of its size, `HEVCEncoder.hardwareTakes`; `side` given for a test host's
   SILL_TEST_ENCODER); pure, `Tests/checks/capture-scale`), `SyntheticCapture` (test pattern for
@@ -504,7 +520,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hidden), `StagePlacementWait` (PR #497: a move onto the stage seen in the window list before
   any size is written, one more try, `cross`; the wait for the window server to show a placement
   or a refit after a turn, `wait`; `StageSelectionHold`, a window whose move was refused streams
-  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
+  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `StageFill` (Fill the
+  Picture, issue #518, on #385: what a window whose app will not make it as small as the device's picture is asked for
+  next, so it fills the picture in its shape instead of coming with black bars; `Hold`, an app that does not keep the
+  size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a
+  window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
+  words are StreamProtocol's `FillPictureWords`), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
   reconfiguration callback, the teardown at Quit, a test host's display only said to be made; the
@@ -529,7 +550,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   back, else removed and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
   (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
   `oneXFirst`; its rate, `applyRate`, `readHz`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a
-  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO); `DisplayMakeGuard`, #380's
+  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO; `main`, `main-kept`,
+  `main-follow`: it is the main display, MainDisplay); `DisplayMakeGuard`, #380's
   guard, TEST ONLY SILL_TEST_MAKE_GUARD;
   `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
   `VirtualDesktopBudget` (part B, 2026-11-25: a size the person types, up to a device's budget, twice its screen each
@@ -539,9 +561,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   carries, `encoderNote`; TEST ONLY SILL_TEST_ENCODER; pure,
   `Tests/checks/virtual-desktop`),
   `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
-  the roles changing hands with the headless display, never the main display beside a real screen;
+  the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
+  it is never removed for that, the main place is given back, `handBack`, `handsBackAtMake`, `staysInstead`, #576, #535;
   its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
-  pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
+  pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP),
+  `MainDisplay` (#576, #535, 2026-12-21: why macOS makes Sill's display the main one, from WindowServer's log; `plan`,
+  the Mac's screens back where they were before the make and Sill's display beside them, kept by macOS only when that is
+  what the person had; the lines; TEST ONLY `TestMac`, macOS's side for SILL_TEST_VD_STEPS' `main`, `main-kept`, `main-follow`; the
+  coordinator asks macOS, `giveMainBack`; pure, `Tests/checks/virtual-desktop`) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
   `Tests/checks/virtual-desktop`), `VirtualDesktopApps` (Open Apps on the Virtual Desktop, 2026-11-29: where a launch
@@ -882,7 +909,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
-  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
+  on its own stdout), `--print-cable`, `--print-windows`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
   `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
   `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
   `--darken-voiceover=lock|pass` and `--darken-speakers=silence|play` (with `--synthetic` only: a dry run);
@@ -1326,6 +1353,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
+  `Scripts/desktop-check/main_display.py OUT` (TEST ONLY; #576 and #535, 2026-12-21) runs it on four test hosts with one
+  monitor each (under a minute each) and macOS's side of the main display said (`main`, `main-kept`, `main-follow`): made
+  once and kept while a device shows it, the main place given back once or refused, gone as it steps away, the monitor
+  going and coming back under it (SILL_TEST_HEADLESS), the main display at a follow in place; it imports live.py's host
+  and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,

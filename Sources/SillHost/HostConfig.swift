@@ -284,6 +284,14 @@ package struct HostConfig: Equatable, Sendable {
     /// Sill.app gets its own with Sill Microphone, the plan's next part.
     package var deviceMicrophone: Bool
 
+    /// Fill the Picture (issue #518; Noah, 2026-12-15: "Fill the picture when an app can't shrink"): a window whose app will
+    /// not make it as small as the device's picture is made wider or taller, in the picture's shape, instead of coming with
+    /// black bars; its text keeps its size (StageFill). On in both `standard` and `app`; the CLI's `--no-fill-picture` turns
+    /// it off, and a Mac whose user or device turned it off keeps it off. Set from the Mac (Sill.app's key `fillPicture`,
+    /// Settings › Displays) and from a device's Settings, home or away, as Virtual Display is (`DeviceSettings.accepted`).
+    /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
+    package var fillPicture = true
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
@@ -508,6 +516,7 @@ package struct HostConfig: Equatable, Sendable {
         if virtualDesktopHz != new.virtualDesktopHz {
             parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
         }
+        if fillPicture != new.fillPicture { parts.append("fill the picture \(onOff(fillPicture)) → \(onOff(new.fillPicture))") }
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }

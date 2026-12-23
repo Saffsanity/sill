@@ -3311,10 +3311,12 @@ struct WindowLightsMenu: View {
             let below = at.below, x = at.x, y = at.y
             ZStack {
                 Color.clear.contentShape(RectWithout(hole: cover?.taken(in: proxy.size)), eoFill: true).onTapGesture(perform: dismiss)
-                HStack(spacing: 6) {
+                // The circles in one line, also with the green light's words on two ("Exit Full Screen").
+                HStack(alignment: .top, spacing: 6) {
                     light(.close, Color(hex: 0xFF5F57), "xmark", "Close")
                     light(.minimize, Color(hex: 0xFEBC2E), "minus", "Minimize")
-                    light(.fullScreen, Color(hex: 0x28C840), "arrow.up.left.and.arrow.down.right", "Full Screen")
+                    light(.fullScreen, Color(hex: 0x28C840), FullScreenLight.symbol(window), FullScreenLight.label(window),
+                          spoken: window.fullScreen == true ? FullScreenLight.label(window) : nil)
                 }
                 .padding(.horizontal, 10)
                 .frame(width: w, height: h)
@@ -3332,7 +3334,7 @@ struct WindowLightsMenu: View {
         }
     }
 
-    private func light(_ action: WindowCommand.Action, _ color: Color, _ symbol: String, _ label: String) -> some View {
+    private func light(_ action: WindowCommand.Action, _ color: Color, _ symbol: String, _ label: String, spoken: String? = nil) -> some View {
         Button { command(action) } label: {
             VStack(spacing: 5) {
                 ZStack {
@@ -3344,12 +3346,13 @@ struct WindowLightsMenu: View {
                 Text(label)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Palette.barLabel)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
             }
             .frame(width: 60)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(label) window")
+        .accessibilityLabel(spoken ?? "\(label) window")
     }
 }
 
@@ -3373,12 +3376,12 @@ private struct WindowThumbnail: View {
         // Two stages: one long chain of modifiers here is more than the type checker will take.
         card
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(window.appName) window: \(window.title)" + (isActive ? ", showing now" : ""))
+            .accessibilityLabel(FullScreenLight.spoken(window, active: isActive))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default) { onSelect() }
             .accessibilityAction(named: "Close window") { onCommand(.close) }
             .accessibilityAction(named: "Minimize window") { onCommand(.minimize) }
-            .accessibilityAction(named: "Full screen") { onCommand(.fullScreen) }
+            .accessibilityAction(named: Text(FullScreenLight.action(window))) { onCommand(.fullScreen) }
             .accessibilityAction(named: "Move left") { onMove(-1) }
             .accessibilityAction(named: "Move right") { onMove(1) }
     }

@@ -732,6 +732,45 @@ check(Wire.decode(Viewport.self, from: Data(#"{"width":1133,"height":744,"fps":6
 check(Wire.decode(Viewport.self, from: Data(#"{"width":393,"height":793,"screen":{"pixelWidth":1179,"pixelHeight":2556,"scale":3}}"#.utf8))
         .map { $0.screen?.phone == nil && $0.screen?.pixelWidth == 1179 } == true, "a screen without `phone` decodes, phone nil (an iPad's)")
 
+// Fill the Picture (issue #518): kind 16's tenth field and kind 17's, optional both ways and set after the initializers: a
+// host without it leaves it out (the device shows no row and never sends it), an older device skips it, and an older host
+// reads the change as an empty one.
+var filling = withApps
+check(filling.fillPicture == nil && !json(filling).contains("fillPicture"), "settings from a host before it carry no fillPicture")
+filling.fillPicture = true
+check(json(filling).contains(#""fillPicture":true"#) && Wire.decode(StreamSettings.self, from: Wire.encode(filling)) == filling,
+      "kind 16's settings carry fillPicture and round-trip")
+struct SettingsBeforeFill: Codable, Equatable { var maxFPS: Int; var virtualDisplay: Bool; var virtualDesktopApps: Bool? }
+check(Wire.decode(SettingsBeforeFill.self, from: Wire.encode(filling)) == SettingsBeforeFill(maxFPS: 120, virtualDisplay: true, virtualDesktopApps: true),
+      "a device from before it reads the settings and skips fillPicture")
+var fillOff = HostSettingsChange(token: 7)
+check(fillOff.isEmpty, "a change that names nothing is empty")
+fillOff.fillPicture = false
+check(!fillOff.isEmpty && json(fillOff) == #"{"fillPicture":false,"token":7}"#, "kind 17 with it alone is not empty: \(json(fillOff))")
+check(fillOff.applied(to: filling).fillPicture == false && HostSettingsChange(maxFPS: 60).applied(to: filling).fillPicture == true
+      && fillOff.applied(to: filling).virtualDisplay == true, "applied(to:) lays fillPicture over the settings, and keeps it when the change has none")
+check(Wire.decode(OldChange.self, from: Wire.encode(fillOff)) == OldChange(token: 7), "an older host reads it as an empty change")
+
+// A window in the Mac's own full screen (issues #422, #457): the window list says so of it, true or nothing, set after the
+// initializer. Additive: an older host's window decodes with it nil and an older device's reader skips it. And what a
+// device makes of it: the green light's words and picture, and VoiceOver's.
+let ordinary = WindowInfo(id: 7, title: "Budget", appName: "Numbers", bundleID: "com.apple.iWork.Numbers", width: 1512, height: 949)
+var inFullScreen = ordinary
+inFullScreen.fullScreen = true
+check(json(inFullScreen).contains(#""fullScreen":true"#) && Wire.decode(WindowInfo.self, from: Wire.encode(inFullScreen)) == inFullScreen,
+      "a window in the Mac's full screen says so and round-trips: \(json(inFullScreen))")
+check(ordinary.fullScreen == nil && !json(ordinary).contains("fullScreen") && ordinary != inFullScreen, "any other window's leaves the key out, and the two differ, so a list that changes only by it goes out")
+struct WindowBefore: Codable, Equatable { var id: UInt32; var title: String; var appName: String; var bundleID: String; var width: Int; var height: Int }
+let before = WindowBefore(id: 7, title: "Budget", appName: "Numbers", bundleID: "com.apple.iWork.Numbers", width: 1512, height: 949)
+check(Wire.decode(WindowBefore.self, from: Wire.encode(inFullScreen)) == before, "a device from before it reads the window and skips it")
+check(Wire.decode(WindowInfo.self, from: Wire.encode(before)) == ordinary, "an older Mac's window decodes, fullScreen nil")
+check(FullScreenLight.label(ordinary) == "Full Screen" && FullScreenLight.label(inFullScreen) == "Exit Full Screen", "the green light's words, as macOS's")
+check(FullScreenLight.symbol(ordinary) == "arrow.up.left.and.arrow.down.right" && FullScreenLight.symbol(inFullScreen) == "arrow.down.right.and.arrow.up.left",
+      "its arrows out, and in")
+check(FullScreenLight.action(ordinary) == "Full screen" && FullScreenLight.action(inFullScreen) == "Exit full screen", "VoiceOver's action")
+check(FullScreenLight.spoken(ordinary, active: false) == "Numbers window: Budget" && FullScreenLight.spoken(ordinary, active: true) == "Numbers window: Budget, showing now"
+      && FullScreenLight.spoken(inFullScreen, active: true) == "Numbers window: Budget, in full screen, showing now", "VoiceOver's words for the thumbnail")
+
 // Recording the stream (#284, docs/recording-plan.md): a device's stats say `recording` true while it records,
 // and a host that shows it says `recordings` 1 in its window list. Display only, and additive both ways: a
 // device that is not recording leaves the key out (never false), a host before it skips the key, a device

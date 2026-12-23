@@ -11,7 +11,7 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --set=K=V[,K=V]@T  send a settings change (kind 17) T seconds in, with integer tokens 1, 2, 3...
                      in send order. Keys: maxFPS, bitrate, captureScale, prioritizeSpeed,
                      virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps (Open
-                     Apps on the Virtual Desktop); booleans accept 1/0/true/false/on/off
+                     Apps on the Virtual Desktop), fillPicture; booleans accept 1/0/true/false/on/off
   --room=WxH         every viewport this client sends (--fps=, --fps-after=, --room-after=) carries a room of
                      W×H device points (Viewport.room, phase 2b: the picture's room with Sill's controls hidden,
                      which tells the Mac a turn from a tap on Full Screen)
@@ -327,11 +327,11 @@ KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
              "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
-             "virtualDesktopApps"}
-# What --set may send: HostSettingsChange's nine fields. The host drops any other key without a
+             "virtualDesktopApps", "fillPicture"}
+# What --set may send: HostSettingsChange's ten fields. The host drops any other key without a
 # word, so a misspelt one would only show up as an unchanged answer.
 SET_KEYS = {"maxFPS", "bitrate", "captureScale", "prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "virtualDesktop",
-            "virtualDesktopApps"}
+            "virtualDesktopApps", "fillPicture"}
 # The Virtual Desktop as this connection sees it (kind 16's virtualDesktopState, phase 2b): available, shown, its size
 # ("1218x800@2", or none) and rate.
 VD_KEYS = {"virtualDesktopAvailable", "virtualDesktopShown", "virtualDesktopSize", "virtualDesktopHz"}
@@ -1124,7 +1124,7 @@ def describe(d):
     if st.get("virtualDesktopApps") is not None: vds = f"{vds},apps:{b(st.get('virtualDesktopApps'))}"   # Open Apps on it (2026-11-29)
     vstate = d.get("virtualDesktopState")
     dash = lambda x: "-" if x is None else x
-    extra = ""
+    extra = "" if st.get("fillPicture") is None else f" fill={b(st.get('fillPicture'))}"   # Fill the Picture (#518); nothing from a host before it
     if isinstance(away, dict):
         extra += (f" away=h:{away.get('homeBitrate')}/{away.get('homeCaptureScale')},a:{away.get('awayBitrate')}/{away.get('awayCaptureScale')},"
                   f"this={b(away.get('thisConnectionAway'))},run={b(away.get('awayRunning'))}")

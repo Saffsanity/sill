@@ -224,6 +224,8 @@ package final class StreamCoordinator {
             }
             nextSourceWhy = nil
             if case .window(let id) = active { catalog.activeWindowID = id } else { catalog.activeWindowID = nil }
+            if asItIs.map({ active != .window($0.window) }) == true { asItIs = nil }
+            if streamedHandle.map({ active != .window($0.windowID) }) == true { streamedHandle = nil }
             if active == .none { status.update { $0.stream = nil } }
             if active == .none || active == .desktop { stageHold = nil }
             server.setStreaming(active != .none)   // link keepalive ticks while a source is live
@@ -381,6 +383,11 @@ package final class StreamCoordinator {
     /// and SILL_TEST_VD_STEPS' knobs for it.
     private var testVirtualDisplay: VirtualDesktopSize.TestDisplay?
     private let testVirtualDesktopKnobs: VirtualDesktopSize.TestKnobs
+    /// The Mac's screens as they were before Sill last made the Virtual Desktop (MainDisplay.before): where they go back to
+    /// when macOS makes it the main display (`giveMainBack`). TEST ONLY beside it: macOS's side of that on a test host
+    /// (SILL_TEST_VD_STEPS' `main`, `main-kept` and `main-follow`); nil otherwise.
+    private var screensBefore: [MainDisplay.Place] = []
+    private var testMainDisplay: MainDisplay.TestMac?
     /// The one look scheduled (the grace's end, the spacing's, a real screen's 2 s, a follow's settle), replaced by each look.
     private var virtualDesktopCheck: Task<Void, Never>?
     /// A make or a removal under way (their awaits): a look meanwhile is left to its end, which looks again.
@@ -446,6 +453,27 @@ package final class StreamCoordinator {
     /// frame covered a display), or when it was picked: off the list, it may be leaving full screen
     /// (`windowsChanged`, WindowRestore.keepsStreaming).
     private var listedFullScreen: CGWindowID?
+    /// The window that streams as it is from the Mac's own full screen (FullScreenPick: Noah's option A of 2026-12-21, on
+    /// trial); nil for every other source. `fullScreenFollow` says when its picture is made again, and `screenRefused` is a
+    /// window whose display would not be captured this way: alone until it is picked again.
+    private var asItIs: AsItIs?
+    private struct AsItIs {
+        let window: CGWindowID
+        /// What a device is shown of it, as the look it was made from had it.
+        let picture: FullScreenPick.Picture
+        /// The rectangle a device's touches land in (global points): the captured part of its display; nil: the window's.
+        var lands: CGRect?
+    }
+    private var fullScreenFollow = FullScreenPick.Follow()
+    private var screenRefused: CGWindowID?
+    /// Its Accessibility window, for telling a close from the second it is off every list as it leaves full screen.
+    private var streamedHandle: WindowSizer.Placement?
+    /// A window a device asked to go in or out of full screen, and when: off every list for a second or two then
+    /// (`windowsChanged`), whether Sill had sized it or not.
+    private var pressedFullScreen: (window: CGWindowID, at: CFAbsoluteTime)?
+    /// The window that streams, when its Space did not come to a screen though a device touched it: nothing of a device
+    /// lands meanwhile, for what shows there is another window (`comesBack`).
+    private var outOfReach: CGWindowID?
     /// The app of the window `select` last resolved, so the sound still finds it while a regular-mode
     /// window streams on off the catalog's list (`windowsChanged`'s looks, issue #57; `audioKey`).
     private var streamedPID: (window: CGWindowID, pid: pid_t)?
@@ -783,6 +811,7 @@ package final class StreamCoordinator {
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
         let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on)
         testVirtualDesktopKnobs = vdSteps.knobs
+        testMainDisplay = vdSteps.knobs.main ? MainDisplay.TestMac(kept: vdSteps.knobs.mainKept, atFollow: vdSteps.knobs.mainFollow) : nil
         let appsHook = VirtualDesktopApps.TestApps.read(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                         on: vdHook.on)
         testApps = appsHook.apps
@@ -1539,6 +1568,7 @@ package final class StreamCoordinator {
         // test host; under the AppKit loop again as they come and go while a device is connected.
         catalog.start(volumes: !synthetic)
         if appKitLoop && !synthetic { catalog.watchVolumes() }
+        if appKitLoop && !synthetic { catalog.watchSpaces() }
         // The only startup line Direct Wireless adds, and only when it is on: the default path
         // prints what it always printed.
         if config.directWireless {
@@ -1738,6 +1768,8 @@ package final class StreamCoordinator {
         if newFPS != fps || newScale != captureScale { return true }
         if pair.bitrate != bitrate || new.prioritizeSpeed != config.prioritizeSpeed { return true }
         if new.virtualDisplay != config.virtualDisplay, case .window = active { return true }
+        // Fill the Picture: the window streaming is sized again (StageFill), as it comes up or goes back to its bars.
+        if new.fillPicture != config.fillPicture, case .window = active { return true }
         return false
     }
 
@@ -1826,8 +1858,8 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Windows in the catalog's last look, for the CLI's startup line.
-    package var windowCount: Int { catalog.infos.count }
+    /// Windows on the screen in the catalog's last look, for the CLI's startup line.
+    package var windowCount: Int { catalog.infos.count - catalog.away.count }
 
     /// A window is staged on the virtual display and in a full-screen Space there. The app's Quit
     /// takes it out of full screen first (`beginLeavingFullScreenForQuit`), or it cannot go home.
@@ -2277,14 +2309,7 @@ package final class StreamCoordinator {
             // Accessibility. The staged window's element is already matched; others are looked up.
             guard let cmd = Wire.decode(WindowCommand.self, from: message.payload) else { return }
             gestureChords.forget()              // a window's own button: a view a gesture opened is left behind
-            let outcome: WindowSizer.CommandOutcome
-            if virtualDisplay, let p = stage.placement, p.windowID == cmd.id {
-                outcome = WindowSizer.perform(cmd.action, element: p.element)
-            } else if let w = catalog.window(id: cmd.id) {
-                outcome = sizer.perform(cmd.action, on: w)
-            } else {
-                outcome = .refused
-            }
+            let outcome = await press(cmd)
             print("Window \(cmd.id) \(cmd.action.rawValue): \(outcome.words(for: cmd.action))")
             Stats.shared.bump("win.\(cmd.action.rawValue)")
             await catalog.refreshWindows()      // show the result now, not at the next poll
@@ -2316,6 +2341,7 @@ package final class StreamCoordinator {
             // A synthetic host acts on nothing: it posts no event (InputInjector.dryRun), so it
             // activates and raises nothing either.
             if !synthetic { raiseIfInteracting(event) }
+            if landsElsewhere(), !injector.isUpOfSomethingDown(event) { Stats.shared.bump("in.away"); return }
             deliver(event, in: rect, from: device)
             desktopInputMayActivate(event)
         case .pen:
@@ -2336,6 +2362,7 @@ package final class StreamCoordinator {
                 gestureChords.input(Self.gestureInput(event))
                 if !synthetic { raiseIfInteracting(event) }
             }
+            if landsElsewhere(), !injector.penStillGoes(pen) { Stats.shared.bump("in.away"); return }
             deliver(pen: pen, in: rect, from: device)
             if let event { desktopInputMayActivate(event) }
         case .gesture:
@@ -2900,6 +2927,8 @@ package final class StreamCoordinator {
             // On the virtual display the video is the captured crop, not the whole window: an app
             // that took a larger size than asked overhangs the display and the overhang is not shown.
             if virtualDisplay, stage.isStaged, let onScreen = stage.captureRectOnScreen { return onScreen }
+            // As it is in the Mac's full screen: the part of its display the picture shows, its toolbar's window too.
+            if let shown = asItIs, shown.window == id, let lands = shown.lands { return lands }
             // The catalog only refreshes every 2 s, so ask the window server for live bounds —
             // but cache them briefly, or a 120 Hz Pencil drag hits it on every single event.
             let now = CFAbsoluteTimeGetCurrent()
@@ -2935,7 +2964,8 @@ package final class StreamCoordinator {
 
     /// What the Mac's pointer is judged against (docs/pointer-visibility-plan.md §4.7): the streamed
     /// source's rectangle in global points, the injector's own (`currentSourceRect`). The Desktop:
-    /// its display. A window on the virtual display: the crop, or the full-screen band. A window in
+    /// its display. A window on the virtual display: the crop, or the full-screen band. One streamed as it is
+    /// from the Mac's full screen: its part of its display (FullScreenPick). A window in
     /// regular mode: its live bounds, which the watch re-reads, and it must be on screen. A
     /// synthetic host has one only for the test pattern under the TEST ONLY scripted pointer, so it
     /// never reads the real pointer (a real window picked there included).
@@ -2951,6 +2981,7 @@ package final class StreamCoordinator {
         case .window(let id):
             guard !synthetic else { return nil }
             if virtualDisplay, stage.isStaged, let onScreen = stage.captureRectOnScreen { return .rect(onScreen) }
+            if let shown = asItIs, shown.window == id, let lands = shown.lands { return .rect(lands) }
             return currentSourceRect().map { .window(id, $0) }
         }
     }
@@ -2964,6 +2995,10 @@ package final class StreamCoordinator {
     /// screen (WindowRestore.fit). Every resize the app took, or left unanswered (a busy app may take
     /// it later), is a fit for `fits`: the window goes back to its own frame when it stops streaming
     /// (`restoreFits`, issue #57). None once the host is shutting down: nothing would put it back.
+    ///
+    /// Fill the Picture (HostConfig.fillPicture) sizes an app that will not go that small as the virtual display does
+    /// (StageFill), where the Mac's own screen has room for it: each resize reads back the size the app took, so there is
+    /// nothing to wait for between them.
     private func fitToViewport(_ window: SCWindow) -> CGSize? {
         guard !shuttingDown, let v = viewport, let textScale = v.scale,
               let target = viewportFitSize else { return nil }
@@ -2973,8 +3008,27 @@ package final class StreamCoordinator {
         }
         let current = Self.liveBounds(of: window.windowID)?.size ?? window.frame.size
         if abs(current.width - target.width) <= 2, abs(current.height - target.height) <= 2 { return nil }
-        guard let fit = sizer.resize(window: window, to: target) else { return nil }
+        // Where the last fit for this picture left it, larger and in its shape: asked again, it would shrink and grow back
+        // at every viewport a device sends again.
+        if config.fillPicture, let left = pictureFilled, left.window == window.windowID, StageFill.same(left.picture, target),
+           StageFill.same(left.size, current) { return nil }
+        guard var fit = sizer.resize(window: window, to: target) else { return nil }
         fits.fitted(window.windowID, handle: fit.placement, before: fit.before, after: fit.after, asked: target)
+        if config.fillPicture {
+            var fill = StageFill(picture: target), had = fit.before.size
+            while !fit.timedOut, let room = WindowSizer.visibleArea(around: fit.after)?.size,
+                  let size = fill.next(had: had, took: fit.after.size, most: room, probe: room) {
+                if fill.ask == .filled {
+                    print(StageFill.line(app: window.owningApplication?.applicationName ?? "?", least: "\(ViewportBounds.whole(fit.after.size))",
+                                         filled: "\(ViewportBounds.whole(size))", picture: "\(ViewportBounds.whole(target))"))
+                }
+                guard let more = sizer.resize(window: window, to: size) else { break }
+                fits.fitted(window.windowID, handle: more.placement, before: more.before, after: more.after, asked: size)
+                had = more.before.size
+                fit = more
+            }
+            pictureFilled = StageFill.fills(fit.after.size, picture: target) ? (window.windowID, target, fit.after.size) : nil
+        }
         let actual = fit.after.size
         // Asked again for a size the app already refused (its minimum): nothing moved.
         guard abs(actual.width - current.width) >= 1 || abs(actual.height - current.height) >= 1 else { return nil }
@@ -2984,6 +3038,9 @@ package final class StreamCoordinator {
               + "(asked \(ViewportBounds.whole(target)) for a \(ViewportBounds.whole(CGSize(width: v.width, height: v.height))) panel at \(textScale)×)")
         return actual
     }
+
+    /// In regular mode, the window Fill the Picture left larger than the picture and in its shape, and for which picture.
+    private var pictureFilled: (window: CGWindowID, picture: CGSize, size: CGSize)?
 
     private var viewportFitSize: CGSize? {
         guard let v = viewport, let scale = v.scale, scale > 0, v.width > 0, v.height > 0 else { return nil }
@@ -3011,6 +3068,8 @@ package final class StreamCoordinator {
         // A different rate (a ProMotion device joined, Low Power Mode toggled) needs a new capture
         // interval and encoder session: one restart, whatever the source.
         if active != .none, streamRate(for: active) != fps { await select(active); return }
+        // In the Mac's full screen its picture has the Mac's shape, whatever the device's (FullScreenPick).
+        if asItIs != nil { return }
         if virtualDisplay, stage.isStaged, case .window(let id) = active {
             // One restart: prepare re-places the window on the same display (the display is only
             // recreated if the envelope grew). The client's identical re-send after a switch is a
@@ -3053,8 +3112,160 @@ package final class StreamCoordinator {
         // envelope to it would recreate the display under the full-screen Space.
         if !(stage.isStaged && stage.windowStillFullScreen) {
             env = CGSize(width: max(env.width, own.width), height: max(env.height, own.height))
+            // And room to fill the picture, for an app that won't go as small as it.
+            if config.fillPicture { env = StageFill.roomier(env, picture: size, window: own) }
         }
         return (size, env)
+    }
+
+    // MARK: The Mac's full screen, and Spaces no screen shows (FullScreenPick; #456, #457, #422, #346)
+    //
+    // An app in the Mac's own full screen has a Space of its own. A window there streams as it is, where it is: never moved,
+    // never taken out of it (Noah, 2026-12-21, on trial; the whole decision is FullScreenPick.way). While its Space shows, a
+    // device sees its part of its display with its app's windows there, for in full screen the toolbar is a window of its
+    // own; while another Space shows, its window alone. The catalog lists such a window either way, and while it shows, the
+    // windows of the desktop it covers, so a device can go from one to the other: a pick, a touch or a button brings the
+    // window's Space to its display first (`bringSpaceForward`).
+
+    /// How long a window may be off every list as it goes in or out of full screen after a device asked for it: macOS's
+    /// slide and three looks (WindowRestore.fullScreenGrace).
+    private static let fullScreenChange: TimeInterval = 6
+
+    /// Whether no screen shows the window though it is open: listed so by the last look, and still so now.
+    private func isAway(_ id: CGWindowID) -> Bool { catalog.away.contains(id) && !WindowCatalog.isOnScreen(id) }
+
+    /// The window that streams, as the last look has it, for FullScreenPick.
+    private func fullScreenSeen(_ id: CGWindowID) -> FullScreenPick.Seen {
+        let area = catalog.fullScreen[id]
+        return FullScreenPick.Seen(area: area, onScreen: !catalog.away.contains(id) && (area == nil || screenRefused != id))
+    }
+
+    /// The capture of a window in the Mac's full screen: its part of its display with its app's windows there and the menu
+    /// bar while it shows, as the stage captures Sill's own display; its window alone while another Space shows.
+    private func asItIsCapture(_ w: SCWindow) async -> (filter: SCContentFilter, picture: FullScreenPick.Picture, lands: CGRect?, crop: CGRect?,
+                                                        scale: CGFloat?, size: CGSize) {
+        let picture = FullScreenPick.picture(fullScreenSeen(w.windowID))
+        if case .screen(let area) = picture, let d = catalog.display(holding: area) {
+            let filter = await catalog.appFilter(for: w, on: d)
+            // The menu bar, while macOS shows it there (the pointer at the top): the app's toolbar goes down under it.
+            if #available(macOS 14.2, *) { filter.includeMenuBar = true }
+            let scale = Self.displayScale(of: filter)
+            let cut = FullScreenPick.capture(area, of: d.frame, scale: CaptureScale.effective(knob: captureScale, displayScale: scale))
+            return (filter, picture, cut.area, cut.crop, scale, cut.area.size)
+        }
+        if picture != .window { screenRefused = w.windowID }     // no display has it: not asked again at every look
+        let alone = SCContentFilter(desktopIndependentWindow: w)
+        return (alone, .window, nil, nil, Self.displayScale(of: alone), Self.liveBounds(of: w.windowID)?.size ?? w.frame.size)
+    }
+
+    /// At each look: the window that streams went into the Mac's full screen or came out of it, its Space came or went, or
+    /// its part of its display changed (FullScreenPick.Follow). Never on Sill's own display, whose stage follows it itself.
+    private func followsFullScreen() -> Bool {
+        guard !switching, !shuttingDown, case .window(let id) = active, !(virtualDisplay && stage.isStaged),
+              catalog.window(id: id) != nil else { return false }
+        return fullScreenFollow.restarts(running: asItIs?.picture, seen: fullScreenSeen(id))
+    }
+
+    /// Its picture made again. A restart: nothing comes forward on the Mac. Out of full screen it is any window again, on
+    /// Sill's display with Virtual Display on.
+    private func restartForFullScreen() async {
+        guard !switching, !shuttingDown, case .window = active, !(virtualDisplay && stage.isStaged) else { return }
+        await select(active)
+    }
+
+    /// The Space of `w` onto its display, as a click on it in the Dock or Mission Control would (FullScreenPick.Coming: by
+    /// Accessibility or the window server, no event posted and no app opened). True once a screen shows the window and
+    /// Accessibility lists it.
+    private func bringSpaceForward(_ w: SCWindow) async -> Bool {
+        guard !synthetic, let pid = w.owningApplication?.processID else { return false }
+        let id = w.windowID, app = w.owningApplication?.applicationName ?? "?"
+        let element = sizer.element(for: w)
+        var coming = FullScreenPick.Coming(named: element != nil)
+        var by: FullScreenPick.Coming.Step?
+        var refused = false
+        let started = CFAbsoluteTimeGetCurrent()
+        while !shuttingDown, lockAllowed.actsOnWindows {
+            let elapsed = CFAbsoluteTimeGetCurrent() - started
+            let step = coming.next(onScreen: WindowCatalog.isOnScreen(id), elapsed: elapsed, refused: refused)
+            refused = false
+            switch step {
+            case .accessibility:
+                by = step
+                if let element {
+                    _ = WindowSizer.raise(element)
+                    WindowSizer.makeKey(element)
+                }
+                refused = !activate(pid: pid)
+            case .windowServer:
+                by = step
+                refused = !SpaceReader.bringForward(window: id, pid: pid)
+            case .here:
+                Stats.shared.bump("win.cameForward")
+                if let by { print(FullScreenPick.cameLine(app: app, by: by, ms: Int(elapsed * 1000))) }
+                // Accessibility lists it a moment later; the stage and its buttons go by that.
+                while CFAbsoluteTimeGetCurrent() - started < elapsed + FullScreenPick.Coming.first, sizer.element(for: w) == nil {
+                    try? await Task.sleep(for: .milliseconds(Int(FullScreenPick.Coming.look * 1000)))
+                }
+                return true
+            case .givenUp:
+                print(FullScreenPick.stayedLine(app: app))
+                return false
+            case .wait:
+                break
+            }
+            if !refused { try? await Task.sleep(for: .milliseconds(Int(FullScreenPick.Coming.look * 1000))) }
+        }
+        return false
+    }
+
+    /// A device touched the window that streams while no screen shows it: its Space comes back, and what is sent meanwhile
+    /// waits and lands on it then. If it does not come, nothing lands: another window is there. Tried again at the next
+    /// touch, two seconds on.
+    private func comesBack(_ w: SCWindow, at now: CFAbsoluteTime) {
+        outOfReach = w.windowID
+        guard now - lastActivationAt > 2 else { return }
+        lastActivationAt = now
+        holdUntil = now + FullScreenPick.Coming.all + FullScreenPick.Coming.first + 0.5
+        Task { @MainActor in
+            let came = await self.bringSpaceForward(w)
+            guard self.active == .window(w.windowID) else { return }     // another source meanwhile, whose select took the held input
+            if came {
+                self.outOfReach = nil
+                if let element = self.sizer.element(for: w) { WindowSizer.makeKey(element) }
+            }
+            self.releaseHeldInput(nowhere: !came)
+            if came { await self.catalog.refreshWindows(); if self.followsFullScreen() { await self.restartForFullScreen() } }
+        }
+    }
+
+    /// Whether what a device sends now would land on another window: the one that streams is in a Space no screen shows and
+    /// has not come back (while it is on its way, input waits).
+    private func landsElsewhere() -> Bool {
+        guard let id = outOfReach, active == .window(id) else { return false }
+        return heldInput.isEmpty && CFAbsoluteTimeGetCurrent() >= holdUntil
+    }
+
+    /// A window's button from a device (kind 15): the staged window's by its element; any other's by its ID, listed or not
+    /// (issue #457: one in full screen was off the list while another Space showed, and its buttons were refused). One no
+    /// screen shows is brought back first where Accessibility does not list it, and always to go in or out of full screen,
+    /// which macOS does on its display; a window that streamed from the Mac's screen meanwhile then has it again.
+    private func press(_ cmd: WindowCommand) async -> WindowSizer.CommandOutcome {
+        if virtualDisplay, let p = stage.placement, p.windowID == cmd.id {
+            return WindowSizer.perform(cmd.action, element: p.element)
+        }
+        var found = catalog.window(id: cmd.id)
+        if found == nil { found = await catalog.resolveWindow(id: cmd.id) }
+        guard let w = found else { return .refused }
+        if cmd.action == .fullScreen { pressedFullScreen = (cmd.id, CFAbsoluteTimeGetCurrent()) }
+        guard !synthetic, isAway(cmd.id) else { return sizer.perform(cmd.action, on: w) }
+        if cmd.action != .fullScreen, let element = sizer.element(for: w) { return WindowSizer.perform(cmd.action, element: element) }
+        var watched: SCWindow?
+        if cmd.action != .fullScreen, case .window(let id) = active, id != cmd.id, !(virtualDisplay && stage.isStaged),
+           WindowCatalog.isOnScreen(id) { watched = catalog.window(id: id) }
+        _ = await bringSpaceForward(w)      // if it does not come, Accessibility may still have the window
+        let outcome = sizer.perform(cmd.action, on: w)
+        if let watched, active == .window(watched.windowID), !WindowCatalog.isOnScreen(watched.windowID) { _ = await bringSpaceForward(watched) }
+        return outcome
     }
 
     // MARK: Source switching
@@ -3086,6 +3297,7 @@ package final class StreamCoordinator {
         // followed after the pick (#368's review). One the catalog no longer lists (hidden behind another
         // tab since the device's list) keeps it, and the stream follows to the tab that shows.
         if case .window(let id) = source, catalog.window(id: id) != nil { catalog.tabSwaps[id] = nil }
+        screenRefused = nil
         await select(source, bringForward: true, why: why, caller: caller)
     }
 
@@ -3256,7 +3468,7 @@ package final class StreamCoordinator {
             if case .window(let id) = source {
                 if let staged = stage.placement, staged.windowID != id {
                     await stage.leaveFullScreenIfNeeded()
-                    await stage.releaseHome(keepingDisplay: true)
+                    await stage.releaseHome(keepingDisplay: catalog.fullScreen[id] == nil)      // one in the Mac's full screen needs none
                 }
             } else {
                 // The display goes once the window server shows the window home (StageRelease: as it went in the
@@ -3294,6 +3506,8 @@ package final class StreamCoordinator {
         // What the frames show, for the server's gate (LockPolicy.withheld): a window's, the display's
         // (or the test pattern's), or a locked Mac's placeholder.
         var picture = LockPolicy.Picture.window
+        // A window in the Mac's own full screen, streamed as it is, and what of it is shown (FullScreenPick).
+        var asItIs: AsItIs?
         switch source {
         case .none:
             active = .none
@@ -3308,7 +3522,7 @@ package final class StreamCoordinator {
             // On the virtual display the window may have left the on-screen list; look it up fully.
             var found = catalog.window(id: id)
             if found == nil, virtualDisplay || leftStage { found = await catalog.resolveWindow(id: id) }
-            guard let w = found else {
+            guard var w = found else {
                 if virtualDisplay { await stage.releaseHome() }
                 active = .none; broadcastList(); return
             }
@@ -3316,14 +3530,46 @@ package final class StreamCoordinator {
             // captured (LockPolicy), but in the off-console view, which captures it where it is.
             if !lockAllowed.windows { await lockedMidSwitch(source); return }
             print("Selecting window \(w.windowID) \(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "") frame \(w.frame) onScreen \(w.isOnScreen) active \(w.isActive)")
+            // Picked, in a Space no screen shows (in the Mac's full screen, or on the desktop an app in full screen
+            // covers): that Space first. Accessibility reaches it only then, and only then is it drawn. A restart leaves
+            // the Mac as it is.
+            let onSills = virtualDisplay && stage.isStaged && stage.placement?.windowID == id
+            if comeForward, !onSills, lockAllowed.actsOnWindows, isAway(id) {
+                if await bringSpaceForward(w) {
+                    await catalog.refreshWindows()
+                    w = catalog.window(id: id) ?? w
+                }
+                guard !shuttingDown else { active = .none; broadcastList(); return }
+                if !lockAllowed.windows { await lockedMidSwitch(source); return }
+            }
             picked = w
-            listedFullScreen = WindowRestore.coversDisplay(w.frame, WindowSizer.displayFrames()) ? id : nil
+            listedFullScreen = catalog.fullScreen[id] != nil || WindowRestore.coversDisplay(w.frame, WindowSizer.displayFrames()) ? id : nil
             streamedPID = w.owningApplication.map { (window: id, pid: $0.processID) }
             title = Self.menuTitle(for: w)
             var size = w.frame.size
             let owner = w.owningApplication?.processID
             let holdsStage = stageHold.map { $0.matches(id, owner: owner) && $0.blocksStaging } == true
-            if virtualDisplay, stage.disabledReason == nil, lockAllowed.virtualDisplay, !holdsStage {
+            let way = FullScreenPick.way(fullScreen: catalog.fullScreen[id] != nil, onSills: onSills,
+                                         stages: virtualDisplay && stage.disabledReason == nil && lockAllowed.virtualDisplay && !holdsStage)
+            if way == .asItIs {
+                // Never taken out of full screen, never moved: nothing of it goes on Sill's display, which goes (a window
+                // staged there went home above). A pick makes it the Mac's front window, as any in regular mode.
+                if virtualDisplay { await stage.releaseHome() }
+                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }
+                await catalog.refreshWindows()      // where it is now: Sill's display may have gone meanwhile, and its Space come
+                streamedHandle = nil
+                if lockAllowed.actsOnWindows, let owner, let element = sizer.element(for: w) {
+                    streamedHandle = WindowSizer.Placement(windowID: id, pid: owner, element: element, originalFrame: w.frame,
+                                                           appName: w.owningApplication?.applicationName ?? "?", title: w.title ?? "")
+                }
+                let shown = await asItIsCapture(w)
+                if !lockAllowed.windows { await lockedMidSwitch(source); return }
+                filter = shown.filter; sourceRect = shown.crop; displayScale = shown.scale; size = shown.size
+                asItIs = AsItIs(window: id, picture: shown.picture, lands: shown.lands)
+                status.update { $0.lastStageFailure = nil }
+                describe = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "") as it is in the Mac's full screen\(useSoftwareEncoder ? " (software encoder)" : "")"
+                print(FullScreenPick.asItIsLine(app: w.owningApplication?.applicationName ?? "?", picture: shown.picture))
+            } else if way == .stage {
                 let want = wantedStage(for: w)
                 // A window Sill sized in regular mode (the virtual display turned on while it
                 // streamed): the stage keeps the frame it would have gone back to as its way home.
@@ -3332,7 +3578,8 @@ package final class StreamCoordinator {
                     // Sill's own display is 2x: the knob, as before (CaptureScale.virtualDisplay).
                     let stageScale = CaptureScale.effective(knob: captureScale, displayScale: CaptureScale.virtualDisplay)
                     let prepared = try await stage.prepare(window: w, wanted: want.size, envelope: want.envelope, captureScale: stageScale,
-                                                           refreshHz: fps, home: home, explicitPick: bringForward)
+                                                           refreshHz: fps, home: home, explicitPick: bringForward,
+                                                           fills: config.fillPicture)
                     _ = fits.take(id)     // the stage puts it back from now on; a staging that failed keeps the record
                     guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }
                     filter = prepared.filter
@@ -3364,7 +3611,7 @@ package final class StreamCoordinator {
                     }
                 }
             }
-            if sourceRect == nil {
+            if way != .asItIs, sourceRect == nil {
                 // Locked while the stage tried (its awaits): nothing raised or sized either. The off-console view
                 // captures the window where it is, and raises and sizes nothing (LockPolicy.Allowed.actsOnWindows).
                 if !lockAllowed.windows { await lockedMidSwitch(source); return }
@@ -3392,13 +3639,14 @@ package final class StreamCoordinator {
                 }
                 describe = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "")\(useSoftwareEncoder ? " (software encoder)" : "")"
             }
-            if sourceRect == nil {
+            if sourceRect == nil, asItIs?.lands == nil {
                 // The window as it is, drawn 1:1 at its display's scale: an odd side rounds up, one black
                 // column or row past the window, never its pixels shrunk into one fewer (CaptureScale.windowPixels).
                 let pixels = CaptureScale.windowSize(size, knob: captureScale, displayScale: displayScale)
                 width = pixels.width; height = pixels.height
             } else {
-                // A crop of Sill's virtual display, which ScreenCaptureKit scales to the buffer, as a display.
+                // A crop of Sill's virtual display, or a window in the Mac's full screen with its display's: which
+                // ScreenCaptureKit scales to the buffer, as a display.
                 let pixelScale = CaptureScale.effective(knob: captureScale, displayScale: displayScale)
                 width = evenPixels(size.width * pixelScale); height = evenPixels(size.height * pixelScale)
             }
@@ -3487,7 +3735,8 @@ package final class StreamCoordinator {
 
         do {
             try await startPipeline(source: source, filter: filter, sourceRect: sourceRect, displayScale: displayScale,
-                                    width: width, height: height, describe: describe, title: title, kind: kind, picture: picture)
+                                    width: width, height: height, describe: describe, title: title, kind: kind, picture: picture,
+                                    asItIs: asItIs)
         } catch {
             // `picked`, not a catalog lookup: a staged window may have left the on-screen list.
             if virtualDisplay, stage.isStaged, let w = picked {
@@ -3507,6 +3756,21 @@ package final class StreamCoordinator {
                                             describe: fallback, title: title, kind: kind, picture: .window)
                 } catch {
                     print("Could not start streaming \(fallback): \(error)")
+                    active = .none
+                }
+            } else if let shown = asItIs, shown.lands != nil, let w = picked, lockAllowed.windows {
+                // Its display's capture did not start: its window alone, as while another Space shows, until it is picked again.
+                print("Full screen: the capture of its display failed: \(error); its window alone.")
+                screenRefused = shown.window
+                let alone = SCContentFilter(desktopIndependentWindow: w)
+                let scale = Self.displayScale(of: alone)
+                let pixels = CaptureScale.windowSize(Self.liveBounds(of: w.windowID)?.size ?? w.frame.size, knob: captureScale, displayScale: scale)
+                do {
+                    try await startPipeline(source: source, filter: alone, sourceRect: nil, displayScale: scale, width: pixels.width,
+                                            height: pixels.height, describe: describe, title: title, kind: kind, picture: .window,
+                                            asItIs: AsItIs(window: shown.window, picture: .window))
+                } catch {
+                    print("Could not start streaming \(describe): \(error)")
                     active = .none
                 }
             } else if picture == .placeholder {
@@ -3702,9 +3966,11 @@ package final class StreamCoordinator {
     /// (CaptureScale) and the injector lands input by (InputLanding). `picture`: what the frames show, for
     /// the server's gate (LockPolicy.withheld), which drops a window's and the display's from the moment
     /// the Mac reads locked; the placeholder's (a locked Mac's black still, `StillCapture`) always go.
+    /// `asItIs`: a window streamed from the Mac's own full screen, and what of it is shown (FullScreenPick).
     private func startPipeline(source: StreamSource, filter: SCContentFilter?, sourceRect: CGRect?, displayScale: CGFloat?,
                                width: Int, height: Int, describe: String,
-                               title: String, kind: HostStatusSnapshot.Stream.Kind, picture: LockPolicy.Picture) async throws {
+                               title: String, kind: HostStatusSnapshot.Stream.Kind, picture: LockPolicy.Picture,
+                               asItIs: AsItIs? = nil) async throws {
         let asked = (width: width, height: height)
         var width = width, height = height
         if !useSoftwareEncoder {
@@ -3765,6 +4031,9 @@ package final class StreamCoordinator {
         encoder = enc
         encoderAsked = asked
         placeholderStreams = picture == .placeholder
+        self.asItIs = asItIs             // before `active`, whose change asks where the pointer and input land
+        fullScreenFollow = FullScreenPick.Follow()
+        outOfReach = nil
         active = source
         streamDisplayScale = displayScale
         injector.displayScale = displayScale
@@ -3773,7 +4042,7 @@ package final class StreamCoordinator {
         let onSills = kind == .desktop && picture == .display && headlessDisplay != nil && desktopOnSills(desktopStreamDisplay)
         status.update {
             $0.stream = HostStatusSnapshot.Stream(kind: kind, title: title, width: width, height: height, fps: fps,
-                                                  mbps: streamBitrate / 1_000_000, onVirtualDisplay: sourceRect != nil,
+                                                  mbps: streamBitrate / 1_000_000, onVirtualDisplay: sourceRect != nil && asItIs == nil,
                                                   softwareEncoder: useSoftwareEncoder, onSillDisplay: onSills)
         }
         // Frames can reach the encoder while `capture.start` is still awaiting, so its watchdog
@@ -3836,7 +4105,8 @@ package final class StreamCoordinator {
         injector.pen(pen, in: rect, from: device)
     }
 
-    private func releaseHeldInput() {
+    /// `nowhere`: the window it was for did not come to a screen (`comesBack`), so only what lets go of something goes.
+    private func releaseHeldInput(nowhere: Bool = false) {
         holdUntil = 0
         let held = heldInput
         heldInput = []
@@ -3845,9 +4115,9 @@ package final class StreamCoordinator {
             case .input(let event, let rect, let device):
                 // Held for the streamed window's app, which a locked Mac no longer streams (LockPolicy):
                 // whoever sent it, only the up of what it holds down still goes, where the pointer is.
-                if gone(device) || lockReading.locked {
+                if nowhere || gone(device) || lockReading.locked {
                     if injector.releasesWhatItHolds(event, from: device) { injector.apply(event, in: .null, from: device) }
-                    else { Stats.shared.bump(gone(device) ? "in.revoked" : "in.locked") }
+                    else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
                 }
                 logClick(event, in: rect); injector.apply(event, in: rect, from: device)
@@ -3857,9 +4127,9 @@ package final class StreamCoordinator {
                 injector.chord(keyCode: keyCode, flags: flags)
             case .pen(let pen, let rect, let device):
                 // As kind 8's above: only what lets its pen go, where the pointer is.
-                if gone(device) || lockReading.locked {
+                if nowhere || gone(device) || lockReading.locked {
                     if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) }
-                    else { Stats.shared.bump(gone(device) ? "in.revoked" : "in.locked") }
+                    else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
                 }
                 if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
@@ -3941,7 +4211,7 @@ package final class StreamCoordinator {
     /// rectangle cannot be read: the repeat stops), held while input waits for an app's activation (a
     /// repeat must not go out ahead of it), else on the source.
     private func keyRepeatLanding() -> KeyRepeat.Landing {
-        guard currentSourceRect() != nil else { return .nowhere }
+        guard currentSourceRect() != nil, !landsElsewhere() else { return .nowhere }
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { return .held }
         return .lands
     }
@@ -3969,6 +4239,9 @@ package final class StreamCoordinator {
         lastRaiseCheck = now
         let staged = virtualDisplay && stage.isStaged
         guard let pid = staged ? stage.placement?.pid : catalog.window(id: id)?.owningApplication?.processID else { return }
+        // In a Space no screen shows: it comes back first, and what is sent meanwhile waits for it.
+        if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }
+        outOfReach = nil
         // `NSWorkspace.frontmostApplication` is stale in a process without an AppKit run loop
         // (measured: it named an app that had not been active for minutes), so it is only used
         // under that loop (the app; the CLI's --virtual-display). Otherwise the active app is read
@@ -3976,7 +4249,8 @@ package final class StreamCoordinator {
         // window under the click point.
         let point = injectorProbePoint(event)
         let cover = point.flatMap { Self.topmostWindow(at: $0) }
-        let covered = cover != nil && cover?.id != id && !(staged && cover?.pid == pid)   // on the stage, the app's own sheet or new tab (#366) is not a stranger
+        // On the stage, and in the Mac's full screen, the app's own sheet, toolbar or new tab (#366) is not a stranger.
+        let covered = cover != nil && cover?.id != id && !((staged || asItIs != nil) && cover?.pid == pid)
         // On the virtual display a cover is a stranger (a window left there by an earlier run):
         // move it off, then the click lands.
         if staged, covered { stage.evictForeignWindows() }
@@ -4068,7 +4342,10 @@ package final class StreamCoordinator {
         lastClickLog = now
         let p = InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale)
         let top = Self.topmostWindow(at: p)
-        let verdict = top?.id == id ? "the streamed window" : "window \(top.map { String($0.id) } ?? "none"), not the streamed \(id)"
+        // In the Mac's full screen the toolbar, a sheet and a menu are windows of their own, in the picture too.
+        let its = asItIs != nil && top != nil && top?.pid == streamedPID?.pid
+        let verdict = top?.id == id ? "the streamed window" : its ? "its app's window \(top?.id ?? 0), in the picture"
+            : "window \(top.map { String($0.id) } ?? "none"), not the streamed \(id)"
         print("Click at (\(Int(p.x)),\(Int(p.y))) in (\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width))×\(Int(rect.height))) → \(verdict)")
     }
 
@@ -4444,7 +4721,13 @@ package final class StreamCoordinator {
             return
         }
         pendingStageCaptureRefresh = nil
+        if followsFullScreen() {
+            Task { @MainActor in await self.restartForFullScreen() }
+            return
+        }
+        // One in the Mac's full screen has its display's scale, and one no screen shows none to judge by.
         guard !switching, !shuttingDown, case .window(let id) = active, !(virtualDisplay && stage.isStaged),
+              asItIs == nil, !catalog.away.contains(id),
               let w = catalog.window(id: id), capturePixelScale(of: w) != streamPixelScale else { return }
         Task { @MainActor in
             guard !self.switching, self.active == .window(id) else { return }
@@ -4472,7 +4755,8 @@ package final class StreamCoordinator {
     /// capture never loses the display under it, then Sill's display goes and macOS brings the windows it moved there
     /// back. Removing it is a display change, which macOS may lock a closed-lid Mac on (the reason the rule before
     /// this kept it while a device worked with the lid shut); a real screen works then, so the password typed on a
-    /// device works there as in 0.6.1.
+    /// device works there as in 0.6.1. A display that a device shows as its Virtual Desktop never goes this way: it stays
+    /// as that (`headlessStaysAsVirtualDesktop`, #576).
     private func releaseHeadlessDisplayIfDone() {
         // The Virtual Desktop's own rules govern it while it is that (VirtualDesktopLife: a real screen works then).
         guard hasHeadlessDisplay, !releasingHeadless, !shuttingDown, desktopLife.role != .virtualDesktop else { return }
@@ -4489,10 +4773,12 @@ package final class StreamCoordinator {
         }
         releasingHeadless = true
         Task { @MainActor in
-            defer { self.releasingHeadless = false; self.catalog.keepsSills = self.hasHeadlessDisplay }
+            defer { self.releasingHeadless = false; self.catalog.keepsSills = self.sillsFirst }
             // A switch under way first (a pick, a restart): `select` would return at once, and the display
             // would go from under the capture that switch starts. At most 5 s.
             for _ in 0..<100 where self.switching { try? await Task.sleep(for: .milliseconds(50)) }
+            // A device shows it as its Virtual Desktop: it stays, the main place given back to the screen (#576).
+            if await self.headlessStaysAsVirtualDesktop() { return }
             // Looked at again after the wait: a screen that went meanwhile keeps the display, and the Desktop on it.
             guard self.releaseStillDue() else { return }
             // Only while the Desktop streams does the capture move to the real screen first; otherwise nothing
@@ -4508,7 +4794,7 @@ package final class StreamCoordinator {
             }
             guard self.hasHeadlessDisplay, self.releaseStillDue() else {
                 // Kept after all (the screen went again during the restart): the Desktop goes back to it.
-                self.catalog.keepsSills = self.hasHeadlessDisplay
+                self.catalog.keepsSills = self.sillsFirst
                 for _ in 0..<100 where self.switching { try? await Task.sleep(for: .milliseconds(50)) }
                 if self.active == .desktop { await self.catalog.refreshWindows(); await self.select(.desktop) }
                 return
@@ -4516,6 +4802,10 @@ package final class StreamCoordinator {
             self.removeHeadlessDisplay()
         }
     }
+
+    /// Whether Sill's display comes first among the Desktop's (WindowCatalog.keepsSills): while it exists as a Mac with no
+    /// screen's. As the Virtual Desktop, which it can become during its release, it comes after the screens.
+    private var sillsFirst: Bool { hasHeadlessDisplay && desktopLife.role != .virtualDesktop }
 
     /// The release's rule on a fresh look; never for the Virtual Desktop (a device may have stepped onto it meanwhile).
     private func releaseStillDue() -> Bool {
@@ -4775,16 +5065,18 @@ package final class StreamCoordinator {
     }
 
     /// Each display at its origin, in one configuration for this app only (macOS undoes it when Sill exits, a crash
-    /// too). CoreGraphics' code, 0 on success.
-    private static func configureOrigins(_ origins: [UInt32: CGPoint]) -> Int32 {
+    /// too), or one that macOS keeps for this set of displays (`remember`: MainDisplay, the Mac's screens where the person
+    /// has them). A display that mirrors another is left out: an origin of its own would take it out of its mirror set
+    /// (CGDisplayConfiguration.h). CoreGraphics' code, 0 on success.
+    private static func configureOrigins(_ origins: [UInt32: CGPoint], remember: Bool = false) -> Int32 {
         var config: CGDisplayConfigRef?
         let begun = CGBeginDisplayConfiguration(&config)
         guard begun == .success else { return begun.rawValue }
-        for (id, o) in origins {
+        for (id, o) in origins where CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay {
             let set = CGConfigureDisplayOrigin(config, id, Int32(o.x.rounded()), Int32(o.y.rounded()))
             guard set == .success else { CGCancelDisplayConfiguration(config); return set.rawValue }
         }
-        return CGCompleteDisplayConfiguration(config, .forAppOnly).rawValue
+        return CGCompleteDisplayConfiguration(config, remember ? .permanently : .forAppOnly).rawValue
     }
 
     /// A wake (the Mac, or its displays): a failed home listener is tried at once (ListenerRetry); what this session
@@ -4919,6 +5211,8 @@ package final class StreamCoordinator {
         guard let pid = staged ? stage.placement?.pid : catalog.window(id: id)?.owningApplication?.processID else { return false }
         let frontmost = Self.activePID(trustAppKit: appKitLoop) == pid
         if switching { return frontmost }
+        // In a Space no screen shows: its menus act on what its app has in front, so it comes back first.
+        if !staged, isAway(id), let w = catalog.window(id: id) { return await bringSpaceForward(w) }
         var answered = true
         if !frontmost {
             let now = CFAbsoluteTimeGetCurrent()
@@ -5152,12 +5446,12 @@ package final class StreamCoordinator {
     // while its switch is on (HostConfig.virtualDesktop: Settings › Displays, the menu, a paired device's panel) and this Mac
     // can make it. Its rule is VirtualDesktopLife's (made when a device shows its stop, kept while shown and its grace after,
     // kept while locked until the unlock, removed at once off console, switched off or at the grace's end, at most one change
-    // of the Desktop's display every 3 s and ten a minute, never the main display beside a real screen); its size and rate
-    // VirtualDesktopSize's (the matched device's room at Retina, followed after a turn the way probe P2 allows: `followWay`);
-    // its windows DesktopWindowLedger's. It is Sill's Desktop display (SillDisplays' `.desktop`), the one a Mac with no
-    // screen gets: with no real screen it is that display (HeadlessDesktopPolicy.Watch's), and back to the Virtual Desktop
-    // when one works while a device shows it. A test host under SILL_TEST_VIRTUAL_DESKTOP only says it makes it, as one more
-    // of SILL_TEST_DISPLAYS' stops. Main actor, as every display of Sill's.
+    // of the Desktop's display every 3 s and ten a minute, a real screen beside it the main display: MainDisplay); its size
+    // and rate VirtualDesktopSize's (the matched device's room at Retina, followed after a turn the way probe P2 allows:
+    // `followWay`); its windows DesktopWindowLedger's. It is Sill's Desktop display (SillDisplays' `.desktop`), the one a Mac
+    // with no screen gets: with no real screen it is that display (HeadlessDesktopPolicy.Watch's), and back to the Virtual
+    // Desktop when one works while a device shows it. A test host under SILL_TEST_VIRTUAL_DESKTOP only says it makes it, as
+    // one more of SILL_TEST_DISPLAYS' stops. Main actor, as every display of Sill's.
 
     /// Whether this host can make it now, and why not (VirtualDesktopWords.note): the test hook stands for a Mac's AppKit
     /// loop, private API and Screen Recording. The private API is looked up once a run, and only on a host that could use it.
@@ -5202,19 +5496,26 @@ package final class StreamCoordinator {
     private func virtualDesktopSeen(shown: Bool? = nil) -> VirtualDesktopLife.Seen {
         var s = VirtualDesktopLife.Seen()
         s.switchOn = config.virtualDesktop
-        s.shown = shown ?? virtualDesktopShown
+        // A window in full screen on it that streams as it is (FullScreenPick) shows it too: it would be taken out of full
+        // screen as the Virtual Desktop goes.
+        s.shown = shown ?? (virtualDesktopShown || asItIs?.lands.map { virtualDesktopBounds()?.contains($0) == true } == true)
         s.locked = lockReading == .screenLocked
         s.offConsole = lockReading == .offConsole
         s.available = virtualDesktopNote(ownRules: true) == nil      // the guard and the console are the rule's own
         s.guardHolds = displayGuard?.holds ?? false
         s.exists = displays.exists(.desktop)
-        // A test host's said display is one more test stop, never its main display (the first stop is).
-        s.isMain = !testVirtualDesktop && headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false
         // A test host's screens are SILL_TEST_DISPLAYS' stops, unless SILL_TEST_HEADLESS scripts them.
         if testVirtualDesktop, testHeadlessFile == nil, let stops = catalog.testDisplays {
             s.realScreens = stops.filter { $0.role == .screen && $0.online }.count
         } else {
             s.realScreens = displayWatch.real
+        }
+        // A test host's said display is one more test stop, never its main display (the first stop is) but where
+        // SILL_TEST_VD_STEPS' `main` has it come up as that, as macOS did in #576.
+        if testVirtualDesktop {
+            s.isMain = testMainDisplay?.look(exists: s.exists, screens: s.realScreens) ?? false
+        } else {
+            s.isMain = headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false
         }
         return s
     }
@@ -5258,6 +5559,9 @@ package final class StreamCoordinator {
                 guard self.active == .desktop, !self.switching else { return }
                 await self.select(.desktop)
             }
+        case .handBack:
+            virtualDesktopWaited = nil
+            Task { @MainActor in await self.handMainBack() }
         case .remove:
             Task { @MainActor in await self.removeVirtualDesktop() }
         case .spaced(let change, let until):
@@ -5279,7 +5583,7 @@ package final class StreamCoordinator {
         guard displays.exists(.desktop), desktopLife.role == .virtualDesktop else { return false }
         var peek = desktopLife
         switch peek.look(virtualDesktopSeen(), at: now) {
-        case .remove: return true
+        case .remove, .handBack: return true
         case .spaced(.remove, let until), .keep(let until?): return until - now <= seconds
         default: return false
         }
@@ -5342,6 +5646,7 @@ package final class StreamCoordinator {
     private func makeVirtualDesktop(at now: Double) async {
         virtualDesktopChanging = true
         defer { virtualDesktopChanging = false }
+        screensBefore = MainDisplay.before(now: placesNow(), kept: screensBefore)     // where the Mac's screens go back to
         let matched = VirtualDesktopSize.matched(asker: desktopAsker, newest: newestViewport, sent: Set(viewports.keys))
         let vp = matched.flatMap { viewports[$0] }
         let (asked, hz) = virtualDesktopWanted(target: config, viewport: vp)
@@ -5377,6 +5682,9 @@ package final class StreamCoordinator {
             }
             addTestVirtualStop(said, hz: hz)
             print(VirtualDesktopLife.madeLine(came: said, asked: asked, hz: hz, id: nil, ms: 0, device: device, space: space, pixels: pixels))
+            let screens = virtualDesktopSeen(shown: true).realScreens
+            testMainDisplay?.made(screens: screens)     // TEST ONLY: as the main display, where macOS had saved it so
+            if desktopLife.handsBackAtMake(virtualDesktopSeen(shown: true)), let line = await giveMainBack() { print(line) }
             virtualDesktopMade(said, hz: hz, asked: hz, backing: backing, device: vp == nil ? nil : matched, name: device, at: now)
             bringTestWindowsBack()                      // TEST ONLY: SILL_TEST_VD_APPS' said windows, as a Mac's below
             return
@@ -5409,6 +5717,13 @@ package final class StreamCoordinator {
         guard headlessDisplay === newDisplay, !shuttingDown else { return }
         print(VirtualDesktopLife.madeLine(came: came, asked: asked, hz: cameHz, id: newDisplay.displayID,
                                           ms: Int((CFAbsoluteTimeGetCurrent() - t0) * 1000), device: device, space: space, pixels: pixels))
+        // macOS may have brought it up as the main display (#576, #535; MainDisplay): the main place back to the Mac's own
+        // screen first, before the Desktop's capture is built on it and the windows come back.
+        lookAtDisplays()
+        if desktopLife.handsBackAtMake(virtualDesktopSeen(shown: true)) {
+            if let line = await giveMainBack() { print(line) }
+            guard headlessDisplay === newDisplay, !shuttingDown else { return }
+        }
         virtualDesktopMade(came, hz: cameHz, asked: hz, backing: VirtualDesktopSize.Backing(wide: newDisplay.backing.wide, high: newDisplay.backing.high),
                            device: vp == nil ? nil : matched, name: device, at: now)
         // Its stop gets its display: the catalog keeps it beside the real screens and looks again.
@@ -5416,7 +5731,84 @@ package final class StreamCoordinator {
         catalog.keepsSills = false
         await catalog.refreshWindows()
         // The windows Sill moved off it before, back in their places (or the same share of its new area).
-        bringVirtualDesktopWindowsBack(to: b)
+        bringVirtualDesktopWindowsBack(to: newDisplay.bounds)
+    }
+
+    // MARK: The main display beside the Virtual Desktop (MainDisplay; #576, #535)
+
+    /// The displays online now, as MainDisplay's plan reads them; a test host's stops.
+    private func placesNow() -> [MainDisplay.Place] {
+        if testVirtualDesktop {
+            return (catalog.testDisplays ?? []).map {
+                MainDisplay.Place(id: $0.id, uuid: $0.uuid, frame: $0.frame, screen: $0.role == .screen && $0.online, mirrors: $0.mirrors != nil)
+            }
+        }
+        let lidClosed = WindowCatalog.lidClosed()
+        let sleepDisabled = lidClosed && WindowCatalog.sleepDisabled()
+        return WindowCatalog.onlineDisplayIDs().map { id in
+            let builtIn = CGDisplayIsBuiltin(id) != 0
+            let uuid = CGDisplayCreateUUIDFromDisplayID(id).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+            return MainDisplay.Place(id: id, uuid: uuid ?? "display \(id)", frame: CGDisplayBounds(id),
+                                     screen: HeadlessDesktopPolicy.kind(catalog.role(of: id), online: true) == .real
+                                         && HeadlessDesktopPolicy.countsAsScreen(builtIn: builtIn, lidClosed: lidClosed, sleepDisabled: sleepDisabled),
+                                     builtIn: builtIn, mirrors: CGDisplayMirrorsDisplay(id) != kCGNullDirectDisplay)
+        }
+    }
+
+    /// The main place back to the Mac's own screen, Sill's display beside the screens (MainDisplay.plan), in one display
+    /// configuration (`configureOrigins`; it holds its caller about 0.3 s, as a mode's switch does), read back for a second
+    /// at most; VirtualDesktopLife hears whether macOS took it. The line for Sill.log; nil with no screen to give it to.
+    /// The caller sees to it that nothing else changes the display meanwhile. A test host moves nothing: `testMainDisplay`
+    /// says what macOS would do.
+    private func giveMainBack() async -> String? {
+        let own = testVirtualDesktop ? Self.testVirtualDesktopID : headlessDisplay?.displayID ?? 0
+        guard own != 0, let plan = MainDisplay.plan(now: placesNow(), sills: own, before: screensBefore) else {
+            desktopLife.handedBack(took: false)
+            return nil
+        }
+        let name = testVirtualDesktop ? catalog.testDisplays?.first { $0.id == plan.main }?.name : VirtualStage.screen(for: plan.main)?.localizedName
+        var code: Int32 = 0
+        let took: Bool
+        if testVirtualDesktop {
+            took = testMainDisplay?.handBack(remember: plan.remember) ?? false
+        } else {
+            code = Self.configureOrigins(plan.origins, remember: plan.remember)
+            for _ in 0..<20 where code == 0 && CGMainDisplayID() == own { try? await Task.sleep(for: .milliseconds(50)) }
+            took = code == 0 && CGMainDisplayID() != own
+        }
+        desktopLife.handedBack(took: took)
+        return MainDisplay.line(screen: SafeText.label(name ?? "this Mac's screen", limit: 64), remember: plan.remember, took: took, code: code)
+            + (testVirtualDesktop ? " (TEST ONLY: no display was moved.)" : "")
+    }
+
+    /// The Virtual Desktop is the main display while a device shows it, some time after its make (a follow in place, a
+    /// monitor that came, the person): its rule said to give the main place back, and says so still on a fresh look.
+    private func handMainBack() async {
+        guard !virtualDesktopChanging, !releasingHeadless, !shuttingDown else { return }
+        if !testVirtualDesktop { lookAtDisplays() }
+        guard desktopLife.look(virtualDesktopSeen(), at: CFAbsoluteTimeGetCurrent()) == .handBack else { return }
+        virtualDesktopChanging = true                   // a look meanwhile is left to this end, which looks again
+        let line = await giveMainBack()
+        virtualDesktopChanging = false
+        if let line { print(line) }
+        guard !shuttingDown else { return }
+        lookAtVirtualDesktop()
+        await followDesktopDisplay(look: true)          // each display's place is another now
+    }
+
+    /// The headless release is due, but a device shows this display as its Virtual Desktop and only the main place is in the
+    /// way (VirtualDesktopLife.staysInstead: a closed lid's monitor went and came back): the main place given back, and the
+    /// display stays as the Virtual Desktop, in place of going and being made again under the device. False: released.
+    private func headlessStaysAsVirtualDesktop() async -> Bool {
+        lookAtDisplays()
+        guard desktopLife.staysInstead(virtualDesktopSeen()) else { return false }
+        if let line = await giveMainBack() { print(line) }
+        guard !shuttingDown else { return true }
+        lookAtDisplays()
+        lookAtVirtualDesktop()                          // its role now
+        guard desktopLife.role == .virtualDesktop else { return false }
+        await catalog.refreshWindows()                  // the screens are stops again, before it
+        return true
     }
 
     /// An iPhone's pixel-for-pixel size macOS would not make (`came` nil) or did not keep (it came up at `came`), the size
@@ -5855,6 +6247,15 @@ package final class StreamCoordinator {
         pendingLaunch = nil                 // nothing is picked, an earlier launch's window neither
         desktopLaunches.took(bundleID)      // asked again: waited for afresh below if it still has no window
         let device = deviceName(id: asker)
+        // None of its windows on a screen, but one in the Mac's full screen, or on the desktop such an app covers.
+        if testApps == nil, let id = reach(window: nil, app: bundleID), let w = catalog.window(id: id) {
+            if catalog.fullScreen[id] != nil {
+                print(VirtualDesktopApps.pickedLine(app: appName(bundleID), why: .fullScreen))
+                await handlePick(.window(id), why: .picked(device: device, fromNothing: false))
+                return true
+            }
+            if isAway(id), await bringSpaceForward(w) { await catalog.refreshWindows() }
+        }
         if await bringToVirtualDesktop(bundleID, device: device) { return true }
         // Not running, or no standard window on screen: opened as before, without taking focus, its first window waited for.
         if let t = testApps {
@@ -6169,7 +6570,7 @@ package final class StreamCoordinator {
                 $0.sillDisplay?.hz = cameHz
                 $0.sillDisplay?.device = name
             }
-            if testVirtualDesktop { addTestVirtualStop(size, hz: cameHz) }
+            if testVirtualDesktop { addTestVirtualStop(size, hz: cameHz); testMainDisplay?.followed() }
             if let line = VirtualDesktopSize.followLine(device: name, why: why, from: from, to: size, step: .inPlace, outcome: outcome,
                                                         hz: cameHz, backing: backing, pixelForPixel: pixelForPixel(size)) { print(line) }
             desktopFollow?.took(size, at: now)
@@ -6490,7 +6891,18 @@ package final class StreamCoordinator {
             return
         }
         desktopAsker = asker
+        // In the Mac's full screen, its Space shown or not: never moved, so it streams by itself at once, as it is
+        // (FullScreenPick), and one on Sill's own display goes on there, still in full screen (issue #456).
+        let listed = reach(window: req.window, app: req.app)
+        if let id = listed, catalog.fullScreen[id] != nil {
+            print(DesktopBring.byItselfLine(app: bringName(window: id, app: req.app), why: .fullScreen, device: device))
+            if let bundleID = req.app { pendingLaunch = nil; desktopLaunches.took(bundleID); bringFills[bundleID] = nil }
+            await handlePick(.window(id), why: .picked(device: device, fromNothing: active == .none))
+            return
+        }
         if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }
+        // On the desktop an app in full screen covers: that desktop first, for Accessibility moves nothing on it till then.
+        if let id = listed, isAway(id), let w = catalog.window(id: id), await bringSpaceForward(w) { await catalog.refreshWindows() }
         if let bundleID = req.app {
             pendingLaunch = nil             // nothing is picked, an earlier launch's window neither
             desktopLaunches.took(bundleID)  // asked again: waited for afresh below if it still has no window
@@ -6540,6 +6952,15 @@ package final class StreamCoordinator {
                                                                     : VirtualDesktopApps.expiredLine(app: self.appName(b), seconds: wait))
             }
         }
+    }
+
+    /// The window a device's pick reaches, by a thumbnail or by its app in the Apps list, when a screen shows none of that
+    /// app's: the desktop's that an app in full screen covers, else the one in full screen itself. A thumbnail's is its own.
+    private func reach(window: CGWindowID?, app bundleID: String?) -> CGWindowID? {
+        guard let bundleID else { return window }
+        let its = catalog.infos.filter { $0.bundleID == bundleID }.map(\.id)
+        guard its.allSatisfy({ catalog.away.contains($0) || catalog.fullScreen[$0] != nil }) else { return nil }
+        return its.first { catalog.fullScreen[$0] == nil } ?? its.first
     }
 
     /// An app opened or brought back for a device is looked at every DesktopBring.lookEvery seconds (Accessibility's windows,
@@ -6955,7 +7376,8 @@ package final class StreamCoordinator {
         // Locked, with no window streaming: the devices' list has no windows whatever changed, and no
         // launched app's window is picked (LockPolicy).
         if !lockAllowed.windows, !Self.isWindow(active) { return }
-        if let pending = pendingLaunch, let w = infos.first(where: { $0.bundleID == pending }) {
+        if let pending = pendingLaunch, let w = infos.first(where: { $0.bundleID == pending && !catalog.away.contains($0.id) })
+            ?? reach(window: nil, app: pending).flatMap({ id in infos.first { $0.id == id } }) {      // on no screen: in full screen, say
             pendingLaunch = nil
             await select(.window(w.id), bringForward: true, why: .launched)   // launched from the device to use it: a pick
             return
@@ -6979,7 +7401,9 @@ package final class StreamCoordinator {
                     // fitted window's way back is not decided mid-change (issue #57's review).
                     missingPolls += 1
                     var windows = WindowSizer.AXWindows(sizer: sizer)
-                    if WindowRestore.keepsStreaming(fits.entries[id]?.handle, looks: missingPolls, wasFullScreen: listedFullScreen == id, on: &windows) {
+                    let pressed = pressedFullScreen.map { $0.window == id && CFAbsoluteTimeGetCurrent() - $0.at < Self.fullScreenChange } == true
+                    if WindowRestore.keepsStreaming(fits.entries[id]?.handle ?? streamedHandle, looks: missingPolls,
+                                                    wasFullScreen: listedFullScreen == id || pressed, on: &windows) {
                         broadcastList(); return
                     }
                     missingPolls = 0
@@ -6989,7 +7413,10 @@ package final class StreamCoordinator {
             }
             missingPolls = 0
             if !(virtualDisplay && stage.isStaged), let scw = catalog.window(id: id) {
-                listedFullScreen = WindowRestore.coversDisplay(scw.frame, WindowSizer.displayFrames()) ? id : nil
+                listedFullScreen = catalog.fullScreen[id] != nil || WindowRestore.coversDisplay(scw.frame, WindowSizer.displayFrames()) ? id : nil
+                // In the Mac's full screen, or in a Space no screen shows: what the picture shows follows at the poll
+                // (`followsFullScreen`), never from its frame.
+                if asItIs != nil || catalog.fullScreen[id] != nil || catalog.away.contains(id) { broadcastList(); return }
             }
             if virtualDisplay, stage.isStaged {
                 // Full screen: the crop is a band of the display, not the window's frame. Stay put

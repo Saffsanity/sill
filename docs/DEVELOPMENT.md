@@ -237,6 +237,7 @@ swift run -c release SillHost --remote --internet    # also admit paired devices
 swift run -c release SillHost --print-reachability   # the addresses a device would get away from home, then exit
 swift run -c release SillHost --pairing              # the home door speaks TLS with pairing required, as Sill.app's does
 swift run -c release SillHost --print-cable          # what the USB cable rule reads on this Mac, then exit
+swift run -c release SillHost --print-windows        # this Mac's windows and Spaces, and what the devices' list makes of each, then exit
 swift run -c release SillHost --encoder-selftest     # is the hardware encoder alive? 5 s, then it exits
 swift run -c release SillHost --virtual-display-selftest   # create and destroy one display, report what sees it ([Hz] [WxH] after it)
 swift run -c release SillHost --menu-selftest=TextEdit     # the menus a device would get for an app (a pid, or its name), read once
@@ -905,6 +906,22 @@ host by `Tests/checks/mic-plugin`, the setup's words and scripts by `Tests/check
 
 ## Windows sized for a device
 
+An app may refuse to make its window as small as the picture: Notes is at least
+709 points wide, and an iPhone upright asks for 377×340. Fill the Picture (issue
+#518, on conradwhitmore's #385; on by default) then asks it for the smallest size
+of the picture's own shape that holds the size it insists on, 709×640, so the
+window fills the picture instead of coming with black bars. The text is no
+smaller for it: with the bars the picture was drawn at that scale too. It works
+on the virtual display and, where the Mac's own screen has room for the size,
+without it. A window that cannot grow (System Settings is 740 points wide on an
+iPad's 1117) keeps its bars. An app that does not keep the size it is given is
+left at the one it takes after two losses, until another window, a turn or
+another text size. The switch is in Sill for Mac's Settings › Displays (`defaults
+read me.saffer.sill.mac fillPicture`), in a device's Settings under Virtual
+Display, for every device, and the CLI's `--no-fill-picture`. Sill.log: "Fill the
+Picture: Notes is at least 709×340 pt for a picture of 377×340; asking for
+709×640.", then a second "Moved …" line; `vd.filled` in the `[1s]` lines.
+
 Without the virtual display (the command-line host's default; Sill.app's once
 it is turned off), Aa (text size) on the device resizes the window
 it streams on the Mac itself, through Accessibility, to the device's panel at
@@ -1002,6 +1019,24 @@ at once and leaves the sheet on the Mac, while one that asks in an alert of its
 own, or an app that hangs, gives "no answer in time".
 `Scripts/menu-check/run.sh close` presses Close on the menus' test app's Slow
 Close window (below).
+
+A window in the Mac's own full screen, on a screen of the Mac's, streams as it
+is, where it is (`FullScreenPick.way`; Noah, 2026-12-21, on trial): never taken
+out of full screen, never moved, never sized. An app in full screen has a Space
+of its own, so the window stays in the list while another Space shows, marked
+(`WindowInfo.fullScreen`), and while it shows, so do the windows of the desktop
+it covers; a pick, a touch or a light brings the window's Space to its display
+first, which the log says: "Spaces: Keynote's window was in a Space no screen
+showed; it shows after 707 ms (the window server brought it).", or that it did
+not come in 2.5 s, when touches land nowhere, for another window is there. A
+device then sees the window's part of its display, with its app's windows alone
+(in full screen the toolbar is one of its own) and the menu bar while macOS
+shows it: "Full screen: Keynote is in the Mac's full screen; it streams as it
+is, from (0,0,1512×982)."; with another Space over it, the window alone, as it
+last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
+Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
+window in full screen, not a window." `SillHost --print-windows` prints what the
+list makes of this Mac's windows and Spaces, read only and without titles.
 ## A sleeping display
 
 While the Mac's display is asleep (the Mac idle, or locked) macOS draws nothing

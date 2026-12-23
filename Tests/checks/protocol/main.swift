@@ -690,6 +690,10 @@ check("text scale: Aa can be used while a window streams", TextScale.selectable(
 check("text scale: not while the Desktop streams", !TextScale.selectable(streaming: .desktop))
 check("text scale: not while nothing streams", !TextScale.selectable(streaming: .none))
 check("text scale: VoiceOver hears a dimmed Aa is for a window", TextScale.unavailableHint == "Available for a window.")
+check("text scale: not for a window in the Mac's full screen, which nothing sizes (issue #457)",
+      !TextScale.selectable(streaming: .window(102), fullScreen: true) && TextScale.selectable(streaming: .window(102), fullScreen: false)
+      && !TextScale.selectable(streaming: .desktop, fullScreen: true) && !TextScale.selectable(streaming: .none, fullScreen: false))
+check("text scale: and VoiceOver hears when it is", TextScale.fullScreenHint == "Available once the window is out of full screen.")
 
 print(fails == 0 ? "ALL PASS (\(passes) checks)" : "\(fails) FAILED of \(passes + fails)")
 exit(Int32(min(fails, 100)))

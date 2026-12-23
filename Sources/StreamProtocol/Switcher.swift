@@ -15,10 +15,30 @@ public struct WindowInfo: Codable, Hashable, Identifiable {
     public var bundleID: String
     public var width: Int      // points
     public var height: Int
+    /// True while the window is in the Mac's own full screen, in a Space of its own that may not be the one its display
+    /// shows (issues #422, #457): a device's green light then says that it leaves it. Left out otherwise, and by every host
+    /// before 2026-12-22, whose list has such a window only while its Space shows; an older device skips it. Set after the
+    /// initializer, as `WindowList.keyRepeat`.
+    public var fullScreen: Bool?
 
     public init(id: UInt32, title: String, appName: String, bundleID: String, width: Int, height: Int) {
         self.id = id; self.title = title; self.appName = appName; self.bundleID = bundleID
         self.width = width; self.height = height
+    }
+}
+
+/// The words and the picture of a window's green light on a device (its thumbnail's menu), as macOS has them: a window in
+/// the Mac's full screen leaves it. Pure; `Tests/checks/compatibility`, with the field it goes by.
+public enum FullScreenLight {
+    public static func label(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit Full Screen" : "Full Screen" }
+    public static func symbol(_ window: WindowInfo) -> String {
+        window.fullScreen == true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+    }
+    /// VoiceOver's action on the thumbnail.
+    public static func action(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit full screen" : "Full screen" }
+    /// VoiceOver's words for the thumbnail: its app and title, that it is in full screen, that it shows now.
+    public static func spoken(_ window: WindowInfo, active: Bool) -> String {
+        "\(window.appName) window: \(window.title)" + (window.fullScreen == true ? ", in full screen" : "") + (active ? ", showing now" : "")
     }
 }
 
