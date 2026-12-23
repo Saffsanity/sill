@@ -1,22 +1,20 @@
 import Foundation
 import StreamProtocol
 
-/// The game controller the Mac makes of a device's (docs/game-controller-plan.md §7.1): who it says it is, its HID
-/// report descriptor, and the input report for each state. Pure; checked against a small descriptor reader of the
-/// check's own (Tests/checks/pad-reports), so every report fits its descriptor and reads back as the state it came
-/// from. VirtualPads hands these to IOHIDUserDevice.
+/// The controller of Sill's own the Mac made until 2026-12-23, and makes now only when PadIdentity's defaults key says
+/// `plain` (docs/game-controller-plan.md §3a, §7.1): who it says it is, its HID report descriptor, and the input report for
+/// each state. Pure; checked against a small descriptor reader of the check's own (Tests/checks/gamepad-host), so every
+/// report fits its descriptor and reads back as the state it came from.
 ///
-/// The identity is one, a plain HID game pad written from the HID Usage Tables (Generic Desktop, Game Pad), under
-/// pid.codes' test vendor and product, never another company's IDs.
+/// A plain HID game pad written from the HID Usage Tables (Generic Desktop, Game Pad), under pid.codes' test vendor and
+/// product.
 ///
 /// **Who reads it, seen on Noah's Mac on 2026-12-23** (macOS 27.3, the first evening a build carried the entitlement):
 /// no reader has a map for it. macOS's Game Controller framework takes only the vendors and products of its own list
-/// (com_apple_MobileAsset_GameController_DB1) and let it go at once, so apps that read controllers through that framework
-/// do not see it; a game launcher listed it as an unknown joystick; and the game he tried took it by the *place* of each
-/// button and axis, which is how an engine reads a joystick nobody has described to it. So the places are what counts,
-/// and until 2026-12-23 they were in an order of Sill's own: LB stood in View's place and View in LB's, Menu in the right
-/// stick's click's, that click in the left one's, the left trigger in the right stick's x, resting at that axis's far left.
-/// They follow now the order such readers share for a game pad (`buttonOrder`, `axisOrder`).
+/// and let it go at once, so apps that read controllers through that framework do not see it; a game launcher listed it
+/// as an unknown joystick; and the game he tried took it by the *place* of each button and axis, which is how an engine
+/// reads a joystick nobody has described to it. So here the places are what counts (`buttonOrder`, `axisOrder`): the order
+/// such readers share for a game pad.
 ///
 /// Report 1, 17 bytes with its ID (the same length as before 2026-12-23):
 ///
@@ -28,11 +26,9 @@ import StreamProtocol
 /// | 5–16  | six axes (`axisOrder`), signed 16-bit little endian, −32767…32767, 0 at rest, y down: the left   |
 /// |       | stick's x and y, the right stick's, the left trigger, the right (0…32767)                        |
 package enum PadReports {
-    /// The identity: pid.codes (vendor 0x1209), its test product 0x0001 (decision 4 replaces it).
+    /// The identity: pid.codes (vendor 0x1209), its test product 0x0001.
     package static let vendorID = 0x1209
     package static let productID = 0x0001
-    package static let product = "Sill Controller"
-    package static let manufacturer = "Sill"
     package static let transport = "Virtual"
     package static let reportID: UInt8 = 1
     package static let reportLength = 17

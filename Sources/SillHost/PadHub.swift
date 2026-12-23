@@ -146,7 +146,7 @@ final class PadHub: @unchecked Sendable {
             if on != watching { watching = on; watch = PadWatch() }
         }
         guard watching, policy.mac.lock == .unlocked else { return }
-        for line in watch.lines(number, state, now: t) { print(line) }
+        for line in watch.lines(number, state, as: pads.identity(number), now: t) { print(line) }
     }
 
     /// Each device that reads type 4 told what changed for it.

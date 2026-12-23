@@ -296,9 +296,10 @@ do {
 
 struct Field { var physical = [0, 0]; var unit = 0; var usagePage: Int; var usages: [Int]; var size: Int; var count: Int; var constant: Bool; var signedMin: Int; var max: Int; var null: Bool; var bitOffset: Int }
 
-func readDescriptor(_ d: [UInt8]) -> (fields: [Field], reportBits: Int, reportID: Int?, balanced: Bool) {
+/// The input fields of `report` alone, where a descriptor has more than one.
+func readDescriptor(_ d: [UInt8], report: Int = 1) -> (fields: [Field], reportBits: Int, reportID: Int?, balanced: Bool) {
     var i = 0, page = 0, usages: [Int] = [], umin = -1, umax = -1, size = 0, count = 0, lmin = 0, lmax = 0, depth = 0, physical = [0, 0], unit = 0
-    var fields: [Field] = [], bits = 0, id: Int? = nil
+    var fields: [Field] = [], bits = 0, id: Int? = nil, first: Int? = nil
     while i < d.count {
         let b = d[i]; let n = [0, 1, 2, 4][Int(b & 3)]; let tag = b & 0xFC
         guard i + n < d.count || n == 0 else { return ([], 0, nil, false) }
@@ -316,9 +317,11 @@ func readDescriptor(_ d: [UInt8]) -> (fields: [Field], reportBits: Int, reportID
         case 0x44: physical[1] = s
         case 0x64: unit = u
         case 0x24: lmax = s                // signed, as HID 1.11 reads it: 0xFFFF in two bytes is −1
-        case 0x84: id = u
+        case 0x84: id = u; first = first ?? u
         case 0xA0: depth += 1; usages = []; umin = -1; umax = -1     // a main item: the local items end with it
         case 0xC0: depth -= 1
+        case 0x90: usages = []; umin = -1; umax = -1
+        case 0x80 where id != nil && id != report: usages = []; umin = -1; umax = -1
         case 0x80:
             var us = usages
             if us.isEmpty, umin >= 0 { us = Array(umin...umax) }
@@ -330,7 +333,7 @@ func readDescriptor(_ d: [UInt8]) -> (fields: [Field], reportBits: Int, reportID
         }
         i += 1 + n
     }
-    return (fields, bits, id, depth == 0)
+    return (fields, bits, first, depth == 0)
 }
 
 func value(_ r: [UInt8], bit: Int, size: Int, signed: Bool) -> Int {
@@ -385,7 +388,7 @@ check(zip(PadReports.axisOrder, PadReports.axisOrder.dropFirst()).allSatisfy { $
 check(hat?.physical == [0, 315] && hat?.unit == 0x14, "the hat in degrees")
 check(axes?.physical == [0, 0] && axes?.unit == 0, "the axes not in the hat's degrees: \(String(describing: axes))")
 check(PadReports.version == 2, "the places' version")
-check(PadReports.vendorID == 0x1209 && PadReports.productID == 0x0001, "pid.codes' test IDs, never another company's")
+check(PadReports.vendorID == 0x1209 && PadReports.productID == 0x0001, "plain: pid.codes' test IDs")
 
 func roundTrip(_ s: PadState) -> Bool {
     let r = PadReports.report(for: s)
@@ -471,7 +474,6 @@ do {
         check(down.count == 1 && down[0].buttons == [name] && down[0].hat == 8, "\(name) reads as \(name): \(down)")
         clock += 0.01
         check(through(.neutral(slot: 0), now: clock).last?.buttons == [], "\(name) let go")
-        check(PadWatch.name(button) == name, "\(name) in the log")
     }
     for (i, way) in ([.up, [.up, .right], .right, [.down, .right], .down, [.down, .left], .left, [.up, .left]] as [PadButtons]).enumerated() {
         clock += 0.01
@@ -512,26 +514,196 @@ do {
     }
 }
 
+// MARK: The Xbox controller (Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)")
+
+let xbox = PadIdentity.xbox
+check(PadIdentity.key == "SillControllerIdentity" && PadIdentity(setting: nil) == .xbox && PadIdentity(setting: "xbox") == .xbox
+      && PadIdentity(setting: "nonsense") == .xbox && PadIdentity(setting: "plain") == .plain, "an Xbox controller unless the key says plain")
+check(PadIdentity.product == "Sill controller", "Noah's words for its name")
+check(xbox.vendorID == 0x045E && xbox.productID == 0x0B13 && xbox.version == 0x0517, "the Xbox Wireless Controller's vendor, product and a version of its firmware")
+check(PadIdentity.plain.vendorID == 0x1209 && PadIdentity.plain.productID == 0x0001 && PadIdentity.plain.version == 2 && PadIdentity.plain.transport == "Virtual"
+      && PadIdentity.plain.descriptor == PadReports.descriptor, "plain: the controller of Sill's own, as it was")
+check(PadIdentity.plain.report(for: PadState(slot: 0, held: [.menu, .up])) == PadReports.report(for: PadState(slot: 0, held: [.menu, .up])), "plain: its own reports")
+
+// macOS 27.3 (AppleGameControllerPersonality.kext): the products it takes from a virtual device (GCIOMatchVirtual), and its reader of
+// them (XboxOneHIDServicePlugin), which turns the transport "USB" away.
+let macTakesVirtual: Set<Int> = [736, 765, 2848, 2835, 2851, 2895, 2818, 2821, 2850, 2876]
+check(macTakesVirtual.contains(xbox.productID) && xbox.transport != "USB", "macOS takes this product from a virtual device")
+check(xbox.transport.hasPrefix("Bluetooth"), "game libraries read this product's Bluetooth reports only where the transport begins so")
+
+// The descriptor is that controller's own, byte for byte (283 bytes; FNV-1a of the published one).
+check(xbox.descriptor.count == 283 && xbox.descriptor.reduce(UInt64(0xcbf29ce484222325)) { ($0 ^ UInt64($1)) &* 0x100000001b3 } == 0xa4d41abf8089e5e4,
+      "the controller's own descriptor")
+let xboxDesc = readDescriptor(xbox.descriptor)
+check(xboxDesc.balanced && xboxDesc.reportBits == 16 * 8 && XboxReports.reportLength == 17, "report 1: 16 bytes after its ID: \(xboxDesc.reportBits) bits")
+func has(_ page: Int, _ usage: Int) -> Bool { xboxDesc.fields.contains { $0.usagePage == page && $0.usages.contains(usage) } }
+
+/// A report as a reader names it: every element an Xbox controller has, the sticks −1…1 with y up, the triggers 0…1.
+struct Named: Equatable, CustomStringConvertible {
+    var held: Set<String> = [], lx = 0.0, ly = 0.0, rx = 0.0, ry = 0.0, lt = 0.0, rt = 0.0
+    var description: String { "\(held.sorted()) \(lx) \(ly) \(rx) \(ry) \(lt) \(rt)" }
+}
+func u16(_ r: [UInt8], _ i: Int) -> Int { Int(r[i]) | Int(r[i + 1]) << 8 }
+func ways(_ hat: Int) -> Set<String> { [1: ["up"], 2: ["up", "right"], 3: ["right"], 4: ["down", "right"], 5: ["down"], 6: ["down", "left"], 7: ["left"], 8: ["up", "left"]][hat] ?? [] }
+
+/// macOS's own reader, as XboxOneHIDServicePlugin does it (read from macOS 27.3's binary): its two layouts told apart by the
+/// descriptor's Brake or Accelerator, View among the buttons unless the descriptor has AC Back, Share where it has Record.
+func macOS(_ r: [UInt8]) -> Named {
+    var n = Named()
+    func take(_ on: Bool, _ name: String) { if on { n.held.insert(name) } }
+    let a = Int(r[14]), b = Int(r[15]), c = Int(r[16])
+    if has(0x02, 0xC5) || has(0x02, 0xC4) {
+        take(a & 1 != 0, "A"); take(a & 2 != 0, "B"); take(a & 8 != 0, "X"); take(a & 0x10 != 0, "Y"); take(a & 0x40 != 0, "LB"); take(a & 0x80 != 0, "RB")
+        if has(0x0C, 0x224) { take(c & 1 != 0, "View") } else { take(b & 4 != 0, "View"); if has(0x0C, 0xB2) { take(c & 1 != 0, "Share") } }
+        take(b & 8 != 0, "Menu"); take(b & 0x10 != 0, "Home"); take(b & 0x20 != 0, "L3"); take(b & 0x40 != 0, "R3")
+    } else {
+        take(a & 1 != 0, "A"); take(a & 2 != 0, "B"); take(a & 4 != 0, "X"); take(a & 8 != 0, "Y"); take(a & 0x10 != 0, "LB"); take(a & 0x20 != 0, "RB")
+        take(a & 0x40 != 0, "View"); take(a & 0x80 != 0, "Menu"); take(b & 1 != 0, "L3"); take(b & 2 != 0, "R3")
+    }
+    n.held.formUnion(ways(Int(r[13]) & 15))
+    func stick(_ i: Int) -> Double { (Double(u16(r, i)) / 65536 - 0.5) * 2 }
+    n.lx = stick(1); n.ly = -stick(3); n.rx = stick(5); n.ry = -stick(7)
+    n.lt = Double(u16(r, 9)) / 1023; n.rt = Double(u16(r, 11)) / 1023
+    return n
+}
+/// The game library most games and launchers read controllers with, as its driver for this product over Bluetooth does it.
+func library(_ r: [UInt8]) -> Named {
+    var n = Named()
+    guard xbox.transport.hasPrefix("Bluetooth"), r.count > 16, r[0] == 1 else { return n }
+    for (bit, name) in [(0x01, "A"), (0x02, "B"), (0x08, "X"), (0x10, "Y"), (0x40, "LB"), (0x80, "RB")] where Int(r[14]) & bit != 0 { n.held.insert(name) }
+    for (bit, name) in [(0x04, "View"), (0x08, "Menu"), (0x10, "Home"), (0x20, "L3"), (0x40, "R3")] where Int(r[15]) & bit != 0 { n.held.insert(name) }
+    if r[16] & 1 != 0 { n.held.insert("Share") }
+    n.held.formUnion(ways(Int(r[13])))
+    func stick(_ i: Int) -> Double { Double(u16(r, i) - 0x8000) / 32768 }
+    func trigger(_ i: Int) -> Double { let v = u16(r, i) * 64 - 32768; return Double((v == 32704 ? 32767 : v) + 32768) / 65535 }
+    n.lx = stick(1); n.ly = -stick(3); n.rx = stick(5); n.ry = -stick(7); n.lt = trigger(9); n.rt = trigger(11)
+    return n
+}
+/// Every value of the report by its usage, as macOS's HID manager hands them to a reader.
+func values(_ r: [UInt8]) -> [(page: Int, usage: Int, value: Int, max: Int, min: Int)] {
+    xboxDesc.fields.filter { !$0.constant }.flatMap { f in f.usages.enumerated().map { k, usage in
+        (f.usagePage, usage, value(r, bit: f.bitOffset + k * f.size, size: f.size, signed: f.signedMin < 0), f.max, f.signedMin) } }
+}
+/// A browser that maps this product itself: buttons by usage, Share at the first free place, axes by usage, the triggers
+/// (Brake, Accelerator) at the first free ones in the descriptor's order, then its map for the product.
+func browser(_ r: [UInt8]) -> Named {
+    var n = Named(), buttons: [Int: Bool] = [:], axes: [Int: Double] = [:], late: [Double] = []
+    for v in values(r) {
+        let share = 2 * Double(v.value - v.min) / Double(v.max - v.min) - 1
+        if v.page == 9 { buttons[v.usage - 1] = v.value == 1 } else if v.page == 0x0C { continue }
+        else if v.usage - 0x30 < 16 { axes[v.usage - 0x30] = share } else { late.append(share) }
+    }
+    if let record = values(r).first(where: { $0.page == 0x0C && $0.usage == 0xB2 }) { buttons[(0...).first { buttons[$0] == nil }!] = record.value == 1 }
+    for x in late { axes[(0...).first { axes[$0] == nil }!] = x }
+    for (i, name) in [(0, "A"), (1, "B"), (3, "X"), (4, "Y"), (6, "LB"), (7, "RB"), (10, "View"), (11, "Menu"), (12, "Home"), (13, "L3"), (14, "R3"), (15, "Share")]
+        where buttons[i] == true { n.held.insert(name) }
+    let d = axes[9] ?? 9
+    if (d >= -1 && d < -0.7) || (d >= 0.95 && d <= 1) { n.held.insert("up") }
+    if d >= -0.75 && d < -0.1 { n.held.insert("right") }
+    if d >= -0.2 && d < 0.45 { n.held.insert("down") }
+    if d >= 0.4 && d <= 1 { n.held.insert("left") }
+    n.lx = axes[0] ?? 9; n.ly = -(axes[1] ?? 9); n.rx = axes[2] ?? 9; n.ry = -(axes[5] ?? 9)
+    n.lt = ((axes[3] ?? 9) + 1) / 2; n.rt = ((axes[4] ?? 9) + 1) / 2
+    return n
+}
+/// A reader with a published map for the product by place: buttons and axes in the order of their pages and usages.
+func mapped(_ r: [UInt8]) -> Named {
+    var n = Named()
+    let buttons = values(r).filter { $0.page == 9 }.sorted { $0.usage < $1.usage }.map { $0.value == 1 }
+    let axes = values(r).filter { $0.page != 9 && $0.page != 0x0C && $0.usage != 0x39 }.sorted { ($0.page, $0.usage) < ($1.page, $1.usage) }.map { 2 * Double($0.value - $0.min) / Double($0.max - $0.min) - 1 }
+    guard buttons.count == 15, axes.count == 6, let hat = values(r).first(where: { $0.usage == 0x39 }) else { return n }
+    for (i, name) in [(0, "A"), (1, "B"), (3, "X"), (4, "Y"), (6, "LB"), (7, "RB"), (10, "View"), (11, "Menu"), (12, "Home"), (13, "L3"), (14, "R3")] where buttons[i] { n.held.insert(name) }
+    if values(r).contains(where: { $0.page == 0x0C && $0.value == 1 }) { n.held.insert("Share") }     // not in the maps; read here so that one list serves
+    n.held.formUnion(ways(hat.value))
+    n.lx = axes[0]; n.ly = -axes[1]; n.rx = axes[2]; n.ry = -axes[3]; n.rt = (axes[4] + 1) / 2; n.lt = (axes[5] + 1) / 2
+    return n
+}
+let readers: [(String, ([UInt8]) -> Named)] = [("macOS", macOS), ("a game library", library), ("a browser", browser), ("a map by place", mapped)]
+func near(_ a: Named, _ b: Named) -> Bool {
+    a.held == b.held && zip([a.lx, a.ly, a.rx, a.ry, a.lt, a.rt], [b.lx, b.ly, b.rx, b.ry, b.lt, b.rt]).allSatisfy { abs($0 - $1) < 0.0011 }
+}
+/// The whole way again (the message, the Mac's rules), then the Xbox report, which every reader has to read as `want`.
+func reads(_ s: PadState, _ want: Named, _ what: String, now: Double, line: Int = #line) {
+    guard let bytes = PadStates(seq: 1, pads: [s]).encoded(), case .states(let read) = Gamepad.read(bytes) else { return check(false, "\(what): no message", line: line) }
+    let states = throughMac.took(read, from: throughSession, now: now).compactMap { if case .report(_, let s) = $0 { return s } else { return nil } }
+    check(states.count == 1, "\(what): one report", line: line)
+    guard let state = states.last else { return }
+    let r = xbox.report(for: state)
+    check(r.count == 17 && r[0] == 1, "\(what): report 1, 17 bytes", line: line)
+    for (name, reader) in readers { let got = reader(r); check(near(got, want), "\(what), to \(name): \(got), want \(want)", line: line) }
+}
+check(xbox.report(for: .neutral(slot: 0)) == [1, 0, 0x80, 0, 0x80, 0, 0x80, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0], "at rest: the sticks in their middle, everything else 0")
+check(xbox.report(for: PadState(slot: 0, lx: -32768, ly: 32767, rx: 32767, ry: -32768, lt: 65535, rt: 65535))[1...12] == [0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 3, 0xFF, 3],
+      "all the way: the sticks' whole range both ways, the triggers' 1023")
+clock += 1
+for (name, reader) in readers { let n = reader(xbox.report(for: .neutral(slot: 0))); check(near(n, Named()), "at rest, to \(name): \(n)") }
+let xboxButtons: [(PadButtons, String)] = [(.south, "A"), (.east, "B"), (.west, "X"), (.north, "Y"), (.leftShoulder, "LB"), (.rightShoulder, "RB"),
+                                          (.leftStick, "L3"), (.rightStick, "R3"), (.menu, "Menu"), (.view, "View"), (.home, "Home"), (.share, "Share")]
+for (button, name) in xboxButtons {
+    clock += 0.01
+    reads(PadState(slot: 0, held: button), Named(held: [name]), name, now: clock)
+    clock += 0.01
+    reads(.neutral(slot: 0), Named(), "\(name) let go", now: clock)
+    let said = PadWatch.names.first { $0.0 == button }?.1 ?? ""
+    check(said == name || said.hasPrefix(name + " ("), "\(name) in the log: \(said)")
+}
+for (way, names) in [(.up, ["up"]), ([.up, .right], ["up", "right"]), (.right, ["right"]), ([.down, .right], ["down", "right"]), (.down, ["down"]),
+                     ([.down, .left], ["down", "left"]), (.left, ["left"]), ([.up, .left], ["up", "left"])] as [(PadButtons, Set<String>)] {
+    clock += 0.01
+    reads(PadState(slot: 0, held: way), Named(held: names), "the D-pad \(names.sorted())", now: clock)
+}
+for step in 1...100 {
+    let v = Double(step) / 100
+    for (what, state, want) in [("the left stick right", PadState(slot: 0, lx: PadState.axis(v)), Named(lx: v)), ("the left stick left", PadState(slot: 0, lx: PadState.axis(-v)), Named(lx: -v)),
+                                ("the left stick up", PadState(slot: 0, ly: PadState.axis(v)), Named(ly: v)), ("the left stick down", PadState(slot: 0, ly: PadState.axis(-v)), Named(ly: -v)),
+                                ("the right stick right", PadState(slot: 0, rx: PadState.axis(v)), Named(rx: v)), ("the right stick up", PadState(slot: 0, ry: PadState.axis(v)), Named(ry: v)),
+                                ("LT", PadState(slot: 0, lt: PadState.trigger(v)), Named(lt: v)), ("RT", PadState(slot: 0, rt: PadState.trigger(v)), Named(rt: v))] {
+        clock += 0.01
+        reads(state, want, "\(what) \(v)", now: clock)
+    }
+}
+clock += 0.01
+reads(PadState(slot: 0, held: [.leftShoulder, .rightShoulder, .menu, .view, .leftStick, .rightStick, .south, .up], lx: 32767, ry: -32767, lt: 65535, rt: 32768),
+      Named(held: ["LB", "RB", "Menu", "View", "L3", "R3", "A", "up"], lx: 1, ry: -1, lt: 1, rt: 0.5), "many at once", now: clock)
+// What that controller has no place for changes nothing else, and says so in the log.
+for b in [PadButtons.paddle1, .paddle2, .paddle3, .paddle4, .touchpad, .mute] {
+    check(xbox.report(for: PadState(slot: 0, held: b)) == xbox.report(for: .neutral(slot: 0)) && xbox.place(b) == nil && PadIdentity.plain.place(b) != nil, "\(b.rawValue): not on an Xbox controller")
+}
+check(xbox.place(.menu) == "button 12" && xbox.place(.share) == "Record" && PadIdentity.plain.place(.menu) == "button 7", "the places the log says")
+
 // MARK: PadWatch: each element in the log as it changes
 do {
     var w = PadWatch()
     let me = "Controllers: player 1: "
+    func lines(_ s: PadState, _ now: Double) -> [String] { w.lines(1, s, as: .xbox, now: now) }
     check(PadWatch.key == "SillControllerLog" && !UserDefaults(suiteName: "gamepad-host-check-\(getpid())")!.bool(forKey: PadWatch.key), "off unless set")
-    check(w.lines(1, .neutral(slot: 0), now: 0) == [], "at rest: nothing")
-    check(w.lines(1, PadState(slot: 0, held: [.leftShoulder]), now: 1) == [me + "LB down (button 10)"], "LB down")
-    check(w.lines(1, PadState(slot: 0, held: [.leftShoulder, .menu]), now: 1.5) == [me + "Menu down (button 7)"], "Menu down beside it")
-    check(w.lines(1, PadState(slot: 0, held: [.menu]), now: 2.25) == [me + "LB up after 1.25 s (button 10)"], "LB up, how long it was held")
-    check(w.lines(1, PadState(slot: 0), now: 2.5) == [me + "Menu up after 1.00 s (button 7)"], "Menu up")
-    check(w.lines(1, PadState(slot: 0, held: [.up]), now: 3) == [me + "D-pad up (hat 0)"], "the D-pad")
-    check(w.lines(1, PadState(slot: 0, held: [.up, .right]), now: 4) == [me + "D-pad up right (hat 1)"], "slid")
-    check(w.lines(1, PadState(slot: 0), now: 5) == [me + "D-pad let go after 2.00 s"], "let go, held since the first direction")
-    check(w.lines(1, PadState(slot: 0, lx: 13762, ly: -3277), now: 6) == [me + "left stick 0.42 −0.10 · right stick 0.00 0.00 · LT 0.00 RT 0.00"], "a stick")
-    check(w.lines(1, PadState(slot: 0, lx: 20000), now: 6.1) == [], "at most every quarter of a second")
-    check(w.lines(1, PadState(slot: 0, lx: 32767, rt: 65535), now: 6.3) == [me + "left stick 1.00 0.00 · right stick 0.00 0.00 · LT 0.00 RT 1.00"], "then the newest")
-    check(w.lines(1, PadState(slot: 0), now: 6.35) == [me + "left stick 0.00 0.00 · right stick 0.00 0.00 · LT 0.00 RT 0.00"], "coming to rest at once")
-    check(w.lines(2, PadState(slot: 1, held: [.leftStick]), now: 7) == ["Controllers: player 2: L3 down (button 8)"], "another player on its own")
+    check(lines(.neutral(slot: 0), 0) == [], "at rest: nothing")
+    check(lines(PadState(slot: 0, held: [.leftShoulder]), 1) == [me + "LB down (button 7)"], "LB down")
+    check(lines(PadState(slot: 0, held: [.leftShoulder, .menu]), 1.5) == [me + "Menu (Start) down (button 12)"], "Menu down beside it")
+    check(lines(PadState(slot: 0, held: [.menu]), 2.25) == [me + "LB up after 1.25 s (button 7)"], "LB up, how long it was held")
+    check(lines(PadState(slot: 0), 2.5) == [me + "Menu (Start) up after 1.00 s (button 12)"], "Menu up")
+    check(lines(PadState(slot: 0, held: [.up]), 3) == [me + "D-pad up (hat 1)"], "the D-pad")
+    check(lines(PadState(slot: 0, held: [.up, .right]), 4) == [me + "D-pad up right (hat 2)"], "slid")
+    check(lines(PadState(slot: 0), 5) == [me + "D-pad let go after 2.00 s"], "let go, held since the first direction")
+    check(lines(PadState(slot: 0, lx: 13762, ly: -3277), 6) == [me + "left stick 0.42 −0.10 · right stick 0.00 0.00 · LT 0.00 RT 0.00"], "a stick")
+    check(lines(PadState(slot: 0, lx: 20000), 6.1) == [], "at most every quarter of a second")
+    check(lines(PadState(slot: 0, lx: 32767), 6.3) == [me + "left stick 1.00 0.00 · right stick 0.00 0.00 · LT 0.00 RT 0.00"], "then the newest")
+    let rest = me + "left stick 0.00 0.00 · right stick 0.00 0.00 · LT 0.00 RT 0.00"
+    check(lines(PadState(slot: 0), 6.35) == [rest], "coming to rest at once")
+    // A trigger pulled and let go within the quarter second the values wait: both its lines, with the furthest it went.
+    check(lines(PadState(slot: 0, rt: 13107), 6.4) == [me + "RT down"], "RT down at once")
+    check(lines(PadState(slot: 0, rt: 65535), 6.45) == [], "further")
+    check(lines(PadState(slot: 0, rt: 6000), 6.5) == [], "still down")
+    check(lines(PadState(slot: 0), 6.55) == [me + "RT up after 0.15 s, as far as 1.00"], "RT up, as far as it went")
+    check(lines(PadState(slot: 0, lt: 32768), 7) == [me + "LT down", me + "left stick 0.00 0.00 · right stick 0.00 0.00 · LT 0.50 RT 0.00"], "LT half way, its value")
+    check(lines(PadState(slot: 0), 8) == [me + "LT up after 1.00 s, as far as 0.50", rest], "LT up")
+    check(lines(PadState(slot: 0, lt: 3000), 9) == [me + "left stick 0.00 0.00 · right stick 0.00 0.00 · LT 0.05 RT 0.00"], "under a twentieth: a value, not a press")
+    check(lines(PadState(slot: 0), 9.1) == [rest], "and at rest")
+    check(lines(PadState(slot: 0, held: [.paddle1]), 10) == [me + "P1 down (not on this controller)"], "a paddle: that controller has none")
+    check(w.lines(2, PadState(slot: 1, held: [.leftStick, .up]), as: .plain, now: 7) == ["Controllers: player 2: L3 down (button 8)", "Controllers: player 2: D-pad up (hat 0)"],
+          "another player on its own, the plain controller's places")
     w.forget(2)
-    check(w.lines(2, PadState(slot: 1), now: 8) == [], "a player gone is forgotten")
+    check(w.lines(2, PadState(slot: 1), as: .plain, now: 8) == [], "a player gone is forgotten")
 }
 
 print(failures == 0 ? "gamepad-host: all \(checks) checks passed" : "gamepad-host: \(failures) of \(checks) checks FAILED")

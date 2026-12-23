@@ -42,6 +42,9 @@ final class VirtualPads {
     let mode: Mode
     private let queue: DispatchQueue
     private var devices: [Int: IOHIDUserDevice] = [:]
+    /// Which controller each player's is, settled as it is made (PadIdentity: the defaults key, a synthetic host's always
+    /// the Xbox one).
+    private var identities: [Int: PadIdentity] = [:]
 
     init(mode: Mode, queue: DispatchQueue) {
         self.mode = mode
@@ -65,34 +68,44 @@ final class VirtualPads {
         return entitled() ? .real : .unable
     }
 
+    /// Which controller player `number`'s is.
+    func identity(_ number: Int) -> PadIdentity { identities[number] ?? .xbox }
+
     /// Player `number`'s controller made. Nil when made, else why not (an IOReturn's words, for the log).
     func make(_ number: Int) -> String? {
         switch mode {
         case .unable: return "no entitlement"
         case .log:
-            print("Test pads: player \(number) made (\(PadReports.product), \(String(format: "%04x:%04x", PadReports.vendorID, PadReports.productID)), \(PadReports.descriptor.count)-byte descriptor)")
+            let i = identity(number)
+            print("Test pads: player \(number) made (\(PadIdentity.product), \(String(format: "%04x:%04x", i.vendorID, i.productID)), \(i.descriptor.count)-byte descriptor)")
             return nil
         case .real:
             guard devices[number] == nil else { return nil }
+            let identity = PadIdentity(setting: UserDefaults.standard.string(forKey: PadIdentity.key))
             let properties: [String: Any] = [
-                kIOHIDReportDescriptorKey: Data(PadReports.descriptor),
-                kIOHIDVendorIDKey: PadReports.vendorID,
-                kIOHIDProductIDKey: PadReports.productID,
-                kIOHIDVersionNumberKey: PadReports.version,
-                kIOHIDProductKey: PadReports.product,
-                kIOHIDManufacturerKey: PadReports.manufacturer,
-                kIOHIDTransportKey: PadReports.transport,
+                kIOHIDReportDescriptorKey: Data(identity.descriptor),
+                kIOHIDVendorIDKey: identity.vendorID,
+                kIOHIDProductIDKey: identity.productID,
+                kIOHIDVersionNumberKey: identity.version,
+                kIOHIDProductKey: PadIdentity.product,
+                kIOHIDManufacturerKey: PadIdentity.manufacturer,
+                kIOHIDTransportKey: identity.transport,
                 kIOHIDSerialNumberKey: "Sill-\(number)",
             ]
             guard let device = IOHIDUserDeviceCreateWithProperties(kCFAllocatorDefault, properties as CFDictionary, 0) else {
                 return "IOHIDUserDeviceCreateWithProperties returned nothing"
             }
             IOHIDUserDeviceSetDispatchQueue(device, queue)
+            // A game that rumbles an Xbox controller sends it reports. Taken and dropped: this generation has no rumble, and a
+            // report refused would have some games ask again and again.
+            IOHIDUserDeviceRegisterSetReportBlock(device) { _, _, _, _ in kIOReturnSuccess }
             // The header: release the device only once it is cancelled and its cancel handler has run. The handler
             // holds it until then.
             IOHIDUserDeviceSetCancelHandler(device) { withExtendedLifetime(device) {} }
             IOHIDUserDeviceActivate(device)
             devices[number] = device
+            identities[number] = identity
+            print("Controllers: player \(number)’s is \(PadIdentity.product) (\(identity.rawValue), \(String(format: "%04x:%04x", identity.vendorID, identity.productID))).")
             report(number, .neutral(slot: 0))
             return nil
         }
@@ -100,7 +113,7 @@ final class VirtualPads {
 
     /// What player `number`'s controller reads now.
     func report(_ number: Int, _ state: PadState) {
-        let bytes = PadReports.report(for: state)
+        let bytes = identity(number).report(for: state)
         switch mode {
         case .unable: return
         case .log:
@@ -121,6 +134,7 @@ final class VirtualPads {
         case .log: print("Test pads: player \(number) removed")
         case .real:
             guard let device = devices.removeValue(forKey: number) else { return }
+            identities[number] = nil
             IOHIDUserDeviceCancel(device)
         }
     }
