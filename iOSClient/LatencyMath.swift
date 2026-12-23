@@ -1,8 +1,12 @@
-#if DEBUG
 import Foundation
+#if canImport(StreamProtocol)
+import StreamProtocol
+#endif
 
 /// The arithmetic of the latency test (docs/latency-plan.md): the Mac's clock on this device's, a run's pictures and taps as one
 /// figure and its parts, and the words that say them. LatencyTest feeds it.
+///
+/// The Connection Test reads the Mac's clock by it too (`Clock`, `Spread`), so it is in every build.
 ///
 /// Pure: Foundation only, with LatencyCode by Tests/checks/latency. Times are seconds: the Mac's are its wall clock's (since
 /// 1970, as every message's header has it), the device's the media clock's (CACurrentMediaTime).
@@ -243,4 +247,3 @@ enum LatencyMath {
               : "The two clocks are known to ±\(Spread.tenth(error)) ms. Not in these figures: the screen lighting up, the finger being sensed."
     }
 }
-#endif

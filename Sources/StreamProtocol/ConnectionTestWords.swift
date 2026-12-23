@@ -1,0 +1,497 @@
+import Foundation
+
+/// Connection Test's words (docs/connection-test-plan.md): what a person reads of a `ConnectionTest.Report`, the same on the
+/// device and in Sill for Mac's Settings but for who is "this": the answer and its sentence, the way drawn between the two,
+/// each part's line, what to do, every figure, and the text Copy Results puts on the clipboard, which has no name in it: it is
+/// made for a `Viewer` that has none.
+///
+/// Pure (Tests/checks/connection-test).
+public extension ConnectionTest {
+    /// Who reads, and what the two machines are called there.
+    struct Viewer: Equatable, Sendable {
+        /// "This iPhone", or in Sill for Mac the device's name; "Mac mini", or there "This Mac".
+        public var device: String
+        public var mac: String
+        /// The same inside a sentence: "this iPhone", "this Mac".
+        public var deviceInside: String
+        public var macInside: String
+        /// The device reads.
+        public var onDevice: Bool
+        /// "iOS" or "iPadOS".
+        public var system: String
+
+        /// On the device: `kind` is "iPhone" or "iPad".
+        public static func device(_ kind: String, mac: String) -> Viewer {
+            Viewer(device: "This \(kind)", mac: mac, deviceInside: "this \(kind)", macInside: mac, onDevice: true, system: system(kind))
+        }
+        /// In Sill for Mac, with the device's name there.
+        public static func mac(device: String, kind: String) -> Viewer {
+            Viewer(device: device, mac: "This Mac", deviceInside: device, macInside: "this Mac", onDevice: false, system: system(kind))
+        }
+        /// The copied text's: no name of either.
+        public static func nobody(_ kind: String) -> Viewer {
+            Viewer(device: kind, mac: "Mac", deviceInside: "the \(kind)", macInside: "the Mac", onDevice: false, system: system(kind))
+        }
+        private static func system(_ kind: String) -> String { kind == "iPad" ? "iPadOS" : "iOS" }
+        /// The device's kind by its model identifier: "iPad" for one of those, else "iPhone".
+        public static func kind(ofModel model: String?) -> String { model?.hasPrefix("iPad") == true ? "iPad" : "iPhone" }
+    }
+
+    enum Words {
+        // MARK: Names of things
+
+        public static let title = "Connection Test"
+        public static let start = "Start Test"
+        public static let again = "Test Again"
+        public static let stop = "Stop"
+        public static let copy = "Copy Results"
+        public static let copied = "Copied"
+        public static let copyNote = "Copies every figure as text for a bug report, without names or addresses."
+        public static let allFigures = "All Figures"
+        public static let allFiguresNote = "Every number, for nerds"
+        public static let whatToDo = "What to Do"
+        public static let testing = "Testing…"
+        public static let skipped = "Skipped"
+        /// The slow link's warning on Settings' first screen.
+        public static let fromWarning = "Test Connection…"
+
+        /// The row on Connection and Security.
+        public static func rowNote(_ v: Viewer) -> String { "How well \(v.deviceInside) and \(v.macInside) connect" }
+
+        /// Under Start Test.
+        public static func startNote(away: Bool, older: Bool, mac: String) -> String {
+            if older { return "Takes about 5 seconds. \(mac) has an older Sill, so only this side is tested. Nothing leaves your network." }
+            let mb = Limits.most(away: away) / 1_000_000
+            return away ? "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to \(mb) MB of data."
+                        : "Takes about 20 seconds; the picture pauses meanwhile. It sends up to \(mb) MB over your own network, nothing over the internet."
+        }
+        public static func runningNote(mac: String) -> String {
+            "The picture is paused and comes back when the test ends. Nothing on \(mac)’s own screen changes."
+        }
+        public static let cellularTitle = "Test over cellular data?"
+        public static let cellularNote = "The test uses up to \(Limits.most(away: true) / 1_000_000) MB."
+        public static let cellularGo = "Test"
+
+        public static func seconds(left: Double) -> String {
+            let n = max(1, Int(left.rounded(.up)))
+            return n == 1 ? "1 second left" : "\(n) seconds left"
+        }
+
+        /// The steps as they run.
+        public enum Running: String, CaseIterable, Sendable { case links, trips, down, up, picture }
+        public static func running(_ s: Running, _ v: Viewer) -> String {
+            switch s {
+            case .links: return "The two links"
+            case .trips: return "Round trips"
+            case .down: return "Speed to \(v.deviceInside)"
+            case .up: return "Speed to \(v.macInside)"
+            case .picture: return "A moving picture"
+            }
+        }
+
+        /// "Good"; a part that was not judged: "Skipped".
+        public static func word(_ v: Verdict?) -> String {
+            switch v {
+            case .good: return "Good"
+            case .fair: return "Fair"
+            case .poor: return "Poor"
+            case nil: return skipped
+            }
+        }
+
+        public static func part(_ p: Part, _ v: Viewer) -> String {
+            switch p {
+            case .device: return v.device
+            case .mac: return v.mac
+            case .between: return "Between Them"
+            case .picture: return "The Picture"
+            case .internet: return "Internet"
+            }
+        }
+
+        // MARK: Figures
+
+        /// "4 ms", "0.8 ms" under two.
+        static func ms(_ v: Double) -> String { v < 2 ? "\(number(v)) ms" : "\(Int(v.rounded())) ms" }
+        /// "412", "8.5" under ten.
+        static func number(_ v: Double) -> String { v < 10 ? "\(tenth(v))".replacingOccurrences(of: ".0", with: "") : "\(Int(v.rounded()))" }
+        /// "1 Gb/s", "2.5 Gb/s", "480 Mb/s".
+        static func speed(_ mbps: Int) -> String {
+            mbps >= 1000 ? "\("\(Double(mbps) / 1000)".replacingOccurrences(of: ".0", with: "")) Gb/s" : "\(mbps) Mb/s"
+        }
+        private static func plural(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : many }
+
+        /// "Pro at 120 fps", by the quality's bitrate and the stream's rate.
+        static func quality(_ p: Picture) -> String? {
+            guard let bitrate = p.bitrate, let fps = p.fps else { return nil }
+            return "\(QualityPreset.name(forBitrate: bitrate)) at \(fps) fps"
+        }
+
+        /// A machine's link: "Wi‑Fi 6", "5 GHz Wi‑Fi", "Ethernet, 1 Gb/s", "USB cable, 480 Mb/s", "5G", "Direct Wireless".
+        static func link(_ s: Side) -> String? {
+            switch s.link.flatMap(Link.init(rawValue:)) {
+            case .wifi?:
+                if let g = s.wifi, s.band == nil { return "Wi\u{2011}Fi \(g)" }
+                return s.band.map { "\($0) GHz Wi\u{2011}Fi" } ?? "Wi\u{2011}Fi"
+            case .ethernet?: return "Ethernet" + (s.speed.map { ", \(speed($0))" } ?? "")
+            case .cable?: return "USB cable" + (s.speed.map { ", \(speed($0))" } ?? "")
+            case .cellular?: return s.cellular ?? "Cellular"
+            case .direct?: return "Direct Wireless"
+            case nil: return nil
+            }
+        }
+
+        /// The link's quality in a word after it: "good link" (iOS's word), "weak signal" (the Mac's own reading).
+        private static func strength(_ s: Side) -> String? {
+            if s.link == Link.wifi.rawValue, let signal = s.signal {
+                return signal >= -67 ? "good signal" : signal >= -75 ? "fair signal" : "weak signal"
+            }
+            switch s.quality {
+            case "good": return "good link"
+            case "moderate": return "fair link"
+            case "minimal": return "weak link"
+            default: return nil
+            }
+        }
+
+        private static func router(_ s: Side) -> String? {
+            guard let t = s.router else { return s.routerSilent == true ? "the router doesn’t answer pings" : nil }
+            let slow = findingsOfRouter(s) > .good
+            return "router in \(ms(t.middle))" + (slow ? ", worst \(Int(t.worst.rounded()))" : "")
+                + (t.lost > 0 && slow ? ", \(t.lost) of \(t.sent) lost" : "")
+        }
+        private static func findingsOfRouter(_ s: Side) -> Verdict { side(s).first { $0.cause == .router }?.verdict ?? .good }
+
+        // MARK: A part's line
+
+        /// Under a part's name. `skip`'s words where it was not tested.
+        public static func line(_ p: Part, _ r: Report, _ v: Viewer) -> String {
+            switch p {
+            case .device: return machine(r.device, v) ?? "Not known"
+            case .mac:
+                guard let mac = r.mac else { return "Update Sill on \(v.macInside) to test its side." }
+                return machine(mac, v) ?? "Not known"
+            case .between:
+                var parts: [String] = []
+                if let t = r.between.trips {
+                    let slow = findings(.between, r).contains { $0.cause == .trips && $0.verdict > .good }
+                    parts.append("\(ms(t.middle)) round trip" + (slow ? ", worst \(Int(t.worst.rounded()))" : ""))
+                }
+                if let down = r.between.down {
+                    let there = r.between.up.map { ", \(number($0)) back" } ?? ""
+                    parts.append(v.onDevice ? "\(number(down)) Mbps here\(there)" : "\(number(down)) Mbps to \(v.deviceInside)\(there)")
+                }
+                if r.device.vpn == true || r.mac?.vpn == true { parts.append("by VPN") }
+                return parts.isEmpty ? "No answer came." : parts.joined(separator: " · ")
+            case .picture:
+                guard let sent = r.picture.sent, let shown = r.picture.shown else {
+                    return pictureSkipped(Skip.read(r.pictureSkip) ?? .other, v)
+                }
+                var out = "\(whole(shown)) of \(whole(sent)) fps \(r.picture.arrivedOnly == true ? "arrived" : "shown")"
+                if let t = r.picture.toScreen { out += v.onDevice ? " · \(ms(t)) to this screen" : " · \(ms(t)) to its screen" }
+                return out
+            case .internet: return internet(r, v)
+            }
+        }
+
+        private static func machine(_ s: Side, _ v: Viewer) -> String? {
+            let first = [link(s), strength(s)].compactMap { $0 }.joined(separator: ", ")
+            var parts = [first.isEmpty ? nil : first, router(s)].compactMap { $0 }
+            if s.heat == "serious" || s.heat == "critical" { parts.append("hot") }
+            if s.firewall == "blocks" { parts.append("the firewall keeps devices out") }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+
+        /// 119.6 → "120", never more than what was sent rounds to.
+        private static func whole(_ fps: Double) -> Int { Int(fps.rounded()) }
+
+        /// Only what the two systems say: Sill loads nothing to find out.
+        private static func internet(_ r: Report, _ v: Viewer) -> String {
+            let device = r.macAlone == true ? nil : r.device.online, mac = r.mac?.online
+            var out: String
+            switch (device, mac) {
+            case (true?, true?): out = "Both are online, \(v.system) and macOS say."
+            case (false?, false?): out = "Neither is online, \(v.system) and macOS say."
+            case (false?, true?): out = "\(v.device) isn’t online, \(v.system) says."
+            case (true?, false?): out = "\(v.mac) isn’t online, macOS says."
+            case (let on?, nil): out = "\(v.device) \(on ? "is" : "isn’t") online, \(v.system) says."
+            case (nil, let on?): out = "\(v.mac) \(on ? "is" : "isn’t") online, macOS says."
+            case (nil, nil): return "Not known"
+            }
+            if r.away { out += " The speeds above are the internet’s, both ways." }
+            else if r.macAlone != true { out += " At home, Sill doesn’t use it." }
+            return out
+        }
+
+        // MARK: What was not tested
+
+        private static func pictureSkipped(_ s: Skip, _ v: Viewer) -> String {
+            switch s {
+            case .streaming: return "The test would interrupt the other device’s picture."
+            case .still: return "Nothing is streaming."
+            default: return because(s, v)
+            }
+        }
+
+        /// One sentence for a reason.
+        static func because(_ s: Skip, _ v: Viewer) -> String {
+            switch s {
+            case .streaming: return "Another device is streaming from \(v.macInside) too."
+            case .locked: return "\(v.mac) is locked."
+            case .recording: return "The stream is being recorded."
+            case .busy: return "A file, the camera or the microphone is using the connection."
+            case .still: return "Nothing is streaming, so there was no picture to test."
+            case .older: return "A newer Sill for Mac tests more here."
+            case .stopped: return "The test stopped before it was done."
+            case .other: return "\(v.mac) couldn’t test more now."
+            }
+        }
+
+        /// What of the test is missing, under the answer; nil for a whole one.
+        public static func missing(_ r: Report, _ v: Viewer) -> String? {
+            guard r.macAlone != true, let why = Skip.read(r.speedSkip) ?? Skip.read(r.pictureSkip) ?? (r.mac == nil ? .older : nil) else { return nil }
+            if why == .older || why == .still || why == .stopped { return because(why, v) }
+            let what = r.speedSkip != nil && r.pictureSkip != nil ? "the speed and the picture weren’t tested"
+                     : r.speedSkip != nil ? "the speed wasn’t tested" : "the picture wasn’t tested"
+            return because(why, v).dropLast() + ", so \(what)."
+        }
+
+        // MARK: The answer
+
+        /// "Good", "Good, as Far as Tested", "Poor".
+        public static func headline(_ r: Report) -> String {
+            guard let o = overall(r) else { return "Nothing Tested" }
+            return word(o.verdict) + (o.partly ? ", as Far as Tested" : "")
+        }
+
+        /// Under it: what the link carries, or the weak spot.
+        public static func answer(_ r: Report, _ v: Viewer) -> String {
+            guard let o = overall(r) else { return missing(r, v) ?? "No answer came." }
+            guard let weak = o.weak else {
+                if let name = quality(r.picture), let share = need(r) {
+                    if r.away, let down = r.between.down, let mbps = r.picture.mbps {
+                        return "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
+                    }
+                    return share < 0.25 ? "Carries \(name) with plenty to spare." : "Carries \(name)."
+                }
+                return missing(r, v) ?? (r.macAlone == true ? "Nothing to change on this Mac." : "Nothing to change.")
+            }
+            let sentence = weakSpot(weak, r, v)
+            return missing(r, v).map { "\(sentence) \($0)" } ?? sentence
+        }
+
+        private static func weakSpot(_ p: Part, _ r: Report, _ v: Viewer) -> String {
+            let c = cause(p, r)
+            switch p {
+            case .device, .mac:
+                let name = p == .mac ? v.mac : v.device, s = (p == .mac ? r.mac : r.device) ?? Side()
+                switch c {
+                case .heat?: return "\(name) is hot, which slows it down."
+                case .firewall?: return "\(name)’s firewall keeps devices out."
+                default:
+                    let what: String
+                    switch s.link.flatMap(Link.init(rawValue:)) {
+                    case .wifi?: what = "Wi\u{2011}Fi"
+                    case .cellular?: what = "cellular connection"
+                    case .ethernet?: what = "way to the router"
+                    default: what = "link"
+                    }
+                    return "\(name)’s \(what) is the weak spot."
+                }
+            case .between:
+                if c == .speed, let name = quality(r.picture), let mbps = r.picture.mbps, let down = r.between.down {
+                    return "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
+                }
+                guard let t = r.between.trips else { return "The way between the two is the weak spot." }
+                return t.lostShare > 0.02 && judge(t.middle, 40, 90) == .good
+                    ? "\(t.lost) of \(t.sent) round trips never came back."
+                    : "A round trip takes \(ms(t.middle)), so what you do shows late."
+            case .picture:
+                guard let sent = r.picture.sent, let shown = r.picture.shown else { return "The picture is the weak spot." }
+                return "Only \(whole(shown)) of \(whole(sent)) frames a second \(r.picture.arrivedOnly == true ? "arrive" : "reach the screen")."
+            case .internet:
+                return r.device.online == false ? "\(v.device) isn’t online." : "\(v.mac) isn’t online."
+            }
+        }
+
+        // MARK: What to do
+
+        /// At most three things a person can do, the one that helps most first; none for a good result.
+        public static func advice(_ r: Report, _ v: Viewer) -> [String] {
+            var out: [String] = []
+            func add(_ s: String) { if !out.contains(s) { out.append(s) } }
+            let mac = verdict(.mac, r) ?? .good, device = verdict(.device, r) ?? .good
+            let between = verdict(.between, r) ?? .good, picture = verdict(.picture, r) ?? .good
+            if let s = r.mac, mac > .good {
+                switch cause(.mac, r) {
+                case .firewall?: add("Let Sill through the firewall in System Settings on \(v.macInside), under Network.")
+                case .heat?: add("Let \(v.macInside) cool down.")
+                default:
+                    add(s.link == Link.wifi.rawValue ? "Plug \(v.macInside) into the router with a cable, or move it closer."
+                                                     : "Check \(v.macInside)’s network cable, and restart the router.")
+                }
+            }
+            if directWirelessCosts(r), max(mac, between, picture) > .good {
+                add("Turn off Direct Wireless Connection. It takes \(v.macInside) off its Wi\u{2011}Fi for moments.")
+            }
+            if device > .good {
+                switch cause(.device, r) {
+                case .heat?: add("Let \(v.deviceInside) cool down.")
+                default:
+                    add(r.device.link == Link.cellular.rawValue ? "Move to where \(v.deviceInside) has a better signal."
+                                                                : "Move \(v.deviceInside) closer to the router.")
+                }
+            }
+            if between > .good, let share = need(r), share >= 0.5, let name = quality(r.picture), let down = r.between.down, let mbps = r.picture.mbps {
+                let why = "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
+                if let fits = fits(r) {
+                    add((out.isEmpty ? "Choose \(fits.name): " : "Until then, choose \(fits.name): ") + why)
+                } else if (r.picture.fps ?? 0) > 60 {
+                    add("Choose 60 fps: " + why)
+                } else {
+                    add("Use the USB cable, or a faster network: " + why)
+                }
+            } else if between > .good, mac == .good, device == .good {
+                add(r.away ? "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets."
+                           : "Restart the router. If that doesn’t help, use the USB cable.")
+            }
+            if picture > .good {
+                if let e = r.picture.encodeMs, let fps = r.picture.fps, e > 1000 / Double(max(fps, 1)) {
+                    add("Choose Standard resolution, or turn on Prioritize Encoding Speed: \(v.macInside) takes \(ms(e)) for a frame.")
+                } else if between == .good {
+                    add("Choose a lower Quality, or Standard resolution.")
+                }
+                if r.device.lowPower == true { add("Turn off Low Power Mode on \(v.deviceInside).") }
+                if r.mac?.lowPower == true { add("Turn off Low Power Mode on \(v.macInside).") }
+            }
+            if verdict(.internet, r) == .poor, r.away || r.macAlone == true {
+                add("Restart the router, and look at the internet connection of \(r.device.online == false ? v.deviceInside : v.macInside).")
+            }
+            return Array(out.prefix(3))
+        }
+
+        // MARK: The way, drawn
+
+        /// What is drawn between the two: one leg (a cable, straight to the Mac, or no router known), or two with the router or
+        /// the internet in the middle; each with its words and how good it is (nil: not judged).
+        public struct Way: Equatable, Sendable {
+            public enum Middle: Equatable, Sendable { case router, internet }
+            public struct Leg: Equatable, Sendable {
+                public var words: String
+                public var verdict: Verdict?
+                public init(words: String, verdict: Verdict?) { self.words = words; self.verdict = verdict }
+            }
+            public var middle: Middle?
+            public var legs: [Leg]
+            public init(middle: Middle?, legs: [Leg]) { self.middle = middle; self.legs = legs }
+        }
+
+        /// Nil where there is nothing to draw: the Mac alone, or one whose side is not known.
+        public static func way(_ r: Report) -> Way? {
+            guard r.macAlone != true, let mac = r.mac else { return nil }
+            let trip = r.between.trips.map { ms($0.middle) }
+            let cable = r.device.link == Link.cable.rawValue || mac.link == Link.cable.rawValue
+            if cable || r.device.link == Link.direct.rawValue || mac.link == Link.direct.rawValue {
+                return Way(middle: nil, legs: [.init(words: [cable ? "USB cable" : "Direct Wireless", trip].compactMap { $0 }.joined(separator: ", "),
+                                                     verdict: verdict(.between, r))])
+            }
+            func leg(_ s: Side, _ p: Part) -> Way.Leg {
+                .init(words: !r.away ? s.router.map { ms($0.middle) } ?? link(s) ?? "–" : link(s)?.components(separatedBy: ",")[0] ?? "–", verdict: verdict(p, r))
+            }
+            return Way(middle: r.away ? .internet : .router, legs: [leg(r.device, .device), leg(mac, .mac)])
+        }
+
+        // MARK: Every figure
+
+        public struct Section: Equatable, Sendable {
+            public var part: Part
+            public var title: String
+            public var verdict: Verdict?
+            public var rows: [Row]
+        }
+        public struct Row: Equatable, Sendable {
+            public var name: String, value: String
+            public init(_ name: String, _ value: String) { self.name = name; self.value = value }
+        }
+
+        private static func trips(_ t: Trips, jitter: Bool) -> String {
+            "\(t.middle) ms, worst \(t.worst)" + (jitter ? ", jitter \(t.jitter)" : "") + (jitter && t.lost == 0 ? "" : ", \(t.lost) of \(t.sent) lost")
+        }
+
+        /// The parts with every figure known of each, a row left out where there is none.
+        public static func figures(_ r: Report, _ v: Viewer) -> [Section] {
+            func machine(_ s: Side, mac: Bool) -> [Row] {
+                var rows: [Row] = []
+                func add(_ name: String, _ value: String?) { if let value { rows.append(Row(name, value)) } }
+                let g = s.wifi.map { "Wi\u{2011}Fi \($0)" }
+                add("Link", s.link == Link.wifi.rawValue ? [g ?? "Wi\u{2011}Fi", s.band.map { "\($0) GHz" }].compactMap { $0 }.joined(separator: ", ") : link(s))
+                if s.link == Link.wifi.rawValue {
+                    add("Channel", s.channel.map { "\($0)" + (s.width.map { ", \($0) MHz wide" } ?? "") })
+                    add("Wi\u{2011}Fi’s rate", s.rate.map { "\($0) Mb/s" })
+                    add("Signal", s.signal.map { "\($0) dBm" + (s.noise.map { ", noise \($0)" } ?? "") })
+                } else if let on = s.wifiOn { add("Wi\u{2011}Fi", on ? "On, not used for this" : "Off") }
+                add("Link quality, by \(mac ? "macOS" : v.system)", ["good": "Good", "moderate": "Moderate", "minimal": "Minimal"][s.quality ?? ""])
+                add("Router", s.router.map { trips($0, jitter: false) } ?? (s.routerSilent == true ? "Doesn’t answer pings" : nil))
+                add("Direct Wireless", s.directWireless.map { $0 ? "On" : "Off" })
+                add("Firewall", ["off": "Off", "allows": "On, lets Sill in", "blocks": "On, keeps devices out"][s.firewall ?? ""])
+                add("Low Power Mode", s.lowPower.map { $0 ? "On" : "Off" })
+                add("Heat", ["normal": "Normal", "fair": "Warm", "serious": "Hot", "critical": "Very hot"][s.heat ?? ""])
+                add("Low Data Mode", s.lowData.map { $0 ? "On" : "Off" })
+                add("VPN", s.vpn.map { $0 ? "Used for this" : "Not used for this" })
+                add("System", s.system.map { "\(mac ? "macOS" : v.system) \($0)" })
+                add("Sill", s.app)
+                add("Model", s.model)
+                return rows
+            }
+            var out: [Section] = []
+            func section(_ p: Part, _ rows: [Row]) {
+                if !rows.isEmpty { out.append(Section(part: p, title: part(p, v), verdict: verdict(p, r), rows: rows)) }
+            }
+            if r.macAlone != true { section(.device, machine(r.device, mac: false)) }
+            if let mac = r.mac { section(.mac, machine(mac, mac: true)) }
+            var rows: [Row] = []
+            func add(_ name: String, _ value: String?) { if let value { rows.append(Row(name, value)) } }
+            add("Round trip", r.between.trips.map { trips($0, jitter: true) })
+            add("While streaming", r.between.busy.map { trips($0, jitter: true) })
+            add("To \(v.deviceInside)", r.between.down.map { "\(number($0)) Mbps" })
+            add("To \(v.macInside)", r.between.up.map { "\(number($0)) Mbps" })
+            add("Sent again", r.between.resent.map { "\(tenth($0))%" })
+            if let name = quality(r.picture) { add("\(name) needs", r.picture.mbps.map { "\($0) Mbps" }) }
+            if r.speedSkip != nil { add("Speed", skipped) }
+            section(.between, rows)
+            rows = []
+            let p = r.picture
+            if let w = p.width, let h = p.height {
+                add("Sent", "\(w)×\(h)" + (p.fps.map { ", \($0) fps" } ?? "") + (p.mbps.map { ", \($0) Mbps" } ?? ""))
+            }
+            add("Encoder", p.encodeMs.map { "\($0) ms a frame" + (p.encodeMaxMs.map { ", worst \($0)" } ?? "") + (p.software == true ? ", software" : "") })
+            if let sent = p.sent, let shown = p.shown { add(p.arrivedOnly == true ? "Arrived" : "Shown", "\(tenth(shown)) of \(tenth(sent)) fps") }
+            add("Mac to screen", p.toScreen.map { "\($0) ms" + (p.give.map { ", give or take \($0)" } ?? "") })
+            add("Even Motion’s lead", p.lead.map { "\($0) ms" })
+            if r.pictureSkip != nil { add("Picture", skipped) }
+            section(.picture, rows)
+            rows = []
+            if r.macAlone != true { add(v.device, r.device.online.map { $0 ? "Online, by \(v.system)" : "Not online, by \(v.system)" }) }
+            add(v.mac, r.mac?.online.map { $0 ? "Online, by macOS" : "Not online, by macOS" })
+            section(.internet, rows)
+            return out
+        }
+
+        // MARK: Copy Results
+
+        /// Every figure as text, for a bug report: no name of a person, a machine or a network, and no address. `when` is the
+        /// test's time as the caller writes it.
+        public static func copyText(_ r: Report, when: String) -> String {
+            var clean = r
+            clean.device = r.device.cleaned(); clean.mac = r.mac?.cleaned()
+            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model))
+            var lines = ["Sill Connection Test", when, "Overall: \(headline(clean)). \(answer(clean, v))"]
+            for s in figures(clean, v) {
+                lines += ["", "\(s.title): \(word(s.verdict))"] + s.rows.map { "\($0.name): \($0.value)" }
+            }
+            let todo = advice(clean, v)
+            if !todo.isEmpty { lines += ["", "What to do:"] + todo }
+            return lines.joined(separator: "\n") + "\n"
+        }
+    }
+}

@@ -150,6 +150,9 @@ public struct WindowList: Codable {
     /// docs/stats-plan.md): a device whose switch is on subscribes with a kind 58, and only to such a host. Left out by
     /// every host before, and an older device skips it. Set after the initializer, as `keyRepeat`.
     public var stats: Int?
+    /// 1 from a host that takes part in a device's Connection Test (kind 62, ConnectionTestWire.swift): a device sends it the
+    /// test's steps, and only to such a host; with any other it tests its own side alone. Set after the initializer, as `stats`.
+    public var connectionTest: Int?
     /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
     /// and its log saying that the device is recording, from the device's `ClientStats.recording`
     /// (`RecordingNotice.generation`). In every list, a locked Mac's too. Nil from every host before it,

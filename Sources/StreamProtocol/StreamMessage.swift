@@ -103,6 +103,12 @@ public enum StreamMessageKind: UInt8 {
                              // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
                              // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
                              // connection whose hello said `stats` 1 or more and that subscribed with no stop since
+    // Connection Test (ConnectionTestWire.swift, docs/connection-test-plan.md), 62: the lowest number free in the claims of
+    // 2026-12-23 (59 is held). Older readers map it to `.unknown` and skip it.
+    case connectionTest = 62 // both ways, its type in the first byte: 1 a device's step (JSON Ask), 2 the host's answer
+                             // (JSON Answer), 3 padding for the speeds, only within such a step. Only to a host whose
+                             // window list, or a device whose hello, says `connectionTest` 1 or more; only while a person
+                             // runs the test. Never a person (DisplayWake)
     // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
     // Older hosts map it to `.unknown` and skip it.
     case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
@@ -150,7 +156,8 @@ public enum StreamMessageKind: UInt8 {
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
     //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
-    //   62, 63, 65–249 free
+    //   62        Connection Test (`connectionTest`, a case above since branch connection-test)
+    //   63, 65–249 free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
