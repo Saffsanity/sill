@@ -201,10 +201,10 @@ package final class FileStore {
     /// it must be a folder, not a link to one (Sill writes only where it can name the place), and writable.
     package static func refusal(forFolder url: URL) -> String? {
         var st = stat()
-        guard lstat(url.path, &st) == 0 else { return "That folder can’t be found." }
-        if (st.st_mode & S_IFMT) == S_IFLNK { return "Choose the folder itself, not an alias or a link to it." }
-        guard (st.st_mode & S_IFMT) == S_IFDIR else { return "Choose a folder." }
-        guard access(url.path, W_OK) == 0 else { return "Sill can’t save files in that folder." }
+        guard lstat(url.path, &st) == 0 else { return String(localized: "That folder can’t be found.") }
+        if (st.st_mode & S_IFMT) == S_IFLNK { return String(localized: "Choose the folder itself, not an alias or a link to it.") }
+        guard (st.st_mode & S_IFMT) == S_IFDIR else { return String(localized: "Choose a folder.") }
+        guard access(url.path, W_OK) == 0 else { return String(localized: "Sill can’t save files in that folder.") }
         return nil
     }
 

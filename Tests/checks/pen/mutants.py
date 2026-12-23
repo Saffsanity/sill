@@ -188,7 +188,7 @@ MUTANTS = [
      "func showsOutline(penMode: Bool) -> Bool { brushOutline }"),
     ("a Mac that says 0 takes the pen", STROKES, "        guard let takes = hostPencil else { return false }\n        return takes >= generation\n    }\n\n    /// The rows",
      "        guard let takes = hostPencil else { return false }\n        return takes >= 0\n    }\n\n    /// The rows"),
-    ("the footnote says update when off", STROKES, '        guard on else { return "Apple Pencil works as a mouse while this is off." }\n', ""),
+    ("the footnote says update when off", STROKES, '        guard on else { return String(localized: "Apple Pencil works as a mouse while this is off.") }\n', ''),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

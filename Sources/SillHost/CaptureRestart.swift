@@ -370,21 +370,21 @@ struct CaptureRestart {
             return nil
         case .trying:
             switch lastCause {
-            case .interrupted?, .noAnswer?: return "macOS’s screen capture was interrupted. Starting it again…"
-            default: return "macOS stopped the capture. Starting it again…"
+            case .interrupted?, .noAnswer?: return String(localized: "macOS’s screen capture was interrupted. Starting it again…")
+            default: return String(localized: "macOS stopped the capture. Starting it again…")
             }
         case .waitingForDisplay:
-            return "No display is on. The desktop streams again when one is."
+            return String(localized: "No display is on. The desktop streams again when one is.")
         case .gaveUp:
             switch gaveUpReason {
-            case .noAnswer: return "macOS’s screen capture isn’t answering. Quit and reopen Sill to stream again."
-            case .keepsStopping: return "macOS keeps stopping the capture. Pick a window on the device to try again."
-            case .other: return "The capture couldn’t start again. Pick a window on the device to try again."
+            case .noAnswer: return String(localized: "macOS’s screen capture isn’t answering. Quit and reopen Sill to stream again.")
+            case .keepsStopping: return String(localized: "macOS keeps stopping the capture. Pick a window on the device to try again.")
+            case .other: return String(localized: "The capture couldn’t start again. Pick a window on the device to try again.")
             }
         case .stoppedHere(let cause):
             return cause == .person
-                ? "Screen sharing was stopped on this Mac. Pick a window on the device to stream again."
-                : "Sill can’t record the screen. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording."
+                ? String(localized: "Screen sharing was stopped on this Mac. Pick a window on the device to stream again.")
+                : String(localized: "Sill can’t record the screen. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording.")
         }
     }
 

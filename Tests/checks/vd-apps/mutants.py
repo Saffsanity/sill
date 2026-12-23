@@ -134,10 +134,11 @@ MUTANTS = [
     ("T15 a closed app's window never appears", "apps", "            guard let a = app(bundleID), a.frame != nil else { return false }\n            mac.show(a)",
      "            guard let a = app(bundleID), a.frame != nil else { return false }"),
     # The words
-    ("V1 the device's row without its name", "words", "    public static let appsRow = \"Open Apps on the \\(name)\"", "    public static let appsRow = \"Open Apps There\""),
-    ("V2 the Mac's switch in Title Case", "words", "    public static let appsMacSwitch = \"Open apps on the \\(name)\"",
-     "    public static let appsMacSwitch = \"Open Apps on the \\(name)\""),
-    ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
+    ("V1 the device's row without its name", "words", "    public static var appsRow: String { String(localized: \"Open Apps on the Virtual Desktop\") }",
+     "    public static var appsRow: String { String(localized: \"Open Apps There\") }"),
+    ("V2 the Mac's switch in Title Case", "words", "    public static var appsMacSwitch: String { String(localized: \"Open apps on the Virtual Desktop\") }",
+     "    public static var appsMacSwitch: String { String(localized: \"Open Apps on the Virtual Desktop\") }"),
+    ("V3 the footnotes swapped", "words", "        on ? String(localized: \"An app you open from the Apps list while", "        !on ? String(localized: \"An app you open from the Apps list while"),
     ("V4 the Mac's footnote without the thumbnails", "words", " A window picked from the device’s thumbnails streams alone, as always.\"", "\""),
 ]
 caught = 0

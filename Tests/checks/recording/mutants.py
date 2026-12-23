@@ -70,7 +70,7 @@ M = [
     ("no container share", R, "        return frames + sound + Int64(Double(frames) * containerShare)", "        return frames + sound"),
     ("an hour as 60:00", R, "return s >= 3600 ?", "return s > 3600 ?"),
     ("1000 MB", R, "        if mb < 1000 { return \"\\(mb) MB\" }", "        if mb <= 1000 { return \"\\(mb) MB\" }"),
-    ("every note says one movie", R, 'return movies == 1 ? "Saved to \\(folder)."', 'return movies >= 1 ? "Saved to \\(folder)."'),
+    ("every note says one movie", R, 'return movies == 1 ? String(localized: "Saved to \\(folder).")', 'return movies >= 1 ? String(localized: "Saved to \\(folder).")'),
     # Rule 11: the Mac is told.
     ("false sent", R, "    static func recordingField(_ reports: Bool) -> Bool? { reports ? true : nil }",
      "    static func recordingField(_ reports: Bool) -> Bool? { reports }"),

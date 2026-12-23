@@ -299,7 +299,7 @@ extension StreamClient {
         clipboardChipOnScreen = onScreen
         if onScreen, clipboardChip, !clipboardChipAnnounced {
             clipboardChipAnnounced = true
-            let mac = macName.isEmpty ? "the Mac" : macName
+            let mac = macName.isEmpty ? String(localized: "the Mac") : macName
             UIAccessibility.post(notification: .announcement, argument: ClipboardPolicy.Copy.chipAnnouncement(mac: mac))
             #if DEBUG
             print("clipboard: the chip shows; VoiceOver told")
@@ -380,7 +380,7 @@ extension StreamClient {
     }
 
     private func sendClipboard(_ decision: ClipboardPolicy.DeviceSend, text: String?, tooLong: (String) -> String) {
-        let mac = macName.isEmpty ? "the Mac" : macName
+        let mac = macName.isEmpty ? String(localized: "the Mac") : macName
         switch decision {
         case .send(let payload):
             send(.clipboard, payload: payload)
@@ -476,7 +476,7 @@ extension StreamClient {
 
     /// A receipt's note and, on an iPhone, the success haptic.
     private func receiptNoted(pasted: Bool) {
-        let note = ClipboardPolicy.receiptNote(pasted: pasted, mac: macName.isEmpty ? "the Mac" : macName)
+        let note = ClipboardPolicy.receiptNote(pasted: pasted, mac: macName.isEmpty ? String(localized: "the Mac") : macName)
         showClipboardNote(note.text, spoken: note.spoken, warning: false)
         if UIDevice.current.userInterfaceIdiom == .phone { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     }
@@ -488,7 +488,7 @@ extension StreamClient {
         guard var receipt = clipboardReceipt, !receipt.late else { return }
         receipt.late = true
         clipboardReceipt = receipt
-        let mac = macName.isEmpty ? "the Mac" : macName
+        let mac = macName.isEmpty ? String(localized: "the Mac") : macName
         showClipboardNote(ClipboardPolicy.Copy.notSent(mac: mac), spoken: ClipboardPolicy.Copy.notSent(mac: mac), warning: true)
         if UIDevice.current.userInterfaceIdiom == .phone { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
         #if DEBUG

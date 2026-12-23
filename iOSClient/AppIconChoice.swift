@@ -73,10 +73,10 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
         var title: String {
             switch self {
             case .sill: return "Sill"
-            case .community: return "Community"
-            case .devices: return "Devices"
-            case .retro: return "Retro"
-            case .playful: return "Playful"
+            case .community: return String(localized: "Community")
+            case .devices: return String(localized: "Devices")
+            case .retro: return String(localized: "Retro")
+            case .playful: return String(localized: "Playful")
             }
         }
 
@@ -139,25 +139,27 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     /// Settings' word for it, under its picture.
     var title: String {
         switch self {
-        case .original: return "Original"
-        case .community: return "Lifted"
-        case .community2: return "Mac in Hand"
-        case .windowsill: return "Windowsill"
-        case .ipadDesktop: return "iPad Desktop"
-        case .laptopFold: return "Laptop Fold"
-        case .glassPhone: return "Glass Phone"
-        case .retroBlue: return "Sill Blue"
-        case .retroSunshine: return "Sunshine"
-        case .houseplant: return "Houseplant"
-        case .pointAndTouch: return "Point and Touch"
+        case .original: return String(localized: "Original")
+        case .community: return String(localized: "Lifted")
+        case .community2: return String(localized: "Mac in Hand")
+        case .windowsill: return String(localized: "Windowsill")
+        case .ipadDesktop: return String(localized: "iPad Desktop")
+        case .laptopFold: return String(localized: "Laptop Fold")
+        case .glassPhone: return String(localized: "Glass Phone")
+        case .retroBlue: return String(localized: "Sill Blue")
+        case .retroSunshine: return String(localized: "Sunshine")
+        case .houseplant: return String(localized: "Houseplant")
+        case .pointAndTouch: return String(localized: "Point and Touch")
         }
     }
 
     /// The credit under its word, "by grub-basket"; nil for Sill's own.
-    var credit: String? { author.map { "by \($0)" } }
+    var credit: String? { author.map { String(localized: "by \($0)") } }
 
     /// VoiceOver's words for it: "Original icon", "Lifted icon, by grub-basket".
-    var spoken: String { "\(title) icon" + (credit.map { ", \($0)" } ?? "") }
+    var spoken: String {
+        author.map { String(localized: "\(title) icon, by \($0)") } ?? String(localized: "\(title) icon")
+    }
 
     // MARK: Which icon shows, and what a tap asks of iOS
 
@@ -195,20 +197,20 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
 
     enum Copy {
         /// The group's title, over the categories.
-        static let title = "App Icon"
+        static let title = String(localized: "App Icon")
 
         /// Under the categories: what the choice changes, and the way back, here while a Mac is connected
         /// (Settings is a session's), never "always".
         static func footnote(device: String) -> String {
-            "The icon Sill shows on this \(device)’s Home Screen. You can switch back to \(AppIconChoice.standard.title) here whenever you’re connected to a Mac."
+            String(localized: "The icon Sill shows on this \(device)’s Home Screen. You can switch back to \(AppIconChoice.standard.title) here whenever you’re connected to a Mac.")
         }
 
         /// A tile's hint for VoiceOver: what choosing it does, or that it shows already.
         static func hint(selected: Bool) -> String {
-            selected ? "Sill’s icon now." : "Changes Sill’s icon on the Home Screen to this one."
+            selected ? String(localized: "Sill’s icon now.") : String(localized: "Changes Sill’s icon on the Home Screen to this one.")
         }
 
         /// Under the categories, orange, when iOS did not change the icon.
-        static let failed = "Sill’s icon didn’t change. Try again in a moment."
+        static let failed = String(localized: "Sill’s icon didn’t change. Try again in a moment.")
     }
 }

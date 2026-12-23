@@ -104,14 +104,14 @@ enum PhoneKeyRow {
     /// The words: Settings › This iPhone › Keys, and VoiceOver's action on the row's caps.
     enum Copy {
         /// The group's heading in Settings, under This iPhone: the key row's switches.
-        static let group = "Keys"
-        static let title = "Arrow Keys"
+        static var group: String { String(localized: "Keys") }
+        static var title: String { String(localized: "Arrow Keys") }
         /// Under the switch.
-        static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
+        static var footnote: String { String(localized: "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.") }
         /// VoiceOver's action on every cap of the row that scrolls (#293's): to the arrows, or back from them
         /// at the row's end.
-        static let showArrows = "Show the arrow keys"
-        static let showModifiers = "Show the modifier keys"
+        static var showArrows: String { String(localized: "Show the arrow keys") }
+        static var showModifiers: String { String(localized: "Show the modifier keys") }
         static func scrollAction(atEnd: Bool) -> String { atEnd ? showModifiers : showArrows }
     }
 }
