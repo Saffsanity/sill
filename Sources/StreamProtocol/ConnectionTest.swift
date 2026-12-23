@@ -41,6 +41,11 @@ public enum ConnectionTest {
             lost = max(0, sent - good.count)
         }
 
+        /// Nil unless every figure is one a clock can give.
+        func cleaned() -> Trips? {
+            [middle, most, worst, jitter].allSatisfy { real($0) != nil } && (1...100_000).contains(sent) && (0...sent).contains(lost) ? self : nil
+        }
+
         /// The share that never came back, 0…1.
         public var lostShare: Double { sent > 0 ? Double(lost) / Double(sent) : 0 }
     }
@@ -103,10 +108,16 @@ public enum ConnectionTest {
             return s
         }
 
-        /// Its two strings that came from the other machine, held to their form.
+        /// What came from the other machine, held to its form: every number one that can be, every word one a person may read.
         public func cleaned() -> Side {
             var s = self
             s.model = Self.cleanModel(model); s.system = Self.cleanVersion(system); s.app = Self.cleanVersion(app)
+            if !["2.4", "5", "6"].contains(band) { s.band = nil }
+            if !["5G", "LTE", "3G"].contains(cellular) { s.cellular = nil }
+            s.wifi = whole(wifi, 1...9); s.channel = whole(channel, 1...999); s.width = whole(width, 1...999)
+            s.rate = whole(rate, 1...1_000_000); s.speed = whole(speed, 1...1_000_000)
+            s.signal = whole(signal, -200 ... -1); s.noise = whole(noise, -200 ... -1)
+            s.router = router?.cleaned()
             return s
         }
     }
@@ -151,7 +162,21 @@ public enum ConnectionTest {
         public var give: Double?
         /// Even Motion's lead.
         public var lead: Double?
+
+        /// As `Side.cleaned`.
+        public func cleaned() -> Picture {
+            var p = self
+            p.width = whole(width, 1...100_000); p.height = whole(height, 1...100_000); p.fps = whole(fps, 1...1000)
+            p.mbps = whole(mbps, 1...100_000); p.bitrate = whole(bitrate, 1...1_000_000_000)
+            p.sent = real(sent); p.shown = real(shown); p.encodeMs = real(encodeMs); p.encodeMaxMs = real(encodeMaxMs)
+            p.toScreen = real(toScreen); p.give = real(give); p.lead = real(lead)
+            return p
+        }
     }
+
+    /// A figure of the other machine's as it may be counted with, or none: finite, not under 0, under ten million.
+    static func real(_ v: Double?) -> Double? { v.flatMap { $0.isFinite && $0 >= 0 && $0 < 10_000_000 ? $0 : nil } }
+    static func whole(_ v: Int?, _ range: ClosedRange<Int>) -> Int? { v.flatMap { range.contains($0) ? $0 : nil } }
 
     /// One test, as both machines keep it.
     public struct Report: Codable, Equatable, Sendable {
@@ -171,6 +196,16 @@ public enum ConnectionTest {
         public init(at: Double) { self.at = at }
 
         public var away: Bool { between.away == true }
+
+        /// A report that came from the other machine or from disk, held to its form.
+        public func cleaned() -> Report {
+            var r = self
+            r.at = at.isFinite && abs(at) < 1e11 ? at : 0
+            r.device = device.cleaned(); r.mac = mac?.cleaned(); r.picture = picture.cleaned()
+            r.between.trips = between.trips?.cleaned(); r.between.busy = between.busy?.cleaned()
+            r.between.down = ConnectionTest.real(between.down); r.between.up = ConnectionTest.real(between.up); r.between.resent = ConnectionTest.real(between.resent)
+            return r
+        }
     }
 
     /// Why a part was not tested. A later word an older reader does not know is `other`.

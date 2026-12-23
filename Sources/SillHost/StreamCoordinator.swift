@@ -913,7 +913,7 @@ package final class StreamCoordinator {
             + [padHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
-        let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil
+        let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil     // as it was cleaned
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
@@ -1634,8 +1634,6 @@ package final class StreamCoordinator {
             server.answerTest(answer, to: connection)
         case .result:
             guard var report = ask.report else { return }
-            report.device = report.device.cleaned()
-            report.mac = report.mac?.cleaned()
             report.at = Date().timeIntervalSince1970
             keepTest(ConnectionTestNote(report: report, device: deviceName(connection)))
             print("Connection test: \(deviceName(connection)): \(ConnectionTest.Words.headline(report))")

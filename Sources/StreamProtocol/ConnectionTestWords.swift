@@ -488,8 +488,7 @@ public extension ConnectionTest {
         /// Every figure as text, for a bug report: no name of a person, a machine or a network, and no address. `when` is the
         /// test's time as the caller writes it.
         public static func copyText(_ r: Report, when: String) -> String {
-            var clean = r
-            clean.device = r.device.cleaned(); clean.mac = r.mac?.cleaned()
+            let clean = r.cleaned()
             let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model))
             var lines = ["Sill Connection Test", when, "Overall: \(headline(clean)). \(answer(clean, v))"]
             for s in figures(clean, v) {

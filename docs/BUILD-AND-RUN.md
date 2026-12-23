@@ -36,6 +36,7 @@ SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TES
 python3 Scripts/sillclient.py PORT 8 desktop --keyframe@3   # kind 44: "Keyframe for …" on the host, and the summary's "keyframes at" shows the one it brought
 python3 Scripts/sillclient.py PORT 20 desktop --recording@2 --recording-off@13 --expect=recordings=1   # a device recording the stream (#284): the host's "Recording: sillclient started recording the stream." at 2 s and "… stopped …" at 13 s (at most a line every 10 s per connection, the changes between counted, one as it closes), recordings=1 in each list
 python3 Scripts/sillclient.py PORT 10 desktop --nerd-stats --nerd-stats-off@6   # Stats for Nerds (kind 58): the hello says stats 1, the ask at once, the stop at 6 s; the window list's stats=1, the first figures printed, and the summary's MACSTATS line (how many, when, the last). --nerd-stats-ask asks without the hello's stats (none come), --nerd-stats-on@T asks again
+Scripts/connection-check/run.sh         # the Connection Test's loopback gate (docs/connection-test-plan.md): two synthetic hosts, each under a minute, inside the heavy lock, after swift build -c release
 Scripts/stats-check/run.sh              # Stats for Nerds' loopback gate (docs/stats-plan.md): one synthetic host, four devices at once, under a minute, inside the heavy lock, after swift build -c release
 SILL_HEAVY_SLOT=A tools/heavy.sh "…" -- python3 Scripts/frame-check/run.py OUT [case …]   # the picture against the screen (docs/frame-pace-plan.md) in the agents' Duo simulator: the app's own frame test, and sessions with a stand-in Mac on 127.0.0.1 at 60 and 120 frames a second (Scripts/frame-check/feed, software-encoded once beforehand; build.sh builds it)
 /usr/local/bin/python3 Scripts/menu-icon-check/live.py OUT   # TEST ONLY, after swift build -c release: the menu bar icon follows a paired test device's app icon (#495): two clients paired on loopback, then the bare SillMenuBar --synthetic (its status item shows for under 30 s at a time; about a minute; a Python with TLS 1.3, not /usr/bin/python3)
@@ -585,7 +586,7 @@ reason the device does not know; the mock never browses) and remote access's `re
 pairing|remotedial|remotefail|camera|externalpair` (`-SillRemoteFailure
 vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|
 remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
-remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
+remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`, `-SillSettingsDeep test|figures` (with `-SillSettingsPage connection`: the Connection Test's page or All Figures over it) and `-SillConnectionTest start|running|good|weak|cable|away|streaming|older` (that page in the state named, every figure made up, nothing measured or sent)
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
 them, `cameracorner`, `hinge`, `getfiles`, `sync`,

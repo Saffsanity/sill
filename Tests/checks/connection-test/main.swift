@@ -174,6 +174,21 @@ check("a model and a version by their form", T.Side.cleanModel("iPad16,1") == "i
       && T.Side.cleanVersion("0.8.0 (41)") == "0.8.0 (41)" && T.Side.cleanVersion("1.2.3.4") == nil && T.Side.cleanVersion("8.8.8.8 (1)") == nil)
 check("no sentence says loss or a server's name", !W.startNote(away: false, older: false, mac: "Mac mini").contains("getsill"))
 
+// MARK: What another machine says is never counted with as it comes
+
+let wild = Data(#"{"at":1e300,"device":{"link":"wifi","band":"Noah","cellular":"HomeNet","signal":-99999999999,"rate":9000000000000,"router":{"middle":1e300,"most":1,"worst":1,"jitter":1,"sent":5,"lost":0}},"mac":{"link":"dance","speed":-4,"router":{"middle":1,"most":1,"worst":1,"jitter":1,"sent":3,"lost":9}},"between":{"down":1e300,"up":-3,"trips":{"middle":2,"most":2,"worst":1e99,"jitter":0,"sent":9,"lost":0}},"picture":{"sent":1e300,"shown":1e300,"encodeMs":1e300,"toScreen":1e300,"fps":0,"mbps":9223372036854775807,"bitrate":1}}"#.utf8)
+if let r = Wire.decode(T.Report.self, from: wild)?.cleaned() {
+    let all = T.Part.allCases.map { W.line($0, r, phone) } + W.figures(r, phone).flatMap(\.rows).map(\.value) + W.advice(r, phone) + [W.headline(r), W.answer(r, phone), W.copyText(r, when: "")]
+    check("a wild report reads, with nothing of it shown", r.device.router == nil && r.mac?.router == nil && r.between.trips == nil && r.between.down == nil && r.between.up == nil
+          && r.picture.sent == nil && r.picture.fps == nil && r.picture.mbps == nil && r.at == 0 && !all.contains { $0.contains("Noah") || $0.contains("HomeNet") || $0.contains("e+") || $0.contains("99999") }, all)
+} else { check("a wild report decodes", false) }
+check("a report cleaned is the same report", good.cleaned() == good && weak.cleaned() == weak && away.cleaned() == away && cable.cleaned() == cable)
+check("nor is an answer: eight seconds at most", { () -> Bool in
+    guard case .answer(let a)? = Wire62Message(#"{"test":1,"to":"picture","seconds":1e200,"mbps":1e300}"#), case .answer(let b)? = Wire62Message(#"{"test":1,"to":"picture","seconds":9000}"#) else { return false }
+    return a.seconds == nil && a.mbps == nil && b.seconds == 8
+}())
+func Wire62Message(_ json: String) -> ConnectionTestWire.Message? { ConnectionTestWire.Message.parse(Data([2]) + Data(json.utf8)) }
+
 // MARK: How much, how long
 
 typealias L = T.Limits

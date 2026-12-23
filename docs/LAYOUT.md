@@ -116,6 +116,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick sends kind 54 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
   still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
   words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`.
+  `ConnectionTest.swift` — the Connection Test (docs/connection-test-plan.md): what one test measured (`Report`), what it means (the
+  verdicts' limits, the weak spot, the quality that fits), how much it may send and take (`Limits`), a burst's speed; with
+  `ConnectionTestWords.swift` (every word both apps show of it, the figures and the copied text), `ConnectionTestWire.swift` (kind 62's
+  three messages and `ConnectionTestTurn`, the Mac's rule of one test at a time) and `RouterPing.swift` (the router's address and the
+  pings to it); `Tests/checks/connection-test`. `LatencyCode.swift`: the time as black and white squares in a picture, drawn and read
+  back (docs/latency-plan.md, `Tests/checks/latency`), for the Connection Test's picture, the latency test and the Mac's tools.
   `MacStats.swift` — Stats for Nerds' kind 58
   (docs/stats-plan.md): `StatsWire` (the hello's and the window list's `stats` generation, the 4 KB cap, the device's
   ask `{}` and `{"stop":true}` and how a host reads one), `StatsAsk` and `MacStats` (the Mac's last second: macOS, model,
@@ -809,7 +815,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   starting "Recording · ", the bare app's preview samples `recording` and
   `recording-two`), `DeviceIconWatch` (issue #495: what one connection says of its device's app icon, in its hello and
   in each second's stats, handed to Sill.app when it is new, `StreamCoordinator.onDeviceIcon`, from a paired key
-  alone; pure, `Tests/checks/menu-bar-icon`), `StillCapture` (SyntheticCapture.swift:
+  alone; pure, `Tests/checks/menu-bar-icon`), `ConnectionTestMac` (the Mac's own side of a Connection Test, read once while one runs,
+  and `ConnectionTestPicture`, the moving page the running encoder is fed in the capture's place), `StillCapture` (SyntheticCapture.swift:
   a locked Mac's placeholder, one black frame, no ScreenCaptureKit), `TestHooks` (the door and pairing hooks a host that
   is not a test host ignores, one line each), `AskLimits` (PairingWindow.swift:
   one device-opened window at a time, three in 10 minutes, the quiet after
@@ -1560,7 +1567,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `run.sh` runs `gate.py`, one synthetic test host on loopback (under a minute) and four sillclient.py devices at once:
   one that says `stats` and asks gets kind 58 about once a second (software encoder, macOS, model, no capture counted,
   only MacStats' fields), one that stops gets none a second after, one that asks without saying it and one with no hello
-  get none. `Scripts/frame-check/` (docs/frame-pace-plan.md): `feed.swift`, a stand-in Mac on 127.0.0.1 that streams a
+  get none. `Scripts/connection-check/` (docs/connection-test-plan.md): `run.sh` runs `gate.py`, two synthetic test hosts on loopback,
+  each under a minute, with a small device of its own: a whole Connection Test, then its rules (a device that never said it, padding
+  nobody asked for or too much of it, a stop, another device). `Scripts/frame-check/` (docs/frame-pace-plan.md): `feed.swift`, a stand-in Mac on 127.0.0.1 that streams a
   moving picture at 60 or 120 frames a second, encoded once beforehand on the software encoder and played from memory (a
   synthetic host encodes live, 60 at most); `build.sh` builds it with the wire and the device's own CameraEncoder;
   `run.py OUT [case …]` runs the frame test and sessions with the feed in the agents' Duo simulator, inside slot A of the
@@ -2130,9 +2139,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;
   A002/F002), `FrameTest` (DEBUG, `-SillFrameTest`: what this device's own screen shows of 120 frames a second, no Mac and
   no network in it; A003/F003),
-  `LatencyCode` (docs/latency-plan.md: the Mac's time as black and white squares in the picture, drawn and read back; pure, DEBUG,
-  `Tests/checks/latency`, also in the Mac's tools; A005/F005), `LatencyMath` (the two clocks, a run's pictures and taps as figures and words; pure,
-  DEBUG, the same check; A006/F006), `LatencyTest` (DEBUG, `-SillLatency`: the test in a session, its hooks and its panel; A007/F007),
+  `LatencyMath` (the two clocks, a run's pictures and taps as figures and words; pure, `Tests/checks/latency`; the Connection Test reads
+  the Mac's clock by it; A006/F006), `PictureLook` (which picture iOS's layer shows at each refresh, and its brightness, for the
+  latency test and the Connection Test; A0C7/F0C7), `ConnectionTester` (the device's run of a Connection Test, its last result, what
+  the network queue hands it, this device's own link; A0C8/F0C8), `ConnectionTestPage` (its two pages in Settings; A0C9/F0C9), `LatencyTest` (DEBUG, `-SillLatency`: the test in a session, its hooks and its panel; A007/F007),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links

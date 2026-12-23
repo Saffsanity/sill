@@ -156,6 +156,17 @@ device keeps working with Macs from the first public build on, or each says why
   "direct", a later word shown as nothing; none away from home) and `linkMbps`; `askedMbps` is kept for a target held
   under what the Quality asks, and no Mac sends it yet; each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
   hello said `stats` 1 or more and that subscribed with no stop since. A later generation says 2 in both places.
+- Connection Test (kind 62, ConnectionTestWire.swift, docs/connection-test-plan.md; branch connection-test), once a public build
+  carries it: the hello's `connectionTest` and the window list's `connectionTest` (1 in both). Kind 62 goes only to a peer that
+  said it, its type in the first byte. 1, device → host: a JSON `Ask` (`test`, the device's number for it, `step`, one of "start",
+  "down", "up", "upEnd", "picture", "result", "end", `away`, and with "result" the `report`). 2, host → device: a JSON `Answer`
+  (`test`, `to` the step it answers, or "end" when the host ends the test; `mac`, `picture`, `speedSkip`, `pictureSkip`, `away`,
+  `mbps`, `resent`, `seconds`). 3, both ways: padding whose bytes mean nothing, host → device only after "down" and until its
+  answer, device → host only between "up"'s answer and "upEnd". "picture" is answered twice, as it begins (`seconds`) and at its
+  end (`picture`). Every field optional, words as strings: a skip's reason or a link a reader does not know is read as "other" or
+  not known. A JSON past 16 KB is dropped whole. A host takes each step once and in order, one device's test at a time, and ends
+  the test at padding it did not ask for or past its limit (100 MB, 5 MB for a device away from home); it never closes the
+  connection for it. A later step an older host does not know is ignored, so a later device must not wait for its answer for good.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
@@ -352,6 +363,7 @@ What a Mac that is not verified can still make a device do, which is what the pe
 | 18 | say who it is | saved only when its signature is by the key of this very connection and that key is a paired Mac's |
 | 22 | end the session, with a reason, and up to 300 characters of its own words as the connect screen's status line | plain text on one line, cleaned, nothing to tap; a reconnect goes to that same key alone; only a paired Mac's `removed` touches a saved Mac |
 | 55, 56, 58 | answer about controllers and dictated line breaks, and send the figures asked for | states and figures, shown; one too large to count with reads "–" |
+| 62 | answer a Connection Test's steps, send padding while one runs | figures held to what can be counted with (`cleaned`), shown; the padding is counted and dropped; nothing without a test the person started; the last result is kept on this device |
 | 11, 13 | answer pings, keep the radio awake | nothing is stored |
 
 And what goes to it: what the person picks, presses, types, draws or pastes there with their own hand (also with a game

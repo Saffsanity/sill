@@ -51,6 +51,15 @@ public enum ConnectionTestWire {
         public var seconds: Double?
         public var picture: ConnectionTest.Picture?
         public init(test: Int?, to step: Step) { self.test = test; to = step.rawValue }
+
+        /// A Mac's figures as a device may count with them (any Mac's: an unpaired one's too).
+        public func cleaned() -> Answer {
+            var a = self
+            a.mac = mac?.cleaned(); a.picture = picture?.cleaned()
+            a.mbps = ConnectionTest.real(mbps); a.resent = ConnectionTest.real(resent)
+            a.seconds = ConnectionTest.real(seconds).map { min($0, ConnectionTest.Limits.picture) }
+            return a
+        }
     }
 
     public enum Message: Equatable, Sendable {
@@ -63,8 +72,12 @@ public enum ConnectionTestWire {
             guard data.count <= maxJSON + 1 else { return nil }
             let body = Data(data.dropFirst())
             switch type {
-            case 1: return Wire.decode(Ask.self, from: body).map(Message.ask)
-            case 2: return Wire.decode(Answer.self, from: body).map(Message.answer)
+            case 1: return Wire.decode(Ask.self, from: body).map { ask in
+                var ask = ask
+                ask.report = ask.report?.cleaned()
+                return .ask(ask)
+            }
+            case 2: return Wire.decode(Answer.self, from: body).map { .answer($0.cleaned()) }
             default: return nil
             }
         }
