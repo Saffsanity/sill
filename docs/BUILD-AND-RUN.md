@@ -37,6 +37,7 @@ python3 Scripts/sillclient.py PORT 8 desktop --keyframe@3   # kind 44: "Keyframe
 python3 Scripts/sillclient.py PORT 20 desktop --recording@2 --recording-off@13 --expect=recordings=1   # a device recording the stream (#284): the host's "Recording: sillclient started recording the stream." at 2 s and "… stopped …" at 13 s (at most a line every 10 s per connection, the changes between counted, one as it closes), recordings=1 in each list
 python3 Scripts/sillclient.py PORT 10 desktop --nerd-stats --nerd-stats-off@6   # Stats for Nerds (kind 58): the hello says stats 1, the ask at once, the stop at 6 s; the window list's stats=1, the first figures printed, and the summary's MACSTATS line (how many, when, the last). --nerd-stats-ask asks without the hello's stats (none come), --nerd-stats-on@T asks again
 Scripts/stats-check/run.sh              # Stats for Nerds' loopback gate (docs/stats-plan.md): one synthetic host, four devices at once, under a minute, inside the heavy lock, after swift build -c release
+SILL_HEAVY_SLOT=A tools/heavy.sh "…" -- python3 Scripts/frame-check/run.py OUT [case …]   # the picture against the screen (docs/frame-pace-plan.md) in the agents' Duo simulator: the app's own frame test, and sessions with a stand-in Mac on 127.0.0.1 at 60 and 120 frames a second (Scripts/frame-check/feed, software-encoded once beforehand; build.sh builds it)
 Scripts/recording-check/run.sh [case …]   # the recording rig (#284): StreamRecorder records a loopback test host's stream on this Mac (ten cases, about 6 minutes, inside the heavy lock; after swift build -c release); moviecheck reads every movie
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_STILL_AFTER=3 SILL_TEST_KEYFRAME_IGNORE=1 .build/release/SillHost --synthetic   # the first keyframe request ignored, as a Mac from before kind 44 ignores every one: the device asks again 4 s later
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_DESKTOP_FAIL=2 .build/release/SillHost --synthetic   # the first 2 Desktop starts fail, as ScreenCaptureKit's did on 2026-10-28 (1: the host's one more try streams; 2: a device asks again 10 s later)
@@ -504,6 +505,12 @@ change once a second, as a session's do: the CPU cases), `-SillStatsMic 1`
 (this device's microphone in them, its level a scripted voice, moving under `-SillStatsTick 1`, else still; never a
 microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, DEBUG), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
 `-statsForNerds 1` (the switch itself, stored on for the run),
+`-SillFrameTest duo|pad|touches|<cases>` (docs/frame-pace-plan.md, FrameTest.swift: no connect screen, no Mac, no network:
+the device encodes a moving picture itself and plays it at 120 frames a second through the stream's own path, the screen
+asked for its full rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
+handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
+`-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
+session too), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
 recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` (the note after

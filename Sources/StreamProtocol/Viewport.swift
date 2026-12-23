@@ -216,6 +216,28 @@ public struct ClientStats: Codable, Hashable {
     /// with. The host prints it, cleaned and cut, from a paired device alone (DeviceNote), and acts on nothing. Nil from
     /// every device before it, and a host before it skips the key. Set after the initializer.
     public var note: String?
+    /// The picture between arriving and the device's screen (docs/frame-pace-plan.md), for the Mac's client line: frames
+    /// the screen showed that second (by iOS's count, or with Picture Smoothing by the screen's own word), the screen's
+    /// refreshes a second while the picture moved, frames a newer one overtook before the screen's next refresh, and the
+    /// typical and the worst time from arriving to being on the screen, in ms. Each left out where the device does not
+    /// know it, and nil from every device before them. Display only: the Mac never acts on them. Set after the
+    /// initializer.
+    public var shown: Int?
+    public var screenHz: Int?
+    public var overtaken: Int?
+    public var showMs: Int?
+    public var showMaxMs: Int?
+
+    /// What the Mac's client line says of those five, a comma before each: ", shown 117, screen 120 Hz, 2 overtaken, on
+    /// screen in 8/14 ms"; empty from a device that says none of them.
+    public var paceWords: String {
+        var words = ""
+        if let shown { words += ", shown \(shown)" }
+        if let screenHz { words += ", screen \(screenHz) Hz" }
+        if let overtaken { words += ", \(overtaken) overtaken" }
+        if let showMs { words += ", on screen in \(showMs)" + (showMaxMs.map { "/\($0)" } ?? "") + " ms" }
+        return words
+    }
 
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
                 frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,

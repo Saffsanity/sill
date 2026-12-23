@@ -330,7 +330,7 @@ check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving �
 check(sections[0].graphAfter == 2, "the graph after the second row")
 check(rows("Network") == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 · jitter 2 ms", "Received 412.3 MB"], "Network: \(rows("Network"))")
 check(rows("Mac") == ["Noah’s MacBook Pro", "Mac16,10 · macOS 27.2.1 · Sill 0.7.1", "Virtual Desktop 979×594 @2× · 120 Hz",
-                      "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1"], "Mac: \(rows("Mac"))")
+                      "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1 (encoder busy)"], "Mac: \(rows("Mac"))")
 check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)", "Thermal nominal · Low Power Mode off · battery 64%"],
       "This iPhone: \(rows("This iPhone"))")
 check(rows("Sound") == ["AAC-ELD · 48 kHz · stereo", "86 ms behind the picture · 0 late"], "Sound: \(rows("Sound"))")
@@ -358,6 +358,57 @@ for (captured, skipped, rate, says) in [
 check(S.macLimit(captured: nil, skipped: 9, rate: 120) == nil && S.macLimit(captured: 40, skipped: nil, rate: nil) == nil
       && S.macLimit(captured: 40, skipped: nil, rate: 120) == .picture(changes: 40) && S.macLimit(captured: 40, skipped: 20, rate: nil) == .encoder(skipped: 20, captured: 40),
       "a figure the Mac does not say: nothing made of it")
+// Between arriving and the screen (docs/frame-pace-plan.md): why the Mac streams at less than this screen shows, the
+// screen's own rate, the way to it, and the frames a newer one overtook; each left out where it is not known (above).
+var paced = f
+paced.macRate = 60; paced.rateReason = .setting; paced.screenRate = 120; paced.overtakenMinute = 14
+paced.toShown = .init(typical: 6.1, worst: 14); paced.decode = .init(typical: 2.4, worst: 5)
+let pacedRows = rows("Picture", S.sections(paced))
+check(pacedRows == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)",
+                    "Screen 120 Hz · arriving to shown 6.1 ms, worst 14 · decoding 2.4 ms",
+                    "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 14 overtaken · 2 waited for a keyframe · 3 keyframes",
+                    "Keyframes asked for: 1"], "Picture with the screen's part: \(pacedRows)")
+check(S.sections(paced)[0].graphAfter == 2, "the graph still after the rate's row")
+let pacedSpoken = S.sections(paced)[0].rows.map(\.spoken)
+check(pacedSpoken[1] == "116 frames a second arriving, 115 shown, the Mac streams at 60: its Frame Rate setting"
+      && pacedSpoken[2] == "Screen 120 hertz, arriving to shown 6.1 milliseconds, worst 14, decoding 2.4 milliseconds", "spoken: \(pacedSpoken)")
+check(copiedLines(paced).contains("116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)"), "and in the copy")
+var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
+check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
+func copiedLines(_ figures: S.Figures) -> [String] { S.copied(figures, at: Date(timeIntervalSince1970: 0)).split(separator: "\n").map(String.init) }
+let reasons: [(FramePace.Reason, String)] = [(.setting, "its Frame Rate setting"), (.lowPower, "this iPad’s Low Power Mode"), (.away, "away from home"),
+                                             (.softwareEncoder, "its software encoder"), (.display, "its display")]
+for (reason, words) in reasons { check(S.Copy.reason(reason, device: "iPad") == words, "why: \(S.Copy.reason(reason, device: "iPad"))") }
+var noRate = f; noRate.macRate = nil; noRate.rateReason = .setting
+check(rows("Picture", S.sections(noRate))[1] == "116 fps arriving · 115 shown", "no rate of the Mac's, no reason for it")
+
+// The link and the Mac's frames (Noah, 2026-12-22), each only from a Mac that says it.
+var linked = f
+linked.route = "Wired"; linked.link = "cable"; linked.linkMbps = 480
+linked.captured = 76; linked.encoded = 31; linked.sent = 29; linked.skipped = 45; linked.linkDropped = 2
+linked.targetMbps = 160; linked.askedMbps = 300
+check(rows("Network", S.sections(linked))[0] == "Wired, 480 Mb/s", "the cable's speed: \(rows("Network", S.sections(linked)))")
+check(S.sections(linked).first { $0.title == "Network" }!.rows[0].spoken == "Wired, 480 megabits a second", "and spoken")
+check(rows("Mac", S.sections(linked)).contains("Frames a second: captured 76 · encoded 31 · sent 29 · skipped 45 (encoder busy) · dropped 2 (link busy)"),
+      "the Mac's frames: \(rows("Mac", S.sections(linked)))")
+check(rows("Picture", S.sections(linked)).contains("18.4 Mbps · target 160 (Quality asks 300, the cable carries less) · age 4 ms, worst 11"),
+      "the target a cable holds: \(rows("Picture", S.sections(linked)))")
+check(copiedLines(linked).contains("Wired, 480 Mb/s"), "in the copy too: no name, no address")
+let ways: [(String, String?, Int?, String)] = [
+    ("Wired", "cable", 10_000, "Wired, 10 Gb/s"), ("Wired", "cable", nil, "Wired"), ("Wired", "cable", 0, "Wired"),
+    ("Wi\u{2011}Fi", "cable", 480, "Wi\u{2011}Fi"), ("Wi\u{2011}Fi", "ethernet", 1000, "Wi\u{2011}Fi · Mac on Ethernet, 1 Gb/s"),
+    ("Wi\u{2011}Fi", "ethernet", 2500, "Wi\u{2011}Fi · Mac on Ethernet, 2.5 Gb/s"), ("Wi\u{2011}Fi", "ethernet", nil, "Wi\u{2011}Fi · Mac on Ethernet"),
+    ("Wi\u{2011}Fi", "wifi", nil, "Wi\u{2011}Fi · Mac on Wi\u{2011}Fi"), ("Direct", "direct", nil, "Direct"), ("Wired", "a later word", 480, "Wired"),
+    ("Wired", nil, 480, "Wired")]
+for (route, link, mbps, words) in ways { check(S.routeText(route, link: link, mbps: mbps) == words, "\(route), \(link ?? "nil"): \(S.routeText(route, link: link, mbps: mbps))") }
+var awayLinked = linked; awayLinked.route = "Remote"; awayLinked.remoteHow = "through Tailscale"
+check(rows("Network", S.sections(awayLinked))[0] == "Remote, through Tailscale", "away from home: how, and no link of the Mac's")
+check(S.framesAfter(skipped: 0, sent: 60, dropped: 0) == ["sent 60", "skipped 0", "dropped 0"] && S.framesAfter(skipped: nil, sent: nil, dropped: nil).isEmpty,
+      "nothing lost, no reason; nothing known, nothing said")
+check(S.targetText(300, asked: 300) == "target 300" && S.targetText(300, asked: 160) == "target 300" && S.targetText(30, asked: nil) == "target 30", "a target nothing holds")
+// Both of the Mac's words on its end: the one with the speed, once.
+var bothWays = linked; bothWays.route = "Wi\u{2011}Fi"; bothWays.link = "ethernet"; bothWays.linkMbps = 1000; bothWays.macSide = S.MacSide(cameInOn: "ethernet")
+check(rows("Network", S.sections(bothWays))[0] == "Wi\u{2011}Fi · Mac on Ethernet, 1 Gb/s", "the Mac's end said once: \(rows("Network", S.sections(bothWays)))")
 
 // The Mac's battery only from a Mac that has one.
 check(!rows("Mac").contains { $0.hasPrefix("Battery") }, "no battery row without one")

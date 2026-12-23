@@ -18,7 +18,9 @@ struct ContentView: View {
 
     @ViewBuilder private var root: some View {
         #if DEBUG
-        if let spec = LayoutHarness.Spec.fromLaunchArguments {
+        if let cases = FrameTest.asked {
+            FrameTestView(cases: cases)     // -SillFrameTest: what this device's screen shows of 120 fps, with no Mac
+        } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.
             LayoutHarness(spec: spec, live: client)

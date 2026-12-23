@@ -46,14 +46,17 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | Picture | size in pixels, codec | the display view's format (HEVC, the only codec it decodes) |
 | | scale | kind 16's settings, `captureScale` (the Mac's Resolution) |
 | | fps arriving | `StreamClient.linkStats.fps` (as before) |
-| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; left out where iOS does not say, and while Picture Smoothing draws the picture with Sill's own renderer (2026-12-21: the layer under it counted 0) |
-| | Mac at N | kind 16's running stream, `fps` |
-| | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps` |
+| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; with Picture Smoothing the frames Metal says were on the screen; left out where iOS does not say, and while Picture Smoothing draws the picture with Sill's own renderer (2026-12-21: the layer under it counted 0) |
+| | Mac at N, and why | kind 16's running stream, `fps`; where it is less than this screen shows, the reason (`FramePace.reason`): the Mac's Frame Rate setting, this device's Low Power Mode, away from home, the Mac's software encoder, else its display |
+| | Screen N Hz | the screen's refreshes while the picture moved, as its clock ticked them (FrameClock, docs/frame-pace-plan.md); left out while the clock does not run (a stream of 60 or less on a faster screen) |
+| | arriving to shown, worst; decoding | with Picture Smoothing alone, whose renderer knows both: from the frame's last byte to the screen's own word that it shows it (`MTLDrawable.presentedTime`), and to its decoding |
+| | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps`; "(Quality asks 300, the cable carries less)" from kind 58's `askedMbps` |
 | | frame age, worst | `linkStats.frameAge` (as before) |
-| | last minute: dropped, waited for a keyframe, keyframes | the renderer's dropped count; frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
+| | last minute: dropped, overtaken, waited for a keyframe, keyframes | the renderer's dropped count; frames a newer one overtook before the screen's next refresh (FrameClock); frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
 | | keyframes asked for | kind 44s this device sent this session (a counter) |
 | | the graph | the last 60 seconds' fps arriving |
 | Network | the route | `StreamClient.route`'s word, or "Remote" with `RemoteRoute.phrase` |
+| | the link ("Wired, 480 Mb/s"; "Wi‑Fi · Mac on Ethernet, 1 Gb/s") | kind 58's `link` and `linkMbps`, where the Mac can read them (Noah, 2026-12-22); never away from home |
 | | round trip, worst, jitter | the pings (as before); jitter is the average change between one round trip and the next in the second |
 | | received | every byte of the session (a counter) |
 | | loss, resends | left out: nothing public on iOS tells them for this connection |
@@ -62,7 +65,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | Sill | the window list's `hostVersion` |
 | | what streams | the window list (a window of an app, the Desktop's stop) and kind 16's `virtualDesktopState` (its size and rate) |
 | | encoder, time a frame, worst | kind 58: hardware or software; the time each frame spent inside VideoToolbox (the encoder measured it already for its slow state), averaged and the longest |
-| | frames a second captured, encoded, skipped | kind 58: the stats line's own counters (`cap.complete`, `enc.out`, `enc.mailboxDrop`); a synthetic host counts no capture, so leaves it out |
+| | frames a second captured, encoded, sent, skipped (encoder busy), dropped (link busy) | kind 58: the stats line's own counters (`cap.complete`, `enc.out`, `enc.mailboxDrop`) and, per device, `sent` and `dropped`; a synthetic host counts no capture, so leaves it out |
 | | captured to encoded, worst | kind 58's `ageMs`, `ageMaxMs` (2026-12-22): from the capture's stamp on a frame until it left the encoder, the wait for the encoder included; with the frame age and the device's own share it is the whole way |
 | | why no more frames | from the counts above (`StatsForNerds.macLimit`): "The encoder can’t keep up: 35 of 92 skipped" when a tenth or more of what was captured found no room, "Only changes are sent: 42 in the last second" when what the Mac shows changed fewer times than the rate allows, less a tenth; none when it kept to the rate |
 | | battery | only from a Mac that has one: the window list's `macBattery` where the build has it (branch duo-real); none on main |
@@ -70,7 +73,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | This iPhone | model | `UIDevice.model` and the hardware identifier ("iPhone (iPhone18,3)") |
 | | iOS, Sill and build | `UIDevice.systemVersion`, the bundle's version and build |
 | | thermal, Low Power Mode, battery | `ProcessInfo.thermalState`, `isLowPowerModeEnabled`, `UIDevice.batteryLevel` (battery monitoring on only while the switch is, put back after) |
-| | time to decode a frame | left out: the display layer decodes inside itself and says nothing of the time |
+| | time to decode a frame | only with Picture Smoothing (above): the display layer decodes inside itself and says nothing of the time |
 | Sound | codec, rate, channels | the format playing (`AudioOutput.playingFormat`) |
 | | behind the picture, late | `linkStats.soundBehindMs`, `soundLate` (as before) |
 | Microphone | its level | each capture buffer's five levels of 20 ms (`MicrophoneLevel`), measured on the capture's queue only while a meter is on screen |
@@ -128,7 +131,8 @@ Kind 58 (`macStats`, Sources/StreamProtocol/MacStats.swift), both ways as the cl
 
 - Off: no subscription, no timer, no view, no ask; the Mac builds nothing.
 - On: the figures follow the client's own once-a-second `linkStats`, no timer of their own; the new per-message work is
-  counters (bytes, keyframes, waited frames) and nothing else; the renderer's counts are read once a second; the graph
+  counters (bytes, keyframes, waited frames) and nothing else; the renderer's counts are read once a second while frames
+  come (for the Mac's log too, so whether the switch is on or not); the graph
   is one path drawn once a second. The figures live in their own object that only the overlay watches, so a second's
   numbers never lay the stream screen out again.
 - The Mac: the encode time adds a sum and a maximum under the lock that already timed each frame; the message is built

@@ -782,7 +782,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // this view is torn down mid-coast.
         let send = self.send
         momentum.start(
-            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor),
+            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
             onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y)) },
             onStep: { [weak self] step in
                 guard let self else { return }
@@ -2199,7 +2199,8 @@ final class InputOverlayProxy {
     /// old view resigning on its way out) change nothing here.
     weak var view: InputOverlayView?
     /// The rule, and what it was told.
-    private(set) var policy = HardwareKeyboardPolicy(attached: HardwareKeyboardMonitor.shared.attached)
+    private(set) var policy = HardwareKeyboardPolicy(attached: HardwareKeyboardMonitor.shared.attached,
+                                                     standing: KeyboardShowPath.standing)
     /// The person's own keyboard came up or went: the Keyboard button lights, the tour counts it.
     /// The hardware keyboard's holding never calls it.
     var onOwnChange: ((Bool) -> Void)?
@@ -2266,8 +2267,10 @@ final class InputOverlayProxy {
         let actions = step(&policy)
         #if DEBUG
         if !actions.isEmpty || before != policy.hold {
-            print("keyboard: \(event): \(before.rawValue) → \(policy.hold.rawValue)"
-                  + (actions.isEmpty ? "" : "; " + actions.map(\.description).joined(separator: ", ")))
+            let line = "\(event): \(before.rawValue) → \(policy.hold.rawValue)"
+                + (actions.isEmpty ? "" : "; " + actions.map(\.description).joined(separator: ", "))
+            print("keyboard: " + line)
+            KeyboardRecorder.note(line)
         }
         #endif
         for action in actions {
@@ -2276,6 +2279,16 @@ final class InputOverlayProxy {
             case .makeOwn: view?.setHoldsForHardwareKeyboard(false)
             case .makeAutomatic: view?.setHoldsForHardwareKeyboard(true)
             case .letGo: if view?.isFirstResponder == true { _ = view?.resignFirstResponder() }
+            case .makeOwnWhenPlaced:
+                // The view is first responder with nothing drawn; the system keyboard is swapped in once iOS has
+                // placed that (HardwareKeyboardPolicy.placementWait), if the hold is still the person's.
+                DispatchQueue.main.asyncAfter(deadline: .now() + HardwareKeyboardPolicy.placementWait) { [weak self, weak view] in
+                    guard let self, let view, view === self.view, self.policy.hold == .own, view.isFirstResponder else { return }
+                    #if DEBUG
+                    KeyboardRecorder.note("swap: the person's keyboard, \(Int(HardwareKeyboardPolicy.placementWait * 1000)) ms after the view took the keyboard with nothing drawn")
+                    #endif
+                    view.setHoldsForHardwareKeyboard(false)
+                }
             }
         }
         if policy.isOwn != reportedOwn {
@@ -2759,6 +2772,9 @@ final class KeyboardFrameMonitor: ObservableObject {
         let reading = DuoPosture.keyboardReportIsReading(at: at, reloadedAt: reloadedAt, hiding: hiding, animated: duration > 0,
                                                          begin: begin)
         #if DEBUG
+        KeyboardRecorder.report(note.name, begin: begin, end: end, duration: duration, hiding: hiding)
+        #endif
+        #if DEBUG
         // `-SillKeyboardProbe 1`: every notification as UIKit sends it (how the inner display's numbers
         // were measured).
         if UserDefaults.standard.bool(forKey: "SillKeyboardProbe") {
@@ -2884,6 +2900,10 @@ enum KeyboardShowPath {
     #endif
     /// How long the stream screen waits to hear the keyboard is shown when iOS reports no keyboard.
     static let longestWait: Double = 0.25
+    /// The input view holds the keyboard for the whole session and the Keyboard button swaps its input views
+    /// (HardwareKeyboardPolicy's `standing`): the cure counted on his Duo on 2026-12-22 (8 of 20 shows flashed the
+    /// first-responder way, 0 of 41 the swap way). `-SillKeyboardStanding 0` goes back for a run, in any build.
+    static let standing: Bool = UserDefaults.standard.object(forKey: "SillKeyboardStanding").map { "\($0)" != "0" } ?? true
 
     #if DEBUG
     private static var askedAt: Double?
@@ -2920,6 +2940,74 @@ enum KeyboardShowPath {
 }
 
 #if DEBUG
+/// A record of every keyboard report and every change of who holds the keyboard, kept in the app's Documents
+/// (`keyboard-flash.log`, read from the device with `devicectl device copy from`), so what happened in ordinary use
+/// can be read afterwards without a console (keys-flash, 2026-12-22). A keyboard that comes after one has gone
+/// begins at the screen's top (its report's begin frame 0,0 0×0, or a frame near the top), where the keyboard's own
+/// process can draw its letters over the picture for a few frames: such a report is marked `FROM THE TOP`. One that
+/// begins at the screen's bottom, as a swap of a held view's input views does, is not. DEBUG only; at most 400 KB.
+enum KeyboardRecorder {
+    private static let url: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("keyboard-flash.log")
+    private static let queue = DispatchQueue(label: "me.saffer.sill.keyboard-recorder")
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm:ss.SSS"
+        return f
+    }()
+    private static var began = false
+    private(set) static var fromTheTop = 0
+
+    static func note(_ line: String) {
+        guard let url else { return }
+        let text = stamp.string(from: Date()) + " " + line + "\n"
+        queue.async {
+            if !began {
+                began = true
+                if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 400_000 {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off")\n", to: url)
+            }
+            append(text, to: url)
+        }
+    }
+
+    private static func append(_ text: String, to url: URL) {
+        guard let data = text.data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
+
+    private static func describe(_ rect: CGRect?) -> String {
+        guard let rect else { return "none" }
+        return "\(Int(rect.minX.rounded())),\(Int(rect.minY.rounded())) \(Int(rect.width.rounded()))×\(Int(rect.height.rounded()))"
+    }
+
+    /// One keyboard report (KeyboardFrameMonitor): where the keyboard begins and ends.
+    static func report(_ name: Notification.Name, begin: CGRect?, end: CGRect?, duration: Double, hiding: Bool) {
+        let short = name.rawValue.replacingOccurrences(of: "UIKeyboard", with: "").replacingOccurrences(of: "Notification", with: "")
+        var line = "report \(short): begin \(describe(begin)), end \(describe(end)), \(Int(duration * 1000)) ms"
+        // A keyboard with a height coming (not going), whose begin frame is empty or lies above where it ends by more
+        // than its own height: it starts at the top of the screen, not from below it.
+        if !hiding, let end, end.height > 1, name == UIResponder.keyboardWillShowNotification || name == UIResponder.keyboardWillChangeFrameNotification {
+            let top = begin.map { $0.height < 1 || $0.minY < end.minY - end.height } ?? true
+            if top {
+                fromTheTop += 1
+                line += "  FROM THE TOP (\(fromTheTop) this run)"
+            }
+        }
+        print("keyboard " + line)
+        note(line)
+    }
+}
+
 /// Each time the person's keyboard is asked for (keys-flash, 2026-12-21: on the Duo its letters were drawn over the
 /// picture for 2 to 4 frames as it came up, on every show soon after a hide and not on the first): the console's
 /// `keyboard: show 3 (first responder), 0.78 s after the last hide`, which path asked for it and when. With
@@ -3290,8 +3378,9 @@ final class ScrollMomentum: NSObject {
     /// Lift-off speed, in points per second, below which a pan just stops. Anything slower is a
     /// placement, not a flick — roughly where UIScrollView's own coast stops being noticeable.
     private static let minimumSpeed: CGFloat = 150
-    /// The rate the decay is defined at, and the rate the link is pinned to: a 120 Hz display
-    /// would otherwise double the message rate for no visible gain on a 60 fps stream.
+    /// The rate the decay is defined at. The steps come at this rate too on a stream of 60 or less, where more of them
+    /// would only be more messages; on a faster one at the screen's (`start`'s `rate`), or a coast shows 60 pictures a
+    /// second on a stream of 120 (docs/frame-pace-plan.md).
     private static let tickRate: Double = 60
     /// Velocity kept per 1/60 s tick. At 0.96 a coast travels ≈ 0.42 s × lift-off speed, and a
     /// typical 1000–3000 pt/s flick coasts for ~1.6–2.1 s before `stopBelow` (a gentle 300 pt/s
@@ -3311,8 +3400,9 @@ final class ScrollMomentum: NSObject {
 
     /// Starts a coast if `velocity` (points per second, from the pan recognizer) is a flick, and
     /// does nothing otherwise. `onBegin` and the first step fire straight away, so the momentum
-    /// follows the gesture's end without waiting a frame, as a real trackpad's does.
-    func start(velocity: CGPoint, onBegin: () -> Void,
+    /// follows the gesture's end without waiting a frame, as a real trackpad's does. `rate`: steps a second
+    /// (FrameClock.steps); the coast goes as far and as long at any.
+    func start(velocity: CGPoint, rate: Int, onBegin: () -> Void,
                onStep: @escaping (CGPoint) -> Void, onEnd: @escaping () -> Void) {
         stop()
         guard hypot(velocity.x, velocity.y) > Self.minimumSpeed else { return }
@@ -3320,14 +3410,13 @@ final class ScrollMomentum: NSObject {
         self.onStep = onStep
         self.onEnd = onEnd
         onBegin()
-        let tick = 1 / Self.tickRate
+        let tick = 1 / Double(rate)
         onStep(CGPoint(x: velocity.x * tick, y: velocity.y * tick))
 
         // The link retains this object until it is invalidated, which `stop` always does, and a
         // run always ends on its own within a few seconds.
         let link = CADisplayLink(target: self, selector: #selector(advance))
-        let rate = Float(Self.tickRate)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(min(rate, FramePace.least)), maximum: Float(rate), preferred: Float(rate))
         link.add(to: .main, forMode: .common)
         self.link = link
         lastTimestamp = CACurrentMediaTime()

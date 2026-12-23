@@ -578,7 +578,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // this view is torn down mid-coast.
         let send = self.send
         momentum.start(
-            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor),
+            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
             onBegin: { send(.scrollGesture(.momentumBegan, x: at.x, y: at.y)) },
             onStep: { [weak self] step in
                 // Converted to frame fractions exactly as live two-finger deltas are.

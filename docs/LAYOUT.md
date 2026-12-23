@@ -1465,7 +1465,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `run.sh` runs `gate.py`, one synthetic test host on loopback (under a minute) and four sillclient.py devices at once:
   one that says `stats` and asks gets kind 58 about once a second (software encoder, macOS, model, no capture counted,
   only MacStats' fields), one that stops gets none a second after, one that asks without saying it and one with no hello
-  get none. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  get none. `Scripts/frame-check/` (docs/frame-pace-plan.md): `feed.swift`, a stand-in Mac on 127.0.0.1 that streams a
+  moving picture at 60 or 120 frames a second, encoded once beforehand on the software encoder and played from memory (a
+  synthetic host encodes live, 60 at most); `build.sh` builds it with the wire and the device's own CameraEncoder;
+  `run.py OUT [case …]` runs the frame test and sessions with the feed in the agents' Duo simulator, inside slot A of the
+  heavy lock, and sums each up. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
@@ -1960,8 +1964,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   list; `Holders`, one battery watch for every window's overlay; pure,
   `Tests/checks/stats-for-nerds`; pbxproj A5D1/F5D1), `StatsOverlay` (the overlay on the stream screen, the strip or the
   panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
-  switch is on, the display layer's renderer's shown and dropped frames while its picture is the one on screen, battery
-  monitoring while on (`BatteryWatch`); the client's ask,
+  switch is on, battery monitoring while on; the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
   `MicrophoneLevel` (how loud a capture buffer is, for the overlay's microphone: five levels of 20 ms, the loudest held, the
   packets' rate; pure; A943/F943), `MicrophoneMeter` (one capture's levels and packet counts for the overlay, measured
@@ -1972,6 +1975,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   among them; when the switch is why a stream is fast, `rateFromSwitch`; pure, `Tests/checks/away-rate`; pbxproj
   A091/F091) and `RemoteRoute` (a remote session's way in: a VPN, the internet, by address; pbxproj A092/F092),
   `ContentView` (connect screen with rows ending in
+  `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
+  long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
+  `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj
+  A1000001000000120120A001/F001), `FrameClock` (the display link beside the picture on the main run loop: the ask for 120
+  while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;
+  A002/F002), `FrameTest` (DEBUG, `-SillFrameTest`: what this device's own screen shows of 120 frames a second, no Mac and
+  no network in it; A003/F003),
+  `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
   to the download, support and the privacy policy, which open in Safari (one

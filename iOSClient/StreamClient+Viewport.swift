@@ -22,7 +22,7 @@ extension StreamClient {
         guard var v = ViewportBounds.held(v) else { return }
         if v.localCursor == nil { v.localCursor = localCursorState.wanted }
         // The screen the picture is on (2026-11-25): a Mac makes an iPhone's Virtual Desktop pixel for pixel from it.
-        if v.screen == nil { v.screen = Self.screenFacts().flatMap { ViewportBounds.screen($0) } }
+        if v.screen == nil { v.screen = Self.screenFacts(displayView.window?.windowScene?.screen).flatMap { ViewportBounds.screen($0) } }
         // While the picture shows only in Picture in Picture (#291), a layout iOS makes for its snapshots
         // must not resize the Mac's window or restart its stream: the viewport waits for Sill's window
         // (`pictureBackInSill`), the last one sent standing meanwhile.
@@ -34,6 +34,8 @@ extension StreamClient {
             return
         }
         lastViewport = v
+        // Until the Mac says what runs (kind 16), the screen's clock goes by what was asked.
+        if settings.host?.stream == nil { displayView.streamRate = v.fps }
         send(.viewport, payload: Wire.encode(v))
     }
 
@@ -94,11 +96,12 @@ extension StreamClient {
         viewportHeld = nil
     }
 
-    /// The rate this device wants on its current screen and route (`StreamFrameRate`). The stream
+    /// The rate this device wants on its current screen and route (`StreamFrameRate`). `screen`: the one the picture is on
+    /// (`askedFPS`); nil, the one the person is looking at. The stream
     /// screen re-sends its viewport when these change, or when Low Power Mode or the preference changes.
     static func wantedFPS(route: RemoteRoute? = nil,
-                          highFrameRateAway: Bool = StreamFrameRate.highFrameRateAwayDefault) -> Int {
-        StreamFrameRate.wanted(screenMaximum: screenMaximumFPS(),
+                          highFrameRateAway: Bool = StreamFrameRate.highFrameRateAwayDefault, screen: UIScreen? = nil) -> Int {
+        StreamFrameRate.wanted(screenMaximum: screenMaximumFPS(screen),
                                lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                route: route, highFrameRateAway: highFrameRateAway)
     }
@@ -118,14 +121,44 @@ extension StreamClient {
                                               running: settings.host?.stream?.fps)
     }
 
+    /// Away from home by a route that is held to 60 fps, and High Frame Rate Away is off: why the Mac streams at 60 (Stats for
+    /// Nerds). Main thread.
+    var awayCapsFrameRate: Bool { remoteRoute?.capsFrameRateByDefault == true && !Self.highFrameRateAwayOn }
+
+    /// The rate this window asks its Mac for now: by the screen its own picture is on (with Sill in two windows, one of
+    /// them on an iPad's external display, each asks for its own), and whether it is away. Main thread.
+    var askedFPS: Int { Self.wantedFPS(route: remoteRoute, highFrameRateAway: Self.highFrameRateAwayOn, screen: displayView.window?.windowScene?.screen) }
+
+    /// A second closed (`closeWindow`), on main: the picture's clock follows the screen it is on, iOS's own count of the
+    /// frames it showed is read for the next second while frames come, and a screen that shows another rate than the last
+    /// viewport asked for asks again: a window dragged between an iPad and its external display changes neither its size
+    /// nor anything else `StreamScreen` watches, and stayed at the other screen's rate until the next turn.
+    func secondClosed(_ stats: LinkStats) {
+        displayView.followScreen()
+        if let pace = stats.pace, pace.handed > 0 {
+            if !pace.own { displayView.readLayer() }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "SillFrameLog") { print("frames: \(stats.fps) came, " + pace.line) }
+            #endif
+        }
+        guard displayView.window != nil, !shownOnlyInPictureInPicture, var v = lastViewport, let asked = v.fps,
+              asked != askedFPS else { return }
+        #if DEBUG
+        print("viewport: the picture's screen shows \(askedFPS) fps now, not \(asked): asking again")
+        #endif
+        v.fps = askedFPS
+        v.screen = nil          // this screen's own facts (`sendViewport`)
+        sendViewport(v)
+    }
+
     /// The screen this device's picture is on now, for every viewport (`Viewport.screen`): its own pixels held upright
     /// (`nativeBounds`: an iPhone 15 Pro's 1179 × 2556), the pixels a point Sill draws the picture at (`scale`: 3 there),
     /// and whether it is an iPhone's (the idiom; the iPhone Duo's both screens, whichever its window is on as it folds).
     /// A Mac makes an iPhone's Virtual Desktop pixel for pixel from it (Noah, 2026-11-24), the picture's space counted in
-    /// those pixels. Nil before a scene is connected.
-    static func screenFacts() -> ViewportScreen? {
+    /// those pixels. `of`: the screen the picture is on, where its window is known. Nil before a scene is connected.
+    static func screenFacts(_ of: UIScreen? = nil) -> ViewportScreen? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let screen = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen else { return nil }
+        guard let screen = of ?? (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen else { return nil }
         let px = screen.nativeBounds.size
         return ViewportScreen(pixelWidth: Int(px.width.rounded()), pixelHeight: Int(px.height.rounded()), scale: Double(screen.scale),
                               phone: UIDevice.current.userInterfaceIdiom == .phone)
@@ -134,7 +167,7 @@ extension StreamClient {
     /// The fastest rate this device's screen shows, Low Power Mode aside: 120 on ProMotion, 60 on
     /// the iPad mini and other 60 Hz panels. The Settings panel's frame rate note tells the two
     /// reasons for a 60 fps stream apart with it.
-    static func screenMaximumFPS() -> Int {
+    static func screenMaximumFPS(_ of: UIScreen? = nil) -> Int {
         #if DEBUG
         // `-SillScreenFPS 120`: the simulator's 60 Hz screen stands in for a ProMotion one, so the
         // frame rate request and its footnote can be checked there (S8).
@@ -143,7 +176,7 @@ extension StreamClient {
         #endif
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         // `connectedScenes` is unordered: prefer the scene the user is looking at.
-        let screen = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
+        let screen = of ?? (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
         return max(30, screen?.maximumFramesPerSecond ?? 60)
     }
 }

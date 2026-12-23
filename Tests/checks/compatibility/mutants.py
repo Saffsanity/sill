@@ -151,6 +151,16 @@ MUTANTS = [
      'window.fullScreen != true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"'),
     ("VoiceOver's action always goes in", "Switcher.swift", 'window.fullScreen == true ? "Exit full screen" : "Full screen"', '"Full screen"'),
     ("VoiceOver not told of full screen", "Switcher.swift", '(window.fullScreen == true ? ", in full screen" : "")', '""'),
+    # The picture between arriving and the device's screen (docs/frame-pace-plan.md): ClientStats' five and their words.
+    ("the frames shown not on the wire", "Viewport.swift", "    public var shown: Int?\n", "    public var shown: Int? { get { nil } set {} }\n"),
+    ("the screen's rate not on the wire", "Viewport.swift", "    public var screenHz: Int?\n", "    public var screenHz: Int? { get { nil } set {} }\n"),
+    ("the overtaken under another name", "Viewport.swift", "    public var overtaken: Int?\n",
+     "    public var replaced: Int?\n    public var overtaken: Int? { get { replaced } set { replaced = newValue } }\n"),
+    ("the time to the screen not on the wire", "Viewport.swift", "    public var showMs: Int?\n", "    public var showMs: Int? { get { nil } set {} }\n"),
+    ("the worst of them not on the wire", "Viewport.swift", "    public var showMaxMs: Int?\n", "    public var showMaxMs: Int? { get { nil } set {} }\n"),
+    ("a frame count shown when none came", "Viewport.swift", "        if let shown { words += \", shown \\(shown)\" }\n",
+     "        words += \", shown \\(shown ?? 0)\"\n"),
+    ("the worst time never said", "Viewport.swift", "(showMaxMs.map { \"/\\($0)\" } ?? \"\")", "\"\""),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil, name: String? = nil) {",

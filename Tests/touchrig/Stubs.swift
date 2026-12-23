@@ -29,6 +29,11 @@ enum EscapeKey {
     static func onScreen(in window: UIWindow?) -> Bool { false }
 }
 
+/// The app's FrameClock and FramePace as a flick's coast asks them (docs/frame-pace-plan.md): 60 steps a second, as over a
+/// stream of 60 or less and as before them. Surfaces from before never ask.
+enum FrameClock { static func steps(in window: UIWindow?) -> Int { 60 } }
+enum FramePace { static let least = 80 }
+
 /// The app's StreamClient as the surfaces ask it since Reverse Scrolling (issue #143): the device's switch,
 /// read as each scroll begins. Off, as on a fresh install: the rig's verdicts compare the surfaces with
 /// those before the switch (`--rev`), whose scrolls go the natural way; with it on, every finger's and

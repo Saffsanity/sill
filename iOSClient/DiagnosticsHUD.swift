@@ -51,6 +51,15 @@ final class ClientStatsReporter: ObservableObject {
         client.cameraStatsFields(&stats)
         // A line for the Mac's log (StreamClient.noteForMac), to a paired Mac alone.
         stats.note = client.takeNoteForMac()
+        // The picture between arriving and this screen (FramePace.Second), for the Mac's log: only what is known, and
+        // nothing for a second without a frame.
+        if let pace = s.pace, pace.handed > 0 {
+            stats.shown = pace.shown
+            stats.screenHz = pace.screen
+            stats.overtaken = pace.overtaken
+            stats.showMs = pace.toShown.map { Int($0.typical.rounded()) }
+            stats.showMaxMs = pace.toShown.map { Int($0.worst.rounded()) }
+        }
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 

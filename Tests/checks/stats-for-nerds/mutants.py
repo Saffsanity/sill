@@ -91,9 +91,9 @@ MUTANTS = [
     ("W14 the minute's history unbounded", "        Array((old + [max(0, fps)]).suffix(60))\n", "        old + [max(0, fps)]\n"),
     ("W15 jitter over the samples, not the changes", "        let j = sum / Double(samples.count - 1)\n", "        let j = sum / Double(samples.count)\n"),
     ("W16 the time zone ignored", "        f.timeZone = timeZone\n", "        f.timeZone = TimeZone(identifier: \"UTC\")\n"),
-    ("W17 a remote route without its how", "            let text = (f.remoteHow ?? f.macSide?.words).map { \"\\(route), \\($0)\" } ?? route\n", "            let text = f.macSide.map { \"\\(route), \\($0.words)\" } ?? route\n"),
-    ("W18 the Mac's end left out", "(f.remoteHow ?? f.macSide?.words).map", "f.remoteHow.map"),
-    ("W19 the Mac's end over how a remote one came", "(f.remoteHow ?? f.macSide?.words).map", "(f.macSide?.words ?? f.remoteHow).map"),
+    ("W17 a remote route without its how", "f.remoteHow.map { \"\\(route), \\($0)\" } ?? (told", "(told"),
+    ("W18 the Mac's end left out", "f.macSide.map { \"\\(route), \\($0.words)\" } ?? route)", "route)"),
+    ("W19 the Mac's end without its speed", "(told != route ? told : f.macSide", "(f.macSide"),
     ("W20 the Mac's ends swapped", "self == .ethernet ? \"to the Mac’s Ethernet\"", "self == .wifi ? \"to the Mac’s Ethernet\""),
     ("W21 a word not known read as Ethernet", "            default: return nil\n            }\n        }\n\n        var words", "            default: self = .ethernet\n            }\n        }\n\n        var words"),
     # Under the Apps list; the battery monitoring (the 0.7.1 reviews).
@@ -135,6 +135,27 @@ MUTANTS = [
      "            case .picture(let changes): return \"The encoder can’t keep up: \\(changes)\"\n"),
     ("LR7 the age without its worst", "let worst = f.macAgeMaxMs.map { \", worst \\(number($0))\" } ?? \"\"", "let worst = \"\""),
     ("LR8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
+    # Between arriving and the screen (docs/frame-pace-plan.md)
+    ("FP1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
+    ("FP2 the screen's rate never said", "        if let hz = f.screenRate { screen.append(\"Screen \\(hz) Hz\"); screenSpoken.append(\"Screen \\(hz) hertz\") }\n", ""),
+    ("FP3 the time to the screen never said", "        if let t = f.toShown {\n", "        if let t = f.toShown, t.worst < 0 {\n"),
+    ("FP4 the decoding's time never said", "        if let d = f.decode {\n", "        if let d = f.decode, d.worst < 0 {\n"),
+    ("FP5 a row that starts small", "            screen[0] = s.prefix(1).uppercased() + s.dropFirst()\n", "            screen[0] = String(s)\n"),
+    ("FP6 the overtaken never said", "        if let o = f.overtakenMinute { minute.append(\"\\(o) overtaken\") }\n", ""),
+    ("FP7 Low Power Mode blamed on the Mac", "            case .lowPower: return \"this \\(device)’s Low Power Mode\"\n", "            case .lowPower: return \"its Low Power Mode\"\n"),
+    ("FP8 the software encoder called its display", "            case .softwareEncoder: return \"its software encoder\"\n", "            case .softwareEncoder: return \"its display\"\n"),
+    ("FP9 the graph a row later", "graphAfter: f.history.count >= 2 ? 2 : nil))", "graphAfter: f.history.count >= 2 ? 3 : nil))"),
+    # The link and the Mac's frames
+    ("K1 the cable's speed never said", "route == \"Wired\" ? route + speed : route", "route"),
+    ("K2 a cable's speed on Wi-Fi", "route == \"Wired\" ? route + speed : route", "route + speed"),
+    ("K3 a gigabit as 1000 megabits", "mbps < 1000 ?", "mbps <= 1000 ?"),
+    ("K4 no speed said as 0", "$0 > 0 ? \", \" + speedText($0) : nil", "\", \" + speedText($0)"),
+    ("K5 Ethernet's word gone", "route + \" · Mac on Ethernet\" + speed", "route + speed"),
+    ("K6 a later word shown", "        default: return route\n", "        default: return route + speed\n"),
+    ("K7 the frames sent never said", "        if let sent { out.append(\"sent \\(sent)\") }\n", ""),
+    ("K8 the link's drops blamed on the encoder", "(dropped > 0 ? \" (link busy)\" : \"\")", "(dropped > 0 ? \" (encoder busy)\" : \"\")"),
+    ("K9 a reason for no frame lost", "(skipped > 0 ? \" (encoder busy)\" : \"\")", "\" (encoder busy)\""),
+    ("K10 a target explained though nothing holds it", "guard let asked, asked > target else", "guard let asked, asked >= target else"),
 ]
 caught = 0
 for name, old, new, *where in MUTANTS:
@@ -146,7 +167,8 @@ for name, old, new, *where in MUTANTS:
     open(src, "w").write(orig.replace(old, new, 1))
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
-    c = subprocess.run(["swiftc", "-O", src, *(f for f in (SRC, L, W) if f != target), os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    c = subprocess.run(["swiftc", "-O", src, *(f for f in (SRC, L, W) if f != target), os.path.join(ROOT, "iOSClient/FramePace.swift"),
+                        os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
     r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
