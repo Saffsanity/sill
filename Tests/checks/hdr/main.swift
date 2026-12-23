@@ -308,25 +308,40 @@ check(source("iOSClient/MetalStreamRenderer.swift").contains("let pixels = HDRPi
 // MARK: The HDR test on the device (-SillHDRTest)
 
 typealias T = HDRTestPlan
-func verdict(_ got: Set<T.Step>, left: T.Step? = nil, lowPower: Bool = false) -> String {
-    T.verdict(Dictionary(uniqueKeysWithValues: T.Step.allCases.map { ($0, T.Reading(before: $0 == left ? 2 : 1, most: got.contains($0) ? 5 : 1)) }), lowPower: lowPower)
+let plainBox = T.boxes.firstIndex(of: nil)! + 1
+func box(_ s: T.Step) -> Int { T.boxes.firstIndex(of: s)! + 1 }
+/// The verdict where these boxes shone, the plain one too or not, and iOS's number moved for `got` alone.
+func verdict(_ shone: Set<T.Step>, plain: Bool = false, got: Set<T.Step> = Set(T.Step.allCases), most: Double = 5, lowPower: Bool = false) -> String {
+    T.verdict(Dictionary(uniqueKeysWithValues: T.Step.allCases.map { ($0, T.Reading(before: 1, most: got.contains($0) ? 5 : 1)) }),
+              tapped: Set(shone.map(box)).union(plain ? [plainBox] : []), most: most, lowPower: lowPower)
 }
-let every = Set(T.Step.allCases)
-check(T.Step.allCases == [.before, .bare, .sill, .stream, .streamHLG, .own], "the build before first, iOS's own picture last: its room helps no other")
-check(Double(T.Step.allCases.count) * (T.shows + T.rests) + 1 < 60 && T.leastRest < T.rests, "under a minute, whatever the screen does")
-check(verdict([]).contains("Not Sill") && verdict([], lowPower: true).contains("Low Power Mode is on") && !verdict([]).contains("Low Power"), "none at all, iOS's own neither: the iPhone, and Low Power Mode only when it is on")
-check(verdict([.own]).contains("gives none to Sill's frames") && verdict([.own, .bare]).contains("picture view is in the way"), "the frames, or the view")
-check(verdict([.own, .bare, .sill]).contains("round it is in the way") && verdict([.own, .bare, .sill, .stream]).contains("HLG gets none") && verdict([.own, .bare, .sill, .streamHLG]).contains("PQ gets none"), "the stream's screen, or one curve")
-check(verdict([.own, .sill, .stream, .streamHLG]).contains("how Sill asked") && verdict(every.subtracting([.before])).contains("how Sill asked"), "the older switch was what was missing, the bare layer without it or not")
-check(verdict(every).contains("the Mac's stream") && verdict(every.subtracting([.own])).contains("Unclear"), "all of them; a video and not a picture")
-check(T.Step.allCases.allSatisfy { verdict(every, left: $0).contains("Run it again") } && T.verdict([.own: .init(before: 1, most: 5)], lowPower: false) == "Not finished.", "room left over from another picture: nothing is concluded; nor before the end")
-check(T.line(.own, .init(before: 1, most: 7.96)) == "iOS's own HDR picture: up to 8.0× white" && T.line(.bare, .init(before: 1, most: 1.05)) == "iOS's video layer, nothing asked: NO ROOM"
-      && T.line(.sill, .init(before: 2, most: 2)) == "Sill's picture, as now: up to 2.0× white (2.0× was there before)", "each line")
+let every = Set(T.Step.allCases), references = every.filter(\.isReference), ours = every.subtracting(references), wrong = "iOS's number is wrong here"
+check(references == [.own, .metal, .file, .player] && T.Step.allCases == [.bare, .sill, .stream, .streamHLG, .timed, .own, .metal, .file, .player], "four references, after Sill's own: their room helps no other")
+check(Set(T.boxes.compactMap { $0 }) == every && T.boxes.count == every.count + 1, "a box for each, and one plain one")
+check(Double(T.Step.allCases.count) * (T.shows + T.rests) + 1 < 60 && T.leastRest < T.rests && T.afterRoom < T.shows, "the first part under a minute, whatever the screen does")
+check(verdict([], got: [], most: 1).contains("not proven to be the iPhone") && !verdict([], got: [], most: 1).contains("Low Power")
+      && verdict([], got: [], most: 1, lowPower: true).contains("Low Power Mode is on"), "nothing at all: the phone is not blamed, and Low Power Mode only when it is on")
+check(verdict([]).contains("nothing shone") && verdict([], got: [], most: 2).contains("nothing shone"), "room by iOS's number and nothing seen")
+check(verdict(every, got: [], most: 1).contains(wrong) && verdict([.player], got: [], most: 1).contains(wrong) && !verdict(every).contains(wrong)
+      && !verdict(every, got: [.metal], most: 1).contains(wrong) && !verdict(every, got: [], most: 1.2).contains(wrong), "what a person sees goes before iOS's number, which is called wrong only where it never moved")
+check(verdict(every, plain: true).contains("Unclear: box \(plainBox)") && verdict([], plain: true).contains("Unclear"), "the plain box tapped: nothing is concluded")
+check(verdict(ours).contains("references are broken") && references.allSatisfy { verdict([$0]).contains("the frames.") }, "no reference shines; a reference alone does")
+check(verdict(references.union([.timed])).contains("only with a time") && verdict(references.union([.timed, .streamHLG])).contains("only with a time"), "the frames' times")
+check(verdict(references.union([.bare, .timed])).contains("the view is in the way") && verdict(every.subtracting([.stream])).contains("round it is in the way"), "the view, or the stream's screen")
+check(verdict(every.subtracting([.streamHLG])).contains("HLG gets none") && verdict(references.union([.streamHLG])).contains("PQ gets none"), "one curve")
+check(verdict(every).contains("what the Mac sent") && verdict(every.subtracting([.own, .metal, .file])).contains("what the Mac sent"), "Sill's picture shines, by one reference or four")
+check(T.verdict([.own: .init(before: 1, most: 5)], tapped: [], most: 5, lowPower: false) == "Not finished.", "nothing before the end")
+check(T.line(.own, .init(before: 1, most: 7.96)) == "An HDR image: iOS says 8.0× white" && T.line(.sill, .init(before: 2, most: 2)) == "Sill's picture, PQ: iOS says 2.0× white (2.0× was there before)"
+      && !T.Reading(before: 1, most: 1.05).got && T.Reading(before: 1, most: 1.1).got, "each line")
+check(T.seen([4, 1, 9]) == "Shining boxes: 1, 4, 9" && T.seen([]) == "Shining boxes: none", "the taps, in order")
+check([0.02, 0.5, 1, 4].allSatisfy { abs(T.pq($0) - HDRPolicy.code(timesWhite: $0, in: .pq)) < 1e-6 && abs(T.hlg($0) - HDRPolicy.code(timesWhite: $0, in: .hlg)) < 1e-6 } && abs(T.hlg(1) - 0.75) < 1e-6, "the references' light is made as the Mac makes Sill's")
+let testing = source("iOSClient/HDRTest.swift"), refs = source("iOSClient/HDRTestReferences.swift")
+check(testing.hasPrefix("#if DEBUG\n") && refs.hasPrefix("#if DEBUG\n"), "none of it in a build people get")
 let letters = T.picture(width: 640, height: 384)
 func pixel(_ x: Double) -> Double { letters[192 * 640 + Int(x * 640)] }
 check(pixel(T.inLetter) == 4 && pixel(T.besideLetter) == 1 && pixel(0.05) == T.ground && Set(letters) == [T.ground, 1, 4], "the letters at 4 times white, in a square of white, on dark grey")
-check(view.contains("displayLayer.wantsExtendedDynamicRangeContent = older\n        if #available(iOS 26.0, *) { displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard }")
-      && view.contains("var older = curve.isOn\n        #if DEBUG\n        if asksOnlyTheNewerWay { older = false }\n        #endif"), "the picture's layer asks for the room in both of iOS's ways, but in the test's first step")
+check(view.contains("displayLayer.wantsExtendedDynamicRangeContent = curve.isOn\n        if #available(iOS 26.0, *) { displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard }"),
+      "the picture's layer asks for the room in both of iOS's ways")
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)
