@@ -76,3 +76,9 @@ renderer's layer stays with its last frame until the system's layer takes its ke
 blanks a kept picture too; a session's end clears it. picture-smoothing: the handover over every pair of routes, four
 mutants. Not seen on a device here: Noah's try.
 
+
+## main merged (2026-12-23)
+
+main at 0c776bc5e (#546, #613, #540). One conflict, `HostSettingsPanel.swift`: main split `thisDevice` into parts
+(#613), so Picture Smoothing's row is the end of `thisDevice1`, still right after Picture in Picture. Nothing a
+person sees changed. The iOS build and picture-smoothing's 106 and 70 checks pass.

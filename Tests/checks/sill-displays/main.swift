@@ -142,11 +142,14 @@ check(occurrences("VirtualDesktopSize.cause(roomBefore: before?.room", coordinat
 check(coordinator.contains("guard VirtualDesktopSize.choice(config.virtualDesktopSize) == .device, virtualDesktopShown,"),
       "its device's space is followed only while it shows (a window's arrangement never resizes it)")
 // Its size changes in place only in the coordinator's follow (driveInPlace), through VirtualDisplay's applyModes and
-// switchToListed: never elsewhere in the host.
+// switchToListed, and its rate (Noah, 2026-12-20) only in the rate's follow (followVirtualDesktopRateInPlace), through
+// applyModes with the size the machine has: never elsewhere in the host.
 check(hostFiles.filter { $0 != "VirtualDisplay.swift" && $0 != "StreamCoordinator.swift"
                          && (source("Sources/SillHost/\($0)").contains(".applyModes(") || source("Sources/SillHost/\($0)").contains(".switchToListed(")) }.isEmpty
-      && occurrences(".applyModes(", coordinator) == 1 && occurrences(".switchToListed(", coordinator) == 1,
-      "a display's size changes in place only in the coordinator's follow")
+      && occurrences(".applyModes(", coordinator) == 2 && occurrences(".switchToListed(", coordinator) == 1
+      && coordinator.contains("answered = (try? d.applyModes([mode(s)], refreshHz: Double(rate))) ?? false")
+      && coordinator.contains("answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))) ?? false"),
+      "a display changes in place only in the coordinator's two follows (its size, its rate)")
 check(coordinator.contains("        displays.willMake(.desktop)\n        let t0 = CFAbsoluteTimeGetCurrent()\n        if testVirtualDesktop {"),
       "its marker is written just before it is made, or said to be")
 check(coordinator.contains("_ = await displays.waitUntilOnline(newDisplay, timeout: 3)"), "it is waited for there, which takes the marker back")
