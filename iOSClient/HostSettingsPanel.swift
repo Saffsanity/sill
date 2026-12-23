@@ -226,6 +226,9 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
     @AppStorage(StreamClient.photosAutoSaveKey) private var photosAutoSave = false
     @AppStorage(StreamClient.syncFolderKey) private var syncFolder = false
+    /// Under it: Show Sync Notices, on unless turned off, and Include This iPhone’s Changes, off unless turned on.
+    @AppStorage(StreamClient.syncNoticesKey) private var syncNotices = true
+    @AppStorage(StreamClient.syncOwnNoticesKey) private var syncOwnNotices = false
     /// Photos' add-only access was refused as the switch went on: the footnote says where to allow it.
     @State private var photosDenied = false
     /// The menu's page that shows (SettingsMenus), or nil for the first screen, where Settings opens each time (the
@@ -2064,15 +2067,16 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Files from the Mac (docs/files-plan.md §9): Get Files from ‹Mac›… (the Mac's Open panel, in the stream) and
-    /// the two receiving switches, shown only where the Mac gives files (FilePolicy.deviceGets), enabled while this
+    /// Files from the Mac (docs/files-plan.md §9): Get Files from ‹Mac›… (the Mac's Open panel, in the picture, so Settings
+    /// closes) and the two receiving switches, shown only where the Mac gives files (FilePolicy.deviceGets), enabled while this
     /// session may ask; the transfer's line while one runs, and the footnote. They move into settings-pane's
     /// whole-screen pane (#393) with the rest of This ‹device›.
     @ViewBuilder private var receiveRows: some View {
         let getting = client.filesGetting
         if getting != .hidden {
             Rows {
-                filesButton(DeviceFilesCopy.getFiles(mac: mac), systemImage: "arrow.down.doc", enabled: getting == .yes) { client.getFiles() }
+                // Settings closes: the Mac's Open panel comes up in the picture under it.
+                filesButton(DeviceFilesCopy.getFiles(mac: mac), systemImage: "arrow.down.doc", enabled: getting == .yes) { client.getFiles(); close() }
                 RowDivider()
                 Toggle(isOn: $askBeforeReceiving) {
                     Text(DeviceFilesCopy.askBeforeTitle).foregroundStyle(Palette.text)
@@ -2107,7 +2111,8 @@ struct HostSettingsPanel: View {
     }
 
     /// The Sill Folder (docs/files-sync-plan.md): Sync the Sill Folder, off unless turned on, and its line (what the Mac
-    /// says, where the folder is, the last round). Shown wherever the Mac says anything of it, or is older (what to update).
+    /// says, where the folder is, the last round); under it while it is on, Show Sync Notices (§12), and under that Include
+    /// This iPhone’s Changes. Shown wherever the Mac says anything of it, or is older (what to update).
     @ViewBuilder private var syncRows: some View {
         if let state = client.syncState {
             Rows {
@@ -2116,9 +2121,30 @@ struct HostSettingsPanel: View {
                 }
                 .rowFrame()
                 .onChange(of: syncFolder) { _, _ in client.updateFilesContext() }
+                if syncFolder { syncNoticeRows }
             }
             Footnote(text: SyncCopy.deviceLine(state, mac: mac),
                      warning: state == .unreadable || { if case .refused = state { return true }; return false }())
+            if syncFolder {
+                Footnote(text: SyncNotices.footnote(on: syncNotices, own: syncOwnNotices, mac: mac, device: device))
+            }
+        }
+    }
+
+    @ViewBuilder private var syncNoticeRows: some View {
+        RowDivider()
+        Toggle(isOn: $syncNotices) {
+            Text(SyncNotices.switchTitle).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+        .onChange(of: syncNotices) { _, _ in client.tellSyncBoard() }
+        if syncNotices {
+            RowDivider()
+            Toggle(isOn: $syncOwnNotices) {
+                Text(SyncNotices.ownTitle(device: device)).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: syncOwnNotices) { _, _ in client.tellSyncBoard() }
         }
     }
 

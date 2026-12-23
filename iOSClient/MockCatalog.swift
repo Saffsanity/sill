@@ -270,9 +270,11 @@ enum MockCatalog {
     /// the chip over the stream (and the Settings panel's line under the Files rows) in that state, or a
     /// file shared into Sill asking to be sent; `incoming|picking|receiving|received|received3|photosSaved|
     /// receiveStopped` a transfer from the Mac (the Mac then gives files: Get Files and the receiving switches
-    /// show). Neither goes away by itself here.
+    /// show; `pickingpicture`: the Mac's Open panel in the picture; `pickcancelled`, `picktime`: closed with nothing chosen,
+    /// or after its 3 minutes). Neither goes away by itself here. The Sill Folder's below.
     private static func seedFiles(_ client: StreamClient) {
         let defaults = UserDefaults.standard
+        seedSync(client)
         switch defaults.string(forKey: "SillFilesHost") {
         case "off"?: client.hostFiles = 0
         case "old"?: client.hostFiles = nil; client.hostVersion = "0.6.3"
@@ -302,7 +304,8 @@ enum MockCatalog {
             client.filesShared = FilesShared(sources: [DeviceFiles.Source(url: url, name: "Quarterly report.pdf", scoped: true)], at: 0)
         // From the Mac (docs/files-plan.md §8.4): its question, Get Files waiting, receiving, received, saved to
         // Photos, stopped. Nothing is written: the folder is named only, for Show and Save to Photos.
-        case "incoming", "picking", "receiving", "received", "received3", "photosSaved", "receiveStopped":
+        case "incoming", "picking", "pickingpicture", "pickcancelled", "picktime", "receiving", "received", "received3", "photosSaved",
+             "receiveStopped":
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(DeviceFilesCopy.folderName(mac: client.macName))
             func inc(_ phase: IncomingFiles.Phase, _ names: [String], written: UInt64 = 0) -> IncomingFiles {
                 IncomingFiles(serial: 1, phase: phase, names: names, total: 48_000_000, written: written, since: 0, asked: false, folder: folder)
@@ -311,6 +314,11 @@ enum MockCatalog {
             switch state {
             case "incoming": client.fileIn = inc(.asking, one)
             case "picking": client.fileIn = inc(.picking, [])
+            case "pickingpicture":
+                client.fileIn = inc(.picking, [])
+                client.fileIn?.inPicture = true
+            case "pickcancelled": client.fileIn = inc(.stopped(reason: FileReason.nothingChosen.rawValue, message: nil, byPeer: true, name: nil), [])
+            case "picktime": client.fileIn = inc(.stopped(reason: FileReason.tookTooLong.rawValue, message: nil, byPeer: true, name: nil), [])
             case "receiving": client.fileIn = inc(.receiving, one, written: 20_160_000)
             case "received": client.fileIn = inc(.done(one), one, written: 48_000_000)
             case "received3": client.fileIn = inc(.done(three), three, written: 48_000_000)
@@ -319,8 +327,54 @@ enum MockCatalog {
             }
         default:
             print("-SillFiles \(state): not a state (preparing, offering, sending, finishing, saved, saved3, cancelled, refused, lost, folder, ask, "
-                  + "incoming, picking, receiving, received, received3, photosSaved, receiveStopped)")
+                  + "incoming, picking, pickingpicture, pickcancelled, picktime, receiving, received, received3, photosSaved, receiveStopped)")
         }
+    }
+
+    /// The Sill Folder (docs/files-sync-plan.md): `-SillSyncHost on|off|old` the Mac's word (its switch on, off, an older
+    /// Sill), with `-Sill.syncFolder 1` this device's switch on and in sync, for Settings' rows. And `-SillSyncNotice <what>`
+    /// what its sync did, on the chip over the stream (§12), in the words SyncNotices gives for the events named here; it
+    /// does not go away by itself.
+    private static func seedSync(_ client: StreamClient) {
+        let defaults = UserDefaults.standard
+        switch defaults.string(forKey: "SillSyncHost") {
+        case "on"?:
+            client.hostSync = SyncPolicy.current
+            client.syncStatus = DeviceFiles.SyncStatus(skipped: 0)
+        case "off"?: client.hostSync = 0
+        case "old"?: client.hostSync = nil; client.hostVersion = "0.6.3"
+        default: break
+        }
+        #if DEBUG
+        guard let what = defaults.string(forKey: "SillSyncNotice") else { return }
+        typealias E = SyncNotices.Event
+        let mac = client.macName.isEmpty ? "the Mac" : client.macName, device = StreamClient.deviceWord
+        let events: [E]
+        switch what {
+        case "added": events = [E(.added, "Test/a.txt")]
+        case "folder": events = [E(.added, "Test", folder: true)] + (1...12).map { E(.added, "Test/Photo \($0).heic") }
+        case "updated": events = [E(.updated, "Quarterly report.pdf")]
+        case "renamed": events = [E(.renamed(to: "Trial"), "Test", folder: true)]
+        case "moved": events = [E(.renamed(to: "Test/a.txt"), "a.txt")]
+        case "deleted": events = [E(.deleted, "Test", folder: true)]
+        case "deletedfile": events = [E(.deleted, "Test/a.txt")]
+        case "many": events = (1...400).map { E(.added, "File \($0).txt") }
+        case "mixed": events = (1...3).map { E(.added, "File \($0).txt") } + [E(.updated, "a.txt"), E(.deleted, "b.txt"), E(.deleted, "Old", folder: true)]
+        case "both": events = [E(.keptBoth(copy: "notes (Noah’s iPhone Duo).txt"), "notes.txt")]
+        case "noroom": events = [E(.failed(FileReason.noRoom.rawValue, byMac: false), "Holiday.mov")]
+        case "toomany": events = [E(.stopped(FileReason.tooMany.rawValue), "")]
+        case "own": events = [E(.deleted, "Test", folder: true, onMac: true)]
+        case "moving": events = []
+        default:
+            print("-SillSyncNotice \(what): not one (added, folder, updated, renamed, moved, deleted, deletedfile, many, mixed, both, noroom, toomany, "
+                  + "own, moving)")
+            return
+        }
+        client.syncNoticeHeld = true
+        client.syncNotice = what == "moving"
+            ? SyncNotices.moving(SyncNotices.Moving(transfer: 1, paths: ["Holiday.mov"], updates: 0, total: 1_000_000_000, written: 420_000_000))
+            : SyncNotices.notices(events, mac: mac, device: device).first
+        #endif
     }
 
     /// `-SillPointer <state>`: the mock's pointer in one of the plan's states (see the harness's

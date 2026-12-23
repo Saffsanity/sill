@@ -1184,6 +1184,18 @@ final class StreamClient: ObservableObject {
     /// device's side of it as the Files rows show it. Cleared with the session.
     @Published var hostSync: Int?
     @Published var syncStatus = DeviceFiles.SyncStatus()
+    /// What the folder's sync did, as the chip says it (SyncNotices, docs/files-sync-plan.md §12): the notice that shows
+    /// now, nil for none; what waits, gathered; and the timer that looks at it again. Main thread.
+    @Published var syncNotice: SyncNotices.Notice?
+    var syncBoard = SyncNotices.Board()
+    var syncBoardLook: DispatchWorkItem?
+    /// The notice whose chip is on the screen, and the last one VoiceOver was told.
+    var syncNoticeOnScreen: Int?
+    var syncNoticeSpoken: Int?
+    #if DEBUG
+    /// The harness's (`-SillSyncNotice`): its notice stays, whatever the board says.
+    var syncNoticeHeld = false
+    #endif
     /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles), kept for
     /// `DeviceFilesCopy.resultLifetime` after it ends.
     @Published var fileOut: OutgoingFiles?
@@ -1212,6 +1224,9 @@ final class StreamClient: ObservableObject {
         files.onDropped = { [weak self] in DispatchQueue.main.async { self?.filesDropped() } }
         files.onIncoming = { [weak self] s in DispatchQueue.main.async { self?.incomingSnapshot(s) } }
         files.onSync = { [weak self] s in DispatchQueue.main.async { if self?.syncStatus != s { self?.syncStatus = s } } }
+        files.onSyncEvents = { [weak self] e in DispatchQueue.main.async { self?.tellSyncBoard { $0.add(e, now: $1) } } }
+        files.onSyncMoving = { [weak self] m in DispatchQueue.main.async { self?.tellSyncBoard { $0.move(m, now: $1) } } }
+        files.onSyncSettled = { [weak self] in DispatchQueue.main.async { self?.tellSyncBoard { $0.settled(now: $1) } } }
         return files
     }()
     /// Why this session's Mac shows nothing of itself (`WindowList.locked`, `offConsole`;

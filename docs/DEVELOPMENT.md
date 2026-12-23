@@ -2000,13 +2000,14 @@ Save to Photos (add-only access); Save Photos and Videos to Photos (off by defau
 Headless (TEST ONLY, on a test host): a synthetic host keeps files in `$TMPDIR/sill-test-files-<pid>`, never
 ~/Downloads; `SILL_TEST_FILES_DIR=<dir>` another folder, `SILL_TEST_FILES_LOG=1` each decision with its sizes,
 `SILL_TEST_FILES_FREE=<bytes>` the free space the rule reads, `SILL_TEST_FILES_PICK=<path>[:<path>…]` a device's
-pick answered with these files and no Open panel (the list then says `files` 2), `SILL_TEST_FILES_OFFER='<s>
+pick answered with these files and no Open panel (the list then says `files` 2; one line says on which display the panel
+would be; `SILL_TEST_FILES_PICK_WAIT=<s>|none` and `SILL_TEST_FILES_PICK_VIEW=…` in docs/BUILD-AND-RUN.md), `SILL_TEST_FILES_OFFER='<s>
 <path>[:<path>…]'` these files offered s seconds after a device that takes files connects, as Sill's menu would.
 `sillclient.py` sends files as a device does (`--send-file=PATH[,X,Y]@T`, a folder's files as one transfer;
 `--files-window`, `--files-pace`, `--cancel-files@T`, `--raw49`, `--raw34`, `--expect-files=OP[:REASON]`), takes them
 (`--accept-files=DIR`, `--decline-files`, `--ignore-files`, `--pick-files@T`, `--cancel-receive@T`,
 `--receive-pace=B`, `--expect-received=N`; any of them makes its hello say `files` 1) and prints each kind 49 but the
-acknowledgements. `python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]` runs the gates
+acknowledgements. `python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|pickplace|all]` runs the gates
 (docs/files-plan.md §12.2, H3 to H6) against synthetic `--pairing` hosts on loopback, each under a minute, into a
 new or empty OUT (it refuses one an earlier run filled, whose files would count as this run's);
 `live.py OUT h2 --base=MAIN_SILLHOST` compares the CLI's stdout with main's (H2: every line masked, the per-second

@@ -252,3 +252,32 @@ moved one by one (correct, just more steps); a folder renamed only in case is no
 §6); a folder that holds something left out is never removed whole, so after the other side deleted it, the synced
 files in it go and the folder stays with what was left out.
 
+## 12. A notice for each sync event (files-followups, 2026-12-22)
+
+Noah, 2026-12-22: "When a sync event happens, show a notification on the screen like you do when paste or a file transfer
+happens (i.e. Sync deleted X folder/document, Sync added a.txt to Sill/Sill Folder/Test/)".
+
+`Sources/StreamProtocol/SyncNotices.swift` has all of it, pure: what a round did as events, the words, and the board that
+says which notice shows when. `DeviceFiles` says what happened as it happens, `StreamClient+Files` keeps the board by the
+monotonic clock, `FileChip` draws its notice in the transfers' own corner and form, with a sync's arrows.
+
+- **What is said**: added, updated, renamed, moved, deleted, both versions kept (and this device's new name), not enough
+  room, not saved, stalled, and a folder that cannot sync at all. With the name, and where: "Added “a.txt” to Sill Folder ›
+  Test.", "Deleted the folder “Test” from the Sill Folder." A folder and what is in it are one thing.
+- **What is not**: a person's own transfer that went first, the session's end, a lock, a switch, a file that changed while
+  it was read: the next round makes those good.
+- **Volume**: a burst is gathered until nothing more came for 2 s (10 s at most) and until its files are here, and is one
+  notice: "Added 400 items to the Sill Folder.", or with several kinds "Sill Folder: 3 added, 1 updated, 2 deleted." Files
+  that take a while show one line with a percentage (after 1.5 s, and only if as much again is left) and a way to hide it.
+  A document that saves itself is said once a minute at most, the same fault once in ten.
+- **How long**: a change 5 s, a fault or a conflict 8 s, counted only while it is on the screen. What nobody could see waits:
+  a change 5 minutes, a fault or a conflict until it is seen. A transfer, a Paste's note and a recording's go first.
+- **The switches**, in the device's Settings under Sync the Sill Folder while that is on: **Show Sync Notices**, on; under it
+  **Include This iPhone’s Changes**, off: a line too when a change made on this device has reached the Mac. Both are the
+  device's own preference and never sent.
+- **The wire**: `syncPlan`'s optional `did`, the steps the Mac did itself, for the second switch. Left out when it would not
+  fit in the message with the plan. An older device reads none; an older Mac sends none, and then only this device's files
+  the Mac kept are said. Paths in it are held to what the folder takes, as every path from the other side.
+- **Checks**: `Tests/checks/sync-notices` (words, the board, 3,000 random sessions, mutants); the device's own code against
+  the Mac's own hub over loopback in `Tests/checks/device-files`; photos by `Scripts/harness-photos/sync-notices-duo.cases`.
+- **The Mac** says nothing of a sync in its menu yet: a question for Noah.

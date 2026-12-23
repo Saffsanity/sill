@@ -1,0 +1,3 @@
+# Compiled as one module by ../module.py, with main.swift: the Mac's rules for a device's pick (pure: CoreGraphics' rectangles).
+flags: -package-name sill
+Sources/SillHost/PickPanel.swift

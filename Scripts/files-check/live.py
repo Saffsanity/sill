@@ -8,8 +8,12 @@ folder under OUT), pairs a test client by the host's link, and drives Scripts/si
 SILL_TEST_FILES_PICK on the host with the client's --accept-files, --decline-files, --pick-files, --cancel-receive and
 --receive-pace. Every host runs under a minute. Prints a verdict per rule; exits 1 on any FAIL.
 
-    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|sync|syncdeep|all]   OUT new or empty, else refused
+    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|pickplace|sync|syncdeep|all]   OUT new or empty, else refused
 
+pickplace (docs/files-plan.md §7.5): on which display a device's Get Files would show the Mac's Open panel, by what the host
+logs and tells the device: the Desktop stepped to and stepped on, a window's display and one on Sill's own (said:
+SILL_TEST_FILES_PICK_VIEW), the Desktop shown for the pick and what streamed before back after it, a device that leaves,
+a lock, no display, a dark screen. No panel is ever opened.
 sync (docs/files-sync-plan.md §9): the Sill Folder, a test host's SILL_TEST_SYNC_DIR against the client's --sync-dir,
 four runs with the host started anew each time (its index on disk carries) and files changed on both sides between
 them, then a hostile device; nothing is read or written outside the two folders and their own .removed and .index. The
@@ -351,6 +355,96 @@ def case_give(out):
             verdict(bool(stopped), f"the host's line: {stopped[:1]}")
     finally:
         h.stop()
+
+
+PICK_STOPS = "Built-in Retina Display:1512x982@2:60:0,0;DELL P2219H:1920x1080@1:60:1512,0;LEN P24q-20:2560x1440@1:60:3432,0"
+
+
+def case_pickplace(out):
+    print("== pickplace: where a device's Get Files would show the Open panel, and the Desktop shown for it (PickPanel)", flush=True)
+    src = os.path.join(out, "pickplace.src"); os.makedirs(src, exist_ok=True)
+    chosen = make(src, "chosen.bin", 100_000, 3)
+    lock = os.path.join(out, "pickplace.lockfile"); open(lock, "w").write("0")
+    def host(label, view=None, wait="3", stops=True):
+        e = {"SILL_TEST_FILES_PICK": chosen, "SILL_TEST_FILES_PICK_WAIT": wait, "SILL_TEST_LOCKED_FILE": lock, "SILL_TEST_LOCK_IGNORE_MAC": "1"}
+        if view: e["SILL_TEST_FILES_PICK_VIEW"] = view
+        if stops: e["SILL_TEST_DISPLAYS"] = PICK_STOPS
+        return Host(out, label, e)
+    def told(text): return re.findall(r'"op": "picking".*"inPicture": (true|false)', text)
+    def run(h, label, seconds, *args):
+        ident = paired(h, out)
+        if not ident: return None
+        d = os.path.join(out, label + ".got"); os.makedirs(d, exist_ok=True)
+        text, code = client(h, label, seconds, "--tls", f"--accept-files={d}", *args, identity=ident)
+        return text if code == 0 else text + "\nNOT ZERO"
+
+    # The Desktop streams, stepped to the second display: the panel there, in its picture; a step takes it to the third.
+    h = host("pickstep", wait="5")
+    try:
+        text = run(h, "pickstep", 16, "--pick=desktop@1", "--next-display@3", "--pick-files@5", "--next-display@7", "--expect-received=1")
+    finally:
+        h.stop()
+    if text is None: return
+    verdict(bool(h.all(r"^Test files: the Open panel would be on display 2 of 3 \(DELL P2219H\), in the devices' picture$")),
+            f"the Desktop on display 2: the panel there: {h.all('would be')}")
+    verdict(bool(h.all(r"^Files: the Open panel for .* Get Files is on display 2 of 3 \(DELL P2219H\), in the devices' picture\.$")), "and nothing to come back to")
+    verdict(told(text) == ["true"], f"the device told it is in the picture, once: {told(text)}")
+    verdict(bool(h.all(r"^Files: the Open panel moved to display 3 of 3 \(LEN P24q-20\) with the Desktop\.$")), "a step to display 3: the panel goes along")
+    verdict("EXPECT-RECEIVED ok" in text and "NOT ZERO" not in text, "the files chosen come")
+    verdict(not [l for l in h.all(r"^Source: ") if "Open panel" in l], f"no other source before or after: {h.all('^Source: ')}")
+
+    # A window on the third display (said), nothing streaming on this host: that display's Desktop for the pick, then as before,
+    # the Desktop's own stop too.
+    h = host("pickwindow", view="window:103")
+    try:
+        text = run(h, "pickwindow", 16, "--pick-files@2", "--pick=desktop@9", "--expect-received=1", "--expect=desktopDisplay=1")
+    finally:
+        h.stop()
+    if text is None: return
+    verdict(bool(h.all(r"^Test files: the Open panel would be on display 3 of 3 \(LEN P24q-20\), in the devices' picture, its Desktop shown for the pick$")),
+            f"a window on display 3: that display's Desktop: {h.all('would be')}")
+    moves = [re.sub(r"^Source: ", "", l) for l in h.all(r"^Source: .*Open panel")]
+    verdict(len(moves) == 2 and moves[0].startswith("nothing → the Desktop:") and moves[1] == "the Desktop → nothing: the Mac's Open panel is closed.",
+            f"the Desktop for the pick, then what streamed before: {moves}")
+    verdict(bool(h.all(r"in the devices' picture; the Desktop shows for it, then nothing again\.$")), "the log says so")
+    verdict(told(text) == ["true"] and "EXPECT-RECEIVED ok" in text, "the device told, and the files chosen come")
+    verdict("EXPECT ok" in text and "NOT ZERO" not in text, "and the Desktop is on the main display again")
+
+    # A window on Sill's own display (said), a panel nobody uses, and the device leaves: the next device's pick is no worse for it.
+    h = host("pickstaged", view="staged", wait="none")
+    try:
+        text = run(h, "pickstaged", 6, "--pick-files@2")
+        text2, _ = client(h, "pickstaged-again", 8, "--tls", "--pick-files@3", identity=os.path.join(out, "pickstaged.id"))
+    finally:
+        h.stop()
+    if text is None: return
+    verdict(len(h.all(r"^Test files: the Open panel would be on display 1 of 3 .*, its Desktop shown for the pick$")) == 2,
+            f"a window on Sill's own display: the main display's Desktop, for each device: {h.all('would be')}")
+    verdict(told(text) == ["true"] and told(text2) == ["true"], "the device that left mid-pick leaves the next one's as it should be")
+    verdict('"reason": "nothingChosen"' not in text and "EXPECT-RECEIVED" not in text, "nobody chose: nothing comes")
+
+    # The Mac locks with the panel up: the pick ends, and nothing comes back over the lock.
+    h = host("picklock", view="window:102", wait="none")
+    try:
+        th = threading.Timer(7, lambda: open(lock, "w").write("1")); th.start()
+        text = run(h, "picklock", 12, "--pick-files@2", "--expect-files=cancel:locked")
+        th.cancel()
+    finally:
+        h.stop(); open(lock, "w").write("0")
+    if text is None: return
+    verdict(told(text) == ["true"] and "EXPECT-FILES ok" in text, f"locked with the panel up: the device told locked {re.findall(r'EXPECT-FILES.*', text)}")
+
+    # No display to show: this Mac's own screen, and on a dark one nobody could see it.
+    for view, label, want in (("nothing", "picknone", "on this Mac's own screen alone"), ("nothing,dark", "pickdark", "would not open")):
+        h = host(label, view=view, wait="1", stops=False)
+        try:
+            text = run(h, label, 7, "--pick-files@2", "--expect-files=cancel:dark" if "dark" in view else "--expect-received=1")
+        finally:
+            h.stop()
+        if text is None: return
+        verdict(any(want in l for l in h.all("^Test files: the Open panel would")), f"no display ({view}): {h.all('would')}")
+        verdict(told(text) == ([] if "dark" in view else ["false"]) and "NOT ZERO" not in text,
+                "dark: refused with its reason" if "dark" in view else "the device told to choose on the Mac, and the files come")
 
 
 def case_hostile(out):
@@ -756,7 +850,7 @@ def main():
         # An earlier run's files in OUT would count as this run's: its kept files turn this run's into "name 2", its
         # send.many holds 501 files (set-070-b, 2026-12-08: a second run into the same OUT read 49 of 56).
         raise SystemExit(f"{out} is not empty: give the gate a new folder")
-    for name, case in [("send", case_send), ("refuse", case_refuse), ("hostile", case_hostile), ("lock", case_lock), ("give", case_give),
+    for name, case in [("send", case_send), ("refuse", case_refuse), ("hostile", case_hostile), ("lock", case_lock), ("give", case_give), ("pickplace", case_pickplace),
                        ("sync", case_sync), ("sync", case_sync_hostile), ("syncdeep", case_sync_deep), ("syncdeep", case_sync_deep_hostile)]:
         if which in (name, "all"): case(out)
     if which == "h2": case_h2(out, base)

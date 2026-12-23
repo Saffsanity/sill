@@ -71,6 +71,8 @@ final class Mac {
     var paired = true
     /// The Sill Folder on, in this folder (a test host's SILL_TEST_SYNC_DIR), for a device whose hello says sync.
     var sync: URL?
+    /// Its hello said `sync` 2: folders inside it too.
+    var folders = false
     /// The device's hello takes files from the Mac (Hello.files), and the Mac gives files to a device that asks.
     var takes = true
     var gives = true
@@ -147,7 +149,7 @@ final class Mac {
         if let sync { c.sync = true; c.syncPlaces = FolderSync.Places.test(sync) }
         for conn in connections {
             c.peers[ObjectIdentifier(conn)] = FileHub.Peer(name: "Test iPad", paired: paired, takesFiles: takes, takesSync: sync != nil,
-                                                           key: sync == nil ? nil : "check-key")
+                                                           takesFolders: folders, key: sync == nil ? nil : "check-key")
         }
         hub.update(c)
         hub.queue.sync {}
@@ -213,13 +215,17 @@ final class Device {
     private let lock = NSLock()
     private var shots: [OutgoingFiles] = []
     private var inShots: [IncomingFiles] = []
+    /// What the Sill Folder's sync said it did (SyncNotices), its files on their way, and how often it found nothing to do.
+    private var did: [SyncNotices.Event] = []
+    private var moved: [SyncNotices.Moving?] = []
+    private var rests = 0
     private var readers: [MessageReader] = []
     var connection: NWConnection!
     /// This device's Documents and its staging folder (DeviceInbox), in the check's scratch folder.
     let docs: URL
     let staging: URL
 
-    init(_ mac: Mac, askBefore: Bool = true, sync: URL? = nil) {
+    init(_ mac: Mac, askBefore: Bool = true, sync: URL? = nil, depth: Int = 1) {
         docs = mac.folder.appendingPathComponent("device-docs", isDirectory: true)
         staging = mac.folder.appendingPathComponent("device-incoming", isDirectory: true)
         let docs = self.docs
@@ -231,12 +237,20 @@ final class Device {
         if sync == nil { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini")) }
         files.onSnapshot = { [weak self] s in self?.record(s) }
         files.onIncoming = { [weak self] s in self?.recordIn(s) }
+        files.onSyncEvents = { [weak self] e in self?.keep { $0.did += e } }
+        files.onSyncMoving = { [weak self] m in self?.keep { $0.moved.append(m) } }
+        files.onSyncSettled = { [weak self] in self?.keep { $0.rests += 1 } }
         connection = dial(mac) { [link] in link.connection = $0; link.prove($0, true) }      // a Mac this device paired with (MacTrust)
         check(waitFor(10) { mac.connections.count >= 1 }, "the stand-in Mac took the device's connection: \(String(describing: connection.state))")
         // Both switches on once connected (SyncPolicy.deviceSyncs): the folder lists at once.
-        if syncOn { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini", syncOn: true, syncs: true)) }
+        if syncOn { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini", syncOn: true, syncs: true, syncDepth: depth)) }
     }
     private let syncOn: Bool
+    private func keep(_ f: (Device) -> Void) { lock.lock(); f(self); lock.unlock() }
+    var events: [SyncNotices.Event] { lock.lock(); defer { lock.unlock() }; return did }
+    var movings: [SyncNotices.Moving?] { lock.lock(); defer { lock.unlock() }; return moved }
+    var settled: Int { lock.lock(); defer { lock.unlock() }; return rests }
+    func forgetEvents() { lock.lock(); did = []; moved = []; lock.unlock() }
 
     /// A connection to the stand-in, `adopt` making it the session's (or handing over to it) before its reader starts.
     /// The reader asks SessionLink whether it still reads before its first read and stops for good at a no, so a reader
@@ -720,6 +734,61 @@ do {
     dev.stop(); mac.stop()
 }
 
+// MARK: - What the Sill Folder's sync says it did (SyncNotices): this device's own code against the Mac's own hub
+
+do {
+    let mac = Mac("notices")
+    mac.folders = true
+    let macSync = scratch.appendingPathComponent("notices-mac", isDirectory: true), devSync = scratch.appendingPathComponent("notices-dev", isDirectory: true)
+    mac.sync = macSync
+    func put(_ root: URL, _ path: String, _ text: String) {
+        let url = root.appendingPathComponent(path)
+        try! fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! Data(text.utf8).write(to: url)
+    }
+    func there(_ root: URL, _ path: String) -> Bool { fm.fileExists(atPath: root.appendingPathComponent(path).path) }
+    typealias E = SyncNotices.Event
+    // A first sync: a folder with two files and a file from the Mac, one of this device's to it, one both have otherwise.
+    put(macSync, "Test/a.txt", "a"); put(macSync, "Test/b.txt", "b"); put(macSync, "top.txt", "top"); put(macSync, "notes.txt", "the Mac's")
+    put(devSync, "mine.txt", "mine"); put(devSync, "gone.txt", "gone"); put(devSync, "notes.txt", "this device's")
+    let dev = Device(mac, sync: devSync, depth: SyncPaths.maxDepth)
+    let copy = "notes (Test iPad).txt"
+    check(waitFor(60) { there(devSync, "Test/b.txt") && there(devSync, "top.txt") && there(devSync, "notes.txt") && there(macSync, "mine.txt")
+                        && there(macSync, copy) && dev.settled > 0 && dev.events.count >= 7 && dev.movings.last == .some(nil) }, "the first sync done: \(listing(devSync)), \(listing(macSync))")
+    let first = dev.events
+    check(Set(first) == Set([E(.added, "Test", folder: true), E(.added, "Test/a.txt"), E(.added, "Test/b.txt"), E(.added, "top.txt"),
+                             E(.keptBoth(copy: copy), "notes.txt"), E(.sent, "mine.txt", onMac: true), E(.sent, "gone.txt", onMac: true)]) && first.count == 7,
+          "the first sync's events, each once, the conflict's two halves in one: \(first)")
+    check(SyncNotices.notices(first.filter { !$0.onMac }, mac: "Mac mini", device: "iPad").map(\.text)
+          == ["Kept both versions of “notes.txt” in the Sill Folder.", "Added 4 items to the Sill Folder."], "and its notices")
+    check(dev.movings.last == .some(nil) && dev.movings.compactMap({ $0 }).allSatisfy { $0.paths.count == 4 && $0.updates == 0 && $0.written <= $0.total },
+          "the files on their way, then none: \(dev.movings)")
+    // Changes on both sides: a folder renamed, a file updated and one deleted on the Mac; a file deleted and a folder made
+    // here. A round that finds nothing to do ends it, and says nothing of its own.
+    dev.forgetEvents()
+    let rested = dev.settled
+    try! fm.moveItem(at: macSync.appendingPathComponent("Test"), to: macSync.appendingPathComponent("Trial"))
+    put(macSync, "top.txt", "top, newer"); try! fm.removeItem(at: macSync.appendingPathComponent("mine.txt"))
+    try! fm.removeItem(at: devSync.appendingPathComponent("gone.txt")); put(devSync, "Here/new.txt", "new")
+    check(waitFor(60) { there(devSync, "Trial/a.txt") && !there(devSync, "mine.txt") && !there(macSync, "gone.txt") && there(macSync, "Here/new.txt")
+                        && (try? String(contentsOf: devSync.appendingPathComponent("top.txt"), encoding: .utf8)) == "top, newer"
+                        && dev.settled > rested && dev.events.count >= 6 }, "the changes synced: \(listing(devSync)), \(listing(macSync))")
+    let then = dev.events
+    check(Set(then) == Set([E(.renamed(to: "Trial"), "Test", folder: true), E(.updated, "top.txt"), E(.deleted, "mine.txt"),
+                            E(.deleted, "gone.txt", onMac: true), E(.added, "Here", folder: true, onMac: true), E(.sent, "Here/new.txt", onMac: true)])
+          && then.count == 6, "what the Mac changed here, and what this device's changes did there, each once: \(then)")
+    check(SyncNotices.notices(then.filter(\.onMac), mac: "Mac mini", device: "iPad").map(\.text)
+          == ["Sill Folder on Mac mini: 2 copied, 1 deleted."], "this device's changes on the Mac, in one line")
+    // The file kept twice goes from the Mac and comes anew: new like any other, the conflict long over.
+    dev.forgetEvents()
+    try! fm.removeItem(at: macSync.appendingPathComponent("notes.txt"))
+    check(waitFor(60) { dev.events == [E(.deleted, "notes.txt")] }, "deleted on the Mac: \(dev.events)")
+    dev.forgetEvents()
+    put(macSync, "notes.txt", "anew")
+    check(waitFor(60) { there(devSync, "notes.txt") && !dev.events.isEmpty } && dev.events == [E(.added, "notes.txt")], "and added anew, said so: \(dev.events)")
+    dev.stop(); mac.stop()
+}
+
 // MARK: - Sill's own copies go once their transfer ends; a second send while one runs
 
 do {
@@ -845,8 +914,11 @@ do {
     let chosen = [make(src, "chosen.txt", 10), make(src, "clip.mov", 200_000)]
     dev.files.pickFiles(on: dev.connection)
     check(waitFor(10) { mac.picks.count == 1 }, "the Mac asked for its Open panel")
-    check(dev.lastIn?.phase == .picking, "the device waits for the Mac's panel")
+    check(dev.lastIn?.phase == .picking && dev.lastIn?.inPicture == false, "the device waits for the Mac's panel")
     let serial = dev.lastIn?.serial
+    mac.hub.pickShown(mac.connections[0], transfer: mac.picks[0].1, inPicture: true)
+    check(waitFor(10) { dev.lastIn?.inPicture == true } && dev.lastIn?.phase == .picking && dev.lastIn?.serial == serial,
+          "the Mac says the panel is in the picture: the same wait, now said so")
     mac.hub.pickEnded(mac.connections[0], transfer: mac.picks[0].1, urls: chosen)
     let end = dev.inEnd(20)
     check(inPhases(dev) == ["picking", "receiving", "done"] && end?.serial == serial && end?.asked == true,

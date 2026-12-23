@@ -686,6 +686,7 @@ public enum FilesCopy {
         case .background?: return "Sending stopped when Sill left the screen. Send it again."
         case .cancelled?: return "The transfer was stopped."
         case .dark?: return "\(mac)’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on \(mac) when you’re at it."
+        case .tookTooLong?: return "Nobody chose files on \(mac) for \(Int(FilePolicy.panelLimit / 60)) minutes, so it stopped asking."
         case nil:
             let own = SafeText.label(message ?? "", limit: 200)
             return own.isEmpty ? "\(mac) couldn’t take the files." : own
@@ -778,6 +779,7 @@ public enum FilesCopy {
         case .background?: return "Sill left the screen"
         case .cancelled?: return "its person stopped it"
         case .dark?: return "the Mac's screen is dark"
+        case .tookTooLong?: return "nobody chose for \(Int(FilePolicy.panelLimit / 60)) minutes"
         case nil: return "a reason this build does not know"
         }
     }
@@ -863,13 +865,13 @@ public enum FilesMenu {
     }
 }
 
-// MARK: - Sill's menu on the Mac: its own transfers, the icon's drop, what it sends, the pick's panel
+// MARK: - Sill's menu on the Mac: its own transfers, the icon's drop, what it sends
 
 /// What the Mac shows of its own transfers and how it sends (docs/files-plan.md §7.5, #417's defects of 2026-12-15):
 /// each transfer either way in the status menu's card, with its percentage and Stop Transfer while it runs and its end
 /// for `endShownFor` after; which of the Mac's items it sends and how (a document saved as a package goes as a .zip, an
-/// app or a folder never); what a drop of files on Sill's menu bar icon does; and where a device's Get Files shows the
-/// Open panel, or why nobody could answer it.
+/// app or a folder never); and what a drop of files on Sill's menu bar icon does. Where a device's Get Files shows the Open
+/// panel is SillHost's PickPanel.
 extension FilesMenu {
     /// One transfer as Sill's menu shows it. The hub publishes it at each change (a whole percent at most).
     public struct Transfer: Equatable, Sendable {
@@ -980,6 +982,7 @@ extension FilesMenu {
         case .nothingChosen?: return "No files were chosen."
         case .background?: return "Sill left the screen on \(device)."
         case .dark?: return "This Mac’s screen is dark."
+        case .tookTooLong?: return "Nobody chose files for \(Int(FilePolicy.panelLimit / 60)) minutes."
         case nil: return byPeer ? "\(device) couldn’t take the files." : "It stopped."
         }
     }
@@ -1045,40 +1048,5 @@ extension FilesMenu {
     public static func drop(targets: Int, items: [MacItem]) -> Drop {
         guard targets > 0, !items.isEmpty, !items.contains(where: { sends($0) == .refused }) else { return .refused }
         return targets == 1 ? .send(0) : .choose
-    }
-
-    // MARK: A device's Get Files: where the Open panel shows
-
-    /// What streams when a device asks (one stream for every device): nothing, one window, or a desktop (one of the
-    /// Mac's displays or the Virtual Desktop).
-    public enum PickStream: Equatable, Sendable { case nothing, window, desktop }
-
-    public enum PickPlace: Equatable, Sendable {
-        /// On the display the devices are shown: it is in their picture.
-        case streamed
-        /// Where macOS puts it, for the person at the Mac; the device's chip says to choose on the Mac.
-        case mac
-        /// Nobody could see it: it closes at once and the device is told why (`FileReason.dark`).
-        case refuse
-    }
-
-    /// `panelInStreams`: whether the panel's window would be in a desktop's capture, which leaves Sill's own windows
-    /// out (true: its window belongs to another process; false: to Sill; nil: not known). A window's stream never has
-    /// the panel. A dark screen (Darken this Mac's screen) hides it from the person at the Mac.
-    public static func pickPlace(stream: PickStream, dark: Bool, panelInStreams: Bool?) -> PickPlace {
-        if stream == .desktop, panelInStreams == true { return .streamed }
-        return dark ? .refuse : .mac
-    }
-
-    /// The log's line for where a pick's panel went: "Files: the Open panel for iPad's Get Files is Sill's own window,
-    /// left on this Mac's screen." `owner`: whose window it is, in the log's words.
-    public static func pickPanelLine(device: String, owner: String, place: PickPlace) -> String {
-        let went: String
-        switch place {
-        case .streamed: went = "moved to the display the devices are shown"
-        case .mac: went = "left on this Mac's screen"
-        case .refuse: went = "closed, as this Mac's screen is dark and no stream shows it"
-        }
-        return "Files: the Open panel for \(device)'s Get Files is \(owner), \(went)."
     }
 }

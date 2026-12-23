@@ -129,7 +129,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy, and FilesMenu: Sill's menu's Send Files
   to ‹device›…, which devices it lists and its words, and the Open panel's; each transfer as the menu's card says it
   (`Transfer`, its percentage and end, Stop Transfer's title), what the Mac sends (`sends`: a package as a .zip, an
-  app or a folder never), a drop on the icon (`drop`), where a device's Get Files shows the panel (`pickPlace`); pure,
+  app or a folder never), a drop on the icon (`drop`), pure,
   `Tests/checks/files`). `SyncPlanner.swift` — the Sill Folder (docs/files-sync-plan.md; kind 49's ops
   `syncList`, `syncPlan`, `syncAsk`): its wire's entries and steps, which names and paths it takes (SyncNames,
   SyncPaths: folders inside it, §11), what to do with each file and folder from the index and both listings
@@ -138,7 +138,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
   place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only
   (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed; both
-  `Tests/checks/folder-sync`. `ISOKeys.swift` — the ISO keyboards'
+  `Tests/checks/folder-sync`. `SyncNotices.swift` — what a device says over the picture when that folder syncs
+  (docs/files-sync-plan.md §12): a round as events, a burst's words, and `Board`, which notice shows when; pure,
+  `Tests/checks/sync-notices`. `ISOKeys.swift` — the ISO keyboards'
   two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
   0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
   backslash): their usages, the window list's `keyRepeat` from which a Mac has them
@@ -265,7 +267,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the answer to a device's pick, read in parts within its acknowledgement
   window and handed to StreamServer's `sendFilePart` one at a time; stops at
   a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
-  _LOG, _FREE, _PICK and _OFFER; its Sill Folder (`FolderSync`, FolderSync.swift, folders inside it with a device
+  _LOG, _FREE, _PICK (with _PICK_WAIT and _PICK_VIEW) and _OFFER; where that pick's Open panel shows (`PickPanel`,
+  PickPanel.swift: which display, its frame there, when the Mac goes back to the app before it, the log's lines; pure,
+  `Tests/checks/pick-panel`; the picture is the coordinator's `showFilesPick`); its Sill Folder (`FolderSync`, FolderSync.swift, folders inside it with a device
   whose hello says `sync` 2 (TEST ONLY SILL_TEST_SYNC_FLAT: the top level alone),
   docs/files-sync-plan.md: a device's listing answered with a plan, the Mac's own steps,
   the index in Application Support/Sill/Sync, removed files to the Trash, the folder
@@ -1001,7 +1005,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `FilePanels` (the Open panels for files to a
   device: the menu's Send Files to ‹device›… and a device's Get Files from ‹Mac›…, `begin` only, apps dimmed,
-  a pick's panel placed by FilesMenu.pickPlace after reading whose window it is, closed by FileHub), `AppIdentity`
+  a pick's panel on the display the devices are shown, in front, following a step (SillHost's PickPanel), closed by
+  FileHub), `AppIdentity`
   (whether this launch is Sill.app itself, by its signing identifier, signature and bundle
   wherever it runs from, or the bare binary, the one test host; pure but for its reader,
   `Tests/checks/test-host`),
@@ -2089,7 +2094,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
   the clipboard chip's corner, which waits while it shows, and a transfer from
   the Mac: its question, Get Files waiting, the end with Show and Save to
-  Photos; A18C/F18C). Files from the Mac (docs/files-plan.md §8.4): the hello
+  Photos, and what the Sill Folder's sync did, SyncNotices; A18C/F18C). Files from the Mac (docs/files-plan.md §8.4): the hello
   says `files` 1; `DeviceFiles`' incoming side (asked about, or taken at once
   for this device's own pick; parts written as they come and acknowledged)
   and `DeviceInbox` (in DeviceFiles.swift: staging, the checks, 0644,
@@ -2436,6 +2441,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
   `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page;
+  `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted

@@ -41,6 +41,10 @@ enum SourceChange {
         case unlocked
         /// The source asked for could not start (`target`: what was asked for), so nothing streams.
         case couldNotStart(target: String)
+        /// The Desktop shows for a device's Get Files, with the Mac's Open panel in it (PickPanel).
+        case openPanel(device: String)
+        /// That panel is closed: what streamed before it comes back.
+        case openPanelClosed
         /// Sill is quitting.
         case quitting
         /// A path that gave no reason, named by its function.
@@ -74,6 +78,8 @@ enum SourceChange {
         case .locked: "the Mac is locked"
         case .unlocked: "the Mac unlocked"
         case .couldNotStart(let target): "\(target) could not start"
+        case .openPanel(let device): "\(device) asked for files, and the Mac's Open panel shows there"
+        case .openPanelClosed: "the Mac's Open panel is closed"
         case .quitting: "Sill is quitting"
         case .other(let caller): "the host's own reason (\(caller))"
         }

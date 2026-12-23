@@ -153,12 +153,13 @@ package final class FolderSync {
                                     macHeld: mine.held, deviceHeld: t.held ?? [], depth: depth)
         // The Mac's own steps first, in order (folders made, renames, removals): each only if its item is still what the
         // plan saw.
-        var done = 0
-        for s in plan.mac where disk.apply(s, away: removeAway) { done += 1 }
+        var done: [SyncStep] = []
+        for s in plan.mac where disk.apply(s, away: removeAway) { done.append(s) }
         index.base = plan.base
         saveIndex(index, key)
-        // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's.
-        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes, unreadable: mine.unreadable), c)
+        // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's. What the
+        // Mac did itself goes with it: the device's own changes, there (SyncNotices.macSteps).
+        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes, unreadable: mine.unreadable, did: done), c)
         connections[id] = c
         let signature = SyncPolicy.signature(plan)
         let stuck = !plan.isEmpty && SyncPolicy.stuck(signature, recent: dev.recent)
@@ -173,7 +174,7 @@ package final class FolderSync {
         dev.logged = true
         if testLog {
             print("Test sync: round with \(peer.name) (depth \(depth)): mac \(mine.entries.count) items, \(mine.folders) folders (\(mine.skipped) left out), device \(entries.count) "
-                  + "(\(plan.skippedDevice) left out), \(plan.held) held back; \(plan.mac.count) Mac steps (\(done) done), \(plan.device.count) device steps, "
+                  + "(\(plan.skippedDevice) left out), \(plan.held) held back; \(plan.mac.count) Mac steps (\(done.count) done), \(plan.device.count) device steps, "
                   + "\(plan.push.count) to it (\(round.pushing ? "offered" : "none offered")), \(plan.pull.count) from it, \(plan.conflicts) both kept, "
                   + "\(plan.clashes) file-and-folder names, \(plan.later) later"
                   + "\(stuck ? ", the same plan again: no next round asked" : "")")

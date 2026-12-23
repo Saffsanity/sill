@@ -489,6 +489,48 @@ do {
     check(gone.last(.offer) == nil, "the panel's late answer offers nothing")
 }
 
+do {
+    // Where the panel is, told to the device that asked and to no other; a pick ended from the main actor; the panel's time.
+    let rig = Rig("pick-shown")
+    let closed = PickBox()
+    rig.hub.onPickClosed = { id, transfer in closed.add(id, transfer) }
+    let pad = connection(), phone = connection()
+    rig.context(gives: true, takers: [pad, phone], peers: [pad: ("iPad", true), phone: ("iPhone", true)])
+    func said() -> [(FileTransfer, ObjectIdentifier)] { rig.flush(); return rig.box.all.filter { $0.0.knownOp == .picking } }
+    rig.hub.pickShown(pad, transfer: 90, inPicture: true)
+    check(said().isEmpty, "no pick: nothing said of a panel")
+    rig.offer(.pick(transfer: 90), from: pad)
+    rig.hub.pickShown(phone, transfer: 90, inPicture: true)
+    rig.hub.pickShown(pad, transfer: 91, inPicture: true)
+    check(said().isEmpty, "another device, another transfer: nothing said")
+    rig.hub.pickShown(pad, transfer: 90, inPicture: true)
+    check(said().map(\.0) == [.picking(transfer: 90, inPicture: true)] && said().first?.1 == ObjectIdentifier(pad), "in the picture: the device that asked is told")
+    rig.hub.pickShown(pad, transfer: 90, inPicture: false)
+    check(said().last?.0 == .picking(transfer: 90, inPicture: false), "on the Mac's own screen: told that")
+    rig.hub.endPick(phone, transfer: 90, .nothingChosen); rig.hub.endPick(pad, transfer: 91, .nothingChosen); rig.flush()
+    check(rig.last(.cancel) == nil && closed.all.isEmpty, "another device's or another pick ended: this one goes on")
+    rig.hub.endPick(pad, transfer: 90, .nothingChosen); rig.flush()
+    check(rig.last(.cancel).map { $0.transfer == 90 && $0.reason == "nothingChosen" && $0.message == nil } == true && closed.all.map(\.1) == [90],
+          "ended from the main actor: the device told, the panel closed")
+    rig.hub.pickShown(pad, transfer: 90, inPicture: true)
+    check(said().count == 2, "over: nothing more said of the panel")
+    // Its time runs out: a reason of its own, with words for a device from before it.
+    let slow = Rig("pick-time")
+    let shut = PickBox()
+    slow.hub.onPickClosed = { id, transfer in shut.add(id, transfer) }
+    slow.hub.panelLimit = 1
+    var c = FileHub.Context()
+    c.share = true; c.gives = true; c.folder = slow.folder; c.mac = "Mac mini"
+    c.peers[ObjectIdentifier(pad)] = FileHub.Peer(name: "iPad", paired: true, takesFiles: true)
+    slow.hub.update(c); slow.flush()
+    slow.offer(.pick(transfer: 92), from: pad)
+    let end = Date().addingTimeInterval(20)
+    while Date() < end, slow.last(.cancel) == nil { usleep(50_000) }
+    check(slow.last(.cancel).map { $0.transfer == 92 && $0.reason == "tookTooLong"
+        && $0.message == "Nobody chose files on Mac mini for 3 minutes, so it stopped asking." } == true, "nobody chose in its time: said so (\(String(describing: slow.last(.cancel))))")
+    check(shut.all.map(\.1) == [92], "and the panel closed")
+}
+
 // MARK: - Sill's menu: each transfer as it shows it, Stop Transfer, a package zipped, an app refused, a dark pick
 
 /// Waits (up to 20 s) for the hub's offer after a package's zip, made off its queue.
