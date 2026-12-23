@@ -86,8 +86,20 @@ MUTANTS = [
         "[.modifiers, .arrows] + (toggles.isEmpty ? [] : [.toggles(toggles)]) + [.tools(spotlight: spotlight)]"),
     ("M60 F1 to F12 beside the halves' caps on an iPad", "min(count, most, max(least, fits))", "min(count, max(least, fits))"),
     ("M61 Spotlight's cap always counted", "case .tools(let spotlight): return spotlight ? 2 : 1", "case .tools: return 2"),
-    ("M62 another word", "toggle == .microphone ? \"Mic\" : \"Camera\"", "toggle == .microphone ? \"Microphone\" : \"Camera\""),
+    ("M62 another word", "case .microphone: return \"Mic\"", "case .microphone: return \"Microphone\""),
     ("M63 the microphone's action for both", "toggles == [.camera] ? \"Show the camera key\"", "toggles.contains(.camera) ? \"Show the camera key\""),
+    # K12 Flip.
+    ("M64 Flip whether the camera is shared or not", "(camera && sharing ? [.flip] : [])", "(camera ? [.flip] : [])"),
+    ("M65 Flip without Camera", "(camera && sharing ? [.flip] : [])", "(sharing ? [.flip] : [])"),
+    ("M66 Flip before Camera", "(camera ? [.camera] : []) + (camera && sharing ? [.flip] : [])", "(camera && sharing ? [.flip] : []) + (camera ? [.camera] : [])"),
+    ("M67 settled at the start", "return (keeping.isEmpty ? stops : keeping).min { abs($0 - was) < abs($1 - was) } ?? 0", "return 0"),
+    ("M68 settled where it stood, a rest or not", "return (keeping.isEmpty ? stops : keeping).min { abs($0 - was) < abs($1 - was) } ?? 0", "return was"),
+    ("M69 settled at the same dot", "return (keeping.isEmpty ? stops : keeping).min { abs($0 - was) < abs($1 - was) } ?? 0", "return stops[min(max(0, stop), stops.count - 1)]"),
+    ("M70 a rest the row had not", "before.stops[min(max(0, stop), before.stops.count - 1)]", "before.stops[min(max(0, stop), 0)]"),
+    ("M71 the nearest, Camera there or not", "before.showsCamera(at: was) ? stops.filter(showsCamera) : []", "[Int]()"),
+    ("M72 back to Camera from anywhere", "before.showsCamera(at: was) ? stops.filter(showsCamera) : []", "stops.filter(showsCamera)"),
+    ("M73 Flip's word", "case .flip: return \"Flip\"", "case .flip: return \"Camera\""),
+    ("M74 Camera and Flip said as Mic too", "toggles == [.camera, .flip] ? \"Show the camera keys\"", "toggles == [.flip] ? \"Show the camera keys\""),
     # K8 the halves.
     ("M48 the second page without the gap", "var rests: [CGFloat] { [0, rowWidth + gap] }", "var rests: [CGFloat] { [0, rowWidth] }"),
     # K9 the words.

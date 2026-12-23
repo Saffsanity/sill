@@ -429,7 +429,7 @@ drawn once per state.
 | Setting | Where | Key | Default | Notes |
 |---|---|---|---|---|
 | Share Camera | the device's Settings panel, This iPad (This iPhone), after Share Clipboard | `Sill.shareCamera` (#193's) | off | per device, never sent; shown while the Mac says `camera` |
-| Camera (Front, Back) | under Share Camera while it is on | `Sill.cameraPosition` | `front` | sent as `position` |
+| Camera (Front, Back) | under Share Camera while it is on; Flip beside Camera in the key row changes the same choice (2026-12-23) | `Sill.cameraPosition` | `front` | sent as `position` |
 | Use iPhone and iPad cameras | Sill.app, Settings › Streaming, "Camera and Microphone (beta)" (§0; Devices in the first draft) | `deviceCamera` (`me.saffer.sill.mac`) | off | the Mac's alone; installs Sill Camera when turned on; applies at once |
 | Crop an upright picture to fill the frame | the same section, while the switch above it is on | `cameraFillsUpright` (`me.saffer.sill.mac`) | on | §24.3: off, the whole upright picture with black at its sides; the Mac's alone; applies with the next picture |
 | Remove Sill Camera… | the same section | none | | deactivates the extension (macOS may ask for an administrator) |

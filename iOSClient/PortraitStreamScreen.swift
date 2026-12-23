@@ -1080,7 +1080,7 @@ private enum Key {
     case spotlight
     /// F1 to F12, with the icon an Apple keyboard has on it (FunctionKeys.swift).
     case function(FunctionKey)
-    /// Mic or Camera: this device's Share Microphone or Share Camera (ShareKeys).
+    /// Mic, Camera or Flip: this device's Share Microphone, its Share Camera, and which camera that is (ShareKeys).
     case toggle(PhoneKeyRow.Toggle)
 
     #if DEBUG
@@ -1104,7 +1104,7 @@ private enum Key {
 /// and rests only with whole caps, as many as fit at 44 pt or wider, a dot for each place it rests at under it
 /// (`PhoneKeyStrip`). The halves' row with Function Keys on has F1 to F12 as a second page (`KeyPages`).
 /// Mic and Camera (ShareKeys), each while the Mac takes it from this device: right after shift on a phone and in the split
-/// row, after the last cap in the halves' one line, which then slides as the phone's does.
+/// row, after the last cap in the halves' one line, which then slides as the phone's does. Flip beside Camera while that is on.
 /// The Keyboard button is in row 1, and Spotlight is cmd then space on the keyboard (a latched ⌘ turns
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
@@ -1123,7 +1123,7 @@ struct KeyRow: View {
     /// Spotlight's panel is its own Mac window, so it only shows up in the stream while the whole
     /// desktop is the source. Anywhere else the key would be a cap that does something invisible.
     let showSpotlight: Bool
-    /// Mic and Camera: which are in the row, which are on, and what a tap does (none in the mockups' rows).
+    /// Mic, Camera and Flip: which are in the row, which are on, and what a tap does (none in the mockups' rows).
     var share = ShareKeys()
     /// Out of sight and touch under another row (the halves' key row while the laptop pose's key row
     /// stands alone above the software keyboard, #215): a cap held as that happens comes up at once, as
@@ -1311,7 +1311,8 @@ struct KeyRow: View {
 
     /// Mic or Camera: this device's Share Microphone or Share Camera, lit while it is on. Its state is the switch's alone, in
     /// the row's own colours: that the Mac uses it now is iOS's dot to say (Noah, 2026-12-23). A tap turns the switch, as in
-    /// Settings; it sends the Mac no key and leaves what is latched as it is.
+    /// Settings; it sends the Mac no key and leaves what is latched as it is. Flip is a button, never lit: Camera: Front | Back,
+    /// the other one.
     private func toggleCap(_ toggle: PhoneKeyRow.Toggle) -> some View {
         let on = share.on.contains(toggle)
         return cap(open: on, label: share.label(toggle), largeContent: PhoneKeyRow.Copy.word(toggle), action: { share.tap(toggle) }) {
@@ -1328,8 +1329,9 @@ struct KeyRow: View {
                     .offset(y: 12)
             }
         }
-        .accessibilityAddTraits(.isToggle)
+        .accessibilityAddTraits(toggle == .flip ? [] : .isToggle)
         .accessibilityValue(share.value(toggle))
+        .accessibilityInputLabels([share.label(toggle), PhoneKeyRow.Copy.word(toggle)])
     }
 
     // MARK: F1 to F12
@@ -1618,6 +1620,12 @@ private struct PhoneKeyStrip<Cap: View>: View {
                             }
                             .id(index)
                     }
+                }
+                // Caps come or gone under it (a tap on Camera brings Flip in): it settles at its nearest rest, where what was
+                // tapped is still in view (PhoneKeyRow.Strip.settled).
+                .onChange(of: groups) { was, _ in
+                    let to = strip.settled(from: PhoneKeyRow.Strip(rowWidth: geo.size.width, gap: gap, groups: was, least: least), at: stop)
+                    DispatchQueue.main.async { withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(to, anchor: .leading) } }
                 }
             }
         }

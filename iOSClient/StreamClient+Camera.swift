@@ -136,8 +136,20 @@ extension StreamClient {
         NotificationCenter.default.post(name: Self.shareCameraChanged, object: nil)
     }
 
-    /// Camera: Front | Back.
-    func cameraPositionChanged() { updateCamera(why: "the \(Self.cameraPosition) camera chosen") }
+    /// Camera: Front | Back moved, in Settings or by the key row's Flip: this window's camera, then every other window's, since
+    /// the choice is the device's; each draws its Flip afresh, whose words name the other camera.
+    func cameraPositionChanged() {
+        for client in [self] + SharedSwitches.others(than: self) {
+            client.updateCamera(why: "the \(Self.cameraPosition) camera chosen")
+            client.objectWillChange.send()
+        }
+    }
+
+    /// The key row's Flip: the other camera, kept as Settings keeps it. Its pictures go as they are, neither camera's mirrored.
+    func flipCamera() {
+        UserDefaults.standard.set(CameraPolicy.other(Self.cameraPosition), forKey: Self.cameraPositionKey)
+        cameraPositionChanged()
+    }
 
     /// A move handed the session to its new connection (`finishMove`): the Mac knows the new one afresh, so the offer
     /// goes again on it (no claim) and the camera waits for its kind 16; the capture stays warm meanwhile.

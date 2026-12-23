@@ -19,11 +19,13 @@ import CoreGraphics
 /// Scrollable and snappable the same way the arrow keys and f1-f12 work"; "Put the icons right after shift"): Share Microphone
 /// and Share Camera as caps, each there only while this Mac takes it from this device (MicrophonePolicy.offersKey,
 /// CameraPolicy.offersKey), right after shift, before the arrows. With either the row slides, or holds them all where they fit
-/// (the iPhone Duo's cover: eight caps).
+/// (the iPhone Duo's cover: eight caps). Flip (Noah, 2026-12-23: "a camera flip front/back toggle … alongside the camera on/off
+/// toggle and mic toggle") right beside Camera, while Camera is there and this device's Share Camera is on: Camera: Front | Back
+/// of Settings, the other one. So a tap on Camera changes the row, which then settles where Camera is still in view (`settled`).
 ///
 /// The halves' key row (an iPad's, the iPhone Duo's inner display upright, the laptop pose's row over the keyboard) has the
 /// arrows already; Function Keys adds F1 to F12 there as a second page of the same row, which snaps the same way (`Pages`).
-/// Mic and Camera come after its last cap there (`halves`): its twelve fill the row, and Keyboard has to stay in reach. Its
+/// Mic, Camera and Flip come after its last cap there (`halves`): its twelve fill the row, and Keyboard has to stay in reach. Its
 /// split row (an iPad window narrower than 600 pt) has them right after shift, in its first line.
 ///
 /// A row is one ordered list of groups, and where it rests, what VoiceOver offers and which cap is which all follow from that
@@ -66,12 +68,13 @@ enum PhoneKeyRow {
         }
     }
 
-    /// This device's share switches as caps of the row: Share Microphone and Share Camera.
-    enum Toggle: Hashable, CaseIterable { case microphone, camera }
+    /// This device's share switches as caps of the row, Share Microphone and Share Camera, and which camera it shares.
+    enum Toggle: Hashable, CaseIterable { case microphone, camera, flip }
 
-    /// The toggles in the row, in their order: each while this Mac takes it from this device.
-    static func toggles(microphone: Bool, camera: Bool) -> [Toggle] {
-        (microphone ? [.microphone] : []) + (camera ? [.camera] : [])
+    /// The toggles in the row, in their order: Mic and Camera each while this Mac takes it from this device; Flip beside Camera
+    /// while this device shares its camera (`sharing`: Share Camera is on for this Mac).
+    static func toggles(microphone: Bool, camera: Bool, sharing: Bool) -> [Toggle] {
+        (microphone ? [.microphone] : []) + (camera ? [.camera] : []) + (camera && sharing ? [.flip] : [])
     }
 
     /// The groups a phone's row has with these switches, the toggles right after shift.
@@ -166,6 +169,27 @@ enum PhoneKeyRow {
             return (cap, stop ?? cap)
         }
 
+        /// The rest the row settles at after its caps changed under it, from `before` at its rest `stop`: the nearest, and where
+        /// Camera was in view, the nearest with it still there: a tap on Camera brings Flip in or takes it out, and never slides
+        /// Camera away.
+        func settled(from before: Strip, at stop: Int) -> Int {
+            let was = before.stops[min(max(0, stop), before.stops.count - 1)]
+            let keeping = before.showsCamera(at: was) ? stops.filter(showsCamera) : []
+            return (keeping.isEmpty ? stops : keeping).min { abs($0 - was) < abs($1 - was) } ?? 0
+        }
+
+        /// Whether Camera is in view with the cap `stop` at the leading edge.
+        private func showsCamera(at stop: Int) -> Bool {
+            var first = 0
+            for group in groups {
+                if case .toggles(let toggles) = group, let i = toggles.firstIndex(of: .camera) {
+                    return stop <= first + i && first + i < stop + whole
+                }
+                first += group.caps
+            }
+            return false
+        }
+
         /// The groups VoiceOver's actions offer where the row stands, slid `scrolled` from its start: each one not all in view
         /// there, but F1 to F12 where some of them are at the leading edge.
         func offered(scrolled: CGFloat) -> [Group] {
@@ -224,15 +248,22 @@ enum PhoneKeyRow {
         static let title = "Arrow Keys"
         /// Under the switch.
         static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
-        /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera).
-        static func word(_ toggle: Toggle) -> String { toggle == .microphone ? "Mic" : "Camera" }
+        /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera),
+        /// and Flip's camera to come (CameraPolicy.Copy.flip).
+        static func word(_ toggle: Toggle) -> String {
+            switch toggle {
+            case .microphone: return "Mic"
+            case .camera: return "Camera"
+            case .flip: return "Flip"
+            }
+        }
         /// VoiceOver's action on every cap of the row that slides (#293's), one for each group not in view (`offered`).
         static func show(_ group: Group) -> String {
             switch group {
             case .modifiers: return "Show the modifier keys"
             case .toggles(let toggles):
                 return toggles == [.microphone] ? "Show the microphone key" : toggles == [.camera] ? "Show the camera key"
-                    : "Show the microphone and camera keys"
+                    : toggles == [.camera, .flip] ? "Show the camera keys" : "Show the microphone and camera keys"
             case .arrows: return "Show the arrow keys"
             case .tools: return "Show the keyboard key"
             case .functions: return "Show the function keys"

@@ -24,6 +24,11 @@ enum CameraPolicy {
         return camera >= CameraCodec.generation ? .enabled : .disabled
     }
 
+    /// The other camera: what the key row's Flip changes Camera: Front | Back to.
+    static func other(_ position: String) -> String {
+        CameraCodec.position(position) == CameraCodec.positionBack ? CameraCodec.positionFront : CameraCodec.positionBack
+    }
+
     /// Whether the key row has Camera (PhoneKeyRow, ShareKeys): while this Mac takes this device's camera, its switch on, Sill
     /// Camera ready and this device paired (`state`, kind 16's word), whatever Share Camera says here.
     static func offersKey(row: Row, state: String?) -> Bool {
@@ -307,6 +312,11 @@ enum CameraPolicy {
         /// The state VoiceOver reads after "Share Camera" on the key row's Camera; `capturing`: the camera runs for ‹Mac› now.
         static func keySpoken(on: Bool, capturing: Bool, app: String?, mac: String) -> String {
             on ? (capturing ? "On. \(app ?? "An app") on \(mac) is using this camera." : "On") : "Off"
+        }
+
+        /// VoiceOver's name for the key row's Flip, `position` the camera chosen now: the one a tap changes to.
+        static func flip(position: String) -> String {
+            CameraPolicy.other(position) == CameraCodec.positionBack ? "Switch to Back Camera" : "Switch to Front Camera"
         }
 
         /// The footnote under the row: the Mac's word (kind 16's camera), the pause, or what the switch does.

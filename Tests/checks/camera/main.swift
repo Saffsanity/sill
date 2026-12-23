@@ -3,7 +3,7 @@ import Foundation
 // The device's rules for Share Camera (CameraPolicy, CameraPacing; docs/camera-plan.md §6.1, §6.2 with §0's
 // settlement), compiled with Sources/StreamProtocol as one module (module.txt): the row, offering and
 // capturing over every combination of their inputs, the pause's order, the format, the heat, the bitrate and
-// its steps, the keyframes, the key row's Camera, every word; then the send budget on a virtual clock: a link of 1, 2, 5,
+// its steps, the keyframes, the key row's Camera and Flip, every word; then the send budget on a virtual clock: a link of 1, 2, 5,
 // 20 and 100 Mbit/s carrying the camera and a person's taps, against the budget's promises.
 var failures = 0
 var checks = 0
@@ -305,6 +305,12 @@ for state in ["off", "notReady", "unpaired"] {
 for row in [P.Row.hidden, .updateMac, .disabled] {
     check(!P.offersKey(row: row, state: nil) && !P.offersKey(row: row, state: "idle"), "none where Settings has no switch to turn: \(row)")
 }
+
+// MARK: - Flip in the key row: the other of Camera: Front | Back
+
+check(P.other("front") == "back" && P.other("back") == "front", "the other camera")
+check(P.other("") == "back" && P.other("later") == "back", "a choice this build does not know is the front one, as everywhere: the other is the back one")
+check(C.flip(position: "front") == "Switch to Back Camera" && C.flip(position: "back") == "Switch to Front Camera", "VoiceOver says which camera a tap changes to")
 
 // MARK: - The words
 

@@ -80,6 +80,9 @@ M = [
     ("Camera at a Mac whose switch is off", F, "        row == .enabled && state != CameraState.off", "        row != .hidden && state != CameraState.off"),
     ("Camera on an unpaired device", F, " && state != CameraState.unpaired", ""),
     ("Camera before Sill Camera is ready", F, " && state != CameraState.notReady && state", " && state"),
+    ("Flip to the camera it has", F, "CameraCodec.position(position) == CameraCodec.positionBack ? CameraCodec.positionFront", "CameraCodec.position(position) != CameraCodec.positionBack ? CameraCodec.positionFront"),
+    ("Flip from a camera this build does not know to the front one", F, "        CameraCodec.position(position) == CameraCodec.positionBack ? CameraCodec.positionFront : CameraCodec.positionBack", "        position == CameraCodec.positionFront ? CameraCodec.positionBack : CameraCodec.positionFront"),
+    ("Flip says the camera it has", F, "CameraPolicy.other(position) == CameraCodec.positionBack ?", "CameraCodec.position(position) == CameraCodec.positionBack ?"),
     ("in use said while it is not", F, "on ? (capturing ? ", "on ? (app != nil ? "),
     ("a sign of Sill's own promised", F, "and a green dot shows when it’s on.", "and Sill shows when it’s on."),
     # The words.

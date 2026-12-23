@@ -15,6 +15,15 @@ show sideways."
   so Camera comes in with the arrows, one slide on; six on an SE, both one slide on. The halves' one line (the inner display
   upright, an iPad, the laptop pose's row): after its last cap, since its twelve fill it and Keyboard has to stay in reach. An
   iPad window narrower than 600 pt has two lines: right after shift, in the first.
+- **Flip** (`Toggle.flip`; Noah, the same night: "it would be nice if a camera flip front/back toggle was added to the command
+  bar alongside the camera on/off toggle and mic toggle"): right beside Camera, only while Camera is there and Share Camera is
+  on. A tap is `flipCamera`: Settings' own Camera: Front | Back (`Sill.cameraPosition`), the other one, for every window; a
+  button, never lit; VoiceOver says the camera it changes to. Nothing is mirrored, either camera, as before. So a tap on Camera
+  changes the row under the finger: `Strip.settled` takes it to the nearest rest that still has Camera in view (the nearest
+  alone hid Camera behind F1 on some wide rows; the check found it).
+- **The Duo's cover holds eight keys**: Mic and Camera at rest, Flip one slide on. Nine would be 41.6 pt each, under a touch
+  target's 44. Without Mic, Camera and Flip both fit. Seven fit an iPhone 17 Pro: Flip comes in with Camera, one slide on. An
+  iPad, full width or its compact window, shows all three; the Duo's inner display has them one slide on.
 - **For the order and widths Noah wants later**: a row is one ordered list of groups; its caps, its rests and VoiceOver's
   actions all follow from the list, and no index is written down. Another order is another list; widths would go in `Strip`.
 - **The signs are gone**: the orange Microphone, the Camera strip with Stop, Full Screen's camera symbol, "Camera Paused".
@@ -30,7 +39,8 @@ show sideways."
 - Merging #594: conflicts in PortraitStreamScreen, HostSettingsPanel, SettingsMenus, the settings-menus check and LAYOUT.md, both
   sides kept (Function Keys right after Arrow Keys, then Keyboard When Apps Opens).
 
-Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 137 lines, `system-dots` 74, `chip-corner`, `repo-rules`
+Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 154 lines (49,358 taps on Camera
+among them), `camera` 271 with Flip's words, and the mutants Flip added, 11 of 11 in `phone-key-row` and 3 of 3 in `camera`; `system-dots` 74, `chip-corner`, `repo-rules`
 13 of 13; 3 of 3 new mutants of `duo`. Queued as this was written: `run-all`, the mutants of `phone-key-row`, `system-dots` and
 `chip-corner` and the new ones of `microphone` and `camera`, the photos (`row-toggles-duo.cases`).
 

@@ -1,4 +1,4 @@
-# Mic and Camera in the key row (PhoneKeyRow.Toggle, ShareKeys) and the picture without Sill's own signs (SystemDots), on the
+# Mic, Camera and Flip (there while Share Camera is on) in the key row (PhoneKeyRow.Toggle, ShareKeys) and the picture without Sill's own signs (SystemDots), on the
 # agents' Duo (iOS 27.1). The simulator has no microphone's or camera's dot: what shows here is the status bar iOS draws it with.
 #   Scripts/harness-photos.sh Scripts/harness-photos/row-toggles-duo.cases
 # The Duo's cover: both off, both on and in use, with the arrows and F1 to F12 at the arrows; Mic alone; neither (the Mac's
@@ -6,11 +6,14 @@
 cover-off             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase ready -SillCameraCase idle
 cover-on              -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1
 cover-arrows          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll arrows
+cover-flip-rest       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase inuse -Sill.shareCamera 1
+cover-flip            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase inuse -Sill.shareCamera 1 -SillKeyScroll toggles
 cover-mic             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase off
 cover-neither         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase off -SillCameraCase unpaired
 # An iPhone 17 Pro (seven caps) at rest and slid, an SE (six), Display Zoom's 320 pt.
 phone-on              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1
 phone-toggles         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll toggles
+phone-flip            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1 -SillKeyScroll toggles
 se-toggles            -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -SillKeyScroll toggles
 zoom-toggles          -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll toggles
 # The halves: the inner display upright at rest and slid, the laptop pose, an iPad's compact window (its split row).
@@ -18,6 +21,7 @@ inner-rest            -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -
 inner-toggles         -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1 -SillActive desktop -SillKeyScroll toggles
 laptop-toggles        -SillLayout 669x951 -SillHinge half --pose=laptop -SillMicCase waiting -SillCameraCase idle -Sill.functionKeys 1 -SillKeyScroll toggles
 pad-compact           -SillLayout 500x710 -SillIdiom pad -SillMicCase waiting -SillCameraCase idle
+pad-compact-flip      -SillLayout 500x710 -SillIdiom pad -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1
 # iOS's own status bar on the simulator's real screens while the microphone runs, with the controls and in Full Screen, and
 # without it running (hidden, as before); Settings clear of it; the console's `dots:` lines.
 bar-side              -SillLayout device --pose=flat-landscape -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --log --wait=5
