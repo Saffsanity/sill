@@ -1,3 +1,0 @@
-# Compiled as one module by ../module.py, with main.swift.
-iOSClient/SystemDots.swift
-iOSClient/DuoPosture.swift

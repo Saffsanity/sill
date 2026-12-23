@@ -6,7 +6,7 @@ import StreamProtocol
 /// corner; StreamScreen draws what this says.
 ///
 /// (From 2026-12-21 to 2026-12-23 this was LiveSigns: the corner also held signs of Sill's own that this device's microphone
-/// and camera were live on the Mac. Noah, 2026-12-23: "seems like clutter to me", "iOS will already have a symbol"; SystemDots.)
+/// and camera were live on the Mac. Noah, 2026-12-23: "seems like clutter to me", "iOS will already have a symbol".)
 enum ChipCorner {
     /// From the picture's edges.
     static let inset: CGFloat = 8
