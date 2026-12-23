@@ -847,6 +847,36 @@ check(FullScreenLight.action(ordinary) == "Full screen" && FullScreenLight.actio
 check(FullScreenLight.spoken(ordinary, active: false) == "Numbers window: Budget" && FullScreenLight.spoken(ordinary, active: true) == "Numbers window: Budget, showing now"
       && FullScreenLight.spoken(inFullScreen, active: true) == "Numbers window: Budget, in full screen, showing now", "VoiceOver's words for the thumbnail")
 
+// A window minimized to the Mac's Dock (Noah, 2026-12-23): listed still, `minimized` true or nothing, additive as
+// `fullScreen`; and what a device makes of it: VoiceOver's words, the yellow light, the Apps list's row.
+var inDock = ordinary
+inDock.minimized = true
+check(json(inDock).contains(#""minimized":true"#) && Wire.decode(WindowInfo.self, from: Wire.encode(inDock)) == inDock, "a minimized window says so and round-trips: \(json(inDock))")
+check(ordinary.minimized == nil && !json(ordinary).contains("minimized") && ordinary != inDock, "any other window's leaves the key out, and the two differ, so a list that changes only by it goes out")
+check(Wire.decode(WindowBefore.self, from: Wire.encode(inDock)) == before && Wire.decode(WindowInfo.self, from: Wire.encode(before))?.minimized == nil,
+      "a device from before it reads the window and skips it; an older Mac's window decodes, minimized nil")
+check(FullScreenLight.spoken(inDock, active: false) == "Numbers window: Budget, minimized", "VoiceOver says that it is minimized")
+check(MinimizedWindow.light(ordinary) == ("Minimize", "minus", "Minimize window") && MinimizedWindow.light(inDock) == ("Bring Back", "plus", "Bring back from the Dock")
+      && MinimizedWindow.symbol == "dock.arrow.down.rectangle", "the yellow light minimizes, and brings one in the Dock back")
+func windowsOf(_ minimized: [Bool]) -> [WindowInfo] {
+    minimized.enumerated().map { i, m in var w = WindowInfo(id: UInt32(i + 1), title: "", appName: "Notes", bundleID: "n", width: 800, height: 600); if m { w.minimized = true }; return w }
+}
+check([[false], [false, false], [true, false], [true], [true, true]].map { MinimizedWindow.count(windowsOf($0)) } == ["1 window", "2 windows", "2 windows", "Minimized", "2 minimized"]
+      && MinimizedWindow.count([]) == "0 windows", "the Apps list's words beside an open app")
+func nextOf(_ minimized: [Bool], _ streaming: UInt32?) -> UInt32? { MinimizedWindow.next(of: windowsOf(minimized), streaming: streaming)?.id }
+check(nextOf([false, false, false], nil) == 1 && nextOf([false, false, false], 1) == 2 && nextOf([false, false, false], 3) == 1 && nextOf([false], 1) == 1 && nextOf([false, false], 9) == 1,
+      "an app's row shows its first window, then each in turn, as before")
+check(nextOf([true, false, true, false], nil) == 2 && nextOf([true, false, true, false], 2) == 4 && nextOf([true, false, true, false], 4) == 2 && nextOf([true, false], 2) == 2,
+      "never one in the Dock while another is not")
+check(nextOf([true, true], nil) == 1 && nextOf([true, true], 1) == 2 && nextOf([], nil) == nil, "with none but those: the first of them, and the next")
+
+// The Desktop button goes back from an app in the Mac's full screen (Noah, 2026-12-23): `desktopReturns`, true or nothing.
+var returning = named
+returning.desktopReturns = true
+check(json(returning).contains(#""desktopReturns":true"#) && Wire.decode(WindowList.self, from: Wire.encode(returning))?.desktopReturns == true, "a list says that the button goes back, and it round-trips")
+check(named.desktopReturns == nil && !json(named).contains("desktopReturns") && decodedOld != nil && decodedOld?.desktopReturns == nil, "left out otherwise, and nil from an older host")
+check(Wire.decode(ReaderOf173.self, from: Wire.encode(returning)).map { $0.desktopDisplays == 2 && $0.desktopDisplay == 1 } == true, "an older device skips it and reads the stops")
+
 // Recording the stream (#284, docs/recording-plan.md): a device's stats say `recording` true while it records,
 // and a host that shows it says `recordings` 1 in its window list. Display only, and additive both ways: a
 // device that is not recording leaves the key out (never false), a host before it skips the key, a device

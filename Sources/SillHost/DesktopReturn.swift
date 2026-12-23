@@ -118,7 +118,10 @@ struct DesktopReturn: Equatable {
         mutating func next(_ spaces: MacSpaces?, elapsed: Double, refused: Bool = false) -> Step {
             guard let s = spaces?.screens.first(where: { $0.key == key }) else { return .givenUp }
             // That desktop was removed meanwhile: any other that shows is back.
-            guard let to = s.spaces.firstIndex(where: { $0.id == desktop }) else { return s.showing?.desktop == true ? .here : .givenUp }
+            guard let to = s.spaces.firstIndex(where: { $0.id == desktop }) else {
+                if s.showing?.desktop == true { return .here }
+                return from != nil && elapsed < Self.patience ? .wait : .givenUp
+            }
             if s.shown == desktop { return .here }
             if refused {
                 guard steps == 0 else { return .givenUp }

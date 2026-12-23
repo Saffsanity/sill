@@ -158,6 +158,15 @@ check("once an app", CatalogWindows.stripLines(look([W, V], nil, [D]), [W, V], n
 var said2: Set<String> = []
 check("none for a toolbar that was never a tile", CatalogWindows.stripLines(look([low, thin], nil, [book]), [low, thin], names: [:], named: &said2).isEmpty)
 
+// MARK: Windows minimized to the Dock (Noah, 2026-12-23)
+
+check("in the Dock: an app's window the window server calls so, on no screen", CatalogWindows.minimized([1, 5, 6, 77], onScreen: [4], all: every) == [1, 5, 6])
+check("one a screen still shows, on its way, is the screen's", CatalogWindows.minimized([1, 6], onScreen: [1], all: every) == [6])
+check("no helper's, nor one too small for a tile", CatalogWindows.minimized([8, 9], onScreen: [], all: [win(8, rect(0, 0, 80, 80)), win(9, rect(0, 0, 800, 600), listable: false)]).isEmpty)
+check("closed or hidden, not minimized: not", CatalogWindows.minimized([], onScreen: [], all: every).isEmpty)
+check("every window is asked for once for one newly there, not at each look", CatalogWindows.asksForAll(minimized: [6], asked: []) && CatalogWindows.asksForAll(minimized: [5, 6], asked: [6])
+      && !CatalogWindows.asksForAll(minimized: [6], asked: [6, 5]) && !CatalogWindows.asksForAll(minimized: [], asked: []))
+
 // MARK: Tabs (#366): a window that is only away is none that was replaced
 
 let tab1 = CatalogWindows.Tab(id: 1, pid: 7, x: 0, y: 0, width: 1512, height: 982), tab2 = CatalogWindows.Tab(id: 2, pid: 7, x: 0, y: 0, width: 1512, height: 982)
@@ -408,7 +417,9 @@ for seed in 0..<3000 {
         if let id = active, mac.wins.first(where: { $0.p.id == id }).map({ $0.minimized }) ?? true { active = nil; running = nil }
         // The catalog's look.
         looks += 1
-        let on = mac.onScreen, spaces = mac.spaces()!
+        let on = mac.onScreen
+        var spaces = mac.spaces()!
+        spaces.minimized = Set(mac.wins.filter(\.minimized).map(\.p.id))
         last = spaces.desktops(after: last)
         let covered = spaces.covered(last: last), shown = Set(on.map(\.id))
         let asks = CatalogWindows.asksForAll(onScreen: shown, spaces: spaces, covered: covered, streaming: active)
@@ -422,11 +433,14 @@ for seed in 0..<3000 {
             check("seed \(seed): its part of its display is all below the camera: \(area)", area.maxY == s.frame.maxY && area.width == s.frame.width
                   && (area.minY == s.frame.minY || area.minY == s.frame.minY + s.camera))
         }
-        // No tab ever switched here, so no window follows another.
+        // The windows in the Dock, listed and marked: every one an app's own, no other.
+        let dock = CatalogWindows.minimized(spaces.minimized, onScreen: shown, all: mac.wins.map(\.p))
+        check("seed \(seed): in the Dock \(dock.sorted())", dock == Set(mac.wins.filter { $0.minimized && $0.isStripOf == nil }.map(\.p.id)) && dock.isDisjoint(with: listed))
+        // No tab ever switched here, so no window follows another: one minimized is not replaced by the next at its place.
         func tab(_ p: P) -> CatalogWindows.Tab { .init(id: p.id, pid: p.pid, x: p.frame.minX, y: p.frame.minY, width: p.frame.width, height: p.frame.height) }
         let now = on.filter { listed.contains($0.id) }.map(tab)
         let known = Set(mac.wins.map(\.p.id))
-        let swaps = CatalogWindows.tabSwaps(from: tabs.filter { t in known.contains(t.id) && !(mac.wins.first { $0.p.id == t.id }!.minimized) }, to: now, away: spaces.open.subtracting(shown))
+        let swaps = CatalogWindows.tabSwaps(from: tabs.filter { t in known.contains(t.id) }, to: now, away: spaces.open.union(spaces.minimized).subtracting(shown))
         check("seed \(seed): nothing followed: \(swaps)", swaps.isEmpty)
         tabs = mac.wins.map(\.p).filter { listed.contains($0.id) }.map(tab)      // the catalog keeps every tile's, away or not
         // The coordinator's follow: at rest within two looks, and then what a device sees is what the rule says.
@@ -468,6 +482,13 @@ check("a thumbnail tapped with Bring Windows to the Desktop on: by itself at onc
       host.range(of: "if let id = listed, catalog.fullScreen[id] != nil {").map { a in host.range(of: "if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }").map { a.lowerBound < $0.lowerBound } ?? false } ?? false)
 check("the list leaves the toolbar's window out and marks what is in full screen", catalog.contains("filter { $1.listable && !strips.contains($1.id) }")
       && catalog.contains("if look.fullScreen[w.windowID] != nil { info.fullScreen = true }"))
+check("the list has the windows in the Dock marked, and nothing that streams or launches one goes by them",
+      catalog.contains("if inDock.contains(w.windowID) { info.minimized = true }") && catalog.contains("infos = newListed.filter { $0.minimized != true }")
+      && catalog.contains("windows = everyListed.filter { !inDock.contains($0.windowID) }") && host.contains("WindowList(macName: macName, windows: catalog.listed,"))
+check("minimized while it streams: the Desktop, by the host itself, for no device asks while the window is listed",
+      host.contains("if catalog.minimized[id] != nil { missingPolls = 0; await select(.desktop, why: .minimized); return }"))
+check("a pick brings it out before anything that streams is touched", host.range(of: "guard await bringOutOfDock(id), picks == mine else { return }").map { a in
+      host[a.upperBound...].prefix(200).contains("await handlePick(source, why: why, caller: caller)") } == true)
 check("the stage makes no display for a window in the Mac's full screen", stage.contains("if placement?.windowID != p.windowID, WindowSizer.isFullScreen(p.element) { throw Failure.inFullScreen }\n\n        // (3)"))
 
 print("\(passes) passed, \(fails) failed; \(looks) looks, \(restarts) pictures made again, \(brought) Spaces brought")
