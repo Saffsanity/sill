@@ -30,7 +30,7 @@ package struct HostConfig: Equatable, Sendable {
     /// default: while it is on the kernel keeps AWDL up and the Mac's one radio leaves its Wi-Fi
     /// channel up to ~97 ms every 524 ms (CLAUDE.md, trackpad stutter). The listener's, not the
     /// pipeline's: a change replaces the listener (StreamServer.setPeerToPeer) and never restarts
-    /// the stream.
+    /// the stream. On, it rests while a device is connected another way (DirectRest).
     package var directWireless: Bool
     /// Remote access: the remote door runs (TLS 1.3, paired devices only; RemoteAccess). The Mac's
     /// alone: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying`

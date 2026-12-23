@@ -557,6 +557,17 @@ enum DebugHooks {
                 try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("privacy-hint-\(hintName).png"))
             }
         }
+        // Direct Wireless Connection's section: off, on, and with the hint that it isn't used (DirectUse;
+        // pane-direct-<state>).
+        for (sampleName, on, hint) in [("off", false, false), ("on", true, false), ("unused", true, true)] {
+            let section = Form { DirectWirelessSection(on: .constant(on), hint: hint, answer: { _ in }) }
+                .formStyle(.grouped)
+                .frame(width: 520)
+                .background(Color(nsColor: .windowBackgroundColor))
+            for (name, appearance) in appearances {
+                render(section, appearance: appearance, to: out.appendingPathComponent("pane-direct-\(sampleName)-\(name).png"))
+            }
+        }
         for (sampleName, verdict) in firewallSamples {
             let section = Form { FirewallSection(verdict: verdict) }
                 .formStyle(.grouped)
@@ -778,6 +789,19 @@ enum DebugHooks {
             for (name, appearance) in appearances {
                 render(StatusCard(presentation: p).padding(.vertical, 4).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("card-\(sample.name)-\(name).png"))
+            }
+        }
+        // Direct Wireless Connection on: its subtitle while it rests, and the hint that it isn't used; the glyph stays.
+        if let idle = samples().first(where: { $0.name == "idle" }) {
+            var config = model.settings.config
+            config.directWireless = true
+            for (label, resting, hint) in [("direct-resting", true, false), ("direct-unused", false, true)] {
+                var snapshot = idle.snapshot
+                snapshot.directResting = resting
+                let p = StatusText.present(snapshot: snapshot, permissions: idle.permissions, startupError: nil, hasCoordinator: true)
+                let entries = MenuBuilder.entries(presentation: p, config: config, login: login, permissions: idle.permissions, directHint: hint)
+                menuText += "=== \(label) (glyph: \(p.glyph), tooltip: \(p.tooltip))\n"
+                menuText += MenuBuilder.dump(entries, card: p) + "\n"
             }
         }
         // A newer release found (0.4 against 0.3): the idle menu with its item; the glyph stays.

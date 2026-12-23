@@ -1102,6 +1102,7 @@ package final class StreamCoordinator {
                 MainWork.began("a device's arrival")
                 let id = ObjectIdentifier(connection)
                 self.routes[id] = route
+                if link == .direct { self.onDirectSession?() }
                 // Lock this Mac when the last device leaves, Only after a device away from home: this visit had one
                 // (after the count that took it, which the server reported first).
                 self.privacy.joined(away: route.isAway)
@@ -1430,11 +1431,16 @@ package final class StreamCoordinator {
         server.onClientRouteChanged = { [weak self] connection, route in
             let id = ObjectIdentifier(connection)
             Task { @MainActor in
+                if route == .direct { self?.onDirectSession?() }
                 self?.status.update {
                     guard let i = $0.devices.firstIndex(where: { $0.id == id }) else { return }
                     $0.devices[i].route = route
                 }
             }
+        }
+        // Direct Wireless rests while a device is connected another way (DirectRest): the menu says so.
+        server.onDirectResting = { [weak self] resting in
+            Task { @MainActor in self?.status.update { $0.directResting = resting } }
         }
         // A device's hello names it before its first stats (a second later): the card shows
         // "iPad (iPad14,1)" from the first moment instead of an address. Its stats replace it, as
@@ -1767,6 +1773,9 @@ package final class StreamCoordinator {
     /// characters of its key and the icon's name, for Sill.app's menu bar icon (MenuBarIcon, issue #495). Unset (the
     /// CLI): nothing listens. Set it before `start`.
     package var onDeviceIcon: (@MainActor (_ keyPrefix: String, _ icon: String) -> Void)?
+    /// A device is connected directly (peer-to-peer Wi-Fi): Sill.app notes that Direct Wireless is used (DirectUse).
+    /// Unset (the CLI): nothing listens. Set it before `start`.
+    package var onDirectSession: (@MainActor () -> Void)?
 
     /// New settings from the app or a device, applied live. Synchronous: validated, the virtual
     /// display kept off without the AppKit loop, compared with the target, told to every device.

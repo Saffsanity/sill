@@ -2277,7 +2277,15 @@ it, the way AirDrop does: Sill then also advertises over, and accepts
 connections from, peer-to-peer Wi-Fi (AWDL). It is off by default, also after
 updating from a Sill that always used AWDL, because while it is on the Mac's
 Wi-Fi keeps leaving its network's channel (up to ~100 ms twice a second), which
-made Wi-Fi streams stutter. With it on, a device that shares a network with the
+made Wi-Fi streams stutter. Since 0.7.1 it rests while a device is connected
+another way (Ethernet, Wi-Fi, the cable, from away): 2 s after the device
+connects the Mac stops offering the direct path, without dropping anyone, and
+offers it again once no device has been connected for 10 s. The switch stays on
+meanwhile. So a second device can connect directly only while no device is
+connected another way; one connected directly keeps the path offered. With no
+device connected the Mac's Wi-Fi still pays, so after two weeks on without a
+direct connection Sill for Mac says so once, in the menu and in Settings, with
+Turn Off and Keep On. With it on, a device that shares a network with the
 Mac still streams over the network: one that got onto AWDL anyway moves there by
 itself, without dropping the stream, once the network has listed the Mac for
 two seconds (and only to that same Mac, never to another of the same name).

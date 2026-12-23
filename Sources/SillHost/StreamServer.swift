@@ -472,8 +472,11 @@ final class StreamServer {
     // awdl0 record for minutes (5 of 5), while 0.25 s and more removed it cleanly (6 of 6). So:
     // cancel, wait for `.cancelled`, bind the same port at once without a service (a device
     // connecting in those milliseconds is refused and retries), and advertise `advertiseDelay` later.
-    // The only connections a change ends: once a replacement with it off is advertised, those of
-    // the devices still on peer-to-peer Wi-Fi (`disconnectPeerToPeerClients`).
+    // The only connections a change ends: once a replacement with the setting off is advertised, those
+    // of the devices still on peer-to-peer Wi-Fi (`disconnectPeerToPeerClients`).
+    //
+    // With the setting on, the same replacement lets it rest while a device is connected another way and
+    // offers it again once none is connected (DirectRest, since 2026-12-23): nobody is disconnected for it.
     //
     // From `start()` on, the listener's whole life is the network queue's: its creation, start,
     // handlers and replacement, and `readyPort`, which the main actor reads through `portLock`.
@@ -534,7 +537,13 @@ final class StreamServer {
     /// executable): the only kind the TEST ONLY hooks touch.
     private let testHost: Bool
     private var peerToPeer = false                   // what `listener` was built with
-    private var wantedPeerToPeer = false             // the newest request
+    private var wantedPeerToPeer = false             // the newest request: `direct.offered`
+    /// Direct Wireless Connection: the setting, and whether it rests (DirectRest).
+    private var direct = DirectRest()
+    /// DirectRest's wait under way: to rest, or to offer it again.
+    private var directItem: DispatchWorkItem?
+    /// Direct Wireless rests, or is offered again: shown only. Called on the network queue.
+    var onDirectResting: ((Bool) -> Void)?
     /// A replacement under way, numbered so a late callback or timer of an earlier one is a no-op:
     /// the old listener cancelling, then the new one bound and waiting to be advertised.
     private enum Swap: Equatable { case idle, cancelling(Int), settling(Int) }
@@ -869,8 +878,47 @@ final class StreamServer {
     /// Requests during a replacement coalesce, and the newest wins.
     func setPeerToPeer(_ on: Bool) {
         queue.async { [self] in
-            wantedPeerToPeer = on
-            if started { beginSwap() }
+            directItem?.cancel(); directItem = nil
+            direct.set(on: on, devices: directDevices)
+            wantedPeerToPeer = direct.offered
+            onDirectResting?(direct.resting)
+            guard started else { return }
+            beginSwap()
+            // A replacement under way says it and disconnects as it settles. None: it rests, or rested until
+            // now, and the listener is right as it is.
+            guard swap == .idle else { return }
+            print(direct.unchangedLine)
+            if !direct.on { disconnectPeerToPeerClients() }
+        }
+    }
+
+    /// On `queue`: the registered devices, by how they came (DirectRest): a home client on peer-to-peer
+    /// Wi-Fi is direct, by the witness that disconnects it when the setting is turned off; any other,
+    /// a remote one included, came another way.
+    private var directDevices: DirectRest.Devices {
+        let on = clients.values.filter { !$0.route.isRemote && runsPeerToPeer($0.connection) }.count
+        return DirectRest.Devices(direct: on, other: clients.count - on)
+    }
+
+    /// On `queue`, whenever a device came, left or changed its way: Direct Wireless starts to rest, or is
+    /// offered again, after DirectRest's wait, if that is still right by then. The listener is replaced
+    /// exactly as for the setting; connections outlive it.
+    private func directDevicesChanged() {
+        switch direct.changed(directDevices) {
+        case .stay:
+            directItem?.cancel(); directItem = nil
+        case .wait(let seconds):
+            guard directItem == nil else { return }
+            let item = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                directItem = nil
+                guard direct.waited(directDevices) else { return }
+                wantedPeerToPeer = direct.offered
+                onDirectResting?(direct.resting)
+                beginSwap()
+            }
+            directItem = item
+            queue.asyncAfter(deadline: .now() + seconds, execute: item)
         }
     }
 
@@ -930,8 +978,8 @@ final class StreamServer {
     /// On `queue`, `advertiseDelay` after the replacement was bound: advertise it, or, when the
     /// setting moved again meanwhile, replace it once more (it was never advertised, so the last
     /// registration dropped is already that old). A retry or a newer replacement makes it a no-op.
-    /// Settled off, it disconnects the devices still on peer-to-peer Wi-Fi; a burst that ends on,
-    /// where it started, never gets here with off and disconnects nobody.
+    /// Settled with the setting off, it disconnects the devices still on peer-to-peer Wi-Fi; a burst that
+    /// ends on, where it started, never gets here with off and disconnects nobody, and neither does a rest.
     private func settled(_ l: NWListener, swap n: Int) {
         guard swap == .settling(n), l === listener else { return }
         swap = .idle
@@ -942,11 +990,11 @@ final class StreamServer {
             return
         }
         let at = l.port.map { " on port \($0.rawValue)" } ?? ""
-        print("Direct wireless \(peerToPeer ? "on" : "off"): listening\(at) again" + (serviceNameAndType == nil ? "." : ", advertised again."))
-        if !peerToPeer { disconnectPeerToPeerClients() }
+        print("Direct wireless \(direct.word): listening\(at) again" + (serviceNameAndType == nil ? "." : ", advertised again."))
+        if !direct.on { disconnectPeerToPeerClients() }
     }
 
-    /// On `queue`, once the listener runs without peer-to-peer: disconnects every client that still
+    /// On `queue`, once the setting is off and the listener runs without peer-to-peer: disconnects every client that still
     /// reaches the Mac over peer-to-peer Wi-Fi, one line each. Such a connection outlives the
     /// listener that accepted it (see the MARK above), and while one is open the kernel keeps AWDL
     /// up: on 2026-09-24 the iPad stayed connected over awdl0 after Direct Wireless was turned off,
@@ -982,7 +1030,7 @@ final class StreamServer {
     /// may be admitted. `acceptedPeerToPeer`: the listener that accepted it included peer-to-peer
     /// Wi-Fi. At either kind of home door (the plain one's `accept`, a TLS one's Door). On `queue`.
     func droppedForDirectWireless(_ c: NWConnection, acceptedPeerToPeer: Bool, hello: Hello) -> Bool {
-        guard acceptedPeerToPeer, swap == .idle, !peerToPeer, runsPeerToPeer(c) else { return false }
+        guard acceptedPeerToPeer, swap == .idle, !direct.on, runsPeerToPeer(c) else { return false }
         let name = SafeText.label(hello.device ?? "")
         disconnectOverPeerToPeer(c, device: name.isEmpty ? nil : name)
         return true
@@ -1045,7 +1093,7 @@ final class StreamServer {
     private func replacementFailed(_ e: NWError, swap n: Int) {
         guard swap == .settling(n) else { return }
         if let port = replacementPort {
-            let who = swapIsRetry ? "Listener" : "Direct wireless \(wantedPeerToPeer ? "on" : "off")"
+            let who = swapIsRetry ? "Listener" : "Direct wireless \(direct.word)"
             print("\(who): port \(port.rawValue) unavailable (\(e)); trying another port.")
             bindReplacement(on: nil, swap: n)
             return
@@ -1057,7 +1105,7 @@ final class StreamServer {
         guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
         handler(e)
         onListenerState?(.failed(e))
-        if !peerToPeer, !swapIsRetry { disconnectPeerToPeerClients() }
+        if !direct.on, !swapIsRetry { disconnectPeerToPeerClients() }
         scheduleRetry()
     }
 
@@ -1350,6 +1398,7 @@ final class StreamServer {
             guard link != client.link else { return }
             client.link = link
             self.onClientRouteChanged?(connection, link)
+            self.directDevicesChanged()
         }
         connection.start(queue: queue)
     }
@@ -1389,6 +1438,7 @@ final class StreamServer {
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
         onClientCountChanged?(clients.count)
+        directDevicesChanged()
         updateTicking()
         updateSweep()
         return true
@@ -1430,6 +1480,7 @@ final class StreamServer {
                 client.link = link
                 client.linkMbps = self.linkSpeed(client, path: path)
                 self.onClientRouteChanged?(connection, link)
+                self.directDevicesChanged()
             }
         }
         guard register(client) else { return }
@@ -1841,6 +1892,7 @@ final class StreamServer {
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
                                                                        stuckFor: client.pendingBytes > 0 || client.sendFailed ? now - client.lastProgressAt : 0))
         onClientCountChanged?(clients.count)
+        directDevicesChanged()
         updateTicking()
         updateSweep()
         if client.audioCodec != nil { updateAudioListeners() }
