@@ -469,6 +469,8 @@ after Keyboard or as the Menus pull-down's first item whatever the room, while t
 Desktop streams; DuoPosture.spotlightPlace without it), `-SillWindowMenu N`
 (the Nth thumbnail's lights open; 1 the first), `-SillWindowFullScreen N` (the Nth mock window is in the Mac's
 own full screen: its green light says Exit Full Screen, and Aa is dimmed while it streams),
+`-SillWindowMinimized N` (the Nth is minimized to the Mac's Dock: its last picture dimmed under the Dock's mark, Bring
+Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when the Mac has no picture of it),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
 stick pushed and A and RT held; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`

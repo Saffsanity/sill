@@ -83,7 +83,7 @@ device keeps working with Macs from the first public build on, or each says why
   comes back to while a window streams, counting from 1 in the order a step goes through them) and
   `desktopDisplayNames` (each stop's name in that order, empty when it has none), all three left out
   with one stop, while the Mac is locked or another user is on its console, and by every host before
-  them; kind 47, empty, goes from a device only to a host whose list says `desktopDisplays` 2 or more
+  them; kind 47, empty, goes from a device only to a host whose list says `desktopDisplays` 2 or more, or `desktopReturns`
   and asks for the next stop, and since a host from 0.6.2 reads no payload, a later device sends one
   (pull request #296's `{"number": n}`, a stop chosen by name) only to a host that says it takes it;
   the Mac's sound (kind 43, Audio.swift), once a public build ships it, a beta or not:
@@ -247,6 +247,17 @@ device keeps working with Macs from the first public build on, or each says why
   streams; an older device skips the key and picks, streams and commands the window as any other. A host may list a
   window no screen shows (one in full screen while another Space shows, the windows of the desktop it covers): a device
   can tell nothing of that and needs nothing for it, for a pick, a touch or a button brings it back on the Mac.
+- A window minimized to the Mac's Dock (2026-12-23), once a public build carries it: `WindowInfo.minimized` in the window
+  list, `true` or left out. The host lists such windows to every device: an older one skips the key and shows the window as
+  any other, with the last picture it has, and its tap brings it out of the Dock and streams it all the same. A host never
+  leaves a device on a window that was minimized while it streamed: it shows the Desktop itself, because a device asks for
+  the Desktop only once such a window has left the list.
+- The Desktop button back from an app in the Mac's full screen (2026-12-23), once a public build carries it:
+  `desktopReturns` in the window list, `true` or left out (and left out while locked). A device sends kind 47 for its
+  Desktop button then, also with one stop and while a window streams, and the host goes back to the desktop the app was
+  picked from and shows the Desktop. A pick of the Desktop (kind 6's `desktop`) never does: every device sends one by itself
+  before a swipe made over a window. An older device skips the key, so its button picks the Desktop and leaves the Mac on the
+  app, as before; with two stops or more its next press, a kind 47, goes back.
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.

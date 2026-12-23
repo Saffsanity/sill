@@ -5259,6 +5259,9 @@ package final class StreamCoordinator {
     /// before a fit landed can still give at its old value; a resize is `windowsChanged`'s.
     private func catalogPolled() {
         menusPolled()
+        // A swipe on the Mac left the app in its full screen, or came back to it, with no window of the list changed: what the
+        // devices' Desktop button does has (DesktopReturn).
+        if !switching, !goingBack, (saidReturns != nil) == desktopReturns(catalog.spaces).isEmpty { broadcastList() }
         // The lid, in case its notification never comes (LidWatcher): a change the last look did not see.
         if lidLooks, testHeadlessFile == nil, let seen = lastDisplaysSeen, WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }
         // Open Apps on the Virtual Desktop: a waited app listed already but whose window Accessibility did not know yet (or

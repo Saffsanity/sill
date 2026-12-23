@@ -175,7 +175,7 @@ public struct WindowList: Codable {
     /// True while the Desktop button's press takes this Mac back from an app in its full screen, to the desktop it was
     /// picked from (the host's DesktopReturn; Noah, 2026-12-23): the app streams, or the Desktop shows it. A device then
     /// sends kind 47 for its button, with one stop too and while a window streams, and the host goes back and shows the
-    /// Desktop; its own picks of the Desktop (kind 4), and those before a gesture, go back nowhere. Left out otherwise, while
+    /// Desktop; its own picks of the Desktop (kind 6), and those before a gesture, go back nowhere. Left out otherwise, while
     /// locked, and by every host before; an older device skips it and picks the Desktop, which leaves the Mac where it is, as
     /// it did. Set after the initializer, as `keyRepeat`.
     public var desktopReturns: Bool?
