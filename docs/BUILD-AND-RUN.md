@@ -525,8 +525,8 @@ console's "audio: …" lines say what happened (the format, the engine and its
 latencies, a line a second, each jump with its size and cause, and in manual
 rendering where each click of a synthetic host's test tone was heard),
 `-SillStats compact|full|off` (Stats for Nerds, docs/stats-plan.md: the overlay on for the run at that size, made-up
-figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery|ethernet` (the mock's Mac: an
-older Sill for Mac, whose rows say a newer one shows more; one with a battery; one reached on its Ethernet), `-SillStatsTick 1` (the mock's figures
+figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery|ethernet|cable` (the mock's Mac: an
+older Sill for Mac, whose rows say a newer one shows more; one with a battery; one reached on its Ethernet; one on the USB cable, with the longest rows), `-SillStatsTick 1` (the mock's figures
 change once a second, as a session's do: the CPU cases), `-SillStatsMic 1`
 (this device's microphone in them, its level a scripted voice, moving under `-SillStatsTick 1`, else still; never a
 microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, DEBUG), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),

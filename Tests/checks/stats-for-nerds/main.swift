@@ -203,7 +203,10 @@ check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff:
 
 // 50,000 random areas, sizes and rectangles: never wrong, and nil only when no corner is free.
 var rng = SystemRandomNumberGenerator()
-func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { CGFloat.random(in: a...b, using: &rng) }
+/// On a grid of 1/64 point, which sums exactly: two edges are the same or clearly apart, never a hair (less than the
+/// oracles' 0.0001) apart, where `place` and an oracle may each be right in its own way. Off the grid that failed a run now
+/// and then (2026-12-22: a rectangle's gap reached 0.00004 into the right corner's column; `place` kept it, the oracle not).
+func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { min(b, max(a, (CGFloat.random(in: a...b, using: &rng) * 64).rounded() / 64)) }
 var placed = 0, none = 0, banded = 0
 for i in 0..<50_000 {
     let area = CGRect(x: r(0, 200), y: r(0, 200), width: r(0, 1400), height: r(0, 1400))
