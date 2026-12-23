@@ -761,6 +761,19 @@ extension DuoPosture {
         return [lens, CGRect(x: 384, y: 0, width: 82, height: 84)]
     }
 
+    /// The inner display's camera as the real iPhone Duo reports it on iOS 27.3, a reserved region of kind occlusion, inactive
+    /// while nothing uses the camera (DEBUG consoles of 2026-12-20 to 22): (658.6, 22.4, 62×39.5) on its side and
+    /// (22.4, 230.4, 39.5×62) upright, the same place turned; exactly the black pill iOS draws there while the camera runs
+    /// (658.6 to 720.6 by 22.5 to 62 on Noah's screenshot of 2026-12-23). The iOS 27.1 simulator's is another: (677.3, 21,
+    /// 58×37). Nil at any other size. Only the harness uses it.
+    static func standInCamera(_ size: CGSize) -> CGRect? {
+        switch (size.width, size.height) {
+        case (951, 669): return CGRect(x: 658.6, y: 22.4, width: 62, height: 39.5)
+        case (669, 951): return CGRect(x: 22.4, y: 230.4, width: 39.5, height: 62)
+        default: return nil
+        }
+    }
+
     /// The safe area (top, leading, bottom, trailing) each of the Duo's displays gives Sill, as the
     /// probe measured it on the iOS 27.1 simulator: the inner display with its status bar, a strip
     /// of 84 pt at the side sideways and 82 at the top upright, and the home indicator's 34; with the

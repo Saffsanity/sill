@@ -297,6 +297,9 @@ struct ContentView: View {
 ///   (MockCatalog.seedCamera), and the key row's Camera with it. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
 ///   photo) sends CameraPattern's moving pattern instead of the camera, on VideoToolbox's software encoder in
 ///   the simulator.
+/// * `-SillMockDots microphone|front|back` — at the Duo's four sizes, what iOS draws on the real one while that runs (MockDots): the
+///   inner display's pill or small dot, the cover's disc. A drawing; what makes way follows `-SillMicCase inuse`,
+///   `-SillCameraCase inuse` and `-Sill.cameraPosition back`.
 /// * `-SillCameraTapAt <s>[,<s>…]` — the mock's Share Camera turned on or off at those seconds, as the key row's Camera does,
 ///   its capture with it. The console's `picture:` lines say every place the picture's panel is laid out at.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
@@ -792,6 +795,43 @@ struct MockHardware: View {
     }
 }
 
+/// DEBUG `-SillMockDots microphone|front|back` (ContentView's contract): what iOS 27.3 draws on the real iPhone Duo with its status
+/// bar hidden while the microphone, the front or the back camera runs, which no simulator draws. On the inner display the front
+/// camera's black pill (`DuoPosture.standInCamera`) or the small dot in the corner; on the cover the disc at its camera
+/// (CameraCorner.disc, without its margin). Places from Noah's screenshots (2026-12-23). A drawing for photos: nothing here
+/// touches the stream screen's own layout.
+struct MockDots: View {
+    let runs: String
+    let size: CGSize
+    let duo: DuoEnvironment
+    static let wanted = UserDefaults.standard.string(forKey: "SillMockDots")
+
+    var body: some View {
+        let sideways = size.width > size.height
+        let dot = Circle().fill(runs == "microphone" ? Color.orange : Color.green).frame(width: 6, height: 6)
+        ZStack(alignment: .topLeading) {
+            if duo.hinge == .closed {
+                if let kept = CameraCorner.disc(duo.occlusions, screen: CGRect(origin: .zero, size: size)) {
+                    let disc = kept.insetBy(dx: CameraCorner.discMargin, dy: CameraCorner.discMargin)
+                    Capsule().fill(Color.black).overlay(alignment: .bottom) { dot.padding(.bottom, 15) }
+                        .frame(width: disc.width, height: disc.height)
+                        .offset(x: disc.minX, y: disc.minY)
+                }
+            } else if runs == "front", let camera = DuoPosture.standInCamera(size) {
+                Capsule().fill(Color.black).overlay(alignment: sideways ? .trailing : .top) { dot.padding(sideways ? .trailing : .top, 14) }
+                    .frame(width: camera.width, height: camera.height)
+                    .offset(x: camera.minX, y: camera.minY)
+            } else {
+                Circle().fill(Color.black).overlay { dot }.frame(width: 12, height: 12)
+                    .offset(x: size.width - 33, y: 20)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct LayoutHarness: View {
     struct Spec {
         /// The fake screen's size; `.zero` for the window's own (`-SillLayout device`).
@@ -835,7 +875,8 @@ struct LayoutHarness: View {
             return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
                                   occlusions: turned
                                       ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
-                                      : occlusions, window: CGRect(origin: .zero, size: size))
+                                      : occlusions, window: CGRect(origin: .zero, size: size),
+                                  innerCamera: hinge == .closed ? nil : DuoPosture.standInCamera(size))
         }
 
         static var fromLaunchArguments: Spec? {
@@ -957,6 +998,8 @@ struct LayoutHarness: View {
                     // `-SillMockHardware 1`: an iPhone's Dynamic Island, rounded corners and home indicator drawn
                     // over the fake screen, for full screen's photos of where the hidden picture goes.
                     .overlay { if MockHardware.wanted { MockHardware(size: spec.size, insets: spec.insets) } }
+                    // `-SillMockDots microphone|front|back`: what iOS draws on the Duo while one runs.
+                    .overlay { if let runs = MockDots.wanted { MockDots(runs: runs, size: spec.size, duo: spec.duoEnvironment) } }
                     .modifier(MockHardware.Clip())
                     .padding(1)
                     .background(Color(hex: 0x333333))

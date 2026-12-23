@@ -322,6 +322,58 @@ enum CameraCorner {
         return rooms.beside.width * rooms.beside.height > rooms.under.width * rooms.under.height ? rooms.beside : rooms.under
     }
 
+    // MARK: iOS's disc at the cover's camera, while a dot shows
+
+    /// How far iOS's disc reaches down from the lens's centre, in lens radii: while the microphone or a camera runs (SystemDots.disc)
+    /// iOS lengthens the camera's cut-out downwards, however the cover is held, to hold its dot. On Noah's six screenshots of
+    /// 2026-12-23 it ends 87.4 pt down upright and on its side, the lens's centre at 47.8 and its radius 18.5, no wider than the
+    /// lens. iOS does not report it: the picture went on starting 74.3 pt down on them, which is the lens as iOS reports it
+    /// and `lensMargin`.
+    static let discReach: CGFloat = 2.14
+    /// What the picture keeps from it. Less than the 8 pt round the lens: the disc shows only where it covers the picture.
+    static let discMargin: CGFloat = 4
+
+    /// What iOS's disc takes of a cover `screen`, `discMargin` round it, from what iOS reports as occluded there; nil where no
+    /// camera is read. With the camera in the lower half (the cover on its side, the other way round, of which there is no
+    /// screenshot) as far upwards too.
+    static func disc(_ occlusions: [CGRect]?, screen: CGRect) -> CGRect? {
+        guard let lens = camera(occlusions, screen: screen)?.lens else { return nil }
+        let reach = discReach * min(lens.width, lens.height) / 2
+        let top = lens.midY > screen.midY ? lens.midY - reach : lens.minY
+        let disc = CGRect(x: lens.minX, y: top, width: lens.width, height: lens.midY + reach - top)
+        return disc.insetBy(dx: -discMargin, dy: -discMargin).intersection(screen)
+    }
+
+    /// Where the picture goes in Full Screen on the cover while iOS's disc shows (`disc`; nil: it does not): where it goes at rest
+    /// (`fullScreenPicture`) if that is clear of the disc, whichever room it is in; else the largest of its shape in the room
+    /// under the disc, moved just far enough into it. Never into the other room, so it only ever gets a little smaller where it
+    /// is. The space the Mac is told (`fullScreenSpace`) stays: a Virtual Desktop keeps its size, its windows and its stream, and
+    /// its picture is scaled meanwhile (to 0.957 on its side, 0.972 upright).
+    static func fullScreenPicture(_ rooms: FullScreenRooms, video: CGSize, disc: CGRect?) -> CGRect {
+        let rest = fullScreenPicture(rooms, video: video)
+        guard let disc, overlaps(rest, disc) else { return rest }
+        let u = rooms.under
+        let room = disc.midY <= rooms.screen.midY
+            ? CGRect(x: u.minX, y: max(u.minY, disc.maxY), width: u.width, height: u.maxY - max(u.minY, disc.maxY))
+            : CGRect(x: u.minX, y: u.minY, width: u.width, height: min(u.maxY, disc.minY) - u.minY)
+        let size = fit(video, in: room)
+        guard size.width > 0, size.height > 0 else { return room }
+        return CGRect(x: rooms.screen.midX - size.width / 2,
+                      y: min(max(rooms.screen.midY - size.height / 2, room.minY), room.maxY - size.height),
+                      width: size.width, height: size.height)
+    }
+
+    /// With the controls showing: how much lower the picture's `panel` starts while iOS's disc shows (`disc`; nil: it does not), both
+    /// in one space: down to the disc's end where the picture, of `video`'s shape in the panel's middle, would lie under it;
+    /// else 0, and always 0 upright, where the panel is beside the camera's column. The Mac is told the panel without it.
+    static func discInset(panel: CGRect, video: CGSize, disc: CGRect?) -> CGFloat {
+        guard let disc, disc.midY < panel.midY else { return 0 }
+        let fitted = fit(video, in: panel)
+        let size = fitted.width > 0 ? fitted : panel.size
+        let picture = CGRect(x: panel.midX - size.width / 2, y: panel.midY - size.height / 2, width: size.width, height: size.height)
+        return overlaps(picture, disc) ? disc.maxY - panel.minY : 0
+    }
+
     /// Two rectangles share some area (more than a hair: touching edges do not).
     static func overlaps(_ a: CGRect, _ b: CGRect) -> Bool {
         let i = a.intersection(b)
