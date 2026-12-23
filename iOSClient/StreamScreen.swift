@@ -649,6 +649,15 @@ struct StreamScreen: View {
             }
             .coordinateSpace(.named(TourSpace.name))
             .onPreferenceChange(TourTargetsKey.self) { tourTargets = $0 }
+            #if DEBUG
+            // Every place the picture's panel is laid out at while Camera is tapped (`-SillCameraTapAt`), on the whole screen.
+            .onChange(of: tourTargets[.stream].map { $0.offsetBy(dx: geo.frame(in: .global).minX, dy: geo.frame(in: .global).minY) }, initial: true) { _, now in
+                if let now, UserDefaults.standard.string(forKey: "SillCameraTapAt") != nil {
+                    print(String(format: "picture: %.3f s: the panel at %.1f,%.1f, %.1f×%.1f", ProcessInfo.processInfo.systemUptime,
+                                 now.minX, now.minY, now.width, now.height))
+                }
+            }
+            #endif
             .onPreferenceChange(KeyboardToggleFrameKey.self) { keyboardToggleFrame = $0 }
             .onPreferenceChange(StatsKeepOffKey.self) { statsKeepOff = $0 }
             // Stats for Nerds' switch: the figures start or stop with it, and the Mac is asked or told to stop.
@@ -1216,6 +1225,22 @@ struct StreamScreen: View {
             after(time) {
                 print("harness: the Settings button tapped at " + Self.points(CGFloat(time)) + " s")
                 setSettings(!settingsOpen)
+            }
+        }
+        // `-SillCameraTapAt <s>[,<s>…]`: the mock's Share Camera turned on or off at those seconds as the key row's Camera turns
+        // it, the mock's capture with it (nothing captures), so a photo can catch the row, the status bar and the picture as
+        // they change (`-SillSlowMotion`). With `-Sill.shareCamera 1` it is on from the start.
+        for time in live ? [] : (defaults.string(forKey: "SillCameraTapAt") ?? "").split(separator: ",").compactMap({ Double($0) }) {
+            after(time) {
+                let on = !client.sharesCamera
+                print("harness: Camera tapped \(on ? "on" : "off") at " + Self.points(CGFloat(time)) + " s")
+                // A launch argument's value would win over the switch's own from here on.
+                var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+                arguments[StreamClient.shareCameraKey] = nil
+                defaults.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+                defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+                client.shareCamera(on)
+                client.cameraLook = CameraLook(offering: on, capturing: on)
             }
         }
         guard live else { return }
