@@ -154,6 +154,8 @@ final class StreamClient: ObservableObject {
     }
     /// Custom group names assigned to saved Macs (ConnectionList), persisted in `ConnectionList.groupsKey`.
     @Published var macGroups: [String: String] = [:]
+    /// This device's favorite apps on each Mac (FavoriteApps), persisted in `FavoriteApps.key`; the connected Mac's: `favorites`.
+    @Published var favoriteApps = FavoriteApps.decode(UserDefaults.standard.dictionary(forKey: FavoriteApps.key))
     /// Last-stream preview pictures for saved Macs (ConnectionList), stored in Caches/SillPreviews: those
     /// shown, which is none while the list shows (the files stay: `syncPreviews`).
     @Published var macPreviews: [String: UIImage] = [:]
@@ -1110,6 +1112,11 @@ final class StreamClient: ObservableObject {
     /// Mac that says whether a dictated line break's ⇧Return went to a chat box and types a correction across
     /// one only there; nil from one before it, which is sent no kind 56. Cleared with the session.
     var hostDictatedBreaks: Int?
+    /// Whether this session's Mac says when its apps were last used and updated (`WindowList.appDates`, kind 63): 1 from a
+    /// Mac that does, nil from one before it, whose Last Used and Last Updated the Apps list shows dimmed. And its answers
+    /// in this session, by `AppDates.of`, so the list opened again shows its last order at once. Cleared with the session.
+    @Published var hostAppDates: Int?
+    @Published var appDates: [String: AppDates] = [:]
     /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
     private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
@@ -4598,6 +4605,8 @@ final class StreamClient: ObservableObject {
         padStatus = nil
         hostKeyRepeat = nil
         hostDictatedBreaks = nil
+        hostAppDates = nil
+        appDates = [:]
         hostRecordings = nil
         hostDesktopPick = nil
         hostDesktopStart = nil
@@ -5582,6 +5591,7 @@ final class StreamClient: ObservableObject {
                 if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
+                if self.hostAppDates != list.appDates { self.hostAppDates = list.appDates }
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
                 if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
@@ -5711,6 +5721,14 @@ final class StreamClient: ObservableObject {
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps }
+        case .appDates:
+            // The Mac's answer to the Apps list's ask (`askForAppDates`).
+            guard let answer = AppDates.read(data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from, self.appDates[answer.of] != answer else { return }
+                self.appDates[answer.of] = answer
+            }
         case .dictatedBreak:
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
             // for the stream's input view.

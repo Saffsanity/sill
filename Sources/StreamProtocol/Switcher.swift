@@ -266,6 +266,12 @@ public struct WindowList: Codable {
     /// `keyRepeat`.
     public var textFocus: Int?
 
+    /// Whether this host says when its apps were last used and last updated (kind 63, AppDates.swift): 1
+    /// (`AppDates.generation`) answers a device's ask. Nil from every host before it, whose Last Used and Last Updated a
+    /// device shows dimmed, and left out while the Mac is locked or another user is on its screen (LockPolicy.list). Set
+    /// after the initializer, as `keyRepeat`.
+    public var appDates: Int?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says

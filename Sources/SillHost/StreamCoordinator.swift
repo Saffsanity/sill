@@ -132,6 +132,8 @@ package final class StreamCoordinator {
     /// --virtual-display), so `NSWorkspace.frontmostApplication` is current (see `activePID`).
     /// The virtual display needs that loop too: without it the setting is forced off.
     private let appKitLoop: Bool
+    /// When the apps were last used and updated, for a device's Apps list (kind 63). Kept by Sill.app alone.
+    private let appDates: AppDatesHub
     /// Every display Sill makes (SillDisplays, docs/virtual-desktop-plan.md §9): the stage's and the Desktop's.
     let displays: SillDisplays
     let stage: VirtualStage
@@ -832,6 +834,8 @@ package final class StreamCoordinator {
         self.config = config
         self.synthetic = synthetic
         self.appKitLoop = appKitLoop
+        // `displayGuard`: Sill.app itself, not the bare binary, a test host or the CLI.
+        appDates = AppDatesHub(defaults: displayGuard && !synthetic ? .standard : nil)
         self.hostVersion = hostVersion
         let env = ProcessInfo.processInfo.environment
         let path = PointerTestHooks.pointerPath(synthetic: synthetic, environment: env)
@@ -1707,7 +1711,7 @@ package final class StreamCoordinator {
         // test host; under the AppKit loop again as they come and go while a device is connected.
         catalog.start(volumes: !synthetic)
         if appKitLoop && !synthetic { catalog.watchVolumes() }
-        if appKitLoop && !synthetic { catalog.watchSpaces() }
+        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch() }
         // The only startup line Direct Wireless adds, and only when it is on: the default path
         // prints what it always printed.
         if config.directWireless {
@@ -2846,6 +2850,15 @@ package final class StreamCoordinator {
             // or a correction across one, typed only in the field it is for (LineBreakField).
             guard let b = Wire.decode(DictatedBreak.self, from: message.payload) else { return }
             dictatedBreak(b, from: connection)
+        case .appDates:
+            // A device's Apps list, open and sorted by Last Used or Last Updated (kind 63, AppDatesHub): read now, off this
+            // actor, and sent to that device alone. Nothing while locked, as the app list (the gate withholds one under way).
+            guard let ask = AppDatesAsk.read(message.payload), !lockReading.locked, !arrived.locked else { return }
+            appDates.asked(ask.of, by: sender, places: catalog.installedPaths,
+                           front: appKitLoop ? NSWorkspace.shared.frontmostApplication?.bundleIdentifier : nil) { [weak self] dates in
+                self?.server.send(StreamMessage(kind: .appDates, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                                payload: Wire.encode(dates)), to: connection)
+            }
         default:
             break
         }
@@ -6065,6 +6078,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
         pads.quit()                  // every game controller removed
+        appDates.quit()              // when each app was last in front, as far as not written yet
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
         shuttingDown = true
@@ -8301,6 +8315,8 @@ package final class StreamCoordinator {
         // This host says where a device's taps land in text fields and reads its switch (kind 64, TextFocus.swift), in
         // every list (a locked Mac's too: LockPolicy.list keeps it, and nothing of it is sent while locked).
         list.textFocus = TextFocus.generation
+        // This host says when its apps were last used and updated (kind 63, AppDatesHub); none while locked (LockPolicy.list).
+        list.appDates = AppDates.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).
