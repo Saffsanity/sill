@@ -21,3 +21,7 @@ public enum StreamRate {
     /// a faster stream gets proportionally more, so that each frame keeps its share. At 120 fps exactly twice as many.
     public static func bitrate(per60: Int, fps: Int) -> Int { per60 * fps / 60 }
 }
+
+/// The same rules by a second name, for the Mac's own module, where `StreamRate` is its ruling of what holds a stream's rate
+/// (Sources/SillHost/StreamRate.swift). The two became neighbours on the 0.7.1 fixes test tree.
+public typealias StreamBits = StreamRate

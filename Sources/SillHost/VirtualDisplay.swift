@@ -236,11 +236,13 @@ final class VirtualDisplay {
     /// Returns false on timeout (the display may still be usable at whatever mode it has;
     /// check `bounds` and `pixelSize`). Needs the NSApplication event loop running (see the
     /// type docs), so call it from an async context on the main actor, not by blocking main.
+    /// Ends at once when the display is destroyed or its task cancelled (a cancelled sleep returns at once: #561).
+    @MainActor
     @discardableResult
     func waitUntilOnline(timeout: TimeInterval = 3) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         var nextSelect = Date()
-        while Date() < deadline {
+        while displayID != 0, Date() < deadline, !Task.isCancelled {
             if hasRequestedMode { return true }
             if bounds.width > 0, Date() >= nextSelect {
                 selectRequestedMode()
@@ -251,18 +253,27 @@ final class VirtualDisplay {
         return hasRequestedMode
     }
 
-    /// Picks the mode whose point size and pixel size match the request. Public API.
+    private func matchesRequestedMode(_ mode: CGDisplayMode, refreshHz: Double?) -> Bool {
+        guard mode.width == widthPt, mode.height == heightPt, mode.pixelWidth == widthPt * scale else { return false }
+        guard let refreshHz else { return true }
+        return mode.pixelHeight == heightPt * scale && mode.refreshRate.rounded() == refreshHz.rounded()
+    }
+
+    /// Picks the mode whose point size, pixel size and optional refresh rate match the request. Public API.
     @discardableResult
-    func selectRequestedMode() -> Bool {
+    func selectRequestedMode(refreshHz: Double? = nil) -> Bool {
         guard displayID != 0 else { return false }
         let opts = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
         guard let modes = CGDisplayCopyAllDisplayModes(displayID, opts) as? [CGDisplayMode] else { return false }
         guard let want = modes.first(where: {
-            $0.width == widthPt && $0.height == heightPt && $0.pixelWidth == widthPt * scale
+            matchesRequestedMode($0, refreshHz: refreshHz) && (refreshHz == nil || $0.isUsableForDesktopGUI())
         }) else { return false }
         var config: CGDisplayConfigRef?
         guard CGBeginDisplayConfiguration(&config) == .success else { return false }
-        CGConfigureDisplayWithDisplayMode(config, displayID, want, nil)
+        guard CGConfigureDisplayWithDisplayMode(config, displayID, want, nil) == .success else {
+            CGCancelDisplayConfiguration(config)
+            return false
+        }
         return CGCompleteDisplayConfiguration(config, .forSession) == .success
     }
 

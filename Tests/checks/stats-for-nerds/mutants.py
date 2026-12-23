@@ -125,6 +125,16 @@ MUTANTS = [
     ("W-d the counts never start again", "            defer { packets = 0; dropped = 0 }\n", "", W),
     ("W-e a dropped message counted as sent", "if taken { packets += carried } else { dropped += carried }", "packets += carried", W),
     ("W-f the end not told", "        show(Array(repeating: 0, count: MicrophoneLevel.slices), after: 0.1)\n", "", W),
+    # Why the Mac sent no more frames, and a frame's age on it
+    ("LR1 the encoder named for a frame or two", "skipped >= 3, skipped * 10 >= captured", "skipped * 10 >= captured"),
+    ("LR2 the encoder named for any skipped frames", "skipped >= 3, skipped * 10 >= captured", "skipped >= 3"),
+    ("LR3 the encoder never named", "        if let skipped, skipped >= 3, skipped * 10 >= captured { return .encoder(skipped: skipped, captured: captured) }\n", ""),
+    ("LR4 changes counted against the whole rate", "captured * 10 < rate * 9", "captured < rate"),
+    ("LR5 a still second explained", "        guard let captured, captured > 0 else { return nil }\n", "        guard let captured else { return nil }\n"),
+    ("LR6 the encoder's words for the changes", "            case .picture(let changes): return \"Only changes are sent: \\(changes) in the last second\"\n",
+     "            case .picture(let changes): return \"The encoder can’t keep up: \\(changes)\"\n"),
+    ("LR7 the age without its worst", "let worst = f.macAgeMaxMs.map { \", worst \\(number($0))\" } ?? \"\"", "let worst = \"\""),
+    ("LR8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
 ]
 caught = 0
 for name, old, new, *where in MUTANTS:

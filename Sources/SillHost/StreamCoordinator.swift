@@ -27,17 +27,30 @@ package final class StreamCoordinator {
     /// highest, so a ProMotion device is not held to a 60 Hz one beside it; a re-sent viewport
     /// from either is then a no-op instead of a restart. Cleared when the client leaves.
     private var clientFPS: [ObjectIdentifier: Int] = [:]
-    private var wantedFPS: Int { StreamRate.stream(asked: clientFPS.values, limit: maxFPS) }
+    private var wantedFPS: Int { ruling(software: nil).rate }
     /// What the next pipeline will run at: the software encoder is not asked for more than 60.
-    private var effectiveFPS: Int { useSoftwareEncoder ? min(wantedFPS, 60) : wantedFPS }
+    private var effectiveFPS: Int { ruling(software: useSoftwareEncoder ? softwareMost : nil).rate }
+    /// The rate the devices ask, held to the Frame Rate limit, to the software encoder's most while it carries the stream
+    /// and, when given, to a display's refresh rate, and which of them holds it (StreamRate.ruling).
+    private func ruling(software: Int?, displayHz: Double? = nil) -> StreamRate.Ruling {
+        StreamRate.ruling(asked: clientFPS.values.max(), limit: maxFPS, software: software, displayHz: displayHz)
+    }
+    /// The refresh rate of the display the running stream shows (`shownHz`), read as its capture started; nil for none
+    /// known. Stats for Nerds says when it holds the stream (`sendMacStats`).
+    private var streamDisplayHz: Double?
+    /// The refresh rate of the display under the window that streams in regular mode; nil for one staged on Sill's own
+    /// display, which is made at the stream's rate, and with no window. Its stream is held to it, as the Desktop's to its
+    /// stop's: a window on a 60 Hz monitor streams at 60, at the 60 fps bitrate, to a 120 Hz iPad (`streamRate`).
+    private var windowHz: Double?
     /// The rate the next pipeline for `source` runs at: the devices' (`wanted`, `effectiveFPS` unless
     /// said), and the Desktop's held to its stop's refresh rate (DesktopDisplays.rate): a 60 Hz monitor's
     /// Desktop streams at 60, at the 60 fps bitrate, to a 120 Hz iPad, since its capture gives no more; on Sill's
     /// own display (a Mac with no working screen: no stop), to that display's (VirtualDesktopSize.refreshHeld). A
     /// test host's test pattern only under SILL_TEST_DISPLAYS, whose stops say their rate, or once SILL_TEST_HEADLESS's
-    /// display was said to be made, at the rate said.
+    /// display was said to be made, at the rate said. A window's in regular mode held to its display's (`windowHz`).
     private func streamRate(for source: StreamSource, wanted: Int? = nil) -> Int {
         let wanted = wanted ?? effectiveFPS
+        if case .window = source { return DesktopDisplays.rate(wanted, refreshHz: windowHz) }
         guard source == .desktop, !synthetic || catalog.testDisplays != nil || testHeadlessMade else { return wanted }
         return DesktopDisplays.rate(wanted, refreshHz: VirtualDesktopSize.refreshHeld(stop: catalog.desktopStop?.refreshHz, sills: headlessHz,
                                                                                          onSills: desktopOnSills(catalog.display?.displayID)))
@@ -53,7 +66,7 @@ package final class StreamCoordinator {
     }
     /// The bitrate knob is per 60 fps; a faster stream gets proportionally more so each frame
     /// keeps its share of bits.
-    private var streamBitrate: Int { StreamRate.bitrate(per60: bitrate, fps: fps) }
+    private var streamBitrate: Int { StreamBits.bitrate(per60: bitrate, fps: fps) }
     /// The quality the pipeline runs: the away pair while it runs the away quality (`awayRunning`),
     /// else the home pair (HostConfig.effective).
     private var scale: CGFloat { config.effective(away: awayRunning).captureScale }
@@ -99,6 +112,8 @@ package final class StreamCoordinator {
     /// encoder, the launch probe never runs and the re-check never starts, so no test touches the
     /// Mac's one hardware encoder while Noah streams (PointerTestHooks).
     private let softwareOnly: Bool
+    /// The most the software encoder is asked for: 60, or what that hook says.
+    private let softwareMost: Int
     /// The TEST ONLY hooks' lines (PointerTestHooks, InputInjector.testInputLog, `keyframeIgnoreHook`,
     /// FirewallCheck.TestHook), printed as `start` begins; empty without them.
     private let testHookLines: [String]
@@ -322,9 +337,12 @@ package final class StreamCoordinator {
     private var viewports: [ObjectIdentifier: Viewport] = [:]
     private var newestViewport: ObjectIdentifier?
     private var desktopAsker: ObjectIdentifier?
-    /// Sill's display's refresh rate as it came up (its mode's; a test host's said one): the Desktop's rate is held to it
+    /// Sill's display's last confirmed refresh rate (a test host's said one): the Desktop's rate is held to it
     /// while the Desktop shows it (`streamRate`, VirtualDesktopSize.refreshHeld).
     private var headlessHz: Double?
+    /// The rate Sill's headless display would not take (`raiseHeadlessRate`): not asked for again at every viewport, only
+    /// once a device connects after the last one left, or of another display. Nil: none.
+    private var headlessRefusedHz: Int?
     /// The guard for #380 (DisplayMakeGuard): Sill.app's marker in Application Support and its count, or a test host's
     /// under SILL_TEST_MAKE_GUARD; nil in the CLI, which keeps none.
     private let displayGuard: DisplayMakeGuard.Store?
@@ -814,6 +832,7 @@ package final class StreamCoordinator {
         if micHook.hook != nil { config.deviceMicrophone = true; self.config = config }
         pointer = PointerWatch(synthetic: synthetic, path: path.path)
         softwareOnly = software.on
+        softwareMost = software.most ?? StreamRate.softwareMost
         let userActive = DisplayWake.userActive(environment: env, testHost: synthetic)
         displayActivity = DisplayActivity(remote: userActive.remote)
         keyframeRequestsToIgnore = keyframeIgnore.count
@@ -831,7 +850,7 @@ package final class StreamCoordinator {
         testVirtualDesktop = vdHook.on
         testVirtualDesktopGrace = vdHook.grace
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
-        let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on)
+        let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on || testHeadless.path != nil)
         testVirtualDesktopKnobs = vdSteps.knobs
         testMainDisplay = vdSteps.knobs.main ? MainDisplay.TestMac(kept: vdSteps.knobs.mainKept, atFollow: vdSteps.knobs.mainFollow) : nil
         let appsHook = VirtualDesktopApps.TestApps.read(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
@@ -1211,7 +1230,7 @@ package final class StreamCoordinator {
                 // worked two seconds (HeadlessDesktopPolicy.Watch), devices or not; when the last leaves, after
                 // `select(.none)` has stopped the capture.
                 if count == 0 { self.viewport = nil; self.clientFPS = [:]; self.fitScales = [:] }   // the next device starts from scratch
-                if count == 0 { self.viewports = [:]; self.newestViewport = nil; self.desktopAsker = nil }
+                if count == 0 { self.viewports = [:]; self.newestViewport = nil; self.desktopAsker = nil; self.headlessRefusedHz = nil }
                 if count == 0 { self.gestureChords.forget() }                 // and did not open a view it could close
                 // On the software encoder, the hardware is checked only while someone watches.
                 if count == 0 { self.stopRecheck() } else { self.devicesPresent(firstArrived: wasEmpty) }
@@ -1460,11 +1479,18 @@ package final class StreamCoordinator {
     private func sendMacStats(_ counts: [String: Int]) {
         let times = encoder?.takeEncodeTimes()
         guard server.statsWanted else { return }
+        // What holds the running stream under the rate its devices ask, if it runs at the rate the rule gives now (one
+        // about to restart at another says nothing).
+        let r = ruling(software: useSoftwareEncoder ? softwareMost : nil, displayHz: streamDisplayHz)
+        let held = encoder != nil && r.rate == fps
         let stats = MacStats(macOS: Self.macOSVersion, model: Self.macModel,
                              encoder: encoder.map { $0.software ? MacStats.software : MacStats.hardware },
                              captured: synthetic ? nil : counts["cap.complete"] ?? 0,
                              encoded: counts["enc.out"] ?? 0, skipped: counts["enc.mailboxDrop"] ?? 0,
-                             encodeMs: times?.averageMs, encodeMaxMs: times?.longestMs)
+                             encodeMs: times?.averageMs, encodeMaxMs: times?.longestMs,
+                             asked: clientFPS.isEmpty ? nil : r.asked, heldBy: held ? r.heldBy?.rawValue : nil,
+                             displayHz: encoder == nil ? nil : streamDisplayHz.map { Int($0.rounded()) },
+                             ageMs: times?.ageMs, ageMaxMs: times?.oldestMs)
         server.sendMacStats(stats)
     }
 
@@ -1815,8 +1841,10 @@ package final class StreamCoordinator {
     /// low-latency rate control follow a live change.
     private func restartNeeded(for new: HostConfig, away: Bool) -> Bool {
         guard active != .none else { return false }
-        let wanted = StreamRate.stream(asked: clientFPS.values, limit: new.maxFPS)
-        let newFPS = streamRate(for: active, wanted: useSoftwareEncoder ? min(wanted, 60) : wanted)
+        let wanted = StreamRate.ruling(asked: clientFPS.values.max(), limit: new.maxFPS, software: nil, displayHz: nil).rate
+        let effective = useSoftwareEncoder ? min(wanted, softwareMost) : wanted
+        if active == .desktop, new.headlessDisplay, headlessRaise(wanted: effective) != nil { return true }
+        let newFPS = streamRate(for: active, wanted: effective)
         let pair = new.effective(away: away)
         let newScale = useSoftwareEncoder ? min(pair.captureScale, 1.0) : pair.captureScale
         if newFPS != fps || newScale != captureScale { return true }
@@ -2005,6 +2033,9 @@ package final class StreamCoordinator {
                 displays.say(.desktop)
                 desktopLife.made(.headless, at: CFAbsoluteTimeGetCurrent())   // a change of the Desktop's display, for the spacing
                 headlessHz = Double(hz)
+                headlessRefusedHz = nil
+                testVirtualDisplay = VirtualDesktopSize.TestDisplay(made: asked, backing: .init(wide: asked.widthPt * asked.scale, high: asked.heightPt * asked.scale),
+                                                                    hz: hz, knobs: testVirtualDesktopKnobs)
                 catalog.keepsSills = true
                 print(VirtualDesktopSize.createdLine(came: asked, asked: asked, hz: hz, id: nil, device: device))
                 status.update { $0.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, hz: hz, device: device) }
@@ -2041,21 +2072,105 @@ package final class StreamCoordinator {
             // The mode it came up at, not the one asked for (the stage's rule since 2026-10-27; #200's line said "@2×"
             // whatever macOS made it), and the rate it reads, which the Desktop's rate is held to.
             let came = VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: d.currentScale)
-            let cameHz = CGDisplayCopyDisplayMode(d.displayID).map { Int($0.refreshRate.rounded()) }.flatMap { $0 > 0 ? $0 : nil } ?? hz
+            let cameHz = d.reading.flatMap { $0.hz > 0 ? $0.hz : nil } ?? hz     // one that says no rate is taken at the rate asked for
             headlessHz = Double(cameHz)
+            headlessRefusedHz = nil
             print(VirtualDesktopSize.createdLine(came: came, asked: asked, hz: cameHz, id: d.displayID, device: device))
             status.update { $0.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: came.widthPt, heightPt: came.heightPt, scale: came.scale, hz: cameHz, device: device) }
         }
-        guard headlessDisplay != nil else { return }      // a test host's said display has no look to wait for
+        await raiseHeadlessRate()
         // Until the catalog's look has it (macOS's stand-in may still be listed beside it).
-        let made = headlessDisplay?.displayID
-        let onIt = { [catalog] in made != nil && catalog.display?.displayID == made }
+        guard let made = headlessDisplay?.displayID else { return }
+        let onIt = { [catalog] in catalog.display?.displayID == made }
         let deadline = Date().addingTimeInterval(3)
         while !onIt(), Date() < deadline {
             await catalog.refreshWindows()
             if onIt() { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
+    }
+
+    /// The rate Sill's headless display should go up to now, else nil (VirtualDesktopSize.raisesHeadlessRate; #561): only
+    /// while it is this Mac's one working screen, unlocked and awake. Looked at whenever the Desktop starts, a device's
+    /// viewport comes or the Mac's Frame Rate changes.
+    private func headlessRaise(wanted: Int) -> Int? {
+        guard VirtualDesktopSize.raisesHeadlessRate(headlessHz, wantedFPS: wanted, refused: headlessRefusedHz),
+              desktopLife.role == .headless, !lockReading.locked, !displayWatch.asleep, !releasingHeadless, headlessGateAllows() else { return nil }
+        if testHeadlessFile != nil { return testVirtualDisplay == nil ? nil : wanted }     // TEST ONLY: the said display
+        // At the size and scale it was asked for: one macOS keeps at another (a small one at 1x) is left as it is.
+        guard let d = headlessDisplay, d.hasRequestedMode, d.displayID == CGMainDisplayID(), CGDisplayIsActive(d.displayID) != 0 else { return nil }
+        return wanted
+    }
+
+    /// Between two captures of the Desktop: the display takes the rate in place (VirtualDesktopSize.RateInPlace, as the
+    /// Virtual Desktop does), the same display at the same size. It is the Mac's only screen, so one that will not take it
+    /// is never removed: it is given its own rate back and asked again once a device connects after the last one left.
+    private func raiseHeadlessRate() async {
+        guard let to = headlessRaise(wanted: effectiveFPS), let from = headlessHz.map({ Int($0.rounded()) }),
+              let said = status.snapshot.sillDisplay else { return }
+        let size = VirtualDesktopSize.Size(widthPt: said.widthPt, heightPt: said.heightPt, scale: said.scale)
+        let display = headlessDisplay
+        var machine = VirtualDesktopSize.RateInPlace(size: size, from: from, to: to, at: CFAbsoluteTimeGetCurrent())
+        guard let outcome = await driveRate(&machine, on: display, selects: true) else { return }   // gone meanwhile: its own line said so
+        var now = to
+        if case .remake(let why, _) = outcome {
+            headlessRefusedHz = to
+            now = from
+            if why != .refused {
+                // It took the list and did not come up at it: its own list again, and what it reads then is its rate.
+                var back = VirtualDesktopSize.RateInPlace(size: size, from: to, to: from, at: CFAbsoluteTimeGetCurrent())
+                _ = await driveRate(&back, on: display, selects: true)
+                if let reads = display?.reading?.hz ?? testVirtualDisplay?.readHz(at: CFAbsoluteTimeGetCurrent()), reads > 0 { now = reads }
+            }
+        }
+        guard !shuttingDown, displays.exists(.desktop), headlessDisplay === display else { return }
+        headlessHz = Double(now)
+        virtualDesktopNow?.hz = now             // a real screen can have come back meanwhile, and it is the Virtual Desktop now
+        virtualDesktopNow?.askedHz = now
+        status.update { $0.sillDisplay?.hz = now }
+        if let line = VirtualDesktopSize.headlessRateLine(machine, outcome: outcome, now: now) { print(line + (display == nil ? " (TEST ONLY: said.)" : "")) }
+        if display != nil { await catalog.refreshWindows() }
+    }
+
+    /// Drives one change of the rate in place (`followVirtualDesktopRateInPlace`, `raiseHeadlessRate`): applySettings: with
+    /// the size it has alone, read back every 20 ms, to its end; nil when the display went meanwhile. `selects`: half a
+    /// second in and still at the old rate, macOS is asked for the new mode by name too (public CoreGraphics), as #561 does
+    /// for a display that cannot be made again. `display` nil: a test host's said one. The main actor.
+    private func driveRate(_ machine: inout VirtualDesktopSize.RateInPlace, on display: VirtualDisplay?, selects: Bool) async -> VirtualDesktopSize.RateInPlace.Action? {
+        func read() -> (size: VirtualDesktopSize.Size?, hz: Int?) {
+            if let d = display {
+                let r = d.reading
+                return (r.map { VirtualDesktopSize.Size(widthPt: $0.widthPt, heightPt: $0.heightPt, scale: $0.scale) }, r?.hz)
+            }
+            let now = CFAbsoluteTimeGetCurrent()
+            return (testVirtualDisplay?.read(at: now), testVirtualDisplay?.readHz(at: now))
+        }
+        var action = machine.first
+        var select = selects ? CFAbsoluteTimeGetCurrent() + 0.5 : .infinity
+        while !shuttingDown, displays.exists(.desktop), headlessDisplay === display {
+            switch action {
+            case .apply(let s, let rate):
+                let answered: Bool
+                if let d = display {
+                    answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))) ?? false
+                } else {
+                    answered = testVirtualDisplay?.applyRate(s, hz: rate, at: CFAbsoluteTimeGetCurrent()) ?? false
+                }
+                let r = read()
+                action = machine.applied(answered, reading: r.size, hz: r.hz, at: CFAbsoluteTimeGetCurrent())
+            case .wait:
+                try? await Task.sleep(for: .milliseconds(20))
+                if let d = display, CFAbsoluteTimeGetCurrent() >= select {
+                    d.selectRequestedMode(refreshHz: Double(machine.to))
+                    select = .infinity
+                }
+                let r = read()
+                action = machine.saw(r.size, hz: r.hz, at: CFAbsoluteTimeGetCurrent())
+            case .done, .remake:
+                return action
+            }
+        }
+        return nil
     }
 
     /// Waits as `Watch.make` says and looks again each time it said to: true when Sill's display is to be made on the
@@ -2139,13 +2254,44 @@ package final class StreamCoordinator {
     /// have moved it to a stop of another rate, or onto Sill's own display just made): the stop's refresh rate, else
     /// Sill's display's while the Desktop is on it (VirtualDesktopSize.refreshHeld); judged at the rate it runs.
     private func holdDesktopRate(onDisplay id: UInt32?) {
-        let stop = catalog.desktopCandidates.first { $0.id == id }?.refreshHz
-        let rate = DesktopDisplays.rate(effectiveFPS, refreshHz: VirtualDesktopSize.refreshHeld(stop: stop, sills: headlessHz,
-                                                                                                    onSills: desktopOnSills(id)))
-        if rate != fps {
-            fps = rate
-            judgeLinks(LinkJudge.Quality(bitrate: bitrate, fps: fps, captureScale: Double(captureScale)))
+        run(at: DesktopDisplays.rate(effectiveFPS, refreshHz: desktopHz(onDisplay: id)))
+    }
+
+    /// The refresh rate the Desktop's stream on display `id` is held to: its stop's, else Sill's own display's while the
+    /// Desktop is on it (VirtualDesktopSize.refreshHeld).
+    private func desktopHz(onDisplay id: UInt32?) -> Double? {
+        VirtualDesktopSize.refreshHeld(stop: catalog.desktopCandidates.first { $0.id == id }?.refreshHz, sills: headlessHz,
+                                       onSills: desktopOnSills(id))
+    }
+
+    /// The pipeline being built runs at `rate`, its links judged at it.
+    private func run(at rate: Int) {
+        guard rate != fps else { return }
+        fps = rate
+        judgeLinks(LinkJudge.Quality(bitrate: bitrate, fps: fps, captureScale: Double(captureScale)))
+    }
+
+    /// The refresh rate of the display that a stream of `source` shows, as its capture starts: the Desktop's display, the
+    /// one a window is staged on (`staged`) or the one it is on; nil for none known (a display that reports none, a locked
+    /// Mac's placeholder, the test pattern without a said display).
+    private func shownHz(_ source: StreamSource, picture: LockPolicy.Picture, staged: Bool) -> Double? {
+        switch source {
+        case .desktop:
+            guard picture == .display, !synthetic || catalog.testDisplays != nil || testHeadlessMade else { return nil }
+            return desktopHz(onDisplay: desktopStreamDisplay)
+        case .window: return staged ? stage.displayHz : windowHz
+        default: return nil
         }
+    }
+
+    /// The refresh rate of the display that holds most of window `id`, read now from the window server.
+    private static func displayHz(under id: CGWindowID) -> Double? {
+        guard let frame = liveBounds(of: id) else { return nil }
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+        guard CGGetDisplaysWithRect(frame, 16, &ids, &n) == .success else { return nil }
+        func share(_ d: CGDirectDisplayID) -> CGFloat { let r = CGDisplayBounds(d).intersection(frame); return r.isNull ? 0 : r.width * r.height }
+        return ids.prefix(Int(n)).max { share($0) < share($1) }.flatMap { CGDisplayCopyDisplayMode($0) }
+            .flatMap { StreamRate.usable($0.refreshRate) }
     }
 
     /// Try Again, from Settings › Virtual Display while the guard for #380 holds: Sill makes its displays again, and a
@@ -3147,7 +3293,9 @@ package final class StreamCoordinator {
     private func applyViewportToActiveWindow(retryStage: Bool) async {
         // A different rate (a ProMotion device joined, Low Power Mode toggled) needs a new capture
         // interval and encoder session: one restart, whatever the source.
-        if active != .none, streamRate(for: active) != fps { await select(active); return }
+        if active != .none, streamRate(for: active) != fps || (active == .desktop && headlessRaise(wanted: effectiveFPS) != nil) {
+            await select(active); return
+        }
         // In the Mac's full screen its picture has the Mac's shape, whatever the device's (FullScreenPick).
         if asItIs != nil { return }
         if virtualDisplay, stage.isStaged, case .window(let id) = active {
@@ -3538,6 +3686,10 @@ package final class StreamCoordinator {
         // refresh rate (the stop as the last look has it, the main display while locked: checked again once
         // the capture is built).
         catalog.mainOnly = lockReading.locked
+        // A window that stays on its own display: that one's. With the virtual display on, Sill's is made at the rate the
+        // devices ask, and a window that cannot go there is held below.
+        windowHz = nil
+        if case .window(let id) = source, !virtualDisplay { windowHz = Self.displayHz(under: id) }
         fps = streamRate(for: source)
         // The devices' links: judged afresh when the stream comes back at another quality or not at
         // all, kept through a restart that keeps it (a window picked, a rotation, a resize).
@@ -3652,6 +3804,8 @@ package final class StreamCoordinator {
                 if !lockAllowed.windows { await lockedMidSwitch(source); return }
                 filter = shown.filter; sourceRect = shown.crop; displayScale = shown.scale; size = shown.size
                 asItIs = AsItIs(window: id, picture: shown.picture, lands: shown.lands)
+                windowHz = Self.displayHz(under: id)        // the Mac's display it covers, or Sill's
+                run(at: streamRate(for: source))
                 status.update { $0.lastStageFailure = nil }
                 describe = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "") as it is in the Mac's full screen\(useSoftwareEncoder ? " (software encoder)" : "")"
                 print(FullScreenPick.asItIsLine(app: w.owningApplication?.applicationName ?? "?", picture: shown.picture))
@@ -3708,6 +3862,8 @@ package final class StreamCoordinator {
                 let windowFilter = SCContentFilter(desktopIndependentWindow: w)
                 filter = windowFilter
                 displayScale = Self.displayScale(of: windowFilter)
+                windowHz = Self.displayHz(under: id)
+                run(at: streamRate(for: source))
                 // Regular mode raises the picked window (2026-09-23, Noah: the Mac must show the
                 // picked window). A covered window stops repainting, so it would stream frozen, and
                 // keys go to the active app's key window. Done before capture starts, so the first
@@ -3759,11 +3915,7 @@ package final class StreamCoordinator {
                 title = "Test Pattern"; kind = .testPattern
                 picture = .display
                 syntheticCapture.label = stop.words
-                let rate = DesktopDisplays.rate(effectiveFPS, refreshHz: stop.display.refreshHz)
-                if rate != fps {
-                    fps = rate
-                    judgeLinks(LinkJudge.Quality(bitrate: bitrate, fps: fps, captureScale: Double(captureScale)))
-                }
+                run(at: DesktopDisplays.rate(effectiveFPS, refreshHz: stop.display.refreshHz))
                 // The said Virtual Desktop at a chosen size: held to the devices' budgets, as a Mac's (part B).
                 if stop.display.id == Self.testVirtualDesktopID {
                     (width, height) = virtualDesktopBudgetHold(width: width, height: height, fps: fps)
@@ -3837,6 +3989,8 @@ package final class StreamCoordinator {
                 let windowScale = Self.displayScale(of: windowFilter)
                 let pixels = CaptureScale.windowSize(w.frame.size, knob: captureScale, displayScale: windowScale)
                 if !lockAllowed.windows { await lockedMidSwitch(source); return }   // locked meanwhile: no frame of it either
+                windowHz = Self.displayHz(under: w.windowID)
+                run(at: streamRate(for: source))
                 do {
                     try await startPipeline(source: source, filter: windowFilter, sourceRect: nil, displayScale: windowScale,
                                             width: pixels.width, height: pixels.height,
@@ -4076,6 +4230,7 @@ package final class StreamCoordinator {
                   + " (TEST ONLY: \(VirtualDesktopBudget.testEncoderVariable))")
             (width, height) = held
         }
+        let displayHz = shownHz(source, picture: picture, staged: sourceRect != nil)
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
                                   software: useSoftwareEncoder)
         enc.onHung = { [weak self, weak enc] in
@@ -4112,7 +4267,8 @@ package final class StreamCoordinator {
             stillCapture.start(width: width, height: height)
         } else if let filter {
             capture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
-            try await capture.start(filter: filter, width: width, height: height, fps: fps, showsCursor: false, sourceRect: sourceRect,
+            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz,
+                                    showsCursor: false, sourceRect: sourceRect,
                                     scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale))
         } else {
             syntheticCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
@@ -4126,6 +4282,7 @@ package final class StreamCoordinator {
         outOfReach = nil
         active = source
         streamDisplayScale = displayScale
+        streamDisplayHz = displayHz
         injector.displayScale = displayScale
         print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps")
         // The card names Sill's own display when the Desktop shows it (a Mac with no working screen).
@@ -4818,7 +4975,12 @@ package final class StreamCoordinator {
         // One in the Mac's full screen has its display's scale, and one no screen shows none to judge by.
         guard !switching, !shuttingDown, case .window(let id) = active, !(virtualDisplay && stage.isStaged),
               asItIs == nil, !catalog.away.contains(id),
-              let w = catalog.window(id: id), capturePixelScale(of: w) != streamPixelScale else { return }
+              let w = catalog.window(id: id) else { return }
+        // Moved to a display of another scale, or of a refresh rate its stream is held to (one off every display, minimized
+        // say, keeps the rate it runs at).
+        let hz = Self.displayHz(under: id)
+        guard capturePixelScale(of: w) != streamPixelScale
+                || (hz != nil && DesktopDisplays.rate(effectiveFPS, refreshHz: hz) != fps) else { return }
         Task { @MainActor in
             guard !self.switching, self.active == .window(id) else { return }
             await self.select(.window(id))
@@ -4920,6 +5082,7 @@ package final class StreamCoordinator {
         displays.remove(.desktop)
         desktopLife.removed(at: CFAbsoluteTimeGetCurrent())     // a change of the Desktop's display, for the spacing
         headlessHz = nil
+        testVirtualDisplay = nil
         status.update { $0.sillDisplay = nil }
         lookAtDisplays(changed: true)
         print(line + (said ? " (TEST ONLY: none was made.)" : ""))
@@ -6798,36 +6961,7 @@ package final class StreamCoordinator {
     private func followVirtualDesktopRateInPlace(size: VirtualDesktopSize.Size, hz: (to: Int, from: Int)) async {
         let display = headlessDisplay
         var machine = VirtualDesktopSize.RateInPlace(size: size, from: hz.from, to: hz.to, at: CFAbsoluteTimeGetCurrent())
-        func read() -> (size: VirtualDesktopSize.Size?, hz: Int?) {
-            if let d = display {
-                let r = d.reading
-                return (r.map { VirtualDesktopSize.Size(widthPt: $0.widthPt, heightPt: $0.heightPt, scale: $0.scale) }, r?.hz)
-            }
-            let now = CFAbsoluteTimeGetCurrent()
-            return (testVirtualDisplay?.read(at: now), testVirtualDisplay?.readHz(at: now))
-        }
-        var action = machine.first
-        var outcome: VirtualDesktopSize.RateInPlace.Action?
-        drive: while !shuttingDown, displays.exists(.desktop), headlessDisplay === display {
-            switch action {
-            case .apply(let s, let rate):
-                let answered: Bool
-                if let d = display {
-                    answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))) ?? false
-                } else {
-                    answered = testVirtualDisplay?.applyRate(s, hz: rate, at: CFAbsoluteTimeGetCurrent()) ?? false
-                }
-                let r = read()
-                action = machine.applied(answered, reading: r.size, hz: r.hz, at: CFAbsoluteTimeGetCurrent())
-            case .wait:
-                try? await Task.sleep(for: .milliseconds(20))
-                let r = read()
-                action = machine.saw(r.size, hz: r.hz, at: CFAbsoluteTimeGetCurrent())
-            case .done, .remake:
-                outcome = action
-                break drive
-            }
-        }
+        let outcome = await driveRate(&machine, on: display, selects: false)
         virtualDesktopResizing = false
         defer {
             virtualDesktopChanging = false

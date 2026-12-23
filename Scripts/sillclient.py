@@ -74,7 +74,8 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      battery also prints battery=57,charging (or none: no battery) and the second it came
   --nerd-stats       Stats for Nerds (kind 58, docs/stats-plan.md): the hello (sent even without --hello) says stats 1
                      and, right after the select, a kind 58 {} asks for the Mac's figures, as a device whose switch is
-                     on does. Each kind 58 received is counted; the summary's MACSTATS line gives how many, when, and
+                     on does. Each change of what the Mac says of the rate (asked, heldBy, displayHz) prints a line
+                     ("macStats rate at"). Each kind 58 received is counted; the summary's MACSTATS line gives how many, when, and
                      the last one's JSON; each window list prints stats= when it says it
   --nerd-stats-ask   a kind 58 {} right after the select WITHOUT the hello's stats: a host must send this client none
   --nerd-stats-off@T a kind 58 {"stop":true} T seconds in (the switch turned off): no more after it
@@ -1004,7 +1005,7 @@ pad_seq = 0
 nerd_stats = "--nerd-stats" in flags
 if nerd_stats:
     hello = dict(hello if hello is not None else {"device": device}, stats=1)
-macstats_at = []; macstats_last = None
+macstats_at = []; macstats_last = None; macstats_holds = None
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -1865,6 +1866,12 @@ while time.time() - t0 < dur:
             # Stats for Nerds: the Mac's last second (MacStats).
             macstats_at.append(round(now - t0, 2)); macstats_last = payload.decode("utf-8", "replace")
             if len(macstats_at) == 1: print(f"  macStats at {now - t0:.2f}s: {macstats_last}")
+            try: figures = json.loads(payload)
+            except ValueError: figures = {}
+            holds = tuple(figures.get(k) for k in ("asked", "heldBy", "displayHz"))
+            if holds != macstats_holds:
+                macstats_holds = holds
+                print(f"  macStats rate at {now - t0:.2f}s: asked={holds[0]} heldBy={holds[1]} displayHz={holds[2]}")
         elif kind == 32:
             try:
                 d = json.loads(payload)

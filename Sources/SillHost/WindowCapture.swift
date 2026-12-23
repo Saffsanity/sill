@@ -51,13 +51,17 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// window asked a pixel larger than it is, an odd side rounded up to even, is drawn 1:1 at the
     /// buffer's top-left with one black column or row past it (`CaptureScale.windowPixels`).
     /// `scaleWords` end the line ("capturing at 1x, the display's own (2x asked)").
-    func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, showsCursor: Bool, sourceRect: CGRect? = nil,
-               scaleWords: String? = nil) async throws {
+    ///
+    /// `displayHz`: the refresh rate of the display the content is on (nil when not known). Frames are asked for sooner
+    /// than one frame's time apart (`StreamRate.captureInterval`), or the capture gives fewer than `fps`: 107 of 120.
+    func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, displayHz: Double? = nil, showsCursor: Bool,
+               sourceRect: CGRect? = nil, scaleWords: String? = nil) async throws {
         let config = SCStreamConfiguration()
         config.width = width
         config.height = height
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        config.minimumFrameInterval = CMTime(value: Int64((StreamRate.captureInterval(rate: fps, displayHz: displayHz) * 1_000_000).rounded()),
+                                             timescale: 1_000_000)
         config.queueDepth = 5   // headroom: a wedged encoder may keep one buffer forever
         config.showsCursor = showsCursor
         config.colorSpaceName = CGColorSpace.sRGB
@@ -96,7 +100,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         lastStartFailure = nil
         let crop = sourceRect.map { String(format: " sourceRect (%.0f,%.0f,%.0f,%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
         print("Capture started: \(width)×\(height) @\(fps) fps, cursor \(showsCursor ? "in" : "out"), filter \(filter.contentRect.size) scale \(filter.pointPixelScale)"
-              + crop + (scaleWords.map { ", " + $0 } ?? ""))
+              + crop + (scaleWords.map { ", " + $0 } ?? "") + ", " + StreamRate.captureWords(rate: fps, displayHz: displayHz))
         onStarted?()
     }
 

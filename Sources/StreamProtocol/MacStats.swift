@@ -70,19 +70,40 @@ public struct MacStats: Codable, Equatable, Sendable {
     /// tenth; both left out for a second without a frame.
     public var encodeMs: Double?
     public var encodeMaxMs: Double?
+    /// The frames a second the devices ask for, the highest of them (120 from an iPhone Duo).
+    public var asked: Int?
+    /// What holds the stream's rate under `asked`: "limit" (this Mac's Frame Rate setting), "display" (the refresh rate of
+    /// the display it shows) or "software" (the software encoder's 60); left out when nothing does. A device says nothing
+    /// of a later word it does not know.
+    public var heldBy: String?
+    /// The refresh rate of the display the stream shows, in Hz; left out where the Mac knows none.
+    public var displayHz: Int?
+    /// The time from a frame's capture until it left the encoder, the wait for the encoder included: the average and the
+    /// longest over the last second, in milliseconds to a tenth.
+    public var ageMs: Double?
+    public var ageMaxMs: Double?
 
     public init(macOS: String? = nil, model: String? = nil, encoder: String? = nil, captured: Int? = nil, encoded: Int? = nil,
-                skipped: Int? = nil, encodeMs: Double? = nil, encodeMaxMs: Double? = nil) {
+                skipped: Int? = nil, encodeMs: Double? = nil, encodeMaxMs: Double? = nil, asked: Int? = nil,
+                heldBy: String? = nil, displayHz: Int? = nil, ageMs: Double? = nil, ageMaxMs: Double? = nil) {
         self.macOS = macOS; self.model = model; self.encoder = encoder
         self.captured = captured.map { max(0, $0) }
         self.encoded = encoded.map { max(0, $0) }
         self.skipped = skipped.map { max(0, $0) }
         self.encodeMs = encodeMs.flatMap(Self.tenth)
         self.encodeMaxMs = encodeMaxMs.flatMap(Self.tenth)
+        self.asked = asked.map { max(0, $0) }
+        self.heldBy = heldBy
+        self.displayHz = displayHz.map { max(0, $0) }
+        self.ageMs = ageMs.flatMap(Self.tenth)
+        self.ageMaxMs = ageMaxMs.flatMap(Self.tenth)
     }
 
     public static let hardware = "hardware"
     public static let software = "software"
+    /// `heldBy`'s words, with `software`.
+    public static let limit = "limit"
+    public static let display = "display"
 
     /// To a tenth of a millisecond, never negative; nil for a value that is not a number.
     static func tenth(_ ms: Double) -> Double? {
