@@ -456,6 +456,7 @@ package final class StreamCoordinator {
     private var hdrRefused = false
     private var hdrPace: HDRPolicy.Pace?
     private var testHDR = false
+    private var testHDRSteps: [(choice: HDRChoice, at: Double)] = []
     private var testDisplayHDR: Bool?
     /// Whether this Mac can stream HDR at all (HDRPolicy.macCan): looked up once, by a host that could make a display.
     private lazy var hdrMacCan: Bool = {
@@ -886,6 +887,7 @@ package final class StreamCoordinator {
         testVirtualDesktop = vdHook.on
         let hdrHook = HDRPolicy.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks))
         testHDR = hdrHook.on
+        testHDRSteps = hdrHook.steps
         if let line = hdrHook.line { print(line) }
         testVirtualDesktopGrace = vdHook.grace
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
@@ -1724,6 +1726,15 @@ package final class StreamCoordinator {
             if !hardwareResponds { enterSoftwareFallback(afterHang: false) }
         }
         if virtualDisplay { enableVirtualDisplay() }
+        // TEST ONLY (SILL_TEST_HDR): HDR's choice changed as a person's.
+        for step in testHDRSteps {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(step.at))
+                var next = self.target
+                next.hdr = step.choice
+                self.setTarget(next)
+            }
+        }
         // The Virtual Desktop's chosen size: what this Mac's encoder carries of it (part B), once the launch probe is done.
         lookAtVirtualDesktopEncoder()
         // The Apps list: this Mac's own disk at once; its other volumes too once a device connects

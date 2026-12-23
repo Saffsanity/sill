@@ -532,7 +532,7 @@ enum DebugHooks {
             let section = Form {
                 VirtualDesktopSection(on: .constant(sample.on), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
-                                      tryAgain: nil, known: sample.known, draft: sample.draft)
+                                      tryAgain: nil, known: sample.known, hdr: .constant(sample.status.hdr.runs), draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -1089,7 +1089,16 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
+        // HDR's row (a trial), on a Mac that can stream it: off, and PQ on an iPhone Duo.
+        var hdrOff = available
+        hdrOff.hdrAvailable = true
+        var hdrShowing = showing
+        hdrShowing.hdrAvailable = true
+        hdrShowing.hdr = HDRState(running: "pq")
+        hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
+            ("hdr-off", true, .short, "device", 0, hdrOff, true, [], nil),
+            ("hdr-showing", true, .short, "device", 0, hdrShowing, true, [], nil),
             ("off", false, .short, "device", 0, available, true, [], nil),
             ("on", true, .short, "device", 0, available, true, [], nil),
             ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),

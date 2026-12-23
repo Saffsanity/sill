@@ -852,6 +852,7 @@ enum MockCatalog {
             client.mockFrozen = true
         }
         client.settings = ledger
+        client.hdrNotice.heard(ledger.host?.hdr)
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 

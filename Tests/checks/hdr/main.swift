@@ -157,7 +157,13 @@ check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly 
 
 // MARK: The hook, and where the host uses the rules (read from the repository)
 
-check(P.testHook(environment: [:], testHost: true) == (false, nil) && P.testHook(environment: ["SILL_TEST_HDR": "0"], testHost: true) == (false, nil), "no hook, no line")
+func hook(_ v: String?, _ testHost: Bool = true) -> (on: Bool, steps: [String], line: Bool) {
+    let h = P.testHook(environment: v.map { ["SILL_TEST_HDR": $0] } ?? [:], testHost: testHost)
+    return (h.on, h.steps.map { "\($0.choice.rawValue)@\($0.at)" }, h.line != nil)
+}
+check(hook(nil) == (false, [], false) && hook("0") == (false, [], false), "no hook, no line")
+check(hook("hlg@6,pq@12.5,off@18") == (true, ["hlg@6.0", "pq@12.5", "off@18.0"], true), "with its steps")
+check(["later@6", "hlg", "hlg@x", "hlg@-1", "hlg@6,"].map { hook($0).on } == [false, false, false, false, true], "a step that does not read: ignored whole, and said")
 check(P.testHook(environment: ["SILL_TEST_HDR": "1"], testHost: false).on == false && P.testHook(environment: ["SILL_TEST_HDR": "1"], testHost: false).line != nil
       && P.testHook(environment: ["SILL_TEST_HDR": "1"], testHost: true).on, "the hook on a test host alone")
 let root = FileManager.default.currentDirectoryPath

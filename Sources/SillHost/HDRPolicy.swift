@@ -174,10 +174,21 @@ enum HDRPolicy {
 
     static let testVariable = "SILL_TEST_HDR"
     /// TEST ONLY: `SILL_TEST_HDR=1` on a test host: this Mac is said to be able to, its said Virtual Desktop to be HDR, and its
-    /// software encoder encodes the test pattern in 10 bits. Nothing is made or captured.
-    static func testHook(environment: [String: String], testHost: Bool) -> (on: Bool, line: String?) {
-        guard let raw = environment[testVariable], !raw.isEmpty, raw != "0" else { return (false, nil) }
-        guard testHost else { return (false, "\(testVariable) ignored: only a --synthetic test host takes it, never Sill.app.") }
-        return (true, "Test HDR: this host says it can, and encodes its test pattern in 10 bits (\(testVariable)).")
+    /// software encoder encodes the test pattern in 10 bits. Nothing is made or captured. `SILL_TEST_HDR=hlg@6,pq@12,off@18`:
+    /// that, and the choice changed at those seconds after the start, as a person's in Settings.
+    static func testHook(environment: [String: String], testHost: Bool) -> (on: Bool, steps: [(choice: HDRChoice, at: Double)], line: String?) {
+        guard let raw = environment[testVariable], !raw.isEmpty, raw != "0" else { return (false, [], nil) }
+        guard testHost else { return (false, [], "\(testVariable) ignored: only a --synthetic test host takes it, never Sill.app.") }
+        var steps: [(choice: HDRChoice, at: Double)] = []
+        if raw != "1" {
+            for part in raw.split(separator: ",") {
+                let two = part.split(separator: "@")
+                guard two.count == 2, let c = HDRChoice(rawValue: String(two[0])), let t = Double(two[1]), t.isFinite, t >= 0, t < 3600 else {
+                    return (false, [], "\(testVariable)=\(raw) ignored: 1, or off, hlg and pq each with @seconds.")
+                }
+                steps.append((c, t))
+            }
+        }
+        return (true, steps, "Test HDR: this host says it can, and encodes its test pattern in 10 bits (\(testVariable)).")
     }
 }
