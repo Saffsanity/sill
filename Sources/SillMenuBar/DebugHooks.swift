@@ -498,6 +498,20 @@ enum DebugHooks {
                 render(pane, appearance: appearance, to: out.appendingPathComponent("pane-devices-\(sample.name)-\(name).png"))
             }
         }
+        // Connection Test (docs/connection-test-plan.md): its section with a last test, and the result's sheet, whole and in
+        // figures, good and with a weak spot; every figure made up.
+        for weak in [false, true] {
+            let note = ConnectionTestNote.sample(weak: weak, at: previewNow), kind = weak ? "weak" : "good"
+            let section = Form { ConnectionTestSection(last: note, testThisMac: { nil }, now: previewNow) }
+                .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor))
+            for (name, appearance) in appearances {
+                render(section, appearance: appearance, to: out.appendingPathComponent("connection-test-section-\(kind)-\(name).png"))
+                for figures in [false, true] {
+                    render(ConnectionTestResult(note: note, now: previewNow, done: {}, figures: figures).background(Color(nsColor: .windowBackgroundColor)),
+                           appearance: appearance, to: out.appendingPathComponent("connection-test-\(figures ? "figures" : "result")-\(kind)-\(name).png"))
+                }
+            }
+        }
         // Run 9 of PR #400 (AGENT-RULES rule 16): System Audio Recording's row in each state it shows
         // (pane-permissions-audio-<state>); the live pane shows this Mac's own.
         for (state, access) in [("allowed", DarkenPolicy.Speakers.Access.allowed), ("notasked", .notAsked), ("denied", .denied),

@@ -1075,9 +1075,15 @@ final class StreamClient: ObservableObject {
     /// it, with which this device tests its own side. Cleared with the session.
     @Published var hostConnectionTest: Int?
     /// Connection Test (docs/connection-test-plan.md), made when its page is first opened.
-    private(set) lazy var connectionTester = ConnectionTester(self)
-    private var testerMade = false
-    func openedConnectionTest() { testerMade = true }
+    @MainActor private(set) lazy var connectionTester: ConnectionTester = {
+        let tester = ConnectionTester(self)
+        testerStops = { [weak tester] in MainActor.assumeIsolated { tester?.stop() } }
+        testerHears = { [weak tester] stats in MainActor.assumeIsolated { if tester?.running == true { tester?.second(stats) } } }
+        return tester
+    }()
+    /// The session ended; a second closed: nil until the page is first opened. Main thread.
+    private var testerStops: (() -> Void)?
+    private var testerHears: ((LinkStats) -> Void)?
     var statsAsked = false
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
@@ -4609,7 +4615,7 @@ final class StreamClient: ObservableObject {
         hostGestures = nil
         hostStats = nil
         if hostConnectionTest != nil { hostConnectionTest = nil }
-        if testerMade { connectionTester.stop() }
+        testerStops?()
         statsAsked = false
         hostTextFocus = nil
         textFocusStopped = false
@@ -5954,7 +5960,7 @@ final class StreamClient: ObservableObject {
             guard self.connection === c else { return }   // torn down meanwhile: stay nil
             self.linkStats = stats
             self.secondClosed(stats)
-            if self.testerMade, self.connectionTester.running { self.connectionTester.second(stats) }
+            self.testerHears?(stats)
             if let rtt = stats.rtt {
                 self.lastRttMaxMs = rtt.max   // for the settings timeout
                 self.recentRttMedians = Array((self.recentRttMedians + [rtt.median]).suffix(5))

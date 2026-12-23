@@ -776,7 +776,6 @@ struct HostSettingsPanel: View {
     /// Connection Test, from its row or from the slow link's warning on the first screen, which opens its menu's page under it.
     private func openTest() {
         client.noteAction()
-        client.openedConnectionTest()
         testPlace.forget()
         if page == nil { firstPlace.opens(.connection); pagePlace.forget() }
         withAnimation(pageMotion) { page = .connection; deep = [.test] }
