@@ -203,7 +203,10 @@ final class HEVCEncoder {
         // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
         // every working stream so far has used.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
-        set(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
+        // Not the stream's rate for a hardware session: the engine goes slow after three seconds' worth of frames at the
+        // rate it is told (HEVCLevel). The level that rate makes it declare is put right in `handle`.
+        set(kVTCompressionPropertyKey_ExpectedFrameRate,
+            HEVCLevel.expected(fps: fps, software: software, stored: UserDefaults.standard.string(forKey: HEVCLevel.key)) as CFNumber)
         set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
         set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
         if prioritizeSpeed || software, #available(macOS 14.0, *) {
@@ -580,6 +583,12 @@ final class HEVCEncoder {
         var ps: ParameterSets?
         if isKey, let desc = CMSampleBufferGetFormatDescription(sb) {
             ps = Self.parameterSets(from: desc)
+            // A hardware session was told a rate far over the stream's (HEVCLevel): its VPS and SPS get the tier and
+            // the level the stream's own size, rate and bitrate ask for. A set that cannot be read goes as it is.
+            if !software, let made = ps {
+                let declared = HEVCLevel.declared(width: width, height: height, fps: fps, bitrate: bitrate)
+                ps = ParameterSets(nalUnitHeaderLength: made.nalUnitHeaderLength, sets: made.sets.map { HEVCLevel.rewrite($0, to: declared) ?? $0 })
+            }
             lock.lock(); forcedRetries = 0; lock.unlock()
         }
         guard let block = CMSampleBufferGetDataBuffer(sb) else { return }

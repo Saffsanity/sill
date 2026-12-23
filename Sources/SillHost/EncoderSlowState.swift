@@ -22,6 +22,15 @@ import Foundation
 /// state (29 ms against 16) and 3.2 times a fresh session's 9. A session that never ran fast (a
 /// frame size the engine is simply slow at) is never replaced.
 ///
+/// Behind the capture (2026-12-23, the step file "encoder-second-place"): 25 ms was the slow state at 3024×1964 and
+/// 57 fps. At 2804×1700 the same state is 23 ms a frame at 60 fps (42 to 46 frames out of 60, after 3 to 12 s at
+/// 12.5 ms) and 12.6 ms at 120 with two frames inside (79 out of 119 for as long as it was watched, after the capture
+/// had dipped to 60 for some seconds; 8.6 ms before): under 25 ms both, so neither was ever replaced. So while a
+/// session loses frames (`behindFraction`), the line a frame is slow at is the capture's own interval over the window
+/// (16.7 ms at 60, 8.4 at 119); the session must have returned a frame faster than
+/// that line, and the factor over its fastest frame holds as before (8.6 ms at 120 beside a fastest frame of 7.4 is
+/// not slow; a session paced at the capture's interval loses no frames and is not behind).
+///
 /// The new session is timed on its frames after its first (a keyframe) while the motion that set
 /// off the swap lasts (`inMotion`): the first frame handed over without it ends the timing, since
 /// sparse frames make a session slow within about a second (seen in new sessions too: 29 ms a
@@ -38,6 +47,9 @@ struct EncoderSlowState {
     /// before a new session's frame went in for that frame to be timed.
     static let minInputFPS = 45
     static let slowTurnaround: CFTimeInterval = 0.025
+    /// A session that gave back at most this fraction of the frames the capture delivered over the window is behind:
+    /// its slow line is then the capture's interval (`slowLine`).
+    static let behindFraction = 0.9
     /// A median this many times the session's fastest frame or more is slow (and `slowTurnaround`).
     static let slowFactor = 1.5
     /// A new session whose median is at least this fraction of the replaced session's is no faster.
@@ -163,19 +175,29 @@ struct EncoderSlowState {
             watchingSince = now
             return .judged(report)
         case .watching:
-            guard !gaveUp, fastest < Self.slowTurnaround, turnaround >= Self.slowTurnaround,
+            let line = slowLine()
+            guard !gaveUp, fastest < line, turnaround >= line,
                   now - watchingSince >= Self.window, now - lastAttempt >= Self.minSpacing else { return nil }
             let half = Self.window / 2, need = Double(Self.minInputFPS) * half
             guard Double(inputs(after: now - half, through: now)) >= need,
                   Double(inputs(after: now - Self.window, through: now - half)) >= need,
                   returns.count >= Self.minReturns else { return nil }
             let median = Self.median(returns.map(\.turnaround))
-            guard median >= max(Self.slowTurnaround, Self.slowFactor * fastest) else { return nil }
+            guard median >= max(line, Self.slowFactor * fastest) else { return nil }
             let slow = Slow(turnaround: median, inputFPS: Double(captures.count) / Self.window,
                             outputFPS: Double(returns.count) / Self.window)
             phase = .making(slow)
             return .replace(slow)
         }
+    }
+
+    /// The turnaround a slow frame is at or over: `slowTurnaround`, or, while the session loses frames (it gave back at
+    /// most `behindFraction` of what the capture delivered over the window), the capture's own interval over the window:
+    /// a frame that takes longer than that is one the stream waits for. (At `minInputFPS` or more that interval is under
+    /// `slowTurnaround`, and with less input nothing is replaced.)
+    private func slowLine() -> CFTimeInterval {
+        guard !captures.isEmpty, Double(returns.count) <= Self.behindFraction * Double(captures.count) else { return Self.slowTurnaround }
+        return Self.window / Double(captures.count)
     }
 
     /// The next frame went into the new session.
