@@ -62,6 +62,10 @@ macOS and the apps he used wrote in their logs, read afterwards:
   triggers. Sill's order until then was its own: LB fifth and View tenth (each the other), L3 seventh (Menu), R3 eighth
   (L3), Menu ninth (R3), and the left trigger on the third axis, at rest at that axis's far end.
 
+That reading is the engine's and its joystick library's own, in their public sources (looked up 2026-12-23): buttons and axes
+sorted by usage, no map for an unknown controller on macOS, each place handed on as the game pad button or axis of that
+number. The running game itself was not traced.
+
 So `PadReports` now has every button and axis in the place those readers take it from (`buttonOrder`, `axisOrder`), the
 triggers rest in the middle of their axes, and the hat's 0–315 degrees no longer stand over the sticks. That makes it right
 for engines that go by place. It cannot make the framework, or a launcher or browser that goes by its own list, take it:
