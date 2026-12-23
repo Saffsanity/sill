@@ -1182,6 +1182,21 @@ do {
         noViolations(x, "a sound that wakes the output, \(what)")
         check(abs((after(x).first?.stamp ?? 0) - (wallBase + 25)) < 0.004, "\(what): from its first frame")
     }
+    // A link that needs a wide cover: what it needed before the silence counts after it, so nothing is late again.
+    let far = { (w: inout World) in
+        w.away = true
+        w.transit = { t in 0.050 + 0.110 * pow(abs(sin(t * 5)), 6) }
+    }
+    let link = woken(0.050, more: far)
+    noViolations(link, "a jittery link, after a silence")
+    let before = link.seconds.last { $0.t < 5 }?.s.cover ?? 0, then = link.seconds.first { $0.t > 26 }?.s.cover ?? 0
+    check(before > 0.080 && abs(then - before) < 0.010, "a jittery link's cover is carried over the silence: \(ms(before)), then \(ms(then))")
+    check(link.seconds.filter { $0.t > 25 }.allSatisfy { $0.s.late == 0 }, "…so no packet of the sound after it is late")
+    var calm = far
+    calm = { w in w.away = true; w.transit = { t in t < 20 ? 0.050 + 0.110 * pow(abs(sin(t * 5)), 6) : 0.050 } }
+    let calmed = woken(0.050, more: calm)
+    check((calmed.seconds.first { $0.t > 30 }?.s.cover ?? 0) > 0.080 && abs((calmed.seconds.first { $0.t > 37 }?.s.cover ?? 0) - AudioPlayout.coverAway.lowerBound) < 0.002,
+          "…for ten seconds, then the link as it is")
     // Muted meanwhile: nothing is held once it plays again.
     let again = woken(0.120) { $0.mutes = [(at: 30, muted: true), (at: 32, muted: false)] }
     noViolations(again, "muted while held")

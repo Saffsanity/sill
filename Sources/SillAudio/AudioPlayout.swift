@@ -259,6 +259,9 @@ public struct AudioPlayout {
     private var buckets: [Bucket] = []
     private var floorKept: Double?
     private var sessionStart: Double?
+    /// The cover at the last packet, unbounded, and what of it a stretch without packets carried on (`carried`).
+    private var coverSeen: Double?
+    private var coverCarried: (value: Double, until: Double)?
     /// Rule 13, above: the packets since the first of an unbroken run above the floor by the step's
     /// threshold, their count, and the smallest and largest of them.
     private var above: (since: Double, count: Int, min: Double, max: Double)?
@@ -571,6 +574,8 @@ public struct AudioPlayout {
                 buckets = []
                 floorKept = nil
                 sessionStart = nil
+                coverSeen = nil
+                coverCarried = nil
                 above = nil
                 frameArrivals = []
                 frameRaws = []
@@ -616,7 +621,14 @@ public struct AudioPlayout {
         guard let begun = sessionStart, now - begun >= Self.coverGrace, let floor,
               let top = buckets.compactMap(\.max).max() else { return start }
         let bounds = away ? Self.coverAway : Self.coverHome
-        return min(max(top - floor, bounds.lowerBound), bounds.upperBound)
+        return min(max(top - floor, carried(now: now), bounds.lowerBound), bounds.upperBound)
+    }
+
+    /// Rule 2, after `floorSeconds` or more without a packet (a silence the Mac did not send, a mute): the cover the link
+    /// needed before it counts for the first `floorSeconds` after it, as if the window had stood still.
+    private func carried(now: Double) -> Double {
+        guard let c = coverCarried, now < c.until else { return 0 }
+        return c.value
     }
 
     /// Rule 2.
@@ -783,7 +795,12 @@ public struct AudioPlayout {
     private mutating func record(raw: Double, arrival: Double) {
         if sessionStart == nil { sessionStart = arrival }
         let now = Int(arrival.rounded(.down))
+        let had = !buckets.isEmpty
         buckets.removeAll { $0.second <= now - Self.floorSeconds }
+        if had, buckets.isEmpty, mode == .sound {
+            coverCarried = coverSeen.map { ($0, arrival + Double(Self.floorSeconds)) }
+            coverSeen = nil
+        }
         if let floor {
             // Rule 13, below: a packet 20 ms under the floor.
             if raw < floor - Self.stepBelow {
@@ -811,6 +828,7 @@ public struct AudioPlayout {
         buckets[i].count += 1
         if let m = coverValue(raw, arrival) { buckets[i].max = max(buckets[i].max ?? m, m) }
         floorKept = floor
+        if let floor, let top = buckets.compactMap(\.max).max() { coverSeen = max(top - floor, carried(now: arrival)) }
     }
 
     /// A packet's value for the cover's window: none in the session's first 2 s.

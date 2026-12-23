@@ -103,6 +103,9 @@ MUTANTS = {
     "M44 a message counts its duplicates": ("            guard !recentSet.contains(key) else { continue }\n", ""),
     "M45 a message counted in the sound's mode alone": (
         "        guard mode == .microphone, let playing = self.epoch,", "        guard mode == .sound, let playing = self.epoch,"),
+    # The cover over a stretch without packets.
+    "M46a the cover not carried over a silence": ("top - floor, carried(now: now), bounds.lowerBound", "top - floor, bounds.lowerBound"),
+    "M46b carried for good": ("guard let c = coverCarried, now < c.until else", "guard let c = coverCarried else"),
     # Rule 15, a sound that wakes the output.
     "M46 a sound that wakes the output cut": ("            if lacks > 0 {", "            if lacks > 1000 {"),
     "M47 held without an end": ("return max(0, hold.by - max(0, now - hold.since) * Self.wakeBack)", "return hold.by"),

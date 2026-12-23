@@ -2473,6 +2473,8 @@ its sound hardware ran for whole sessions of silence, and the packets kept its W
   300 ms), and the time is given back by single frames, 1.5 ms a second (100 ms in about a minute), with no jump. So a video that
   starts after a silence has its sound up to about a tenth of a second behind the picture at first, in step within a minute; a
   notification's sound is whole.
+- **The cover** (rule 2) of the link before a stretch of 10 s without packets counts for the first 10 s after it, so a link that
+  needed a wide one does not lose packets as late at every sound that ends a silence.
 - **Who gets it**: only devices that say `soundRests` in their hello. One older device listening, and all get the silence.
 - **A recording** (`RecordedSound`) writes silence where no packets came, so its track is as long as its picture, as before.
 - Not known: how long a real device's output takes to start, on its speaker and on Bluetooth.
