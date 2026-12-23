@@ -93,22 +93,24 @@ final class SillDisplays {
     /// of the role's old one, which its owner removed first; `otherModes`: more sizes listed beside it (none: macOS lists
     /// such a mode as not usable, probes P2 and P2b); `backing`: pixels each way its backing holds at least, so the live
     /// display can take another size in place (the Virtual Desktop's: VirtualDesktopSize.backing; none: its own);
+    /// `hdr`: an HDR display from its first settings (HDRPolicy: the Virtual Desktop's alone);
     /// `beside`: how many of the role's are kept beside it (`waitUntilUp`'s alone). A
     /// throw is VirtualDisplay's (a missing private method, a size out of bounds, a mode refused), with the guard's marker
     /// taken back as a make that failed. The display is online a moment later (`waitUntilUp`).
     func make(_ role: SillDisplayRole, widthPt: Int, heightPt: Int, scale: Int = 2, refreshHz: Double,
-              otherModes: [VirtualDisplay.ModeSize] = [], backing: (wide: Int, high: Int)? = nil, beside: Int = 0) throws -> VirtualDisplay {
+              otherModes: [VirtualDisplay.ModeSize] = [], backing: (wide: Int, high: Int)? = nil, beside: Int = 0,
+              hdr: Bool = false) throws -> VirtualDisplay {
         let d: VirtualDisplay
         MainWork.began("making a display of Sill's")
         MainWatch.shared.closely()
         // In the file before the private calls: the last line of a run that ends in them (#380).
-        print("Displays: making Sill's display for \(role == .stage ? "a window" : "the Desktop"), \(widthPt)×\(heightPt) pt @\(scale)× at \(Int(refreshHz)) Hz.")
+        print("Displays: making Sill's display for \(role == .stage ? "a window" : "the Desktop"), \(widthPt)×\(heightPt) pt @\(scale)× at \(Int(refreshHz)) Hz\(hdr ? ", HDR" : "").")
         HostLog.shared.flush()
         noteScreens()
         do {
             d = try VirtualDisplay(name: role.name, widthPt: widthPt, heightPt: heightPt, scale: scale, refreshHz: refreshHz,
-                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside), otherModes: otherModes,
-                                   backing: backing)
+                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside, hdr: hdr), otherModes: otherModes,
+                                   backing: backing, hdr: hdr)
         } catch {
             makeGuard?.over(announced)
             throw error
@@ -156,7 +158,7 @@ final class SillDisplays {
             print(DisplayNumbers.sharedLine(mine: d.displayID, other: other))
             willMake(role)
             guard let next = try? make(role, widthPt: d.widthPt, heightPt: d.heightPt, scale: d.scale, refreshHz: d.refreshHz,
-                                       backing: d.backing, beside: count) else {
+                                       backing: d.backing, beside: count, hdr: d.hdr) else {
                 dropSharers(role)
                 return Up(display: d, online: online, shares: other)
             }

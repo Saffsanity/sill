@@ -104,6 +104,11 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// default. Any device sets it for every device, home or away (`HostSettingsChange.fillPicture`). Optional because it
     /// came tenth: nil is a host without it (the device shows no row and never sends it). Set after the initializer.
     public var fillPicture: Bool?
+    /// HDR on the Virtual Desktop (HDR.swift, a trial): `HDRChoice`'s word, "off", "hlg" or "pq"; off by default. A paired
+    /// device sets it for every device, as the Virtual Desktop's own switch (`HostSettingsChange.hdr`). Nil from a host
+    /// without it and from a Mac that can't make an HDR display (HDRPolicy.macCan): the device shows no row and never sends
+    /// it. Set after the initializer.
+    public var hdr: String?
 
     /// `directWireless`, `sendAudio`, `virtualDesktop` and `virtualDesktopApps` have no default: every host must say, so
     /// the compiler finds one that forgets.
@@ -353,6 +358,8 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// Nerds says it, and one that is on this Mac's Ethernet already is not moved there (DiscoveryPolicy.pathPlan). Set
     /// after the initializer, whose parameters stay as they were.
     public var cameInOn: String?
+    /// What HDR does now (HDR.swift): only from a Mac that can stream it. Set after the initializer.
+    public var hdr: HDRState?
 
     /// `cameInOn`'s words.
     public enum CameIn {
@@ -449,6 +456,10 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// saved by Sill.app as a menu click. A device sends it only to a host that reported it (`StreamSettings.fillPicture`
     /// non-nil); a host before it would drop it. Set after the initializer.
     public var fillPicture: Bool?
+    /// HDR from a device's Settings (HDR.swift): one of `HDRChoice`'s words, taken only from a paired session, home or away,
+    /// and by a Mac that can. A device sends it only to a host that reported it (`StreamSettings.hdr` non-nil). Set after
+    /// the initializer.
+    public var hdr: String?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
@@ -465,7 +476,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     public var isEmpty: Bool {
         maxFPS == nil && bitrate == nil && captureScale == nil && prioritizeSpeed == nil && virtualDisplay == nil
             && directWireless == nil && sendAudio == nil && virtualDesktop == nil && virtualDesktopApps == nil
-            && fillPicture == nil
+            && fillPicture == nil && hdr == nil
     }
 
     /// `s` with this change laid over it: the device's merge (its ledger, and the DEBUG mock's
@@ -484,6 +495,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
         if let v = virtualDesktop { r.virtualDesktop = v }
         if let v = virtualDesktopApps { r.virtualDesktopApps = v }
         if let v = fillPicture { r.fillPicture = v }
+        if let v = hdr { r.hdr = v }
         return r
     }
 }
