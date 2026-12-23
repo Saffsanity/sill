@@ -34,6 +34,12 @@ MUTANTS = [
     ("W4 an older Mac's line without its name", "pick", "on \\(mac.isEmpty ? \"the Mac\" : mac).\"", "on the Mac.\""),
     ("W5 the Mac's footnote without the way back", "pick", " One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes.\"", "\""),
     # How often a waited app is looked at
+    ("K6 the app asked without a window", "bring", "        list.contains { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && (", "        list.isEmpty || list.contains { ("),
+    ("K7 a menu bar item counts", "bring", " && ($0[kCGWindowLayer as String] as? Int) == 0\n", "\n"),
+    ("K8 an unseen window counts", "bring", "\n            && ($0[kCGWindowAlpha as String] as? Double ?? 1) > 0 }", " }"),
+    ("K9 a look a second long", "bring", "    static let lookTimeout = 0.2\n", "    static let lookTimeout = 1.0\n"),
+    ("K10 a slow app asked as often", "bring", "min(1, max(lookEvery, 4 * took))", "lookEvery"),
+    ("K11 a slow app all but forgotten", "bring", "min(1, max(lookEvery, 4 * took))", "max(lookEvery, 40 * took)"),
     ("K1 the catalog's 2 s again", "bring", "    static let lookEvery = 0.1\n", "    static let lookEvery = 2.0\n"),
     ("K2 looked at after it was brought", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        waited && elapsed >= 0 && elapsed < wait"),
     ("K3 looked at when no longer waited for", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        fill != nil && elapsed >= 0 && elapsed < wait"),
