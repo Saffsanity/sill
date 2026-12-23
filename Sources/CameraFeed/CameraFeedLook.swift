@@ -13,23 +13,31 @@ import Security
 /// not: that the process does only what its code says once another program may drive it, which for Sill the hardened runtime
 /// and library validation are there to refuse (no library but its own and Apple's, no debugger).
 package enum CameraFeedLook {
-    /// Everything seen of the client `pid` (CameraFeedPolicy.Seen). `token`: its audit token and whose it is; nil where none
-    /// could be had (refused then: a bare pid proves nothing). `pass`: Sill's read pass, held for the length of the looks:
+    /// Everything seen of the client `pid` (CameraFeedPolicy.Seen). `connection`: the audit token CoreMediaIO holds for it,
+    /// nil where it holds none; `connected`: the version of its pid as it connected, nil where that is not known;
+    /// CameraFeedPolicy.token says which of the two its code is asked by, if either (refused then: a bare pid proves
+    /// nothing). `passedOn` is for the log. `pass`: Sill's read pass, held for the length of the looks:
     /// macOS 27's camera-extension sandbox refuses even the running code's look without it, since that look reads the
     /// program's file (tried under the same rules, 2026-12-21: status 100001 without, 0 with it). `requirement` and
     /// `folder` are Sill's; the check gives its own.
-    package static func seen(signingID: String?, pid: Int32, team: String?, token: (bytes: Data, kind: CameraFeedPolicy.Token)?,
-                             pass: String?, requirement text: String? = nil,
+    package static func seen(signingID: String?, pid: Int32, team: String?, connection: Data?, connected: Int32?,
+                             passedOn: Bool? = nil, pass: String?, requirement text: String? = nil,
                              folder: String = CameraFeedPolicy.readableFolder) -> CameraFeedPolicy.Seen {
-        var s = CameraFeedPolicy.Seen(signingID: signingID, pid: pid, team: team)
+        let named = CameraFeedPolicy.named(pid: connection.flatMap(self.pid(of:)), empty: connection.map(empty) ?? false, client: pid)
+        var s = CameraFeedPolicy.Seen(signingID: signingID, pid: pid, team: team, named: named, passedOn: passedOn)
         s.path = program(of: pid)
         guard let text = text ?? team.flatMap(CameraFeedPolicy.requirement(team:)), let wanted = requirement(text) else { return s }
-        guard let token, self.pid(of: token.bytes) == pid else { return s }
-        s.token = token.kind
+        let bytes: Data
+        s.token = CameraFeedPolicy.token(named, lifeKnown: connected != nil)
+        switch s.token {
+        case .connection: bytes = connection ?? Data()
+        case .connected: bytes = token(pid: pid, version: connected ?? 0)
+        case nil: return s
+        }
         let taken = pass.map(CameraFeedPass.take)
         s.pass = taken.map { $0.handle == nil ? .refused($0.errno) : .taken } ?? CameraFeedPolicy.Pass.none
         defer { if let handle = taken?.handle { CameraFeedPass.giveBack(handle) } }
-        s.process = running(token.bytes, wanted)
+        s.process = running(bytes, wanted)
         if s.process != 0, let path = s.path, CameraFeedPolicy.fileLookable(path, in: folder), let bundle = CameraFeedPolicy.bundlePath(of: path) {
             s.file = file(bundle, wanted)
         }
@@ -69,6 +77,9 @@ package enum CameraFeedLook {
     // MARK: Audit tokens (`audit_token_t`: eight 32-bit words, the pid the sixth, the pid's version the last)
 
     package static func pid(of token: Data) -> Int32? { word(5, of: token) }
+
+    /// Whether every word of `token` is 0: it names nobody.
+    package static func empty(_ token: Data) -> Bool { token.allSatisfy { $0 == 0 } }
 
     /// The audit token of `pid` in its life `version`: what the looks read of one is these two words.
     package static func token(pid: Int32, version: Int32) -> Data {

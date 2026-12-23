@@ -1045,7 +1045,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
   source stream for apps and its sink stream for Sill for Mac; the custom properties
   `4cc_SilD_glob_0000`, the demand, read-only, and `4cc_SilP_glob_0000`, Sill's read pass, written; `seen`,
-  what it can see of a sink client (CameraFeedLook, by its connection's audit token); every answer logged with
+  what it can see of a sink client (CameraFeedLook, by its connection's audit token or, where that is empty, its life since
+  it connected, docs/camera-plan.md §23.4); every answer logged with
   what was seen; one serial queue, `sill.camera.feed`, the provider's client queue, the timer's and the sink's).
   macOS only; CameraFeedPolicy decides, and CameraFeedEngine (`Sources/CameraFeed/`) does what lies between the
   two streams.

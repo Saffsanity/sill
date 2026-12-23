@@ -25,6 +25,18 @@ stay (`camera-picture` found it); `CameraFit` makes one for each way of fitting.
 **The log says it next time**, one line for each use: `CameraWatch` and `MicrophoneWatch`, from the device to the app, naming the first step that gives
 nothing. Settings, the menu and the device's rows say what a person can do, and so do Sill Camera's words, on two lines.
 
+**Sill refused as unchecked** (2026-12-23, his Mac, build 3047): macOS 27.3's CoreMediaIO passes Sill on to Sill Camera with an empty audit
+token, and the look ended there. The main session's repair of the same night (6409c4fd9) is here as a rule of its own, `CameraFeedPolicy.named` and
+`token`, with its check: an empty token or none leaves the life of the client's pid as it connected; a token of another process leaves nobody. Its second
+net, the life the pid has as the client asks, is left out: it would answer for whoever has the pid by then. docs/camera-plan.md §23.4.
+
+**The back camera "mirrored"** (2026-12-23, Noah in Photo Booth: "the back camera is flipped vertically", then "Sorry I meant horizontally, its
+mirrored"). Nothing changed, and not yet settled. Read from the sensor to the app: one place in Sill can mirror a picture, `isVideoMirrored` in
+`CameraCapture`, off for every camera; everything after it is the same for the front and the back, and the Mac's half is held by `camera-picture` (the
+recorded pictures' numbers read from left to right at the app's side; left stays left however it is fitted). If Photo Booth shows every camera
+mirrored, a face looks right in it and text wrong, with either camera; Apple documents none of this for Photo Booth, FaceTime or QuickTime Player beyond
+Photo Booth's Edit › Flip Photo and Auto Flip New Items. What settles it: the same page of text held up to the Mac's own camera in the same window.
+
 Decided here, for Noah to confirm:
 - An upright picture is cropped to fill the wide frame, as with Continuity Camera; Crop an upright picture to fill the frame (Settings › Streaming,
   on) turns it off: the whole picture with black at its sides. Never turned on its side.

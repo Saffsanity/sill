@@ -143,6 +143,25 @@ for (w, h) in [(1920, 1080), (1280, 720)] {
     }
 }
 
+// The words change while an app watches: the new ones at once, with no tick between, and never the old ones again.
+do {
+    func same(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> Bool {
+        guard CVPixelBufferGetWidth(a) == CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(a) == CVPixelBufferGetHeight(b) else { return false }
+        for y in stride(from: 0, to: CVPixelBufferGetHeight(a), by: 3) { for x in stride(from: 0, to: CVPixelBufferGetWidth(a), by: 3) where luma(a, x, y) != luma(b, x, y) { return false } }
+        return true
+    }
+    let app = App(width: 1280, height: 720)
+    app.say(duo)
+    app.ticks(0.2)
+    let waits = still(P.Copy.starting("iPhone Duo"), 1280, 720), paused = still(P.Copy.paused("iPhone Duo", "background"), 1280, 720)
+    check(!same(waits, paused) && app.got.last.map { same($0.image, waits) } == true, "waiting for the camera: those words")
+    app.got = []
+    app.say(.device(name: "iPhone Duo", paused: true, why: "background"))
+    check(app.got.count == 1 && same(app.got[0].image, paused), "paused: the new words at once (\(app.got.count))")
+    app.ticks(0.3)
+    check(app.got.allSatisfy { same($0.image, paused) }, "and only those from then on")
+}
+
 // MARK: - A device's recorded pictures, decoded as the Mac's receiver decodes them (software), each in its order
 
 do {
@@ -215,6 +234,16 @@ do {
     for fills in [true, false] {
         let wide = fitted(1280, 720, fills: fills)
         check((38...45).contains(luma(wide, 3, 2)) && (215...222).contains(luma(wide, 1916, 1077)), "sideways: the whole of it fills the frame")
+    }
+    // Left stays left, however it is fitted (2026-12-23): a picture dark on its left and light on its right.
+    for (w, h, fills) in [(1080, 1920, true), (1080, 1920, false), (1280, 720, true), (1280, 720, false)] {
+        let sided = picture(w, h)
+        CVPixelBufferLockBaseAddress(sided, [])
+        let base = CVPixelBufferGetBaseAddressOfPlane(sided, 0)!, row = CVPixelBufferGetBytesPerRowOfPlane(sided, 0)
+        for y in 0..<h { memset(base + y * row, 60, w / 2); memset(base + y * row + w / 2, 200, w - w / 2) }
+        CVPixelBufferUnlockBaseAddress(sided, [])
+        guard case .success(let image) = CameraFit().fit(sided, width: 1920, height: 1080, fillsUpright: fills) else { check(false, "a sided picture that does not fit"); continue }
+        check((55...65).contains(luma(image, 800, 540)) && (195...205).contains(luma(image, 1120, 540)), "\(w)×\(h), \(fills ? "filled" : "whole"): not mirrored: \(luma(image, 800, 540)), \(luma(image, 1120, 540))")
     }
     // One fitter for a session's changes: turned, the switch, another size, and back.
     let one = CameraFit()

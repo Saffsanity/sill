@@ -1030,8 +1030,9 @@ Sill and open it again.", which is what an update installed under a running Sill
   cmioextension.sb takes its process rules from, on macOS 27.3, against the Sill then running (0), a stale token (refused),
   without the pass (100001) and after it was given back (100001 again).
 - Where the token comes from: `CMIOExtensionClient` holds it (`auditToken`), though the SDK does not say so; it is read by
-  name, only where the object has it, and must name the client's own pid. On a macOS without it, one is made of the client's
-  pid and the version of that pid as the client connected (`connect(to:)`).
+  name, only where the object has it, and must name the client's own pid. On a macOS without it, or with an empty one, one is
+  made of the client's pid and the version of that pid as the client connected (`connect(to:)`); that is what answers for
+  Sill on macOS 27.3 (23.4).
 - **What macOS guarantees here.** An audit token names one process in one life of its pid: the kernel gives a new version at
   every start and every exec, so an answer is never about a process that took the pid later, and a process that becomes
   another program is no longer the one its token names. The identity of the running code is the kernel's, taken as the program
@@ -1042,7 +1043,8 @@ Sill and open it again.", which is what an update installed under a running Sill
   a program the person has given Accessibility may still click in Sill as they can. That the Sill is this version: any
   program Noah's team signed with Sill's identifier is Sill. That nobody else speaks: a second genuine Sill (another user's)
   is refused only because one already feeds (`busy`). That the private name `auditToken` stays (the second way then stands
-  in, whose one gap is a pid reused between a connection and the moment Sill Camera is told of it).
+  in, whose one gap is a pid that passes to another process, or a process that becomes another program, between its connection
+  and the moment Sill Camera is told of it).
 
 **23.2 The words.** The state (§7's `state`) no longer is a property: `4cc_SilS_glob_0000` is gone. Sill for Mac puts its
 JSON into a small NV12 buffer of a size no picture has (`CameraFeedPolicy.wordsLuma`: 256×32, a mark, the length, the text in
@@ -1065,6 +1067,27 @@ rules, with and without the pass. **Not tried here**: Sill Camera itself (an age
 CoreMediaIO hands the small buffer over as it does a frame. The framework's own sample object was asked in a program of its own
 (no camera, no extension): the buffer comes back out of the message it is sent in, byte for byte. Noah's first try shows both:
 Sill Camera's words ("Turn on Share Camera in Sill on your iPhone or iPad.") come up only if they came through the feed.
+
+**23.4 An empty token (2026-12-23).** On Noah's Mac (macOS 27.3.1) Sill Camera refused Sill twelve times as `unchecked`, "its
+running code not tried, its program not tried": the client carried a token, which did not name its pid, and the look ended
+there without trying the second way. With the second way tried, Sill was taken, and the line said "pid 0, not its pid 90257".
+- **Why it is empty**, read in macOS 27.3's CoreMediaIO (`dyld_info`, its code): Sill never talks to Sill Camera itself. A
+  service of Apple's stands between and passes each client on in a message that holds a pid, an ID and a name, no token; Sill
+  Camera's side makes its `CMIOExtensionClient` of that message (`initWithXPCDictionary:`) with eight zero words for the token
+  and `isToProxy` yes, whatever client it is. So on such a macOS the client's life since it connected is the way every
+  Sill is known, not the exception 23.1 took it for.
+- **Why the pid may be believed**: that message is taken only over a connection whose process holds Apple's private entitlement
+  `com.apple.private.cmio.proxy-extension-manager` (`setClientInfo:message:` asks `isFromProxyExtensionManager` first), so no
+  other program can name itself Sill's pid. The name in it still proves nothing (§20).
+- **The rule** (`CameraFeedPolicy.named` and `token`): the client's own token is asked by; an empty one, or none, leaves the
+  client's life as it connected; a token that names another process leaves nobody, for CoreMediaIO's two statements then
+  disagree and its code as read has no way to that. A client whose life could not be read as it connected is refused.
+- **What was left out**: the first repair (6409c4fd9, which ran on Noah's Mac) also asked by the life the pid has *as the client
+  asks to feed*, where the one it connected in is not known. That is not sound: a pid whose life could not be read at the
+  connection had no process then, and whatever has it later would answer for the client; and a program that connects, asks and then
+  becomes Sill would be taken for it. His line says the life was known, so nothing he saw needs it.
+- The line says which it was: "Its connection's audit token is empty, as CoreMediaIO passed it on; its life since it connected
+  was asked."
 
 ## 24. The first live try: words where the picture should be (2026-12-22)
 

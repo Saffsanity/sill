@@ -90,8 +90,8 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     private var askWait: DispatchWorkItem?
     /// The newest read pass written to Sill Camera that works (CameraFeedPass); on the provider's queue like the rest.
     private var pass: String?
-    /// Which life of its pid each client's process was in as it connected (CameraFeedLook.version), for a macOS whose
-    /// CoreMediaIO gives no audit token.
+    /// Which life of its pid each client's process was in as it connected (CameraFeedLook.version): what its code is
+    /// asked by where CoreMediaIO gives no audit token of its own (CameraFeedPolicy.token).
     private var connectedVersion: [UUID: Int32] = [:]
     private var appsCheckedAt: Double = 0
     /// This Sill Camera's own team, read once: Sill must be signed by it.
@@ -321,17 +321,17 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     // MARK: Signatures
 
     /// What Sill Camera can see of `client` (CameraFeedLook; CameraFeedPolicy.look decides): the code its process runs, by
-    /// its connection's audit token, and its program. Read only; on the provider's queue. The connection is the feed's own,
-    /// so no other process can take it over: a client that quits, or becomes another program, takes it with it.
+    /// its connection's audit token or its life since it connected (CameraFeedPolicy.token), and its program. Read only; on
+    /// the provider's queue. The connection is the feed's own, so no other process can take it over: a client that quits, or
+    /// becomes another program, takes it with it.
     private func seen(_ client: CMIOExtensionClient) -> CameraFeedPolicy.Seen {
-        let token = Self.auditToken(client).map { (bytes: $0, kind: CameraFeedPolicy.Token.connection) }
-            ?? connectedVersion[client.clientID].map { (bytes: CameraFeedLook.token(pid: client.pid, version: $0), kind: .connected) }
-        return CameraFeedLook.seen(signingID: client.signingID, pid: client.pid, team: team, token: token, pass: pass)
+        CameraFeedLook.seen(signingID: client.signingID, pid: client.pid, team: team, connection: Self.auditToken(client),
+                            connected: connectedVersion[client.clientID], passedOn: Self.passedOn(client), pass: pass)
     }
 
     /// The audit token of the client's connection, as the system gave it to CoreMediaIO: CMIOExtensionClient holds it
     /// (`auditToken`, a struct of eight 32-bit words) but the SDK does not say so, hence by name, and nil where a macOS has
-    /// none (`connectedVersion` stands in).
+    /// none. Empty for a client CoreMediaIO passes on, as Sill's is on macOS 27.3 (`connectedVersion` stands in for both).
     static func auditToken(_ client: CMIOExtensionClient) -> Data? {
         let name = "auditToken"
         guard client.responds(to: NSSelectorFromString(name)), let value = client.value(forKey: name) as? NSValue else { return nil }
@@ -341,6 +341,13 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         var bytes = [UInt8](repeating: 0, count: size)
         value.getValue(&bytes, size: size)
         return Data(bytes)
+    }
+
+    /// Whether CoreMediaIO passed the client on from the service before Sill Camera (`isToProxy`, by name like the token), for
+    /// the log's line; nil where a macOS does not say.
+    static func passedOn(_ client: CMIOExtensionClient) -> Bool? {
+        let name = "isToProxy"
+        return client.responds(to: NSSelectorFromString(name)) ? client.value(forKey: name) as? Bool : nil
     }
 
     /// This Sill Camera's own team (its own signature, which its sandbox lets it read), once.

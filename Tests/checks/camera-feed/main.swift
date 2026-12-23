@@ -318,6 +318,33 @@ do {
           "the fed line: \(fedLine)")
     var byPid = sillSeen(); byPid.token = .connected
     check(P.line(byPid, verdict: .accept).contains("asked by its pid since it connected"), "without the connection's token, said")
+    // Whose the token is, and what is asked by it (2026-12-23): Noah's Mac, where CoreMediaIO passes Sill on with an empty one.
+    for (pid, empty, want): (Int32?, Bool, P.Named) in [(94956, false, .client), (0, true, .empty), (nil, false, P.Named.none), (nil, true, P.Named.none),
+                                                       (331, false, .another(331)), (0, false, .another(0)), (-1, false, .another(-1))] {
+        check(P.named(pid: pid, empty: empty, client: 94956) == want, "a token of \(pid.map { "pid \($0)" } ?? "none")\(empty ? ", empty" : ""): \(P.named(pid: pid, empty: empty, client: 94956)), not \(want)")
+    }
+    check(P.named(pid: 0, empty: false, client: 0) == .another(0) && P.named(pid: -1, empty: false, client: -1) == .another(-1), "a client that can be no process has no token of its own")
+    for (named, known, want): (P.Named, Bool, P.Token?) in [(.client, true, .connection), (.client, false, .connection), (.empty, true, .connected), (.empty, false, nil),
+                                                             (P.Named.none, true, .connected), (P.Named.none, false, nil), (.another(331), true, nil), (.another(331), false, nil)] {
+        check(P.token(named, lifeKnown: known) == want, "\(named), its life \(known ? "known" : "not known"): asked by \(String(describing: P.token(named, lifeKnown: known)))")
+    }
+    var ownToken = sillSeen(); ownToken.named = .client; ownToken.passedOn = false
+    check(P.line(ownToken, verdict: .accept) == fedLine, "its own token: nothing more said")
+    var passed = byPid; passed.named = .empty; passed.passedOn = true
+    let passedLine = P.line(passed, verdict: .accept)
+    check(passedLine == "Sill Camera: fed by Sill (pid 94956): the code that runs is Sill's, signed by team 9B2KKVM937, asked by its pid since it connected. CoreMediaIO named it \"unknown\". Its connection's audit token is empty, as CoreMediaIO passed it on; its life since it connected was asked.",
+          "passed on, with an empty token: \(passedLine)")
+    func unasked(_ named: P.Named, _ passedOn: Bool?) -> String {
+        let s = P.Seen(signingID: "unknown", pid: 94956, team: team, named: named, passedOn: passedOn, path: sillPath)
+        check(P.sinkVerdict(P.look(s), feeder: nil, client: other) == .refuse(.unchecked), "nobody asked: refused, unchecked")
+        return P.line(s, verdict: .refuse(.unchecked))
+    }
+    check(unasked(.empty, false).hasSuffix("CoreMediaIO named it \"unknown\". Its connection's audit token is empty, though CoreMediaIO didn't pass it on; its life since it connected isn't known, so nobody was asked."),
+          "an empty token and no life: \(unasked(.empty, false))")
+    check(unasked(.empty, nil).contains("audit token is empty; its life since it connected isn't known"), "a macOS that does not say whether it passed it on: \(unasked(.empty, nil))")
+    check(unasked(P.Named.none, nil).hasSuffix(" This macOS gives no audit token of its connection; its life since it connected isn't known, so nobody was asked."), "no token: \(unasked(P.Named.none, nil))")
+    check(unasked(.another(331), true).hasSuffix(" Its connection's audit token names pid 331, not pid 94956, so nobody was asked."), "another's: \(unasked(.another(331), true))")
+    check(P.line(P.Seen(signingID: nil, pid: 9, team: nil, named: .empty), verdict: .refuse(.unchecked)).hasSuffix("CoreMediaIO named it nothing."), "signed by no team it asks nobody: no word of tokens")
     var standIn = sillSeen(); standIn.process = -67049; standIn.file = 0
     let standInLine = P.line(standIn, verdict: P.sinkVerdict(P.look(standIn), feeder: nil, client: other))
     check(standInLine == "Sill Camera: refused a feed from pid 94956 (changed): its program, /Applications/Sill.app/Contents/MacOS/Sill, is Sill's, but the code that runs isn't that program (status -67049): Sill was replaced while it was open, or this isn't Sill. CoreMediaIO named it \"unknown\".",
