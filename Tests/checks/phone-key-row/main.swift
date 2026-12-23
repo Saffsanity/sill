@@ -315,9 +315,10 @@ for t in [[], [.microphone], [.camera, .flip], three] as [[R.Toggle]] { for f in
 } }
 settle("K11 the cover's caps and the inner display's, in one order, with every toggle")
 for group in combos.flatMap({ $0 }) + shared.flatMap({ $0 }) + [.tools(spotlight: true), .tools(spotlight: false), .spotlight] {
-    if group.list.count != size(group) || Set(group.list).count != group.list.count { violated("a group's caps", "\(group.list)") }
+    if group.caps != size(group) || group.list.count != size(group) || Set(group.list).count != group.list.count { violated("a group's caps", "\(group.list)") }
 }
 settle("K11 every group's caps, each once")
+eq(R.Group.tools(spotlight: true).list, [.keyboard, .spotlight], "K11 Keyboard, then Spotlight, in the halves' own row, as before")
 eq(R.Group.toggles(three).list, [.toggle(.microphone), .toggle(.camera), .toggle(.flip)], "K11 a cap is the toggle it is, wherever it stands")
 eq([R.Group.modifiers, .arrows, .functions].map { $0.list.first! }, [.named(0), .arrow(0), .function(0)], "K11 and the key it is")
 func pinned(_ row: CGFloat, _ toggles: [R.Toggle], spotlight: Bool, _ f: Bool, gap g: CGFloat = gap) -> Strip {

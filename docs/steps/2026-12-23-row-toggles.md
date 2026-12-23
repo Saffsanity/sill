@@ -49,8 +49,8 @@ show sideways."
 - Merging #594: conflicts in PortraitStreamScreen, HostSettingsPanel, SettingsMenus, the settings-menus check and LAYOUT.md, both
   sides kept (Function Keys right after Arrow Keys, then Keyboard When Apps Opens).
 
-Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 161 lines (19,884 of the halves' rows, 20,000 random rows
-and slides) and its changed and new mutants; Mirror Camera's rule in `camera`, on a stand-in for the capture connection
+Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 162 lines (19,884 of the halves' rows, 20,000 random rows
+and slides) and the 41 mutants of what changed last (two survived first: a group's own count and order, now checked); Mirror Camera's rule in `camera`, on a stand-in for the capture connection
 written from Apple's headers. Queued as this was written: `run-all`, all the mutants, the photos (`row-toggles-duo.cases`).
 
 Not verified: the camera's green dot on the inner display sideways (seen only with the bar shown, as a wide pill over
