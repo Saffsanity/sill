@@ -561,6 +561,7 @@ function makeFilm(facts, words, options) {
       const v = stage(t), z = v.z, s = screen(t), u = ui(t), gone = 1 - ease(over(t, S.fade, S.fade + 0.6));
       const inStage = body => { g.save(); g.shift(960 - v.x * z, 540 - v.y * z); g.zoom(z); body(); g.restore(); };
       const pad = t < S.lock;
+      const desktop = (h, p) => { D.wallpaper(h, p[0], p[1], p[2], p[3]); D.menuBar(h, p[0], p[1], p[2], 0.62); };
       if (layer === 'under') {
         if (t > S.go && party) { g.save(); g.shift(EVE.x - v.x, EVE.y - v.y); g.group(gone, () => party.under(g, t)); g.restore(); }
         inStage(() => {
@@ -575,9 +576,11 @@ function makeFilm(facts, words, options) {
           }
           if (pad) { g.save(); g.shift(PAD.x + 566, SILL); g.zoom(1, 0.045); g.halo(0, 0, 640, [[0, 0x000000, 0.75], [0.8, 0x000000, 0.4], [1, 0x000000, 0]]); g.restore(); }
           if (pad) { g.save(); g.shift(PAD.x, PAD.y); D.ipad(g, u, (h, p) => {
-            D.wallpaper(h, p[0], p[1], p[2], p[3]); D.menuBar(h, p[0], p[1], p[2], 0.62);
+            desktop(h, p);
             for (let i = 6; i >= 1; i--) h.smooth(DESK.x - 3 * i, DESK.y + 5 - 2 * i, DESK.w + 6 * i, DESK.h + 5 * i, 8 + 3 * i).fill(0x000000, 0.075);
-            if (s.show > 0) h.rect(p[0], p[1], p[2], p[3]).fill(0x000000, s.show);
+            // The number's window dissolves in over the desktop by itself (its view's opacity); dimming the desktop as well made the
+            // picture dip dark half way. Black comes under it only at the very end, for the pixels its rounded edge half covers.
+            if (s.show > 0) h.rect(p[0], p[1], p[2], p[3]).fill(0x000000, Math.pow(s.show, 8));
           }); g.restore(); }
           if (pad && treatment === 'keys' && stats.length) { g.save(); g.shift(CALL.x, CALL.y); g.zoom(CALL.k); D.phone(g, u); g.restore(); }
         });
@@ -587,6 +590,8 @@ function makeFilm(facts, words, options) {
         g.save(); g.shift(PAD.x, PAD.y);
         g.group(1 - s.show, () => D.titleBar(g, DESK.x, DESK.y, DESK.w, DESK.bar, words.window, 8));
         const p = D.IPAD.picture;
+        // Where its title bar goes the desktop is drawn once more, whole, for the bar to dissolve over: the view has covered it in part already.
+        if (s.show > 0 && s.show < 1) { g.save(); g.smooth(p[0], p[1], p[2], p[3], D.IPAD.radius).clip(); g.rect(p[0], p[1], p[2], 22).clip(); desktop(g, p); g.restore(); }
         if (s.title && s.show > 0) g.group(s.show, () => D.titleBar(g, p[0], p[1], p[2], 22, s.title.title, D.IPAD.radius));
         D.ipadFront(g, u, ease(over(t, S.back, S.back + 1.0)));
         if (treatment === 'apps') D.appsList(g, u);
