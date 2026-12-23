@@ -5,14 +5,15 @@ host: what the device's rule asks for with the switch off and on, and what the M
 The rates sent are the device's own rule's: main.swift here, built with the app's StreamFrameRate.swift, says what an
 iPad Pro's 120 Hz screen asks for through a VPN. A synthetic host (`--remote --virtual-desktop`, the software encoder, no
 router, no screen, 127.0.0.1 alone) whose remote door counts loopback as a VPN (SILL_TEST_REMOTE_ORIGIN=vpn) pairs a test
-client by its link and serves it a session through that door. The software encoder streams 60 at most, so what the host
-heard is read from its Virtual Desktop, whose rate is the device's request held to the Mac's Frame Rate (said, never made:
-SILL_TEST_VIRTUAL_DESKTOP; rate.py's way):
+client by its link and serves it a session through that door. The software encoder may stream 120 (SILL_TEST_SOFTWARE_ENCODER=120),
+and what the host heard and what it makes of it are read from its own word for Stats for Nerds (kind 58: the rate asked, what
+holds it) and from the rate its stream runs at. The Virtual Desktop (said, never made: SILL_TEST_VIRTUAL_DESKTOP) is at 120 Hz
+throughout (2026-12-23):
 
-- the switch off: 60 asked for, the Virtual Desktop at 60 Hz, and the Mac says this connection is away;
-- turned on: 120 asked for, 120 Hz in place;
-- the Mac's Frame Rate set to 60: 60 Hz, whatever the device asks for; back to 120: 120 Hz;
-- Low Power Mode on: 60 asked for with the switch still on: 60 Hz; off again: 120 Hz;
+- the switch off: 60 asked for, a stream at 60, and the Mac says this connection is away;
+- turned on: 120 asked for, the stream at 120;
+- the Mac's Frame Rate set to 60: 60, held by the limit, whatever the device asks for; back to 120: 120;
+- Low Power Mode on: 60 asked for with the switch still on: 60; off again: 120;
 - the switch off again: 60.
 
     Scripts/away-rate-check/live.py OUT
@@ -34,7 +35,7 @@ privacy = load("privacy_live", os.path.join(ROOT, "Scripts/privacy-check/live.py
 desktop = load("desktop_live", os.path.join(ROOT, "Scripts/desktop-check/live.py"))
 Host, client, verdict = privacy.Host, privacy.client, privacy.verdict
 ENV = {"SILL_TEST_REMOTE_ORIGIN": "vpn", "SILL_TEST_DISPLAYS": desktop.VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1",
-       "SILL_TEST_VD_GRACE": "5", "SILL_TEST_LOCK_IGNORE_MAC": "1"}
+       "SILL_TEST_VD_GRACE": "5", "SILL_TEST_LOCK_IGNORE_MAC": "1", "SILL_TEST_SOFTWARE_ENCODER": "120"}
 
 
 def rule(out):
@@ -69,7 +70,7 @@ def main(out):
         # Onto the Virtual Desktop at 1 and 2 s; the switch on at 7; the Mac's Frame Rate 60 at 10 and 120 at 13; Low Power
         # Mode on at 16 and off at 19; the switch off at 22; gone at 25.
         client(h, out, "away", t, 25, port=port, args=(
-            "desktop", "--tls", f"--identity={ident}", "--device=iPad Pro", "--panel=1133x744", "--room=1133x744", f"--fps={off}",
+            "desktop", "--tls", f"--identity={ident}", "--device=iPad Pro", "--panel=1133x744", "--room=1133x744", "--nerd-stats", f"--fps={off}",
             "--next-display@1", "--next-display@2", f"--fps-after={on}@7", "--set=maxFPS=60@10", "--set=maxFPS=120@13",
             f"--fps-after={low}@16", f"--fps-after={on}@19", f"--fps-after={off}@22")).join()
         h.at(h.now() + 1)
@@ -80,16 +81,27 @@ def main(out):
     verdict(bool(away) and all(a[1:] == ("1", "1") for a in away), f"the Mac says this connection is away and runs its away quality: {sorted(set(away))}")
     verdict(bool(h.all(r"through your VPN")), "… and its log says it came through a VPN")
 
+    said_rates = [(float(at), asked, by) for at, asked, by in re.findall(r"macStats rate at ([\d.]+)s: asked=(\S+) heldBy=(\S+)", log)]
+
+    def heard(at):
+        """What the Mac says of the rate `at` the client's seconds (a line is printed at each change)."""
+        seen = [x for x in said_rates if x[0] <= at]
+        return seen[-1][1:] if seen else None
+
     def rates(a, b):
-        return [int(re.search(r"^Virtual Desktop: (\d+) Hz now", l).group(1)) for _, l in h.all(r"^Virtual Desktop: \d+ Hz now", t + a, t + b)]
+        return [x[3] for x in desktop.streams(h, t + a, t + b) if x[1] == "Virtual Desktop"]
     made = [l for _, k, l in desktop.vd_lines(h, t, t + 6.5) if k == "made"]
-    verdict(len(made) == 1 and f"at {off} Hz" in made[0] and not rates(0, 7), f"the switch off: the Virtual Desktop at {off} Hz: {made or desktop.said(h, t, t + 7)}")
-    for a, b, want, what in [(7, 10, [on], "turned on: 120 asked for and taken, in place"),
-                             (10, 13, [60], "the Mac's Frame Rate set to 60 holds it"), (13, 16, [on], "… and back at 120 lets it go"),
-                             (16, 19, [low], "Low Power Mode holds it with the switch on"), (19, 22, [on], "… and off again: 120"),
-                             (22, 26, [off], "the switch off again: 60")]:
+    verdict(len(made) == 1 and "at 120 Hz" in made[0] and rates(0, 7)[-1:] == [off] and heard(6.5) == (str(off), "None"),
+            f"the switch off: {off} asked for and streamed, the Virtual Desktop at 120 Hz: {heard(6.5)} {rates(0, 7)} {made or desktop.said(h, t, t + 7)}")
+    for a, b, want, says, what in [(7, 10, on, (str(on), "None"), "turned on: 120 asked for and taken"),
+                                   (10, 13, 60, (str(on), "limit"), "the Mac's Frame Rate set to 60 holds it"),
+                                   (13, 16, on, (str(on), "None"), "… and back at 120 lets it go"),
+                                   (16, 19, low, (str(low), "None"), "Low Power Mode holds it with the switch on"),
+                                   (19, 22, on, (str(on), "None"), "… and off again: 120"),
+                                   (22, 25, off, (str(off), "None"), "the switch off again: 60")]:
         got = rates(a, b)
-        verdict(got == want, f"{what}: {got or desktop.said(h, t + a, t + b)} Hz")
+        verdict(got == [want] and heard(b - 0.2) == says, f"{what}: {got} fps, the Mac says {heard(b - 0.2)}")
+    verdict(not h.all(r"^Virtual Desktop: .* Hz (now|from now)"), "the Virtual Desktop's own rate never changed")
     failed = [w for ok, w in privacy.verdicts if not ok]
     print(f"{len(privacy.verdicts) - len(failed)} of {len(privacy.verdicts)} verdicts held")
     return 0 if not failed else 1

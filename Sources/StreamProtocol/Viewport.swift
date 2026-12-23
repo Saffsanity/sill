@@ -55,9 +55,15 @@ public struct ViewportScreen: Codable, Hashable {
     public var pixelHeight: Int
     public var scale: Double
     public var phone: Bool?
+    /// The fastest this screen itself refreshes (2026-12-23): 120 on a ProMotion screen, also while Low Power Mode, a
+    /// connection away from home or a Frame Rate limit has the device ask for 60 (`Viewport.fps`: what it wants now, never
+    /// this), and 60 on one that cannot go faster. A Mac makes the Virtual Desktop at the fastest of its devices' (Noah,
+    /// 2026-12-23: 60 "for such a device"). Nil from every device before it, and from one that does not know (a first run in
+    /// Low Power Mode): the Mac then makes it at 120, as for every device until then. An older host skips the key.
+    public var hz: Int?
 
-    public init(pixelWidth: Int, pixelHeight: Int, scale: Double, phone: Bool?) {
-        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone
+    public init(pixelWidth: Int, pixelHeight: Int, scale: Double, phone: Bool?, hz: Int? = nil) {
+        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone; self.hz = hz
     }
 }
 
@@ -137,14 +143,19 @@ public enum ViewportBounds {
     public static let screenPixels: ClosedRange<Int> = 1...32768
     /// Its pixels a point: Apple's screens draw at 1, 2 or 3.
     public static let screenScales: ClosedRange<Double> = 1...4
+    /// Its own fastest refresh rate (`ViewportScreen.hz`): the least Sill streams at, to past any screen made now.
+    public static let screenRates: ClosedRange<Int> = 24...1000
 
     /// The screen `s` as a host takes it: each side within `screenPixels` and its scale within `screenScales`, else none
     /// (the host sizes that device as one that sends none). Never a reason to refuse the viewport: a device that sent a
-    /// screen this host's bounds do not hold (a screen larger than any Apple makes now) is served as before.
+    /// screen this host's bounds do not hold (a screen larger than any Apple makes now) is served as before. A rate outside
+    /// `screenRates` is none, the rest of the screen taken.
     public static func screen(_ s: ViewportScreen) -> ViewportScreen? {
         // A NaN or an infinity is in no range.
         guard screenPixels.contains(s.pixelWidth), screenPixels.contains(s.pixelHeight),
               screenScales.contains(s.scale) else { return nil }
+        var s = s
+        if let hz = s.hz, !screenRates.contains(hz) { s.hz = nil }
         return s
     }
 

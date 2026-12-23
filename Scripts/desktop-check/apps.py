@@ -87,7 +87,7 @@ def apps_host(out):
         h.stop()
     verdict(bool(h.all(r"^Test apps: Notes \(closed\), Mail \(open\), Pages \(closed\), Keynote \(open\), Numbers \(open\) said, never opened, "
                        r"moved or activated \(SILL_TEST_VD_APPS\); the wait for a first window 3 s\.$")), "apps: the host says the hook")
-    made = [l for _, l in h.all(r"^Virtual Desktop 1218×800 pt @2× at 60 Hz: said, never made", c + 4, c + 6)]
+    made = [l for _, l in h.all(r"^Virtual Desktop 1218×800 pt @2× at 120 Hz: said, never made", c + 4, c + 6)]
     verdict(len(made) == 1, f"apps: the Virtual Desktop made (said) for the iPad mini: {made or live.said(h, c + 4, c + 6)}")
     opening = h.all(r"^Virtual Desktop: opening Notes there for iPad mini; its first window goes onto it when it appears\. "
                     r"\(TEST ONLY: said; nothing opened\.\)$", c + 6, c + 7)
@@ -121,7 +121,7 @@ def apps_host(out):
     gone = h.all(r"^Virtual Desktop: no device has shown it for 3 s; removed it\. \(TEST ONLY: none was made\.\)$", c + 20, c + 23)
     verdict(len(home) == 1 and len(gone) == 1 and home[0][0] <= gone[0][0],
             f"apps: the Virtual Desktop gone after its grace: Notes and Mail back where they were, then removed: {home} {gone or live.said(h, c + 20, c + 23)}")
-    again = [l for _, l in h.all(r"^Virtual Desktop 1218×800 pt @2× at 60 Hz: said, never made", c + 24.5, c + 27)]
+    again = [l for _, l in h.all(r"^Virtual Desktop 1218×800 pt @2× at 120 Hz: said, never made", c + 24.5, c + 27)]
     back = h.all(r"^Virtual Desktop: 2 windows back in their places\. \(TEST ONLY: said; nothing moved\.\)$", c + 24.5, c + 27)
     verdict(len(again) == 1 and len(back) == 1, f"apps: stepped onto again: made, both back on it: {back or live.said(h, c + 24.5, c + 27)}")
     again_there = h.all(r"^Virtual Desktop: Mail's window is on it already; brought forward for iPad mini\.", c + 27.5, c + 28.5)

@@ -177,8 +177,9 @@ package struct HostConfig: Equatable, Sendable {
     /// the Mac (Sill.app's Settings › Displays, its key `virtualDesktopSize`; the CLI's --virtual-desktop=…); a device's
     /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
     package var virtualDesktopSize: String
-    /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
-    /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
+    /// Its refresh rate: 0 (Automatic, the default: the fastest device's screen's, VirtualDesktopSize.rate), or 24 to 120 Hz
+    /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60 and 120, or one typed), whatever the Frame Rate limit, which
+    /// holds what is sent; anything else is Automatic (`validated`).
     package var virtualDesktopHz: Int
     /// Use iPhone and iPad cameras (docs/camera-plan.md §10): a paired device whose Share Camera is on may
     /// be Sill Camera, the camera other apps on this Mac choose (CameraReceiver, kind 46). Off in both
@@ -456,7 +457,7 @@ package struct HostConfig: Equatable, Sendable {
     /// only after a device away from home off → on, lock after the last device leaves 30 → 5 s, darken the screen off → away, a key on the dark Mac locks →
     /// passes, dark after the last device leaves 5 → 30 s, the pointer on the dark screen hidden → shown, headless
     /// display on → off, virtual desktop off → on, virtual desktop size Match the device → 1920 × 1080 (Retina),
-    /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
+    /// virtual desktop rate Automatic → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
     /// device shows it 5 → 30 s".
     package func changes(to new: HostConfig) -> String {
         func onOff(_ b: Bool) -> String { b ? "on" : "off" }
