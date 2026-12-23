@@ -28,7 +28,8 @@ them; `--wait=S` among them sets that photo's wait, `--pose=NAME` the Duo's pose
 flat-portrait by default, so the inner display shows the app at 669x951 points; closed-upright and
 closed-side photograph the cover) and `--appearance=light|dark` the simulator's appearance for that
 photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
-on; `--cpu=S`, after the photo, the app's CPU time over the next S seconds as a share of one core (`ps`'s
+on; `--battery=20[,charging|charged|discharging]` the battery iOS draws in its status bar;
+`--cpu=S`, after the photo, the app's CPU time over the next S seconds as a share of one core (`ps`'s
 cumulative time of the app's process, read twice: Stats for Nerds' overlay against the switch off, docs/stats-plan.md),
 a line "NAME: CPU P% of a core over S s" in the output; `#` starts a comment.
 Scripts/harness-photos/example.cases has some.
@@ -295,7 +296,7 @@ def read_cases(path, default_wait, device):
         words = shlex.split(line, comments=True)
         if not words:
             continue
-        name, args, wait, pose, look, cpu = words[0], [], default_wait, None, None, None
+        name, args, wait, pose, look, cpu, battery = words[0], [], default_wait, None, None, None, None
         for w in words[1:]:
             if w.startswith("--wait="):
                 wait = float(w.split("=", 1)[1])
@@ -303,6 +304,11 @@ def read_cases(path, default_wait, device):
                 cpu = float(w.split("=", 1)[1])
                 if not 1 <= cpu <= 120:
                     die(f"{path}:{n}: {name}: --cpu is 1 to 120 seconds")
+            elif w.startswith("--battery="):
+                level, _, state = w.split("=", 1)[1].partition(",")
+                battery = (level, state or "discharging")
+                if not level.isdigit() or not 0 <= int(level) <= 100 or battery[1] not in ("charging", "charged", "discharging"):
+                    die(f"{path}:{n}: {name}: --battery is 0 to 100, then ,charging or ,charged or ,discharging")
             elif w.startswith("--appearance="):
                 look = w.split("=", 1)[1]
                 if look not in ("light", "dark"):
@@ -328,7 +334,7 @@ def read_cases(path, default_wait, device):
         if device != "duo" and (layout in DUO_SIZES or "-SillHinge" in args):
             die(f"{path}:{n}: {name}: refused on the iPad (iOS 27.0): a Duo size or -SillHinge is photographed "
                 "on the Duo, iOS 27.1, only (Noah, 2026-10-27): --device duo")
-        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look, cpu))
+        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look, cpu, battery))
     if not cases:
         die(f"{path}: no cases")
     names = [c[0] for c in cases]
@@ -347,13 +353,27 @@ def set_pose(udid, pose):
     run([rig, udid, "pose", pose], timeout=120)
 
 
+STATUS_BATTERY = ("100", "charged")
+
+
+def status_bar(udid, battery):
+    """The simulator's status bar: 9:41, Wi-Fi, and iOS's battery at (level, state)."""
+    run(["xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState",
+         battery[1], "--batteryLevel", battery[0], "--wifiBars", "3"], check=False)
+
+
 def photograph(udid, app, cases, folder, blank):
     os.makedirs(folder, exist_ok=True)
     run(["xcrun", "simctl", "uninstall", udid, BUNDLE], check=False)     # fresh data for each commit
     run(["xcrun", "simctl", "install", udid, app])
     exe = pixeldiff()
     current = None
-    for name, args, wait, pose, look, cpu in cases:
+    shown = STATUS_BATTERY
+    for name, args, wait, pose, look, cpu, battery in cases:
+        # iOS's own battery in the status bar, as this case says it (else full on its charger, as every photo has it).
+        if (battery or STATUS_BATTERY) != shown:
+            shown = battery or STATUS_BATTERY
+            status_bar(udid, shown)
         # The appearance before the launch, so the app starts in it (it stays for the cases after this one).
         if look and look != appearance(udid):
             run(["xcrun", "simctl", "ui", udid, "appearance", look])
@@ -426,7 +446,7 @@ def pixeldiff():
 def compare(cases, base_dir, new_dir, out, tolerance):
     exe = pixeldiff()
     lines, same = [], 0
-    for name, _, _, _, _, _ in cases:
+    for name, *_ in cases:
         a, b = os.path.join(base_dir, f"{name}.png"), os.path.join(new_dir, f"{name}.png")
         diff = os.path.join(out, "differences", f"{name}.png")
         os.makedirs(os.path.dirname(diff), exist_ok=True)
@@ -518,8 +538,7 @@ def photos(argv):
             die("refused: another simulator booted meanwhile; stopping")
         # The appearance the simulator had, put back at the end when a case changed it.
         look = appearance(udid) if any(c[4] for c in cases) else None
-        run(["xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState",
-             "charged", "--batteryLevel", "100", "--wifiBars", "3"], check=False)
+        status_bar(udid, STATUS_BATTERY)
         for commit, app in apps:
             say(f"photographing {commit[:12]} on {sim['name']}")
             photograph(udid, app, cases, os.path.join(out, commit[:12]), blank)

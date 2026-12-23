@@ -350,7 +350,7 @@ extension StreamClient {
         if let made = micCapture { return made }
         let capture = MicrophoneCapture()
         micCapture = capture
-        let link = sessionLink
+        let link = sessionLink, meter = capture.meter
         capture.onMessage = { message, kind in
             switch kind {
             case .format: link.send(message.serialized())          // in order, as every type 1 goes
@@ -359,7 +359,7 @@ extension StreamClient {
                 #if DEBUG
                 if sent == .behind { print("mic: skipped a message (\(Int(MicrophonePolicy.maxUnsentSeconds * 1000)) ms unsent)") }
                 #endif
-                _ = sent
+                meter.sent(sent == .sent)
             }
         }
         return capture

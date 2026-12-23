@@ -1172,9 +1172,9 @@ last_list = None       # the last window list (--expect=desktopDisplay checks it
 
 
 def battery_word(b):
-    """A window list's macBattery (MacBattery.swift) as SILL_TEST_BATTERY spells it: 57, 57,charging or none."""
+    """A window list's macBattery (MacBattery.swift) as SILL_TEST_BATTERY spells it: 57, 57,charging, 57,lowpower or none."""
     if not isinstance(b, dict) or "percent" not in b: return "none"
-    return f"{b['percent']}" + (",charging" if b.get("charging") else "")
+    return f"{b['percent']}" + (",charging" if b.get("charging") else "") + (",lowpower" if b.get("lowPower") else "")
 # Files (kinds 34 and 49): this client's one outgoing transfer, the host's kind 49s, and the acknowledgements.
 files_window = number(valued("files-window"), "--files-window") if valued("files-window") else 512 * 1024
 files_pace = number(valued("files-pace"), "--files-pace") if valued("files-pace") else None

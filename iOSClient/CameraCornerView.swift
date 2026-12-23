@@ -120,11 +120,11 @@ struct CameraCornerLayer: View {
             Color.black
             // Upright nothing under iOS's pill: every shape lies outside its outline (CameraCorner's halo rules, checked),
             // so no mask is needed (a mask costs a pass of its own every frame).
-            if style == .macBattery, let percent = battery?.percent {
+            if style == .macBattery, let battery, let percent = battery.percent {
                 if let pill = place.pillInArea {
-                    BatteryOutline(percent: percent, pill: pill)
+                    BatteryOutline(percent: percent, tint: CameraCorner.tint(battery), pill: pill)
                 } else {
-                    BatteryRing(percent: percent, place: place)
+                    BatteryRing(percent: percent, tint: CameraCorner.tint(battery), place: place)
                 }
             } else if style.moves {
                 CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
@@ -215,10 +215,11 @@ struct CameraCornerLayer: View {
     }
 }
 
-/// The Mac Battery: still, drawn again only when the percent changes. The ring is the level, from the top clockwise, in
+/// The Mac Battery: still, drawn again only when the percent or its colour changes. The ring is the level, from the top clockwise, in
 /// its tint (CameraCorner.tint), over a faint full ring.
 private struct BatteryRing: View, Equatable {
     let percent: Int
+    let tint: CameraCorner.Tint
     let place: CameraCorner.Placement
 
     var body: some View {
@@ -227,7 +228,7 @@ private struct BatteryRing: View, Equatable {
             Circle().stroke(Color.white.opacity(0.13), lineWidth: CameraCorner.ringWidth)
             Circle()
                 .trim(from: 0, to: CameraCorner.fill(percent))
-                .stroke(colour, style: StrokeStyle(lineWidth: CameraCorner.ringWidth, lineCap: .round))
+                .stroke(Self.colour(tint), style: StrokeStyle(lineWidth: CameraCorner.ringWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .frame(width: 2 * r, height: 2 * r)
@@ -235,14 +236,14 @@ private struct BatteryRing: View, Equatable {
         .frame(width: place.area.width, height: place.area.height)
     }
 
-    private var colour: Color { Self.colour(percent) }
-
-    static func colour(_ percent: Int) -> Color {
-        switch CameraCorner.tint(percent) {
-        case .green: return Color(red: 76 / 255, green: 217 / 255, blue: 128 / 255)
-        case .amber: return Color(red: 1, green: 184 / 255, blue: 60 / 255)
-        case .red: return Color(red: 1, green: 90 / 255, blue: 80 / 255)
+    /// iOS's own green, yellow and red (UIKit's system colours), in their dark appearance: the column is always black.
+    static func colour(_ tint: CameraCorner.Tint) -> Color {
+        let system: UIColor = switch tint {
+        case .green: .systemGreen
+        case .yellow: .systemYellow
+        case .red: .systemRed
         }
+        return Color(uiColor: system.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)))
     }
 }
 
@@ -250,6 +251,7 @@ private struct BatteryRing: View, Equatable {
 /// outside the pill), from the top's middle clockwise, in its tint, over a faint whole outline; still.
 private struct BatteryOutline: View, Equatable {
     let percent: Int
+    let tint: CameraCorner.Tint
     let pill: CGRect
 
     var body: some View {
@@ -257,7 +259,7 @@ private struct BatteryOutline: View, Equatable {
         ZStack {
             path.stroke(Color.white.opacity(0.13), lineWidth: CameraCorner.ringWidth)
             path.trim(from: 0, to: CameraCorner.fill(percent))
-                .stroke(BatteryRing.colour(percent), style: StrokeStyle(lineWidth: CameraCorner.ringWidth, lineCap: .round))
+                .stroke(BatteryRing.colour(tint), style: StrokeStyle(lineWidth: CameraCorner.ringWidth, lineCap: .round))
         }
     }
 }
@@ -684,7 +686,7 @@ struct CameraCornerPreview: View {
             ZStack(alignment: .topLeading) {
                 Color.black
                 if style == .macBattery {
-                    BatteryRing(percent: battery?.percent ?? 64, place: place)
+                    BatteryRing(percent: battery?.percent ?? 64, tint: battery.map(CameraCorner.tint) ?? .green, place: place)
                 } else if style.moves {
                     CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre, lensRadius: r,
                                                   animates: false))

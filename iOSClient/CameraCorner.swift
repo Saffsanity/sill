@@ -623,11 +623,18 @@ enum CameraCorner {
 
     // MARK: The Mac Battery
 
-    /// The ring's colour: green, amber at 20% and under, red at 10% and under.
-    enum Tint: Equatable { case green, amber, red }
-    static func tint(_ percent: Int) -> Tint {
-        percent <= 10 ? .red : (percent <= 20 ? .amber : .green)
+    /// The level's colour, as iOS colours its own battery at every level (Noah, 2026-12-22: "match iOS's colors at all
+    /// percentages, including 20%"), for the Mac's: yellow while the Mac is in Low Power Mode, whatever the level and on
+    /// power too; else green on power, whatever the level; else red at 20% and under, and green above. Sources:
+    /// docs/steps/2026-12-22-small-1222.md.
+    enum Tint: Equatable { case green, yellow, red }
+    static func tint(_ battery: MacBattery) -> Tint {
+        if battery.lowPower == true { return .yellow }
+        if battery.charging == true { return .green }
+        return (battery.percent ?? 100) <= lowPercent ? .red : .green
     }
+    /// iOS's low battery: at this and under.
+    static let lowPercent = 20
 
     /// How much of the ring is filled, 0 to 1, from the top going clockwise.
     static func fill(_ percent: Int) -> CGFloat { CGFloat(min(100, max(0, percent))) / 100 }
@@ -652,6 +659,7 @@ enum CameraCorner {
         static func value(_ style: Style, battery: MacBattery?) -> String {
             guard style == .macBattery, let percent = battery?.percent else { return style.name }
             return "Mac Battery, \(percent) percent" + (battery?.charging == true ? ", charging" : "")
+                + (battery?.lowPower == true ? ", Low Power Mode" : "")
         }
         /// The percent beside the ring.
         static func percent(_ percent: Int) -> String { "\(percent)%" }

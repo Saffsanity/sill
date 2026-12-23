@@ -120,9 +120,9 @@ struct HostSettingsPanel: View {
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
-    /// This device's switch for Stay Connected in the Background: off unless turned on, read by
+    /// This device's switch for Stay Connected in the Background (BackgroundStay): on unless turned off, read by
     /// StreamClient as Sill goes to the background (`keepInBackgroundOn`), never sent.
-    @AppStorage(StreamClient.keepInBackgroundKey) private var keepInBackground = false
+    @AppStorage(BackgroundStay.key) private var keepInBackground = BackgroundStay.defaultOn
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
@@ -189,9 +189,6 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
-    /// This device's Trackpad Speed (`TrackpadSpeed`, issue #86): Normal unless changed, read by the trackpad as
-    /// each stroke begins, never sent.
-    @AppStorage(TrackpadSpeed.defaultsKey) private var trackpadSpeedRaw = TrackpadSpeed.standard.rawValue
     /// Custom name for this device in Paired Devices and the Mac's menu bar (issue #118).
     /// This device's own name in Sill (issue #118, PR #199; CustomDeviceName): stored under `Sill.customDeviceName`
     /// only when the field is committed (Return, or leaving it), never each keystroke, so a Mac never hears "S",
@@ -1678,12 +1675,12 @@ struct HostSettingsPanel: View {
         Footnote(text: StatsForNerds.Copy.footnote(device: device))
     }
 
-    /// Stay Connected in the Background: about leaving Sill with a session. Off unless turned on, on every iPhone and
+    /// Stay Connected in the Background: about leaving Sill with a session. On unless turned off, on every iPhone and
     /// iPad.
     @ViewBuilder private var keepInBackgroundRow: some View {
         Rows {
             Toggle(isOn: $keepInBackground) {
-                Text(Self.keepInBackgroundTitle).foregroundStyle(Palette.text)
+                Text(BackgroundStay.title).foregroundStyle(Palette.text)
             }
             .padding(.vertical, 6)          // two lines on a narrow iPhone
             .rowFrame()
@@ -1694,7 +1691,7 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: Self.keepInBackgroundFooter(mac: mac))
+        Footnote(text: BackgroundStay.footnote(mac: mac))
     }
 
     @ViewBuilder private var smoothingRow: some View {
@@ -1828,18 +1825,13 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var trackpadSpeedRow: some View {
         // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
-        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; Normal, the
-        // default, is the movement before it. On every device, since the trackpad below the picture shows wherever a
-        // portrait layout does; after Touch Mode, the row that makes the picture a trackpad.
+        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; a slider with its
+        // number (TrackpadSpeedRow), 1.0×, the default, the movement before the setting. On every device, since the
+        // trackpad below the picture shows wherever a portrait layout does; after Touch Mode, the row that makes the
+        // picture a trackpad.
         Rows {
-            AdaptiveRow(title: TrackpadSpeed.rowTitle, since: nil) {
-                Picker(TrackpadSpeed.rowTitle, selection: Binding(get: { TrackpadSpeed.stored(trackpadSpeedRaw) },
-                                                                  set: { trackpadSpeedRaw = $0.rawValue })) {
-                    ForEach(TrackpadSpeed.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-            }
+            TrackpadSpeedRow { client.noteAction() }
+                .rowFrame()
         }
         Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
     }
@@ -2252,13 +2244,6 @@ struct HostSettingsPanel: View {
     /// The Mac's window list said it takes the gestures (`WindowList.gestures`).
     private var macTakesGestures: Bool { (client.hostGestures ?? 0) >= TrackpadGesture.generation }
 
-    /// Stay Connected in the Background's title and footnote: what it keeps, and that the Mac keeps
-    /// streaming meanwhile, which is why it starts off.
-    static let keepInBackgroundTitle = "Stay Connected in the Background"
-    static func keepInBackgroundFooter(mac: String) -> String {
-        "Go to the Home Screen or another app for a moment and the session stays up, so you come back to the same window. "
-            + "\(mac) keeps streaming while you’re away, until iOS ends Sill’s time in the background, after about 30 seconds."
-    }
     /// Under Larger Picture's switch: that it is a window's picture (the Desktop, which Aa never
     /// resizes, keeps the thumbnails: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`), what
     /// it gives up, where windows come from instead, that the Mac fits a window to the taller picture

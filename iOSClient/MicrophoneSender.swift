@@ -30,6 +30,8 @@ final class MicrophoneSender {
     private(set) var format: MicrophoneFormat?
     /// Why the last `start` made no encoder, for the console.
     private(set) var failure: String?
+    /// The packets in each message the last `push` gave, for Stats for Nerds.
+    private(set) var carried: [Int] = []
 
     /// `lastEpoch`: the epoch before the first recording's (a random one, so two of this device's launches and
     /// two devices rarely meet the Mac with the same).
@@ -67,6 +69,7 @@ final class MicrophoneSender {
     /// One capture buffer: `samples` at 48 kHz, mono, from host time `hostTime` (seconds), with the wall clock
     /// `wallOffset` ahead of the host clock now. The messages it completes, in order; none while no recording runs.
     func push(_ samples: [Float], hostTime: Double, wallOffset: Double) -> [StreamMessage] {
+        carried = []
         guard let encoder, var p = packetizer, !samples.isEmpty, hostTime.isFinite, wallOffset.isFinite else { return [] }
         let blocks = p.push(PCMChunk(samples: samples, channels: MicrophoneCodec.channels, sampleRate: Double(MicrophoneCodec.sampleRate),
                                      hostTime: hostTime))
@@ -77,7 +80,7 @@ final class MicrophoneSender {
         func flush() {
             guard let f = first, !packets.isEmpty else { return }
             let message = AudioPackets(epoch: epoch, seq: f.seq, segmentStart: f.segmentStart, packets: packets)
-            if let m = MicrophoneMessage.packetsMessage(message, captured: f.stamp) { out.append(m) }
+            if let m = MicrophoneMessage.packetsMessage(message, captured: f.stamp) { out.append(m); carried.append(packets.count) }
             packets = []
             first = nil
         }

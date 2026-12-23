@@ -53,7 +53,7 @@ python3 Scripts/sillclient.py PORT 3 desktop --input='{"key":{"hidUsage":100,"do
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
 Scripts/typed-keys-check/live.py OUT   # TEST ONLY: one synthetic host on loopback with the input log; typed text ("Hello, World! é 你好 😀 @#€", "WORD", "A⏎b", "x" with ⌘ held) as it would be posted on this Mac's layout: each key down's string on a line before it ("Test input: typing "H""), Shift's own key around capitals, a verdict per rule, OUT/posted.txt (needs .build/release/SillHost; ~10 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
-SILL_TEST_BATTERY='57;57;58,charging;none' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Mac's battery as these steps say, one every 2 s, never this Mac's read (MacBatteryWatch): "57", "57,charging", "none" (no battery), "unknown" (nothing said); each window list carries it and a change sends the list again (sillclient.py prints battery= and the second)
+SILL_TEST_BATTERY='57;57;58,charging;none' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Mac's battery as these steps say, one every 2 s, never this Mac's read (MacBatteryWatch): "57", "57,charging", "57,lowpower" (the Mac in Low Power Mode), "57,charging,lowpower", "none" (no battery), "unknown" (nothing said); each window list carries it and a change sends the list again (sillclient.py prints battery= and the second)
 SILL_TEST_LOOPBACK=1 SILL_TEST_HOTKEYS='108=off,173=off' .build/release/SillHost --synthetic   # TEST ONLY: the gestures read this table (over macOS 27's own; `defaults` alone) instead of this Mac's shortcuts
 swift run -c release SillHost --no-clipboard  # share nothing of the clipboard with devices (on by default, as in Sill.app)
 swift run -c release SillHost --no-clipboard-images   # the clipboard's text alone: the lists say clipboard 1, no image read, sent or taken (images on by default, as Sill.app's Include images)
@@ -495,7 +495,9 @@ rendering where each click of a synthetic host's test tone was heard),
 `-SillStats compact|full|off` (Stats for Nerds, docs/stats-plan.md: the overlay on for the run at that size, made-up
 figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery` (the mock's Mac: an
 older Sill for Mac, whose rows say a newer one shows more; one with a battery), `-SillStatsTick 1` (the mock's figures
-change once a second, as a session's do: the CPU cases), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
+change once a second, as a session's do: the CPU cases), `-SillStatsMic 1`
+(this device's microphone in them, its level a scripted voice, moving under `-SillStatsTick 1`, else still; never a
+microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, DEBUG), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
 `-statsForNerds 1` (the switch itself, stored on for the run),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
@@ -565,9 +567,11 @@ trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on 
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
 rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
-`-Sill.trackpadSpeed slowest|slow|normal|fast|fastest` (the device's Trackpad Speed for one run, in the normal
-app too: how far the pointer moves for a stroke on the trackpad and on the picture in Trackpad mode; anything else is
-Normal, the movement before the setting; `-SillSettingsScroll speed` the pane at its row, #86),
+`-Sill.trackpadSpeed 1.3` (the device's Trackpad Speed for one run, 0.5 to 1.8 in tenths, in the normal
+app too: how far the pointer moves for a stroke on the trackpad and on the picture in Trackpad mode; the five steps' words
+of before 2026-12-22 read as their places, anything else as 1.0, the movement before the setting; `-SillSettingsScroll
+speed` the pane at its row, #86; `-SillTrackpadSpeedLook title|thumb|ticks` its number beside its name, over the thumb,
+or beside its name with the ends and the middle marked, DEBUG),
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
@@ -590,8 +594,8 @@ the pane's edges and the pad's travel is divided by the zoom; StreamZoom.FollowP
 in effect while a window streams, as the mock does but with `-SillActive desktop|none`;
 the console's `larger picture: …` line says what the rule made of it;
 `-SillVideoSize WxH` the mock's frame, `-SillLargerPictureToggle <s>[,<s>…]` the
-switch at those seconds), `-Sill.keepInBackground 1` (its Stay Connected in the Background on for one
-run, in the normal app too; the console's `background: …` lines as Sill leaves and comes back),
+switch at those seconds), `-Sill.keepInBackground 0|1` (its Stay Connected in the Background off or on for one
+run, on without it since 2026-12-22, in the normal app too; the console's `background: …` lines as Sill leaves and comes back),
 `-Sill.pictureInPicture 1` (its Picture in Picture on for one run, #291;
 `-SillPiPSupported 1|0` the switch shown or not whatever the simulator says, `-SillSettingsScroll pip`
 the panel at it; live, `-SillPiPStartAt <s>` starts it as iOS does as Sill leaves, `-SillPiPPauseAt
@@ -800,7 +804,7 @@ The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover
 (`-SillLayout 466x678 -SillHinge closed` or `678x466`, `--pose=closed-upright|closed-side`; the harness stands in
 for the camera and its box on both sides, `-SillCoverBox none` for nothing read, which draws nothing),
 `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses it for the run (the normal app too), and
-`-SillMockBattery 57,charging|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
+`-SillMockBattery 57,charging|57,lowpower|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
 `unknown` an older one: no Mac Battery offered, Dots shown). The console prints `camera corner: layers …` each time
 its layers are made and `camera corner: swiped to …`, and (2026-12-20, docs/steps/2026-12-20-duo-real.md) on a device
 with a hinge, or one that reports a reserved region, `duo: cover: <connect screen|stream screen>: …` each time what it

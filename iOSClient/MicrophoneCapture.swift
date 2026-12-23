@@ -34,6 +34,8 @@ final class MicrophoneCapture {
 
     let queue = DispatchQueue(label: "sill.mic", qos: .userInteractive)
     private let sender = MicrophoneSender(lastEpoch: Int.random(in: 0...65_535))
+    /// What Stats for Nerds shows of this microphone (MicrophoneMeter): fed on `queue`; `onMessage` tells it what the link took.
+    let meter = MicrophoneMeter()
     /// Each message, on `queue`, in order: the session's link takes it. Set once, before the first `start`
     /// (StreamClient's `microphoneCapture`), and read on `queue` from then on.
     var onMessage: ((StreamMessage, Kind) -> Void)?
@@ -95,6 +97,7 @@ final class MicrophoneCapture {
         toneTimer?.cancel()
         toneTimer = nil
         sender.stop()
+        meter.ended()
         converter = nil
         formatLock.withLock { currentFormat = nil }
     }
@@ -115,7 +118,17 @@ final class MicrophoneCapture {
             mono = converted
         }
         let wallOffset = Date().timeIntervalSince1970 - CACurrentMediaTime()
-        for m in sender.push(mono, hostTime: hostTime, wallOffset: wallOffset) { onMessage?(m, .packets) }
+        send(mono, hostTime: hostTime, wallOffset: wallOffset)
+    }
+
+    /// 48 kHz mono to the sender and its messages out, each told to Stats for Nerds' meter first, which measures how loud
+    /// the buffer is only while a meter is on screen.
+    private func send(_ mono: [Float], hostTime: Double, wallOffset: Double) {
+        meter.heard(mono)
+        for (m, count) in zip(sender.push(mono, hostTime: hostTime, wallOffset: wallOffset), sender.carried) {
+            meter.sending(count)
+            onMessage?(m, .packets)
+        }
     }
 
     private func convert(_ samples: [Float], rate: Double) -> [Float]? {
@@ -164,7 +177,7 @@ final class MicrophoneCapture {
             let start = toneHost + Double(toneFrame) / 48_000
             let samples = Self.tone(frames: chunk, wallStart: start + wallOffset)
             toneFrame += chunk
-            for m in sender.push(samples, hostTime: start, wallOffset: wallOffset) { onMessage?(m, .packets) }
+            send(samples, hostTime: start, wallOffset: wallOffset)
         }
     }
 

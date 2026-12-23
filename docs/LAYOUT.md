@@ -34,7 +34,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   panel's line, the cover over the stream and its "Unlocking…", checked with the
   host's LockPolicy) and image blob framing (`WindowsByID.swift`: windows as another program listed them, by ID, one listed
   twice taken once; `Tests/checks/windows-by-id`); its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
-  its percent and whether it charges, `{}` without one, in every list from a host that reads it and the list sent
+  its percent, whether it charges and whether the Mac is in Low Power Mode, `{}` without one, in every list from a host that reads it and the list sent
   again on a change; `reading`, the test hook's words; checked in `Tests/checks/camera-corner`). `Viewport.swift` —
   `Viewport` (kind 9: the device's panel, the space its picture has, which the stage fits a window to and sizes
   the Virtual Desktop, Aa's scale and its rate, and from phase 2b its
@@ -725,7 +725,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   for it, when a device asks, the frontmost app's bundle identifier and the
   focused element's role and subrole by Accessibility, each call held to 0.1 s,
   never its text), `MacBatteryWatch` (2026-12-20: the Mac's battery for its devices'
-  window lists, from IOKit's power sources, no permission, read again on macOS's power-source notices and handed on
+  window lists, from IOKit's power sources, no permission, read again on macOS's power-source and Low Power Mode notices and handed on
   only when it changed; a test host's SILL_TEST_BATTERY steps instead; `Tests/checks/camera-corner`),
   `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
@@ -1878,7 +1878,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only with the switch on), `ThumbnailHold` (how long a window's thumbnail is
   held before its lights show and its drag can start: 0.2 to 2 s in tenths, 0.5 s unless changed, the words
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
-  in StreamScreen.swift take it, issue #113), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
+  in StreamScreen.swift take it, issue #113), `BackgroundStay` (Stay Connected in the Background, PR #448:
+  `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
+  time as Sill leaves; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
   Keys, `Sill.arrowKeys`, off unless turned on, offered on an iPhone alone: Settings › This iPhone › Keys,
   issue #287, PR #315; off the six caps that name a key, as before; on the four arrows after shift in a row
   that scrolls, `Strip`: every cap 44 pt or wider, as many whole as fit so, six at most (five at 320 pt), 0.6
@@ -1935,6 +1937,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   switch is on, the display layer's renderer's shown and dropped frames while its picture is the one on screen, battery
   monitoring while on (`BatteryWatch`); the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
+  `MicrophoneLevel` (how loud a capture buffer is, for the overlay's microphone: five levels of 20 ms, the loudest held, the
+  packets' rate; pure; A943/F943), `MicrophoneMeter` (one capture's levels and packet counts for the overlay, measured
+  only while a meter is on screen; Foundation only; A944/F944; both `Tests/checks/stats-for-nerds`) and `MicrophoneMeterView`
+  (the meter's layers in the strip and the panel; A945/F945),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
@@ -2046,8 +2052,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
   `offered`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
   mode, `directTouchRowsAct`; Settings' words); `TrackpadSpeed` (Trackpad Speed, #86:
-  how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent, Normal
-  today's 1.25 frames a stroke; `step`, the pad's whole rule before Follow the Pointer's zoom); pure,
+  how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent; since
+  2026-12-22 a slider from 0.5× to 1.8× in tenths, 1.0×, the default, in its middle and the pad's 1.25 frames a stroke,
+  the five steps' stored words at their places; `step`, the pad's whole rule before Follow the Pointer's zoom; its row in
+  Settings `TrackpadSpeedRow.swift`, pbxproj A942/F942); pure,
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
