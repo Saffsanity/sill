@@ -4024,9 +4024,9 @@ struct AppDrawer: View {
                     .fixedSize()
             }
         }
-            .padding(.top, 10)
-            .padding(.horizontal, 10)
-            .padding(.bottom, 2)
+        .padding(.top, 10)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 2)
     }
 
     // MARK: Contents
