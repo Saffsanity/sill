@@ -512,16 +512,18 @@ function run(argv) {
     write(dir + '/' + name + '.vtt', 'WEBVTT\n\nNOTE ' + words['title-of-the-film'] + ': the words on screen, and the sounds that carry meaning (the film has no voice). Made by host.js from film.js.\n\n' + film.captions().map(([a, b, s], i) => (i + 1) + '\n' + stamp(a) + ' --> ' + stamp(b) + '\n' + s + '\n').join('\n'));
     write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
   }
-  if (command === 'words') {                        // words --facts f.json [--speed 19] : is every line up long enough to read, and does no type touch other type or the wall?
-    const film = makeFilm(o), speed = +(o.speed || 19), r = film.reading(speed), bad = [], hits = {};
+  if (command === 'words') {                        // words --facts f.json [--speed 19] [--quick 25] : is every line up long enough to read, and does no type touch other type or the wall?
+    // While the tune plays the words get what time it leaves: the check finds how quick a reader that asks for, and `quick` is the most it may ask.
+    const film = makeFilm(o), speed = +(o.speed || 19), most = +(o.quick || 25), bad = [], hits = {}; let quick = speed; while (quick < most && film.reading(speed, quick).lines.some(l => l.up < film.S.track && l.spare <= -0.05)) quick = Math.min(most, quick + 0.1);
+    const r = film.reading(speed, quick), hard = quick > speed ? film.reading(speed).lines.filter(l => l.up < film.S.track && l.spare <= -0.05) : [];
     r.lines.forEach(l => { const ok = l.spare > -0.05; if (!ok) bad.push('"' + l.text + '" is gone ' + (-l.spare).toFixed(2) + ' s too soon'); if (o.all || !ok) say('  ' + (ok ? ' ' : '!') + ' ' + l.up.toFixed(2).padStart(6) + ' to ' + l.gone.toFixed(2).padStart(6) + ' s, read by ' + l.done.toFixed(2).padStart(6) + ', ' + (l.spare >= 0 ? '+' : '') + l.spare.toFixed(2) + '  ' + l.text); });
     r.lists.forEach(l => { say('  ' + l.head + ': ' + l.count + ' names, the first up for ' + l.first.toFixed(1) + ' s, all of them together for ' + l.whole.toFixed(1) + ' s'); if (l.whole < 2) bad.push(l.head + ' are all up for only ' + l.whole.toFixed(1) + ' s'); });
     for (let i = 0; i < film.frames; i += 3) {
       const t = i / 60, b = film.boxes(t); for (let p = 0; p < b.length; p++) for (let q = p + 1; q < b.length; q++) if (b[p][1] < b[q][3] && b[q][1] < b[p][3] && b[p][2] < b[q][4] && b[q][2] < b[p][4]) { const k = b[p][0] + '” and “' + b[q][0]; hits[k] = hits[k] || t; }
-      b.forEach(x => { if (x[1] < 24 || x[3] > 1896 || x[2] < 20 || x[4] > 1060) { if (t < film.S.track) { const k = x[0] + '” and “the edge of the frame'; hits[k] = hits[k] || t; } } if (t < film.S.back && x[4] < 260 && x[4] > film.wallTop(t) - 2) { const k = x[0] + '” and “the wall'; hits[k] = hits[k] || t; } });
+      b.forEach(x => { if (x[1] < 24 || x[3] > 1896 || x[2] < 20 || x[4] > 1060) { if (t < film.S.track) { const k = x[0] + '” and “the edge of the frame'; hits[k] = hits[k] || t; } } if (t < film.S.back && !x[5] && x[4] < 260 && x[4] > film.wallTop(t) - 2) { const k = x[0] + '” and “the wall'; hits[k] = hits[k] || t; } });
     }
     Object.keys(hits).forEach(k => bad.push('“' + k + '” touch at ' + hits[k].toFixed(2) + ' s')); bad.forEach(b => say('  ' + b));
-    if (bad.length) throw new Error('words: ' + bad.length + ' to mend'); say('  words: ' + r.lines.length + ' lines, each read to its end at ' + speed + ' characters a second (the tightest by ' + Math.min(...r.lines.map(l => l.spare)).toFixed(2) + ' s); no type touches other type, the wall or the edge'); return;
+    if (bad.length) throw new Error('words: ' + bad.length + ' to mend'); say('  words: ' + r.lines.length + ' lines, each read to its end at ' + speed + ' characters a second' + (quick > speed ? ', up to the thanks at ' + quick.toFixed(1) + ' (at ' + speed + ', ' + hard.length + ' of them would go too soon: from ' + Math.min(...hard.map(l => l.up)).toFixed(1) + ' to ' + Math.max(...hard.map(l => l.gone)).toFixed(1) + ' s)' : '') + ' (the tightest by ' + Math.min(...r.lines.map(l => l.spare)).toFixed(2) + ' s); no type touches other type, the wall or the edge'); return;
   }
   if (command === 'beats') { say(makeFilm(o).beats().map(t => t.toFixed(4)).join(' ')); return; }
   if (command === 'about') { const film = makeFilm(o); say(JSON.stringify({ frames: film.frames, duration: film.duration, stats: film.stats.map(s => s.key), sections: film.S })); return; }

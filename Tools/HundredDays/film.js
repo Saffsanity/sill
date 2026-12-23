@@ -45,28 +45,21 @@ function makeFilm(facts, words, options) {
   // The names at the top: from the first one on, everybody whose change landed is named as the window lights. Days close
   // together (two apart, or before the row has been read) share a row, laid out whole before anybody is in it, so no name ever
   // moves: it comes up with its window, and brightens again with each later one. (The first day, the day of many and the big one have places of their own.)
+  const STEP = 21, BEAT = STEP / fps;                                  // a day, in frames and in seconds: the tune's beat
   const own = [firstDay, manyDay ? manyDay.day : 0, bigDay], runs = [];
   if (names) for (const q of days) {
     const who = q.day > firstDay && !own.includes(q.day) ? shown(q.people) : []; if (!who.length) continue;
-    const last = runs[runs.length - 1], unread = last ? 0.9 + last.who.reduce((n, p) => n + p.name.length, 0) / 19 : 0, run = last && (q.day - last.to <= 2 || (q.day - last.from) * 0.38 < unread) && !own.some(d => d > last.to && d < q.day) ? last : (runs.push({ from: q.day, to: q.day, who: [] }), runs[runs.length - 1]); run.to = q.day;
+    const last = runs[runs.length - 1], unread = last ? 0.9 + last.who.reduce((n, p) => n + p.name.length, 0) / 19 : 0, run = last && (q.day - last.to <= 2 || (q.day - last.from) * BEAT < unread) && !own.some(d => d > last.to && d < q.day) ? last : (runs.push({ from: q.day, to: q.day, who: [] }), runs[runs.length - 1]); run.to = q.day;
     for (const name of who) { const seen = run.who.find(p => p.name === name); if (seen) seen.days.push(q.day); else run.who.push({ name, days: [q.day] }); }
   }
   const arriving = d => runs.reduce((n, r) => n + r.who.filter(p => p.days[0] === d).length, 0);
 
-  // The crank. A day is 21 frames; it turns slowly while the wall explains itself, and waits where there is something to read.
-  const STEP = 21, T = { first: 0.9, title: 3.6, tune: 7.0 }, gap = new Array(N + 1).fill(STEP);
-  const pace = (d, ...frames) => frames.forEach((f, i) => { if (d > 0 && d + i < N) gap[d + i] = f; });
-  if (publicDay) { for (let d = 1; d < publicDay; d++) pace(d, 38); pace(publicDay, 54, 36, 30); }
-  if (quiet) for (let d = quiet[0]; d <= quiet[1]; d++) pace(d, 23);
-  if (videoDay && firstDay - videoDay === 6) pace(videoDay, 135, 39, 39, 39, 45, 51); else if (firstDay) pace(firstDay - 3, 24, 27, 32);
-  if (firstDay) pace(firstDay, 180, 40, 30, 25);
-  if (manyDay) pace(manyDay.day, Math.max(60, Math.ceil(60 * (0.80 + (manyLine + manyNames.join('')).length / 19)) - 6 * STEP));    // as long as its names take to read
-  if (shipDay && bigDay) for (let d = shipDay; d < bigDay - 5; d++) pace(d, 19);
-  days.forEach(q => { const n = arriving(q.day); if (n) pace(q.day, STEP + 7 * n); });
-  if (shipDay) pace(shipDay, 39);
-  if (bugDay) pace(bugDay, 39);
-  if (bigDay) { pace(bigDay - 2, 26, 32); pace(bigDay, 45 + 20 * Math.max(3, bigPeople.length), 34, 27); }
-  if (bigDay) for (let d = bigDay + 5; d < N; d++) gap[d] = Math.max(gap[d] - 5, 16);                           // the last stretch runs a little
+  // The crank, as in the first cut (Noah: "I prefer the old pace, it sounded better"). A day is 21 frames, always: it slows into
+  // two days, waits on them and picks up again, and nothing else ever bends it. The words fit the tune, never the tune the words.
+  const T = { first: 1.0, title: 5.6, tune: 7.6 }, gap = new Array(N + 1).fill(STEP);
+  const wait = (d, before, hold, after) => { if (d < 4 || d > N - 4) return; before.forEach((f, i) => gap[d - before.length + i] = f); gap[d] = hold; after.forEach((f, i) => gap[d + 1 + i] = f); };
+  wait(firstDay, [24, 27, 32], 108, [40, 30, 25]);
+  wait(bigDay, [26, 32], 60 + 24 * Math.max(3, bigPeople.length), [34, 27]);
   const at = [0, T.tune]; for (let d = 1; d < N; d++) at.push(at[d] + F(gap[d]));
   const playing = t => { let d = 0; while (d < N && at[d + 1] <= t + 1e-6) d++; return d; };
 
@@ -103,15 +96,15 @@ function makeFilm(facts, words, options) {
   // "100 days." waits until the new names of the last stretch have been read.
   const met = {}; let readBy = 0; own.filter(Boolean).forEach(d => day(d).people.forEach(p => met[p] = true));
   runs.forEach(r => r.who.forEach(p => { if (r.from > bigDay && !met[p.name]) readBy = Math.max(readBy, at[p.days[0]] + 0.1) + p.name.length / 19; met[p.name] = true; }));
-  S.back = Math.max(S.hundred + 1.7, readBy + 1.0); S.landed = S.back + 3.0; S.free = S.back + 2.1;     // the words wait for the sill to pass their place
-  S.stats = S.free + (treatment === 'apps' || treatment === 'keys' ? 5.6 : 5.0);
-  const taps = []; S.statsEnd = stats.reduce((t, s) => { taps.push(t); return t + Math.max(1.75, 0.40 + s.caption.length / 19); }, S.stats);
-  const tap = i => taps[i], leaves = i => i + 1 < stats.length ? taps[i + 1] : S.statsEnd;
+  S.back = Math.max(S.hundred + 2.2, readBy + 1.0); S.landed = S.back + 3.0; S.free = S.back + 2.2;     // the words wait for the sill to pass their place
+  S.stats = S.free + (treatment === 'apps' || treatment === 'keys' ? 5.6 : stats.length > 2 ? 2.45 : 5.0);     // with few numbers to stand under, what Sill is needs its time before them
+  const STAT = treatment === 'windows' ? 2.0 : 2.2, tap = i => S.stats + i * STAT, leaves = i => tap(i + 1); S.statsEnd = tap(stats.length);
   // Along the sill: to the thanks, where each half of the sentence comes with its own people; to the name; to New Year's Eve.
-  const listed = [names && credited.length > 0, names && sponsors.length > 0];
-  S.track = stats.length ? S.statsEnd + 0.5 : S.stats + 0.3; S.lock = S.track + 2.0; S.thanks = S.track + 1.2;
-  S.list = S.thanks + 1.0; S.sponsors = S.thanks + (listed[0] ? 5.7 : 3.4); S.leave = S.sponsors + (listed[1] ? 5.3 : supporters ? 3.8 : 0.4);
-  S.close = S.leave + 1.05; S.go = S.close + 3.2; S.pop = S.go + 1.75; S.tease = S.pop + 5.05; S.fade = S.tease + 3.2; S.end = S.fade + 1.2;
+  // From the thanks on everything is counted in the tune's own beats, a day each.
+  const listed = [names && credited.length > 0, names && sponsors.length > 0], count = n => n * BEAT;
+  S.track = stats.length ? S.statsEnd + 0.6 : S.stats + 0.3; S.lock = S.track + 2.0; S.thanks = S.track + 1.35;
+  S.list = S.thanks + count(3); S.sponsors = S.thanks + count(listed[0] ? 16 : 10); S.leave = S.sponsors + count(listed[1] ? 15 : supporters ? 11 : 1);
+  S.close = S.leave + count(3); S.go = S.close + count(9); S.pop = S.go + count(5); S.tease = S.pop + count(15); S.fade = S.tease + count(9); S.end = S.fade + 1.2;
 
   // MARK: The camera in front of the wall
   const X = d => 140 + ((d - 1) % 20) * 83 + 31, Y = d => 216 + Math.floor((d - 1) / 20) * 126 + 44;
@@ -120,8 +113,8 @@ function makeFilm(facts, words, options) {
   const moves = [];
   const move = (a, b, from, to, d) => moves.push({ a, b, from, to, px: X(d), py: Y(d) });
   const near = on(1, 1240, 500, 5.0), nearer = on(1, 1240, 500, 5.2);
-  move(-3, T.title - 1.05, near, nearer, 1);
-  move(T.title - 1.05, T.title + 1.85, nearer, HOME, 1);
+  move(-3, T.title - 1.2, near, nearer, 1);
+  move(T.title - 1.2, T.title + 1.7, nearer, HOME, 1);
   if (firstDay > 6) { const n = on(firstDay, 1310, 480, 4.3); move(at[firstDay] - 2.25, at[firstDay] + 0.05, HOME, n, firstDay); move(at[firstDay + 1] + 0.45, at[firstDay + 1] + 2.75, n, HOME, firstDay); }
   // Through the long middle, a slow step toward the row being lit, and back.
   if (firstDay && bugDay > firstDay + 16 && bigDay > bugDay + 14) { const n = { x: 960, y: 479, k: 1.05 }; move(at[firstDay + 9], at[bugDay - 6], HOME, n, 50); move(at[bugDay], at[bugDay + 13], n, HOME, 50); }
@@ -225,21 +218,27 @@ function makeFilm(facts, words, options) {
   const mid = { align: 0 };
   // The top of the frame, over the whole wall: the names' row, and under it a sentence, on one line or two.
   const ROW = 66, ONE = 174, UPPER = 152, LOWER = 215;
-  const sentence = (a, b, text, second, color) => {
-    line(text, FONT.title, 960, second ? UPPER : ONE, a, b, { align: 0, color: color || WHITE }); if (second) line(second, FONT.second, 960, LOWER, a + 0.30, b, { align: 0, color: GREY });
+  const sentence = (a, b, text, second, color, veiled) => {
+    line(text, FONT.title, 960, second ? UPPER : ONE, a, b, { align: 0, color: color || WHITE, veiled }); if (second) line(second, FONT.second, 960, LOWER, a + 0.30, b, { align: 0, color: GREY, veiled });
   };
   {
-    // The first frame has its words: they are there from the start.
+    // The film comes up out of black, as the first cut did, and the first thing in it has its words.
     const date = day(1).label.replace(/\d+$/, n => place(+n)), there = { in: 0, rise: 0 };
-    line(say(words.firstDate, { date }), { size: 80, weight: 'bold', tracking: -2.0 }, 128, 500, 0, T.title - 0.6, there); line(words.firstLine, FONT.mid, 128, 590, 0, T.title - 0.6, Object.assign({ color: GREY }, there));
+    line(say(words.firstDate, { date }), { size: 80, weight: 'bold', tracking: -2.0 }, 128, 500, 0, T.title - 1.0, there); line(words.firstLine, FONT.mid, 128, 590, 0, T.title - 1.0, Object.assign({ color: GREY }, there));
   }
-  sentence(T.title, at[publicDay || 5] - 0.33, words.title, words.legend);
-  const quietAt = quiet ? Math.max(at[quiet[0] + 1] + 0.1, publicDay ? at[publicDay] + 3.15 : 0) : 0;
-  if (publicDay) sentence(at[publicDay], quiet ? quietAt - 0.33 : at[publicDay] + 3.1, say(facts.publicRelease ? words.openSourceRelease : words.openSource));
-  if (quiet && facts.releases.some(r => r.day < quiet[0])) sentence(quietAt, (videoDay ? at[videoDay] : at[quiet[1] + 1] + 0.5) - 0.33, words.quiet);
-  if (videoDay) sentence(at[videoDay], at[videoDay] + 3.85, say(words.video[0]), words.video[1]);
+  sentence(T.title, at[publicDay || 5] - 0.33, words.title);
+  // Each sentence comes with its day and stays as long as the next one lets it: the tune does not wait.
+  const openLine = say(facts.publicRelease ? words.openSourceRelease : words.openSource);
+  const quietAt = quiet ? Math.max(at[quiet[0] + 1] + 0.1, publicDay ? at[publicDay] + 0.55 + openLine.length / 19 : 0) : 0, videoAt = videoDay ? at[videoDay] - 0.2 : 0;     // it takes half a second to come up
+  if (publicDay) sentence(at[publicDay], quiet ? quietAt - 0.33 : at[publicDay] + 3.1, openLine);
+  if (quiet && facts.releases.some(r => r.day < quiet[0])) sentence(quietAt, (videoDay ? videoAt : at[quiet[1] + 1] + 0.5) - 0.33, words.quiet);
+  // It is still up while the camera goes in to the first community change, over a wall darkened for it (`veil`).
+  const videoEnd = videoDay ? Math.min(videoAt + 4.05, firstDay > videoDay ? at[firstDay] + 1.2 : 1e9) : 0;
+  if (videoDay) sentence(videoAt, videoEnd, say(words.video[0]), words.video[1], null, true);
+  const manyAt = manyDay ? at[manyDay.day] : 1e9, manyEnd = manyDay ? Math.min(manyAt + Math.max(2.4, 0.9 + (manyLine + manyNames.join('')).length / 19), (shipDay ? at[shipDay] : 1e9) - 0.33) : 0;
+  const firstEnd = first ? Math.min(at[firstDay + 1] + 1.35, manyAt - 0.22) : 0;      // the camera is on its way back, still close
   if (first) {
-    const a = at[firstDay], b = at[firstDay + 1] + 0.75;
+    const a = at[firstDay], b = firstEnd;
     line(say(words.firstOther, first), FONT.big, 128, 400, a, b);
     words.firstOtherLines.forEach((s, i) => line(s, FONT.mid, 128, 500 + 74 * i, a + 0.30, b));
     line(say(firstNamed ? words.firstOtherCredit : words.firstOtherCreditNoName, first), FONT.small, 128, 660, a + 0.65, b, { color: ACCENT });
@@ -252,9 +251,9 @@ function makeFilm(facts, words, options) {
     out.rows = row + 1; return out;
   }
   if (manyDay) {
-    const d = manyDay.day, a = at[d] + 0.35, b = at[d + 7] - 0.20, who = manyNames;
-    line(manyLine, FONT.title, 960, who.length ? UPPER : ONE, a, b, mid);
-    if (who.length) rows(who, FONT.who, 44, 1640).forEach((q, i) => line(q.name, FONT.who, q.x, LOWER + 52 * q.row, a + 0.25 + 0.075 * i, b, { color: ACCENT, kind: 'name' }));
+    const a = manyAt, b = manyEnd, who = manyNames;
+    line(manyLine, FONT.title, 960, who.length ? UPPER : ONE, a, b, { align: 0, veiled: true });      // the camera is still on its way back
+    if (who.length) rows(who, FONT.who, 44, 1640).forEach((q, i) => line(q.name, FONT.who, q.x, LOWER + 52 * q.row, a + 0.25 + 0.075 * i, b, { color: ACCENT, kind: 'name', veiled: true }));
   }
   // The names, as their windows light. `lit`: every later moment one of theirs lands.
   runs.forEach((r, i) => {
@@ -265,9 +264,10 @@ function makeFilm(facts, words, options) {
     const stays = bigDay > r.to ? at[bigDay] - 1.6 : S.back - 0.5, b = Math.min(Math.max(at[r.to] + 1.7, at[r.from] + 1.2 + chars / 17), next, stays);
     r.who.forEach((p, j) => line(p.name, font, list[j].x, list.rows > 1 ? 50 + 42 * list[j].row : ROW, at[p.days[0]] + 0.05 * r.who.filter(q => q.days[0] === p.days[0]).indexOf(p), b, { color: ACCENT, kind: 'name', top: true, lit: p.days.map(d => at[d]), in: 0.22 }));
   });
-  if (shipDay) sentence(at[shipDay], at[shipDay] + 4.3, say(words.shipped, { release: shipped.version, count: shipped.outside.length }));
+  const shipEnd = Math.min(at[shipDay] + 4.6, (bugDay > shipDay ? at[bugDay] : 1e9) - 0.33);
+  if (shipDay) sentence(at[shipDay], shipEnd, say(words.shipped, { release: shipped.version, count: shipped.outside.length }));
   if (bugDay) sentence(at[bugDay], at[bugDay] + 4.3, say(words.bugs[0], { day: bugDay, nth: place(bugs.nth) }), say(words.bugs[1], { over: thousands(bugs.over) }));
-  const bigNameAt = i => at[bigDay] + 0.75 + 0.32 * i;
+  const bigNameAt = i => at[bigDay] + 0.80 + 0.36 * i;
   if (bigDay) {
     const a = at[bigDay], b = at[bigDay + 3] + 0.3;
     line(say(words.bigDay, { day: bigDay }), FONT.big, 128, 330, a, b);
@@ -281,7 +281,8 @@ function makeFilm(facts, words, options) {
   {
     const space = 34, w = words.free.map(s => width(s, FONT.under)), all = w.reduce((p, q) => p + q, 0) + space * (w.length - 1), b = S.stats - 0.15;
     let x = 960 - all / 2; words.free.forEach((s, i) => { line(s, FONT.under, x, 944, S.free + 0.45 * i, b, { in: 0.35, out: 0.25 }); x += w[i] + space; });
-    line(words.whatItIs, FONT.small, 960, 1006, S.back + 1.65, b, { align: 0, color: GREY, out: 0.25 });
+    // What Sill is stays on under the numbers, to be read in between: the tune goes on to them after seven beats.
+    line(words.whatItIs, FONT.small, 960, 1006, S.back + 1.85, treatment === 'windows' && stats.length ? S.statsEnd - 0.10 : b, { align: 0, color: GREY, out: 0.25, kind: 'standing' });
   }
   stats.forEach((s, i) => {
     const a = tap(i) + 0.12, b = leaves(i) - 0.10, quick = { in: 0.24, out: 0.18 };
@@ -417,14 +418,14 @@ function makeFilm(facts, words, options) {
     // Everything a line says, from the line itself, so the two can never differ: the lines that come up together, as one.
     const said = test => { const all = lines.filter(test), who = all.filter(l => l.kind === 'name').map(l => l.text).join(', '); return all.filter(l => l.kind !== 'name').map(l => l.text).concat(who ? [who + '.'] : []).join(' '); }, up = (a, b, test, ...more) => cue(a, b, said(test), ...more);
     const near = (l, a, d) => l.on === 'frame' && !l.top && l.a >= a - 0.01 && l.a < a + d;
-    cue(0, T.title - 0.6, said(l => near(l, 0, 0.1)), c.note); up(T.title, at[publicDay || 5] - 0.33, l => near(l, T.title, 1), c.tune);
+    cue(0, T.title - 1.0, said(l => near(l, 0, 0.1)), c.note); up(T.title, at[publicDay || 5] - 0.33, l => near(l, T.title, 1), c.tune);
     if (publicDay) up(at[publicDay], quietAt ? quietAt - 0.05 : at[publicDay] + 3.1, l => near(l, at[publicDay], 0.5));
-    if (quietAt) up(quietAt, videoDay ? at[videoDay] - 0.05 : quietAt + 2.5, l => near(l, quietAt, 0.1), c.quiet);
-    if (videoDay) up(at[videoDay], at[videoDay] + 3.85, l => near(l, at[videoDay], 0.5));
-    if (first) up(at[firstDay], at[firstDay + 1] + 0.75, l => near(l, at[firstDay], 0.8), c.second);
-    if (manyDay) up(at[manyDay.day] + 0.35, at[manyDay.day + 7] - 0.20, l => near(l, at[manyDay.day] + 0.35, 1.2));
+    if (quietAt) up(quietAt, videoDay ? videoAt - 0.05 : quietAt + 2.5, l => near(l, quietAt, 0.1), c.quiet);
+    if (videoDay) up(videoAt, videoEnd, l => near(l, videoAt, 0.5));
+    if (first) up(at[firstDay], firstEnd, l => near(l, at[firstDay], 0.8), c.second);
+    if (manyDay) up(manyAt, manyEnd, l => near(l, manyAt, 1.2));
     runs.forEach(r => { const mine = lines.filter(l => l.top && r.who.some(p => l.lit[0] === at[p.days[0]] && l.text === p.name)); if (mine.length) { cue(Math.min(...mine.map(l => l.a)), mine[0].b, mine.map(l => l.text).join(', ') + '.'); list[list.length - 1].names = true; } });
-    if (shipDay) up(at[shipDay], at[shipDay] + 4.3, l => near(l, at[shipDay], 0.5));
+    if (shipDay) up(at[shipDay], shipEnd, l => near(l, at[shipDay], 0.5));
     if (bugDay) up(at[bugDay], at[bugDay] + 4.3, l => near(l, at[bugDay], 0.5));
     if (bigDay) cue(at[bigDay], at[bigDay + 3] + 0.3, say(words.bigDay, { day: bigDay }), say(words.bigRelease, { release: lastBig.name }), !bigPeople.length ? '' : names && bigNames.length ? words.bigMerged + ' ' + bigNames.join(', ') + '.' : say(words.bigMergedNoNames, { count: bigPeople.length }));
     cue(S.hundred, S.back - 0.2, words.hundred); cue(S.back + 0.3, S.free - 0.05, c.far); cue(S.free, S.stats - 0.15, words.free.join(' '), words.whatItIs);
@@ -450,22 +451,24 @@ function makeFilm(facts, words, options) {
   }
   // Can it be read? Somebody who reads everything in the order it comes, at `speed` characters a second (19: subtitles for
   // adults allow 20), and never starts a line before it can be seen: when are they done with each line, and is it still
-  // there? A name is read once, the first time. The two lists of the thanks are
-  // looked through, not read, so they only have to stay; the close's small print is the films' usual card.
-  function reading(speed) {
+  // there? Up to the thanks the tune sets the time, not the words, so there they read at `quick`. A name is read once, the
+  // first time. A line that stands under others is read in the time those leave. The two lists of the thanks are looked
+  // through, not read, so they only have to stay; the close's small print is the films' usual card.
+  function reading(speed, quick) {
     const out = [], known = {}; let free = 0;
-    lines.filter(l => !['card', 'credit'].includes(l.kind)).sort((p, q) => p.a - q.a).forEach(l => {
+    lines.filter(l => !['card', 'credit', 'standing'].includes(l.kind)).sort((p, q) => p.a - q.a).forEach(l => {
       if (l.kind === 'name' && known[l.text]) return; known[l.text] = true;
-      const from = Math.max(free, l.a + 0.35 * l.in); free = from + l.text.length / speed;
+      const from = Math.max(free, l.a + 0.35 * l.in); free = from + l.text.length / (l.a < S.track ? quick || speed : speed);
       out.push({ text: l.text, up: l.a, from, done: free, gone: l.b, spare: l.b - free });
     });
+    lines.filter(l => l.kind === 'standing').forEach(l => { const busy = out.filter(q => q.up < l.b && q.gone > l.a).reduce((n, q) => n + q.text.length / speed, 0), done = l.a + 0.35 * l.in + busy + l.text.length / speed; out.push({ text: l.text, up: l.a, from: l.a, done, gone: l.b, spare: l.b - done }); });
     const lists = [['the contributors', S.list, S.sponsors - 0.05], ['the sponsors', S.sponsors + 0.2, S.leave + 0.1]].map(([head, a, b]) => { const all = lines.filter(l => l.kind === 'credit' && l.a >= a && l.a < b); return all.length ? { head, count: all.length, whole: all[0].b - Math.max(...all.map(l => l.a + l.in)), first: all[0].b - all[0].a } : null; }).filter(Boolean);
     return { lines: out, lists };
   }
   // Every piece of type on the frame at `t`, as [text, left, top, right, bottom]: two may never touch.
   function boxes(t) {
-    const v = stage(t), out = [], put = (s, f, x, y, align) => { const w = width(s, f), x0 = align === 0 ? x - w / 2 : align === 1 ? x - w : x; out.push([s, x0, y - 0.74 * f.size, x0 + w, y + (/[gjpqy,_()Qß]/.test(s) ? 0.21 : 0.01) * f.size]); }, at0 = { frame: [0, 0], thanks: [THANKS.x - v.x, THANKS.y - v.y], lock: [LOCK.x - v.x, LOCK.y - v.y], eve: [EVE.x - v.x, EVE.y - v.y] };
-    for (const l of lines) { const a = ease(over(t, l.a, l.a + l.in)) * (1 - ease(over(t, l.b, l.b + l.out))) * (l.top ? whole(t) : 1); if (t >= l.a && t <= l.b + l.out && a > 0.03) put(l.text, l.font, l.x + at0[l.on][0], l.y + at0[l.on][1], l.align); }
+    const v = stage(t), out = [], put = (s, f, x, y, align, veiled) => { const w = width(s, f), x0 = align === 0 ? x - w / 2 : align === 1 ? x - w : x; out.push([s, x0, y - 0.74 * f.size, x0 + w, y + (/[gjpqy,_()Qß]/.test(s) ? 0.21 : 0.01) * f.size, veiled]); }, at0 = { frame: [0, 0], thanks: [THANKS.x - v.x, THANKS.y - v.y], lock: [LOCK.x - v.x, LOCK.y - v.y], eve: [EVE.x - v.x, EVE.y - v.y] };
+    for (const l of lines) { const a = ease(over(t, l.a, l.a + l.in)) * (1 - ease(over(t, l.b, l.b + l.out))) * (l.top ? whole(t) : 1); if (t >= l.a && t <= l.b + l.out && a > 0.03) put(l.text, l.font, l.x + at0[l.on][0], l.y + at0[l.on][1], l.align, l.veiled); }
     if (t < S.back) counted(t).forEach(c => { if (c[5] > 0.03) put(c[0], c[1], c[2], 1010, c[3]); });
     return out.filter(b => b[3] > 0 && b[1] < 1920);
   }
@@ -483,7 +486,7 @@ function makeFilm(facts, words, options) {
   const passages = () => [['back to the whole wall', T.title - 1.8, T.title + 1.9, 1], bigDay && ['in to day ' + bigDay, at[bigDay - 5], at[bigDay] - 0.05, 69], ['out to the iPad', S.back - 0.3, S.landed + 0.2, 4], ['along the sill', S.track - 0.2, S.track + 0.95, 69],
     ['on to the name', S.leave + 1.15, S.leave + 2.0, 'icon'], ['on to the last night', S.go - 0.1, S.go + 0.8, 'icon']].filter(Boolean);
   // The film's moments, for the stills.
-  const beats = () => [0, 2.6, at[4] + 0.2, at[publicDay || 5] + 1.6, quiet && at[quiet[1] - 1] + 0.02, videoDay && at[videoDay] + 1.8, first && at[firstDay] + 2.0, manyDay && at[manyDay.day] + 2.4, runs.length && at[runs[0].to] + 0.12, shipDay && at[shipDay] + 1.6, bugDay && at[bugDay] + 1.8, bigDay && at[bigDay] + 2.9, S.hundred + 1.3, S.back + 0.9,
+  const beats = () => [T.first + 0.2, 2.6, at[4] + 0.2, at[publicDay || 5] + 1.6, quiet && at[quiet[1] - 1] + 0.02, videoDay && at[videoDay] + 0.9, first && at[firstDay] + 2.0, manyDay && at[manyDay.day] + 2.4, runs.length && at[runs[0].to] + 0.12, shipDay && at[shipDay] + 1.6, bugDay && at[bugDay] + 1.8, bigDay && at[bigDay] + 2.9, S.hundred + 1.3, S.back + 0.9,
     S.free + 2.6, stats.length && tap(0) + 1.4, stats.length > 1 && tap(1) + 1.5, S.sponsors - 0.6, S.leave - 0.5, S.close + 2.4, S.pop + 1.9, S.tease - 0.6, S.fade - 0.5].filter(t => t || t === 0).map(t => Math.round(t * 60) / 60);
   // The thumbnail: the finished wall from a little nearer, and a gift on the sill of every window somebody else lit.
   const GIFTS = [[0xD9382F, 0xA32620], [0x239A5A, 0x176B3E], [0xE2B345, 0xB08428]], card = words.thumbnail, NEARER = { x: 960, y: 498, k: 1.10 };
@@ -507,9 +510,9 @@ function makeFilm(facts, words, options) {
   }
 
   return {
-    fps, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
+    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
     state(t) {
-      const c = camera(t), st = { exposure: 1, bloom: 0.16, spread: 0.62, grain: 0.012, glow: [960, 540, 900, 0], fade: 1, vignette: 0.18, views: [], lights: wallLights(t) };
+      const c = camera(t), st = { exposure: 1, bloom: 0.16, spread: 0.62, grain: 0.012, glow: [960, 540, 900, 0], fade: ease(over(t, 0, 0.9)), vignette: 0.18, views: [], lights: wallLights(t) };
       const wall = { x: c.x, y: c.y, k: c.k, ambient: 1, spill: 1, plaster: 0.30, set: 0, way: WAY };
       if (t < S.back) {
         // The shutter is open for half a frame.
@@ -551,6 +554,8 @@ function makeFilm(facts, words, options) {
           g.rect(0, 0, 1920, 1080).wash(0, 0, 1180, 0, [[0, 0x000000, 0.90 * shade], [0.50, 0x000000, 0.84 * shade], [1, 0x000000, 0]]);
           g.rect(0, 0, 1920, 1080).wash(0, 840, 0, 1080, [[0, 0x000000, 0], [0.7, 0x000000, 0.80 * shade], [1, 0x000000, 0.88 * shade]]);
         }
+        const veil = lines.filter(l => l.veiled && t > l.a && t < l.b + l.out).reduce((m, l) => Math.max(m, ease(over(t, l.a, l.a + l.in)) * (1 - ease(over(t, l.b, l.b + l.out)))), 0) * clamp((c.k - 1.02) / 0.35);
+        if (veil > 0) g.rect(0, 0, 1920, 360).wash(0, 0, 0, 360, [[0, 0x000000, 0.90 * veil], [0.62, 0x000000, 0.86 * veil], [1, 0x000000, 0]]);
         counter(g, t); type(g, t, 'frame', 0, 0); return;
       }
       const v = stage(t), z = v.z, s = screen(t), u = ui(t), gone = 1 - ease(over(t, S.fade, S.fade + 0.6));

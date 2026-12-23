@@ -1,8 +1,7 @@
 {
   "firstDate": "{date}, Day 1.",
   "firstLine": "Sill streams its first window.",
-  "title": "100 days of Sill-y updates. One window per day.",
-  "legend": "The brighter the window, the more was built that day.",
+  "title": "100 days of updates. One window per day.",
   "openSource": "Day {publicDay}. Open source.",
   "openSourceRelease": "Day {publicDay}. Open source. Sill {publicRelease}.",
   "quiet": "Feedback from first alpha users.",
@@ -44,7 +43,7 @@
   "thumbnail": { "lines": ["Who left gifts", "on the window Sill?"], "under": "A very special thank you." },
   "title-of-the-film": "100 days of Sill-mas",
   "captions": {
-    "note": "[a single note]", "tune": "[a music box starts to play, one note a day]", "quiet": "[only a soft tick for each day]", "second": "[a second instrument joins, higher]",
+    "note": "[a single note]", "tune": "[a music box starts to play, one note a day]", "quiet": "[silence]", "second": "[a second instrument joins, higher]",
     "far": "[the first notes again, small, from the iPad]", "chord": "[a slow chord]", "pop": "[a cork pops, then a party popper]", "last": "[the last chord, and the first note once more]"
   },
   "chapters": { "start": "One window", "first": "Day {day}, the first community PR", "shipped": "Day {day}, version {release}", "big": "Day {day}, version {release}", "ipad": "On an iPad, with the numbers", "thanks": "Thank you", "party": "Happy New Year" },
@@ -58,7 +57,7 @@
     "Tip jar: https://github.com/sponsors/Saffsanity, https://ko-fi.com/saffsanity or https://buymeacoffee.com/noahsaffer",
     "",
     "WHAT YOU'RE HEARING",
-    "The music is the project's own history. A day is a beat. The busier the day, the higher and louder the note, and a day with nothing is only a soft tick. Each person whose change landed that day has a note of their own, on a second instrument, an octave up. Each release rolls a low chord. Numbers spelled in windows play themselves. After the cork, it's the first week again, three times as fast.",
+    "The music is the project's own history. A day is a beat. The busier the day, the higher and louder the note, and a day with nothing is silent. Each person whose change landed that day has a note of their own, on a second instrument, an octave up. Each release rolls a low chord. Numbers spelled in windows play themselves. After the cork, it's the first week again, twice as fast.",
     "",
     "WHAT YOU'RE SEEING",
     "One window for each day since the first commit, on September 22, 2026. As a day goes by, its window glows white. Then it's as bright as what was built that day. A lit sill is a release. The star count is GitHub's own, day by day.",

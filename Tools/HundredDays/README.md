@@ -1,6 +1,6 @@
 # 100 days
 
-The film "100 days of Sill-mas": about 100 seconds, one camera that never cuts, a dark wall of 100 windows, one for each day since the first commit. As a day goes by its window glows white, then it is as bright as what was built that day. Blue windows are changes somebody else sent in, and their names come up at the top as they light. A release lights the sill under its window, GitHub's star count climbs along the bottom, and the tune is a music box played by the same numbers. Then the wall turns out to be a window on a Mac, on an iPad, on a sill; further along that sill are the thanks, and New Year's Eve.
+The film "100 days of Sill-mas": about 93 seconds, one camera that never cuts, a dark wall of 100 windows, one for each day since the first commit. As a day goes by its window glows white, then it is as bright as what was built that day. Blue windows are changes somebody else sent in, and their names come up at the top as they light. A release lights the sill under its window, GitHub's star count climbs along the bottom, and the tune is a music box played by the same numbers. Then the wall turns out to be a window on a Mac, on an iPad, on a sill; further along that sill are the thanks, and New Year's Eve.
 
 Everything in it is made here from the repository's own history. Run it on another day and it is another film.
 
@@ -58,7 +58,9 @@ osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a 
 osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
 ```
 
-`words` has one rule for reading: somebody who reads everything in the order it comes, at 19 characters a second, finishes every line before it starts to leave. (Subtitles for adults allow 20.) A name counts the first time only; the two lists of the thanks are looked through, not read, and stay at least two seconds with everybody in them; the close's small print is the films' usual card.
+The tune keeps one pace, the first cut's: a day is 21 frames, and it waits only on the day of the first community change and on the newest big release. The words fit into that; the tune is never slowed for a line.
+
+`words` has one rule for reading: somebody who reads everything in the order it comes, at 19 characters a second, finishes every line before it starts to leave. (Subtitles for adults allow 20.) Up to the thanks, where the tune sets the time, it finds how quick a reader the lines ask for, prints it, and stops over 25 (`--quick`). A name counts the first time only; the two lists of the thanks are looked through, not read, and stay at least two seconds with everybody in them; the close's small print is the films' usual card.
 
 `pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts.
 

@@ -11,6 +11,8 @@ function makeParty(o) {
   const { pop, tease, fade, sill, cells } = o, crack = pop + 0.34;          // the cork, then the popper
   const clamp = x => Math.min(1, Math.max(0, x)), over = (t, a, b) => clamp((t - a) / (b - a)), mix = (a, b, p) => a + (b - a) * p;
   const ease = p => { p = clamp(p); return p * p * (3 - 2 * p); }, glide = p => { p = clamp(p); return p * p * p * (10 - 15 * p + 6 * p * p); };
+  // A light dying away, all the way to nothing: cut off at a hundredth, the popper's mouth went dark in one frame.
+  const dying = (dt, slow, end) => Math.max(0, Math.exp(-dt / slow) - end) / (1 - end);
   let seed = 20261231; const chance = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, between = (a, b) => a + (b - a) * chance();
 
   // MARK: Where they stand
@@ -145,7 +147,7 @@ function makeParty(o) {
     g.save(); g.shift(POPPER.x, POPPER.y); g.turn(LEAN + knock(t, crack, -0.055, 17, 0.30)); g.shift(0, back * 0.4);
     const cone = () => { g.moveTo(-7, -2); g.lineTo(-W, -L); g.curveTo(-W * 0.6, -L + 34, W * 0.6, -L + 34, W, -L); g.lineTo(7, -2); g.curveTo(5, 5, -5, 5, -7, -2); g.close(); };
     // Inside, behind the rim: dark, and lit while it goes off.
-    const lit = t > crack ? Math.exp(-(t - crack) / 0.30) : 0; g.save(); g.shift(0, -L); g.oval(-W, -25, 2 * W, 50).fill(0x2A1A0E); if (lit > 0.01) g.oval(-W * 0.9, -21, 1.8 * W, 42).fill(0xFFE6C0, lit); g.restore();
+    const lit = t > crack ? dying(t - crack, 0.30, 0.01) : 0; g.save(); g.shift(0, -L); g.oval(-W, -25, 2 * W, 50).fill(0x2A1A0E); if (lit > 0) g.oval(-W * 0.9, -21, 1.8 * W, 42).fill(0xFFE6C0, lit); g.restore();
     cone(); g.wash(-W, 0, W, 0, [[0, 0xA8662A], [0.22, 0xFFD9A2], [0.48, 0xF0AC5C], [0.80, 0xC27A35], [1, 0x7E4C1C]]);
     g.save(); cone(); g.clip();
     [[-L * 0.98, 0x5D7BD2], [-L * 0.66, 0xF5F5F7], [-L * 0.37, 0x5D7BD2]].forEach(([y, c]) => { g.moveTo(-120, y + 62); g.lineTo(120, y - 30); g.lineTo(120, y + 6); g.lineTo(-120, y + 98); g.close(); g.fill(c, c === 0xF5F5F7 ? 0.80 : 0.92); });
@@ -157,17 +159,18 @@ function makeParty(o) {
   }
   // Behind everything: the light of it, on the night. Then what stands on the sill.
   function under(g, t) {
-    const flash = t > crack ? Math.exp(-(t - crack) / 0.38) * (1 - Math.exp(-(t - crack) / 0.02)) : 0, warm = ease(over(t, crack, crack + 0.8)) * (1 - 0.35 * ease(over(t, tease, tease + 1)));
+    const flash = t > crack ? dying(t - crack, 0.38, 0.004) * (1 - Math.exp(-(t - crack) / 0.02)) : 0, warm = ease(over(t, crack, crack + 0.8)) * (1 - 0.35 * ease(over(t, tease, tease + 1)));
     if (warm > 0) g.halo(960, 470, 1050, [[0, 0xFFC48A, 0.040 * warm], [0.5, 0xFFC48A, 0.018 * warm], [1, 0xFFC48A, 0]]);
-    if (flash > 0.004) g.halo(MOUTH.x + 30, MOUTH.y - 30, 560, [[0, 0xFFE6C0, 0.62 * flash], [0.3, 0xFFC48A, 0.26 * flash], [1, 0xFFC48A, 0]]);
+    if (flash > 0) g.halo(MOUTH.x + 30, MOUTH.y - 30, 560, [[0, 0xFFE6C0, 0.62 * flash], [0.3, 0xFFC48A, 0.26 * flash], [1, 0xFFC48A, 0]]);
     [[BOTTLE.x, 108], [POPPER.x + 6, 40]].forEach(([x, w]) => { g.save(); g.shift(x, sill + 1); g.zoom(1, 0.07); g.halo(0, 0, w, [[0, 0x000000, 0.9], [0.6, 0x000000, 0.6], [1, 0x000000, 0]]); g.restore(); });
   }
   function props(g, t) {
     bottle(g, t); foam(g, t); popper(g, t); const c = cork(t); if (c) drawCork(g, c.x, c.y, c.turn);
   }
 
-  // Everything that flies at `t`, with room for its light: [x, y, radius], in the frame's points.
-  const flying = t => { if (t < pop || t > fade + 1) return []; const out = pieces.map(p => piece(p, t)).filter(Boolean).map(q => [q.x, q.y, q.w * 1.9]), c = cork(t); if (c && t < CORK.taps[2] + 0.1) out.push([c.x, c.y, 44]);
+  // Everything that flies at `t`, with room for its light: [x, y, radius], in the frame's points. The cork, pale and quick on
+  // the night, has more: the filter that shrinks the frame for the check rings two cells ahead of it.
+  const flying = t => { if (t < pop || t > fade + 1) return []; const out = pieces.map(p => piece(p, t)).filter(Boolean).map(q => [q.x, q.y, q.w * 1.9]), c = cork(t); if (c && t < CORK.taps[2] + 0.1) out.push([c.x, c.y, 80]);
     drops.forEach(d => { const s = t - d.t; if (s > 0 && s < d.life) out.push([BOTTLE.x + d.vx * s, BOTTLE.y - BOTTLE.high + d.vy * s + 950 * s * s, 16]); }); ribbons.forEach(r => { if (t > r.t && t < tease + 0.7) for (let u = 0; u <= 1; u += 0.1) { const b = t - r.long * u; if (b > r.t) { const q = loose(r, b); out.push([q.x, q.y, 34]); } } }); return out; };
   return { crack, lands, taps: CORK.taps, pieces, piece, cork, flying, under, props, confetti, streamers, pane, setDown, LOOKS, MARGIN, spots, PANE };
 }
