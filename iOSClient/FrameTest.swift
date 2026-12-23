@@ -12,11 +12,11 @@ import UIKit
 /// Each case's result goes to the console ("frametest: A …") and stays on the screen, to be read out.
 ///
 /// A case is SIZE@FPS and words after slashes: `ios` (iOS's layer, the default) or `own` (Picture Smoothing's renderer,
-/// None); `even` (the cushion on, FramePace.Cushion) and `wifi` (each frame comes a little late, as over Wi-Fi: an eighth of
+/// None); `even` (Even Motion on, FramePace.Cushion, by the time this device takes to decode, as a stream has it) and `wifi` (each frame comes a little late, as over Wi-Fi: an eighth of
 /// a frame's time on average, seven eighths now and then, always in order, the same in every case; and the frames leave a
 /// hair slower than the screen refreshes, so that over the case they meet it at every moment of a refresh, whatever moment
-/// the case began at: one refresh repeats for that alone); `leadN` (a frame counts as ready N ms after it came, FramePace.ready);
-/// `timed` (shown as soon as without a word, but by its time, so that iOS counts those that never showed); `look` (at each
+/// the case began at: one refresh repeats for that alone); `leadN` (with `even`: N ms in place of the measured lead);
+/// `bare` (no frame carries a time, as before 2026-12-22, so that iOS counts one that never showed as shown); `look` (at each
 /// refresh, the picture iOS's layer says is on the screen: how many were different); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
 /// for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
 /// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
@@ -25,22 +25,22 @@ import UIKit
 enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
-        var own = false, asks = true, stamped = false, even = false, wifi = false, timed = false, look = false
-        /// Milliseconds, 0: FramePace.ready.
+        var own = false, asks = true, stamped = false, even = false, wifi = false, bare = false, look = false
+        /// Milliseconds, 0: as measured (FramePace.Lead).
         var lead = 0
         var drawables = 2
         var touch: Bool { width == 0 }
 
         /// What tells it from the others of its set, for the screen.
         var short: String {
-            ([own ? "Sill's" : "iOS's"] + (timed ? ["timed"] : []) + (even ? ["EVEN \(lead > 0 ? lead : Int(FramePace.ready * 1000))"] : ["as now"])
+            ([own ? "Sill's" : "iOS's"] + (bare ? ["no times"] : []) + (even ? ["EVEN" + (lead > 0 ? " \(lead)" : "")] : ["not even"])
              + (look ? ["looked at"] : [])).joined(separator: ", ")
         }
 
         var name: String {
             if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
             return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
-                + (stamped ? ", stamped" : "") + (timed ? ", timed" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (lead > 0 ? ", lead \(lead)" : "")
+                + (stamped ? ", stamped" : "") + (bare ? ", no times" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (lead > 0 ? ", lead \(lead)" : "")
                 + (look ? ", looked at" : "") + (asks ? ", screen asked" : ", not asked")
         }
     }
@@ -51,10 +51,13 @@ enum FrameTest {
         "duo": "2804x1700@120/none,2804x1700@120,2804x1700@120/own/none,2804x1700@120/own,2804x1700@120/own/3,"
             + "2804x1700@60/own/none,2804x1700@60/own,1734x1080@120,1734x1080@120/own,touch/none,touch",
         "pad": "2732x2048@120/none,2732x2048@120,2732x2048@120/own/none,2732x2048@120/own,2732x2048@120/own/3,2732x2048@60/own,touch/none,touch",
-        // The cushion (docs/frame-pacing-plan.md, "The next run on the Duo"): as now, the same with iOS counting what never showed,
-        // the cushion with four leads, then Sill's renderer, whose frames the screen itself speaks for, and a look at each refresh.
-        "even": ["wifi", "wifi/timed", "wifi/even", "wifi/even/lead8", "wifi/even/lead12", "wifi/even/lead16", "own/wifi", "own/wifi/even", "own/wifi/even/lead12",
-                 "wifi/look", "wifi/even/lead12/look"].map { "2804x1700@120/" + $0 }.joined(separator: ","),
+        // Even Motion (docs/frame-pacing-plan.md, "The next run on the Duo"): without it, with it, and with it looked at, by iOS's
+        // layer; the same by Sill's renderer, without it with two drawables and three; then with it on the cover's size.
+        "motion": (["wifi", "wifi/even", "wifi/even/look", "own/wifi", "own/wifi/3", "own/wifi/even"].map { "2804x1700@120/" + $0 }
+                   + ["wifi", "wifi/even"].map { "1734x1080@120/" + $0 }).joined(separator: ","),
+        // The run of 2026-12-22 on Noah's Duo, which gave the lead its rule: each lead by itself.
+        "even": ["wifi/bare", "wifi", "wifi/even/lead4", "wifi/even/lead8", "wifi/even/lead12", "wifi/even/lead16", "own/wifi", "own/wifi/even/lead4", "own/wifi/even/lead12",
+                 "wifi/bare/look", "wifi/even/lead12/look"].map { "2804x1700@120/" + $0 }.joined(separator: ","),
         "touches": "touch/none,touch",
     ]
 
@@ -80,7 +83,7 @@ enum FrameTest {
                 case "stamped": c.stamped = true
                 case "even": c.even = true; c.drawables = 3
                 case "wifi": c.wifi = true
-                case "timed": c.timed = true
+                case "bare": c.bare = true
                 case "look": c.look = true
                 case _ where w.hasPrefix("lead") && (1...40).contains(Int(w.dropFirst(4)) ?? 0): c.lead = Int(w.dropFirst(4)) ?? 0
                 default: print("frametest: no word \(w)")
@@ -231,15 +234,15 @@ final class FrameTestRun: ObservableObject {
         // Asked: as for a stream at 120, whatever the case's own rate (a 60 fps stream on a 120 Hz screen).
         view.clock.follow(view.window?.windowScene, stream: 120, counting: true, asks: c.asks)
         view.stampsFrames = c.stamped
-        view.timesFrames = c.timed
+        view.bareFrames = c.bare
         view.clock.evens = c.even
-        if c.lead > 0 { view.clock.lead = Double(c.lead) / 1000 }
+        if c.lead > 0 { view.clock.fixedLead = Double(c.lead) / 1000 }
         var renderer: MetalStreamRenderer?
         if c.own {
             renderer = MetalStreamRenderer(filter: .nearest)
             guard let renderer else { return ("no Metal", nil) }
-            renderer.layer.maximumDrawableCount = c.drawables
             view.showRenderer(renderer)
+            renderer.layer.maximumDrawableCount = c.drawables       // after the view's own say (`refreshes`)
         }
         let own = renderer
         queue.sync {
@@ -272,6 +275,7 @@ final class FrameTestRun: ObservableObject {
             brief? += last.brief(first)
         }
         if let looked = looker?.said { text += looked; brief? += looked }
+        if let lead = seconds.compactMap(\.lead).last { brief? += ", lead \(lead) ms" + (view.clock.decodeSaid.map { " (decoding \($0))" } ?? "") }
         if late.worst > 2 { text += ", fed up to \(FramePace.Spread.tenth(late.worst)) ms late" }
         return (text, brief)
     }

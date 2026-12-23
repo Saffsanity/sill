@@ -152,6 +152,9 @@ struct HostSettingsPanel: View {
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
+    /// This device's Even Motion (docs/frame-pacing-plan.md): on unless turned off, never sent; every window's picture hears of
+    /// a change at once (FrameClock.setEven).
+    @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
     private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
@@ -250,7 +253,7 @@ struct HostSettingsPanel: View {
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
     /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
     /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
-    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
+    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `evenmotion`, `tour`, `stats`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
     /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
@@ -1012,6 +1015,7 @@ struct HostSettingsPanel: View {
         h.awayFromHome = client.macInfo != nil
         h.macHasSound = client.macHasSound
         if case .shown = client.microphoneRow { h.microphone = true }
+        h.fastScreen = EvenMotion.offered(screen: StreamClient.screenMaximumFPS())
         h.iPad = device == "iPad"
         h.pencilRowsUnder = PencilSettings(pressure: pencilOn).showsRowsUnder(hostPencil: client.hostPencil)
         h.pictureInPicture = PictureInPicture.supported
@@ -1060,6 +1064,7 @@ struct HostSettingsPanel: View {
         case .appliesNote: return AnyView(appliesNote)
         case .bringWindows: return AnyView(bringWindowsRows)
         case .smoothing: return AnyView(smoothingRow)
+        case .evenMotion: return AnyView(evenMotionRow)
         case .largerPicture: return AnyView(largerPictureRow)
         case .startInFullScreen: return AnyView(startInFullScreenRow)
         case .shake: return AnyView(shakeRow)
@@ -1697,6 +1702,21 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: PictureSmoothing.footnote)
+    }
+
+    /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, where its screen is faster than 60 Hz.
+    @ViewBuilder private var evenMotionRow: some View {
+        Rows {
+            Toggle(isOn: $evenMotion) {
+                Text(EvenMotion.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: evenMotion) { _, on in
+                FrameClock.setEven(on)
+                client.noteAction()
+            }
+        }
+        Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)
     }
 
     @ViewBuilder private var largerPictureRow: some View {

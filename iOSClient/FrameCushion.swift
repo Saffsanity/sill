@@ -1,8 +1,9 @@
 import Foundation
 
 /// An even picture (docs/frame-pacing-plan.md; Noah, 2026-12-22: "very close to rock solid 120 … a little microstuttering"):
-/// which of the screen's refreshes each frame is for, how evenly the frames filled them (`Evenness`), and the cushion of at
-/// most one frame that evens them (`Cushion`), off unless asked for.
+/// which of the screen's refreshes each frame is for, how evenly the frames filled them (`Evenness`), the cushion of at most
+/// one frame that evens them (`Cushion`), how long before its refresh a frame must have come (`Lead`), and the switch
+/// (`EvenMotion`, on by default).
 ///
 /// The Mac's display and this screen are two clocks of 120 a second, and a frame comes a few milliseconds sooner or later than
 /// the last. So now and then one comes just after a refresh, which repeats the frame before, and the next right behind it, and
@@ -20,11 +21,8 @@ extension FramePace {
         func refresh(from t: Double) -> Double { tick + ((t - tick - 1e-6) / interval).rounded(.up) * interval }
     }
 
-    /// From a frame's arriving to the last moment the screen can still take it for a refresh: the decoding, and what iOS needs
-    /// ahead of a refresh to put a picture on it. iOS's layer decodes inside itself and says neither, so this is taken, not
-    /// measured. Too short and frames miss the refresh they were given, and two meet on the next as without a cushion; too
-    /// long and they wait for nothing. On Noah's iPhone Duo, 2026-12-22, 4 ms looks too short (docs/frame-pacing-plan.md, "The
-    /// first run on the Duo"): `-SillEvenLead` and the frame test's `lead` words try others.
+    /// From a frame's arriving to its being decoded, where nobody measured it (`Lead.decode`): what the counts take when Even
+    /// Motion is off and Stats for Nerds asks. The cushion never goes by it.
     static let ready = 0.004
 
     // MARK: How evenly the frames filled the refreshes
@@ -90,49 +88,138 @@ extension FramePace {
 
     // MARK: The cushion
 
-    /// Gives each frame a refresh of its own, in order: the first it can be ready for, or the one after it where the frame
-    /// before has that one. Never later than that, so it adds one refresh at most (8.3 ms at 120 Hz) and holds one frame at
-    /// most. It starts empty and nothing is held until two frames come for one refresh; from then on a frame that comes late
-    /// finds its refresh covered by the held one. A refresh nothing came for empties it, so a still picture, a stall or a
-    /// slower stream is never held.
+    /// Gives each frame a refresh of its own, in order: the first it can be ready for (`Lead`), or the one after it where the
+    /// frame before has that one. Never later than that, so it holds a frame one refresh at most (8.3 ms at 120 Hz), and one
+    /// frame at most. It starts empty and nothing is held until two frames come for one refresh; from then on a frame that
+    /// comes late finds its refresh covered by the held one. A refresh nothing came for empties it, so a still picture, a stall
+    /// or a slower stream is never held. While the picture moves it is never let go otherwise: that would cost a frame never
+    /// shown, to save a delay that Noah does not mind ("Delay doesn't bother me right now", 2026-12-22).
     struct Cushion {
-        /// So many frames held one after another without one coming late enough to need it (two seconds at 120): the cushion
-        /// is let go for one frame never shown, and the picture is a refresh sooner again.
-        static let needless = 240
-
         struct Turn: Equatable {
             /// The refresh the frame is for.
             var refresh: Double
             /// When to show it: halfway between that refresh and the one before, so that a clock a little off still takes
-            /// the right one; each later than the last. Nil: at once, as without a cushion.
-            var at: Double?
+            /// the right one; for one that goes at once, when it arrived. Each later than the last.
+            var at: Double
+            /// The frames had stopped coming evenly: it goes as soon as it can, as without a cushion.
+            var once = false
             /// It waits one refresh longer than it would have.
             var held = false
         }
 
         private var last: Double?
         private var lastAt = -Double.infinity
-        private var inRow = 0
 
         init() {}
 
-        /// `lead`: how long the frame takes to be ready for the screen (`FramePace.ready`).
-        mutating func turn(arrived: Double, grid: Grid, lead: Double = FramePace.ready) -> Turn {
+        /// `lead`: how long before its refresh the frame must have come (`Lead`).
+        mutating func turn(arrived: Double, grid: Grid, lead: Double) -> Turn {
             let half = grid.interval / 2
             let own = grid.refresh(from: arrived + lead)
             var refresh = own, held = false
             if let last, last > own - half {        // the frame before has this refresh, or the next
-                inRow += 1
-                if inRow > Self.needless, last < own + half { inRow = 0 } else { refresh = own + grid.interval; held = true }
-            } else {
-                inRow = 0
+                refresh = own + grid.interval
+                held = true
             }
             // The frames stopped coming evenly: this one goes at once, and nothing waits before it.
             let even = last.map { own - $0 < grid.interval * 1.5 } ?? false
             last = refresh
-            guard even else { lastAt = arrived; return Turn(refresh: refresh, at: nil) }
-            lastAt = max(refresh - half, lastAt + 1e-5)
-            return Turn(refresh: refresh, at: lastAt, held: held)
+            lastAt = max(even ? refresh - half : arrived, lastAt + 1e-5)
+            return Turn(refresh: refresh, at: lastAt, once: !even, held: held)
         }
+    }
+
+    // MARK: How long before its refresh
+
+    /// How long before a refresh a frame must have come to be given it: this device's own time to decode a frame of this
+    /// stream and half a refresh more, up to the next half refresh. A frame's time is half a refresh before its refresh
+    /// (`Cushion.Turn.at`), so by then it is decoded; the rounding is room for one that takes a little longer.
+    ///
+    /// From Noah's iPhone Duo, 2026-12-22, 2804×1700 at 120 (docs/frame-pacing-plan.md, "The frame test on the Duo"): decoding
+    /// took 11.3 to 11.5 ms; of 482 frames a lead of 12 ms lost 7, one of 16 none. This gives 16.7 there.
+    ///
+    /// The time is measured (`measured`): with Picture Smoothing from every second's frames, with iOS's layer, which says
+    /// nothing of its decoding, by a decoder of Sill's own over the first frames after a keyframe (DecodeTimer). Between two
+    /// of those iOS's count of the frames it never showed stands in (`second`).
+    struct Lead: Equatable {
+        /// Half refreshes: before anything is measured (two refreshes, what that Duo needs), and never more than (three).
+        static let unmeasured = 4
+        static let most = 6
+        /// A shorter time counts only this much under the one in use, so many readings running: a lead that goes back and forth
+        /// costs a refresh each time. A longer one counts at once.
+        static let room = 0.001
+        static let calm = 3
+        /// So many frames lost in `window` seconds that had a refresh of their own: half a refresh more, `raises` times at most.
+        /// Of that Duo's 4 s, a lead of 12 ms lost 7, of 16 none.
+        static let short = 6
+        static let window = 4
+        static let raises = 2
+
+        /// The typical time from a frame's arriving to its being decoded, in seconds; nil: not measured.
+        private(set) var decode: Double?
+        private var quicker: [Double] = []
+        private var extra = 0
+        private var lost = 0
+        private var seconds = 0
+        private var sharedBefore = 0
+
+        init() {}
+
+        /// In seconds, for a screen that refreshes every `interval`.
+        func value(interval: Double) -> Double {
+            let half = interval / 2
+            let steps = decode.map { Int(min(Double(Self.most), ($0 / half - 1e-6).rounded(.up))) + 1 } ?? Self.unmeasured
+            return Double(min(Self.most, steps + extra)) * half
+        }
+
+        /// Decoding took `time` (a second's typical, or DecodeTimer's).
+        mutating func measured(_ time: Double) {
+            guard time > 0, time.isFinite else { return }
+            guard let now = decode, time < now else { decode = time; quicker = []; return }
+            guard time < now - Self.room else { quicker = []; return }
+            quicker.append(time)
+            if quicker.count == Self.calm { decode = quicker.max(); quicker = [] }
+        }
+
+        /// The end of a second in which the cushion gave the frames their refreshes: iOS never showed `lost` of them, and `shared`
+        /// had no refresh of their own (a burst after a stall). iOS's count comes a second late, so the second before's count too.
+        mutating func second(lost n: Int, shared: Int) {
+            lost += max(0, n - shared - sharedBefore)
+            sharedBefore = shared
+            seconds += 1
+            if lost >= Self.short { extra = min(Self.raises, extra + 1) } else if seconds < Self.window { return }
+            lost = 0
+            seconds = 0
+        }
+
+        /// Another size, or the device is warmer or cooler: what was lost so far says nothing more.
+        mutating func afresh(sameSize: Bool) { self = sameSize ? Self(decode) : Self() }
+        private init(_ decode: Double?) { self.decode = decode }
+
+        /// What DecodeTimer's readings come to: the quicker quarter's slowest, without the first few (a decoder starting). It
+        /// decodes beside iOS's own decoder, which can only make a frame take longer.
+        static let starting = 4
+        static func typical(_ times: [Double]) -> Double? {
+            let sorted = times.dropFirst(starting).sorted()
+            return sorted.isEmpty ? nil : sorted[sorted.count / 4]
+        }
+    }
+}
+
+/// Even Motion's switch (Settings, Picture and Display, under Picture Smoothing): this device's own, never sent, on unless
+/// turned off. Noah, 2026-12-22: "Build it as a switch that is on by default", the words his.
+enum EvenMotion {
+    static let key = "Sill.evenMotion"
+    static let defaultOn = true
+    static let title = "Even Motion"
+    static let footnote = "Better paced frametimes at 120 fps. Slightly more delay. Recommended on."
+    /// The same for VoiceOver, which spells "fps" out.
+    static let footnoteSpoken = "Better paced frame times at 120 frames per second. Slightly more delay. Recommended on."
+
+    /// Where it does something: a screen faster than 60 Hz (FramePace.ask: at 60 or less nothing is asked and nothing held).
+    static func offered(screen: Int) -> Bool { screen > FramePace.unasked }
+
+    static func stored(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: key) == nil ? defaultOn : defaults.bool(forKey: key)
     }
 }

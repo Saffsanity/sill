@@ -75,7 +75,10 @@ enum SettingsMenus {
         case virtualDisplay, virtualDesktop, prioritizeSpeed
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
         case appliesNote
-        case bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
+        case bringWindows, smoothing
+        /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, under Picture Smoothing.
+        case evenMotion
+        case largerPicture, startInFullScreen, shake, pictureInPicture
         /// Stats for Nerds (docs/stats-plan.md): this device's switch, last on the page.
         case statsForNerds
         // Sound and Microphone.
@@ -142,7 +145,7 @@ enum SettingsMenus {
         case .picture:
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
             return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,
-                    .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
+                    .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         case .sound: return [.sendAudio, .microphone]
         case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
         case .keyboard: return [.hideThumbnails, .clipboard, .keys]
@@ -181,6 +184,8 @@ enum SettingsMenus {
         /// The Mac has sound (Mute's row, Record Sound's).
         var macHasSound = false
         var microphone = false
+        /// A screen faster than 60 Hz (EvenMotion.offered).
+        var fastScreen = false
         var iPad = false
         /// The three switches under Pencil Pressure and Tilt.
         var pencilRowsUnder = false
@@ -223,6 +228,7 @@ enum SettingsMenus {
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
              .pinch, .keys, .gameController, .recording, .name, .keepInBackground, .tour, .thanks, .statsForNerds:
             return true
+        case .evenMotion: return h.fastScreen
         case .largerPicture: return h.largerPicture
         case .pictureInPicture: return h.pictureInPicture
         case .microphone: return h.microphone
@@ -297,6 +303,7 @@ enum SettingsMenus {
             add("Virtual Desktop", h.macSettings && h.virtualDesktop)
             add("encoding speed", h.macSettings)
             add("smoothing")
+            add("Even Motion", h.fastScreen)
             add("Larger Picture", h.largerPicture)
             add("full screen", h.fullScreen)
             add("Picture in Picture", h.pictureInPicture)
@@ -401,6 +408,7 @@ enum SettingsMenus {
         case "direct": return .directWireless
         case "away": return .awayFromHome
         case "smoothing": return .smoothing
+        case "evenmotion": return .evenMotion
         case "tour": return .tour
         case "stats": return .statsForNerds
         default: return nil
@@ -411,7 +419,7 @@ enum SettingsMenus {
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys",
                              "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
-                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour",
+                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "evenmotion", "tour",
                              "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the

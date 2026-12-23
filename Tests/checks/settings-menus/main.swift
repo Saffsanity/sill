@@ -39,14 +39,14 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-one settings in all", settings.count == 41)
+check("forty-two settings in all", settings.count == 42)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
 
 // Which page each is on, as the brief groups them (a row it did not name: where its subject is).
 let expected: [Page: [Row]] = [
-    .picture: [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows, .smoothing, .largerPicture,
+    .picture: [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows, .smoothing, .evenMotion, .largerPicture,
                .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
     .sound: [.sendAudio, .microphone],
     .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch],
@@ -81,6 +81,11 @@ check("Stats for Nerds last on Picture and Display, Picture in Picture just befo
       M.rows(.picture).suffix(2) == [.pictureInPicture, .statsForNerds])
 check("Stats for Nerds always shows, whatever the device or the Mac", M.shows(.statsForNerds, M.Here())
       && M.shows(.statsForNerds, { var h = M.Here(); h.macSettings = false; h.fullScreen = false; return h }()))
+check("Even Motion right under Picture Smoothing, this device's, only on a screen faster than 60 Hz", {
+    let rows = M.rows(.picture), at = rows.firstIndex(of: .smoothing)!
+    var fast = M.Here(); fast.fastScreen = true
+    return rows[at + 1] == .evenMotion && !Row.evenMotion.macs && !M.shows(.evenMotion, M.Here()) && M.shows(.evenMotion, fast)
+}())
 check("the note that says every device after the Mac's shared rows, Bring Windows (this device's) after it",
       M.rows(.picture).firstIndex(of: .appliesNote)! > M.rows(.picture).firstIndex(of: .prioritizeSpeed)!
       && M.rows(.picture).firstIndex(of: .appliesNote)! < M.rows(.picture).firstIndex(of: .bringWindows)!)
@@ -95,7 +100,7 @@ all.macSettings = true; all.virtualDesktop = true; all.directWireless = true; al
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true
+all.appIcon = true; all.duo = true; all.fastScreen = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
@@ -139,7 +144,7 @@ check("and with Full Screen", M.firstScreen(olderFull).mac == [.macStatus, .full
 let picture = M.content(.picture, all)
 check("Picture and Display: a refused change's callout over the Mac's rows, then This iPad over this device's",
       picture.mac == [.problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows]
-      && picture.device == [.deviceHeading, .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds])
+      && picture.device == [.deviceHeading, .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds])
 check("Stats for Nerds this device's, under This iPad on its page", !Row.statsForNerds.macs
       && M.content(.picture, all).device.last == .statsForNerds && M.content(.picture, all).device.first == .deviceHeading)
 check("Picture and Display loading: the line, then This iPad's rows", M.content(.picture, older).mac == [.macStatus]
@@ -173,7 +178,7 @@ for p in Page.allCases {
 // MARK: - The summaries
 
 check("Picture and Display, everything", M.summary(.picture, all, device: "iPad")
-      == "Virtual Display, Virtual Desktop, encoding speed, smoothing, Larger Picture, full screen, Picture in Picture, Stats for Nerds")
+      == "Virtual Display, Virtual Desktop, encoding speed, smoothing, Even Motion, Larger Picture, full screen, Picture in Picture, Stats for Nerds")
 check("Picture and Display on an iPad with an older Mac", M.summary(.picture, { var h = older; h.largerPicture = false; h.pictureInPicture = false; return h }(), device: "iPad")
       == "Smoothing, full screen, Stats for Nerds")
 check("Sound and Microphone", M.summary(.sound, all, device: "iPad") == "Send Audio, Mute, the microphone to your Mac")
@@ -225,7 +230,7 @@ for key in M.anchorKeys {
 let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "typing": .hideThumbnails,
-                               "stats": .statsForNerds]
+                               "stats": .statsForNerds, "evenmotion": .evenMotion]
 for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }
 check("Full Screen's key: the first screen", M.startPage(page: nil, scroll: "fullscreen") == nil)
 check("-SillSettingsPage names a page, and wins", M.startPage(page: "look", scroll: "touch") == .look
@@ -275,6 +280,11 @@ check("Stats for Nerds' switch, its .onChange and its footnote as the test build
       panel.contains("Toggle(isOn: $statsForNerds) {\n                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
+check("Even Motion's switch, its words, the pictures told at once",
+      panel.contains("Toggle(isOn: $evenMotion) {\n                Text(EvenMotion.title).foregroundStyle(Palette.text)")
+      && panel.contains(".onChange(of: evenMotion) { _, on in\n                FrameClock.setEven(on)")
+      && panel.contains("Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)")
+      && panel.contains("h.fastScreen = EvenMotion.offered(screen: StreamClient.screenMaximumFPS())"))
 // The iOS 27.3 crash: the 16 MB main-thread stack in both configurations.
 check("the app's main thread keeps its 16 MB stack in Debug and Release",
       project.components(separatedBy: "\"-Wl,-stack_size,0x1000000\",").count == 3)

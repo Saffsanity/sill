@@ -115,6 +115,7 @@ final class StatsSampler: ObservableObject {
         f.toShown = s?.pace?.toShown
         f.decode = s?.pace?.decode
         f.even = s?.pace?.even
+        f.lead = s?.pace?.lead
         // The Mac's own word on what holds the rate, while it is this second's.
         let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
         f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
@@ -229,7 +230,7 @@ final class StatsSampler: ObservableObject {
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
         f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
         f.screenRate = 120; f.overtakenMinute = 14; f.repeatedMinute = 21
-        f.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 0)
+        f.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 64); f.lead = 16.7
         f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }

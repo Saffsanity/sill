@@ -5,7 +5,7 @@ import CoreGraphics
 /// and 2026-12-21: "Both sizes, add the copy button."): the switch, the figures as a person reads them, the text the Copy
 /// button puts on the pasteboard, where the overlay may sit, and when the device asks the Mac for its own figures.
 ///
-/// Pure: Foundation and CoreGraphics only, so Tests/checks/stats-for-nerds compiles it with FramePace alone. The overlay
+/// Pure: Foundation and CoreGraphics only, so Tests/checks/stats-for-nerds compiles it with FramePace and FrameCushion alone. The overlay
 /// (StatsOverlay.swift) draws what this says and measures nothing of its own.
 enum StatsForNerds {
     // MARK: The switch and the size
@@ -71,6 +71,8 @@ enum StatsForNerds {
         var decode: FramePace.Spread?
         /// How evenly the frames filled the screen's refreshes this second (FramePace.Even).
         var even: FramePace.Even?
+        /// Even Motion's lead in milliseconds, while it gives the frames their refreshes (FramePace.Lead).
+        var lead: Double?
         /// Megabits a second of picture that arrived in the last second.
         var mbps: Double = 0
         /// From the Mac's encoder to here, over the last second's frames.
@@ -245,9 +247,10 @@ enum StatsForNerds {
         // Only of a second in which the picture ran at the screen's rate: else there is no rhythm to miss.
         if let e = f.even, let longest = e.longest {
             let macs = e.macs > 0 ? " (\(e.macs) the Mac skipped)" : ""
-            let held = e.held > 0 ? "\(e.held) held" : nil
-            picture.append(Row(text: (["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"] + [held].compactMap { $0 }).joined(separator: " · "),
-                               spoken: (["\(e.repeats) refreshes repeated\(macs)", "longest \(number(longest)) milliseconds"] + [held].compactMap { $0 }).joined(separator: ", ")))
+            let held = e.held > 0 ? ["\(e.held) held"] : []
+            let lead = f.lead.map { "\(EvenMotion.title) \(number($0))" }
+            picture.append(Row(text: (["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"] + held + (lead.map { [$0 + " ms"] } ?? [])).joined(separator: " · "),
+                               spoken: (["\(e.repeats) refreshes repeated\(macs)", "longest \(number(longest)) milliseconds"] + held + (lead.map { [$0 + " milliseconds"] } ?? [])).joined(separator: ", ")))
         }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"

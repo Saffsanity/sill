@@ -359,6 +359,11 @@ let evenRows = S.sections(evenly)[0].rows
 check(evenRows.count == 7 && evenRows[3].text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held"
       && evenRows[3].spoken == "3 refreshes repeated (1 the Mac skipped), longest 16.7 milliseconds, 40 held", "how evenly the frames came: \(evenRows[3])")
 check(evenRows[5].text == "Last minute: 1 dropped · 14 overtaken · 21 repeated · 2 waited for a keyframe · 3 keyframes", "and in the minute: \(evenRows[5].text)")
+evenly.lead = 16.7
+let ledRow = S.sections(evenly)[0].rows[3]
+check(ledRow.text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held · Even Motion 16.7 ms"
+      && ledRow.spoken == "3 refreshes repeated (1 the Mac skipped), longest 16.7 milliseconds, 40 held, Even Motion 16.7 milliseconds", "Even Motion's lead: \(ledRow)")
+evenly.lead = nil
 evenly.even = .init(repeats: 0, longest: 8.3)
 check(S.sections(evenly)[0].rows[3].text == "0 repeated · longest 8.3 ms", "an even second: \(S.sections(evenly)[0].rows[3].text)")
 evenly.even = .init()
