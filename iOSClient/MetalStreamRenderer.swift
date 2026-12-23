@@ -258,6 +258,9 @@ final class MetalStreamRenderer {
         drawQueued = true
         lock.unlock()
         clock?.decoded(arrived: arrived, at: CACurrentMediaTime())
+        #if DEBUG
+        LatencyTest.shared?.decoded(image, arrived: arrived)        // -SillLatency
+        #endif
         if overtakes { clock?.replaced() }
         if queueOne { drawQueue.async { [weak self] in self?.drawPending() } }
     }

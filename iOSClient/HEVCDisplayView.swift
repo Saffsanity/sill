@@ -572,6 +572,7 @@ final class HEVCDisplayView: UIView {
         let turn = clock.turn(at: arrived)
         if let at = turn?.at { timing.presentationTimeStamp = CMTime(seconds: at, preferredTimescale: 1_000_000_000) }
         #if DEBUG
+        LatencyTest.shared?.came(stamp: stamp, arrived: arrived, at: turn?.at)      // -SillLatency
         if stampsFrames || timesFrames, turn?.at == nil { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
         #endif
         var size = count
