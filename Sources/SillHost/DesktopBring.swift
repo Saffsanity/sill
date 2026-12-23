@@ -195,6 +195,23 @@ enum DesktopBring {
         fill != nil && waited && elapsed >= 0 && elapsed < wait
     }
 
+    /// How long a look at a waited app may hold Sill's main thread for the app's answer: an app still launching, its splash up,
+    /// may not answer Accessibility for seconds, and every device's input waits for the main thread. No answer: no window
+    /// yet, and it is looked at again.
+    static let lookTimeout = 0.2
+
+    /// The pause before the next look at a waited app, by how long the last one held the main thread (`took`): `lookEvery`,
+    /// or, after an app slow to answer, four times what it took, up to a second, so the looks never take more than about a
+    /// fifth of the time every device's input has.
+    static func pause(afterLook took: Double) -> Double { min(1, max(lookEvery, 4 * took)) }
+
+    /// Whether the window server's list (CGWindowListCopyWindowInfo's, on screen) holds a window of the app `pid` that a look
+    /// could take: of the normal layer, not see-through. Without one there is nothing to ask the app for.
+    static func onScreen(_ pid: pid_t, in list: [[String: Any]]) -> Bool {
+        list.contains { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0
+            && ($0[kCGWindowAlpha as String] as? Double ?? 1) > 0 }
+    }
+
     /// "Desktop: opening Notes for iPad mini; its first window comes to the main display when it appears."
     static func openingLine(app: String, to target: String, device: String) -> String {
         "Desktop: opening \(app) for \(device); its first window comes to \(target) when it appears."

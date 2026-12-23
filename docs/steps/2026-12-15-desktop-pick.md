@@ -123,3 +123,15 @@ at every 0.1 s (DesktopBring.lookEvery, `looksAgain`; Accessibility's windows, `
 brought or its 30 s wait ends, so the window shows there only as long as the launch takes to give it to
 Accessibility. Not seen on a real Mac here (a test host's apps are said, not opened): Noah's try.
 
+**2026-12-22: opening an app no longer holds up every device's input** (the review of the 0.7.1 host, its first finding;
+the fix it wrote was on no branch until now). The 0.1 s looks above ran on the main thread and asked the launching app
+over Accessibility, with a 1 s timeout, before the window server's list, which already said it had no window: a busy
+launch held taps, typing and picks for up to a second at a time. Now:
+- An app with no window on screen is not asked (`DesktopBring.onScreen`, in `WindowSizer.appWindows`, so for every caller:
+  the result only ever held windows from that list).
+- A look at a waited app gives it 0.2 s to answer (`lookTimeout`), and after one slow to answer the next look waits four
+  times what the last took, a second at the most (`pause`): the review had the timeout, not the pause. A window found has
+  0.5 s again for its move.
+- `desktop-pick`: a launch of eight seconds, the rule before beside the new one: before, held a second at a time for most
+  of it; now not at all until its window is there, and at most 0.2 s at a time, a fifth of it, with a splash up. Six mutants (K6
+  to K11). Proven as a model and by reading: how long a real launching app holds the call was never measured.

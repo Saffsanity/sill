@@ -441,6 +441,8 @@ package final class StreamCoordinator {
     // Desktop's).
     private var desktopPickers = Set<ObjectIdentifier>()
     private var bringFills: [String: Bool] = [:]
+    /// How long the last look at an app waited for held the main thread (DesktopBring.pause), in seconds.
+    private var waitedLookTook = 0.0
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -6713,7 +6715,7 @@ package final class StreamCoordinator {
             let before = active
             if let fill = bringFills[bundleID] {
                 // Bring Windows to the Desktop: to the Desktop shown now.
-                if await bringNow(window: nil, app: bundleID, fill: fill, device: ask.device), active != before { picked = true }
+                if await bringNow(window: nil, app: bundleID, fill: fill, device: ask.device, waited: true), active != before { picked = true }
                 continue
             }
             if await bringToVirtualDesktop(bundleID, device: ask.device), active != before { picked = true }
@@ -7352,15 +7354,19 @@ package final class StreamCoordinator {
 
     /// An app opened or brought back for a device is looked at every DesktopBring.lookEvery seconds (Accessibility's windows,
     /// not the catalog's 2 s poll) until its first window is brought, so that window shows on its own screen only as long as
-    /// the launch takes to give it to Accessibility.
+    /// the launch takes to give it to Accessibility. An app with no window yet is not asked at all, and one slow to answer
+    /// is asked less often (DesktopBring.onScreen, lookTimeout, pause): every device's input runs on this thread.
     private func lookForBrought(_ bundleID: String, wait: Double) {
         let start = CFAbsoluteTimeGetCurrent()
         Task { @MainActor in
+            var pause = DesktopBring.lookEvery
             while !self.shuttingDown, DesktopBring.looksAgain(fill: self.bringFills[bundleID], waited: self.desktopLaunches.asked[bundleID] != nil,
                                                               elapsed: CFAbsoluteTimeGetCurrent() - start, wait: wait) {
-                try? await Task.sleep(for: .seconds(DesktopBring.lookEvery))
+                try? await Task.sleep(for: .seconds(pause))
                 guard !self.switching, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first != nil else { continue }
+                self.waitedLookTook = 0
                 _ = await self.desktopLaunchesLooked([bundleID])
+                pause = DesktopBring.pause(afterLook: self.waitedLookTook)
             }
         }
     }
@@ -7398,7 +7404,8 @@ package final class StreamCoordinator {
     /// The window (a thumbnail's `window`, or `app`'s own choice) to the Desktop shown now, for `device`: there already,
     /// forward; elsewhere, moved and forward; Fill the Desktop, filling it; in full screen, not one Sill can move, or refused,
     /// it streams by itself (a pick), one line each. False, and nothing done, when there is no such window on screen.
-    private func bringNow(window: CGWindowID?, app bundleID: String?, fill: Bool, device: String) async -> Bool {
+    /// `waited`: a look at an app waited for, which holds the main thread only DesktopBring.lookTimeout for its answer.
+    private func bringNow(window: CGWindowID?, app bundleID: String?, fill: Bool, device: String, waited: Bool = false) async -> Bool {
         guard let target = await desktopTarget() else {
             // No Desktop to bring it to (the Virtual Desktop not made within 4 s): as before, by itself.
             print(DesktopBring.byItselfLine(app: bringName(window: window, app: bundleID), why: .noDesktop, device: device))
@@ -7423,7 +7430,9 @@ package final class StreamCoordinator {
         } else {
             return false
         }
-        let windows = WindowSizer.appWindows(pid: pid)
+        let asked = CFAbsoluteTimeGetCurrent()
+        let windows = waited ? WindowSizer.appWindows(pid: pid, timeout: DesktopBring.lookTimeout) : WindowSizer.appWindows(pid: pid)
+        if waited { waitedLookTook = CFAbsoluteTimeGetCurrent() - asked }
         let screens = WindowSizer.displayFrames()
         let choice = DesktopBring.choose(window, in: windows.map(\.window), target: target.frame, among: screens)
         guard choice != .none else { return false }

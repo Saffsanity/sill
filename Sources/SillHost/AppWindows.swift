@@ -19,16 +19,21 @@ extension WindowSizer {
     /// once to its Accessibility window by its frame (as the stage finds a stranger), with what that says: the app's main
     /// window, a standard window (AXStandardWindow: not a panel, sheet, dialog or splash), in full screen. A window with no
     /// Accessibility window to match, or none at all without Accessibility, is not standard: Sill cannot move it.
-    static func appWindows(pid: pid_t) -> [AppWindow] {
+    ///
+    /// The window server first (`DesktopBring.onScreen`): an app without a window on screen is not asked at all, since one
+    /// still launching may not answer Accessibility for seconds, and nothing it says could add a window. `timeout`: how long
+    /// the app may hold the main thread for its answer (`DesktopBring.lookTimeout` for an app waited for).
+    static func appWindows(pid: pid_t, timeout: Double = 1.0) -> [AppWindow] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return []
         }
+        guard DesktopBring.onScreen(pid, in: list) else { return [] }
         let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        AXUIElementSetMessagingTimeout(app, Float(timeout))
         var value: CFTypeRef?
         let candidates = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success
             ? (value as? [AXUIElement] ?? []) : []
-        for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
+        for c in candidates { AXUIElementSetMessagingTimeout(c, Float(min(0.5, timeout))) }
         let framed = candidates.compactMap { c in frame(of: c).map { (element: c, frame: $0) } }
         var out: [AppWindow] = []
         for info in list {   // front to back
@@ -47,6 +52,7 @@ extension WindowSizer {
                 w.standard = text(element, kAXSubroleAttribute) == kAXStandardWindowSubrole
                 w.fullScreen = isFullScreen(element)
             }
+            if let element, timeout < 0.5 { AXUIElementSetMessagingTimeout(element, 0.5) }   // the move's own time: a resize may take longer
             out.append(AppWindow(window: w, element: element))
         }
         return out
