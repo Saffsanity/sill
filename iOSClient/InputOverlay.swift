@@ -58,6 +58,16 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var askedAutomatic: Bool?
     /// The input view while the hardware keyboard holds the keyboard: nothing, zero tall.
     private lazy var emptyInputView = UIView(frame: .zero)
+    /// `-SillKeyboardHolder N` (KeyboardShowPath.holder, an experiment): the same, but N points tall and clear, so iOS
+    /// keeps a keyboard placed at the screen's bottom while nothing is drawn.
+    private lazy var holderInputView: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: KeyboardShowPath.holder))
+        view.autoresizingMask = [.flexibleWidth]
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        view.isUserInteractionEnabled = false
+        return view
+    }()
     /// The assistant item's groups, put back when the person's own keyboard holds it.
     private var assistantGroups: (leading: [UIBarButtonItemGroup], trailing: [UIBarButtonItemGroup])?
 
@@ -1644,7 +1654,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// Nothing drawn while the hardware keyboard holds the keyboard: an empty input view (iPadOS then
     /// shows no software keyboard, even for a keyboard it counts as gone a moment before GameController
     /// does) and no assistant groups; the system keyboard and its groups for the person's own.
-    override var inputView: UIView? { holdsForHardwareKeyboard ? emptyInputView : nil }
+    override var inputView: UIView? { holdsForHardwareKeyboard ? (KeyboardShowPath.holder > 0 ? holderInputView : emptyInputView) : nil }
+    /// The keyboard is held with nothing drawn, by the holder: its reports are no keyboard (KeyboardFrameMonitor).
+    var holdsWithHolder: Bool { KeyboardShowPath.holder > 0 && holdsForHardwareKeyboard && isFirstResponder }
 
     #if DEBUG
     /// `-SillTallKeyboard N` (the harness's; ContentView's contract): a band N pt tall over the software
@@ -2939,7 +2951,8 @@ final class KeyboardFrameMonitor: ObservableObject {
         let info = note.userInfo ?? [:]
         // Another app's keyboard (beside Sill on an iPad) covers none of Sill's screen.
         if let local = info[UIResponder.keyboardIsLocalUserInfoKey] as? Bool, !local { return }
-        let hiding = Self.hides.contains(note.name)
+        // The holder (`-SillKeyboardHolder`): iOS reports its few clear points as a keyboard shown; to Sill it is none.
+        let hiding = Self.hides.contains(note.name) || holder?.holdsWithHolder == true
         let begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
         let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
         let now: CGRect? = hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil }
@@ -3084,6 +3097,14 @@ enum KeyboardShowPath {
     /// (HardwareKeyboardPolicy's `standing`): the cure counted on his Duo on 2026-12-22 (8 of 20 shows flashed the
     /// first-responder way, 0 of 41 the swap way). `-SillKeyboardStanding 0` goes back for a run, in any build.
     static let standing: Bool = UserDefaults.standard.object(forKey: "SillKeyboardStanding").map { "\($0)" != "0" } ?? true
+    /// `-SillKeyboardHolder N` (keys-flash, 2026-12-23; an experiment, 0 and off unless asked, in any build): while the
+    /// view holds the keyboard with nothing drawn, its input view is N points tall and clear instead of empty. Why: the
+    /// recorder on his Duo (12-23, standing hold on) showed that a swap to the person's keyboard begins at the screen's
+    /// bottom only within about 0.4 s of the last hide, while the keyboard that went is still there; 22 of 38 swaps
+    /// came 0.5 s or more after it and began at 0,0 0×0, as after a keyboard that has gone, which is where its letters
+    /// can show at the top. With something of a height held, iOS has a keyboard placed at the bottom to begin from.
+    /// NOT yet tried on a device: the recorder's begin frames say whether it does that.
+    static let holder: CGFloat = CGFloat(max(0, min(8, UserDefaults.standard.double(forKey: "SillKeyboardHolder"))))
 
     #if DEBUG
     private static var askedAt: Double?
@@ -3147,7 +3168,7 @@ enum KeyboardRecorder {
                     try? FileManager.default.removeItem(at: url)
                 }
                 let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off")\n", to: url)
+                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off"), holder \(Int(KeyboardShowPath.holder)) pt\n", to: url)
             }
             append(text, to: url)
         }
