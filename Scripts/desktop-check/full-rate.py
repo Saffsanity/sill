@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TEST ONLY: what a 120 Hz device gets on each of a Mac's displays, and who holds it when it is less (Noah, 2026-12-22, on
-his iPhone Duo: "framerates are surprisingly low? … I feel like this should be locked at 120fps no?"). One loopback test
-host on the software encoder let run at 120 (SILL_TEST_SOFTWARE_ENCODER=120), no router, no screen; SILL_TEST_DISPLAYS' two
+his iPhone Duo: "framerates are surprisingly low? … I feel like this should be locked at 120fps no?"). Loopback test
+hosts on the software encoder let run at 120 (SILL_TEST_SOFTWARE_ENCODER=120), no router, no screen; SILL_TEST_DISPLAYS' two
 small stops, which it keeps up with, and the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP); nothing made, moved or
 captured.
 
@@ -10,11 +10,13 @@ captured.
 - One step on, a 60 Hz monitor: 60, held by the display. One more, the Virtual Desktop: said at 120 Hz, the Desktop on it
   at 120. The picture's size changes (its bar goes): followed in place, still at 120 Hz and 120 fps.
 - Its Frame Rate limit 60: 60 Hz in place, 60 fps, held by the limit. The limit 120 again: 120 Hz in place, 120 fps.
+- On a USB 2 cable (SILL_TEST_CABLE_MBPS=480, what Noah's Duo links at with each of four cables): the device is told its
+  cable, its speed and its own frames, sent and kept back; the Quality is asked as it stands, 300 Mb/s for Extreme at 120.
 
     Scripts/desktop-check/full-rate.py OUT
 
-Needs .build/release/SillHost, or another build's in DESKTOP_CHECK_HOST. Exits 1 when a verdict fails."""
-import importlib.util, os, re, sys
+Two hosts, 27 s and 10 s. Needs .build/release/SillHost, or another build's in DESKTOP_CHECK_HOST. Exits 1 when a verdict fails."""
+import importlib.util, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("desktop_live", os.path.join(HERE, "live.py"))
@@ -83,6 +85,23 @@ def main(out):
     back = [x for x in streams(h, 22, 27) if x[1] == "Virtual Desktop"]
     high = [l for _, l in h.all(r"^Virtual Desktop: 120 Hz now \(was 60 Hz\)", 22, 27)]
     verdict(bool(back) and back[-1][3] == 120 and len(high) == 1, f"full rate: the limit 120 again: 120 fps, the display at 120 Hz in place: {back} {high}")
+
+    h2 = Host(out, "fullrate-cable", {**ENV, "SILL_TEST_CABLE_MBPS": "480"}, args=["--virtual-desktop"])
+    try:
+        b, rb = client(h2, out, "fullrate-b", 8, DUO + ["--set=bitrate=150000000@3"], 1)
+        b.join()
+        h2.at(10)
+    finally:
+        h2.stop()
+    text = rb.get("out", "")
+    verdict(any(l == "Test cable: every device counts as on a USB cable at 480 Mb/s (SILL_TEST_CABLE_MBPS)." for _, l in h2.lines), "cable: the host says its test cable")
+    extreme = [l for _, l in h2.all(r"^Streaming .* 120 fps, 300 Mbps$", 4, 9)]
+    verdict(len(extreme) == 1, f"cable: Extreme at 120 asks its 300 Mb/s, one restart: {[l for _, l in h2.all(r'^Streaming', 0, 9)]}")
+    said_link = re.findall(r"macStats rate at [\d.]+s: .* link=(\S+) linkMbps=(\S+) askedMbps=(\S+)", text)
+    verdict(bool(said_link) and set(said_link) == {("cable", "480", "None")}, f"cable: the device is told its cable and its speed: {said_link}")
+    last = re.search(r"MACSTATS \d+ received at .*; last (\{.*\})", text)
+    figures = json.loads(last.group(1)) if last else {}
+    verdict(figures.get("sent", 0) >= 60 and figures.get("dropped") == 0, f"cable: and its own frames, sent and kept back: {figures}")
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1

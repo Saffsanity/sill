@@ -283,6 +283,7 @@ let kVTCompressionPropertyKey_DataRateLimits = "DataRateLimits" as CFString
 let kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality = "PrioritizeEncodingSpeedOverQuality" as CFString
 let kVTEncodeFrameOptionKey_ForceKeyFrame = "ForceKeyFrame" as CFString
 let kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder = "EnableHardwareAcceleratedVideoEncoder" as CFString
+let kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder = "RequireHardwareAcceleratedVideoEncoder" as CFString
 
 // MARK: - StreamProtocol's and SillHostCore's names
 

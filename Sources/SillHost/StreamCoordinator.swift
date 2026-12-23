@@ -833,6 +833,7 @@ package final class StreamCoordinator {
         pointer = PointerWatch(synthetic: synthetic, path: path.path)
         softwareOnly = software.on
         softwareMost = software.most ?? StreamRate.softwareMost
+        let cable = CableLink.testSpeed(synthetic: synthetic, environment: env)
         let userActive = DisplayWake.userActive(environment: env, testHost: synthetic)
         displayActivity = DisplayActivity(remote: userActive.remote)
         keyframeRequestsToIgnore = keyframeIgnore.count
@@ -881,7 +882,7 @@ package final class StreamCoordinator {
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
-                         guardHook.line, cameraHook.line, penClock.line, micHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
+                         guardHook.line, cameraHook.line, penClock.line, micHook.line, cable.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
             + [padHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
@@ -904,6 +905,7 @@ package final class StreamCoordinator {
         // The test pattern is for test clients, not devices.
         server = try StreamServer(advertise: !synthetic, home: home, testHooks: testHooks)
         server.macName = macName                           // the update goodbye names this Mac (DeviceGate)
+        server.testCableMbps = cable.mbps                  // TEST ONLY: SILL_TEST_CABLE_MBPS
         TestHooks.reportIgnored(testHost: server.isTestHost)
         // A host that does not advertise, `--synthetic` in the CLI and in the app alike (as
         // `injector.dryRun` below), not `server.isTestHost`, which also leaves out Sill.app's own

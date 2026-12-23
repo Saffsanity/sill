@@ -82,10 +82,23 @@ public struct MacStats: Codable, Equatable, Sendable {
     /// longest over the last second, in milliseconds to a tenth.
     public var ageMs: Double?
     public var ageMaxMs: Double?
+    /// Of the frames that left the encoder in the last second, those sent to the device this goes to, and those kept back
+    /// because its connection had not taken the ones before them (with `skipped`, which the encoder had no room for, every
+    /// frame that was captured and did not come).
+    public var sent: Int?
+    public var dropped: Int?
+    /// The Mac's end of the link to the device this goes to: "cable" (the USB cable to it), "ethernet", "wifi" or "direct"
+    /// (device to Mac, no router); left out away from home and where the Mac cannot tell. A later word is shown as nothing.
+    public var link: String?
+    /// The speed that link runs at, in Mb/s, where macOS says it: a cable's (480 for USB 2), an Ethernet port's (1000).
+    public var linkMbps: Int?
+    /// What the Quality asks at this rate, in Mb/s, while a USB cable's speed holds the stream's target under it.
+    public var askedMbps: Int?
 
     public init(macOS: String? = nil, model: String? = nil, encoder: String? = nil, captured: Int? = nil, encoded: Int? = nil,
                 skipped: Int? = nil, encodeMs: Double? = nil, encodeMaxMs: Double? = nil, asked: Int? = nil,
-                heldBy: String? = nil, displayHz: Int? = nil, ageMs: Double? = nil, ageMaxMs: Double? = nil) {
+                heldBy: String? = nil, displayHz: Int? = nil, ageMs: Double? = nil, ageMaxMs: Double? = nil,
+                sent: Int? = nil, dropped: Int? = nil, link: String? = nil, linkMbps: Int? = nil, askedMbps: Int? = nil) {
         self.macOS = macOS; self.model = model; self.encoder = encoder
         self.captured = captured.map { max(0, $0) }
         self.encoded = encoded.map { max(0, $0) }
@@ -97,10 +110,17 @@ public struct MacStats: Codable, Equatable, Sendable {
         self.displayHz = displayHz.map { max(0, $0) }
         self.ageMs = ageMs.flatMap(Self.tenth)
         self.ageMaxMs = ageMaxMs.flatMap(Self.tenth)
+        self.sent = sent.map { max(0, $0) }
+        self.dropped = dropped.map { max(0, $0) }
+        self.link = link
+        self.linkMbps = linkMbps.map { max(0, $0) }
+        self.askedMbps = askedMbps.map { max(0, $0) }
     }
 
     public static let hardware = "hardware"
     public static let software = "software"
+    /// `link`'s words.
+    public static let cable = "cable", ethernet = "ethernet", wifi = "wifi", direct = "direct"
     /// `heldBy`'s words, with `software`.
     public static let limit = "limit"
     public static let display = "display"

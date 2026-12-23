@@ -52,10 +52,12 @@ enum StreamRate {
     /// the seconds of full motion: 57 frames of 60 at the median (3,884 such seconds at 3024×1964 alone), 70 of 75, 107 of
     /// 120, 29 of 30. That is one constant at every rate, `late` more than was asked for every frame: a refresh that comes a
     /// hair before the time is up is held back and handed over by a timer, a little late, and the next wait counts from
-    /// there (the check's model of it gives those four numbers, within two frames, from that one constant). So on a display that refreshes no
-    /// faster than the stream runs (`displayHz`), half a refresh is asked for: every refresh is then due when it comes, none
-    /// waits for the timer, and the display itself keeps the rate. On a faster display (Frame Rate at 60 on a 120 Hz one),
-    /// or one not known, a frame's time less `late`: the rate itself.
+    /// there (the check's model of it gives those four numbers, within two frames, from that one constant).
+    ///
+    /// So on a display that refreshes no faster than the stream runs (`displayHz`), half a refresh is asked for: every
+    /// refresh is then due when it comes, none waits for the timer, and the display itself keeps the rate. On a faster
+    /// display (Frame Rate at 60 on a 120 Hz one), or one not known, a frame's time less `late`: the rate itself. The same
+    /// log since then: 60 of 60, 75 of 75, 120 of 120, 30 of 30 (docs/steps, 2026-12-22-perf-120).
     static func captureInterval(rate: Int, displayHz: Double?) -> Double {
         let frame = 1 / Double(max(1, rate))
         if let hz = usable(displayHz), hz < Double(rate) + 0.5 { return 0.5 / hz }

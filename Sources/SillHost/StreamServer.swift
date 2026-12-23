@@ -140,6 +140,10 @@ final class StreamServer {
         var withheldThisSecond = 0
         var takenThisSecond = 0
         var judge = LinkJudge()
+        /// The same two of the second the sweep closed last, for Stats for Nerds (`sendMacStats`).
+        var lastSecond = (sent: 0, withheld: 0)
+        /// The speed of the Mac's end of its link, in Mb/s, where macOS says it (`linkSpeed`).
+        var linkMbps: Int?
         /// The plain home door's device gate is reading its first message (floor above "0"): not
         /// registered yet. (A TLS door's gate runs in its Door, before the session reaches `serve`.)
         var judging = false
@@ -1309,6 +1313,7 @@ final class StreamServer {
                 client.route = .home(origin, peer: nil)
                 let admit = { (hello: Hello?) in
                     client.link = self.link(connection, path: connection.currentPath, onCable: client.onCable)
+                    client.linkMbps = self.linkSpeed(client, path: connection.currentPath)
                     guard self.register(client) else { return }
                     print("Client connected: \(connection.endpoint)")
                     self.receiveLoop(client)
@@ -1412,11 +1417,13 @@ final class StreamServer {
         }
         if !route.isRemote {
             client.link = link(connection, path: connection.currentPath, onCable: client.onCable)
+            client.linkMbps = linkSpeed(client, path: connection.currentPath)
             connection.pathUpdateHandler = { [weak self] path in
                 guard let self, self.clients[id] === client else { return }
                 let link = self.link(connection, path: path, onCable: client.onCable)
                 guard link != client.link else { return }
                 client.link = link
+                client.linkMbps = self.linkSpeed(client, path: path)
                 self.onClientRouteChanged?(connection, link)
             }
         }
@@ -1691,6 +1698,7 @@ final class StreamServer {
         for client in clients.values {
             let second = LinkJudge.Second(sent: client.sentThisSecond, withheld: client.withheldThisSecond, taken: client.takenThisSecond,
                                           waiting: client.pendingBytes, heard: client.lastHeardAt > since)
+            client.lastSecond = (client.sentThisSecond, client.withheldThisSecond)
             client.sentThisSecond = 0
             client.withheldThisSecond = 0
             client.takenThisSecond = 0
@@ -1890,16 +1898,49 @@ final class StreamServer {
     }
 
     /// The Mac's last second to every connection that subscribed (and whose hello said it takes it), one small message
-    /// each; nothing for any other. A locked Mac's too: the figures show nothing of the Mac's contents. Thread-safe.
+    /// each, with that connection's own frames and link; nothing for any other. A locked Mac's too: the figures show nothing
+    /// of the Mac's contents. Thread-safe.
     func sendMacStats(_ stats: MacStats) {
-        let payload = Wire.encode(stats)
-        guard payload.count <= StatsWire.maxPayload else { return }
-        let data = StreamMessage(kind: .macStats, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload).serialized()
+        let now = Date().timeIntervalSince1970
         queue.async { [self] in
             for client in clients.values where client.takesStats && client.statsOn && client.connection.state == .ready {
-                send(data, to: client)
+                var own = stats
+                own.sent = client.lastSecond.sent
+                own.dropped = client.lastSecond.withheld
+                own.link = linkWord(client)
+                own.linkMbps = client.linkMbps
+                let payload = Wire.encode(own)
+                guard payload.count <= StatsWire.maxPayload else { continue }
+                send(StreamMessage(kind: .macStats, timestamp: now, isKeyframe: false, payload: payload).serialized(), to: client)
             }
         }
+    }
+
+    /// TEST ONLY (SILL_TEST_CABLE_MBPS, CableLink.testSpeed): every device counts as on a USB cable of this speed. Set
+    /// before the server starts.
+    var testCableMbps: Int?
+
+    /// The Mac's end of a client's link in kind 58's words; nil away from home and where it cannot be told.
+    private func linkWord(_ client: Client) -> String? {
+        guard !client.route.isRemote else { return nil }
+        if client.onCable || testCableMbps != nil { return MacStats.cable }
+        switch client.link {
+        case .wired?: return MacStats.cable
+        case .ethernet?: return MacStats.ethernet
+        case .wifi?: return MacStats.wifi
+        case .direct?: return MacStats.direct
+        case nil: return nil
+        }
+    }
+
+    /// The speed of the Mac's end of a client's link, in Mb/s: its cable's, read as it was admitted, or that of the wired
+    /// interface its connection runs over; nil for any other, and where macOS says none.
+    private func linkSpeed(_ client: Client, path: NWPath?) -> Int? {
+        if let testCableMbps { return testCableMbps }
+        if client.onCable { return client.route.cableMbps }
+        guard !client.route.isRemote, client.link == .wired || client.link == .ethernet,
+              let wired = path?.availableInterfaces.first(where: { $0.type == .wiredEthernet }) else { return nil }
+        return InterfaceSnapshot.readCable(wired.name).linkSpeed.map { $0 / 1_000_000 }
     }
 
     /// One message to one client (catalog on connect). Thread-safe.
@@ -2770,6 +2811,8 @@ enum ClientRoute: Equatable {
         var fingerprint: Data
         var name: String?
         var cableDevice: String?
+        /// The speed that cable runs at, in Mb/s; nil off the cable and when macOS says none.
+        var cableMbps: Int?
     }
     /// `peer` nil: the plain door, which sees no key.
     case home(OriginPolicy.Origin, peer: Peer?)
@@ -2800,6 +2843,8 @@ enum ClientRoute: Equatable {
     }
     /// A home session over the USB cable: the device's CableLink.deviceID.
     var cableDevice: String? { if case .home(_, let peer) = self { return peer?.cableDevice }; return nil }
+    /// The speed of the USB cable it runs over, in Mb/s.
+    var cableMbps: Int? { if case .home(_, let peer) = self { return peer?.cableMbps }; return nil }
     /// The session is TLS: every remote one, and every home one with a peer.
     var encrypted: Bool {
         switch self {
