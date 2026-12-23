@@ -223,6 +223,8 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.shareCameraKey) private var shareCamera = false
     /// Camera: Front | Back under it while it is on: front unless chosen, remembered.
     @AppStorage(StreamClient.cameraPositionKey) private var cameraPosition = CameraCodec.positionFront
+    /// Mirror Camera under that: the pictures left to right, off unless turned on (CameraPolicy.mirrorDefaultOn).
+    @AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -2418,6 +2420,18 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Mirror Camera (Noah, 2026-12-23), under Camera: Front | Back while Share Camera is on, a getter of its own as that is.
+    private var cameraMirrorRow: some View {
+        Toggle(isOn: $cameraMirrored) {
+            Text(CameraPolicy.Copy.mirror).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+        .onChange(of: cameraMirrored) { _, _ in
+            client.noteAction()
+            client.cameraMirrorChanged()
+        }
+    }
+
     @ViewBuilder private var cameraRows: some View {
         let row = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
         // On, and on for this window's Mac (SharedWith); `shareCamera` read so the row follows the switch from anywhere.
@@ -2437,6 +2451,8 @@ struct HostSettingsPanel: View {
                 if sharing, row == .enabled {
                     RowDivider()
                     cameraPositionRow
+                    RowDivider()
+                    cameraMirrorRow
                 }
             }
             Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: sharing, state: client.cameraState,
@@ -2451,6 +2467,9 @@ struct HostSettingsPanel: View {
                 .padding(.horizontal, 14)
                 .padding(.top, -6)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if sharing, row == .enabled {
+                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))
             }
         }
     }

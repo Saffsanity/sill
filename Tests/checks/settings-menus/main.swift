@@ -301,6 +301,12 @@ check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.s
 check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")
       && panel.contains("ForEach(look.cards(shown), id: \\.self) { card in")
       && panel.contains("MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }"))
+check("Share Camera on: Camera: Front | Back, then Mirror Camera, off unless turned on, told to the camera, its line last",
+      panel.contains("                if sharing, row == .enabled {\n                    RowDivider()\n                    cameraPositionRow\n                    RowDivider()\n                    cameraMirrorRow\n                }\n")
+      && panel.contains("@AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn")
+      && panel.contains("Toggle(isOn: $cameraMirrored) {\n            Text(CameraPolicy.Copy.mirror)")
+      && panel.contains(".onChange(of: cameraMirrored) { _, _ in\n            client.noteAction()\n            client.cameraMirrorChanged()")
+      && panel.contains("            if sharing, row == .enabled {\n                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))"))
 check("Recording's footnote names Send Audio's menu as it is called",
       recording.contains("turn on Send Audio under \(M.page(of: .sendAudio)?.title ?? "?").\"") && !recording.contains("Sound and Microphone"))
 check("each group of rows one view, known by its Row, for the harness's scroll and its place", panel.contains("VStack(alignment: .leading, spacing: 0) { rowView(row) }")

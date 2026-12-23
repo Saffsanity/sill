@@ -123,6 +123,10 @@ MUTANTS = [
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
     ("G13 Recording's footnote naming the menu as it was", R, "turn on Send Audio under Sound, Camera and Microphone.", "turn on Send Audio under Sound and Microphone."),
+    ("G14 Mirror Camera's row gone", P, "                    RowDivider()\n                    cameraMirrorRow\n", ""),
+    ("G15 Mirror Camera tells the camera nothing", P, "            client.cameraMirrorChanged()\n", ""),
+    ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
+    ("G17 Mirror Camera's line shown with the switch off", P, "            if sharing, row == .enabled {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
     # The stack.
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
 ]

@@ -70,6 +70,13 @@ extension StreamClient {
     static let cameraPositionKey = "Sill.cameraPosition"
     static var cameraPosition: String { CameraCodec.position(UserDefaults.standard.string(forKey: cameraPositionKey)) }
 
+    /// Mirror Camera, under Camera: Front | Back: off unless turned on; remembered, either camera's, this device's own.
+    static let cameraMirroredKey = "Sill.cameraMirrored"
+    static var cameraMirrored: Bool {
+        let d = UserDefaults.standard
+        return d.object(forKey: cameraMirroredKey) == nil ? CameraPolicy.mirrorDefaultOn : d.bool(forKey: cameraMirroredKey)
+    }
+
     /// As Sill launches (SillApp): the switch off, so the camera never runs before the person turned it on in this
     /// launch (the overview's decision 4). A launch argument's value (the harness's `-Sill.shareCamera 1`) is in
     /// another domain and stays.
@@ -145,7 +152,15 @@ extension StreamClient {
         }
     }
 
-    /// The key row's Flip: the other camera, kept as Settings keeps it. Its pictures go as they are, neither camera's mirrored.
+    /// Mirror Camera moved in Settings: this window's camera at once, then every other window's. The Mac is told nothing: the
+    /// next pictures come mirrored, at the same size, through the same encoder.
+    func cameraMirrorChanged() {
+        for client in [self] + SharedSwitches.others(than: self) {
+            client.updateCamera(why: "Mirror Camera \(Self.cameraMirrored ? "on" : "off")")
+        }
+    }
+
+    /// The key row's Flip: the other camera, kept as Settings keeps it. It mirrors nothing: that is Mirror Camera, in Settings.
     func flipCamera() {
         UserDefaults.standard.set(CameraPolicy.other(Self.cameraPosition), forKey: Self.cameraPositionKey)
         cameraPositionChanged()
@@ -221,11 +236,11 @@ extension StreamClient {
             let f = CameraPolicy.format(demand: s.demand, upright: false, away: away, pressure: s.heat.followed) { w, h, fps in
                 Self.cameraSourceIsPattern || CameraCapture.supports(device, width: w, height: h, fps: fps)
             }
-            let request = CameraCapture.Request(position: position, width: f.width, height: f.height, fps: f.fps)
+            let request = CameraCapture.Request(position: position, width: f.width, height: f.height, fps: f.fps, mirrored: Self.cameraMirrored)
             let bitrate = CameraPolicy.bitrate(width: f.width, height: f.height, fps: f.fps, away: away, ceiling: s.demand?.maxBitrate)
             let pipeline = cameraPipeline ?? makeCameraPipeline()
             #if DEBUG
-            if s.request != request { print("camera: capturing \(f.width)x\(f.height) at \(f.fps) fps, \(bitrate) bit/s (\(position), \(why))") }
+            if s.request != request { print("camera: capturing \(f.width)x\(f.height) at \(f.fps) fps, \(bitrate) bit/s (\(position)\(request.mirrored ? ", mirrored" : ""), \(why))") }
             #endif
             s.request = request
             pipeline.run(request, plan: capturing ? CameraStream.Plan(fps: f.fps, bitrate: bitrate, position: position) : nil)

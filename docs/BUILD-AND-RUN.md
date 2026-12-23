@@ -700,6 +700,7 @@ microphone nor the camera ran, `overlays` leaves Full Screen's home indicator al
 lines say what Sill asked of iOS and, a second later, what iOS has), `-SillCameraSource pattern` (a
 live session only, never a photo: CameraPattern's moving pattern instead of the camera, on VideoToolbox's
 software encoder in the simulator), `-Sill.cameraPosition back` (the back camera for one run),
+`-Sill.cameraMirrored 1` (Mirror Camera on for one run),
 `-SillClipboardChip 1` and `-SillClipboardNote sent|long|notsent|pasted|sending|unreadable` (the clipboard's
 chip and a Paste's note on the mock's stream, docs/clipboard-plan.md; the mock Mac
 shares its clipboard, text and images (`clipboard` 2), in every settings case but `legacy`, and text

@@ -36,4 +36,8 @@ bar-cover-up-full     -SillLayout device --pose=closed-upright -SillMicCase inus
 settings-up           -SillLayout device -SillMicCase inuse -SillSettings 1 --log --wait=5
 settings-laptop       -SillLayout device --pose=laptop -SillMicCase inuse -SillSettings 1 --log --wait=5
 settings-book         -SillLayout device --pose=book -SillMicCase inuse -SillSettings 1 --log --wait=5
+# Settings › Share Camera on: Camera: Front | Back, Mirror Camera under it (off, on, on the inner display), its line under the camera's.
+mirror-off            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll camera -SillCameraCase idle -Sill.shareCamera 1 --wait=5
+mirror-on             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll camera -SillCameraCase inuse -Sill.shareCamera 1 -Sill.cameraMirrored 1 --wait=5
+mirror-inner          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll camera -SillCameraCase inuse -Sill.shareCamera 1 -Sill.cameraMirrored 1 --wait=5
 words-camera          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll camera -SillCameraCase idle --wait=5

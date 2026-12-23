@@ -29,6 +29,25 @@ enum CameraPolicy {
         CameraCodec.position(position) == CameraCodec.positionBack ? CameraCodec.positionFront : CameraCodec.positionBack
     }
 
+    // MARK: Upright, and mirrored if asked
+
+    /// Mirror Camera (Noah, 2026-12-23: "add the ability to flip the cameras image off by default as a toggle in settings"):
+    /// off unless turned on, either camera's, this device's own, never sent.
+    static let mirrorDefaultOn = false
+
+    /// Sets how the capture turns the camera's pictures: level by the angle iOS gives for how the device is held (`horizon`,
+    /// AVCaptureDevice.RotationCoordinator; nil: none yet), and mirrored left to right while Mirror Camera is on. The angle is
+    /// the same either way: the data output turns the pictures themselves, and `isVideoMirrored` mirrors "the video flowing
+    /// through the connection … about its vertical axis" (AVCaptureSession.h), so the turned picture, whose up stays up; a
+    /// mirror before the turn would want the angle's opposite. Called as the capture starts, as the device turns and as the
+    /// switch moves; only what differs is set, since each change has iOS build its capture's pipeline again.
+    static func turn(_ c: CameraConnection, horizon: CGFloat?, mirror: Bool) {
+        // iOS chooses the mirroring itself until told not to, and throws at a choice made while it does.
+        if c.automaticallyAdjustsVideoMirroring { c.automaticallyAdjustsVideoMirroring = false }
+        if c.isVideoMirroringSupported, c.isVideoMirrored != mirror { c.isVideoMirrored = mirror }
+        if let horizon, c.videoRotationAngle != horizon, c.isVideoRotationAngleSupported(horizon) { c.videoRotationAngle = horizon }
+    }
+
     /// Whether the key row has Camera (PhoneKeyRow, ShareKeys): while this Mac takes this device's camera, its switch on, Sill
     /// Camera ready and this device paired (`state`, kind 16's word), whatever Share Camera says here.
     static func offersKey(row: Row, state: String?) -> Bool {
@@ -308,6 +327,13 @@ enum CameraPolicy {
         static let front = "Front"
         static let back = "Back"
         static let openSettings = "Open Settings"
+        static let mirror = "Mirror Camera"
+
+        /// The footnote for Mirror Camera, under the camera's own while the row shows.
+        static func mirrorFootnote(mac: String) -> String {
+            "Mirror Camera flips the camera’s picture left to right, for an app on \(mac) that shows it backwards. "
+                + "In a call, the others see it flipped too."
+        }
 
         /// The state VoiceOver reads after "Share Camera" on the key row's Camera; `capturing`: the camera runs for ‹Mac› now.
         static func keySpoken(on: Bool, capturing: Bool, app: String?, mac: String) -> String {
@@ -362,6 +388,16 @@ enum CameraPolicy {
         /// The settings button beside a refusal's footnote.
         static func showsOpenSettings(pause: String?) -> Bool { pause == CameraFormat.denied }
     }
+}
+
+/// What `CameraPolicy.turn` sets of the camera's connection: AVCaptureConnection's own names (CameraCapture), so the check
+/// can stand in one that turns and mirrors as Apple's says it does.
+protocol CameraConnection: AnyObject {
+    var automaticallyAdjustsVideoMirroring: Bool { get set }
+    var isVideoMirroringSupported: Bool { get }
+    var isVideoMirrored: Bool { get set }
+    var videoRotationAngle: CGFloat { get set }
+    func isVideoRotationAngleSupported(_ videoRotationAngle: CGFloat) -> Bool
 }
 
 /// The device's send budget for the camera (docs/camera-plan.md §6.2): its frames share the session's TCP

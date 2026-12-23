@@ -83,7 +83,7 @@ enum SettingsMenus {
         case statsForNerds
         // Sound, Camera and Microphone (Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the
         // other section as Files and Photos").
-        /// Send Audio, with Mute under it; Share Camera, with Front | Back under it; Share Microphone.
+        /// Send Audio, with Mute under it; Share Camera, with Front | Back and Mirror Camera under it; Share Microphone.
         case sendAudio, camera, microphone
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch

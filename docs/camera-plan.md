@@ -381,7 +381,7 @@ From the activation request's outcome, its properties and the CMIO device's pres
 - `CameraCapture.swift` (new; A463/F463): `AVCaptureSession` on `sill.camera.session`; the front wide camera (the back
   one by the row); the active format for the size and rate; `AVCaptureDevice.RotationCoordinator` (iOS 17) setting
   the output connection's `videoRotationAngle`, so buffers arrive upright; not mirrored (apps on the Mac mirror their
-  own self-view); `centerStageControlMode = .cooperative` on iPads that have it; observers for interruptions (began,
+  own self-view) unless Mirror Camera is on (§24.6); `centerStageControlMode = .cooperative` on iPads that have it; observers for interruptions (began,
   ended, their reasons), runtime errors and `systemPressureState`; never `isMultitaskingCameraAccessEnabled` unless
   `isMultitaskingCameraAccessSupported` (Stage Manager on an external display), and never the `voip` mode.
 - `CameraEncoder.swift` (new; A464/F464): `VTCompressionSession` HEVC Main, real time, no frame reordering,
@@ -430,6 +430,7 @@ drawn once per state.
 |---|---|---|---|---|
 | Share Camera | the device's Settings panel, This iPad (This iPhone), after Share Clipboard | `Sill.shareCamera` (#193's) | off | per device, never sent; shown while the Mac says `camera` |
 | Camera (Front, Back) | under Share Camera while it is on; Flip beside Camera in the key row changes the same choice (2026-12-23) | `Sill.cameraPosition` | `front` | sent as `position` |
+| Mirror Camera | under Camera: Front \| Back, while Share Camera is on | `Sill.cameraMirrored` | off | per device, never sent; either camera; at once while the camera runs (§24.6) |
 | Use iPhone and iPad cameras | Sill.app, Settings › Streaming, "Camera and Microphone (beta)" (§0; Devices in the first draft) | `deviceCamera` (`me.saffer.sill.mac`) | off | the Mac's alone; installs Sill Camera when turned on; applies at once |
 | Crop an upright picture to fill the frame | the same section, while the switch above it is on | `cameraFillsUpright` (`me.saffer.sill.mac`) | on | §24.3: off, the whole upright picture with black at its sides; the Mac's alone; applies with the next picture |
 | Remove Sill Camera… | the same section | none | | deactivates the extension (macOS may ask for an administrator) |
@@ -441,7 +442,8 @@ the three `SILL_TEST_CAMERA*` variables (§7).
 ## 11. Every sentence shown to a person
 
 **The device** (`CameraPolicy.Copy`; "iPad" is the device's word, ‹Mac› the Mac's name):
-- Row: "Share Camera", with a "Beta" tag as Send Audio has. Under it while on: "Camera", Front | Back.
+- Row: "Share Camera", with a "Beta" tag as Send Audio has. Under it while on: "Camera", Front | Back, and since
+  2026-12-23 "Mirror Camera" (§24.6).
 - Footnotes:
   - off: "Lets apps on ‹Mac›, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on."
   - on, waiting: "Apps on ‹Mac› can choose “Sill Camera”. The camera turns on only while one of them uses it."
@@ -1151,6 +1153,17 @@ samples. Its own code was read for a refusal by format on the way out, and has n
 with this in it (Sill Camera updates with it): Photo Booth, then QuickTime Player's New Movie Recording, each on Sill Camera with
 the iPhone upright and then sideways. The picture fills the frame, and the log has one "Camera: ‹app› shows ‹iPhone›'s picture"
 line for each; if words show instead, the line that says why is the one to send.
+
+**24.6 Mirror Camera (2026-12-23).** Noah: "Also add the ability to flip the cameras image off by default as a toggle in
+settings". A switch of the device's under Camera: Front | Back, off unless turned on, for either camera: the pictures go left to
+right, to every app on the Mac. The place is the capture connection's own mirroring; nothing of it goes on the wire and the Mac
+knows nothing of it. The angle that keeps the picture upright is the same with it on: `AVCaptureVideoDataOutput` turns the
+pictures themselves, and `isVideoMirrored` mirrors the video that flows through the connection about its vertical axis
+(AVCaptureSession.h, AVCaptureOutputBase.h), which is the turned picture's. Were it the other way round, a phone held upright
+would send a picture on its head, and one held sideways the same picture as now. Turned while the camera runs, only the
+mirroring is set: the same format, size, encoder and epoch, no keyframe; the first mirrored picture is an ordinary, larger
+frame. `CameraPolicy.turn` is the rule, on the start, on each turn of the device and on the switch; the `camera` check runs it on
+a stand-in for the connection in every posture, with either camera, through every turn between them.
 
 ## Progress
 

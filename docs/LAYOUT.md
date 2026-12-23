@@ -1927,7 +1927,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   when it captures, the capture session's run, the offer on the wire (its claim, its stop, said again after a
   refusal), the pause and its order, the format inside the Mac's demand, the heat's steps (`Heat`: a rise at once, a fall a step every 30 s), the
   bitrate and its steps,
-  the keyframes, the chip) and `CameraPacing` (§6.2: the camera's share of the uplink, a picture skipped
+  the keyframes, Mirror Camera: `turn` sets the capture connection's angle and mirroring, `CameraConnection` what it sets) and `CameraPacing` (§6.2: the camera's share of the uplink, a picture skipped
   before the encoder while the bytes the connection has not taken pass the budget or a move's fence
   stands); pure, `Tests/checks/camera`; pbxproj A462/F462), `CameraStream` (§6.1 points 4 to 8: what becomes of
   each picture and each encoded frame, one reducer: encoders and epochs, an epoch's format right before its first
@@ -1939,10 +1939,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frame's number in blocks along its top, and the reader of that number; DEBUG `-SillCameraSource pattern` and
   the Mac's encoder check; A465/F465), `CameraCapture` (the seam, `CameraSource`, and the camera behind it: one
   AVCaptureSession on `sill.camera.session`, the front or back wide camera, the active format for the size and
-  rate, NV12, upright by AVCaptureDevice.RotationCoordinator, never mirrored, never the app's audio session,
+  rate, NV12, upright by AVCaptureDevice.RotationCoordinator, mirrored only while Mirror Camera is on, never the app's audio session,
   iOS's interruptions and the system pressure as `Event`s; and `PatternSource`, DEBUG's pattern instead;
   A463/F463), `StreamClient+Camera` (Share Camera's glue, docs/camera-plan.md §8, §9: the switch, off at every
-  launch, `Sill.shareCamera`, and `Sill.cameraPosition`; the offer, its `claim`, pause and `stop`; kind 16's
+  launch, `Sill.shareCamera`, `Sill.cameraPosition` and `Sill.cameraMirrored`; the offer, its `claim`, pause and `stop`; kind 16's
   camera and type 3's demand; `updateCamera`, the one decision, with CameraPolicy; the capture's short stop
   delay; `DeviceCamera`, the stream on `sill.camera.media` from the source through CameraStream and the
   encoder to SessionLink; ClientStats' camera fields and DeviceIdlePolicy's camera; A466/F466) and
@@ -1951,7 +1951,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/system-dots`; pbxproj A467/F467; `SystemDotsBar` in DuoPostureReader.swift asks iOS) and `ChipCorner` (how far
   the one chip over the picture begins from its edge, past the recording's light; pure, `Tests/checks/chip-corner`; pbxproj
   A911/F911); the key row's Mic, Camera and Flip (`flipCamera`, the same choice as Camera: Front | Back) are `ShareKeys` in StreamClient+Trust.swift; the Settings panel's This iPad
-  group has Share Camera (a beta) and Camera: Front | Back,
+  group has Share Camera (a beta), Camera: Front | Back and Mirror Camera,
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
   within max(24 pt, the left safe-area inset), judged after 8 pt: right and no steeper than 45°, let go by

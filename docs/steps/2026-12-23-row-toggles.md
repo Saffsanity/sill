@@ -18,9 +18,17 @@ show sideways."
 - **Flip** (`Toggle.flip`; Noah, the same night: "it would be nice if a camera flip front/back toggle was added to the command
   bar alongside the camera on/off toggle and mic toggle"): right beside Camera, only while Camera is there and Share Camera is
   on. A tap is `flipCamera`: Settings' own Camera: Front | Back (`Sill.cameraPosition`), the other one, for every window; a
-  button, never lit; VoiceOver says the camera it changes to. Nothing is mirrored, either camera, as before. So a tap on Camera
+  button, never lit; VoiceOver says the camera it changes to. It mirrors nothing. So a tap on Camera
   changes the row under the finger: `Strip.settled` takes it to the nearest rest that still has Camera in view (the nearest
   alone hid Camera behind F1 on some wide rows; the check found it).
+- **Mirror Camera** (Noah, the same night: "Also add the ability to flip the cameras image off by default as a toggle in
+  settings"): a switch in Settings › Sound, Camera and Microphone, under Camera: Front | Back while Share Camera is on; off,
+  remembered, this device's own (`Sill.cameraMirrored`); either camera. No key in the row. Its name is iOS's own way of saying
+  it (Mirror Front Camera): "Flip" is the front and back key's word, and "Picture" in Settings is the Mac's. It sets the capture
+  connection's mirroring (`CameraPolicy.turn`), nothing on the wire, nothing on the Mac. Turned while the camera runs, that
+  alone is set: the same format, encoder and epoch, no keyframe. iOS builds its capture's pipeline again for it, so a picture
+  or a few may be missing there. The angle stays iOS's: the data output turns the picture, then mirrors what comes out.
+  docs/camera-plan.md §24.6.
 - **The Duo's cover holds eight keys**: Mic and Camera at rest, Flip one slide on. Nine would be 41.6 pt each, under a touch
   target's 44. Without Mic, Camera and Flip both fit. Seven fit an iPhone 17 Pro: Flip comes in with Camera, one slide on. An
   iPad, full width or its compact window, shows all three; the Duo's inner display has them one slide on.
@@ -43,6 +51,15 @@ Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 154 
 among them), `camera` 271 with Flip's words, and the mutants Flip added, 11 of 11 in `phone-key-row` and 3 of 3 in `camera`; `system-dots` 74, `chip-corner`, `repo-rules`
 13 of 13; 3 of 3 new mutants of `duo`. Queued as this was written: `run-all`, the mutants of `phone-key-row`, `system-dots` and
 `chip-corner` and the new ones of `microphone` and `camera`, the photos (`row-toggles-duo.cases`).
+
+Mirror Camera, checked at once: `camera` (upright, and left and right changed only with it on, in four postures with either
+camera, before and after the switch and through 128 turns, on a stand-in for the connection written from Apple's headers),
+`camera-stream` (no new encoder, epoch or keyframe), `settings-menus`, their new mutants (NUMBERS), both typechecks. Three photos
+of its row wait in the queue (`mirror-off`, `mirror-on`, `mirror-inner`).
+
+Not verified: Mirror Camera on a real camera. The headers do not say in so many words that the turn comes before the mirroring; if
+it does not, a phone held upright sends a picture on its head with the switch on, which one look shows, and the angle's
+opposite is the fix (one line in `CameraPolicy.turn`).
 
 Not verified: iOS's dot itself. No simulator draws it, and that iOS leaves it out with the status bar hidden was only a comment in
 the code (nobody wrote down having seen it). The console's `dots:` lines say what Sill asked and what iOS has; `-SillDots none` runs

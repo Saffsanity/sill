@@ -23,8 +23,8 @@ protocol CameraSource: AnyObject {
 /// The device's camera (docs/camera-plan.md §8): one AVCaptureSession on its own queue `sill.camera.session`, the
 /// front wide camera (the back one by the row), the active format closest to the asked size and rate, pictures
 /// in NV12 delivered on the media queue, upright (AVCaptureDevice.RotationCoordinator turns the output as the
-/// device turns: a phone held upright gives tall pictures, which the Mac pillarboxes), never mirrored (the apps
-/// on the Mac mirror their own self-view), late pictures discarded. It never configures the app's audio session
+/// device turns: a phone held upright gives tall pictures, which the Mac pillarboxes), mirrored only while Mirror Camera
+/// is on (the apps on the Mac mirror their own self-view), late pictures discarded. It never configures the app's audio session
 /// (`automaticallyConfiguresApplicationAudioSession` off: SharedSession owns it, the overview's §2.3), never asks
 /// for multitasking camera access, and declares no background mode: iOS stops the camera in the background, in
 /// Picture in Picture and, on an iPad, while another app shares the screen, and says so (`Event`), which
@@ -35,6 +35,8 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
         var width: Int
         var height: Int
         var fps: Int
+        /// Mirror Camera: the pictures left to right.
+        var mirrored = false
     }
 
     /// Why iOS took the camera away (AVCaptureSession.InterruptionReason, as DeviceCamera reads it).
@@ -142,6 +144,16 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
                 runAgain()
                 return
             }
+            // Mirror Camera alone moved: the connection's mirroring and nothing else, so the format, the pictures' size, the
+            // encoder and its epoch stay, and no keyframe is made for it.
+            var unmoved = next
+            unmoved.mirrored = request?.mirrored ?? next.mirrored
+            if request == unmoved {
+                request = next
+                level()
+                runAgain()
+                return
+            }
             let positionChanged = request?.position != next.position
             request = next
             session.beginConfiguration()
@@ -165,16 +177,17 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
                 observe(camera)
             }
             if let camera = device { configure(camera, for: next) }
-            if let connection = output.connection(with: .video) {
-                connection.automaticallyAdjustsVideoMirroring = false
-                if connection.isVideoMirroringSupported { connection.isVideoMirrored = false }
-                if let angle = rotation?.videoRotationAngleForHorizonLevelCapture, connection.isVideoRotationAngleSupported(angle) {
-                    connection.videoRotationAngle = angle
-                }
-            }
+            level()
             session.commitConfiguration()
             if !session.isRunning { session.startRunning() }
         }
+    }
+
+    /// The pictures level as the device is held now, and mirrored if Mirror Camera says so (CameraPolicy.turn). On
+    /// `sessionQueue`.
+    private func level() {
+        guard let connection = output.connection(with: .video) else { return }
+        CameraPolicy.turn(connection, horizon: rotation?.videoRotationAngleForHorizonLevelCapture, mirror: request?.mirrored ?? false)
     }
 
     /// A session that should run and does not is started; one iOS interrupts is left alone, since iOS keeps the start asked
@@ -238,12 +251,8 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
         })
         let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
         rotation = coordinator
-        observations.append(coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] c, _ in
-            let angle = c.videoRotationAngleForHorizonLevelCapture
-            self?.sessionQueue.async { [weak self] in
-                guard let connection = self?.output.connection(with: .video), connection.isVideoRotationAngleSupported(angle) else { return }
-                connection.videoRotationAngle = angle
-            }
+        observations.append(coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] _, _ in
+            self?.sessionQueue.async { [weak self] in self?.level() }
         })
     }
 
@@ -266,8 +275,11 @@ final class CameraCapture: NSObject, CameraSource, AVCaptureVideoDataOutputSampl
     }
 }
 
+/// The camera's connection, as CameraPolicy.turn sets it.
+extension AVCaptureConnection: CameraConnection {}
+
 /// DEBUG `-SillCameraSource pattern`: CameraPattern's moving pattern instead of the camera, at the asked size and
-/// rate, from a timer on the media queue. For the simulator, which has no camera; its encoder there is
+/// rate, from a timer on the media queue. For the simulator, which has no camera (Mirror Camera leaves the pattern as it is); its encoder there is
 /// VideoToolbox's software one (DeviceCamera), never the Mac's hardware encoder.
 final class PatternSource: CameraSource {
     var onPicture: ((CVPixelBuffer, CMTime) -> Void)?
