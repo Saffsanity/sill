@@ -27,6 +27,10 @@ enum GamepadPolicy {
     /// (GamepadHostPolicy.maxStatesPerSecond).
     static let spacing = 0.001
     static let heartbeat = 0.25
+    /// How much under `heartbeat` after the last send a beat still goes. The clock ticks every `heartbeat` and is as often a
+    /// hair early as late; without this every second beat was skipped (2 states a second for a held button in Noah's log,
+    /// 2026-12-23, where 4 were meant), half the way to the Mac's watchdog, which lets go after 1 s.
+    static let heartbeatSlack = 0.02
 
     /// Whether the controllers' states go to the Mac now: the switch on, a session, Sill in front and nothing over
     /// the stream (Settings, the tour, pairing, the drawer, the menus), and a Mac whose list says it makes
@@ -107,7 +111,7 @@ enum GamepadPolicy {
         mutating func next(now: Double) -> PadStates? {
             guard !inFlight, now - lastSent >= spacing else { return nil }
             var slots = dirty
-            if now - lastSent >= GamepadPolicy.heartbeat {
+            if now - lastSent >= GamepadPolicy.heartbeat - GamepadPolicy.heartbeatSlack {
                 slots.formUnion(newest.filter { $0.value.holdsAnything }.map(\.key))
             }
             guard !slots.isEmpty else { return nil }

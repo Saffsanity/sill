@@ -48,6 +48,29 @@ Mac: StreamServer's network queue → PadHub on `sill.pad` (user-interactive; ne
   HID Usage Tables. No other company's IDs until E2 (§4) shows what the most apps read and Noah decides.
 - **Taken only from paired sessions**, whatever Require pairing says; never while locked; removed off console.
 
+## 3a. Its first evening on a Mac (2026-12-23): who reads it, and why buttons came out wrong
+
+Apple assigned the entitlement on 2026-12-23. macOS asked the person for nothing as the device was made (V3 below). What
+macOS and the apps he used wrote in their logs, read afterwards:
+
+- **macOS's Game Controller framework does not take it.** `gamecontrollerd` matched the device and let it go in the same
+  tenth of a second. Its list (com_apple_MobileAsset_GameController_DB1: 209 entries) goes by vendor and product in every
+  entry, with none for a plain game pad. So a game that reads controllers through that framework does not see Sill's.
+- **A game launcher lists it as an unknown joystick**, with no map from its buttons to a game pad's.
+- **The game he tried** ("CONTROLLER DETECTED: Sill Controller") is built on an engine that reads a joystick without a map
+  by place: its button 5 as View, 10 as LB, 7 as Menu, 8 and 9 as the sticks' clicks; its axes 3 and 4 as the right stick, 5 and 6 as the
+  triggers. Sill's order until then was its own: LB fifth and View tenth (each the other), L3 seventh (Menu), R3 eighth
+  (L3), Menu ninth (R3), and the left trigger on the third axis, at rest at that axis's far end.
+
+So `PadReports` now has every button and axis in the place those readers take it from (`buttonOrder`, `axisOrder`), the
+triggers rest in the middle of their axes, and the hat's 0–315 degrees no longer stand over the sticks. That makes it right
+for engines that go by place. It cannot make the framework, or a launcher or browser that goes by its own list, take it:
+that needs an identity they know (**decision 4, Noah's**), or their makers adding Sill's.
+
+**A page in a browser** that takes an unknown controller by a browser's own order wants LB fifth and Menu tenth: there
+LB and Menu are now in each other's place. One order cannot serve both; the game engines' was taken, since that is where
+he met it, and a browser's page can see that the controller has no map (`mapping` is empty) where a game cannot be told.
+
 ## 4. What only Noah can do
 
 1. **Ask Apple** for HID Virtual Device for `me.saffer.sill.mac` (Certificates, Identifiers & Profiles › Identifiers
@@ -145,7 +168,22 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   game said its controller was disconnected.
 - **Touch:** UIKit, every finger on its own, no recognizer, no animation: `touchesMoved` hands the new state to the link
   at once. A finger may slide between the face buttons; a quick tap on a stick clicks it (L3, R3); a light tap of the
-  system's haptics on each press.
+  system's haptics on each press and each direction of the D-pad.
+- **The D-pad (2026-12-23; Noah: "The DPAD is awful, make it shaped like an Xbox DPAD with 8 directions"):** a round dish
+  with a cross raised in it, its four arms reaching for the rim, the four corners between them the diagonals; the arm held
+  lights, and for a diagonal both arms and their corner. A quarter larger (66 points in radius at full size, 40 at the
+  least; 52 and 32 before), in room the face buttons' side needs anyway, so nothing else is smaller for it. Eight ways of
+  45° each; a direction is kept until the thumb is 5° past the line to the next, and over the middle to 15 % of the way
+  out (it is taken from 25 %), so a thumb slides round it without lifting and a resting one holds.
+- **L3 and R3 (2026-12-23; Noah: "Also add L3 and R3 buttons"):** a small round button beside each stick, at its foot
+  toward the outer edge, under the D-pad and the face buttons, where the thumbs rest anyway (`clickAngles`: over the stick
+  toward the middle where that has no room; every real area has). Held as long as the finger is, wherever it goes; slid onto the
+  stick, the finger steers with the stick clicked in (to run), as a thumb does on a controller. A quick tap on a stick's cap still
+  clicks it. The other way drawn: no buttons, the names on the sticks' caps (`-SillTouchPadClicks cap`); it cannot be held,
+  and nothing but the name says that a tap does it.
+- **The sticks' feel (2026-12-23; Noah: "the joysticks dont have sensitivity it seems"):** a thumb that lands on the cap moves
+  the stick from where it landed, so a small push is a small push wherever the thumb rests; by the rim it is a push there at
+  once, as before. From nothing to full in even steps.
 - **Arrangement A (Noah, 2026-12-20: "arrangement A"; B, everything on one low row, not built):** the D-pad at the outer
   left edge and the face buttons at the outer right edge at mid height; the two sticks below them and **inset** (nearer
   the middle, left and right mirrored, about a quarter of the area in where there is room); the triggers and shoulders

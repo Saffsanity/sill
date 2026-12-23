@@ -1,9 +1,10 @@
-"""Mutants of GamepadHostPolicy.swift and PadReports.swift (Sources/SillHost): each changes one file in one place, is
+"""Mutants of GamepadHostPolicy.swift, PadReports.swift and PadWatch.swift (Sources/SillHost): each changes one file in one place, is
 compiled with the check by build.sh and must make the check fail. usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 P = "Sources/SillHost/GamepadHostPolicy.swift"
 R = "Sources/SillHost/PadReports.swift"
+W = "Sources/SillHost/PadWatch.swift"
 MUTANTS = [
     # Taken or refused
     ("the switch ignored", P, "        if !mac.on { return .off }\n", ""),
@@ -62,14 +63,33 @@ MUTANTS = [
     ("ry not turned", R, "        put16(flipped(state.ry), at: 11)", "        put16(signed(state.ry), at: 11)"),
     ("−32768 sent", R, "func signed(_ v: Int16) -> UInt16 { UInt16(bitPattern: max(-32767, v)) }", "func signed(_ v: Int16) -> UInt16 { UInt16(bitPattern: v) }"),
     ("big endian", R, "func put16(_ v: UInt16, at i: Int) { r[i] = UInt8(v & 0xFF); r[i + 1] = UInt8(v >> 8) }", "func put16(_ v: UInt16, at i: Int) { r[i + 1] = UInt8(v & 0xFF); r[i] = UInt8(v >> 8) }"),
-    ("the triggers swapped", R, "        put16(state.lt, at: 13)\n        put16(state.rt, at: 15)", "        put16(state.rt, at: 13)\n        put16(state.lt, at: 15)"),
-    ("buttons 17 and 18 lost", R, "r[3] = UInt8((bits >> 16) & 0x03)", "r[3] = 0"),
+    ("the triggers swapped", R, "        put16(state.lt >> 1, at: 13)\n        put16(state.rt >> 1, at: 15)", "        put16(state.rt >> 1, at: 13)\n        put16(state.lt >> 1, at: 15)"),
+    ("a trigger past its axis", R, "put16(state.lt >> 1, at: 13)", "put16(state.lt, at: 13)"),
+    ("the last buttons lost", R, "r[3] = UInt8((bits >> 16) & 0x3F)", "r[3] = UInt8((bits >> 16) & 0x03)"),
+    # The places a reader without a map goes by (Noah, 2026-12-23: "LB maps to the menu button and the menu button maps to LB")
+    ("LB in View's place, as until 2026-12-23", R, ".south, .east, .west, .north, .view, .home, .menu, .leftStick, .rightStick, .leftShoulder, .rightShoulder,",
+     ".south, .east, .west, .north, .leftShoulder, .rightShoulder, .leftStick, .rightStick, .menu, .view, .home,"),
+    ("LB and Menu swapped", R, ".view, .home, .menu, .leftStick, .rightStick, .leftShoulder, .rightShoulder,", ".view, .home, .leftShoulder, .leftStick, .rightStick, .menu, .rightShoulder,"),
+    ("L3 and R3 swapped", R, ".leftStick, .rightStick, .leftShoulder,", ".rightStick, .leftStick, .leftShoulder,"),
+    ("the D-pad as buttons too", R, "        nil, nil, nil, nil, .share,", "        .up, .down, .left, .right, .share,"),
+    ("the right stick and the triggers in each other's places", R, "(.rightX, 0x32), (.rightY, 0x33), (.leftTrigger, 0x34), (.rightTrigger, 0x35),", "(.rightX, 0x33), (.rightY, 0x34), (.leftTrigger, 0x32), (.rightTrigger, 0x35),"),
+    ("the hat's degrees left on the sticks", R, "        0x45, 0x00,                    //   Physical Maximum (0: as the logical)\n", ""),
+    ("the hat's unit left on the sticks", R, "        0x65, 0x00,                    //   Unit (None)\n", ""),
+    ("the places' version as before", R, "package static let version = 2", "package static let version = 1"),
+    # The log's watch
+    ("the log's button numbers one off", W, "down (button \\(i + 1))", "down (button \\(i))"),
+    ("the log without the time held", W, "                s.downAt[button.rawValue] = now\n", ""),
+    ("the log's sticks at every report", W, "rest || now - s.axesAt >= Self.every", "true"),
+    ("the log misses the rest", W, "if axes != s.axes, rest || now", "if axes != s.axes, now"),
+    ("the log's hold starts again at each direction", W, "            if was == 8 { s.hatAt = now }", "            s.hatAt = now"),
+    ("the log never forgets", W, "{ seen[number] = nil }", "{}"),
+    ("the log says Menu for View", W, '(.view, "View")', '(.view, "Menu")'),
     ("opposite directions both", R, "let up = held.contains(.up) && !held.contains(.down)", "let up = held.contains(.up)"),
     ("up-right is right", R, "        case (true, true, false, false): return 1", "        case (true, true, false, false): return 2"),
     ("no direction is 0", R, "        default: return 8", "        default: return 0"),
     ("the hat without its null state", R, "        0x81, 0x42,                    //   Input (Data, Variable, Absolute, Null State)", "        0x81, 0x02,                    //   Input (Data, Variable, Absolute, Null State)"),
-    ("17 buttons declared", R, "        0x95, 0x12,                    //   Report Count (18)", "        0x95, 0x11,                    //   Report Count (18)"),
-    ("triggers' maximum read as −1", R, "        0x27, 0xFF, 0xFF, 0x00, 0x00,  //   Logical Maximum (65535)", "        0x26, 0xFF, 0xFF, 0x75, 0x10,  //   Logical Maximum (65535)"),
+    ("21 buttons declared", R, "        0x95, 0x16,                    //   Report Count (22)", "        0x95, 0x15,                    //   Report Count (22)"),
+    ("the axes' maximum read as −1", R, "        0x26, 0xFF, 0x7F,              //   Logical Maximum (32767)", "        0x26, 0xFF, 0xFF,              //   Logical Maximum (32767)"),
     ("a collection left open", R, "        0xC0,                          // End Collection", ""),
     ("another company's vendor", R, "package static let vendorID = 0x1209", "package static let vendorID = 0x045E"),
 ]

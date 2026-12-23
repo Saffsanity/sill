@@ -97,24 +97,25 @@ def paired(host, out):
     return ident
 
 
-# PadReports' layout (Sources/SillHost/PadReports.swift), written out again: report 1, 18 buttons by position, the
-# D-pad as a hat, X Y Rx Ry signed little endian with y downwards, Z Rz the triggers.
-ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21]     # the wire's bits, button 1 first
+# PadReports' layout (Sources/SillHost/PadReports.swift), written out again: report 1, 22 places for buttons (four kept
+# for a D-pad and never pressed), the D-pad as a hat, six signed axes little endian, y downwards: the left stick, the
+# right, the triggers (0 to 32767).
+ORDER = [0, 1, 2, 3, 9, 10, 8, 6, 7, 4, 5, None, None, None, None, 11, 16, 18, 17, 19, 20, 21]     # the wire's bits, button 1 first
 UP, DOWN, LEFT, RIGHT = 1 << 12, 1 << 13, 1 << 14, 1 << 15
 
 
 def report(held, lx, ly, rx, ry, lt, rt):
     bits = 0
     for i, b in enumerate(ORDER):
-        if held & (1 << b): bits |= 1 << i
+        if b is not None and held & (1 << b): bits |= 1 << i
     up, down = bool(held & UP) and not held & DOWN, bool(held & DOWN) and not held & UP
     left, right = bool(held & LEFT) and not held & RIGHT, bool(held & RIGHT) and not held & LEFT
     hat = {(1, 0, 0, 0): 0, (1, 1, 0, 0): 1, (0, 1, 0, 0): 2, (0, 1, 1, 0): 3, (0, 0, 1, 0): 4, (0, 0, 1, 1): 5,
            (0, 0, 0, 1): 6, (1, 0, 0, 1): 7}.get((int(up), int(right), int(down), int(left)), 8)
     def s16(v): return (max(-32767, v) & 0xFFFF).to_bytes(2, "little")
     def f16(v): return ((-max(-32767, v)) & 0xFFFF).to_bytes(2, "little")
-    r = bytes([1, bits & 0xFF, (bits >> 8) & 0xFF, (bits >> 16) & 0x03, hat]) + s16(lx) + f16(ly) + s16(rx) + f16(ry)
-    return (r + lt.to_bytes(2, "little") + rt.to_bytes(2, "little")).hex()
+    r = bytes([1, bits & 0xFF, (bits >> 8) & 0xFF, (bits >> 16) & 0x3F, hat]) + s16(lx) + f16(ly) + s16(rx) + f16(ry)
+    return (r + (lt >> 1).to_bytes(2, "little") + (rt >> 1).to_bytes(2, "little")).hex()
 
 
 def intact(out):

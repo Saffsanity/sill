@@ -971,7 +971,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `sill.pad`, user-interactive, never `onMessage`; the main actor pushes the switch, the lock and the sessions),
   `GamepadHostPolicy` (pure: taken or refused, players 1–4 by paired key and slot, taps, the 1 s watchdog, the
   10 s grace, the lock, rates; `PadCopy`, the log's words), `PadReports` (pure: the identity, its HID
-  descriptor and each state's 17-byte input report; `Tests/checks/gamepad-host`) and `VirtualPads` (one
+  descriptor and each state's 17-byte input report, the buttons and axes in the places a reader without a map for the
+  controller takes them by; `Tests/checks/gamepad-host`), `PadWatch` (pure: each element in the log as it changes, while
+  the defaults key `SillControllerLog` is set) and `VirtualPads` (one
   IOHIDUserDevice per player, made only by a build whose signature carries
   `com.apple.developer.hid.virtual.device`, `PadEntitlement`; a synthetic host never makes one: SILL_TEST_PADS=log
   prints each report instead). `HostConfig.deviceControllers`, off.
@@ -2286,7 +2288,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
   fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the picture and the
-  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`),
+  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
   `TouchPadRoom` (pure: where the touch controller stands on every screen, the same in and out of Full Screen, what it
   keeps clear of there, from edge to edge on the Duo's cover but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
   `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it is on,
