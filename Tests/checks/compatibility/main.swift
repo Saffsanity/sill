@@ -968,6 +968,27 @@ check(json(says).contains(#""textFocus":1"#) && Wire.decode(WindowList.self, fro
 check(decodedOld != nil && decodedOld?.textFocus == nil, "an older host's list has none")
 check(Wire.decode(ReaderBefore.self, from: Wire.encode(says))?.macName == "Mac mini", "an older reader skips it")
 
+// The app icon a device shows (issue #495): `appIcon` in its hello, and again in each second's stats. A string, so a later
+// icon's name reads; additive both ways: a device before it says none, a host before it skips the key.
+var iconHello = Hello(appVersion: "0.7.1", device: "iPad (iPad14,1)", files: 1)
+check(!json(iconHello).contains("appIcon"), "a hello without an icon carries no key")
+iconHello.appIcon = "retroSunshine"
+check(json(iconHello).contains(#""appIcon":"retroSunshine""#) && Wire.decode(Hello.self, from: Wire.encode(iconHello)) == iconHello,
+      "the hello carries appIcon and round-trips: \(json(iconHello))")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0","files":1}"#.utf8)).map { $0.appIcon == nil } == true,
+      "an older device's hello decodes, appIcon nil")
+struct HelloBeforeIcon: Codable, Equatable { var appVersion: String?; var device: String?; var files: Int? }
+check(Wire.decode(HelloBeforeIcon.self, from: Wire.encode(iconHello)) == HelloBeforeIcon(appVersion: "0.7.1", device: "iPad (iPad14,1)", files: 1),
+      "a host from before it reads the hello and skips appIcon")
+var iconStats = ClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad")
+check(!json(iconStats).contains("appIcon"), "stats without an icon carry no key")
+iconStats.appIcon = "original"
+check(json(iconStats).contains(#""appIcon":"original""#) && Wire.decode(ClientStats.self, from: Wire.encode(iconStats)) == iconStats,
+      "the stats carry appIcon and round-trip: \(json(iconStats))")
+check(Wire.decode(OldClientStats.self, from: Wire.encode(iconStats)) != nil
+      && Wire.decode(StatsBefore.self, from: Wire.encode(iconStats)) == StatsBefore(fps: 60, device: "iPad", audioBehindMs: nil, audioLate: nil),
+      "hosts from before it read the stats and skip appIcon")
+
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil
 if let out {

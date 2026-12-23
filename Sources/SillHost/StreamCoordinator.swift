@@ -532,6 +532,8 @@ package final class StreamCoordinator {
     /// Each connected device's recording lines (#284, RecordingNotice): what the log last said of its
     /// reports, at most a line every 10 s. Forgotten when its connection closes, after its last line.
     private var recordingLines: [ObjectIdentifier: RecordingNotice.Lines] = [:]
+    /// What each connection last said of its device's app icon (DeviceIconWatch, issue #495).
+    private var deviceIcons: [ObjectIdentifier: DeviceIconWatch] = [:]
     /// TEST ONLY. `SILL_TEST_KEYFRAME_IGNORE=<n>` on a --synthetic host: the first n keyframe requests
     /// it takes are ignored, with a line each, as a Mac from before kind 44 skips every one, so a
     /// device's ask again after its wait runs for real (`keyframeIgnoreHook`). Zero otherwise.
@@ -1169,6 +1171,7 @@ package final class StreamCoordinator {
                 self.unlockRefusedAt[id] = nil
                 self.keyframeRequestAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
+                self.deviceIcons[id] = nil
                 self.viewports[id] = nil
                 if self.newestViewport == id { self.newestViewport = nil }
                 if self.desktopAsker == id { self.desktopAsker = nil }
@@ -1436,6 +1439,9 @@ package final class StreamCoordinator {
             if (hello.files ?? 0) >= FilePolicy.deviceTakes {
                 Task { @MainActor in self?.filesHello(id) }
             }
+            // Its app icon, for Sill.app's menu bar (issue #495).
+            let icon = hello.appIcon
+            Task { @MainActor in self?.deviceIconSaid(id, icon) }
             // The Sill Folder's messages only to a device whose hello takes them (docs/files-sync-plan.md §5).
             if (hello.sync ?? 0) >= SyncPolicy.generation {
                 Task { @MainActor in
@@ -1467,8 +1473,10 @@ package final class StreamCoordinator {
             let model = SafeText.label(stats.device)
             // Whether it records the stream (#284): shown in the menu and the log, never acted on.
             let recording = stats.recording == true
+            let icon = stats.appIcon
             Task { @MainActor in
                 self?.deviceNamed(id, model: model.isEmpty ? nil : model, name: stats.name, firstOnly: false)
+                self?.deviceIconSaid(id, icon)
                 self?.status.update {
                     guard let i = $0.devices.firstIndex(where: { $0.id == id }) else { return }
                     $0.devices[i].fps = stats.fps
@@ -1728,6 +1736,11 @@ package final class StreamCoordinator {
     /// (`applying`). Unset (the CLI): the change lands on `target` the same way and lasts until the
     /// process ends. Set it before `start`.
     package var onDeviceSettingsChange: (@MainActor (HostSettingsChange, _ away: Bool) -> HostConfig)?
+
+    /// A paired device said which app icon it shows (`Hello.appIcon`), or changed it during its session: the first
+    /// characters of its key and the icon's name, for Sill.app's menu bar icon (MenuBarIcon, issue #495). Unset (the
+    /// CLI): nothing listens. Set it before `start`.
+    package var onDeviceIcon: (@MainActor (_ keyPrefix: String, _ icon: String) -> Void)?
 
     /// New settings from the app or a device, applied live. Synchronous: validated, the virtual
     /// display kept off without the AppKit loop, compared with the target, told to every device.
@@ -8661,6 +8674,14 @@ package final class StreamCoordinator {
     /// "iPad (iPad14,1)" once the device has sent its stats, its address until then.
     private func deviceName(_ connection: NWConnection) -> String {
         status.snapshot.devices.first { $0.id == ObjectIdentifier(connection) }?.name ?? "\(connection.endpoint)"
+    }
+
+    /// A device's word for its app icon, in its hello and in each report (DeviceIconWatch): handed on when it is new,
+    /// and only from a key on the trust list now, so nobody the Mac's user never paired changes its menu bar.
+    private func deviceIconSaid(_ id: ObjectIdentifier, _ name: String?) {
+        guard let onDeviceIcon, let key = routes[id]?.fingerprint, remote?.isPaired(key) == true,
+              let icon = deviceIcons[id, default: DeviceIconWatch()].said(name, now: ProcessInfo.processInfo.systemUptime) else { return }
+        onDeviceIcon(RemoteIdentity.shortName(key), icon)
     }
 
     /// A device's report of whether it records the stream (`ClientStats.recording`, #284): its line in the

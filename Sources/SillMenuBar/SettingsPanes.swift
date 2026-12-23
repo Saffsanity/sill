@@ -118,6 +118,9 @@ private struct GeneralPane: View {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
             }
+            // How Sill shows on this Mac, beside whether it starts with it (issue #495): at once, no restart.
+            MenuBarIconSection(follows: $settings.menuBarIconFollows, chosen: $settings.menuBarIconChosen,
+                               shown: settings.menuBarIcon, said: settings.deviceIcons.latest?.icon, device: model.menuBarIconDevice)
             Section {
                 LabeledContent("Running from") {
                     Text(Bundle.main.bundlePath)

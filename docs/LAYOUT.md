@@ -43,8 +43,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is on, its pixels held upright, its pixels a point and whether it is an iPhone's, from which a Mac makes an
   iPhone's Virtual Desktop pixel for pixel),
   `ClientStats` (with `lateSince`, a host's count of a device's late sound
-  packets, which never traps, and `recording`, true while the device records the
-  stream, display only, #284), `CursorShapeBlob`, and `ViewportBounds` (what a
+  packets, which never traps, `recording`, true while the device records the
+  stream, display only, #284, and `appIcon`, the device's app icon, as its hello
+  says it, #495), `CursorShapeBlob`, and `ViewportBounds` (what a
   host takes of a viewport: each side 1 to 16384 points, a scale 0.25 to 4 or
   none, a room's sides as the panel's, any other refused; a screen within 1 to 32768 pixels a side and 1 to 4
   pixels a point, else none, never a refusal (`screen`); what a device sends, `held`; and `whole`, a number
@@ -79,7 +80,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Tests/checks/names).
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,
-  the device's first message); `TextFocus.swift` (kind 64, pull request #500's: `TextFocus`, whether the cursor on the Mac
+  the device's first message), with `AppIconName` (the form of the name a device
+  gives its app icon, `appIcon`: ASCII letters and digits, 40 at most; issue #495);
+  `TextFocus.swift` (kind 64, pull request #500's: `TextFocus`, whether the cursor on the Mac
   stands in a text field, a password's or not, and `tap`, that this device's own click was in it; `TextFocusAsk`, the
   device's switch off and on; `Hello.textFocus`, `WindowList.textFocus`); `Goodbye` (Remote.swift) carries `message`,
   `minimumVersion` and `reconnect` too, and `WindowList` the host's
@@ -779,7 +782,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pure, `Tests/checks/recording-notice`; the menu's words are StatusText's:
   the headline's subtitle "‹iPad› is recording the stream." and the device's row
   starting "Recording · ", the bare app's preview samples `recording` and
-  `recording-two`), `StillCapture` (SyntheticCapture.swift:
+  `recording-two`), `DeviceIconWatch` (issue #495: what one connection says of its device's app icon, in its hello and
+  in each second's stats, handed to Sill.app when it is new, `StreamCoordinator.onDeviceIcon`, from a paired key
+  alone; pure, `Tests/checks/menu-bar-icon`), `StillCapture` (SyntheticCapture.swift:
   a locked Mac's placeholder, one black frame, no ScreenCaptureKit), `TestHooks` (the door and pairing hooks a host that
   is not a test host ignores, one line each), `AskLimits` (PairingWindow.swift:
   one device-opened window at a time, three in 10 minutes, the quiet after
@@ -1055,7 +1060,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostSettings` (UserDefaults; the presets are StreamProtocol's
   `QualityPreset`), `StatusItemController` (+ `MenuBuilder`, and `IconDrop`, files dropped on the icon), `StatusText`
   (all status copy; the Virtual Desktop's card row and menu subtitle from VirtualDesktopWords), `StatusCard`,
-  `StatusGlyph`, `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
+  `StatusGlyph` (the status item's image, drawn in code: the original's, from design/AppIcon.svg, and one for each
+  other app icon, in the four states) + `MenuBarIcon` (issue #495: those icons by the names the device's
+  AppIconChoice gives them, which one shows, the last paired device's to connect or the one chosen here, what each
+  device said, `DeviceIcons`, and the words; both `Tests/checks/menu-bar-icon`) + `MenuBarIconSection` (Settings ›
+  General's switch and picker) + `MenuBarIconPreviews` (glyphs-1x.png, glyphs-2x.png and the section's states;
+  `Scripts/menu-icon-check/live.py OUT`, TEST ONLY: from a paired test device's hello to the bare app's status item on
+  loopback), `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
   value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Open apps on the Virtual
   Desktop, Keep it after no device shows it (5 or 30 seconds, 2026-11-29; greyed while off), Resolution and
   Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
@@ -2009,7 +2020,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
   wiring and the previews too; pbxproj A1C2/F1C2; docs/app-icons-plan.md) and `AppIconPicker` (Settings' App Icon
   group beside the version: a row of icons a category, each row scrolling sideways when they do not fit, each icon's
-  Default look as the system draws it, `setAlternateIconName`; A1C3/F1C3),
+  Default look as the system draws it, `setAlternateIconName`; A1C3/F1C3; and `AppIconNow`, iOS's own word for the
+  icon and the name the hello and the stats tell the Mac, #495),
   `PictureFit` (where the picture is drawn in its pane: aspect-fit in its middle, but one for one from its top-left
   pixel where the picture is the pane's own pixels less at most two a side, so an iPhone's pixel-for-pixel Virtual
   Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,

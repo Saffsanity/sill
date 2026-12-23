@@ -240,6 +240,11 @@ device keeps working with Macs from the first public build on, or each says why
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.
+- A device's app icon (issue #495), once a public build says it: `appIcon` in its hello and in each second's stats
+  (kinds 23 and 12), the raw value of its choice in Settings (AppIconChoice: `original`, `community`, …), a string of
+  1 to 40 ASCII letters and digits (`AppIconName`). Those names never change; a later icon is a later name, which a Mac
+  with no drawing of it shows as the original's; a Mac takes it only from a paired key and acts on it nowhere but in its
+  menu bar; a device from before says none, which changes nothing there, and a Mac from before skips the key.
 - Every device says hello first (kind 23: its version, build, protocol and name), and every host's
   window list gives its version and protocol (`hostVersion`, nil from SillHost and from Macs
   before 2026-09-25). A later device facing an older Mac tells what it lacks from these and from

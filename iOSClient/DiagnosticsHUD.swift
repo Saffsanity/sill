@@ -60,6 +60,8 @@ final class ClientStatsReporter: ObservableObject {
             stats.showMs = pace.toShown.map { Int($0.typical.rounded()) }
             stats.showMaxMs = pace.toShown.map { Int($0.worst.rounded()) }
         }
+        // The app icon, which only a session's Settings change: the Mac's menu bar can match it (issue #495).
+        stats.appIcon = AppIconNow.name
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 

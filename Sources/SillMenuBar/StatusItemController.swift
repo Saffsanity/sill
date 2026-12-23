@@ -263,7 +263,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private let model: AppModel
     private let card: NSHostingView<LiveStatusCard>
-    private var glyph: StatusGlyph.State?
+    private var glyph: (state: StatusGlyph.State, icon: MenuBarIcon)?
     private var menuOpen = false
     /// Files dragged onto the icon (FilesMenu.drop): a clear view over the button that takes drags, never clicks.
     private let drop = IconDrop()
@@ -295,6 +295,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         drop.decide = { [weak self] urls in self?.dropAnswer(urls) ?? .refused }
         drop.take = { [weak self] urls, answer in self?.take(urls, answer) }
+        // Another drawing (issue #495): a device's app icon, the switch, a choice in Settings.
+        model.settings.onMenuBarIconChange = { [weak self] in self?.show(model.presentation) }
         show(model.presentation)
     }
 
@@ -354,9 +356,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// The glyph, tooltip and accessibility label for a new presentation.
     func show(_ p: StatusPresentation) {
         guard let button = item.button else { return }
-        if glyph != p.glyph {
-            glyph = p.glyph
-            button.image = StatusGlyph.image(p.glyph)
+        let icon = model.settings.menuBarIcon
+        if glyph?.state != p.glyph || glyph?.icon != icon {
+            // One line per change of drawing, and none for the original a launch starts with.
+            if glyph?.icon != icon, glyph != nil || icon != .standard {
+                print(MenuBarIcon.Copy.line(icon, follows: model.settings.menuBarIconFollows,
+                                            said: model.settings.deviceIcons.latest?.icon, from: model.menuBarIconDevice))
+            }
+            glyph = (p.glyph, icon)
+            button.image = StatusGlyph.image(p.glyph, icon: icon)
         }
         button.toolTip = p.tooltip
         button.setAccessibilityLabel(p.accessibilityLabel)

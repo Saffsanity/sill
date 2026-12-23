@@ -1457,6 +1457,7 @@ final class StreamClient: ObservableObject {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
         _ = Self.helloBase
+        AppIconNow.refresh()                // iOS's own word for the app icon, which the hello carries too
         #if DEBUG
         // Read from the command line itself: the argument domain drops a value that starts like a
         // property list but is not one, and JSON's "[" is such a start.
@@ -2841,7 +2842,7 @@ final class StreamClient: ObservableObject {
         return DeviceTLS.refusing(peerToPeer: false, queue: queue)
     }
 
-    /// This device's hello (kind 23) but for its name: its version, build, protocol and model description, built
+    /// This device's hello (kind 23) but for its name and its app icon: its version, build, protocol and model description, built
     /// once. DEBUG: `-SillHelloVersion <v>` replaces the version, for a host's device floor under test.
     private static let helloBase: Hello = {
         var version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -2875,10 +2876,12 @@ final class StreamClient: ObservableObject {
     }()
 
     /// The hello for one connection: with this device's own name only when the connection is pinned to a saved
-    /// Mac's key (`pinned`; CustomDeviceName.sent), read as it is made, so a name changed since goes with it.
+    /// Mac's key (`pinned`; CustomDeviceName.sent), and with the app icon this device shows now
+    /// (AppIconNow, issue #495), both read as it is made, so a change since goes with it.
     static func helloPayload(pinned: Bool) -> Data {
         var hello = helloBase
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
+        hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
     }
 
