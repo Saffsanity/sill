@@ -82,7 +82,10 @@ gate("on: the figures say the software encoder", last is not None and last.get("
 gate("on: macOS and the model said", last is not None and re.fullmatch(r"\d+\.\d+(\.\d+)?", last.get("macOS", "")) is not None
      and bool(last.get("model")), last)
 gate("on: only MacStats' fields, none naming the Mac",
-     last is not None and set(last) <= {"macOS", "model", "encoder", "captured", "encoded", "skipped", "encodeMs", "encodeMaxMs"}, last)
+     last is not None and set(last) <= {"macOS", "model", "encoder", "captured", "encoded", "skipped", "encodeMs", "encodeMaxMs",
+                                             "asked", "heldBy", "ageMs", "ageMaxMs", "sent", "dropped", "link", "linkMbps"}, last)
+gate("on: its own frames, sent and kept back", last is not None and isinstance(last.get("sent"), int) and last["sent"] > 0
+     and last.get("dropped") == 0, last)
 gate("on: the synthetic host counts no capture (left out, not 0)", last is not None and "captured" not in last, last)
 gate("on: frames encoded in the second", last is not None and isinstance(last.get("encoded"), int) and last["encoded"] > 0, last)
 gate("on: the encode time is a number to a tenth", last is not None and isinstance(last.get("encodeMs"), (int, float))
