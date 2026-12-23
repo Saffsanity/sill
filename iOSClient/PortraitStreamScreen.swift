@@ -332,7 +332,8 @@ struct PortraitStreamScreen: View {
         return DuoPosture.keyboardStandIn(size: size, fold: duoFold, controlsTop: split.controls,
                                           glass: keyboardGlass(size, origin: origin, split: split),
                                           standardRows: standard, sides: metrics.padSide,
-                                          settling: keyboardFrame.settling || (wantsKeyboardReadings(size) && !keyboardFrame.readingsWanted))
+                                          settling: keyboardFrame.settling || (wantsKeyboardReadings(size) && !keyboardFrame.readingsWanted),
+                                          paneBottom: split.picture - DuoPosture.paneInset)
     }
 
     /// The glass in this screen's space: open flat as UIKit reports it, in the laptop pose as Sill read it.

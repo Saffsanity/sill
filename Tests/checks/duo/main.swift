@@ -589,6 +589,31 @@ check(standIn(at(479), controls: 424, fold: flat) == row(424, 51) && standIn(at(
 check(standIn(at(472), controls: 424, fold: flat) == row(424, 44) && standIn(at(471.9), controls: 424, fold: flat) == toggleAlone,
       "open flat: 48 pt over the controls' top holds 44 pt caps; less, the toggle")
 check(standIn(at(300), controls: 424, fold: flat) == toggleAlone, "open flat, a keyboard over the picture's foot: the toggle")
+// The key row in the fold for a tall keyboard (the pane's drawn foot given, the laptop pose): between the
+// picture pane's foot (447) and the fold's lower edge (496), 44 pt caps 2 below the pane; the picture untouched.
+func standInFold(_ g: Glass?, controls: CGFloat = 496, fold: FoldInfo = .known(laptopFold), size s: CGSize = upright,
+                 settling: Bool = false, paneBottom: CGFloat = 447) -> DuoPosture.KeyboardStandIn? {
+    DuoPosture.keyboardStandIn(size: s, fold: fold, controlsTop: controls, glass: g, standardRows: 148, sides: 14,
+                               settling: settling, paneBottom: paneBottom)
+}
+let foldRow = row(449, 44)
+check(standInFold(at(506)) == foldRow && standInFold(at(507)) == foldRow && standInFold(at(547.5)) == foldRow && standInFold(at(496)) == foldRow,
+      "a tall keyboard in the laptop pose: the row 449–493 in the fold, no toggle")
+check(standInFold(unknown) == foldRow && standInFold(glass(455.5)) == foldRow, "the glass not known: the row in the fold")
+check(standInFold(unknown, settling: true) == nothingYet, "a reading on its way: nothing yet, as before")
+check(standInFold(at(555)) == row(500, 51) && standInFold(at(548)) == row(500, 44) && standInFold(at(644)) == nil && standInFold(nil) == nil,
+      "a keyboard that leaves room under the fold, or none: as before")
+check(standInFold(at(490)) == row(449, 39) && standInFold(at(484)) == row(449, 33) && standInFold(at(482)) == toggleAlone,
+      "a glass over the fold's edge: the row above it, down to 32 pt caps; less, the toggle")
+check(standInFold(at(424), controls: 414, fold: .known(shownBand), size: size(669, 869), paneBottom: 365) == row(367, 44),
+      "the status bar shown: 367–411 between the pane's foot at 365 and the edge at 414")
+check(standInFold(at(400), controls: 424, fold: .known(nil), paneBottom: 416) == toggleAlone
+      && standInFold(at(300), controls: 424, fold: .known(nil), paneBottom: 416) == toggleAlone, "open flat: main's toggle")
+for top in stride(from: CGFloat(496), through: 547.5, by: 0.5) {
+    let r = standInFold(at(top))?.row
+    check(r == rect(14, 449, 641, 44) && r!.minY >= 447 && r!.maxY <= 496, "\(top): in the fold, clear of the picture and the glass")
+}
+
 // The toggle's place (Noah, 2026-11-11: "Move the keyboard icon to the left corner instead"): inside the pane
 // (its foot at 447 in the laptop pose) at its bottom leading corner, its leading edge on the row's, opposite the
 // clipboard chip's bottom trailing corner; from the leading edge, so the right corner in a right-to-left layout.

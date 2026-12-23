@@ -467,17 +467,29 @@ extension DuoPosture {
     ///   toggle nor the row flashes before the reading puts the right one there.
     /// Nil, the halves as they are, off the inner display upright (the book pose, the cover, before
     /// iOS 27.1, an iPad), without a keyboard, and while the keyboard leaves the rows in view.
+    /// - `paneBottom` given (the picture pane's drawn foot), in the laptop pose: wherever the toggle would stand
+    ///   alone, the key row in the fold instead (`keyboardRowInFold`), between the picture's foot and the fold's
+    ///   lower edge, so it covers nothing of the picture and the picture keeps its size; also while the glass is
+    ///   not known. Without `paneBottom`, or open flat, main's rule.
     static func keyboardStandIn(size: CGSize, fold: FoldInfo, controlsTop: CGFloat, glass: KeyboardGlass?,
-                                standardRows: CGFloat, sides: CGFloat, settling: Bool = false) -> KeyboardStandIn? {
+                                standardRows: CGFloat, sides: CGFloat, settling: Bool = false,
+                                paneBottom: CGFloat? = nil) -> KeyboardStandIn? {
         guard case .known(let band) = fold, band == nil || fold.horizontalBand != nil, size.height > size.width,
               let glass else { return nil }
         let width = max(0, size.width - 2 * sides)
-        guard let top = glass.top else { return KeyboardStandIn(row: nil, toggle: !settling) }
+        // The toggle's place in the laptop pose: the row in the fold where it fits, else the toggle alone.
+        func instead(_ top: CGFloat?) -> KeyboardStandIn {
+            guard fold.horizontalBand != nil, let paneBottom,
+                  let row = keyboardRowInFold(paneBottom: paneBottom, controlsTop: controlsTop, glassTop: top, sides: sides, width: width)
+            else { return KeyboardStandIn(row: nil, toggle: true) }
+            return KeyboardStandIn(row: row, toggle: false)
+        }
+        guard let top = glass.top else { return settling ? KeyboardStandIn(row: nil, toggle: false) : instead(nil) }
         guard top < size.height else { return nil }
         let room = top - controlsTop
         guard room < standardRows else { return nil }
         if fold.horizontalBand != nil {
-            guard room - keyboardRowMargins >= keyboardRowLeast else { return KeyboardStandIn(row: nil, toggle: true) }
+            guard room - keyboardRowMargins >= keyboardRowLeast else { return instead(top) }
             let caps = min(keyboardRowMost, room - keyboardRowMargins)
             let above = ((room - caps) / 2).rounded(.down)
             return KeyboardStandIn(row: CGRect(x: sides, y: controlsTop + above, width: width, height: caps), toggle: false)
@@ -485,6 +497,25 @@ extension DuoPosture {
         let caps = min(keyboardRowFlat, room - keyboardRowGlassGap)
         guard caps >= keyboardRowLeast else { return KeyboardStandIn(row: nil, toggle: true) }
         return KeyboardStandIn(row: CGRect(x: sides, y: top - keyboardRowGlassGap - caps, width: width, height: caps), toggle: false)
+    }
+
+    /// The least caps of the row in the fold: under them the toggle stands alone.
+    static let keyboardRowFoldLeast: CGFloat = 32
+
+    /// The key row in the laptop pose's fold, for a keyboard too tall to leave it room under the fold (one with
+    /// a suggestions bar, an input method's candidates, the emoji keyboard): in the black between the picture
+    /// pane's drawn foot (`paneBottom`) and the fold's lower edge (`controlsTop`; never under a glass known to be
+    /// above it, `glassTop`), the fold's band most of it, caps as tall as that room less 4, at most
+    /// `keyboardRowLeast`, centred in it: 449.5–493.5 on the Duo (the pane's foot at 447.5, the edge at 496). The
+    /// picture keeps its pane and the Mac its viewport. Nil under `keyboardRowFoldLeast`. The crease row of
+    /// 2026-10-29 had 34 pt caps on the band alone and was replaced by the toggle on 2026-11-10 (hard to hit on a
+    /// real fold); this one reaches up to the pane's foot for 44 pt caps.
+    static func keyboardRowInFold(paneBottom: CGFloat, controlsTop: CGFloat, glassTop: CGFloat?, sides: CGFloat, width: CGFloat) -> CGRect? {
+        let foot = min(controlsTop, glassTop ?? controlsTop)
+        let room = foot - paneBottom
+        let caps = min(keyboardRowLeast, room - 4)
+        guard caps >= keyboardRowFoldLeast, width > 0 else { return nil }
+        return CGRect(x: sides, y: paneBottom + ((room - caps) / 2).rounded(.down), width: width, height: caps)
     }
 
     /// The toggle's place: inside the picture's pane (its drawn foot at `paneBottom`) at its bottom leading
