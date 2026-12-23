@@ -3305,12 +3305,15 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   the Frame Rate setting ("Settings from …: frame rate limit 120 → 60 fps"),
   by a display that refreshes at 60, or by the software encoder (StreamRate;
   a device's Stats for Nerds says which). `cap.complete` is how many pictures
-  changed in the second: a still screen gives one or two. On a display faster
-  than the stream (Frame Rate at 60 on the 120 Hz Virtual Desktop) the line says
+  changed in the second: a still screen gives one or two. On a faster display of
+  the Mac's own (Frame Rate at 60 on a MacBook's 120 Hz screen) the capture is asked
+  for the stream's rate alone ("asked every 15.7 ms of a 120 Hz display, for 60 a
+  second"), to spare power. On the 120 Hz Virtual Desktop with Frame Rate at 60 it says
   "one refresh in 2 taken (every 16.7 ms)" and `cap.leftOut` counts the rest;
   `cap.gap 16.7/16.7` is the time between two taken, the second's average and
   longest, which in motion are the same; `cap.held` counts those that waited for
-  their slot because nothing newer came: the last change of a movement.
+  their slot because nothing newer came: the last change of a movement, or an app
+  that draws beside the slots, for two of them.
 - Read the host's stats line. `enc.mailboxDrop` counts captured frames the
   encoder had no room for, so `enc.out` well under `cap.complete` with the
   difference in `enc.mailboxDrop` means the encoder takes longer than a frame

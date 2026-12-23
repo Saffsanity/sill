@@ -376,9 +376,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   that start, no frame of a stream given up on used), `StreamRate` (the rate a stream runs at and what holds it under
   the rate its devices ask: the Frame Rate setting, the refresh rate of the display it shows, a window's in regular
   mode too, or the software encoder; and how often ScreenCaptureKit is asked for a frame so that the stream gets that
-  rate, and of how many refreshes a slower stream takes one, `every`, 2026-12-22; pure, `Tests/checks/stream-rate`),
-  `EvenCap` (which of a faster display's frames that is: every Nth refresh from the last one taken, the first change
-  after a still stretch at once, the newest one left out sent at its slot when nothing newer comes, 2026-12-23; pure,
+  rate, and of how many refreshes of one of Sill's own displays a slower stream takes one, `every`, 2026-12-22; a faster
+  display of the Mac's own is asked for the stream's rate alone, 2026-12-23; pure, `Tests/checks/stream-rate`),
+  `EvenCap` (which of the Virtual Desktop's frames that is: every Nth refresh from the last one taken, the first change
+  after a still stretch at once, the newest one left out sent at its slot when nothing newer comes, the slots moved to an app that draws beside them, 2026-12-23; pure,
   `Tests/checks/even-cap`), `CappedFrames` (runs it for the real capture and a test host's alike, on the capture's
   queue, with the held frame's timer and the stats line's `cap.complete`, `cap.leftOut`, `cap.held` and `cap.gap`),
   `CaptureRestart` (when
@@ -410,7 +411,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   SILL_TEST_PATTERN=picture:<path> shows a still picture instead, under
   SILL_TEST_DISPLAYS the shown stop's number and name drawn on it,
   SILL_TEST_STILL_AFTER=<s> sends no frame from s seconds on, as a window that
-  stopped changing, SILL_TEST_PATTERN_HZ=<hz> draws it at that rate through `CappedFrames`), `HEVCEncoder` (VideoToolbox with one frame inside, a
+  stopped changing, SILL_TEST_PATTERN_HZ=<hz> draws it at that rate through `CappedFrames`, `display` at
+  the shown display's, given as the capture is asked for it), `HEVCEncoder` (VideoToolbox with one frame inside, a
   one-slot mailbox behind it and a hang watchdog; hardware or software; says
   whether a stalled frame came back; gives a stream whose session settled in
   the slow state a new one), `EncoderSlowState` (when that is, and whether the
@@ -1486,7 +1488,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/desktop-check/even.py OUT` (TEST ONLY; EvenCap, 2026-12-23) runs it on one test host whose pattern moves on every
   refresh of a 120 Hz stop (SILL_TEST_PATTERN_HZ): the limit at 120, 60, 30 and 60, the frames taken in each second and the
-  time between them, its longest within a millisecond of its average.
+  time between them, its longest within a millisecond of its average; and on two more the Mac's own displays: a 75 Hz
+  monitor and the Virtual Desktop stepped between (75 and 120 fps each time, what the device is told of it), and the Frame
+  Rate limit on a 120 Hz screen, whose capture is then asked for 60 and not for every refresh.
   `Scripts/desktop-check/main_display.py OUT` (TEST ONLY; #576 and #535, 2026-12-21) runs it on four test hosts with one
   monitor each (under a minute each) and macOS's side of the main display said (`main`, `main-kept`, `main-follow`): made
   once and kept while a device shows it, the main place given back once or refused, gone as it steps away, the monitor

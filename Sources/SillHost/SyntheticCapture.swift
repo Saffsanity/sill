@@ -34,9 +34,14 @@ import ScreenCaptureKit
 /// TEST ONLY: `SILL_TEST_PATTERN_HZ=<24 to 240>` draws the pattern at that rate, as a display refreshing at it with something
 /// moving on every refresh, each frame stamped with its refresh's time, and holds it to the stream's rate as a real capture is
 /// (CappedFrames, EvenCap): 60 or 30 of 120 a second, seen in the stats line's `cap.complete`, `cap.leftOut` and `cap.gap`.
+/// The rate stands for a display of Sill's own. `SILL_TEST_PATTERN_HZ=display`: the refresh rate of the display shown
+/// (SILL_TEST_DISPLAYS' stop, the said Virtual Desktop) and whose it is: a faster one of the Mac's own gives the stream's
+/// rate and no more, as ScreenCaptureKit asked for it does.
 final class SyntheticCapture: @unchecked Sendable {   // state is confined to `queue` (see above)
     /// `SILL_TEST_PATTERN_HZ`'s rate.
     static let patternHz: Double? = ProcessInfo.processInfo.environment["SILL_TEST_PATTERN_HZ"].flatMap(Double.init).flatMap { (24...240).contains($0) ? $0 : nil }
+    /// `SILL_TEST_PATTERN_HZ=display`.
+    static let patternAtDisplay = ProcessInfo.processInfo.environment["SILL_TEST_PATTERN_HZ"] == "display"
     static let noise: Bool = ProcessInfo.processInfo.environment["SILL_TEST_PATTERN"] == "noise"
     /// `SILL_TEST_STILL_AFTER`'s seconds.
     static let stillAfter: Double? = ProcessInfo.processInfo.environment["SILL_TEST_STILL_AFTER"].flatMap(Double.init).flatMap { $0 >= 0 ? $0 : nil }
@@ -55,8 +60,10 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     private var frameIndex = 0
     private var fps = 60
     private var startedAt: TimeInterval = 0
-    /// The pattern's frames held to the stream's rate, and the first one's time, under SILL_TEST_PATTERN_HZ. On `queue`.
+    /// The pattern's frames held to the stream's rate, the refresh rate they are stamped at and the first one's time, under
+    /// SILL_TEST_PATTERN_HZ. On `queue`.
     private var capped: CappedFrames?
+    private var refreshHz: Double?
     private var firstTick: Double?
     /// The picture's planes at the frame's size (`SILL_TEST_PATTERN=picture:`), nil for the pattern.
     private var picture: SyntheticPicture?
@@ -69,7 +76,8 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     static let fromDisplay: CGDirectDisplayID? = ProcessInfo.processInfo.environment["SILL_TEST_SYNTHETIC_DISPLAY"].flatMap { UInt32($0) }
     private var feed: DisplayFeed?
 
-    func start(width: Int, height: Int, fps: Int) {
+    /// `displayHz` and `sills`: the display the pattern stands for, its refresh rate and whether it is Sill's own.
+    func start(width: Int, height: Int, fps: Int, displayHz: Double? = nil, sills: Bool = false) {
         if let id = Self.fromDisplay {
             let feed = DisplayFeed { [weak self] pb, pts in self?.onFrame?(pb, pts) }
             self.feed = feed
@@ -85,22 +93,24 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         let picture = Self.picturePath.flatMap { SyntheticPicture(path: $0, width: width, height: height) }
         if let path = Self.picturePath, picture == nil { print("Synthetic capture: \(path) did not load; the pattern instead (SILL_TEST_PATTERN)") }
         let drawn = label.flatMap { SyntheticLabel(text: $0, frameHeight: height) }
-        let hz = Self.patternHz
-        let capped = hz.map { CappedFrames(rate: fps, displayHz: $0, queue: queue) { [weak self] in self?.onFrame?($0, $1) } }
+        let hz = Self.patternAtDisplay ? displayHz : Self.patternHz, sills = Self.patternAtDisplay ? sills : true
+        let capped = hz.map { CappedFrames(rate: fps, displayHz: $0, sills: sills, queue: queue) { [weak self] in self?.onFrame?($0, $1) } }
+        // What the capture gives of a display that draws at every refresh: each where each is asked for, else the stream's rate.
+        let given = hz.flatMap { StreamRate.every(rate: fps, displayHz: $0, sills: sills) == nil ? nil : $0 } ?? Double(fps)
         queue.async { [weak self] in
-            self?.capped = capped; self?.firstTick = nil
+            self?.capped = capped; self?.refreshHz = hz; self?.firstTick = nil
             self?.pool = pool; self?.frameIndex = 0; self?.fps = fps; self?.picture = picture; self?.drawnLabel = drawn
             self?.startedAt = ProcessInfo.processInfo.systemUptime
         }   // ordered before the timer's first tick
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now(), repeating: 1.0 / (hz ?? Double(fps)), leeway: .milliseconds(1))
+        timer.schedule(deadline: .now(), repeating: 1.0 / given, leeway: .milliseconds(1))
         timer.setEventHandler { [weak self] in self?.tick() }
         timer.resume()
         self.timer = timer
         print("Synthetic capture: \(width)×\(height) @\(fps) fps" + (Self.noise ? ", a square of noise (SILL_TEST_PATTERN)" : "")
               + (picture != nil ? ", a picture (SILL_TEST_PATTERN)" : "")
               + (Self.stillAfter.map { ", still from \($0) s on (SILL_TEST_STILL_AFTER)" } ?? "")
-              + (hz.map { ", drawn at \(Int($0.rounded())) Hz (SILL_TEST_PATTERN_HZ), " + StreamRate.captureWords(rate: fps, displayHz: $0) } ?? ""))
+              + (hz.map { ", drawn at \(Int($0.rounded())) Hz (SILL_TEST_PATTERN_HZ), " + StreamRate.captureWords(rate: fps, displayHz: $0, sills: sills) } ?? ""))
     }
 
     /// Returns once no tick is running any more, so no late frame reaches the next encoder.
@@ -116,7 +126,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     /// tick's time on that rate's grid, as ScreenCaptureKit stamps a display's); else straight to the encoder.
     private func deliver(_ pb: CVPixelBuffer) {
         let now = CMClockGetTime(CMClockGetHostTimeClock())
-        guard let capped, let hz = Self.patternHz else {
+        guard let capped, let hz = refreshHz else {
             Stats.shared.bump("cap.complete")
             onFrame?(pb, now)
             return
@@ -334,7 +344,7 @@ private struct SyntheticPicture {
 
 
 /// TEST ONLY: a display's capture for `SyntheticCapture.fromDisplay`, asked for and held to the stream's rate as the real one
-/// is (WindowCapture: StreamRate.captureInterval, CappedFrames).
+/// is (WindowCapture: StreamRate.captureInterval, CappedFrames). The display stands for the Virtual Desktop: one of Sill's own.
 final class DisplayFeed: NSObject, SCStreamOutput, @unchecked Sendable {
     private let onFrame: (CVPixelBuffer, CMTime) -> Void
     private let queue = DispatchQueue(label: "sill.synthetic.display", qos: .userInteractive)
@@ -355,19 +365,19 @@ final class DisplayFeed: NSObject, SCStreamOutput, @unchecked Sendable {
                 let hz = CGDisplayCopyDisplayMode(id).flatMap { StreamRate.usable($0.refreshRate) }
                 // SILL_TEST_FEED_RATE=N: the capture is asked for N a second, not as the real one (the capture gives 108 to 110 when asked 120).
                 let asked = ProcessInfo.processInfo.environment["SILL_TEST_FEED_RATE"].flatMap { Double($0) }.flatMap { $0 > 0 ? $0 : nil }
-                let interval = asked.map { 1 / $0 } ?? StreamRate.captureInterval(rate: fps, displayHz: hz)
+                let interval = asked.map { 1 / $0 } ?? StreamRate.captureInterval(rate: fps, displayHz: hz, sills: true)
                 cfg.minimumFrameInterval = CMTime(value: Int64((interval * 1_000_000).rounded()), timescale: 1_000_000)
                 cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-                cfg.queueDepth = CappedFrames.buffers(rate: fps, displayHz: hz)
+                cfg.queueDepth = CappedFrames.buffers(rate: fps, displayHz: hz, sills: true)
                 cfg.showsCursor = false
                 cfg.colorSpaceName = CGColorSpace.sRGB
                 let stream = SCStream(filter: SCContentFilter(display: d, excludingWindows: []), configuration: cfg, delegate: nil)
                 try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-                frames = CappedFrames(rate: fps, displayHz: hz, queue: queue, give: onFrame)
+                frames = CappedFrames(rate: fps, displayHz: hz, sills: true, queue: queue, give: onFrame)
                 try await stream.startCapture()
                 self.stream = stream
                 print("Synthetic capture: display \(id) (\(d.width)×\(d.height) points) at \(width)×\(height) @\(fps) fps, "
-                      + (asked.map { "asked \(Int($0)) a second (SILL_TEST_FEED_RATE), " } ?? "") + StreamRate.captureWords(rate: fps, displayHz: hz)
+                      + (asked.map { "asked \(Int($0)) a second (SILL_TEST_FEED_RATE), " } ?? "") + StreamRate.captureWords(rate: fps, displayHz: hz, sills: true)
                       + " (SILL_TEST_SYNTHETIC_DISPLAY)")
             } catch { print("Synthetic capture: display \(id) did not start: \(error.localizedDescription)") }
         }

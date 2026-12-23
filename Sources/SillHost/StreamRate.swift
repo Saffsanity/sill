@@ -55,34 +55,38 @@ enum StreamRate {
     ///
     /// So on a display that refreshes no faster than the stream runs (`displayHz`), half a refresh is asked for: every
     /// refresh is then due when it comes, none waits for the timer, and the display itself keeps the rate. The same log since
-    /// then: 60 of 60, 75 of 75, 120 of 120, 30 of 30 (docs/steps, 2026-12-22-perf-120). The same on a faster display whose
-    /// refresh rate the stream's divides (60 on a 120 Hz one): every refresh is asked for and `EvenCap` takes every second,
-    /// since a longer interval gives the right number of frames at uneven distances. On any other faster display (60 on a
-    /// 75 Hz one), or one not known, a frame's time less `late`: the rate itself, unevenly.
-    static func captureInterval(rate: Int, displayHz: Double?) -> Double {
+    /// then: 60 of 60, 75 of 75, 120 of 120, 30 of 30 (docs/steps, 2026-12-22-perf-120). The same on a display of Sill's own
+    /// (`sills`) that is faster and whose refresh rate the stream's divides (60 on the 120 Hz Virtual Desktop): every refresh
+    /// is asked for and `EvenCap` takes every second, since a longer interval gives the right number of frames at uneven
+    /// distances. On a faster display of the Mac's own, or one not known, a frame's time less `late`: the rate itself and no
+    /// more, unevenly. Noah, 2026-12-23: "This should only be true on the virtual display. … Let's not waste power unnecessarily".
+    static func captureInterval(rate: Int, displayHz: Double?, sills: Bool) -> Double {
         let frame = 1 / Double(max(1, rate))
-        if let hz = usable(displayHz), every(rate: rate, displayHz: hz) != nil { return 0.5 / hz }
+        if let hz = usable(displayHz), every(rate: rate, displayHz: hz, sills: sills) != nil { return 0.5 / hz }
         return frame - min(late, frame / 4)
     }
 
     /// Of how many refreshes of a display at `displayHz` a stream at `rate` takes one: 1 where the display is no faster than
-    /// the stream (each one), 2 for 60 on 120 Hz (and on 119.88), 4 for 30 on 120; nil where the rate does not divide the
-    /// display's (60 on 75), or none is known: no even step exists, and ScreenCaptureKit's own interval keeps the rate.
-    static func every(rate: Int, displayHz: Double?) -> Int? {
+    /// the stream (each one), 2 for 60 on Sill's own display at 120 Hz (and at 119.88), 4 for 30 on it; nil on a faster display
+    /// of the Mac's own (`sills` false), where the rate does not divide the display's (60 on 75), or with none known:
+    /// ScreenCaptureKit's own interval keeps the rate.
+    static func every(rate: Int, displayHz: Double?, sills: Bool) -> Int? {
         guard let hz = usable(displayHz) else { return nil }
         if hz < Double(rate) + 0.5 { return 1 }
+        guard sills else { return nil }
         let steps = hz / Double(rate), whole = steps.rounded()
         return abs(steps - whole) <= 0.005 * whole ? Int(whole) : nil
     }
 
     /// The capture line's words: "asked every 4.2 ms of a 120 Hz display", with the refreshes taken where they are not all:
-    /// ", one refresh in 2 taken (every 16.7 ms)", or that they are not even; or with no display known "asked every 6.8 ms".
-    static func captureWords(rate: Int, displayHz: Double?) -> String {
+    /// ", one refresh in 2 taken (every 16.7 ms)", or on a faster display that it is asked for the stream's rate alone; or with
+    /// no display known "asked every 6.8 ms".
+    static func captureWords(rate: Int, displayHz: Double?, sills: Bool) -> String {
         func tenth(_ s: Double) -> Double { (s * 10_000).rounded() / 10 }
-        let asked = "asked every \(tenth(captureInterval(rate: rate, displayHz: displayHz))) ms"
+        let asked = "asked every \(tenth(captureInterval(rate: rate, displayHz: displayHz, sills: sills))) ms"
         guard let hz = usable(displayHz) else { return asked }
         let of = asked + " of a \(Int(hz.rounded())) Hz display"
-        guard let n = every(rate: rate, displayHz: hz) else { return of + " (\(rate) does not divide it: not evenly)" }
+        guard let n = every(rate: rate, displayHz: hz, sills: sills) else { return of + ", for \(rate) a second" }
         return n == 1 ? of : of + ", one refresh in \(n) taken (every \(tenth(Double(n) / hz)) ms)"
     }
 

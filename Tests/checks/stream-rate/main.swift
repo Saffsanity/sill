@@ -73,35 +73,25 @@ all("the same rate as before in every case, and a hold named exactly when it is 
 
 // MARK: - How often the capture is asked
 
-func ms(_ rate: Int, _ hz: Double?) -> Double { R.captureInterval(rate: rate, displayHz: hz) * 1000 }
+/// On one of Sill's own displays, unless `sills` is false.
+func ms(_ rate: Int, _ hz: Double?, sills: Bool = true) -> Double { R.captureInterval(rate: rate, displayHz: hz, sills: sills) * 1000 }
 func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
 check(near(ms(120, 120), 4.1667), "120 on a 120 Hz display: half a refresh, 4.17 ms")
 check(near(ms(60, 60), 8.3333) && near(ms(60, 59.94), 8.3417), "60 on a 60 or 59.94 Hz display: half a refresh")
 check(near(ms(120, 60), 8.3333), "120 on a 60 Hz display (a window whose display is not known to hold it): half of its refresh")
 check(near(ms(60, 120), 4.1667) && near(ms(30, 120), 4.1667) && near(ms(60, 119.88), 4.1708) && near(ms(30, 60), 8.3333),
-      "60 and 30 on a 120 Hz display, 30 on a 60 Hz one: half a refresh too, every refresh asked for (EvenCap takes every second or fourth)")
+      "60 and 30 on the Virtual Desktop at 120 Hz, 30 on one at 60: half a refresh too, every refresh asked for (EvenCap takes every second or fourth)")
 check(near(ms(60, 75), 15.6667) && near(ms(90, 120), 10.1111), "60 on a 75 Hz display, 90 on a 120 Hz one: a frame's time less what the capture adds")
 check(near(ms(120, nil), 7.3333) && near(ms(60, nil), 15.6667), "a display not known: a frame's time less what the capture adds")
 check(near(ms(120, 0), 7.3333) && near(ms(120, .nan), 7.3333), "one that reports none: the same")
 check(ms(1000, nil) > 0 && ms(0, nil) > 0 && ms(-5, nil) > 0, "always a time, whatever the rate")
-check(R.captureWords(rate: 120, displayHz: 120) == "asked every 4.2 ms of a 120 Hz display", "the capture line's words: \(R.captureWords(rate: 120, displayHz: 120))")
-check(R.captureWords(rate: 60, displayHz: 59.94) == "asked every 8.3 ms of a 60 Hz display", "a 59.94 Hz display's: \(R.captureWords(rate: 60, displayHz: 59.94))")
-check(R.captureWords(rate: 120, displayHz: nil) == "asked every 7.3 ms", "with none known: \(R.captureWords(rate: 120, displayHz: nil))")
-check(R.captureWords(rate: 60, displayHz: 120) == "asked every 4.2 ms of a 120 Hz display, one refresh in 2 taken (every 16.7 ms)"
-      && R.captureWords(rate: 30, displayHz: 120) == "asked every 4.2 ms of a 120 Hz display, one refresh in 4 taken (every 33.3 ms)",
-      "60 and 30 of 120, both rates said: \(R.captureWords(rate: 60, displayHz: 120))")
-check(R.captureWords(rate: 60, displayHz: 75) == "asked every 15.7 ms of a 75 Hz display (60 does not divide it: not evenly)", "60 of 75: \(R.captureWords(rate: 60, displayHz: 75))")
-
-// Of how many refreshes one is taken.
-check(R.every(rate: 120, displayHz: 120) == 1 && R.every(rate: 60, displayHz: 120) == 2 && R.every(rate: 30, displayHz: 120) == 4 && R.every(rate: 24, displayHz: 120) == 5
-      && R.every(rate: 60, displayHz: 60) == 1 && R.every(rate: 30, displayHz: 60) == 2 && R.every(rate: 60, displayHz: 240) == 4, "every refresh, every second, fourth, fifth")
-check(R.every(rate: 60, displayHz: 119.88) == 2 && R.every(rate: 30, displayHz: 59.94) == 2 && R.every(rate: 60, displayHz: 59.94) == 1 && R.every(rate: 30, displayHz: 119.88) == 4,
-      "a 119.88 or 59.94 Hz display as its round number")
-check(R.every(rate: 120, displayHz: 60) == 1, "a display slower than the stream: each refresh")
-for (rate, hz) in [(60, 75.0), (60, 100), (60, 144), (90, 120), (50, 120), (60, 165), (45, 60)] {
-    check(R.every(rate: rate, displayHz: hz) == nil, "\(rate) on \(hz) Hz: no even step")
-}
-check(R.every(rate: 60, displayHz: nil) == nil && R.every(rate: 60, displayHz: 0) == nil && R.every(rate: 0, displayHz: 120) == nil, "no display known, one that reports none, no rate: none")
+check(R.captureWords(rate: 120, displayHz: 120, sills: true) == "asked every 4.2 ms of a 120 Hz display", "the capture line's words: \(R.captureWords(rate: 120, displayHz: 120, sills: true))")
+check(R.captureWords(rate: 60, displayHz: 59.94, sills: true) == "asked every 8.3 ms of a 60 Hz display", "a 59.94 Hz display's: \(R.captureWords(rate: 60, displayHz: 59.94, sills: true))")
+check(R.captureWords(rate: 120, displayHz: nil, sills: true) == "asked every 7.3 ms", "with none known: \(R.captureWords(rate: 120, displayHz: nil, sills: true))")
+check(R.captureWords(rate: 60, displayHz: 120, sills: true) == "asked every 4.2 ms of a 120 Hz display, one refresh in 2 taken (every 16.7 ms)"
+      && R.captureWords(rate: 30, displayHz: 120, sills: true) == "asked every 4.2 ms of a 120 Hz display, one refresh in 4 taken (every 33.3 ms)",
+      "60 and 30 of 120, both rates said: \(R.captureWords(rate: 60, displayHz: 120, sills: true))")
+check(R.captureWords(rate: 60, displayHz: 75, sills: true) == "asked every 15.7 ms of a 75 Hz display, for 60 a second", "60 of 75: \(R.captureWords(rate: 60, displayHz: 75, sills: true))")
 
 /// ScreenCaptureKit as Sill.log shows it, with one constant: a display that changes at every refresh; a change that comes
 /// at least `interval` after the last frame handed over goes out at once, an earlier one when the time is up and `late`
@@ -118,6 +108,47 @@ func delivered(interval: Double, displayHz: Double, late: Double) -> Double {
     }
     return Double(frames) / seconds
 }
+
+// The Mac's own displays (Noah, 2026-12-23: "This should only be true on the virtual display. If a display is 60Hz, 75Hz, etc, the
+// display should run at 75Hz and so should the stream and Sill. Let's not waste power unnecessarily").
+/// The interval as it was asked for before EvenCap (#601), on any display.
+func before601(_ rate: Int, _ hz: Double?) -> Double {
+    let frame = 1 / Double(max(1, rate))
+    if let hz, hz > 0, hz < 1000, hz < Double(rate) + 0.5 { return 0.5 / hz }
+    return frame - min(0.001, frame / 4)
+}
+all("a display of the Mac's own: asked for just what it was before the Virtual Desktop's rule, at every rate and display") {
+    for rate in 24...120 { for hz in hertz {
+        if R.captureInterval(rate: rate, displayHz: hz, sills: false) != before601(rate, hz) { return "\(rate) on \(String(describing: hz)) Hz" }
+    } }
+    return nil
+}
+check(near(ms(60, 120, sills: false), 15.6667) && near(ms(30, 120, sills: false), 32.3333) && near(ms(30, 60, sills: false), 32.3333),
+      "60 and 30 on the Mac's own 120 Hz screen, 30 on a 60 Hz one: the stream's rate asked for, never every refresh")
+for hz in [30.0, 50, 59.94, 60, 75, 90, 100, 119.88, 120, 144, 240] {
+    let r = rule(120, 120, hz), own = min(120, Int(hz.rounded()))
+    let got = delivered(interval: R.captureInterval(rate: r.rate, displayHz: hz, sills: false), displayHz: hz, late: R.late)
+    check(r.rate == own && got > Double(own) * 0.985 && got < Double(own) * 1.015, "a \(hz) Hz monitor for a 120 Hz device: the stream at \(r.rate), the capture giving \(String(format: "%.1f", got)) a second")
+    for limit in [60, 30] where Double(limit) + 0.5 < hz {
+        let l = delivered(interval: R.captureInterval(rate: limit, displayHz: hz, sills: false), displayHz: hz, late: R.late)
+        check(R.every(rate: limit, displayHz: hz, sills: false) == nil && l < Double(limit) * 1.055, "…a limit of \(limit) on it: \(String(format: "%.1f", l)) a second and no more")
+    }
+}
+check(R.every(rate: 75, displayHz: 75, sills: false) == 1 && R.every(rate: 120, displayHz: 60, sills: false) == 1, "…each refresh of one no faster than the stream")
+check(R.captureWords(rate: 75, displayHz: 75, sills: false) == "asked every 6.7 ms of a 75 Hz display"
+      && R.captureWords(rate: 60, displayHz: 120, sills: false) == "asked every 15.7 ms of a 120 Hz display, for 60 a second", "…and the line says so: \(R.captureWords(rate: 60, displayHz: 120, sills: false))")
+
+// Of how many refreshes one is taken, on Sill's own.
+check(R.every(rate: 120, displayHz: 120, sills: true) == 1 && R.every(rate: 60, displayHz: 120, sills: true) == 2 && R.every(rate: 30, displayHz: 120, sills: true) == 4 && R.every(rate: 24, displayHz: 120, sills: true) == 5
+      && R.every(rate: 60, displayHz: 60, sills: true) == 1 && R.every(rate: 30, displayHz: 60, sills: true) == 2 && R.every(rate: 60, displayHz: 240, sills: true) == 4, "every refresh, every second, fourth, fifth")
+check(R.every(rate: 60, displayHz: 119.88, sills: true) == 2 && R.every(rate: 30, displayHz: 59.94, sills: true) == 2 && R.every(rate: 60, displayHz: 59.94, sills: true) == 1 && R.every(rate: 30, displayHz: 119.88, sills: true) == 4,
+      "a 119.88 or 59.94 Hz display as its round number")
+check(R.every(rate: 120, displayHz: 60, sills: true) == 1, "a display slower than the stream: each refresh")
+for (rate, hz) in [(60, 75.0), (60, 100), (60, 144), (90, 120), (50, 120), (60, 165), (45, 60)] {
+    check(R.every(rate: rate, displayHz: hz, sills: true) == nil, "\(rate) on \(hz) Hz: no even step")
+}
+check(R.every(rate: 60, displayHz: nil, sills: true) == nil && R.every(rate: 60, displayHz: 0, sills: true) == nil && R.every(rate: 0, displayHz: 120, sills: true) == nil, "no display known, one that reports none, no rate: none")
+
 // The old way, one frame's time: the log's medians in full motion, from the one constant (each within two frames).
 for (rate, hz, seen) in [(60, 60.0, 57.0), (75, 75.0, 70.0), (120, 120.0, 107.0), (30, 60.0, 29.0)] {
     let model = delivered(interval: 1 / Double(rate), displayHz: hz, late: R.late)
@@ -126,15 +157,15 @@ for (rate, hz, seen) in [(60, 60.0, 57.0), (75, 75.0, 70.0), (120, 120.0, 107.0)
 // The rule: the whole rate on a display at the stream's rate, every refresh on one it divides (EvenCap then takes its own),
 // about the rate on any other faster one, never under what the old way gave.
 for (rate, hz) in [(120, 120.0), (60, 60.0), (75, 75.0), (60, 59.94), (90, 90.0), (30, 30.0)] {
-    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz), displayHz: hz, late: R.late)
+    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz, sills: true), displayHz: hz, late: R.late)
     check(got > hz * 0.998 && got < hz * 1.002, "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got))")
 }
 for (rate, hz) in [(60, 120.0), (30, 120.0), (30, 60.0), (24, 120.0)] {
-    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz), displayHz: hz, late: R.late)
+    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz, sills: true), displayHz: hz, late: R.late)
     check(got > hz * 0.998 && got < hz * 1.002, "\(rate) on a \(hz) Hz display: every refresh given, \(String(format: "%.1f", got)) a second")
 }
 for (rate, hz) in [(60, 75.0), (90, 120.0), (24, 60.0), (60, 144.0)] {
-    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz), displayHz: hz, late: R.late)
+    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz, sills: true), displayHz: hz, late: R.late)
     let old = delivered(interval: 1 / Double(rate), displayHz: hz, late: R.late)
     check(got > Double(rate) * 0.985 && got < Double(rate) * 1.015 && got >= old,
           "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got)) (the old way \(String(format: "%.1f", old)))")
@@ -142,8 +173,8 @@ for (rate, hz) in [(60, 75.0), (90, 120.0), (24, 60.0), (60, 144.0)] {
 all("never over the rate asked by more than a twentieth or so (a rate just under the display's takes every refresh) where it does not divide the display's, nor over what the display shows, for any rate and display") {
     for rate in stride(from: 24, through: 120, by: 6) { for hz in [30.0, 50, 59.94, 60, 75, 100, 120, 144] {
         for known in [true, false] {
-            let got = delivered(interval: R.captureInterval(rate: rate, displayHz: known ? hz : nil), displayHz: hz, late: R.late)
-            if got > Double(rate) * 1.055, !known || R.every(rate: rate, displayHz: hz) == nil { return "\(rate) on \(hz) Hz (known \(known)): \(got)" }
+            let got = delivered(interval: R.captureInterval(rate: rate, displayHz: known ? hz : nil, sills: true), displayHz: hz, late: R.late)
+            if got > Double(rate) * 1.055, !known || R.every(rate: rate, displayHz: hz, sills: true) == nil { return "\(rate) on \(hz) Hz (known \(known)): \(got)" }
             if got > hz * 1.002 { return "\(rate) on \(hz) Hz (known \(known)): \(got), more than it shows" }
         }
     } }

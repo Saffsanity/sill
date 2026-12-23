@@ -57,16 +57,17 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     ///
     /// `displayHz`: the refresh rate of the display the content is on (nil when not known). Frames are asked for sooner
     /// than one frame's time apart (`StreamRate.captureInterval`), or the capture gives fewer than `fps`: 107 of 120. On a
-    /// display faster than `fps`, of the refreshes it gives every second or fourth goes on (`CappedFrames`), evenly.
-    func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, displayHz: Double? = nil, showsCursor: Bool,
+    /// display of Sill's own (`sillsDisplay`) faster than `fps`, of the refreshes it gives every second or fourth goes on
+    /// (`CappedFrames`), evenly; a faster one of the Mac's own is asked for `fps` a second and no more.
+    func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, displayHz: Double? = nil, sillsDisplay: Bool = false, showsCursor: Bool,
                sourceRect: CGRect? = nil, scaleWords: String? = nil) async throws {
         let config = SCStreamConfiguration()
         config.width = width
         config.height = height
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-        config.minimumFrameInterval = CMTime(value: Int64((StreamRate.captureInterval(rate: fps, displayHz: displayHz) * 1_000_000).rounded()),
+        config.minimumFrameInterval = CMTime(value: Int64((StreamRate.captureInterval(rate: fps, displayHz: displayHz, sills: sillsDisplay) * 1_000_000).rounded()),
                                              timescale: 1_000_000)
-        config.queueDepth = CappedFrames.buffers(rate: fps, displayHz: displayHz)   // headroom: a wedged encoder may keep one buffer forever
+        config.queueDepth = CappedFrames.buffers(rate: fps, displayHz: displayHz, sills: sillsDisplay)   // headroom: a wedged encoder may keep one buffer forever
         config.showsCursor = showsCursor
         config.colorSpaceName = CGColorSpace.sRGB
         if let sourceRect {
@@ -79,7 +80,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         // Register before starting: a stop error that arrives during start must not be swallowed
         // by the identity check in didStopWithError. It fails the start (`starting`).
-        let frames = CappedFrames(rate: fps, displayHz: displayHz, queue: queue) { [weak self] in self?.onFrame?($0, $1) }
+        let frames = CappedFrames(rate: fps, displayHz: displayHz, sills: sillsDisplay, queue: queue) { [weak self] in self?.onFrame?($0, $1) }
         streamLock.withLock { current = stream; self.frames = frames }
         framesSeen = 0
         do {
@@ -106,7 +107,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         lastStartFailure = nil
         let crop = sourceRect.map { String(format: " sourceRect (%.0f,%.0f,%.0f,%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
         print("Capture started: \(width)×\(height) @\(fps) fps, cursor \(showsCursor ? "in" : "out"), filter \(filter.contentRect.size) scale \(filter.pointPixelScale)"
-              + crop + (scaleWords.map { ", " + $0 } ?? "") + ", " + StreamRate.captureWords(rate: fps, displayHz: displayHz))
+              + crop + (scaleWords.map { ", " + $0 } ?? "") + ", " + StreamRate.captureWords(rate: fps, displayHz: displayHz, sills: sillsDisplay))
         onStarted?()
     }
 

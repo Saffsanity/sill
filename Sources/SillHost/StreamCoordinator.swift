@@ -2326,25 +2326,31 @@ package final class StreamCoordinator {
 
     /// The refresh rate of the display that a stream of `source` shows, as its capture starts: the Desktop's display, the
     /// one a window is staged on (`staged`) or the one it is on; nil for none known (a display that reports none, a locked
-    /// Mac's placeholder, the test pattern without a said display).
-    private func shownHz(_ source: StreamSource, picture: LockPolicy.Picture, staged: Bool) -> Double? {
+    /// Mac's placeholder, the test pattern without a said display). And whether that display is one of Sill's own, the only
+    /// ones a slower stream is captured from at every refresh (StreamRate.every; Noah, 2026-12-23).
+    private func shownHz(_ source: StreamSource, picture: LockPolicy.Picture, staged: Bool) -> (hz: Double?, sills: Bool) {
         switch source {
         case .desktop:
-            guard picture == .display, !synthetic || catalog.testDisplays != nil || testHeadlessMade else { return nil }
-            return desktopHz(onDisplay: desktopStreamDisplay)
-        case .window: return staged ? stage.displayHz : windowHz
-        default: return nil
+            guard picture == .display, !synthetic || catalog.testDisplays != nil || testHeadlessMade else { return (nil, false) }
+            return (desktopHz(onDisplay: desktopStreamDisplay), desktopOnSills(desktopStreamDisplay))
+        case .window(let id):
+            return staged ? (stage.displayHz, true) : (windowHz, Self.display(under: id).map { desktopOnSills($0) } ?? false)
+        default: return (nil, false)
         }
     }
 
     /// The refresh rate of the display that holds most of window `id`, read now from the window server.
     private static func displayHz(under id: CGWindowID) -> Double? {
+        display(under: id).flatMap { CGDisplayCopyDisplayMode($0) }.flatMap { StreamRate.usable($0.refreshRate) }
+    }
+
+    /// The display that holds most of window `id`, read now from the window server.
+    private static func display(under id: CGWindowID) -> CGDirectDisplayID? {
         guard let frame = liveBounds(of: id) else { return nil }
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
         guard CGGetDisplaysWithRect(frame, 16, &ids, &n) == .success else { return nil }
         func share(_ d: CGDirectDisplayID) -> CGFloat { let r = CGDisplayBounds(d).intersection(frame); return r.isNull ? 0 : r.width * r.height }
-        return ids.prefix(Int(n)).max { share($0) < share($1) }.flatMap { CGDisplayCopyDisplayMode($0) }
-            .flatMap { StreamRate.usable($0.refreshRate) }
+        return ids.prefix(Int(n)).max { share($0) < share($1) }
     }
 
     /// Try Again, from Settings › Virtual Display while the guard for #380 holds: Sill makes its displays again, and a
@@ -4352,7 +4358,7 @@ package final class StreamCoordinator {
                   + " (TEST ONLY: \(VirtualDesktopBudget.testEncoderVariable))")
             (width, height) = held
         }
-        let displayHz = shownHz(source, picture: picture, staged: sourceRect != nil)
+        let shown = shownHz(source, picture: picture, staged: sourceRect != nil), displayHz = shown.hz
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
                                   software: useSoftwareEncoder)
         enc.onHung = { [weak self, weak enc] in
@@ -4389,12 +4395,12 @@ package final class StreamCoordinator {
             stillCapture.start(width: width, height: height)
         } else if let filter {
             capture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
-            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz,
+            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: shown.sills,
                                     showsCursor: false, sourceRect: sourceRect,
                                     scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale))
         } else {
             syntheticCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
-            syntheticCapture.start(width: width, height: height, fps: fps)
+            syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: shown.sills)
         }
         encoder = enc
         encoderAsked = asked

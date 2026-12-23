@@ -22,9 +22,9 @@ final class CappedFrames: @unchecked Sendable {   // state is confined to `queue
     /// Made once and moved for each held frame (up to 90 a second); nil where every frame is taken.
     private var timer: DispatchSourceTimer?
 
-    /// `give` gets each frame taken, on `queue`.
-    init(rate: Int, displayHz: Double?, queue: DispatchQueue, give: @escaping (CVPixelBuffer, CMTime) -> Void) {
-        cap = EvenCap(rate: rate, displayHz: displayHz)
+    /// `sills`: the display is one of Sill's own, the only ones a slower stream is held on. `give` gets each frame taken, on `queue`.
+    init(rate: Int, displayHz: Double?, sills: Bool, queue: DispatchQueue, give: @escaping (CVPixelBuffer, CMTime) -> Void) {
+        cap = EvenCap(rate: rate, displayHz: displayHz, sills: sills)
         self.give = give
         guard cap.every > 1 else { return }
         let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)     // strict: not moved to save power
@@ -38,7 +38,7 @@ final class CappedFrames: @unchecked Sendable {   // state is confined to `queue
 
     /// The buffers a capture at this rate is given (SCStreamConfiguration.queueDepth): 5, for a wedged encoder may keep one
     /// for good, and one more for the frame held here.
-    static func buffers(rate: Int, displayHz: Double?) -> Int { (StreamRate.every(rate: rate, displayHz: displayHz) ?? 1) > 1 ? 6 : 5 }
+    static func buffers(rate: Int, displayHz: Double?, sills: Bool) -> Int { (StreamRate.every(rate: rate, displayHz: displayHz, sills: sills) ?? 1) > 1 ? 6 : 5 }
 
     /// A new picture from the capture.
     func came(_ buffer: CVPixelBuffer, _ pts: CMTime) {
