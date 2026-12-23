@@ -34,7 +34,7 @@ enum SpaceReader {
 
     /// The windows minimized to the Dock among `spaces`: the same call with every window (these options add the closed, the
     /// minimized and the hidden ones) that has the window server's mark of a minimized one. Read on macOS 27.3, 0.07 ms for
-    /// every Space at once: of 13 app windows on no screen, the one that Accessibility called minimized, and no other.
+    /// every Space at once: of 11 app windows on no screen, the one that Accessibility called minimized, and no other.
     private static let everyWindow: UInt32 = 7, minimizedMark: UInt64 = 1 << 60
 
     /// The Spaces now, with the windows open in each and the minimized ones; nil when the window server does not say.

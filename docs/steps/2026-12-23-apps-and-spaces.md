@@ -8,7 +8,7 @@ the app was opened from (the third of several, not the first); the first press g
 
 - **Which windows are minimized** is read from the window server by the call that already reads the Spaces (`SpaceReader`), asked
   for the windows with its own mark of a minimized one (bit 60 of their tags): 0.07 ms for every Space at once, no
-  permission. Tried read-only on this Mac (27.3): of 13 app windows on no screen, exactly the one Accessibility called
+  permission. Tried read-only on this Mac (27.3): of 11 app windows on no screen, exactly the one Accessibility called
   minimized. One reading of one window: on a macOS where the mark differs, none is listed, as before.
 - **The list** (`WindowCatalog.listed`) is what it was (`infos`) with those windows among them, each in the place it had,
   `WindowInfo.minimized` true. `infos` and `windows` stay without them, so nothing that streams, launches, restores or
