@@ -1077,6 +1077,9 @@ final class StreamClient: ObservableObject {
     /// DeviceTakes): everything, as each connection starts. Main thread.
     private var hostTakes: Int?
     private var takesSaid = DeviceTakes.everything
+    /// Sill has been away for `BackgroundStay.settle` with nothing keeping it running, and the look that says so.
+    private var leftSill = false
+    private var leaveWork: DispatchWorkItem?
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
@@ -1715,6 +1718,21 @@ final class StreamClient: ObservableObject {
         let running = PictureInPicturePolicy.running(appForeground: !appInBackground, pip: pictureInPictureState)
         guard running != appInForeground else { return }
         appInForeground = running
+        // Nobody sees the picture once Sill has been away for a moment with nothing keeping it running: the Mac stops
+        // sending it (`updateTakes`), and sends a full frame as soon as someone does again.
+        leaveWork?.cancel(); leaveWork = nil
+        if running {
+            leftSill = false
+            updateTakes()
+        } else {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, !self.appInForeground else { return }
+                self.leftSill = true
+                self.updateTakes()
+            }
+            leaveWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + BackgroundStay.settle, execute: work)
+        }
         #if DEBUG
         if appInBackground, Self.pictureInPictureOn {
             print("pip: Sill " + (running ? "runs as in the foreground: Picture in Picture keeps it running" : "is in the background"))
@@ -4997,7 +5015,7 @@ final class StreamClient: ObservableObject {
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
     private var takesNow: DeviceTakes {
-        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle)
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format

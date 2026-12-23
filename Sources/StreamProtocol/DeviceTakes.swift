@@ -37,9 +37,9 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
 
     /// What a device takes now. No sound while it is `muted`, unless it is `recording` the stream (its movie has the sound
-    /// whatever Mute says).
-    public static func now(muted: Bool, recording: Bool) -> DeviceTakes {
-        DeviceTakes(sound: recording || !muted)
+    /// whatever Mute says). Nothing at all once its person has `left` Sill: nobody sees the picture or hears the sound.
+    public static func now(muted: Bool, recording: Bool, left: Bool) -> DeviceTakes {
+        DeviceTakes(picture: !left, sound: !left && (recording || !muted))
     }
 
     /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.

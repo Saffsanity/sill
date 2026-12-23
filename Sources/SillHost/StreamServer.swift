@@ -213,6 +213,8 @@ final class StreamServer {
         var takesTextFocus = false
         /// What it takes of the stream now, by its last kind 65 (DeviceTakes): everything, until it says otherwise.
         var takes = DeviceTakes.everything
+        /// When a keyframe was last asked for as it took the picture again (system uptime).
+        var pictureBackAt = -Double.infinity
         var lastTakesPrint = 0.0  // CFAbsoluteTime of the last line that says so, to rate-limit the log
         var textFocusOn = false
         var lastTextFocus: TextFocus?
@@ -387,6 +389,8 @@ final class StreamServer {
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
             // A kind 26 just sent keeps its link awake this turn.
             if reported.contains(id) { continue }
+            // It takes no picture now (DeviceTakes): its radio may rest.
+            if !client.takes.takesPicture { continue }
             // Over TLS every record costs CPU (the remote plan's H20): skip a tick right after
             // anything else went out. The link is busy anyway, so the device's radio stays awake
             // exactly as before. The plain door keeps every tick.
@@ -429,7 +433,7 @@ final class StreamServer {
         var sent = Set<ObjectIdentifier>()
         var watched = false
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
-            guard let report = reading.report(for: id, seen: client.inputsRead) else {
+            guard client.takes.takesPicture, let report = reading.report(for: id, seen: client.inputsRead) else {
                 client.lastPointer = nil
                 continue
             }
@@ -1401,6 +1405,7 @@ final class StreamServer {
         client.lastHeardAt = client.connectedAt
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
+        updatePictureRests()
         onClientCountChanged?(clients.count)
         updateTicking()
         updateSweep()
@@ -1857,6 +1862,7 @@ final class StreamServer {
         onClientCountChanged?(clients.count)
         updateTicking()
         updateSweep()
+        updatePictureRests()
         if client.audioCodec != nil { updateAudioListeners() }
         if client.statsOn { statsSubscribersChanged() }
     }
@@ -2068,7 +2074,7 @@ final class StreamServer {
         }
         let since = lastFrameAt.map { ProcessInfo.processInfo.systemUptime - $0 }
         guard client.connection.state == .ready,
-              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe,
+              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe && client.takes.takesPicture,
                                    keyframesInFlight: client.keyframesInFlight.count, sinceFrame: since) else { return }
         client.fileSlot = nil
         client.lastSentAt = Date().timeIntervalSince1970
@@ -2321,10 +2327,55 @@ final class StreamServer {
 
     /// On `queue`: `client` said it takes something else of the stream than `before` (kind 65).
     private func takesChanged(_ client: Client, from before: DeviceTakes) {
-        if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
+        if client.takes.takesPicture != before.takesPicture {
+            saysTakes(client, client.takes.takesPicture ? "takes the picture again" : "takes no picture for now")
+            pictureTaken(by: client)
+        } else if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
             saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
-            updateAudioListeners()
         }
+        updateAudioListeners()
+    }
+
+    /// On `queue`: `client` takes no picture from now on, or takes it again (its person left Sill, or is back). While it
+    /// takes none, nothing is asked for it and nothing counts against its link, as before its first keyframe; back, it
+    /// starts with a keyframe asked for at once, as when a device joins (at most one a second for each).
+    private func pictureTaken(by client: Client) {
+        updatePictureRests()
+        client.keyframeWanted = false
+        client.needsKeyframe = true
+        client.awaitingFirstKeyframe = !client.takes.takesPicture
+        guard client.takes.takesPicture else { return }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let wait = client.pictureBackAt + 1 - uptime
+        client.pictureBackAt = uptime + max(0, wait)
+        guard wait > 0 else { askKeyframeBack(for: client); return }
+        queue.asyncAfter(deadline: .now() + wait) { [weak self, weak client] in
+            guard let self, let client, self.clients[ObjectIdentifier(client.connection)] === client,
+                  client.takes.takesPicture, client.needsKeyframe else { return }
+            self.askKeyframeBack(for: client)
+        }
+    }
+
+    /// The keyframe `client`'s picture comes back with, counted as asked for on its behalf, so the pacing asks for
+    /// another only if this one does not come.
+    private func askKeyframeBack(for client: Client) {
+        if client.route.isRemote {
+            lastRemoteKeyframeRequest = Date().timeIntervalSince1970
+        } else {
+            homeKeyframeRequests.recordRequest(now: ProcessInfo.processInfo.systemUptime)
+            client.homePacing.requested()
+        }
+        onKeyframeNeeded?()
+    }
+
+    /// Whether there are devices and none of them takes the picture now: the encoder then keeps the newest frame and
+    /// encodes none (HEVCEncoder.rests). Read from the capture's queue, written on `queue`.
+    private let restLock = NSLock()
+    private var rests = false
+    var pictureRests: Bool { restLock.withLock { rests } }
+    private func updatePictureRests() {
+        let now = !clients.isEmpty && !clients.values.contains { $0.takes.takesPicture }
+        restLock.withLock { rests = now }
     }
 
     /// One line of what a device takes, once a second at most for each.
@@ -2434,6 +2485,11 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
+                // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
+                if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
+                    if message.kind == .frame { Stats.shared.bump("net.rest") }
+                    continue
+                }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.

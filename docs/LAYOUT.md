@@ -2051,7 +2051,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
   in StreamScreen.swift take it, issue #113), `BackgroundStay` (Stay Connected in the Background, PR #448:
   `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
-  time as Sill leaves; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
+  time as Sill leaves; how soon after it the picture stops, `settle`; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
   off unless turned on: Arrow Keys, `Sill.arrowKeys`, offered on an iPhone alone, issue #287, PR #315, and Function
   Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:

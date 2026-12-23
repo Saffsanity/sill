@@ -319,10 +319,23 @@ final class HEVCEncoder {
         if let admission { count(admission) }
     }
 
+    /// Every connected device says it takes no picture now (the server's `pictureRests`): a captured frame is kept as the
+    /// last one, for the keyframe the first device back asks for, and none is encoded. Set before the first frame.
+    var rests: (() -> Bool)?
+
     /// Capture queue. Returns at once.
     func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+        let resting = rests?() == true
         lock.lock()
         let now = CACurrentMediaTime()
+        // A session's first frame always goes in: it brings the parameter sets.
+        if resting, !mailbox.dead, lastFrame != nil {
+            lastFrame = pixelBuffer
+            lastFrameAt = now
+            lock.unlock()
+            bump("enc.rest")
+            return
+        }
         if !mailbox.dead { slowState?.captured(at: now) }
         let admission = admitLocked(Frame(buffer: pixelBuffer, pts: pts), now: now)
         lock.unlock()

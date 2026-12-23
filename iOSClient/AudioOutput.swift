@@ -584,6 +584,7 @@ final class AudioOutput {
 
     private func foregroundChanged() {
         updateSilence()
+        if heard { quietSince = CACurrentMediaTime() }      // the Mac's sound comes back where it is, never held
         if !heard { stopEngine(reason: pictureInPicture.active ? "Picture in Picture paused" : "in the background", fade: true) }
     }
 

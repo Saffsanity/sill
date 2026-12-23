@@ -224,8 +224,10 @@ MUTANTS = [
     ("told to an older host", "DeviceTakes.swift", "{ (listed ?? 0) >= generation }", "{ (listed ?? 1) >= generation }"),
     ("a later host told nothing", "DeviceTakes.swift", "{ (listed ?? 0) >= generation }", "{ listed == generation }"),
     ("said again unchanged", "DeviceTakes.swift", "hostSays(listed) && now != said ? now : nil", "hostSays(listed) ? now : nil"),
-    ("a muted device takes the sound", "DeviceTakes.swift", "recording || !muted", "true"),
-    ("a muted recording without its sound", "DeviceTakes.swift", "recording || !muted", "!muted"),
+    ("a muted device takes the sound", "DeviceTakes.swift", "(recording || !muted)", "true"),
+    ("a muted recording without its sound", "DeviceTakes.swift", "(recording || !muted)", "!muted"),
+    ("the picture sent to nobody", "DeviceTakes.swift", "picture: !left, ", ""),
+    ("the sound sent to nobody", "DeviceTakes.swift", "sound: !left && ", "sound: "),
     # Text focus (kind 64, TextFocus): the hello's and the list's textFocus, the host's message, the device's switch.
     ("kind 64 as 65", "StreamMessage.swift", "    case textFocus = 64", "    case textFocus = 251"),
     ("the hello's textFocus not on the wire", "Compatibility.swift", "    public var textFocus: Int?\n", "    public var textFocus: Int? { get { nil } set {} }\n"),

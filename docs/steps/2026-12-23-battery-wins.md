@@ -9,3 +9,10 @@ A6; each is a commit of its own here, so any one can be dropped. Its section B, 
 - **A1, silence is not sent** (docs/audio-plan.md, "Silence is not sent").
 - **A2, a muted device gets no sound** (docs/audio-plan.md, "A muted device gets none"): it tells the Mac (kind 65), which sends it none
   and encodes none while nobody hears it.
+- **A3, the picture stops 3 s after Sill is left** (`BackgroundStay.settle`; kind 65's `picture`): Stay Connected in the Background goes
+  on keeping the connection, but the full picture came along for up to 30 s, 75 MB of cellular data at worst. Now the Mac sends that
+  device no picture, no sound, no ticks and no pointer, and the encoder encodes nothing while no other device takes the picture
+  (`StreamServer.pictureRests`, `HEVCEncoder.rests`: the newest captured frame is kept). As Sill comes forward the device takes the
+  picture again and the Mac sends a keyframe at once, of the newest frame, as when a device joins. Picture in Picture counts as
+  Sill running, so its picture goes on; a glance under 3 s costs nothing. A window of Sill's alone in the background on an iPad, with
+  another in front, still gets its picture.

@@ -51,9 +51,10 @@ for bits in 0..<16 {
           "asks: switch \(on), session \(connected), runs anyway \(runs), asked \(asked)")
 }
 
+check(B.settle >= 2 && B.settle <= 5, "the picture stops soon after Sill is left, never at a glance away")
 check(B.title == "Stay Connected in the Background", "the title")
 let words = B.footnote(mac: "Studio")
-check(words.contains("Studio keeps streaming") && words.contains("about 30 seconds at most"), "the footnote says that the Mac goes on, and for how long")
+check(words.contains("Studio keeps your session") && words.contains("about 30 seconds at most"), "the footnote says that the Mac keeps the session, and for how long")
 check(words.contains("the session ends") && words.contains("connects again"), "…what happens then")
 check(words.contains("battery") && words.contains("cellular data"), "…and what it costs")
 
