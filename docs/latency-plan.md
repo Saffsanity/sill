@@ -9,7 +9,7 @@ screen shows. **No figure of a real device is in here yet**: the first run is No
 ## How
 
 1. **The Mac's window** (`Scripts/latency/codewindow.swift`, a tool started by hand, not part of Sill.app). At each refresh of the display
-   it is on, it draws the Mac's clock as black and white squares (iOSClient/LatencyCode.swift): the time to a tenth of a millisecond, the
+   it is on, it draws the Mac's clock as black and white squares (Sources/StreamProtocol/LatencyCode.swift): the time to a tenth of a millisecond, the
    wait to that display's refresh by macOS's word, the clicks it had and how long ago the last was, and 16 bits that check them.
 2. **The device** (`-SillLatency 1`, DEBUG builds; iOSClient/LatencyTest.swift) reads the code of each picture as the screen takes it:
    - **iOS's layer**, which Sill uses unless Picture Smoothing is on: at each refresh, the picture iOS says is on the screen

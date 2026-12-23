@@ -112,9 +112,9 @@ for name, text in files.items():
     if begun > still:
         implicit[name] = [begun]
 rule(not implicit, "every transaction but the level's moves its layers at once", f"{said(implicit)}: setDisableActions(true), or ScreenPace.range()")
-only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "LatencyTest.swift": 1},
-     "the display links are the full rate's, the picture's, a scroll's coast and three tests'", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
-only(r"\bTimelineView\(", {"CoverTurningKeeper.swift": 1}, "the one timeline is a DEBUG view's", "a timeline draws at its own rhythm: animate with a declared curve")
+only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "PictureLook.swift": 1},
+     "the display links are the full rate's, the picture's, a scroll's coast and the tests'", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
+only(r"\bTimelineView\(", {"CoverTurningKeeper.swift": 1, "ConnectionTestPage.swift": 1}, "the timelines are a DEBUG view's and the Connection Test's seconds, twice a second", "a timeline draws at its own rhythm: animate with a declared curve")
 
 # 4. What moves that nothing animates says so.
 rule("if place != cursorLayer.position { Moves.moved() }" in files.get("HEVCDisplayView.swift", ""), "the pointer says when it moves", "HEVCDisplayView.placeCursor")

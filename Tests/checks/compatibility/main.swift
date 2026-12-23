@@ -219,6 +219,14 @@ check(Wire.decode(WindowList.self, from: Wire.encode(statsList))?.stats == 1, "t
 check(Wire.decode(ReaderBefore.self, from: Wire.encode(statsList)).map { $0.macName == "Mac mini" } == true, "a reader from before it skips stats")
 check(Wire.decode(ListOf062.self, from: Wire.encode(statsList)).map { $0.macName == "Mac mini" } == true, "0.6.2's reader skips stats")
 check(decodedOld?.stats == nil, "an older host's list: stats nil")
+// Connection Test (kind 62, ConnectionTestWire.swift): said on both sides, skipped by a reader from before it.
+var testHello = Hello(appVersion: "0.8.0"), testList = WindowList(macName: "Mac mini", windows: [], active: .desktop, launchID: "L", hostVersion: "0.8.0", protocol: 1)
+check(!json(testHello).contains("connectionTest") && !json(testList).contains("connectionTest"), "without it the key is left out")
+testHello.connectionTest = ConnectionTestWire.generation; testList.connectionTest = ConnectionTestWire.generation
+check(json(testHello).contains(#""connectionTest":1"#) && json(testList).contains(#""connectionTest":1"#), "a hello and a list that take kind 62 say connectionTest 1")
+check(Wire.decode(Hello.self, from: Wire.encode(testHello))?.connectionTest == 1 && Wire.decode(WindowList.self, from: Wire.encode(testList))?.connectionTest == 1, "both round-trip")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(testList)).map { $0.macName == "Mac mini" } == true, "a reader from before it skips it")
+check(StreamMessageKind(rawValue: 62) == .connectionTest, "kind 62 is the Connection Test's")
 check(StatsWire.hostSends(1) && !StatsWire.hostSends(nil) && !StatsWire.hostSends(0), "a device asks only a host whose list says stats 1 or more")
 // The ask, byte for byte, and what a host makes of any payload.
 check(String(decoding: StatsWire.subscription, as: UTF8.self) == "{}", "the subscription is {}")

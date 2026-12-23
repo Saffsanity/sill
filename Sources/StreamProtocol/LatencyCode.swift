@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 
 /// The time written into the picture (docs/latency-plan.md): the Mac tool (Scripts/latency) draws its clock as black and white
@@ -9,32 +8,37 @@ import Foundation
 /// bitrate; a square neither clearly black nor clearly white, or a sum that does not fit, and the picture counts as not read:
 /// never as a wrong time.
 ///
-/// Pure: Foundation only. Compiled into the app (DEBUG), the Mac's tools and Tests/checks/latency.
-enum LatencyCode {
-    static let columns = 17
+/// The Connection Test's picture carries it too (docs/connection-test-plan.md): the host draws it, the device reads it.
+///
+/// Pure: Foundation only. Compiled into both apps, the Mac's tools and Tests/checks/latency.
+public enum LatencyCode {
+    public static let columns = 17
     /// The alternating row and the four with bits.
-    static let rows = 5
+    public static let rows = 5
 
     /// What a code says.
-    struct Reading: Equatable {
+    public struct Reading: Equatable {
         /// The Mac's wall clock as it drew, in tenths of a millisecond, the last `timeWrap` of them.
-        var time: Int
+        public var time: Int
         /// The clicks the window has had, the last `tapWrap` of them.
-        var taps = 0
+        public var taps = 0
         /// Tenths of a millisecond from the last click to this drawing; `tapAgeNone`: longer ago, or none yet.
-        var tapAge = LatencyCode.tapAgeNone
+        public var tapAge = LatencyCode.tapAgeNone
         /// Tenths of a millisecond from this drawing to the display's refresh it is for, by macOS's word; `refreshNone`: not known.
-        var toRefresh = LatencyCode.refreshNone
+        public var toRefresh = LatencyCode.refreshNone
+        public init(time: Int, taps: Int = 0, tapAge: Int = LatencyCode.tapAgeNone, toRefresh: Int = LatencyCode.refreshNone) {
+            self.time = time; self.taps = taps; self.tapAge = tapAge; self.toRefresh = toRefresh
+        }
     }
 
-    static let timeBits = 26, tapBits = 6, ageBits = 12, refreshBits = 8
-    static let timeWrap = 1 << timeBits         // 1 h 51 min
-    static let tapWrap = 1 << tapBits
-    static let tapAgeNone = (1 << ageBits) - 1
-    static let refreshNone = (1 << refreshBits) - 1
+    public static let timeBits = 26, tapBits = 6, ageBits = 12, refreshBits = 8
+    public static let timeWrap = 1 << timeBits         // 1 h 51 min
+    public static let tapWrap = 1 << tapBits
+    public static let tapAgeNone = (1 << ageBits) - 1
+    public static let refreshNone = (1 << refreshBits) - 1
 
     /// A reading from the Mac's clock (seconds since 1970) and what goes with it (seconds; nil: none).
-    static func reading(at wall: Double, taps: Int, tapAge: Double?, toRefresh: Double?) -> Reading {
+    public static func reading(at wall: Double, taps: Int, tapAge: Double?, toRefresh: Double?) -> Reading {
         func tenths(_ s: Double?, none: Int) -> Int {
             guard let s, s.isFinite, s >= 0, s * 10_000 < Double(none) else { return none }
             return min(none - 1, Int((s * 10_000).rounded()))
@@ -44,7 +48,7 @@ enum LatencyCode {
     }
 
     /// The whole time (seconds since 1970) a reading's `time` stands for: the one nearest `near`.
-    static func whole(_ time: Int, near: Double) -> Double {
+    public static func whole(_ time: Int, near: Double) -> Double {
         let wrap = Double(timeWrap), n = near * 10_000
         return (Double(time) + ((n - Double(time)) / wrap).rounded() * wrap) / 10_000
     }
@@ -60,7 +64,7 @@ enum LatencyCode {
     }
 
     /// CRC-16 (CCITT, 0xFFFF first), a bit at a time.
-    static func check(_ bits: [Bool]) -> Int {
+    public static func check(_ bits: [Bool]) -> Int {
         var crc = 0xFFFF
         for b in bits {
             let top = (crc >> 15) & 1 == 1
@@ -71,14 +75,14 @@ enum LatencyCode {
     }
 
     /// The squares, row by row, true for black.
-    static func squares(_ r: Reading) -> [[Bool]] {
+    public static func squares(_ r: Reading) -> [[Bool]] {
         var all = bits(r)
         let sum = check(all)
         for b in (0..<16).reversed() { all.append((sum >> b) & 1 == 1) }
         return [(0..<columns).map { $0 % 2 == 0 }] + (0..<4).map { row in Array(all[row * columns..<(row + 1) * columns]) }
     }
 
-    static func reading(_ squares: [Bool]) -> Reading? {
+    public static func reading(_ squares: [Bool]) -> Reading? {
         guard squares.count == 4 * columns else { return nil }
         let body = squares.count - 16
         func number(_ from: Int, _ count: Int) -> Int { squares[from..<(from + count)].reduce(0) { $0 << 1 | ($1 ? 1 : 0) } }
@@ -91,20 +95,20 @@ enum LatencyCode {
     // MARK: In a picture
 
     /// One plane of a picture whose bytes say how bright it is: `step` bytes from pixel to pixel, the first at `base`.
-    struct Plane {
-        var base: UnsafePointer<UInt8>
-        var width: Int, height: Int, row: Int, step: Int
-        init(base: UnsafePointer<UInt8>, width: Int, height: Int, row: Int, step: Int) {
+    public struct Plane {
+        public var base: UnsafePointer<UInt8>
+        public var width: Int, height: Int, row: Int, step: Int
+        public init(base: UnsafePointer<UInt8>, width: Int, height: Int, row: Int, step: Int) {
             self.base = base; self.width = width; self.height = height; self.row = row; self.step = step
         }
         @inline(__always) func at(_ x: Int, _ y: Int) -> Int { Int(base[y * row + x * step]) }
     }
 
     /// Where a code is: the top left corner of its first square, and a square's side, in pixels.
-    struct Place: Equatable { var x: Double, y: Double, side: Double }
+    public struct Place: Equatable { var x: Double, y: Double, side: Double }
 
     /// The code at `place`; nil where there is none, or one that cannot be read for sure.
-    static func read(_ p: Plane, at place: Place) -> Reading? {
+    public static func read(_ p: Plane, at place: Place) -> Reading? {
         let end = Double(columns) * place.side, bottom = Double(rows) * place.side
         guard place.side >= 4, place.x >= 0, place.y >= 0, place.x + end <= Double(p.width), place.y + bottom <= Double(p.height) else { return nil }
         // Five points of a square, well inside it: the encoder blurs the edges.
@@ -134,7 +138,7 @@ enum LatencyCode {
 
     /// Looks for a code anywhere in the picture, of squares of 8 pixels or more: on every fourth line, seventeen runs of black
     /// and white as long as each other.
-    static func find(_ p: Plane) -> (place: Place, reading: Reading)? {
+    public static func find(_ p: Plane) -> (place: Place, reading: Reading)? {
         guard p.width > columns * 8, p.height > rows * 8 else { return nil }
         var starts = [Int](repeating: 0, count: columns + 1)        // where the last runs began, the oldest first
         for y in stride(from: 2, to: p.height, by: 4) {
@@ -169,4 +173,3 @@ enum LatencyCode {
         return Place(x: Double(starts[0]), y: Double(top), side: side)
     }
 }
-#endif

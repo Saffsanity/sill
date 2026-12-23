@@ -211,6 +211,9 @@ final class StreamServer {
         var takesTextFocus = false
         var textFocusOn = false
         var lastTextFocus: TextFocus?
+        /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
+        var takesTest = false
+        var testHolds = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -1437,6 +1440,8 @@ final class StreamServer {
         client.lastHeardAt = client.connectedAt
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
+        // Another device's picture comes before a test.
+        if test.owner != nil { endTest(told: .streaming) }
         onClientCountChanged?(clients.count)
         directDevicesChanged()
         updateTicking()
@@ -1705,6 +1710,7 @@ final class StreamServer {
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
         client.takesStats = StatsWire.deviceTakes(hello.stats)
         client.takesTextFocus = TextFocusPolicy.takesTextFocus(hello)
+        client.takesTest = ConnectionTestWire.takes(hello.connectionTest)
         if client.takesTextFocus { textFocusAsked(true, by: client) }
         updateAudioListeners()
         onClientHello?(c, hello)
@@ -1749,6 +1755,7 @@ final class StreamServer {
         let uptime = ProcessInfo.processInfo.systemUptime
         let since = lastSweepAt
         lastSweepAt = now
+        if test.expired(uptime) { endTest(told: .stopped) }
         var waiting: [Client] = []
         var homeWaiting: [Client] = []
         var otherHomeKeyframeInFlight = false
@@ -1897,6 +1904,7 @@ final class StreamServer {
         updateSweep()
         if client.audioCodec != nil { updateAudioListeners() }
         if client.statsOn { statsSubscribersChanged() }
+        if test.owner == id { endTest(told: nil) }
     }
 
     /// The source is changing: forget the old parameter sets and make every client wait for
@@ -2316,6 +2324,9 @@ final class StreamServer {
                     // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
                     // anything else changes nothing. Read here, never by the coordinator.
                     if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, by: client) }
+                } else if header.kind == .connectionTest {
+                    // Connection Test: a device's step or its padding, from one whose hello said it takes the kind.
+                    if client.takesTest { self.testMessage(payload, from: client) }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.
                 } else if header.kind == .gamepad {
@@ -2457,6 +2468,13 @@ final class StreamServer {
                 if message.kind == .frame, client.imageBusy {
                     // A clipboard image waits for this connection or crosses it: the picture waits for it, not
                     // counted against its link, and comes back through a keyframe (`imageCrossed`).
+                    Stats.shared.bump("net.waitKey")
+                    client.needsKeyframe = true
+                    continue
+                }
+                if message.kind == .frame, client.testHolds {
+                    // A Connection Test measures this connection's speed: the picture waits, not counted against its
+                    // link, and comes back through a keyframe (`testReleases`).
                     Stats.shared.bump("net.waitKey")
                     client.needsKeyframe = true
                     continue
@@ -2828,6 +2846,188 @@ final class StreamServer {
         client.endedByMac = .stalled   // the darkening's drop (run 9 of PR #400): the Mac ended it, its link stuck
         client.connection.cancel()   // its state handler removes it from `clients`
         return true
+    }
+
+    // MARK: Connection Test (kind 62, ConnectionTestWire.swift; docs/connection-test-plan.md)
+    //
+    // A device's steps, one test at a time (ConnectionTestTurn, which holds each to its order, its bytes and its seconds). The
+    // speeds are measured here, on the stream's own connection: padding of 64 KB a piece for 2 s, no more of it waiting than 50 ms
+    // of what goes through, each way; the device's frames wait meanwhile (`testHolds`). The rest is the coordinator's
+    // (`onTestAsk`). Nothing of it runs without a device's `start`.
+
+    /// The running test; on `queue`, its clock the system's uptime.
+    private var test = ConnectionTestTurn<ObjectIdentifier>()
+    /// A step for the coordinator: `start`, with why the speeds will not be done as far as the server knows, `picture`, `result`.
+    /// Called on the network queue.
+    var onTestAsk: ((NWConnection, ConnectionTestWire.Ask, ConnectionTest.Skip?) -> Void)?
+    /// The test is over, whoever ended it: its picture stops. Called on the network queue.
+    var onTestEnded: (() -> Void)?
+
+    /// The Mac's padding on its way out.
+    private final class TestBurst {
+        let test: Int
+        let piece = ConnectionTestWire.padding(now: Date().timeIntervalSince1970)
+        let most: Int
+        let began = ProcessInfo.processInfo.systemUptime
+        let report: NWConnection.PendingDataTransferReport
+        var handed = 0, waiting = 0, taken = 0
+        var over = false
+        init(test: Int, most: Int, report: NWConnection.PendingDataTransferReport) { self.test = test; self.most = most; self.report = report }
+    }
+    private var testBurst: TestBurst?
+
+    /// On `queue`: kind 62 from a device that takes it.
+    private func testMessage(_ payload: Data, from client: Client) {
+        let id = ObjectIdentifier(client.connection), now = ProcessInfo.processInfo.systemUptime
+        switch ConnectionTestWire.Message.parse(payload) {
+        case .padding(let bytes)?:
+            if !test.padding(bytes + StreamMessage.headerLength, from: id, now: now) { endTest(told: .other) }
+        case .ask(let ask)?:
+            guard let step = ask.step.flatMap(ConnectionTestWire.Step.init(rawValue:)), let n = ask.test else { return }
+            let away = client.route.isRemote || ask.away == true
+            if step == .start {
+                let skip: ConnectionTest.Skip? = clients.count > 1 ? .streaming : nil
+                if test.owner == id { endTest(told: nil) }
+                guard test.start(id, test: n, away: away, speedSkip: skip, now: now) else {
+                    var no = ConnectionTestWire.Answer(test: n, to: .start)
+                    no.speedSkip = ConnectionTest.Skip.streaming.rawValue; no.pictureSkip = no.speedSkip
+                    answer(no, client)
+                    return
+                }
+                onTestAsk?(client.connection, ask, skip)
+                return
+            }
+            guard test.takes(step, from: id, test: n, now: now) else {
+                // A speed it will not do: said, so the device never waits for it.
+                if step == .down || step == .up || step == .upEnd {
+                    var no = ConnectionTestWire.Answer(test: n, to: step)
+                    no.speedSkip = ConnectionTest.Skip.other.rawValue
+                    answer(no, client)
+                }
+                return
+            }
+            switch step {
+            case .down:
+                client.testHolds = true
+                let b = TestBurst(test: n, most: ConnectionTest.Limits.burstBytes(away: test.away, up: false),
+                                  report: client.connection.startDataTransferReport())
+                testBurst = b
+                pumpTest(client, b)
+            case .up:
+                client.testHolds = true
+                answer(ConnectionTestWire.Answer(test: n, to: .up), client)
+            case .upEnd:
+                var a = ConnectionTestWire.Answer(test: n, to: .upEnd)
+                a.mbps = test.burst.mbps
+                answer(a, client)
+                testReleases(client)
+            case .picture, .result:
+                testReleases(client)
+                onTestAsk?(client.connection, ask, nil)
+            case .end: endTest(told: nil)
+            case .start: break
+            }
+        case .answer?, nil: break
+        }
+    }
+
+    private func answer(_ a: ConnectionTestWire.Answer, _ client: Client) {
+        let payload = ConnectionTestWire.payload(a)
+        guard payload.count <= ConnectionTestWire.maxJSON else { return }
+        send(StreamMessage(kind: .connectionTest, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload).serialized(), to: client)
+    }
+
+    /// The coordinator's answer to the test's device; dropped once that test is over. `refuses`: why the speeds are not done
+    /// after all. Thread-safe.
+    func answerTest(_ a: ConnectionTestWire.Answer, to connection: NWConnection, refuses: ConnectionTest.Skip? = nil) {
+        queue.async { [self] in
+            guard test.owner == ObjectIdentifier(connection), a.test == test.test, let client = clients[ObjectIdentifier(connection)] else { return }
+            if let refuses { test.refuseSpeeds(refuses) }
+            test.works(now: ProcessInfo.processInfo.systemUptime)
+            answer(a, client)
+        }
+    }
+
+    /// The Mac's end of the test's connection: its interface, kind 58's word for it, its speed, and whether the device is away.
+    func testLink(of connection: NWConnection) async -> (interface: String?, link: String?, speed: Int?, away: Bool)? {
+        await withCheckedContinuation { done in
+            queue.async { [self] in
+                guard let client = clients[ObjectIdentifier(connection)] else { done.resume(returning: nil); return }
+                done.resume(returning: (arrival(of: connection).interface, linkWord(client), client.linkMbps, client.route.isRemote))
+            }
+        }
+    }
+
+    /// On `queue`: the next pieces, as long as little enough waits; at the burst's end what TCP had to send again, and the answer.
+    /// Counted as a part of a file is (`pumpFileSlot`): the picture's own counts never see it.
+    private func pumpTest(_ client: Client, _ b: TestBurst) {
+        guard testBurst === b, !b.over, clients[ObjectIdentifier(client.connection)] === client, !client.evicted else { return }
+        while true {
+            let ran = ProcessInfo.processInfo.systemUptime - b.began
+            guard ran < ConnectionTest.Limits.burst, b.handed + b.piece.count <= b.most else { finishTestBurst(client, b); return }
+            guard b.waiting < ConnectionTest.Limits.waiting(bytesPerSecond: Double(b.taken) / max(ran, 0.05)) else { return }
+            let count = b.piece.count
+            b.handed += count; b.waiting += count
+            client.pendingBytes += count
+            client.lastSentAt = Date().timeIntervalSince1970
+            client.connection.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
+                guard let client else { return }
+                b.waiting -= count; b.taken += count
+                client.pendingBytes -= count
+                client.takenThisSecond += count
+                client.lastProgressAt = Date().timeIntervalSince1970
+                if !client.route.isRemote { client.homePacing.bytesTaken(pendingBytes: client.pendingBytes) }
+                if client.oldestUnackedFrameAt != nil {
+                    client.oldestUnackedFrameAt = (client.inflightFrames <= 0 && client.pendingBytes <= 0) ? nil : Date().timeIntervalSince1970
+                }
+                self?.pumpTest(client, b)
+            })
+        }
+    }
+
+    private func finishTestBurst(_ client: Client, _ b: TestBurst) {
+        b.over = true
+        var said = false
+        let say = { [weak self, weak client] (resent: Double?) in
+            guard let self, let client, !said else { return }
+            said = true
+            guard self.testBurst === b, self.test.test == b.test, self.test.owner == ObjectIdentifier(client.connection) else { return }
+            self.testBurst = nil
+            var a = ConnectionTestWire.Answer(test: b.test, to: .down)
+            a.resent = resent
+            self.test.works(now: ProcessInfo.processInfo.systemUptime)
+            self.answer(a, client)
+        }
+        b.report.collect(queue: queue) { r in
+            let p = r.aggregatePathReport
+            say(p.sentTransportByteCount > 0 ? (Double(p.retransmittedTransportByteCount) / Double(p.sentTransportByteCount) * 1000).rounded() / 10 : nil)
+        }
+        queue.asyncAfter(deadline: .now() + 1) { say(nil) }
+    }
+
+    /// On `queue`: the device's frames go again, from a keyframe.
+    private func testReleases(_ client: Client) {
+        guard client.testHolds else { return }
+        client.testHolds = false
+        client.needsKeyframe = true
+        onKeyframeNeeded?()
+    }
+
+    /// On `queue`: the test is over; `told`: the Mac ended it, and why, for a device still there.
+    private func endTest(told: ConnectionTest.Skip?) {
+        guard let owner = test.owner else { return }
+        let n = test.test
+        test.end()
+        testBurst = nil
+        if let client = clients[owner] {
+            testReleases(client)
+            if let told {
+                var a = ConnectionTestWire.Answer(test: n, to: .end)
+                a.speedSkip = told.rawValue; a.pictureSkip = told.rawValue
+                answer(a, client)
+            }
+        }
+        onTestEnded?()
     }
 
     /// One message to one client, counted (`inflight`, `pendingBytes`, a frame's clocks; away, the

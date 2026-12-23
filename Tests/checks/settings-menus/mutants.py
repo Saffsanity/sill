@@ -29,8 +29,8 @@ MUTANTS = [
     ("B4 the camera's menu by its old name", M, 'case .sound: return "Sound, Camera and Microphone"', 'case .sound: return "Sound and Microphone"'),
     ("B5 the files' menu by its old name", M, 'case .files: return "Files and Photos"', 'case .files: return "Files, Photos and Camera"'),
     # The order rules.
-    ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name,",
-     "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway,"),
+    ("C1 this device's row before the Mac's", M, "case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name,",
+     "case .connection: return [.connectionTest, .name, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway,"),
     ("C2 Picture in Picture not next to last", M, ".smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]",
      ".smoothing, .evenMotion, .largerPicture, .pictureInPicture, .startInFullScreen, .shake, .statsForNerds]"),
     ("C6 Stats for Nerds before Picture in Picture", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .statsForNerds, .pictureInPicture]"),
@@ -114,7 +114,7 @@ MUTANTS = [
     # The panel.
     ("G1 a row drawn without its AnyView", P, "case .pinch: return AnyView(pinchRows)", "case .pinch: return AnyView(gesturesRows)"),
     ("G2 Disconnect on every page", P, "let foot = page == nil", "let foot = true"),
-    ("G3 the first screen's rows by hand", P, "let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
+    ("G3 the first screen's rows by hand", P, "let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
      "let content = SettingsMenus.firstScreen(here)"),
     ("G4 the swipe in holding the scroll back", P, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
     ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }",
@@ -122,8 +122,8 @@ MUTANTS = [
     ("G6 the summary left off", P, "MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }",
      "MenuRow(title: p.title, lines: []) { open(p) }"),
     ("G10 no ⌘[ back", G, "                    .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
-    ("G11 no swipe back", G, "        .background(SettingsBackSwipe(active: open, moved:", "        .background(SettingsBackSwipe(active: false, moved:"),
-    ("G12 the pager given no way back", P, "motion: pageMotion, back: goBack,", "motion: pageMotion, back: {},"),
+    ("G11 no swipe back", G, "        .background(SettingsBackSwipe(active: open && !covered, moved:", "        .background(SettingsBackSwipe(active: false, moved:"),
+    ("G12 the pager given no way back", P, "motion: pageMotion, back: goBack, held:", "motion: pageMotion, back: {}, held:"),
     ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
@@ -133,6 +133,9 @@ MUTANTS = [
     ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
     ("G17 Mirror Camera's line shown with the switch off", P, "            if sharing, row == .enabled {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
     # The stack.
+    ("T1 Connection Test not first", M, "if all.contains(.connectionTest) { mac = [.connectionTest] + mac }", "if all.contains(.connectionTest) { mac += [.connectionTest] }"),
+    ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),
+    ("T3 All Figures goes back to Connection", M, "self == .test ? \"Connection\" : \"Test\"", "\"Connection\""),
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}

@@ -17,7 +17,7 @@ import SwiftUI
 /// The first screen stays where it is, under the page, so going back finds it as it was left.
 struct SettingsPager: View {
     /// The menu whose page is over the first screen; nil, none.
-    let page: SettingsMenus.Page?
+    let page: AnyHashable?
     /// Both screens, each as wide as the pane; their types erased, so the pager's is the same however many rows they have
     /// (the iOS 27.3 crash, docs/steps/2026-12-20-build-b.md).
     let first: AnyView
@@ -32,6 +32,10 @@ struct SettingsPager: View {
     /// DEBUG `-SillSettingsGo`'s `swipe`: a finger holding the page drawn back this far, 0…1; nil again, it lifts, and the
     /// page goes back.
     var held: CGFloat? = nil
+    /// `over` is a pager itself, with a page of its own over this page (`Deep`): it moves its own, so only what it holds is still.
+    var nests = false
+    /// A page lies over this pager's page now: a swipe back is that one's.
+    var covered = false
 
     /// How far a finger has drawn the page back, 0…1 of the width.
     @State private var pull: CGFloat = 0
@@ -55,7 +59,7 @@ struct SettingsPager: View {
                 over
                     // The rows stay put under a finger that draws the page back.
                     .scrollDisabled(pull > 0)
-                    .still()
+                    .still(!nests)
                     .background { Palette.bar.ignoresSafeArea(edges: .vertical) }
                     .background(alignment: .leading) { PageEdge() }
                     .standing(at: SettingsMotion.page(width: width, pull: drawn))
@@ -66,7 +70,7 @@ struct SettingsPager: View {
         }
         .frame(width: width, alignment: .topLeading)
         // A swipe in from the leading edge goes back a page (SettingsBackSwipe), before anything else a stroke there might do.
-        .background(SettingsBackSwipe(active: open, moved: { pull = CGFloat($0) }, settle: settle, back: back))
+        .background(SettingsBackSwipe(active: open && !covered, moved: { pull = CGFloat($0) }, settle: settle, back: back))
         // Gone, by the finger or any other way while it held the page: the next page opens in its place.
         .onChange(of: open) { _, open in if !open { pull = 0 } }
         #if DEBUG
@@ -107,7 +111,7 @@ private extension View {
     /// Nothing inside is animated by what moves it: the controls are UIKit's, and SwiftUI would otherwise move and grow each
     /// from where it starts to its place with the slide (as in the Apps list, AppDrawer). A control's own motion, a switch's
     /// thumb or a segment's, is its own and stays.
-    func still() -> some View { transaction { $0.animation = nil } }
+    func still(_ on: Bool = true) -> some View { transaction { if on { $0.animation = nil } } }
 
     func standing(at x: CGFloat) -> some View { modifier(Standing(x: x)) }
 }
@@ -265,6 +269,9 @@ extension View {
 /// name is larger, so Done stays where it was as a page comes over it.
 struct SettingsPageHeader<Done: View>: View {
     let title: String
+    /// The way back, by the page it goes to, and VoiceOver's hint on it.
+    var way = SettingsMenus.back
+    var hint = SettingsMenus.backHint
     /// How wide the name may be (the book pose: the leading page's column); nil: the header's.
     let words: CGFloat?
     let focus: AccessibilityFocusState<HostSettingsPanel.HeaderFocus?>.Binding
@@ -284,7 +291,7 @@ struct SettingsPageHeader<Done: View>: View {
                     Button(action: back) {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left").font(.body.weight(.semibold))
-                            Text(SettingsMenus.back)
+                            Text(way)
                         }
                         .padding(.vertical, 11)
                         .padding(.horizontal, 4)
@@ -295,8 +302,8 @@ struct SettingsPageHeader<Done: View>: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.accent)
                     .font(.body)
-                    .accessibilityLabel(SettingsMenus.back)
-                    .accessibilityHint(SettingsMenus.backHint)
+                    .accessibilityLabel(way)
+                    .accessibilityHint(hint)
                     // ⌘[ goes back, as in a browser or Files.
                     .keyboardShortcut("[", modifiers: .command)
                 }

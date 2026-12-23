@@ -30,6 +30,7 @@ MUTANTS = [
     ("what holds the rate under another word", "MacStats.swift", "    public static let limit = \"limit\"\n", "    public static let limit = \"setting\"\n"),
     ("a negative refresh rate kept", "MacStats.swift", "        self.displayHz = displayHz.map { max(0, $0) }\n", "        self.displayHz = displayHz\n"),
     ("the model under another name", "MacStats.swift", "    public var model: String?\n", "    public var modelID: String?\n    public var model: String? { get { modelID } set { modelID = newValue } }\n"),
+    ("kind 62 as 61", "StreamMessage.swift", "    case connectionTest = 62 ", "    case connectionTest = 61 "),
     ("kind 58 as 59", "StreamMessage.swift", "    case macStats = 58 ", "    case macStats = 59 "),
     ("no leading v dropped", "Compatibility.swift", "if let first = scalars.first, first == \"v\" || first == \"V\" { scalars.removeFirst() }", ""),
     ("only a lowercase v dropped", "Compatibility.swift", "first == \"v\" || first == \"V\"", "first == \"v\""),

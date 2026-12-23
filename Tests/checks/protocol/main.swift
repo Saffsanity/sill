@@ -378,6 +378,11 @@ check("kind 58 is Stats for Nerds' (macStats); 57 and 59 unknown (skipped); the 
       header(58)?.kind == .macStats && header(57)?.kind == .unknown && header(59)?.kind == .unknown
       && StreamMessage.maxHostPayload(for: .macStats) >= StatsWire.maxPayload
       && StreamMessage.maxClientPayload(for: .macStats, clipboardImages: false) >= StatsWire.maxPayload)
+check("kind 62 is the Connection Test's; 61 and 63 unknown (skipped); its JSON and a piece of its padding within both caps",
+      header(62)?.kind == .connectionTest && header(61)?.kind == .unknown && header(63)?.kind == .unknown
+      && StreamMessage.maxHostPayload(for: .connectionTest) >= ConnectionTest.Limits.piece
+      && StreamMessage.maxClientPayload(for: .connectionTest, clipboardImages: false) >= ConnectionTest.Limits.piece
+      && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)

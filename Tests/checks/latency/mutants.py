@@ -5,7 +5,7 @@ SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "latency")
 os.makedirs(OUT, exist_ok=True)
-SRC, SRC2 = (os.path.join(ROOT, "iOSClient", f) for f in ("LatencyCode.swift", "LatencyMath.swift"))
+SRC, SRC2 = (os.path.join(ROOT, f) for f in ("Sources/StreamProtocol/LatencyCode.swift", "iOSClient/LatencyMath.swift"))
 orig, orig2 = open(SRC).read(), open(SRC2).read()
 CODE = [
     ("C1 the sum not looked at", "guard number(body, 16) == check(Array(squares[..<body])) else { return nil }", "_ = check"),

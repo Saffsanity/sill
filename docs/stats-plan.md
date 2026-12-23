@@ -60,7 +60,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | the link ("Wired, 480 Mb/s"; "Wi‑Fi · Mac on Ethernet, 1 Gb/s") | kind 58's `link` and `linkMbps`, where the Mac can read them (Noah, 2026-12-22); never away from home |
 | | round trip, worst, jitter | the pings (as before); jitter is the average change between one round trip and the next in the second |
 | | received | every byte of the session (a counter) |
-| | loss, resends | left out: nothing public on iOS tells them for this connection |
+| | loss, resends | left out. (Corrected 2026-12-23: Apple's transfer report has them at both ends, `NWConnection.DataTransferReport`; the Connection Test uses it, docs/connection-test-plan.md) |
 | Mac | its name | the name the app shows (in the panel; never copied) |
 | | model, macOS | kind 58 (`hw.model`, the OS version) |
 | | Sill | the window list's `hostVersion` |

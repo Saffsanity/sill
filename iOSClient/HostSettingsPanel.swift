@@ -262,6 +262,11 @@ struct HostSettingsPanel: View {
     /// screen's place outlives the pane (`SettingsPlaceKeeper.first`).
     @State private var opening = UUID()
     @State private var pagePlace = SettingsPlaceKeeper()
+    /// The pages over a menu's (SettingsMenus.Deep: Connection Test, then All Figures), the last on top, and where each one's
+    /// rows were left.
+    @State private var deep: [SettingsMenus.Deep] = HostSettingsPanel.deepAtStart
+    @State private var testPlace = SettingsPlaceKeeper()
+    @State private var figuresPlace = SettingsPlaceKeeper()
     private var firstPlace: SettingsPlaceKeeper { SettingsPlaceKeeper.first(of: client) }
     /// Reduce Motion: a page fades in and out instead of sliding.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -372,8 +377,9 @@ struct HostSettingsPanel: View {
                                              fold: fold, rightToLeft: layoutDirection == .rightToLeft)
             // The first screen, and a menu's page over it (SettingsPager), across the whole width, the insets beside the
             // stream screen too: taken here, where nothing moves, so no width inside follows where a page is.
-            SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { AnyView(spanned(layout, $0)) },
-                          width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull)
+            SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { pageOver(layout, $0) },
+                          width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
+                          nests: page == .connection, covered: !deep.isEmpty)
                 .ignoresSafeArea(edges: .horizontal)
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
@@ -392,6 +398,8 @@ struct HostSettingsPanel: View {
         // On a page, VoiceOver's escape gesture goes back to the first screen, as it does in a navigation; there, it
         // closes Settings. Done, Esc and ⌘. close it from anywhere.
         .accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }
+        // Settings closed: a test it runs is over (its picture would come back to a screen that shows it).
+        .onDisappear { if !deep.isEmpty { client.connectionTester.stop() } }
         // Esc on a hardware keyboard closes it, with priority over the text and focus systems, as the
         // tour's and the pairing overlay's do: SwiftUI's `.cancelAction` shortcut on Done (kept for
         // ⌘.) does not ask for priority (docs/hardware-keyboard-plan.md §1).
@@ -427,6 +435,14 @@ struct HostSettingsPanel: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
                 if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
+            }
+        }
+        // The same for Connection Test's pages.
+        .onChange(of: deep) { old, new in
+            guard page != nil, old != new else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
+                headerFocus = .page
             }
         }
         // A refused change: the control has already gone back to the Mac's value, and the reason
@@ -468,18 +484,18 @@ struct HostSettingsPanel: View {
     /// anywhere on the pane (`macScroll`, `deviceScroll`); the header, the rows and Disconnect keep to their
     /// column inside it (`inColumn`, and the scroll view's content margins). `page`: a menu's page, or nil for the
     /// first screen; both are there while a page is over the first screen (SettingsPager).
-    @ViewBuilder private func arranged(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?) -> some View {
+    @ViewBuilder private func arranged(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil) -> some View {
         let macPage = l.page(l.macScroll), devicePage = l.page(l.deviceScroll)
         let edges = l.systemEdgeEffectHidden
         // What this screen holds (SettingsMenus): the first screen's rows or the page's, the Mac's and this device's.
         // Disconnect ends the first screen alone; a page ends with its rows.
-        let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)
+        let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)
         let foot = page == nil
-        let screen = SettingsScreen(place: page == nil ? firstPlace : pagePlace, layout: SettingsPaneKey(opening: opening, l))
+        let screen = SettingsScreen(place: page == nil ? firstPlace : deep == nil ? pagePlace : deep == .test ? testPlace : figuresPlace, layout: SettingsPaneKey(opening: opening, l))
         switch l.arrangement {
         case .oneColumn:
             VStack(spacing: 0) {
-                header(page, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
                 rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
                              screen: screen, systemEdges: edges) {
                     rows(content.mac)
@@ -492,7 +508,7 @@ struct HostSettingsPanel: View {
             // The book pose: the header across both pages, each page's scroll view up to the fold's band.
             let sides = content.aroundFold
             VStack(spacing: 0) {
-                header(page, words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                header(page, deep, words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
                 HStack(alignment: .top, spacing: devicePage.minX - macPage.maxX) {
                     rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
                                  screen: screen, systemEdges: edges) {
@@ -510,7 +526,7 @@ struct HostSettingsPanel: View {
             let sides = content.aroundFold
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
-                    header(page, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                    header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
                     rowsWithFoot(foot, footBottom: l.footBottom, bottom: 0, column: l.mac, scroll: l.macScroll, page: macPage,
                                  screen: screen, systemEdges: edges) {
                         rows(sides.leading)
@@ -526,9 +542,21 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// A menu's page; Connection and Security with the test over it, and All Figures over that, each in a pager of its own.
+    private func pageOver(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page) -> AnyView {
+        guard page == .connection else { return AnyView(spanned(l, page)) }
+        func pager(_ under: AnyView, _ i: Int, over: AnyView?, nests: Bool) -> AnyView {
+            AnyView(SettingsPager(page: deep.count > i ? deep[i] : nil, first: under, over: deep.count > i ? over : nil,
+                                  width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack,
+                                  nests: nests, covered: deep.count > i + 1))
+        }
+        let figures = pager(AnyView(spanned(l, page, .test)), 1, over: AnyView(spanned(l, page, .figures)), nests: false)
+        return pager(AnyView(spanned(l, page)), 0, over: figures, nests: true)
+    }
+
     /// `arranged` in the pager's width: the stream screen's between the insets beside it.
-    private func spanned(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?) -> some View {
-        arranged(l, page)
+    private func spanned(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil) -> some View {
+        arranged(l, page, deep)
             .padding(.leading, -l.span.x)
             .padding(.trailing, l.span.x + l.span.width - l.size.width)
     }
@@ -634,10 +662,10 @@ struct HostSettingsPanel: View {
 
     /// `words`: how wide the Mac's name and lines may be (the book pose: the leading page's column, so they keep
     /// off the fold); nil: the row's room beside Done.
-    private func header(_ page: SettingsMenus.Page?, words: CGFloat?) -> some View {
+    private func header(_ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil, words: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let page {
-                pageHeader(page, words: words)
+                pageHeader(page, deep, words: words)
             } else {
                 headerRow(words: words)
             }
@@ -722,8 +750,8 @@ struct HostSettingsPanel: View {
 
     /// A menu's page's header (SettingsPageHeader): "‹ Settings", back to the first screen, with Done, over the page's name.
     /// The header's insets, type and Done are the first screen's.
-    private func pageHeader(_ page: SettingsMenus.Page, words: CGFloat?) -> some View {
-        SettingsPageHeader(title: page.title, words: words, focus: $headerFocus, back: goBack) { doneButton }
+    private func pageHeader(_ page: SettingsMenus.Page, _ deep: SettingsMenus.Deep?, words: CGFloat?) -> some View {
+        SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, back: goBack) { doneButton }
             .padding(.horizontal, SettingsPane.Layout.headerInset)
             .padding(.top, 16)
             .padding(.bottom, 4)
@@ -755,10 +783,60 @@ struct HostSettingsPanel: View {
         withAnimation(pageMotion) { page = p }
     }
 
+    /// Connection Test, from its row or from the slow link's warning on the first screen, which opens its menu's page under it.
+    private func openTest() {
+        client.noteAction()
+        testPlace.forget()
+        if page == nil { firstPlace.opens(.connection); pagePlace.forget() }
+        withAnimation(pageMotion) { page = .connection; deep = [.test] }
+    }
+
+    private func openFigures() {
+        client.noteAction()
+        figuresPlace.forget()
+        withAnimation(pageMotion) { deep = [.test, .figures] }
+    }
+
+    /// DEBUG `-SillSettingsDeep test|figures`, with `-SillSettingsPage connection`: open there, for a harness photo.
+    private static var deepAtStart: [SettingsMenus.Deep] {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "SillSettingsDeep").flatMap(SettingsMenus.Deep.init(rawValue:)) {
+        case .test?: return [.test]
+        case .figures?: return [.test, .figures]
+        case nil: return []
+        }
+        #else
+        return []
+        #endif
+    }
+
+    /// Connection Test's row, first on Connection and Security.
+    @ViewBuilder private var connectionTestRow: some View {
+        Rows {
+            MenuRow(title: ConnectionTest.Words.title,
+                    lines: [ConnectionTest.Words.rowNote(.device(device, mac: mac))]) { openTest() }
+        }
+        .padding(.bottom, 12)
+    }
+
+    private var testTop: some View { testRows(.top) }
+    private var testParts: some View { testRows(.parts) }
+    private var testMore: some View { testRows(.more) }
+    private var figuresFirst: some View { testRows(.figuresFirst) }
+    private var figuresRest: some View { testRows(.figuresRest) }
+    private func testRows(_ group: ConnectionTestRows.Group) -> some View {
+        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, openFigures: openFigures)
+    }
+
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.
     private func goBack() {
         guard page != nil else { return }
         client.noteAction()
+        if let top = deep.last {
+            if top == .test { client.connectionTester.stop() }
+            withAnimation(pageMotion) { _ = deep.removeLast() }
+            return
+        }
         withAnimation(pageMotion) { page = nil }
     }
 
@@ -827,9 +905,9 @@ struct HostSettingsPanel: View {
                     Callout.Action(title: b.title, spoken: b.spoken) {
                         if let change = b.change { client.changeSettings(change) } else { highFrameRateAway = false; client.noteAction() }
                     }
-                })
+                }, test: openTest)
             } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
-                Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.")
+                Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.", test: openTest)
             }
         }
     }
@@ -1214,6 +1292,12 @@ struct HostSettingsPanel: View {
         case .syncFolder: return AnyView(syncRows)
         case .camera: return AnyView(cameraRows)
         case .recording: return AnyView(recordingRows)
+        case .connectionTest: return AnyView(connectionTestRow)
+        case .testTop: return AnyView(testTop)
+        case .testParts: return AnyView(testParts)
+        case .testMore: return AnyView(testMore)
+        case .figuresFirst: return AnyView(figuresFirst)
+        case .figuresRest: return AnyView(figuresRest)
         case .directWireless: return AnyView(directWireless)
         case .sillHostNote: return AnyView(sillHostNote)
         case .awayFromHome: return AnyView(awayFromHome)
@@ -3269,6 +3353,8 @@ private struct Callout: View {
     }
     let text: String
     var button: Action? = nil
+    /// A slow link's: opens Connection Test.
+    var test: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -3289,6 +3375,18 @@ private struct Callout: View {
                 .buttonStyle(.plain)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.control))
                 .accessibilityLabel(button.spoken)
+            }
+            if let test {
+                Button(action: test) {
+                    Text(ConnectionTest.Words.fromWarning)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.accent)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.control))
             }
         }
         .font(.footnote)

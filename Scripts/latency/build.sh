@@ -13,7 +13,7 @@ for tool in ${1:-codewindow survive feed}; do
     src="$out/src-$tool"
     rm -rf "$src"; mkdir -p "$src"
     cp "$here/$tool.swift" "$src/main.swift"
-    cp "$root/iOSClient/LatencyCode.swift" "$src/"
+    cp "$root/Sources/StreamProtocol/LatencyCode.swift" "$src/"
     if [ "$tool" != codewindow ]; then     # the wire and the device's own encoder, one module with them
         for f in "$root"/Sources/StreamProtocol/*.swift "$root/iOSClient/CameraEncoder.swift"; do
             grep -v '^import StreamProtocol$' "$f" > "$src/$(basename "$f")"
