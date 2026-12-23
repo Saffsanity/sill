@@ -147,7 +147,9 @@ enum TouchPadRoom {
     // MARK: Why no game has it yet
 
     /// The least room the line needs, and the most it takes across.
-    static let noteLeast = CGSize(width: 96, height: 44)
+    static let noteLeast = CGSize(width: 80, height: 44)
+    /// Narrower than this it wraps to so many lines that it needs as much height too (an iPhone upright).
+    static let noteNarrow: CGFloat = 96
     static let noteMost: CGFloat = 280
 
     /// Where the line that says why no game has the controller goes among `controls` (GamepadPolicy.waiting): between the
@@ -159,7 +161,8 @@ enum TouchPadRoom {
         guard let dpad = frame(.dpad), let west = frame(.button(.west)), let stick = frame(.stick(right: false)),
               let view = frame(.button(.view)), let menu = frame(.button(.menu)), let lt = frame(.trigger(right: false)),
               let lb = frame(.button(.leftShoulder)), let rb = frame(.button(.rightShoulder)) else { return nil }
-        let left: CGFloat, right: CGFloat, top: CGFloat, bottom: CGFloat
+        let left: CGFloat, right: CGFloat, top: CGFloat
+        var bottom: CGFloat
         if style != .upright {
             // View and Menu end the triggers' row, or are down between the sticks.
             let inRow = view.maxY < stick.minY
@@ -172,6 +175,10 @@ enum TouchPadRoom {
             (left, right) = (lb.maxX, rb.minX)
             (top, bottom) = (lb.minY - TouchPadLayout.tightGap, min(dpad.minY, view.minY))
         }
+        // Over L3 and R3 too, where those are over their sticks toward the middle.
+        for c in controls where c.kind == .button(.leftStick) || c.kind == .button(.rightStick) {
+            if c.frame.maxX > left, c.frame.minX < right { bottom = min(bottom, c.frame.minY) }
+        }
         let gap = TouchPadLayout.tightGap
         // About the middle of View and Menu, as far as the nearer side lets it; beside a fold, and where that is too narrow
         // (an iPhone upright: the face buttons reach further in than the D-pad), about its own room's.
@@ -180,7 +187,7 @@ enum TouchPadRoom {
         if across() < noteLeast.width { middle = (left + right) / 2 }
         let width = across()
         let height = bottom - top - 2 * gap
-        guard width >= noteLeast.width, height >= noteLeast.height else { return nil }
+        guard width >= noteLeast.width, height >= (width < noteNarrow ? noteNarrow : noteLeast.height) else { return nil }
         return CGRect(x: middle - width / 2, y: top + gap, width: width, height: height)
     }
 }

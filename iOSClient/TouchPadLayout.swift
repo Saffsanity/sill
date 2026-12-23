@@ -3,7 +3,7 @@ import CoreGraphics
 import StreamProtocol
 
 /// The touch controller (docs/game-controller-plan.md §10): sticks, a D-pad, the face buttons, the shoulders and
-/// triggers, View and Menu, for playing on the Mac without a controller. Pure: where each control goes in an area
+/// triggers, View and Menu, the sticks' clicks (L3, R3), for playing on the Mac without a controller. Pure: where each control goes in an area
 /// (`controls`), which touches the picture and the trackpad take while it is on (`Placement`), which control a touch
 /// lands on and what each touch makes of the controller's state (`Tracker`); where the area is, TouchPadRoom says.
 /// TouchPadView draws it and hands each change to GamepadLink, the path a real controller's reports take. Checked with
@@ -18,6 +18,11 @@ import StreamProtocol
 /// side of the middle. On its side, over the picture, close together at the foot of it ("Ideally, the landscape mode could
 /// get more compact towards the bottom of the screen"): the triggers and shoulders right over the D-pad and the face
 /// buttons wherever those are, so the thumbs rest by the bottom corners and the picture keeps its top and its middle.
+///
+/// L3 and R3 are small buttons of their own beside their sticks (Noah, 2026-12-23: "Also add L3 and R3 buttons"): at the
+/// stick's foot toward the outer edge, under the D-pad and the face buttons, else wherever round the stick there is room,
+/// the same place at both. A finger that slides from one onto its stick steers with the stick clicked in, as a thumb does
+/// on a controller; a quick tap on a stick still clicks it.
 ///
 /// The controls are as large as the area lets them be: the largest scale at
 /// which nothing overlaps (`fits`), from the sizes a sideways phone's pane gives down to the least that keeps every
@@ -63,10 +68,18 @@ enum TouchPadLayout {
     /// The margins tried everywhere but on the Duo's cover (TouchPadRoom), the roomier first.
     static let usualMargins = [Margin(edge: margin, gap: gap), Margin(edge: tightMargin, gap: tightGap)]
     static let minHit: CGFloat = 44
-    /// A stick reads nothing within this share of its radius, and the D-pad within `dpadDead` of its.
+    /// A stick reads nothing within this share of its radius, and the D-pad within `dpadDead` of its; a direction once held
+    /// is let go only within `dpadRelease`, and changes only `dpadStay` degrees past the line between two, so a thumb that
+    /// rests on a line or rolls over the middle holds one.
     static let stickDead: CGFloat = 0.06
     static let dpadDead: CGFloat = 0.25
-    /// A touch on a stick let go within this time and share of its radius is a click of the stick (L3, R3).
+    static let dpadRelease: CGFloat = 0.15
+    static let dpadStay: CGFloat = 5
+    /// A thumb that lands on a stick's cap (this share of its radius, what TouchPadView draws) moves it from where it
+    /// landed: a small push is a small push wherever the thumb rests. Past the cap it is where the thumb is, at once.
+    static let capShare: CGFloat = 0.45
+    /// A touch on a stick's cap let go within this time, having moved no more than this share of the stick's radius, is a
+    /// click of the stick (L3, R3).
     static let clickTime = 0.2
     static let clickTravel: CGFloat = 0.12
 
@@ -78,8 +91,8 @@ enum TouchPadLayout {
         /// The face buttons' reach from their centre.
         var faceReach: CGFloat { spread + face }
         var tab: CGSize { CGSize(width: tabWidth, height: (face * 1.45).rounded()) }
-        static let full = Sizes(stick: 62, pad: 52, face: 29, spread: 59, small: 18, tabWidth: 84)
-        static let least = Sizes(stick: 34, pad: 32, face: 21, spread: 37, small: 15, tabWidth: 52)
+        static let full = Sizes(stick: 62, pad: 66, face: 29, spread: 59, small: 18, tabWidth: 84)
+        static let least = Sizes(stick: 34, pad: 40, face: 21, spread: 37, small: 15, tabWidth: 52)
         /// Full scale times `k` (1 down to 0), never under the least.
         static func at(_ k: CGFloat) -> Sizes {
             func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, (a * k).rounded()) }
@@ -253,9 +266,26 @@ enum TouchPadLayout {
         }
         out.append(circle(.button(.view), CGPoint(x: viewX, y: smallY), z.small, "View"))
         out.append(circle(.button(.menu), CGPoint(x: menuX, y: smallY), z.small, "Menu"))
-        if force { return out }
-        return fits(out, area: CGRect(x: left, y: top, width: right - left, height: h), gap: g) ? out : nil
+        let area = CGRect(x: left, y: top, width: right - left, height: h)
+        if !force { guard fits(out, area: area, gap: g) else { return nil } }
+        // L3 and R3, last: the first place round the sticks that has room for both.
+        func clicks(_ angle: CGFloat) -> [Control] {
+            let away = z.stick + g + z.small, dx = away * cos(angle * .pi / 180), dy = away * sin(angle * .pi / 180)
+            return [circle(.button(.leftStick), CGPoint(x: left + inset + dx, y: stickY - dy), z.small, "L3"),
+                    circle(.button(.rightStick), CGPoint(x: right - inset - dx, y: stickY - dy), z.small, "R3")]
+        }
+        for angle in clickAngles {
+            let two = clicks(angle)
+            guard two[0].frame.maxX <= clearLeft - g / 2, two[1].frame.minX >= clearRight + g / 2 else { continue }
+            if fits(out + two, area: area, gap: g) { return out + two }
+        }
+        return force ? out + clicks(clickAngles[0]) : nil
     }
+
+    /// Where L3 may sit round the left stick, in the order tried, in degrees from the way to the middle, up: at the stick's
+    /// foot toward the outer edge, beside it there, then over it toward the middle, beside it there, right over it, and over
+    /// it toward the edge. R3 mirrors it.
+    static let clickAngles: [CGFloat] = [212, 205, 198, 190, 180, 45, 35, 55, 25, 65, 15, 75, 5, -5, -15, -25, 90, 105, 120, 135, 150, 165]
 
     /// Whether `cs` fit: each inside `area`, every two at least `gap` apart (two round ones by their circles, others by
     /// their frames). Off the fold by construction: the sticks kept clear of it (`arrange`'s `most`), View and Menu
@@ -306,11 +336,18 @@ enum TouchPadLayout {
         return r.insetBy(dx: -dx, dy: -dy)
     }
 
-    /// The control a touch at `p` lands on: of those whose `hit` holds it, the one whose centre is nearest; else none
+    /// The control a touch at `p` lands on: of those whose `hit` holds it, the one whose edge is nearest; else none
     /// (the touch is nobody's: the picture under the controller takes none while it is on).
     static func control(at p: CGPoint, in controls: [Control]) -> Int? {
         let under = controls.indices.filter { controls[$0].hit.contains(p) }
-        return under.min(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })
+        return under.min(by: { beyond(controls[$0], p) < beyond(controls[$1], p) })
+    }
+
+    /// How far `p` is past the edge of what is drawn of `c`; less than nothing inside it.
+    static func beyond(_ c: Control, _ p: CGPoint) -> CGFloat {
+        if c.round { return distance(c.center, p) - c.radius }
+        let dx = max(c.frame.minX - p.x, p.x - c.frame.maxX), dy = max(c.frame.minY - p.y, p.y - c.frame.maxY)
+        return dx <= 0 && dy <= 0 ? max(dx, dy) : hypot(max(0, dx), max(0, dy))
     }
 
     static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
@@ -325,25 +362,38 @@ enum TouchPadLayout {
         return (PadState.axis(Double(offset.dx / radius * scale)), PadState.axis(Double(-offset.dy / radius * scale)))
     }
 
-    /// The D-pad's directions for a thumb `offset` from its centre: eight ways of 45° each, none within `dpadDead`.
-    static func dpad(offset: CGVector, radius: CGFloat) -> PadButtons {
-        guard radius > 0, hypot(offset.dx, offset.dy) > radius * dpadDead else { return [] }
-        let angle = atan2(-offset.dy, offset.dx)          // 0 right, counter-clockwise, y up
-        let sector = Int(((angle / (.pi / 4)).rounded() + 8).truncatingRemainder(dividingBy: 8))
-        let ways: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]
-        return ways[sector]
+    /// The D-pad's eight ways, counter-clockwise from the right, 45° each.
+    static let dpadWays: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]
+
+    /// The D-pad's directions for a thumb `offset` from its centre: eight ways of 45° each, none within `dpadDead`. `was`:
+    /// what the thumb holds already, kept until it is `dpadStay` past the line to the next or within `dpadRelease`.
+    static func dpad(offset: CGVector, radius: CGFloat, was: PadButtons = []) -> PadButtons {
+        guard radius > 0, hypot(offset.dx, offset.dy) > radius * (was.isEmpty ? dpadDead : dpadRelease) else { return [] }
+        let angle = atan2(-offset.dy, offset.dx) * 180 / .pi          // 0 right, counter-clockwise, y up
+        if let i = dpadWays.firstIndex(of: was) {
+            let off = abs((angle - CGFloat(i) * 45).remainder(dividingBy: 360))
+            if off <= 22.5 + dpadStay { return was }
+        }
+        return dpadWays[Int(((angle / 45).rounded() + 8).truncatingRemainder(dividingBy: 8))]
     }
 
     /// The fingers on the touch controller and what they hold. Each touch keeps the control it landed on until it lifts;
-    /// a finger on a face button may slide to another (the one under it is held), the others hold while they stay within
-    /// reach (their hit grown by 24 points).
+    /// a finger on a face button may slide to another (the one under it is held), one on L3 or R3 keeps it down wherever it
+    /// goes and steers the stick once it has reached it, the others hold while they stay within reach (their hit grown by 24
+    /// points).
     struct Tracker: Equatable {
         struct Touch: Equatable {
             var control: Int
-            /// Where a stick reads from: its centre.
+            /// Where a stick or the D-pad reads from: its centre; a stick's, where the thumb landed on its cap.
             var origin: CGPoint
             var point: CGPoint
             var began: Double
+            /// Where it landed.
+            var landed: CGPoint
+            /// What it holds of the D-pad.
+            var ways: PadButtons = []
+            /// The stick a finger that landed on L3 or R3 has slid onto.
+            var steers: Int?
         }
         private(set) var touches: [Int: Touch] = [:]
 
@@ -352,12 +402,30 @@ enum TouchPadLayout {
         /// A finger landed at `p`: true when a control took it.
         mutating func began(_ id: Int, at p: CGPoint, time: Double, controls: [Control]) -> Bool {
             guard let i = TouchPadLayout.control(at: p, in: controls) else { return false }
-            touches[id] = Touch(control: i, origin: controls[i].center, point: p, began: time)
+            let c = controls[i]
+            var origin = c.center
+            if case .stick = c.kind, TouchPadLayout.distance(p, c.center) <= c.radius * TouchPadLayout.capShare { origin = p }
+            touches[id] = Touch(control: i, origin: origin, point: p, began: time, landed: p)
+            moved(id, to: p, controls: controls)
             return true
         }
 
-        mutating func moved(_ id: Int, to p: CGPoint) {
-            touches[id]?.point = p
+        mutating func moved(_ id: Int, to p: CGPoint, controls: [Control]) {
+            guard var t = touches[id], controls.indices.contains(t.control) else { return }
+            t.point = p
+            let c = controls[t.control]
+            switch c.kind {
+            case .dpad:
+                t.ways = TouchPadLayout.dpad(offset: CGVector(dx: p.x - t.origin.x, dy: p.y - t.origin.y), radius: c.radius, was: t.ways)
+            case .button(let b) where t.steers == nil && PadButtons.clicks.contains(b):
+                if let i = controls.firstIndex(where: { $0.kind == .stick(right: b == .rightStick) }),
+                   TouchPadLayout.distance(p, controls[i].center) <= controls[i].radius {
+                    t.steers = i
+                    t.origin = controls[i].center
+                }
+            default: break
+            }
+            touches[id] = t
         }
 
         /// A finger lifted (or was cancelled): what it clicked as it went (a quick tap on a stick: L3 or R3), to be
@@ -366,7 +434,8 @@ enum TouchPadLayout {
             guard let t = touches.removeValue(forKey: id), controls.indices.contains(t.control) else { return [] }
             let c = controls[t.control]
             guard case .stick(let right) = c.kind, time - t.began <= TouchPadLayout.clickTime,
-                  TouchPadLayout.distance(t.point, c.center) <= c.radius * TouchPadLayout.clickTravel
+                  TouchPadLayout.distance(t.landed, c.center) <= c.radius * TouchPadLayout.capShare,
+                  TouchPadLayout.distance(t.point, t.landed) <= c.radius * TouchPadLayout.clickTravel
             else { return [] }
             return right ? .rightStick : .leftStick
         }
@@ -376,13 +445,14 @@ enum TouchPadLayout {
         /// Where each stick's knob is drawn now, by control: its centre plus the thumb's offset, held to its rim.
         func knobs(_ controls: [Control]) -> [Int: CGPoint] {
             var out: [Int: CGPoint] = [:]
-            for t in touches.values where controls.indices.contains(t.control) {
-                let c = controls[t.control]
-                guard case .stick = c.kind else { continue }
+            for t in touches.values {
+                let i = t.steers ?? t.control
+                guard controls.indices.contains(i), case .stick = controls[i].kind else { continue }
+                let c = controls[i]
                 var dx = t.point.x - t.origin.x, dy = t.point.y - t.origin.y
                 let len = hypot(dx, dy)
                 if len > c.radius { dx *= c.radius / len; dy *= c.radius / len }
-                out[t.control] = CGPoint(x: c.center.x + dx, y: c.center.y + dy)
+                out[i] = CGPoint(x: c.center.x + dx, y: c.center.y + dy)
             }
             return out
         }
@@ -390,7 +460,10 @@ enum TouchPadLayout {
         /// The controls held now, by index (to light them).
         func held(_ controls: [Control]) -> Set<Int> {
             var out: Set<Int> = []
-            for t in touches.values { if let i = holding(t, controls) { out.insert(i) } }
+            for t in touches.values {
+                if let i = holding(t, controls) { out.insert(i) }
+                if let i = t.steers { out.insert(i) }
+            }
             return out
         }
 
@@ -400,13 +473,14 @@ enum TouchPadLayout {
             for t in touches.values {
                 guard let i = holding(t, controls) else { continue }
                 let c = controls[i]
-                let offset = CGVector(dx: t.point.x - t.origin.x, dy: t.point.y - t.origin.y)
-                switch c.kind {
-                case .stick(let right):
-                    let v = TouchPadLayout.stick(offset: offset, radius: c.radius)
+                if let at = [i, t.steers].compactMap({ $0 }).last, controls.indices.contains(at), case .stick(let right) = controls[at].kind {
+                    let v = TouchPadLayout.stick(offset: CGVector(dx: t.point.x - t.origin.x, dy: t.point.y - t.origin.y), radius: controls[at].radius)
                     if right { s.rx = v.x; s.ry = v.y } else { s.lx = v.x; s.ly = v.y }
+                }
+                switch c.kind {
+                case .stick: break
                 case .dpad:
-                    s.held.formUnion(TouchPadLayout.dpad(offset: offset, radius: c.radius))
+                    s.held.formUnion(t.ways)
                 case .button(let b):
                     s.held.insert(b)
                 case .trigger(let right):
@@ -423,6 +497,7 @@ enum TouchPadLayout {
             let c = controls[t.control]
             switch c.kind {
             case .stick, .dpad: return t.control
+            case .button(let b) where PadButtons.clicks.contains(b): return t.control
             case .button(let b) where PadButtons.face.contains(b):
                 return controls.indices.first { i in
                     if case .button(let o) = controls[i].kind, PadButtons.face.contains(o) { return controls[i].hit.contains(t.point) }
@@ -438,4 +513,6 @@ enum TouchPadLayout {
 extension PadButtons {
     /// The four face buttons, which a finger may slide between on the touch controller.
     static let face: PadButtons = [.south, .east, .west, .north]
+    /// The sticks' clicks, L3 and R3.
+    static let clicks: PadButtons = [.leftStick, .rightStick]
 }

@@ -7,7 +7,7 @@ import StreamProtocol
 /// keyboard is down), the picture's pane held sideways, the same in and out of Full Screen, so it stays the same view, a
 /// finger on it and all, while Sill's controls go and come around it. Shown while `shown` (StreamClient.touchPadShown: its
 /// switch, a session, Sill in front, nothing over the stream), or in the DEBUG harness with `-SillTouchPad 1`
-/// (`-SillTouchPadDemo 1`: a stick pushed and two buttons held, for photos).
+/// (`-SillTouchPadDemo 1`: a stick pushed and two buttons held, `2`: the D-pad up right and R3 held, for photos).
 struct TouchPadLayer: View {
     let shown: Bool
     /// Where it stands, in the stream screen's space, and what its controls keep clear of there.
@@ -68,7 +68,7 @@ struct PictureTouchSink: UIViewRepresentable {
 }
 
 /// DEBUG harness arguments (ContentView's contract): `-SillTouchPad 1`, `-SillTouchPadDemo 1`, `-SillTouchPadNote STATE`,
-/// `-SillTouchPadSide row|stacked|lowest`.
+/// `-SillTouchPadSide row|stacked|lowest`, `-SillTouchPadClicks cap`.
 enum TouchPadDebug {
     /// The harness's touch controller, whatever its switch (any value but 0).
     static var forced: Bool {
@@ -90,9 +90,19 @@ enum TouchPadDebug {
         nil
         #endif
     }
-    static var demo: Bool {
+    /// What is held for a photo: 0 nothing, 1 a stick, A and RT, 2 the D-pad up right and R3.
+    static var demo: Int {
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "SillTouchPadDemo")
+        UserDefaults.standard.integer(forKey: "SillTouchPadDemo")
+        #else
+        0
+        #endif
+    }
+    /// L3 and R3 as the sticks' caps alone, named on them, without buttons of their own: the other way to have them, drawn
+    /// for Noah to choose from.
+    static var capClicks: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "SillTouchPadClicks") == "cap"
         #else
         false
         #endif
@@ -110,7 +120,7 @@ enum TouchPadDebug {
 struct TouchPadOverlay: UIViewRepresentable {
     var standing: TouchPadRoom.Standing
     var note: String?
-    var demo = false
+    var demo = 0
     var onState: (PadState?) -> Void
     /// The controls' touch rectangles in the view's space, each time the arrangement changes (Stats for Nerds keeps off
     /// them). Main thread, after the layout pass.
@@ -139,7 +149,7 @@ final class TouchPadView: UIView, EdgeBandControl {
     /// Why no game has it yet (GamepadPolicy.waiting), in the middle where there is room (TouchPadRoom.note).
     var note: String? { didSet { placeNote() } }
     private let noteLabel = NoteLabel()
-    var demo = false
+    var demo = 0
     var onState: (PadState?) -> Void = { _ in }
     /// TouchPadOverlay.onControls.
     var onControls: ([CGRect]) -> Void = { _ in }
@@ -150,6 +160,8 @@ final class TouchPadView: UIView, EdgeBandControl {
     private var bases: [CAShapeLayer] = []
     private var knobs: [Int: CAShapeLayer] = [:]
     private var marks: [CALayer] = []
+    private var cross: DpadLayer?
+    private var ways: PadButtons = []
     private let tap = UIImpactFeedbackGenerator(style: .light)
 
     init(standing: TouchPadRoom.Standing) {
@@ -172,12 +184,13 @@ final class TouchPadView: UIView, EdgeBandControl {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let now = standing.controls
+        var now = standing.controls
+        if TouchPadDebug.capClicks { now.removeAll { $0.kind == .button(.leftStick) || $0.kind == .button(.rightStick) } }
         guard now != controls else { return }
         controls = now
         tracker.cancelAll()
         rebuild()
-        if demo { pose() }
+        if demo > 0 { pose() }
         emit()
         // Told after this layout pass, never inside SwiftUI's update.
         let rects = now.map(\.hit)
@@ -196,7 +209,7 @@ final class TouchPadView: UIView, EdgeBandControl {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { tracker.moved(id(t), to: t.location(in: self)) }
+        for t in touches { tracker.moved(id(t), to: t.location(in: self), controls: controls) }
         emit()
     }
 
@@ -224,19 +237,27 @@ final class TouchPadView: UIView, EdgeBandControl {
         if s != last { last = s; onState(s) }
         let held = tracker.held(controls)
         let pressed = held.subtracting(lit).filter { if case .stick = controls[$0].kind { return false }; return true }
-        if !pressed.isEmpty { tap.impactOccurred() }
+        // Each direction of the D-pad is felt, as the thumb comes to it.
+        let directions = s.held.intersection([.up, .down, .left, .right])
+        if !pressed.isEmpty { tap.impactOccurred() } else if directions != ways, !directions.isEmpty { tap.impactOccurred(intensity: 0.6) }
+        ways = directions
         if held != lit || !tracker.touches.isEmpty || !knobs.isEmpty { redraw(held) }
         lit = held
     }
 
-    /// DEBUG `-SillTouchPadDemo 1`: the left stick pushed up and right, A and the right trigger held.
+    /// DEBUG `-SillTouchPadDemo 1`: the left stick pushed up and right, A and the right trigger held; `2`: the D-pad up and
+    /// right, and R3.
     private func pose() {
         for (n, c) in controls.enumerated() {
             switch c.kind {
-            case .stick(right: false):
+            case .stick(right: false) where demo == 1:
                 _ = tracker.began(100 + n, at: c.center, time: 0, controls: controls)
-                tracker.moved(100 + n, to: CGPoint(x: c.center.x + c.radius * 0.55, y: c.center.y - c.radius * 0.5))
-            case .button(.south), .trigger(right: true):
+                tracker.moved(100 + n, to: CGPoint(x: c.center.x + c.radius * 0.55, y: c.center.y - c.radius * 0.5), controls: controls)
+            case .dpad where demo == 2:
+                _ = tracker.began(100 + n, at: CGPoint(x: c.center.x + c.radius * 0.5, y: c.center.y - c.radius * 0.5), time: 0, controls: controls)
+            case .button(.rightStick) where demo == 2:
+                _ = tracker.began(100 + n, at: c.center, time: 0, controls: controls)
+            case .button(.south) where demo == 1, .trigger(right: true) where demo == 1:
                 _ = tracker.began(100 + n, at: c.center, time: 0, controls: controls)
             default: break
             }
@@ -248,7 +269,7 @@ final class TouchPadView: UIView, EdgeBandControl {
     private func rebuild() {
         noteLabel.removeFromSuperview()
         layer.sublayers?.forEach { $0.removeFromSuperlayer() }
-        bases = []; knobs = [:]; marks = []
+        bases = []; knobs = [:]; marks = []; cross = nil
         let scale = traitCollection.displayScale
         for (i, c) in controls.enumerated() {
             let base = CAShapeLayer()
@@ -256,19 +277,22 @@ final class TouchPadView: UIView, EdgeBandControl {
             layer.addSublayer(base)
             bases.append(base)
             switch c.kind {
-            case .stick:
+            case .stick(let right):
                 let knob = CAShapeLayer()
                 knob.fillColor = UIColor.white.withAlphaComponent(0.36).cgColor
                 knob.strokeColor = UIColor.white.withAlphaComponent(0.5).cgColor
                 knob.lineWidth = 1
                 layer.addSublayer(knob)
                 knobs[i] = knob
+                if TouchPadDebug.capClicks {
+                    let name = words(right ? "R3" : "L3", size: c.radius * 0.32)
+                    name.frame.origin = CGPoint(x: c.radius * 0.45 - name.frame.width / 2, y: c.radius * 0.45 - name.frame.height / 2)
+                    knob.addSublayer(name)
+                }
             case .dpad:
-                let cross = CAShapeLayer()
-                cross.fillColor = UIColor.white.withAlphaComponent(0.4).cgColor
-                cross.path = Self.cross(in: c.frame).cgPath
-                layer.addSublayer(cross)
-                marks.append(cross)
+                let dpad = DpadLayer(frame: c.frame)
+                layer.addSublayer(dpad)
+                cross = dpad
             case .button(let b) where b == .view || b == .menu:
                 let symbol = UIImage(systemName: b == .view ? "rectangle.on.rectangle" : "line.3.horizontal",
                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: c.radius * 0.8, weight: .semibold))?
@@ -284,21 +308,26 @@ final class TouchPadView: UIView, EdgeBandControl {
                 layer.addSublayer(image)
                 marks.append(image)
             default:
-                let text = CATextLayer()
-                let size = c.round ? c.radius * 0.85 : c.frame.height * 0.42
-                text.string = NSAttributedString(string: c.label, attributes: [
-                    .font: UIFont.systemFont(ofSize: size, weight: .semibold),
-                    .foregroundColor: UIColor.white.withAlphaComponent(0.92)])
-                text.alignmentMode = .center
-                text.contentsScale = scale
-                let h = size * 1.25
-                text.frame = CGRect(x: c.frame.minX, y: c.frame.midY - h / 2, width: c.frame.width, height: h)
+                let text = words(c.label, size: c.round ? c.radius * 0.85 : c.frame.height * 0.42)
+                text.frame = CGRect(x: c.frame.minX, y: c.frame.midY - text.frame.height / 2, width: c.frame.width, height: text.frame.height)
                 layer.addSublayer(text)
                 marks.append(text)
             }
         }
         redraw([])
         placeNote()
+    }
+
+    /// A control's name in white.
+    private func words(_ name: String, size: CGFloat) -> CATextLayer {
+        let text = CATextLayer()
+        text.string = NSAttributedString(string: name, attributes: [
+            .font: UIFont.systemFont(ofSize: size, weight: .semibold),
+            .foregroundColor: UIColor.white.withAlphaComponent(0.92)])
+        text.alignmentMode = .center
+        text.contentsScale = traitCollection.displayScale
+        text.frame = CGRect(x: 0, y: 0, width: size * 2, height: size * 1.25)
+        return text
     }
 
     /// The line that says why no game has the controller, under every control's touch; none where it has no room.
@@ -318,7 +347,8 @@ final class TouchPadView: UIView, EdgeBandControl {
         let at = tracker.knobs(controls)
         for (i, c) in controls.enumerated() {
             let base = bases[i]
-            let on = held.contains(i)
+            // The D-pad lights the direction held, not its dish.
+            let on = held.contains(i) && c.kind != .dpad
             let frame = c.frame
             base.path = c.round ? UIBezierPath(ovalIn: frame).cgPath
                 : UIBezierPath(roundedRect: frame, cornerRadius: frame.height / 2).cgPath
@@ -326,21 +356,75 @@ final class TouchPadView: UIView, EdgeBandControl {
             base.fillColor = (on ? UIColor.white.withAlphaComponent(fill) : UIColor.black.withAlphaComponent(fill + 0.08)).cgColor
             base.strokeColor = UIColor.white.withAlphaComponent(0.45).cgColor
             if let knob = knobs[i] {
-                let r = c.radius * 0.45
+                let r = c.radius * TouchPadLayout.capShare
                 let p = at[i] ?? CGPoint(x: frame.midX, y: frame.midY)
-                knob.path = UIBezierPath(ovalIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)).cgPath
+                knob.frame = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
+                knob.path = UIBezierPath(ovalIn: knob.bounds).cgPath
             }
         }
+        cross?.show(tracker.state(slot: 0, controls: controls).held)
         CATransaction.commit()
     }
+}
 
-    /// The D-pad's cross: four arms a third of its width wide, rounded at the ends.
-    private static func cross(in r: CGRect) -> UIBezierPath {
-        let arm = r.width * 0.3, reach = r.width * 0.36
-        let c = CGPoint(x: r.midX, y: r.midY)
-        let path = UIBezierPath(roundedRect: CGRect(x: c.x - reach, y: c.y - arm / 2, width: reach * 2, height: arm), cornerRadius: arm * 0.25)
-        path.append(UIBezierPath(roundedRect: CGRect(x: c.x - arm / 2, y: c.y - reach, width: arm, height: reach * 2), cornerRadius: arm * 0.25))
-        return path
+/// The D-pad as an Xbox controller's is made (Noah, 2026-12-23: "make it shaped like an Xbox DPAD with 8 directions"): a
+/// round dish with a cross raised in it, its four arms reaching for the rim, and between them the dish's four corners, which
+/// are the diagonals. The direction held lights: an arm, or for a diagonal both its arms and the corner between them.
+private final class DpadLayer: CALayer {
+    private var arms: [(PadButtons, CAShapeLayer)] = []
+    private var corners: [(PadButtons, CAShapeLayer)] = []
+
+    init(frame: CGRect) {
+        super.init()
+        self.frame = frame
+        let r = min(frame.width, frame.height) / 2, c = CGPoint(x: r, y: r)
+        // The arms: 0.56 of the radius across, ending just inside the rim, their outer corners rounded.
+        let half = r * 0.28, reach = r * 0.9, round = r * 0.1
+        func shape(_ path: CGPath, _ white: CGFloat) -> CAShapeLayer {
+            let l = CAShapeLayer()
+            l.path = path
+            l.fillColor = UIColor.white.withAlphaComponent(white).cgColor
+            addSublayer(l)
+            return l
+        }
+        func turned(_ path: CGPath, _ quarters: Int) -> CGPath {
+            var t = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: CGFloat(quarters) * .pi / 2)
+            return path.copy(using: &t) ?? path
+        }
+        // The four corners of the dish, up right first, clockwise: a wedge between two arms, short of both and of the rim.
+        let gap = r * 0.07, inner = half + gap, rim = r * 0.9
+        let from = asin(inner / rim)
+        let wedge = CGMutablePath()
+        wedge.move(to: CGPoint(x: inner, y: -inner))
+        wedge.addLine(to: CGPoint(x: inner, y: -rim * cos(from)))
+        wedge.addArc(center: .zero, radius: rim, startAngle: -.pi / 2 + from, endAngle: -from, clockwise: false)
+        wedge.closeSubpath()
+        for (i, way) in ([[.up, .right], [.down, .right], [.down, .left], [.up, .left]] as [PadButtons]).enumerated() {
+            corners.append((way, shape(turned(wedge, i), 0.1)))
+        }
+        // The cross in one piece, then each arm's own light over it: from the middle's edge to its end.
+        let bar = CGPath(roundedRect: CGRect(x: -reach, y: -half, width: 2 * reach, height: 2 * half), cornerWidth: round, cornerHeight: round, transform: nil)
+        let cross = shape(turned(bar, 0).union(turned(bar, 1)), 0.3)
+        cross.strokeColor = UIColor.white.withAlphaComponent(0.55).cgColor
+        cross.lineWidth = 1
+        let arm = CGPath(roundedRect: CGRect(x: -half, y: -reach, width: 2 * half, height: reach), cornerWidth: round, cornerHeight: round, transform: nil)
+        let point = CGMutablePath()
+        let tip = r * 0.13
+        point.addLines(between: [CGPoint(x: 0, y: -r * 0.76), CGPoint(x: tip, y: -r * 0.76 + tip * 1.3), CGPoint(x: -tip, y: -r * 0.76 + tip * 1.3)])
+        point.closeSubpath()
+        for (i, way) in [PadButtons.up, .right, .down, .left].enumerated() {
+            arms.append((way, shape(turned(arm, i), 0.5)))
+            _ = shape(turned(point, i), 0.85)
+        }
+        show([])
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func show(_ held: PadButtons) {
+        for (way, arm) in arms { arm.isHidden = !held.contains(way) }
+        for (way, corner) in corners { corner.fillColor = UIColor.white.withAlphaComponent(held.isSuperset(of: way) ? 0.5 : 0.1).cgColor }
     }
 }
 

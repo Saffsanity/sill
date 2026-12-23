@@ -58,7 +58,15 @@ do {
     c.taken()
     // The heartbeat
     check(c.next(now: 4.2) == nil, "no heartbeat before 250 ms")
+    check(c.next(now: 4.229) == nil, "nor a good while before it")
     check(c.next(now: 4.25)?.pads.first?.held == [.south], "the heartbeat at 250 ms while a button is held")
+    c.taken()
+    // The clock's tick comes a hair early as often as late: no beat is skipped for it.
+    var beats = 0
+    for tick in 1...40 { if c.next(now: 4.25 + Double(tick) * 0.25 + (tick % 2 == 0 ? 0.004 : -0.004)) != nil { beats += 1; c.taken() } }
+    check(beats == 40, "a button held for 10 s: a beat every 250 ms (\(beats) of 40)")
+    c = G.Coalescer()
+    c.read(PadState(slot: 0, held: [.south])); _ = c.next(now: 4.25)
     c.taken()
     c.read(PadState(slot: 0))
     _ = c.next(now: 4.3); c.taken()
@@ -425,13 +433,19 @@ for (hz, period) in [(1000, 0.001), (500, 0.002), (250, 0.004), (125, 0.008)] {
 typealias L = TouchPadLayout
 typealias P = TouchPadLayout.Placement
 let want: [L.Kind] = [.stick(right: false), .dpad, .stick(right: true), .button(.south), .button(.east), .button(.west), .button(.north),
-                      .trigger(right: false), .button(.leftShoulder), .trigger(right: true), .button(.rightShoulder), .button(.view), .button(.menu)]
+                      .trigger(right: false), .button(.leftShoulder), .trigger(right: true), .button(.rightShoulder), .button(.view), .button(.menu), .button(.leftStick), .button(.rightStick)]
 /// What holds for the controls `cs` of an area of `size` clear of `insets` and `fold` however they are arranged; `what` names
 /// it. The area less its safe area and the tight margin, nil when a control is missing.
 func checkPlaced(_ cs: [L.Control], size: CGSize, insets: L.Insets, fold: CGRect?, margins: [L.Margin], _ what: String) -> CGRect? {
     let least = margins.last!.edge
     check(cs.map(\.kind) == want, "\(what): every control once: \(cs.map(\.label))")
-    guard cs.count == 13 else { return nil }
+    guard cs.count == 15 else { return nil }
+    // L3 and R3 beside their own sticks (within a thumb's slide), level, mirrored, each on its side of the middle or the fold.
+    let ls = cs[0], rs = cs[2], l3 = cs[13], r3 = cs[14]
+    check(L.apart(l3, ls) <= L.gap + 0.5 && L.apart(r3, rs) <= L.gap + 0.5, "\(what): L3 and R3 beside their sticks (\(L.apart(l3, ls)), \(L.apart(r3, rs)))")
+    check(abs(l3.center.y - r3.center.y) < 0.5 && abs((l3.center.x - ls.center.x) + (r3.center.x - rs.center.x)) < 0.5, "\(what): L3 and R3 mirrored")
+    let across = fold ?? CGRect(x: (insets.left + size.width - insets.right) / 2, y: 0, width: 0, height: 0)
+    check(l3.frame.maxX <= across.minX && r3.frame.minX >= across.maxX, "\(what): L3 and R3 each on its side")
     // Inside the area less its safe area and at least the tight margin; never on the fold.
     let inner = CGRect(x: insets.left + least - 0.5, y: insets.top + least - 0.5,
                        width: size.width - insets.left - insets.right - 2 * least + 1,
@@ -460,7 +474,7 @@ func checkPlaced(_ cs: [L.Control], size: CGSize, insets: L.Insets, fold: CGRect
 func checkNote(_ note: CGRect?, _ cs: [L.Control], inner: CGRect, fold: CGRect?, _ what: String) {
     guard let note else { return }
     let view = cs.first { $0.kind == .button(.view) }!, menu = cs.first { $0.kind == .button(.menu) }!
-    check(inner.contains(note) && note.width >= 96 && note.width <= 280 && note.height >= 44, "\(what): the line inside, of a size to read (\(note))")
+    check(inner.contains(note) && note.width >= 80 && note.width <= 280 && note.height >= (note.width < 96 ? 96 : 44), "\(what): the line inside, of a size to read (\(note))")
     for c in cs {
         let dx = max(0, max(note.minX, c.frame.minX) - min(note.maxX, c.frame.maxX)), dy = max(0, max(note.minY, c.frame.minY) - min(note.maxY, c.frame.maxY))
         check(hypot(dx, dy) >= L.tightGap - 0.5, "\(what): the line off \(c.label) (\(hypot(dx, dy)))")
@@ -469,7 +483,7 @@ func checkNote(_ note: CGRect?, _ cs: [L.Control], inner: CGRect, fold: CGRect?,
     // In the middle; or, with the face buttons too near it for the line, halfway between them and the D-pad.
     else {
         let middle = (view.center.x + menu.center.x) / 2, dpad = cs.first { $0.kind == .dpad }!.frame, west = cs.first { $0.kind == .button(.west) }!.frame
-        check(abs(note.midX - middle) < 0.5 || (west.minX - L.tightGap - middle < 48 && abs(note.midX - (dpad.maxX + west.minX) / 2) < 0.5), "\(what): the line in the middle (\(note))")
+        check(abs(note.midX - middle) < 0.5 || (west.minX - L.tightGap - middle < 40 && abs(note.midX - (dpad.maxX + west.minX) / 2) < 0.5), "\(what): the line in the middle (\(note))")
     }
 }
 /// Every rule of arrangement A upright for the controls `cs` of an area of `size` clear of `insets` and `fold`; `what` names it.
@@ -810,6 +824,8 @@ for (name, size) in [("the cover sideways", CGSize(width: 575, height: 369)), ("
     check(L.controls(size: size, roomyOnly: true) != nil, "\(name): the sticks two thumbs apart")
 }
 check(L.controls(size: CGSize(width: 1350, height: 900))[0].radius == L.Sizes.full.stick, "an iPad sideways: full-size sticks")
+// The D-pad for a thumb: as large as the face buttons' room lets it be, 80 points across at the very least.
+check(L.Sizes.full.pad >= 64 && L.Sizes.least.pad >= 40 && L.Sizes.full.pad <= L.Sizes.full.faceReach, "the D-pad's sizes")
 check(L.Sizes.at(0) == L.Sizes.least && L.Sizes.at(1) == L.Sizes.full, "the sizes from the least to the full")
 check(2 * L.Sizes.least.face >= 42 && L.Sizes.least.spread * 2.0.squareRoot() >= max(52, 2 * L.Sizes.least.face + L.gap),
       "the least face buttons: 42 across, the gap apart, and a 52-point circle of each nearer it than any other")
@@ -856,6 +872,29 @@ let ways: [(CGFloat, CGFloat, PadButtons)] = [(40, 0, .right), (30, -30, [.right
                                               (-30, 30, [.left, .down]), (0, 40, .down), (30, 30, [.down, .right]), (40, -10, .right), (-40, 12, .left)]
 for (dx, dy, want) in ways { check(L.dpad(offset: CGVector(dx: dx, dy: dy), radius: 50) == want, "the D-pad at (\(dx), \(dy)): \(L.dpad(offset: CGVector(dx: dx, dy: dy), radius: 50).rawValue)") }
 
+// Every angle has its way, and a turn round the D-pad passes all eight in order without a gap.
+do {
+    var held: PadButtons = [], seen: [PadButtons] = []
+    for degree in stride(from: 0.0, through: 720, by: 1) {
+        let a = degree * .pi / 180, at = CGVector(dx: 40 * cos(a), dy: -40 * sin(a))
+        let plain = L.dpad(offset: at, radius: 72)
+        check(!plain.isEmpty && L.dpadWays.contains(plain), "the D-pad at \(degree)°: one of the eight ways")
+        held = L.dpad(offset: at, radius: 72, was: held)
+        check(!held.isEmpty, "the D-pad at \(degree)°: a direction held all the way round")
+        if seen.last != held { seen.append(held) }
+    }
+    check(seen.count == 17 && Array(seen.prefix(8)) == L.dpadWays && seen[8] == .right, "round the D-pad: eight ways in order, each once a turn (\(seen.count))")
+    // A thumb on the line between two keeps the one it holds, both ways; past it by more than `dpadStay` it changes.
+    func at(_ degree: Double, _ was: PadButtons, reach: CGFloat = 40) -> PadButtons {
+        L.dpad(offset: CGVector(dx: reach * cos(degree * .pi / 180), dy: -reach * sin(degree * .pi / 180)), radius: 72, was: was)
+    }
+    check(at(25, .right) == .right && at(20, [.right, .up]) == [.right, .up], "on the line between two: the one held stays")
+    check(at(29, .right) == [.right, .up] && at(16, [.right, .up]) == .right, "past the line: the next")
+    check(at(-25, .right) == .right && at(-29, .right) == [.down, .right] && at(181, .left) == .left && at(-179, .left) == .left, "the same below and at the far side")
+    check(at(0, .right, reach: 72 * 0.2) == .right && at(0, [], reach: 72 * 0.2) == [] && at(0, .right, reach: 72 * 0.14) == [],
+          "rolling over the middle: held to 15 % of the way, taken from 25 %")
+}
+
 // The tracker: fingers, slides, clicks
 do {
     let cs = L.controls(size: CGSize(width: 935, height: 545))
@@ -864,14 +903,14 @@ do {
     check(!t.began(1, at: CGPoint(x: 467, y: 200), time: 0, controls: cs), "a touch off the controls is no control's")
     check(t.began(1, at: at(.button(.south)).center, time: 0, controls: cs), "a touch on A")
     check(t.state(slot: 2, controls: cs) == PadState(slot: 2, held: [.south]), "A held, as the slot asked")
-    t.moved(1, to: at(.button(.east)).center)
+    t.moved(1, to: at(.button(.east)).center, controls: cs)
     check(t.state(slot: 0, controls: cs).held == [.east], "slid from A to B: B held")
-    t.moved(1, to: at(.button(.south)).center.applying(.init(translationX: 0, y: 200)))
+    t.moved(1, to: at(.button(.south)).center.applying(.init(translationX: 0, y: 200)), controls: cs)
     check(t.state(slot: 0, controls: cs).held == [], "slid off the face buttons: nothing held")
     _ = t.ended(1, time: 1, controls: cs)
     let ls = at(.stick(right: false))
     check(t.began(2, at: ls.center, time: 2, controls: cs), "a thumb on the left stick")
-    t.moved(2, to: CGPoint(x: ls.center.x + ls.radius, y: ls.center.y))
+    t.moved(2, to: CGPoint(x: ls.center.x + ls.radius, y: ls.center.y), controls: cs)
     check(t.state(slot: 0, controls: cs).lx == 32767 && t.state(slot: 0, controls: cs).ly == 0, "the left stick pushed right")
     check(t.knobs(cs)[0] == CGPoint(x: ls.center.x + ls.radius, y: ls.center.y), "its knob at the rim")
     check(t.began(3, at: at(.trigger(right: true)).center, time: 2, controls: cs), "a second finger on RT")
@@ -879,7 +918,7 @@ do {
     let three = t.state(slot: 0, controls: cs)
     check(three.lx == 32767 && three.rt == 65535 && three.held == [.up] && three.lt == 0, "three fingers at once: \(three)")
     check(t.held(cs) == [0, 1, cs.firstIndex { $0.kind == .trigger(right: true) }!], "the three controls lit")
-    t.moved(3, to: at(.trigger(right: true)).center.applying(.init(translationX: 0, y: 300)))
+    t.moved(3, to: at(.trigger(right: true)).center.applying(.init(translationX: 0, y: 300)), controls: cs)
     check(t.state(slot: 0, controls: cs).rt == 0, "a finger slid well off RT lets it go")
     check(t.ended(2, time: 2.5, controls: cs) == [], "a long push of the stick is no click")
     check(t.state(slot: 0, controls: cs).lx == 0, "the stick let go is centred")
@@ -888,6 +927,55 @@ do {
     check(t.ended(5, time: 3.1, controls: cs) == .rightStick, "a quick tap on the right stick clicks it (R3)")
     _ = t.began(6, at: ls.center, time: 4, controls: cs)
     check(t.ended(6, time: 4.3, controls: cs) == [], "a tap held too long is no click")
+    // The sticks' feel: from where the thumb landed on the cap, every push its own value, up to the rim.
+    let cap = CGPoint(x: ls.center.x + ls.radius * 0.3, y: ls.center.y - ls.radius * 0.2)
+    _ = t.began(7, at: cap, time: 5, controls: cs)
+    check(t.state(slot: 0, controls: cs).lx == 0 && t.state(slot: 0, controls: cs).ly == 0, "a thumb resting off the middle of the cap pushes nothing")
+    var last: Int16 = 0, values = Set<Int16>()
+    for step in 1...50 {
+        t.moved(7, to: CGPoint(x: cap.x + ls.radius * CGFloat(step) / 50, y: cap.y), controls: cs)
+        let x = t.state(slot: 0, controls: cs).lx
+        check(x >= last, "further out, never less (\(step): \(x) after \(last))")
+        last = x; values.insert(x)
+    }
+    check(last == 32767 && values.count >= 47, "from nothing to full in \(values.count) steps of 50")
+    check(t.ended(7, time: 5.1, controls: cs) == [], "a quick push is no click")
+    _ = t.began(7, at: CGPoint(x: ls.center.x + ls.radius * 0.8, y: ls.center.y), time: 6, controls: cs)
+    let rim = t.state(slot: 0, controls: cs).lx
+    check(rim > 24000 && rim < 27500, "a thumb that lands by the rim is a push there at once: \(rim)")
+    check(t.ended(7, time: 6.1, controls: cs) == [], "a tap by the rim is no click")
+    _ = t.began(7, at: cap, time: 6.5, controls: cs)
+    check(t.ended(7, time: 6.6, controls: cs) == .leftStick, "a quick tap anywhere on the cap clicks it (L3)")
+    t.cancelAll()
+    // The D-pad: held as long as the thumb is, and slid round without lifting, past its rim too.
+    let pad = at(.dpad)
+    func on(_ degree: Double, _ reach: CGFloat) -> CGPoint {
+        CGPoint(x: pad.center.x + pad.radius * reach * cos(degree * .pi / 180), y: pad.center.y - pad.radius * reach * sin(degree * .pi / 180))
+    }
+    check(t.began(8, at: on(90, 0.7), time: 7, controls: cs) && t.state(slot: 0, controls: cs).held == .up, "a thumb on the D-pad's upper arm: up")
+    for (degree, reach, want) in [(45, 0.7, [.up, .right]), (0, 0.7, .right), (-45, 1.6, [.right, .down]), (-90, 0.6, .down), (-90, 0.2, .down), (180, 0.6, .left)] as [(Double, CGFloat, PadButtons)] {
+        t.moved(8, to: on(degree, reach), controls: cs)
+        check(t.state(slot: 0, controls: cs).held == want, "slid to \(degree)°: \(t.state(slot: 0, controls: cs).held.rawValue), want \(want.rawValue)")
+    }
+    check(t.ended(8, time: 60, controls: cs) == [] && t.state(slot: 0, controls: cs).isNeutral, "held until it lifts, a minute later")
+    // L3 and R3: down as long as the finger, wherever it goes; slid onto its stick it steers with the stick clicked in.
+    for (id, click, stick, button) in [(9, L.Kind.button(.leftStick), L.Kind.stick(right: false), PadButtons.leftStick),
+                                       (10, .button(.rightStick), .stick(right: true), .rightStick)] {
+        let b = at(click), s = at(stick)
+        _ = t.began(id, at: b.center, time: 70, controls: cs)
+        check(t.state(slot: 0, controls: cs) == PadState(slot: 0, held: button), "\(b.label) held")
+        t.moved(id, to: CGPoint(x: b.center.x, y: b.center.y + 90), controls: cs)
+        check(t.state(slot: 0, controls: cs) == PadState(slot: 0, held: button), "\(b.label) held with the finger off it")
+        t.moved(id, to: CGPoint(x: s.center.x, y: s.center.y - s.radius * 0.99), controls: cs)
+        var now = t.state(slot: 0, controls: cs)
+        check(now.held == button && (button == .leftStick ? now.ly : now.ry) > 32000 && (button == .leftStick ? now.ry : now.ly) == 0, "\(b.label) slid onto its stick: forward, clicked in (\(now))")
+        t.moved(id, to: CGPoint(x: s.center.x + s.radius * 2, y: s.center.y), controls: cs)
+        now = t.state(slot: 0, controls: cs)
+        check(now.held == button && (button == .leftStick ? now.lx : now.rx) == 32767, "and past the rim: full, clicked in")
+        check(t.held(cs) == [cs.firstIndex(of: b)!, cs.firstIndex(of: s)!] && t.knobs(cs)[cs.firstIndex(of: s)!] != nil, "both lit, the stick's knob with the finger")
+        check(t.ended(id, time: 71, controls: cs) == [] && t.state(slot: 0, controls: cs).isNeutral, "lifted: neither")
+    }
+    _ = t.began(11, at: ls.center, time: 80, controls: cs)
     t.cancelAll()
     check(t.touches.isEmpty && t.state(slot: 0, controls: cs) == PadState(slot: 0), "cancelled: neutral")
 }

@@ -78,6 +78,7 @@ final class VirtualPads {
                 kIOHIDReportDescriptorKey: Data(PadReports.descriptor),
                 kIOHIDVendorIDKey: PadReports.vendorID,
                 kIOHIDProductIDKey: PadReports.productID,
+                kIOHIDVersionNumberKey: PadReports.version,
                 kIOHIDProductKey: PadReports.product,
                 kIOHIDManufacturerKey: PadReports.manufacturer,
                 kIOHIDTransportKey: PadReports.transport,

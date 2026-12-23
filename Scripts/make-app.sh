@@ -294,6 +294,15 @@ if [ "$release" = 1 ]; then
             ents="$prof_dir/camera.entitlements"
             camera_note="this build can install it (com.apple.developer.system-extension.install, com.apple.security.device.camera)"
         fi
+        # The game controllers Sill makes for a device's controller (ControllerPermission) need Apple's HID Virtual
+        # Device entitlement, com.apple.developer.hid.virtual.device, which only a profile with that capability grants
+        # (Apple assigned it on 2026-12-23): asked for only then, so a build with an older profile still signs, and
+        # says it can't make game controllers.
+        if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.hid.virtual.device' "$prof_dir/prof.plist" 2>/dev/null)" = true ]; then
+            if [ "$ents" != "$prof_dir/camera.entitlements" ]; then cp "$ents" "$prof_dir/hid.entitlements"; ents="$prof_dir/hid.entitlements"; fi
+            /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.hid.virtual.device bool true' "$ents"
+            echo "Game controllers: this build can make them (com.apple.developer.hid.virtual.device)."
+        fi
         # Every entitlement the file asks for, by the file's own list of them, so one added later is
         # checked too: an app signed with one the profile does not grant is killed at launch like
         # the rest (taskgated "Unsatisfied entitlements: com.apple.developer.icloud-services",
