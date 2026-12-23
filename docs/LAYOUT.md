@@ -427,6 +427,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   whether a stalled frame came back; gives a stream whose session settled in
   the slow state a new one), `EncoderSlowState` (when that is, and whether the
   new session ran faster; pure, `Tests/checks/encoder-slowstate`),
+  `HEVCLevel` (the rate a hardware session is told to expect, and the tier and level its stream declares;
+  pure, `Tests/checks/hevc-level`),
   `EncoderMailbox` (its bookkeeping: the frame inside with its watchdog
   clock, the mailbox, the watchdog's test, timestamps and keyframe requests;
   pure, `Tests/checks/encoder-mailbox`), `EncoderProbe` (one small frame
