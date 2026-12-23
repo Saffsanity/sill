@@ -17,8 +17,10 @@ import UIKit
 /// hair slower than the screen refreshes, so that over the case they meet it at every moment of a refresh, whatever moment
 /// the case began at: one refresh repeats for that alone); `leadN` (with `even`: N ms in place of the measured lead);
 /// `bare` (no frame carries a time, as before 2026-12-22, so that iOS counts one that never showed as shown); `look` (at each
-/// refresh, the picture iOS's layer says is on the screen: how many were different); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
-/// for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
+/// refresh, the picture iOS's layer says is on the screen: how many were different); `ask` (the screen asked for the stream's rate by
+/// the rule, FramePace.ask, the default), `askN` (asked for N instead, 120 for its fastest) or `none` (as before 2026-12-22);
+/// `hand` (the person's hand at it for a moment every 1.8 s, as FrameClock.used hears it; `full`: the screen then asked for its
+/// fastest whatever the stream); `3` (three drawables for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
 /// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
 /// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`), `touches` the finger's alone.
 /// `-SillFrameTestSeconds N` a case (4). DEBUG builds only.
@@ -26,6 +28,8 @@ enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
         var own = false, asks = true, stamped = false, even = false, wifi = false, bare = false, look = false
+        /// The hand at it now and then, and the fastest rate asked for then; the rate asked for, 0: by the rule.
+        var hand = false, full = false, ask = 0
         /// Milliseconds, 0: as measured (FramePace.Lead).
         var lead = 0
         var drawables = 2
@@ -33,7 +37,7 @@ enum FrameTest {
 
         /// What tells it from the others of its set, for the screen.
         var short: String {
-            ([own ? "Sill's" : "iOS's"] + (bare ? ["no times"] : []) + (even ? ["EVEN" + (lead > 0 ? " \(lead)" : "")] : ["not even"])
+            (["\(fps)", own ? "Sill's" : "iOS's"] + (ask > 0 ? ["asked \(ask)"] : []) + (hand ? [full ? "hand, full" : "hand"] : []) + (bare ? ["no times"] : []) + (even ? ["EVEN" + (lead > 0 ? " \(lead)" : "")] : ["not even"])
              + (look ? ["looked at"] : [])).joined(separator: ", ")
         }
 
@@ -41,7 +45,8 @@ enum FrameTest {
             if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
             return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
                 + (stamped ? ", stamped" : "") + (bare ? ", no times" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (lead > 0 ? ", lead \(lead)" : "")
-                + (look ? ", looked at" : "") + (asks ? ", screen asked" : ", not asked")
+                + (look ? ", looked at" : "") + (hand ? ", a hand now and then" + (full ? ", at full rate" : "") : "")
+                + (asks ? ", screen asked" + (ask > 0 ? " for \(ask)" : "") : ", not asked")
         }
     }
 
@@ -58,6 +63,11 @@ enum FrameTest {
         // The run of 2026-12-22 on Noah's Duo, which gave the lead its rule: each lead by itself.
         "even": ["wifi/bare", "wifi", "wifi/even/lead4", "wifi/even/lead8", "wifi/even/lead12", "wifi/even/lead16", "own/wifi", "own/wifi/even/lead4", "own/wifi/even/lead12",
                  "wifi/bare/look", "wifi/even/lead12/look"].map { "2804x1700@120/" + $0 }.joined(separator: ","),
+        // The screen at the stream's rate (docs/frame-pacing-plan.md): 60 on a screen of 120 and of 60, and with the hand's 120
+        // in between; 75 on 120 (the rule), asked for 80, and for 75, which no screen has by Apple's table; 30, and with the
+        // hand's 60 in between; 120.
+        "rates": ["60/wifi/even/ask120", "60/wifi", "60/wifi/even", "60/wifi/even/hand/full", "75/wifi/even", "75/wifi/even/ask80", "75/wifi/even/ask75",
+                  "30/wifi/even", "30/wifi/even/hand", "120/wifi/even"].map { "2804x1700@" + $0 }.joined(separator: ","),
         "touches": "touch/none,touch",
     ]
 
@@ -79,6 +89,9 @@ enum FrameTest {
                 case "ios": c.own = false
                 case "none": c.asks = false
                 case "ask": c.asks = true
+                case "hand": c.hand = true
+                case "full": c.full = true
+                case _ where w.hasPrefix("ask") && (10...240).contains(Int(w.dropFirst(3)) ?? 0): c.ask = Int(w.dropFirst(3)) ?? 0
                 case "3": c.drawables = 3
                 case "stamped": c.stamped = true
                 case "even": c.even = true; c.drawables = 3
@@ -231,8 +244,17 @@ final class FrameTestRun: ObservableObject {
         view.renderQueue = queue
         stage.addSubview(view)
         defer { view.clear(); view.removeFromSuperview() }
-        // Asked: as for a stream at 120, whatever the case's own rate (a 60 fps stream on a 120 Hz screen).
-        view.clock.follow(view.window?.windowScene, stream: 120, counting: true, asks: c.asks)
+        if c.ask > 0 { view.clock.askRate = c.ask }
+        view.clock.handFull = c.full
+        view.clock.follow(view.window?.windowScene, stream: c.fps, counting: true, asks: c.asks)
+        // The hand's: 0.3 s of it, 1.5 s without.
+        let hand = c.hand ? Task { [clock = view.clock] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1.5))
+                for _ in 0..<18 where !Task.isCancelled { clock.used(); try? await Task.sleep(for: .milliseconds(16)) }
+            }
+        } : nil
+        defer { hand?.cancel() }
         view.stampsFrames = c.stamped
         view.bareFrames = c.bare
         view.clock.evens = c.even
@@ -273,6 +295,10 @@ final class FrameTestRun: ObservableObject {
         if let first, let last = before, last.at > first.at {
             text += last.since(first)
             brief? += last.brief(first)
+        }
+        let even = seconds.compactMap(\.even), hz = seconds.compactMap(\.screen).sorted()
+        if !c.own, !hz.isEmpty {
+            brief? += ", \(even.map(\.repeats).reduce(0, +)) repeated, longest \(even.compactMap(\.longest).max() ?? 0) ms, screen \(hz[0] == hz[hz.count - 1] ? "\(hz[0])" : "\(hz[0]) to \(hz[hz.count - 1])") Hz"
         }
         if let looked = looker?.said { text += looked; brief? += looked }
         if let lead = seconds.compactMap(\.lead).last { brief? += ", lead \(lead) ms" + (view.clock.decodeSaid.map { " (decoding \($0))" } ?? "") }

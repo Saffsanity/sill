@@ -167,7 +167,7 @@ final class HEVCDisplayView: UIView {
     func followScreen() {
         clock.register(in: window)
         clock.follow(window?.windowScene, stream: streamRate, counting: countsRefreshes)
-        shownRenderer?.refreshes(fast: clock.asksFast)
+        shownRenderer?.refreshes(fast: clock.paces)
     }
 
     override func layoutSubviews() {
@@ -441,7 +441,7 @@ final class HEVCDisplayView: UIView {
         }
         renderer.awaitFirstDraw()
         layer.insertSublayer(renderer.layer, below: cursorLayer)
-        renderer.refreshes(fast: clock.asksFast)
+        renderer.refreshes(fast: clock.paces)
         layoutRenderer()
     }
 

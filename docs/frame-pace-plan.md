@@ -49,6 +49,8 @@ decoded from shown, nor why one was lost.
 
 ## What changed
 
+- (Since 2026-12-23 the screen is asked for the stream's own rate, 60 for 60, and for its fastest only where it has none that
+  fits: docs/frame-pacing-plan.md, "The screen at the stream's rate". What follows is how it was first.)
 - **The screen is asked for its full rate** (FrameClock, `FramePace.ask`): a display link on the main run loop, its range 80 to
   120 with 120 preferred (Apple's own for full-motion pictures), only while the Mac streams at more than 60, only on a screen
   that has more, and only while something moves: four frames within 0.15 s, or the person's touch, and half a second after.

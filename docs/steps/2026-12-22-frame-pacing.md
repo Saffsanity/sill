@@ -32,3 +32,13 @@ and the row's words. Built:
   fast screen, and a frame waits decoded, not in a drawable. Not yet run on a device.
 - The cushion no longer lets go by itself while the picture moves: that was a frame lost each time.
 Not in the tour: it lists no row of this kind (Picture Smoothing and Stats for Nerds are not in it either).
+
+**The screen at the stream's rate (2026-12-23).** Noah: "If a display is 60Hz, 75Hz, etc, the display should run at 75Hz and so should the
+stream and Sill. Let's not waste power unnecessarily". The device now asks its screen for the slowest rate that shows the stream evenly: 60 for
+60, 30 for 30 (60 while the hand moves), 120 for 120, and 120 for 75, as no iPhone or iPad screen has 75 and 80 would hitch five times a
+second (`FramePace.ask`, `Hand`; the plan, "The screen at the stream's rate", has the model's numbers and what the Duo must settle).
+- Even Motion works at each of those rates, its lead the same 16.7 ms (`FramePace.slot`), a slower stream kept to its own rhythm.
+- Stats for Nerds: "Screen 60 Hz (asked for 60)".
+- `-SillFrameTest rates` compares them on a device; `test-rates`, `feed-60-asked` and `feed-30-asked` in Scripts/frame-check on the simulator.
+- The simulator's run of the version before (photos, the honest count, Even Motion at 60) is in the plan too: nothing to fix in it.
+Not verified: any of it on a device; what a slower screen saves in battery.

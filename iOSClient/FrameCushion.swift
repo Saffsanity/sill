@@ -21,6 +21,11 @@ extension FramePace {
         func refresh(from t: Double) -> Double { tick + ((t - tick - 1e-6) / interval).rounded(.up) * interval }
     }
 
+    /// How long before its refresh a frame's time is set: half a refresh, so that a clock a little off still takes the right one,
+    /// but half a refresh of 120 Hz at most. On a screen asked for 60 or 30 that is as safe, a frame need not come sooner than at
+    /// 120, and should the screen itself run faster than it was asked to, no refresh lies between the two.
+    static func slot(_ interval: Double) -> Double { min(interval, 1.0 / 120) / 2 }
+
     /// From a frame's arriving to its being decoded, where nobody measured it (`Lead.decode`): what the counts take when Even
     /// Motion is off and Stats for Nerds asks. The cushion never goes by it.
     static let ready = 0.004
@@ -29,8 +34,9 @@ extension FramePace {
 
     /// One second of it.
     struct Even: Equatable {
-        /// Refreshes that showed the frame before again while the Mac's frames came at the screen's rate; and those of them
-        /// for which the Mac had made no frame (it skipped a refresh of its own), which no device can fill.
+        /// Refreshes that showed the frame before again, beyond those each frame of this stream has (one at the screen's own
+        /// rate, two for 60 on 120), while the Mac's frames came at the stream's rate; and those of them for which the Mac had
+        /// made no frame (it skipped a refresh of its own), which no device can fill.
         var repeats = 0
         var macs = 0
         /// Frames never shown: another came for the same refresh.
@@ -55,28 +61,30 @@ extension FramePace {
 
         init() {}
 
-        mutating func placed(at refresh: Double, stamp: Double, interval: Double, held: Bool = false) {
+        /// `period`: the time between two frames of the stream (nil: the screen's own rate).
+        mutating func placed(at refresh: Double, stamp: Double, interval: Double, period: Double? = nil, held: Bool = false) {
             guard interval > 0, refresh.isFinite, stamp.isFinite else { return }
             if held { second.held += 1 }
             guard let before = last else { last = (refresh, stamp); return }
             let apart = stamp - before.stamp
             // Stood still, another session's clock, or a Mac whose clock was set: nothing to say of the time between.
             guard apart >= 0, apart <= Self.still else { last = (refresh, stamp); made = []; return }
-            let runs = atScreensRate(interval)
+            let period = max(interval, period ?? interval), each = Int((period / interval).rounded())
+            let runs = atStreamsRate(period)
             made.append(apart)
             if made.count > Self.run { made.removeFirst() }
             let steps = Int(((refresh - before.refresh) / interval).rounded())
             last = (max(refresh, before.refresh), stamp)
             guard steps > 0 else { second.unseen += 1; return }
             guard runs else { return }
-            second.repeats += steps - 1
-            second.macs += min(steps - 1, max(0, Int((apart / interval).rounded()) - 1))
+            second.repeats += max(0, steps - each)
+            second.macs += min(max(0, steps - each), max(0, Int((apart / interval).rounded()) - each))
             second.longest = max(second.longest ?? 0, Spread.tenth(Double(steps) * interval * 1000))
         }
 
-        /// The frames before this one came from the Mac at the screen's rate: a film of 30 or 60 repeats refreshes by nature.
-        private func atScreensRate(_ interval: Double) -> Bool {
-            made.count == Self.run && made.sorted()[Self.run / 2] < interval * 1.5
+        /// The frames before this one came from the Mac at the stream's rate: a film of 30 in it repeats refreshes by nature.
+        private func atStreamsRate(_ period: Double) -> Bool {
+            made.count == Self.run && made.sorted()[Self.run / 2] < period * 1.5
         }
 
         /// The second's end: what it held. The last frame stays, for the next one's distance to it.
@@ -90,7 +98,8 @@ extension FramePace {
 
     /// Gives each frame a refresh of its own, in order: the first it can be ready for (`Lead`), or the one after it where the
     /// frame before has that one. Never later than that, so it holds a frame one refresh at most (8.3 ms at 120 Hz), and one
-    /// frame at most. It starts empty and nothing is held until two frames come for one refresh; from then on a frame that
+    /// frame at most. For a stream slower than the screen (`period`: 60 on 120, 75 on 120) each is as many refreshes after the
+    /// last as the stream's frames are apart, the parts of a refresh kept for the next; it too is held one refresh at most. It starts empty and nothing is held until two frames come for one refresh; from then on a frame that
     /// comes late finds its refresh covered by the held one. A refresh nothing came for empties it, so a still picture, a stall
     /// or a slower stream is never held. While the picture moves it is never let go otherwise: that would cost a frame never
     /// shown, to save a delay that Noah does not mind ("Delay doesn't bother me right now", 2026-12-22).
@@ -98,34 +107,48 @@ extension FramePace {
         struct Turn: Equatable {
             /// The refresh the frame is for.
             var refresh: Double
-            /// When to show it: halfway between that refresh and the one before, so that a clock a little off still takes
+            /// When to show it: a little before that refresh (`FramePace.slot`), so that a clock a little off still takes
             /// the right one; for one that goes at once, when it arrived. Each later than the last.
             var at: Double
             /// The frames had stopped coming evenly: it goes as soon as it can, as without a cushion.
             var once = false
-            /// It waits one refresh longer than it would have.
+            /// It waits longer than it would have.
             var held = false
         }
 
         private var last: Double?
+        /// Where the last frame belongs by the stream's rate: its refresh, or on a screen whose refreshes the rate does not fit a
+        /// time near it.
+        private var place = 0.0
         private var lastAt = -Double.infinity
 
         init() {}
 
-        /// `lead`: how long before its refresh the frame must have come (`Lead`).
-        mutating func turn(arrived: Double, grid: Grid, lead: Double) -> Turn {
+        /// `lead`: how long before its refresh the frame must have come (`Lead`); `period`: the time between two frames of the
+        /// stream (nil: the screen's own rate).
+        mutating func turn(arrived: Double, grid: Grid, lead: Double, period: Double? = nil) -> Turn {
             let half = grid.interval / 2
             let own = grid.refresh(from: arrived + lead)
-            var refresh = own, held = false
-            if let last, last > own - half {        // the frame before has this refresh, or the next
-                refresh = own + grid.interval
-                held = true
-            }
+            // The refreshes from one frame to the next: whole ones, or for a rate that does not fit, not.
+            let apart = max(1, (period ?? grid.interval) / grid.interval)
+            let whole = abs(apart - apart.rounded()) < 0.02
+            let step = (whole ? apart.rounded() : apart) * grid.interval
             // The frames stopped coming evenly: this one goes at once, and nothing waits before it.
-            let even = last.map { own - $0 < grid.interval * 1.5 } ?? false
+            let even = last.map { own - $0 < step + half } ?? false
+            var refresh = own
+            if even {
+                let wanted = place + step
+                // The nearest, of two as near the later: when the screen goes from 120 to 60 the one before may have been for a
+                // refresh there no longer is, and shows at the next, which must not be this one's too.
+                let next = grid.refresh(from: wanted - 0.4 * grid.interval)
+                refresh = max(own, min(next, own + grid.interval))
+                place = whole || refresh != next ? refresh : wanted
+            } else {
+                place = own
+            }
             last = refresh
-            lastAt = max(even ? refresh - half : arrived, lastAt + 1e-5)
-            return Turn(refresh: refresh, at: lastAt, once: !even, held: held)
+            lastAt = max(even ? refresh - FramePace.slot(grid.interval) : arrived, lastAt + 1e-5)
+            return Turn(refresh: refresh, at: lastAt, once: !even, held: refresh > own + half)
         }
     }
 
@@ -133,7 +156,8 @@ extension FramePace {
 
     /// How long before a refresh a frame must have come to be given it: this device's own time to decode a frame of this
     /// stream and half a refresh more, up to the next half refresh. A frame's time is half a refresh before its refresh
-    /// (`Cushion.Turn.at`), so by then it is decoded; the rounding is room for one that takes a little longer.
+    /// (`Cushion.Turn.at`), so by then it is decoded; the rounding is room for one that takes a little longer. Half a refresh of
+    /// 120 Hz (`slot`), whatever the screen is asked for: so the lead is the same at 120, 75, 60 and 30.
     ///
     /// From Noah's iPhone Duo, 2026-12-22, 2804×1700 at 120 (docs/frame-pacing-plan.md, "The frame test on the Duo"): decoding
     /// took 11.3 to 11.5 ms; of 482 frames a lead of 12 ms lost 7, one of 16 none. This gives 16.7 there.
@@ -167,7 +191,7 @@ extension FramePace {
 
         /// In seconds, for a screen that refreshes every `interval`.
         func value(interval: Double) -> Double {
-            let half = interval / 2
+            let half = FramePace.slot(interval)
             let steps = decode.map { Int(min(Double(Self.most), ($0 / half - 1e-6).rounded(.up))) + 1 } ?? Self.unmeasured
             return Double(min(Self.most, steps + extra)) * half
         }

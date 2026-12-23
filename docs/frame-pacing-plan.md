@@ -44,8 +44,8 @@ each device its own, never sent (`EvenMotion`, key `Sill.evenMotion`). The words
 Each frame gets a refresh of its own, in order: the first it can be ready for, or the one after where the frame before has that
 one. So one frame is held at most, one refresh at most (8.3 ms at 120). It starts empty; the first two frames that come for one
 refresh fill it, and from then on a late frame finds its refresh covered. A refresh nothing came for empties it: a still
-picture, a stall, 60 a second or a key pressed now and then is never held. It acts only while the screen is asked for more than 60
-(a stream of more than 60). Until this evening it also let go after two seconds held without need; no more: that cost a frame never
+picture, a stall or a key pressed now and then is never held. It acts on every screen faster than 60 Hz, whatever the stream's
+rate (below). Until this evening it also let go after two seconds held without need; no more: that cost a frame never
 shown each time, and in the model without it 0.03 a second are never shown over his Wi-Fi in place of 0.08, for 0.75 ms.
 
 iOS's layer decodes at once and shows the frame at its time (`presentationTimeStamp` in place of "display immediately"). Sill's
@@ -171,6 +171,74 @@ with it. B, C and H say the lead they came to and the decoding time measured.
   itself down, and the rule must allow for it), or B drops some.
 - E and F near 480 of 480: the renderer keeps up. F at 361 again: a drawable is out longer than thought, and Picture Smoothing is a
   picture of 90 at most.
+
+## The screen at the stream's rate (2026-12-23)
+
+Noah: "If a display is 60Hz, 75Hz, etc, the display should run at 75Hz and so should the stream and Sill. Let's not waste power
+unnecessarily". Before, the device asked its screen for 120 for every stream of more than 60, and for nothing at 60 and less.
+
+**The rule** (`FramePace.ask`): the slowest rate the screen has that shows each frame of the stream for as many refreshes as the next;
+where it has none, its fastest. While the person touches or moves something, and for a second after, never less than 60.
+
+| The stream | asked at rest | while the hand moves | as before |
+|---|---|---|---|
+| 120 | 120 | 120 | 120 |
+| 75, 90, 100, any other over 60 | 120 | 120 | 120 |
+| 60 | 60 | 60 | nothing asked (an iPhone gives 60) |
+| 30 | 30 | 60 | nothing asked |
+| 24 | 24 | 120 | nothing asked |
+
+The rates: Apple's table ("Optimizing iPhone and iPad apps to support ProMotion displays"): 120, 80, 60, 48, 40, 30, 24 and some slower on
+an iPhone; 120, 60, 40, 30, 24 on an iPad. A display link's range is a hint, and iOS gives "the closest refresh rate possible".
+So no screen has 75. The stream's rate is the Mac's own word (`stream.fps` in its settings, kind 16), sent again whenever it changes.
+
+**75, by evenness first, then by power.** In the model of Tests/checks/frame-pace (the Wi-Fi and the decoding of Noah's Duo, 40 phases
+of 20 s; **not measured on a device**), with Even Motion where not said, a second:
+
+| | never shown | a refresh too long | longest | arriving to shown |
+|---|---|---|---|---|
+| 60 on 60, without | 3.00 | 2.84 | 33.3 ms | 21.3 ms |
+| 60 on 60 | 0.00 | 0.01 | 33.3 ms | 33.0 ms |
+| 60 on 120 | 0.00 | 0.03 | 25.0 ms | 27.2 ms |
+| 75 on 60 | 14.94 | 0.00 | 16.7 ms | 41.6 ms |
+| 75 on 80 | 0.06 | 4.81 | 25.0 ms | 30.7 ms |
+| 75 on 120 | 0.00 | 0.00 | 16.7 ms | 26.9 ms |
+| 30 on 30 | 0.00 | 0.01 | 66.7 ms | 40.4 ms |
+| 30 on 60 | 0.00 | 0.01 | 50.0 ms | 31.6 ms |
+| 120 on 120 | 0.03 | 0.04 | 16.7 ms | 27.5 ms |
+
+On 120 the frames of 75 take one and two refreshes in turn (8.3 and 16.7 ms); on 80 one refresh each, but five times a second one
+takes two, the hitch he sees. On 60 fifteen a second are never seen. So 120. For 60 and 30 their own rate is as even as 120 and costs
+6 to 13 ms of delay. What a rate saves in battery is not measured: nothing public says, and a simulator cannot.
+
+**The touches.** UIKit hands them over once a refresh. Over 60 nothing changes: the ask is 120, at rest and under the hand, so the 114
+a second to the Mac stay and there is nothing to switch. At 60 they come 60 a second, as they did before. Only for a stream of 30 or less
+does the hand's rate differ, and it changes at the gesture's start and a second after its end, never during it.
+
+**What the change costs.** Up, nothing. Down from 60 to 30 the frame on the screen can be for a refresh there no longer is, so about every
+second time one frame stays one refresh of 60 longer (0.3 a second in the model with a gesture every 1.8 s), once, after the hand has gone. None is lost.
+
+**Even Motion at each rate.** Its lead is time, not refreshes: the frame's time is set half a refresh of 120 before its refresh
+(`FramePace.slot`), so the lead stays 16.7 ms on the Duo at 120, 75, 60 and 30, where half a refresh of 60 would have made it 25. A
+stream slower than the screen is held to its own rhythm (`Cushion`'s `period`): 60 on 120 two refreshes each. A frame is still
+held one refresh at most, now 16.7 ms at 60 and 33.3 at 30. "Repeated" is what goes beyond each frame's share, and "shown" is
+capped at the screen's refreshes, in a second with a change the faster ones.
+
+**On the Duo:** `-SillFrameTest rates` (a Debug build, no Mac, a little over a minute, a photo at "Done"): A 60 with the screen asked for
+120, B 60 as before (without Even Motion), C 60 by the rule, D the same with the hand's 120 in between; E 75 by the rule (120), F asked for
+80, G asked for 75; H 30, I 30 with the hand's 60 in between; J 120.
+- Right: C as few dropped and repeated as A, and "screen 60 Hz"; E none repeated, longest 16.7; J as `motion`'s B.
+- F and G decide 75: G says what iOS gives for 75. If it says "screen 75 Hz" with nothing repeated, 75 belongs in `FramePace.slower`.
+- Wrong: C drops where A does not (the lead is too short at 60), or I repeats more than about one a gesture.
+
+## The simulator's run of 2026-12-23 (8ad7cfb37, 60 Hz, iOS 27.1)
+
+- The honest count: 120 on this screen of 60 without times "120 shown, 0 dropped", with times 60 shown and 60 dropped a second.
+- 60 uneven frames a second on 60: 21 of 240 dropped and 15 repeated in 4 s without Even Motion; with it 1 and 1; looked at each
+  refresh, 216 new pictures without, 237 with. Sill's renderer 19 repeated without, 0 with.
+- A session at 60 on a screen of 60 holds nothing; at 120 half can be shown and the count says so, with the switch on and off. The lead
+  it measured: 25 ms from 9 to 11.7 ms of decoding, in half refreshes of 60; by the rule above 16.7.
+- The photos: the row on, off, in light, in large type, on the cover and as a book; no row on a screen of 60; Stats for Nerds' "Even Motion 16.7 ms".
 
 ## Open
 

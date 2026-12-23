@@ -67,6 +67,8 @@ enum StatsForNerds {
         /// The screen's refreshes a second while the picture moved, as its clock ticked them (FrameClock); from a frame's
         /// arriving to its being on the screen, and to its being decoded (with Picture Smoothing, whose renderer knows).
         var screenRate: Int?
+        /// The rate Sill asked the screen for (FramePace.ask); nil: it asked for nothing.
+        var screenAsked: Int?
         var toShown: FramePace.Spread?
         var decode: FramePace.Spread?
         /// How evenly the frames filled the screen's refreshes this second (FramePace.Even).
@@ -231,7 +233,11 @@ enum StatsForNerds {
         picture.append(Row(text: rate, spoken: rateSpoken))
         var screen: [String] = []
         var screenSpoken: [String] = []
-        if let hz = f.screenRate { screen.append("Screen \(hz) Hz"); screenSpoken.append("Screen \(hz) hertz") }
+        if let hz = f.screenRate {
+            let asked = f.screenAsked.map { " (asked for \($0))" } ?? ""
+            screen.append("Screen \(hz) Hz\(asked)")
+            screenSpoken.append("Screen \(hz) hertz\(asked)")
+        }
         if let t = f.toShown {
             screen.append("arriving to shown \(number(t.typical)) ms, worst \(number(t.worst))")
             screenSpoken.append("arriving to shown \(number(t.typical)) milliseconds, worst \(number(t.worst))")
@@ -244,7 +250,7 @@ enum StatsForNerds {
             screen[0] = s.prefix(1).uppercased() + s.dropFirst()
             picture.append(Row(text: screen.joined(separator: " · "), spoken: screenSpoken.joined(separator: ", ")))
         }
-        // Only of a second in which the picture ran at the screen's rate: else there is no rhythm to miss.
+        // Only of a second in which the picture ran at the stream's rate: else there is no rhythm to miss.
         if let e = f.even, let longest = e.longest {
             let macs = e.macs > 0 ? " (\(e.macs) the Mac skipped)" : ""
             var text: [String] = ["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"]

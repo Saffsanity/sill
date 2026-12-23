@@ -88,7 +88,9 @@ MUTANTS = [
     ("W17 a remote route without its how", "f.remoteHow.map { \"\\(route), \\($0)\" } ?? routeText(", "routeText("),
     # Between arriving and the screen (docs/frame-pace-plan.md)
     ("N1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
-    ("N2 the screen's rate never said", "        if let hz = f.screenRate { screen.append(\"Screen \\(hz) Hz\"); screenSpoken.append(\"Screen \\(hz) hertz\") }\n", ""),
+    ("N2 the screen's rate never said", "        if let hz = f.screenRate {\n", "        if let hz = f.screenRate, hz < 0 {\n"),
+    ("N15 what the screen was asked for never said", "f.screenAsked.map { \" (asked for \\($0))\" } ?? \"\"", "\"\""),
+    ("N16 the asked said for the screen's own", "Screen \\(hz) Hz\\(asked)", "Screen \\(f.screenAsked ?? hz) Hz\\(asked)"),
     ("N3 the time to the screen never said", "        if let t = f.toShown {\n", "        if let t = f.toShown, t.worst < 0 {\n"),
     ("N4 the decoding's time never said", "        if let d = f.decode {\n", "        if let d = f.decode, d.worst < 0 {\n"),
     ("N5 a row that starts small", "            screen[0] = s.prefix(1).uppercased() + s.dropFirst()\n", "            screen[0] = String(s)\n"),
