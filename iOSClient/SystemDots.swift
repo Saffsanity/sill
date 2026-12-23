@@ -1,138 +1,98 @@
 import CoreGraphics
 
-/// iOS's own dots, the orange one while this device's microphone runs and the green one while its camera does, in sight on the
-/// stream screen however the device is held and in Full Screen (Noah, 2026-12-23: "I dont want a symbol as iOS will already
-/// have a symbol. The dots should show sideways"). They are the clear sign App Review asks for while an app records (rule
-/// 2.5.14): Sill draws none of its own over the picture, and says the rest in Settings and to VoiceOver.
+/// What iOS draws over Sill on the iPhone Duo while the microphone or a camera runs, with the status bar hidden, and what makes
+/// way for it (Noah's sixteen screenshots of 2026-12-23, docs/steps/2026-12-23-row-toggles.md). No simulator draws any of it.
 ///
-/// iOS draws the dot with its status bar (beside it, or by itself in the corner where an app has it hidden: how the iPhone Duo
-/// does that is not known, and no simulator has the dot). Sill asks iOS to hide that bar in two places, on the Duo's inner
-/// display in every pose (DuoPosture.hidesStatusBar) and in Full Screen on every device (FullScreenSystem). So:
+/// - On the inner display, a small dot in the top right corner, for the microphone and for the back camera: nothing moves.
+/// - On the inner display, while its own front camera runs, a black pill over that camera (`innerCamera`) with the green dot in
+///   it. Held sideways the pill lies over the bar, and the bar parts around it (`partsBar`, `BarParting`; Noah: "this should only
+///   happen when the camera is on the inside screen in landscape (and it is happening when the rear camera is in use, bad)"). The
+///   picture never moves for it, in no way of holding it and not in Full Screen (Noah: "you should not avoid the camera pill on the inner
+///   screen").
+/// - On the cover, for the microphone and for either camera, a black disc that hangs down from the cover's camera, over the
+///   picture's edge: the picture is made smaller meanwhile (`disc`, CameraCorner.disc; Noah: "The outer screen you should avoid
+///   it when it is shown. Make the picture smaller so that it doesn't overlap in portrait and landscape").
 ///
-/// - **While the microphone or the camera runs for the Mac, Sill hides the status bar nowhere** (`statusBar`). On the Duo it
-///   asks for it outright, since iOS leaves it out by itself on a phone held sideways; on another iPhone or an iPad it leaves
-///   that to iOS. The moment neither runs, it is as before.
-/// - **The picture keeps its room** (`overPicture`): on the inner display the bar is drawn over the layout, never beside it, so
-///   the picture neither shrinks nor moves as an app on the Mac starts or stops listening, and a Virtual Desktop sized to it is
-///   not resized. What it costs: iOS's clock and Wi-Fi lie over the picture's top trailing corner meanwhile. Only what a
-///   person taps there makes way (`Strip`): the buttons sideways, and Settings.
-/// - **The buttons sideways part around the camera** (`BarParting`), whose black pill iOS draws over the bar while it runs.
-/// - **One change as it starts and one as it stops** (`held`): iOS takes its dot, its pill and its status bar away a moment after
-///   the camera stops, each in its own time. Until the last has gone everything stays as it was with them.
+/// iOS tells an app none of this, so it follows from what Sill itself runs. "Front" is Apple's virtual front camera, which is
+/// the inner display's while the Duo is open and the cover's while it is closed: open, "the front camera runs" is the inner
+/// display's own; closed, the cover's, which has the disc like any other use, and no bar parts.
 ///
-/// Pure (CoreGraphics only): checked by Tests/checks/system-dots. StreamScreen asks for what this says (SystemDotsBar).
+/// Pure (CoreGraphics only): checked by Tests/checks/system-dots.
 enum SystemDots {
-    /// What Sill asks iOS for: the status bar hidden, shown, or as iOS has it (nothing asked).
-    enum StatusBar: String, CaseIterable { case hidden, shown, system }
+    /// iOS shows a dot: the microphone or a camera, whichever, runs.
+    static func dot(microphoneRuns: Bool, cameraRuns: Bool) -> Bool { microphoneRuns || cameraRuns }
 
-    /// `live`: the microphone or the camera runs for the Mac. `duo`: a device with a hinge, whichever way it is held.
-    /// `poseHides`: this pose hides the bar while neither runs (DuoPosture.hidesStatusBar). `fullScreen`: the controls are hidden.
-    static func statusBar(live: Bool, duo: Bool, poseHides: Bool, fullScreen: Bool) -> StatusBar {
-        if live { return duo ? .shown : .system }
-        return poseHides || fullScreen ? .hidden : .system
+    /// iOS shows its pill, while the Duo is open: the camera that runs is the front one.
+    static func pill(cameraRuns: Bool, front: Bool) -> Bool { cameraRuns && front }
+
+    /// The bar parts around the pill: it shows (`pill`), the inner display is held sideways (open flat or the book pose), where it
+    /// lies over the bar, and the bar shows.
+    static func partsBar(pill: Bool, pose: DuoPosture.Pose, barShows: Bool) -> Bool {
+        pill && barShows && (pose == .flatLandscape || pose == .book)
     }
 
-    /// Whether the status bar, when there is one, lies over the stream screen, which takes the whole screen either way: on the
-    /// Duo's inner display, whether the microphone or the camera runs or not. Never by what runs: as the camera stopped, Sill
-    /// gave the bar its strip back at once while iOS still showed it, so the picture went down 82 pt, and up again as the bar
-    /// went (Noah, 2026-12-23: "the picture shift down and up suddenly"). Nowhere else: a cover's or an iPhone's room for it
-    /// is the camera's too.
-    static func overPicture(innerDisplay: Bool) -> Bool { innerDisplay }
+    /// iOS shows its disc at the cover's camera: a dot (`dot`), the Duo closed.
+    static func disc(dot: Bool, hinge: DuoPosture.Hinge) -> Bool { dot && hinge == .closed }
 
-    /// Whether the stream screen makes way for what iOS draws while the microphone or the camera runs: from the moment one runs
-    /// (`live`), before iOS has drawn anything, until the last of iOS's things has gone: its pill over the camera (`camera`: iOS
-    /// says the region is in use) and its status bar (`statusBar`: the window still has its strip). `was`: whether it did
-    /// just before. A strip alone never starts it: the connect screen's status bar is still there as the stream screen comes.
-    static func held(was: Bool, live: Bool, camera: Bool, statusBar: Bool) -> Bool { live || camera || was && statusBar }
+    /// How long way is still made after the microphone or the camera stopped: the camera itself runs on for half a second
+    /// (StreamClient.cameraStopDelay) and iOS takes its dot away a moment after that. An app on the Mac that stops listening
+    /// and starts again within it moves nothing.
+    static let lingers: Double = 2
 
-    /// What the status bar takes of the screen's edges where it lies over the picture: sideways a strip at the side (84 pt), upright
-    /// one at the top (82 pt); nothing anywhere else.
-    struct Strip: Equatable {
-        var top: CGFloat = 0
-        var leading: CGFloat = 0
-        var trailing: CGFloat = 0
-
-        static let none = Strip()
-        var sides: CGFloat { leading + trailing }
+    /// The inner display's camera among what iOS reports as occluded on a screen of `size`, in use or not: the smallest of what
+    /// stands clear of the screen's edges (the status bar's box is at them); nil where there is none.
+    static func innerCamera(_ regions: [CGRect], size: CGSize) -> CGRect? {
+        regions.filter { $0.minX > 0 && $0.minY > 0 && $0.maxX < size.width && $0.maxY < size.height }
+            .min { $0.width * $0.height < $1.width * $1.height }
     }
 
-    /// `top`, `leading` and `trailing`: the window's safe area, which on the inner display is the status bar's alone but for the
-    /// home indicator's.
-    static func strip(held: Bool, innerDisplay: Bool, top: CGFloat, leading: CGFloat, trailing: CGFloat) -> Strip {
-        held && overPicture(innerDisplay: innerDisplay)
-            ? Strip(top: max(0, top), leading: max(0, leading), trailing: max(0, trailing)) : .none
-    }
-
-    /// The DEBUG console's line: "dots: the microphone runs; asked iOS for the status bar shown, the home indicator fading
-    /// (flat-landscape, Full Screen)".
-    static func line(microphone: Bool, camera: Bool, asked: StatusBar, homeIndicatorFades: Bool, pose: String, fullScreen: Bool) -> String {
-        let runs = microphone && camera ? "the microphone and the camera run" : microphone ? "the microphone runs"
-            : camera ? "the camera runs" : "neither the microphone nor the camera runs"
-        let bar = asked == .system ? "for nothing about the status bar" : "for the status bar \(asked.rawValue)"
-        return "dots: \(runs); asked iOS \(bar), the home indicator \(homeIndicatorFades ? "fading" : "as it is") "
-            + "(\(pose)\(fullScreen ? ", Full Screen" : ""))"
+    /// The DEBUG console's line: "dots: iOS's dot, the front camera's (flat-landscape): the bar parts".
+    static func line(dot: Bool, pill: Bool, pose: DuoPosture.Pose, barShows: Bool) -> String {
+        let hinge: DuoPosture.Hinge = pose == .closedUpright || pose == .closedSide ? .closed : .unknown
+        let way = partsBar(pill: pill, pose: pose, barShows: barShows) ? "the bar parts"
+            : disc(dot: dot, hinge: hinge) ? "the picture keeps clear of the cover's disc" : "nothing makes way"
+        return "dots: \(dot ? "iOS's dot" : "none")\(pill ? ", the front camera's" : "") (\(pose.rawValue)\(barShows ? "" : ", Full Screen")): \(way)"
     }
 }
 
-/// The Duo's inner camera, a region iOS reserves on that display: where it is, and whether something uses it now, when iOS
-/// draws it as a black pill with the green dot (the rest of the time the picture and the bar run over it).
-struct InnerCamera: Equatable {
-    var frame: CGRect
-    var inUse: Bool
-
-    /// The camera among what iOS reports as occluded on a screen of `size`, in use or not: the smallest of what stands clear of
-    /// the screen's edges (the status bar's box is at them); nil where there is none.
-    static func among(_ regions: [InnerCamera], size: CGSize) -> InnerCamera? {
-        regions.filter { $0.frame.minX > 0 && $0.frame.minY > 0 && $0.frame.maxX < size.width && $0.frame.maxY < size.height }
-            .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
-    }
-}
-
-/// The landscape bar parted around the Duo's camera, while iOS draws its pill over it (Noah, 2026-12-23: "Spotlight and all the
-/// stuff to the left of it shift left (making the app switcher space less wide) and the desktop button and settings move to the
-/// right. Try to nail the spacing here."). The pill stands `clear` from the button on each side of it. Everything keeps its size,
-/// its distance from the next and its order:
+/// The landscape bar parted around the inner display's camera, while iOS draws its pill over it (Noah, 2026-12-23: "Spotlight and
+/// all the stuff to the left of it shift left (making the app switcher space less wide) and the desktop button and settings move
+/// to the right. Try to nail the spacing here."; and of those two left at the bar's end, 64 pt after the pill: "too far to the
+/// right (too much white space)"). The pill stands in the row as one more button would, the bar's own `gap` on each side of it,
+/// and everything keeps its size, its distance from the next and its order:
 ///
 /// - Before the pill, from it leftwards: Spotlight (where the bar has it), Keyboard, Aa, Menus, one `gap` apart, never on the
 ///   book pose's fold: the first that would lie on it, and all before it, stand before the fold. The thumbnails end a gap before
 ///   the first of them, and take what is left.
-/// - After it: the Desktop button and Settings. With the status bar beside them they start at the pill and end before the clock:
-///   the box iOS reserves for the bar is 84 pt wide, but nothing in it is drawn in its first `boxBlank`, which Settings may use.
-///   Without a status bar they keep the places they have at rest, where the pill is clear of them there.
+/// - After it: the Desktop button, then Settings. What is left of the bar is at its end, after Settings (`endGap`).
 ///
-/// The camera's place is iOS's own (InnerCamera), never written down here. Where it is not known, or is not beside the bar (the
-/// display the other way round, upright), or the room does not hold this, there is no parting: the bar ends before the status
-/// bar's strip as a whole.
+/// The camera's place is iOS's own (SystemDots.innerCamera), never written down here. Where it is not known, or is not beside
+/// the bar (the display the other way round, upright), or the room does not hold this, there is no parting.
 struct BarParting: Equatable {
     /// Between Desktop's leading edge and the button before it, over the bar's own gap.
     var pillGap: CGFloat
-    /// From Settings' trailing edge to the screen's.
-    var trailing: CGFloat
     /// The first button past the fold, counted from the pill (1: the one beside it); nil with none before the fold, or no fold.
     var pastFold: Int?
     /// Between that button and the one before the fold, over the bar's own gap.
     var foldGap: CGFloat
+    /// The room left after Settings, over the bar's own padding.
+    var endGap: CGFloat
 
-    /// Between the pill and the button on each side of it, the 8 pt Sill keeps from the cover's camera too (CameraCorner.lensMargin).
-    static let clear: CGFloat = 8
-    /// The least it may be, where a wider pill leaves the buttons after it no more.
+    /// The least there is between the pill and the button on each side of it, where a wider pill leaves the two after it less
+    /// than the bar's gap.
     static let leastClear: CGFloat = 4
-    /// What of the status bar's box, from its edge towards the bar, iOS leaves empty: its clock and its ring stand in the middle
-    /// 66 of the 84 pt (the ring from 876 of 951 on Noah's screenshot, the box from 867); 6 of those 9 pt.
-    static let boxBlank: CGFloat = 6
 
-    /// `width`, `height`: the bar's, from the screen's top leading corner. `statusBar`: iOS shows its status bar, or will in a
-    /// moment; `box`: how wide its strip is at the trailing edge, 0 before iOS has said. `before`: the buttons between the
-    /// thumbnails and the pill; `after`: Desktop and Settings. `fold`: the book pose's band, where it is in the way.
-    static func place(width: CGFloat, height: CGFloat, camera: CGRect?, statusBar: Bool, box: CGFloat, padding: CGFloat, gap: CGFloat,
-                      buttonWidth: CGFloat, thumbWidth: CGFloat, before: Int, after: Int = 2, fold: CGRect?) -> BarParting? {
+    /// `width`, `height`: the bar's, from the screen's top leading corner. `before`: the buttons between the thumbnails and the
+    /// pill; `after`: Desktop and Settings. `fold`: the book pose's band, where it is in the way.
+    static func place(width: CGFloat, height: CGFloat, camera: CGRect?, padding: CGFloat, gap: CGFloat, buttonWidth: CGFloat,
+                      thumbWidth: CGFloat, before: Int, after: Int = 2, fold: CGRect?) -> BarParting? {
         guard let camera, camera.minY < height, camera.minX > 0, camera.maxX < width, before > 0, after > 0 else { return nil }
-        // After the pill.
+        // After the pill, never past the bar's end.
         let group = CGFloat(after) * buttonWidth + CGFloat(after - 1) * gap
-        let most = width - max(padding, box > 0 ? box - boxBlank : 0)
-        let clear = min(Self.clear, most - group - camera.maxX)      // a wider pill: the same on both sides, closer
+        let last = width - padding - group
+        let clear = min(gap, last - camera.maxX)      // a wider pill: the same on both sides, closer
         guard clear >= leastClear else { return nil }
-        let start = statusBar ? camera.maxX + clear : max(camera.maxX + clear, width - padding - group)
+        let start = camera.maxX + clear
         if let fold, start < fold.maxX, start + group > fold.minX { return nil }
         // Before it, from the pill leftwards.
         var edge = camera.minX - clear, past: Int?, foldGap: CGFloat = 0
@@ -147,6 +107,6 @@ struct BarParting: Equatable {
         }
         // The thumbnails, after Apps, hold one whole at the least (they are padded 8 pt at each end: DuoPosture.barHolds).
         guard edge - (padding + buttonWidth + gap) >= thumbWidth + 16 else { return nil }
-        return BarParting(pillGap: start - (camera.minX - clear) - gap, trailing: width - start - group, pastFold: past, foldGap: foldGap)
+        return BarParting(pillGap: start - (camera.minX - clear) - gap, pastFold: past, foldGap: foldGap, endGap: last - start)
     }
 }

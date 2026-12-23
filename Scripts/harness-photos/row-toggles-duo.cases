@@ -1,5 +1,5 @@
-# Mic, Camera and Flip (there while Share Camera is on) in the key row (PhoneKeyRow.Toggle, ShareKeys) and the picture without Sill's own signs (SystemDots), on the
-# agents' Duo (iOS 27.1). The simulator has no microphone's or camera's dot: what shows here is the status bar iOS draws it with.
+# Mic, Camera and Flip (grey while Share Camera is off) in the key row (PhoneKeyRow, ShareKeys), one order of its keys on every
+# screen, and the picture without Sill's own signs, on the agents' Duo (iOS 27.1). No simulator has the microphone's or camera's dot.
 #   Scripts/harness-photos.sh Scripts/harness-photos/row-toggles-duo.cases
 # The Duo's cover: both off, both on and in use, with the arrows and F1 to F12 at the arrows; Mic alone; neither (the Mac's
 # switches off), the six caps as before.
@@ -16,28 +16,50 @@ phone-toggles         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMicCase i
 phone-flip            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1 -SillKeyScroll toggles
 se-toggles            -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -SillKeyScroll toggles
 zoom-toggles          -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll toggles
-# The halves: the inner display upright at rest and slid, the laptop pose, an iPad's compact window (its split row).
-inner-rest            -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1 -SillActive desktop
-inner-toggles         -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1 -SillActive desktop -SillKeyScroll toggles
-laptop-toggles        -SillLayout 669x951 -SillHinge half --pose=laptop -SillMicCase waiting -SillCameraCase idle -Sill.functionKeys 1 -SillKeyScroll toggles
+# Flip grey at the cover's second rest, and the order there with the arrows: the same as the inner display's below.
+cover-flip-grey       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -SillKeyScroll end
+cover-order           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1
+cover-order-end       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -SillKeyScroll end
+# The halves: the inner display upright at rest (Flip grey, Flip live), slid to Spotlight and to F1 to F12, a window streaming, neither
+# key (the Mac's switches off), the laptop pose; an iPad's compact window (its split row).
+inner-rest            -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -SillActive desktop
+inner-flip            -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1 -SillActive desktop
+inner-end             -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -SillActive desktop -SillKeyScroll end
+inner-functions       -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll functions
+inner-window          -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle
+inner-none            -SillLayout 669x951 -SillHinge flat -SillMicCase off -SillCameraCase off -SillActive desktop
+laptop-toggles        -SillLayout 669x951 -SillHinge half --pose=laptop -SillMicCase waiting -SillCameraCase idle -SillActive desktop
 pad-compact           -SillLayout 500x710 -SillIdiom pad -SillMicCase waiting -SillCameraCase idle
-pad-compact-flip      -SillLayout 500x710 -SillIdiom pad -SillMicCase waiting -SillCameraCase idle -Sill.shareCamera 1
-# iOS's own status bar on the simulator's real screens while the microphone runs, with the controls and in Full Screen, and
-# without it running (hidden, as before); Settings clear of it; the console's `dots:` lines.
-bar-side              -SillLayout device --pose=flat-landscape -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --log --wait=5
-bar-side-full         -SillLayout device --pose=flat-landscape -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillFullScreen 1 --log --wait=5
-bar-side-still        -SillLayout device --pose=flat-landscape -SillMicCase ready -SillMockVirtualDesktop 1 -SillPictureFill desktop --log --wait=5
-bar-book              -SillLayout device --pose=book -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --log --wait=5
-bar-up                -SillLayout device -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --log --wait=5
-bar-up-full           -SillLayout device -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillFullScreen 1 --log --wait=5
-bar-cover-side        -SillLayout device --pose=closed-side -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --log --wait=5
-bar-cover-side-full   -SillLayout device --pose=closed-side -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillFullScreen 1 --log --wait=5
-bar-cover-up-full     -SillLayout device --pose=closed-upright -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillFullScreen 1 --log --wait=5
-settings-up           -SillLayout device -SillMicCase inuse -SillSettings 1 --log --wait=5
-settings-laptop       -SillLayout device --pose=laptop -SillMicCase inuse -SillSettings 1 --log --wait=5
-settings-book         -SillLayout device --pose=book -SillMicCase inuse -SillSettings 1 --log --wait=5
+# Camera turned off on the inner display upright: before and after, the same row and the same picture; the console's `picture:` lines
+# say every place the panel is laid out at (one).
+up-off                -SillLayout device --pose=flat-portrait -SillMicCase waiting -SillCameraCase inuse -Sill.shareCamera 1 -SillActive desktop -SillPictureFill desktop -SillCameraTapAt 3 --log --then=2.5:photo --then=1:photo --wait=6
+# iOS's status bar stays hidden while the microphone runs, on the simulator's real screens: on the inner display the bar and the
+# picture as without it; on the cover sideways the picture 13 pt lower.
+bar-side              -SillLayout device --pose=flat-landscape -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --wait=5
+bar-side-still        -SillLayout device --pose=flat-landscape -SillMicCase ready -SillMockVirtualDesktop 1 -SillPictureFill desktop --wait=5
+bar-cover-side        -SillLayout device --pose=closed-side -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop --wait=5
 # Settings › Share Camera on: Camera: Front | Back, Mirror Camera under it (off, on, on the inner display), its line under the camera's.
 mirror-off            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll camera -SillCameraCase idle -Sill.shareCamera 1 --wait=5
 mirror-on             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll camera -SillCameraCase inuse -Sill.shareCamera 1 -Sill.cameraMirrored 1 --wait=5
 mirror-inner          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll camera -SillCameraCase inuse -Sill.shareCamera 1 -Sill.cameraMirrored 1 --wait=5
 words-camera          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll camera -SillCameraCase idle --wait=5
+# iOS's pill and dots drawn in as Noah's Duo shows them (-SillMockDots). The bar parts for the front camera alone, sideways: flat, half
+# folded; not for the back camera, the microphone, upright; and in Full Screen the picture stays under the pill.
+pill-rest             -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillMicCase ready -SillCameraCase idle -Sill.shareCamera 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop
+pill-front            -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots front
+pill-front-book       -SillLayout 951x669 -SillHinge half --pose=book -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots front
+pill-back             -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -Sill.cameraPosition back -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots back
+pill-microphone       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillMicCase inuse -SillCameraCase idle -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots microphone
+pill-upright          -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots front
+pill-full             -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillMicCase ready -SillCameraCase inuse -Sill.shareCamera 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots front
+# The cover: at rest and with iOS's disc, with the controls and in Full Screen, both ways up, the Virtual Desktop at its own size and
+# its picture fitted (built); -resized: the Virtual Desktop made to the smaller room instead (not built), for comparison.
+disc-up               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase inuse -SillCameraCase idle -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots microphone
+disc-side-rest        -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillMicCase ready -SillCameraCase idle -SillMockVirtualDesktop 1 -SillPictureFill desktop
+disc-side             -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillMicCase inuse -SillCameraCase idle -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots microphone
+full-up-rest          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillMicCase ready -SillMockVirtualDesktop 1 -SillPictureFill desktop
+full-up               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots microphone
+full-up-resized       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillMicCase inuse -SillActive desktop -SillVideoSize 1398x1758 -SillPictureFill desktop -SillMockDots microphone
+full-side-rest        -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillMicCase ready -SillMockVirtualDesktop 1 -SillPictureFill desktop
+full-side             -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillMicCase inuse -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillMockDots microphone
+full-side-resized     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillMicCase inuse -SillActive desktop -SillVideoSize 2034x1122 -SillPictureFill desktop -SillMockDots microphone

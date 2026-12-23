@@ -93,6 +93,22 @@ over the column (the location arrow, the clock, Wi-Fi, to about 163 pt) is not r
 (29.3, 29.3, 37×37) and its box (0, 0, 84×82), as on the simulator. Sill reads the occlusions once over the whole
 window, and keeps the pill from the lens's rectangle (CameraCorner.kept).
 
+iOS's microphone dot shows with the status bar hidden (Noah's Duo, iOS 27.3, 2026-12-23, his four screenshots with the bar hidden
+in every pose): on the cover inside the camera's island, upright above the clock and sideways in the disc; on the inner display a
+6 pt dot in an 11 pt black disc at the top right, centred at (924.5, 26) sideways, over the corner of the Settings button, and
+at (643, 26) upright, over the picture's corner. Nothing else of iOS's shows, and nothing of Sill's moves. With the bar shown (tried
+the same night, PR #618 before c18f80373) iOS also drew its clock, Wi-Fi and a wide camera pill over the bar, and the cover sideways lost a
+sixth of the picture to a black band.
+
+The camera's green dot, from his twelve further screenshots of that night (the bar hidden, with the controls and in Full Screen):
+- The inner display's own front camera in use: a black pill at that camera with the dot in it, (658.6, 22.4, 62×39.5) sideways, (22.4, 230.4,
+  39.5×62) upright, exactly the region iOS reports there. The back camera: the small dot at the top right, as the microphone's.
+- The cover, any camera or the microphone: the camera's cut-out grown downwards, 35 pt wide, from the lens to 87.4 pt, both ways
+  up. iOS does not report it (the lens's region stays 37×37). In Full Screen, and sideways under the bar, it hangs over the picture;
+  upright with the controls it lies in the camera's column, beside the picture.
+What makes way: the bar sideways for the pill (`BarParting`: 12 pt, the bar's own gap, on each side of it), the cover's picture for the disc (`CameraCorner.disc`), nothing else
+(`SystemDots`).
+
 ### The fold (reserved regions)
 
 - One `.division` region on the inner display: 40 pt wide, centred on the crease at 475.5 (the
@@ -278,8 +294,7 @@ Each one a default the approval left open, reversible in a line or two (where is
 3, 6 and 8 were revised at the finish, after the review (below); 9 is the finish's.
 
 1. **The status bar (Noah's pick, 2026-10-09):** the stream screen hides it on the inner display in
-   every pose (`DuoPosture.hidesStatusBar(pose)`, applied by `SystemDotsBar` in StreamScreen; since 2026-12-23 not while
-   the microphone or the camera runs for the Mac, `SystemDots`): option
+   every pose (`DuoPosture.hidesStatusBar(pose)`, applied by `duoStatusBar` in StreamScreen): option
    1 of the three the mock canvas drew side by side (hidden in every pose; hidden upright and shown
    sideways, as the finish had built it; shown in every pose). Shown, it takes 82 pt at the top off
    the picture above the fold upright (373.5 pt there instead of 455.5) and an 84 pt strip at the
@@ -291,7 +306,7 @@ Each one a default the approval left open, reversible in a line or two (where is
    inner-display screen while the hinge was open; the review found that past the approved book board
    and took the clock and the Wi-Fi off the connect screen, so the finish kept it sideways until Noah
    chose. To keep it sideways again: `pose == .laptop || pose == .flatPortrait` in
-   `DuoPosture.hidesStatusBar`; to keep it everywhere, drop it from `SystemDotsBar`.
+   `DuoPosture.hidesStatusBar`; to keep it everywhere, drop the `.duoStatusBar` line in StreamScreen.
 2. **Where the fold is, from the region; whether it is in the way, from the hinge.** Each screen
    reads the `.division` region with `.includeInactive` from its own GeometryReader (in that screen's
    space, clipped to it); the region is in the way exactly while the hinge is partly open, which is

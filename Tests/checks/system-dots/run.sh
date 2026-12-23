@@ -1,6 +1,6 @@
 #!/bin/bash
-# SystemDots (iOSClient/SystemDots.swift), with DuoPosture's poses: when Sill asks iOS to hide its status bar, never while the
-# microphone or the camera runs for the Mac, so that iOS's own dot shows; what the bar then takes of the screen.
+# SystemDots (iOSClient/SystemDots.swift), with DuoPosture's poses: what of Sill makes way for what iOS draws on the iPhone Duo
+# while the microphone or a camera runs, and the bar sideways parted around the inner display's camera (BarParting).
 #   Tests/checks/system-dots/run.sh             compile and run the check
 #   Tests/checks/system-dots/run.sh --mutants   one-line mutants of SystemDots.swift; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"

@@ -227,5 +227,21 @@ M = [
     ("the first not sent", W, "guard !read || word != last else { return }", "guard read, word != last else { return }"),
     ("a bad step skipped", W, "guard let step = MacBattery.test(String(part)) else { return nil }",
      "guard let step = MacBattery.test(String(part)) else { continue }"),
+    # iOS's disc at the cover's camera (2026-12-23).
+    ("the disc no longer than the lens", C, "static let discReach: CGFloat = 2.14", "static let discReach: CGFloat = 1"),
+    ("the picture against the disc", C, "static let discMargin: CGFloat = 4", "static let discMargin: CGFloat = 0"),
+    ("the disc down alone, the other way round", C, "let top = lens.midY > screen.midY ? lens.midY - reach : lens.minY", "let top = lens.minY"),
+    ("the disc up from the lens as well", C, "let top = lens.midY > screen.midY ? lens.midY - reach : lens.minY", "let top = lens.midY - reach"),
+    ("the disc under the picture in Full Screen", C, "guard let disc, overlaps(rest, disc) else { return rest }", "return rest\n        guard let disc else { return rest }"),
+    ("smaller though the disc is clear of it", C, "guard let disc, overlaps(rest, disc) else { return rest }", "guard let disc else { return rest }"),
+    ("over a disc in the lower half", C, "height: min(u.maxY, disc.minY) - u.minY)", "height: u.height)"),
+    ("into the room of its own middle, not the disc's", C, "let size = fit(video, in: room)\n", "let size = fit(video, in: u)\n"),
+    ("at the screen's middle all the same", C, "y: min(max(rooms.screen.midY - size.height / 2, room.minY), room.maxY - size.height),\n                      width: size.width, height: size.height)\n    }\n\n    /// With",
+     "y: rooms.screen.midY - size.height / 2,\n                      width: size.width, height: size.height)\n    }\n\n    /// With"),
+    ("at the room's middle", C, "return CGRect(x: rooms.screen.midX - size.width / 2,\n", "return CGRect(x: room.minX,\n"),
+    ("under the bar the disc over the picture", C, "return overlaps(picture, disc) ? disc.maxY - panel.minY : 0", "return 0"),
+    ("under the bar lower though clear", C, "return overlaps(picture, disc) ? disc.maxY - panel.minY : 0", "return disc.maxY - panel.minY"),
+    ("under the bar no picture taken for a clear one", C, "let size = fitted.width > 0 ? fitted : panel.size", "let size = fitted"),
+    ("under the bar down to a disc in the lower half", C, "guard let disc, disc.midY < panel.midY else { return 0 }", "guard let disc else { return 0 }"),
 ]
 sys.exit(0 if module.mutate("camera-corner", M, sys.argv[1]) else 1)

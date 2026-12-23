@@ -353,8 +353,10 @@ struct StreamScreen: View {
     /// The window's safe area as UIKit has it now (FullScreenEdges): full screen's room is measured by it, since
     /// this screen's reader, which ignores the safe area while hidden, then reports none (`deviceInsets`).
     @State private var windowInsets: FullScreenPolicy.Insets? = nil
-    /// The screen made way for iOS's dot, pill and status bar when last drawn (SystemDots.held).
-    @State private var dotsHeld = false
+    /// The microphone or a camera ran within the last SystemDots.lingers seconds, and the front camera did: iOS's dot, and its pill,
+    /// may still show (DotLinger).
+    @State private var dotLingers = false
+    @State private var pillLingers = false
     /// The harness's fake screen's safe area (ContentView's LayoutHarness, DEBUG), which stands for the window's
     /// there; nil on a device.
     @Environment(\.harnessSafeArea) private var harnessSafeArea
@@ -467,8 +469,6 @@ struct StreamScreen: View {
             // safe area ignored), and the picture goes in the room FullScreenPolicy gives (clear of the
             // sensor housing, down to the bottom edge; on the Duo's inner display as open flat, whatever the hinge).
             let insets = deviceInsets(geo)
-            // iOS's status bar where it lies over the picture, for its dot (SystemDots).
-            let strip = statusStrip
             // The Duo's cover upright: the camera's column, which the phone's rows reach into below what iOS keeps
             // of it (Noah, 2026-12-20); nil everywhere else.
             let cover = layout == .phone ? coverColumn(geo, posture: posture, insets: insets, hidden: hidden) : nil
@@ -489,7 +489,17 @@ struct StreamScreen: View {
             let coverRooms = posture.hinge == .closed
                 ? CameraCorner.fullScreenRooms(DuoPosture.occlusions(geo, duoEnvironment), screen: DuoPosture.screen(geo, duoEnvironment))
                 : nil
-            let room = hidden ? coverRooms.map { CameraCorner.fullScreenPicture($0, video: client.videoSize) }
+            // While the microphone or a camera runs, iOS's disc hangs from the cover's camera over the picture's edge: the
+            // picture keeps clear of it, here in Full Screen, under the bar by `discTop` (Noah, 2026-12-23: "make the picture
+            // smaller so that it doesn't overlap"). What the Mac is told stays, so nothing on it changes size.
+            let disc = SystemDots.disc(dot: dotShows, hinge: posture.hinge)
+                ? CameraCorner.disc(DuoPosture.occlusions(geo, duoEnvironment), screen: DuoPosture.screen(geo, duoEnvironment)) : nil
+            let discTop = side.map { side in
+                hidden ? 0 : CameraCorner.discInset(panel: CGRect(x: side.edge == .leading ? -side.width : 0, y: sideTop,
+                                                                  width: geo.size.width + side.width, height: geo.size.height - sideTop),
+                                                    video: client.videoSize, disc: disc)
+            } ?? 0
+            let room = hidden ? coverRooms.map { CameraCorner.fullScreenPicture($0, video: client.videoSize, disc: disc) }
                 ?? side?.room(shownRoom, size: geo.size, pictureTop: sideTop) ?? shownRoom : shownRoom
             // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
             let readerTop = geo.safeAreaInsets.top
@@ -508,8 +518,11 @@ struct StreamScreen: View {
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
-                            cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) }, side: side)
+                            cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) }, side: side, discTop: discTop)
                 }
+                // The bar around iOS's pill, the picture clear of its disc: one move each way; at once under Reduce Motion.
+                .animation(reduceMotion ? nil : chromeMotion, value: dotShows)
+                .animation(reduceMotion ? nil : chromeMotion, value: pillShows)
                 // Under the pairing overlay, the tour and Settings nothing takes a touch: not the bar, and
                 // not the stream's UIKit input view (nor, so, the Pencil, a hover or a key).
                 .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
@@ -567,9 +580,10 @@ struct StreamScreen: View {
                 // the bar, off the link's line, inside the stream panel's corner; never while something is open over
                 // the stream. One of three at a time, as before: the files' chip (files first: the overview's §2.3),
                 // else a recording's note (#284; the clipboard's chip waits while it shows), else the clipboard's chip
-                // or its note. Nothing here says that the camera or the microphone is live: iOS's own dots do (SystemDots).
+                // or its note. Nothing here says that the camera or the microphone is live: iOS's own dots do,
+                // which it shows with the status bar hidden too (docs/steps/2026-12-23-row-toggles.md).
                 if fileChipShows || recordingNoteShows || clipboardChipShows, let panel = tourTargets[.stream] {
-                    chipCorner(panel: panel, landscape: layout == .landscape, strip: strip)
+                    chipCorner(panel: panel, landscape: layout == .landscape)
                         .transition(.opacity)
                 }
                 // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
@@ -599,8 +613,7 @@ struct StreamScreen: View {
                 if StatsForNerds.draws(switchOn: Self.statsShown(statsSwitch), appsListOpen: drawerOpen), let panel = tourTargets[.stream] {
                     StatsOverlay(sampler: statsSampler,
                                  area: panel.intersection(Self.safeRect(size: geo.size, insets: insets, hidden: hidden)),
-                                 keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 }
-                                     + (strip == .none ? [] : DuoPosture.occlusions(geo, duoEnvironment) ?? []))
+                                 keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 })
                         .transition(.opacity)
                 }
                 // Settings (docs/settings-pane-plan.md): a whole-screen pane over everything above, a sibling after
@@ -614,9 +627,6 @@ struct StreamScreen: View {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
                                       takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom,
                                       startRow: settingsRow)
-                        // Clear of iOS's status bar where it lies over this screen, its Done above all (SystemDots.Strip).
-                        .environment(\.duoFold, posture.info(in: geo.size).moved(x: -strip.leading, y: -strip.top))
-                        .safeAreaPadding(EdgeInsets(top: strip.top, leading: strip.leading, bottom: 0, trailing: strip.trailing))
                         .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
                         .zIndex(1)
                 }
@@ -702,10 +712,13 @@ struct StreamScreen: View {
             .duoCoverLog(DuoPosture.coverReport(geo, posture) + coverDecisions(geo, posture: posture, insets: insets,
                                                                                hidden: hidden, sideTop: sideTop),
                          screen: "stream screen", known: posture.hinge != .unknown)
-            // The status bar: hidden on the Duo's inner display and in Full Screen, but while the microphone or the camera
-            // runs, whose dot iOS draws with it (SystemDots).
-            .modifier(SystemDotsBar(microphone: micLive, camera: cameraLive, duo: duoEnvironment.hinge != .unknown,
-                                    pose: posture.pose(geo.size), fullScreen: hidden))
+            .duoStatusBar(posture, size: geo.size)
+            #if DEBUG
+            // What iOS shows of its dots by Sill's own word, and what makes way ("dots: …").
+            .onChange(of: SystemDots.line(dot: dotShows, pill: pillShows, pose: read.pose(geo.size), barShows: !hidden), initial: true) { _, line in
+                print(line)
+            }
+            #endif
             .modifier(FullScreenSystem(hidden: hidden))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
@@ -745,10 +758,9 @@ struct StreamScreen: View {
         .onChange(of: scaleOpen) { _, open in if open { closeSettings(.bar) } }
         .onChange(of: windowMenu) { _, menu in if menu != nil { closeSettings(.bar) } }
         // Full screen takes the whole screen; otherwise the bottom alone, under the home indicator, as before.
-        // The Duo's inner display always: its status bar is hidden, or lies over this screen for iOS's dot, and comes and goes
-        // without moving it (SystemDots.overPicture).
-        .ignoresSafeArea(edges: chromeHidden || SystemDots.overPicture(innerDisplay: onInnerDisplay) ? .all : .bottom)
-        .onChange(of: dotsNow, initial: true) { _, now in dotsHeld = now }
+        .ignoresSafeArea(edges: chromeHidden ? .all : .bottom)
+        .modifier(DotLinger(live: dotLive, lingers: $dotLingers))
+        .modifier(DotLinger(live: pillLive, lingers: $pillLingers))
         #if DEBUG
         .modifier(SlowMotion())
         #endif
@@ -801,7 +813,8 @@ struct StreamScreen: View {
             client.gamepadCovered = !takers.isEmpty      // game controllers go neutral under Settings, the tour… (GamepadPolicy)
         }
         // Rotation animates, and a Mac window resize restarts the stream, so let the size settle.
-        .onChange(of: panelSize) { _, _ in sendViewport(after: 0.25) }
+        // (While `coverSpace` is what the Mac is told, the picture's own frame says nothing: it moves for iOS's disc.)
+        .onChange(of: panelSize) { _, _ in if coverSpace == .zero { sendViewport(after: 0.25) } }
         // The room with the controls hidden (a turn, a fold, a resized window): the Mac tells a turn from a tap by it.
         .onChange(of: hiddenRoomSize) { _, _ in sendViewport(after: 0.25) }
         .onChange(of: coverSpace) { _, _ in sendViewport(after: 0.25) }
@@ -915,18 +928,16 @@ struct StreamScreen: View {
         clipboardChipAllowed && !recordingNoteShows && (client.clipboardChip || client.clipboardNote != nil)
     }
 
-    /// The chips' corner of the stream panel (ClipboardPolicy.chipCorner, ChipCorner.edge). `strip`: iOS's status bar over the
-    /// picture's side, which the chip keeps out of.
-    private func chipCorner(panel: CGRect, landscape: Bool, strip: SystemDots.Strip) -> some View {
+    /// The chips' corner of the stream panel (ClipboardPolicy.chipCorner, ChipCorner.edge).
+    private func chipCorner(panel: CGRect, landscape: Bool) -> some View {
         let corner = ClipboardPolicy.chipCorner(landscape: landscape, linkLineShown: streamLine != nil)
         // Never over the Keyboard toggle in the pane's other bottom corner (#215).
         let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
-                                               : max(0, panel.width - strip.sides - 2 * ChipCorner.inset)
+                                               : max(0, panel.width - 2 * ChipCorner.inset)
         let edge = ChipCorner.edge(width: panel.width, recording: client.recording.lit, landscape: landscape, linkLineShown: streamLine != nil)
         return cornerChip
             .frame(maxWidth: widest, alignment: .trailing)
-            .padding(.leading, ChipCorner.inset + strip.leading)
-            .padding(.trailing, ChipCorner.inset + strip.trailing)
+            .padding(.horizontal, ChipCorner.inset)
             .padding(corner == .topTrailing ? .top : .bottom, edge)
             .frame(width: panel.width, height: panel.height, alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
             .position(x: panel.midX, y: panel.midY)
@@ -1232,7 +1243,7 @@ struct StreamScreen: View {
             }
         }
         // `-SillCameraTapAt <s>[,<s>…]`: the mock's Share Camera turned on or off at those seconds as the key row's Camera turns
-        // it, the mock's capture with it (nothing captures), so a photo can catch the row, the status bar and the picture as
+        // it, the mock's capture with it (nothing captures), so a photo can catch the row and the picture as
         // they change (`-SillSlowMotion`). With `-Sill.shareCamera 1` it is on from the start.
         for time in live ? [] : (defaults.string(forKey: "SillCameraTapAt") ?? "").split(separator: ",").compactMap({ Double($0) }) {
             after(time) {
@@ -1779,40 +1790,33 @@ struct StreamScreen: View {
     /// 393×852 screen with a 59 pt Dynamic Island), so the picture would have gone under the island. The
     /// reader's own only before the window has said.
     private func deviceInsets(_ geo: GeometryProxy) -> FullScreenPolicy.Insets {
-        let all = harnessSafeArea.map(Self.insets) ?? windowInsets ?? Self.insets(geo.safeAreaInsets)
-        // On the Duo's inner display the status bar takes none of the picture's room, there or not (SystemDots.overPicture).
-        return SystemDots.overPicture(innerDisplay: onInnerDisplay) ? FullScreenPolicy.Insets(bottom: all.bottom) : all
+        if let harnessSafeArea { return Self.insets(harnessSafeArea) }
+        return windowInsets ?? Self.insets(geo.safeAreaInsets)
     }
 
     // MARK: iOS's dots (SystemDots)
 
-    /// The microphone, or the camera, runs for the Mac now: iOS shows its dot. (The harness's mock runs neither: as if.)
-    private var micLive: Bool { client.micRuns || StreamClient.debugMicrophoneHeard }
-    private var cameraLive: Bool { client.cameraLook.capturing }
-
-    private var onInnerDisplay: Bool { DuoPosture(hinge: duoEnvironment.hinge).onInnerDisplay }
-
-    /// The screen makes way for what iOS draws while the microphone or the camera runs (SystemDots.held), until it has gone.
-    private var dotsNow: Bool {
-        let i = harnessSafeArea.map(Self.insets) ?? windowInsets ?? FullScreenPolicy.Insets()
-        return onInnerDisplay && SystemDots.held(was: dotsHeld, live: SystemDotsBar.asks(micLive || cameraLive),
-                                                 camera: duoEnvironment.innerCamera?.inUse == true, statusBar: max(i.top, i.left, i.right) > 0)
+    /// The microphone, or a camera, runs for the Mac: iOS shows its dot. (The harness's mock records nothing: as if it did.)
+    private var dotLive: Bool {
+        SystemDots.dot(microphoneRuns: client.micRuns || StreamClient.debugMicrophoneHeard, cameraRuns: client.cameraLook.capturing)
     }
-
-    /// What the status bar takes at the screen's edges while it lies over the picture.
-    private var statusStrip: SystemDots.Strip {
-        let i = harnessSafeArea.map(Self.insets) ?? windowInsets ?? FullScreenPolicy.Insets()
-        return SystemDots.strip(held: dotsNow, innerDisplay: onInnerDisplay, top: i.top, leading: i.left, trailing: i.right)
+    /// The front camera does, which on the open Duo is the inner display's own: iOS shows its pill there.
+    private var pillLive: Bool {
+        SystemDots.pill(cameraRuns: client.cameraLook.capturing, front: StreamClient.cameraPosition == CameraCodec.positionFront)
     }
+    /// Either, and a moment after it stopped, until iOS's have gone too.
+    private var dotShows: Bool { dotLive || dotLingers }
+    private var pillShows: Bool { pillLive || pillLingers }
 
-    /// The bar sideways parted around the camera's pill (BarParting) while the screen makes way for it; nil at any other time and
-    /// where it cannot be. `before`: the bar's buttons between the thumbnails and the pill.
-    private func barParting(_ bar: BarMetrics, width: CGFloat, fold: FoldInfo, strip: SystemDots.Strip, before: Int) -> BarParting? {
-        guard dotsNow, strip.leading == 0 else { return nil }
+    /// The bar sideways parted around iOS's pill (SystemDots.partsBar, BarParting); nil at any other time and where it cannot
+    /// be. `before`: the bar's buttons between the thumbnails and the pill.
+    private func barParting(_ bar: BarMetrics, screen: CGSize, fold: FoldInfo, barShows: Bool, before: Int) -> BarParting? {
+        let pose = DuoPosture(hinge: duoEnvironment.hinge).pose(screen)
+        guard SystemDots.partsBar(pill: pillShows, pose: pose, barShows: barShows) else { return nil }
         let origin = duoEnvironment.window?.origin ?? .zero
-        return BarParting.place(width: width, height: bar.height, camera: duoEnvironment.innerCamera?.frame.offsetBy(dx: -origin.x, dy: -origin.y),
-                                statusBar: SystemDotsBar.asks(true), box: strip.trailing, padding: bar.padding, gap: bar.gap,
-                                buttonWidth: bar.buttonWidth, thumbWidth: bar.thumbWidth, before: before, fold: fold.verticalBand)
+        return BarParting.place(width: screen.width, height: bar.height, camera: duoEnvironment.innerCamera?.offsetBy(dx: -origin.x, dy: -origin.y),
+                                padding: bar.padding, gap: bar.gap, buttonWidth: bar.buttonWidth, thumbWidth: bar.thumbWidth,
+                                before: before, fold: fold.verticalBand)
     }
 
     /// Where the hidden picture goes: clear of the sensor housing, down to the bottom edge (open question 5;
@@ -2013,14 +2017,14 @@ struct StreamScreen: View {
     @ViewBuilder
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
                          room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil,
-                         side: CoverSide? = nil) -> some View {
+                         side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
         switch duo {
         case .innerLandscape:
             landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
                       room: room, preview: preview)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview, side: side)
+                      room: room, preview: preview, side: side, discTop: discTop)
         case .innerPortrait:
             portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
@@ -2491,24 +2495,20 @@ struct StreamScreen: View {
     /// first responder, a composition and a coast go on), so its frame animates. `screen`: this layout's size.
     /// `preview`: the swipe in's picture of the shown layout: the bar alone, which carries its own background;
     /// nothing under it, the picture's place (RevealCut.landscape), is drawn. `side`: the Duo's cover sideways, the
-    /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`).
+    /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`). `discTop`: there
+    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset).
     private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
-                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil) -> some View {
+                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
         // Spotlight on its side (issue #549): a button after Keyboard where the bar holds it at no cost, else the Menus
         // pull-down's first item (DuoPosture.spotlightPlace; DEBUG `-SillSpotlightPlace bar|menus` puts it there anyway).
-        // Around iOS's camera pill the bar parts (BarParting), with the buttons it has at rest. Where it does not, its buttons end
-        // short of iOS's status bar where that lies over this screen's side (SystemDots.Strip): the bar is laid out in the width
-        // that leaves, its colour across all of it.
-        let whole = Self.spotlightPlace(desktop: client.active == .desktop, menus: client.menus.hasMenus, width: width, fold: fold, bar: plain)
-        let parting = hidden ? nil : barParting(plain, width: width, fold: fold, strip: statusStrip,
-                                                before: 2 + (client.menus.hasMenus ? 1 : 0) + (whole == .bar ? 1 : 0))
-        let strip = parting == nil ? statusStrip : .none
-        let barWidth = width - strip.sides, barFold = fold.moved(x: -strip.leading, y: 0)
-        let spotlight = parting != nil ? whole
-            : Self.spotlightPlace(desktop: client.active == .desktop, menus: client.menus.hasMenus, width: barWidth, fold: barFold, bar: plain)
+        let spotlight = Self.spotlightPlace(desktop: client.active == .desktop, menus: client.menus.hasMenus, width: width,
+                                            fold: fold, bar: plain)
         // The book pose (docs/iphone-duo-plan.md, (a)): nothing on the fold's band; elsewhere as before.
+        // Around iOS's pill at the inner display's front camera the bar parts instead (BarParting), with the buttons it has at rest.
+        let parting = barParting(plain, screen: screen, fold: fold, barShows: !hidden,
+                                 before: 2 + (client.menus.hasMenus ? 1 : 0) + (spotlight == .bar ? 1 : 0))
         let (bar, stripWidth) = parting != nil ? (plain, nil)
-            : plain.clearing(barFold, width: barWidth, spotlightBeside: spotlight == .bar && client.menus.hasMenus)
+            : plain.clearing(fold, width: width, spotlightBeside: spotlight == .bar && client.menus.hasMenus)
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
         // the column above the picture's panel (the box's last points under the bar) left out of its black and the
@@ -2527,21 +2527,15 @@ struct StreamScreen: View {
                        // Apps, Menus, Aa, Keyboard, Desktop, Settings, and the strip (and Spotlight, where it is in the
                        // bar). The Mac's sound has no button: Send Audio and Mute are the Settings panel's switches (Noah,
                        // 2026-10-27).
-                       menusFit: parting != nil || MacMenuButton.fits(width: barWidth - 2 * bar.padding, buttons: spotlight == .bar ? 7 : 6,
-                                                    buttonWidth: bar.buttonWidth, gap: bar.gap, thumbWidth: bar.thumbWidth),
+                       menusFit: parting != nil || MacMenuButton.fits(width: width - 2 * bar.padding, buttons: spotlight == .bar ? 7 : 6,
+                                                                       buttonWidth: bar.buttonWidth, gap: bar.gap, thumbWidth: bar.thumbWidth),
                        spotlight: spotlight,
                        toggleKeyboard: { overlay.toggleKeyboard() },
                        setSettings: { setSettings($0, restoreKeyboard: $1) },
                        menusOpened: menusOpened, menusClosed: menusClosed)
-                    .padding(.leading, strip.leading)
-                    .padding(.trailing, strip.trailing)
-                    // With iOS's pill and clock coming and going, all of it in one move; at once under Reduce Motion.
-                    .animation(reduceMotion ? nil : chromeMotion, value: parting)
-                    .animation(reduceMotion ? nil : chromeMotion, value: strip)
-                    .background(Palette.bar.ignoresSafeArea(edges: .top))
                     .transition(chromeTransition)
             }
-            contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole, edgeToEdge: edgeToEdge)
+            contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole, edgeToEdge: edgeToEdge, discTop: discTop)
                 .padding(side?.edge == .trailing ? .trailing : .leading, -reach)
                 #if DEBUG
                 // `-SillSmallTrackpad`, the mockups of the Duo open flat on its side alone.
@@ -2602,11 +2596,11 @@ struct StreamScreen: View {
     /// they are fully summoned").
     @ViewBuilder
     private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool, hole: CGRect? = nil,
-                             edgeToEdge: Bool = false) -> some View {
+                             edgeToEdge: Bool = false, discTop: CGFloat = 0) -> some View {
         if preview {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            liveContentArea(screen: screen, hidden: hidden, room: room, hole: hole, edgeToEdge: edgeToEdge)
+            liveContentArea(screen: screen, hidden: hidden, room: room, hole: hole, edgeToEdge: edgeToEdge, discTop: discTop)
         }
     }
 
@@ -2614,8 +2608,9 @@ struct StreamScreen: View {
     /// (CoverSide.hole): its black and the drawer's dim leave it out and take no touch there. Only those two: the
     /// picture's panel starts below it, and a clip of the whole area would mask the video's layer. `edgeToEdge`: the
     /// Duo's cover sideways reaching into the column (CoverSide.edgeToEdge): the panel is the whole area, square, its
-    /// letterbox black, as Full Screen's.
-    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect, hole: CGRect? = nil, edgeToEdge: Bool = false) -> some View {
+    /// letterbox black, as Full Screen's. `discTop`: how much lower the picture's panel starts for iOS's disc, the Mac told as without.
+    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect, hole: CGRect? = nil, edgeToEdge: Bool = false,
+                                 discTop: CGFloat = 0) -> some View {
         // Square and black, without a rim: Full Screen, and the cover's panel edge to edge.
         let square = hidden || edgeToEdge
         // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
@@ -2689,9 +2684,10 @@ struct StreamScreen: View {
                                             show: { showChrome(by: "an assistive technology") }) }
             .clipShape(streamShape(square))
             .overlay(streamShape(square).strokeBorder(Color.white.opacity(square ? 0 : 0.09), lineWidth: 1))
-            // The panel itself, inside the padding: the size the host fits the Mac window to.
-            .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { panelSize = $0 })
             .tourTarget(.stream)
+            .padding(.top, discTop)
+            // The panel itself, inside the padding below, with what it gives iOS's disc: the size the host fits the Mac window to.
+            .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { panelSize = $0 })
             // 8 pt all round (none edge to edge); full screen, the room (the panel's frame is the room, in this area's space).
             .padding(hidden ? EdgeInsets(top: room.minY, leading: room.minX, bottom: max(0, screen.height - room.maxY),
                                          trailing: max(0, screen.width - room.maxX))
@@ -2716,6 +2712,20 @@ struct StreamScreen: View {
 
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Keeps `lingers` true from when `live` does until SystemDots.lingers seconds after it no longer is; live again meanwhile, it
+/// stays. What is drawn goes by either (StreamScreen's `dotShows`), so it changes once as one starts and once after it stopped.
+private struct DotLinger: ViewModifier {
+    let live: Bool
+    @Binding var lingers: Bool
+
+    func body(content: Content) -> some View {
+        content.task(id: live) {
+            if !live, lingers { try? await Task.sleep(for: .seconds(SystemDots.lingers)) }
+            if !Task.isCancelled { lingers = live }
+        }
     }
 }
 
@@ -2902,7 +2912,7 @@ private struct TopBar: View {
     /// The book pose: the strip's width, so that it ends short of the fold (BarMetrics.clearing);
     /// nil: it takes the room there is, as before.
     var stripWidth: CGFloat? = nil
-    /// Around iOS's camera pill (BarParting): the thumbnails take what the buttons before it leave.
+    /// Around iOS's pill (BarParting): the thumbnails take what the buttons before it leave.
     var parting: BarParting? = nil
     @Binding var drawerOpen: Bool
     @Binding var keyboardShown: Bool
@@ -3009,13 +3019,13 @@ private struct TopBar: View {
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
                 .tourTarget(.settings)
+                .padding(.trailing, parting?.endGap ?? 0)
         }
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: client.menus.hasMenus)
         .animation(.easeOut(duration: 0.18), value: spotlight)
         .frame(height: metrics.height)
-        .padding(.leading, metrics.padding)
-        .padding(.trailing, parting?.trailing ?? metrics.padding)
+        .padding(.horizontal, metrics.padding)
         // The bar's colour runs to the screen edge; its contents stay inside the safe area.
         .background(Palette.bar.ignoresSafeArea(edges: .top))
     }

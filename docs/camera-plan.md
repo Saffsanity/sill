@@ -233,7 +233,7 @@ layouts and caps, `CameraFormat`'s and `CameraDemand`'s fields and the reasons a
    them can cover it; whatever is open but Settings, whose rows say it, over the tour and the pairing overlay included; a
    dot over an open panel too; and Stats for Nerds keeps off it.
    **Gone since 2026-12-23** (Noah: "I dont want a symbol as iOS will already have a symbol"): iOS's green dot is the sign,
-   kept in sight in every pose and in Full Screen (`SystemDots`); Camera in the key row, or Settings, stops it.
+   which it shows with the status bar hidden too (docs/iphone-duo-plan.md); Camera in the key row, or Settings, stops it.
 10. **Auto-lock** (`countsAsUse`): each second the camera captures counts as the person's use for DeviceIdlePolicy, as
     a call keeps a phone awake (§18 Q13).
 11. **The words** (`Copy`): every device sentence of §11.
@@ -394,7 +394,7 @@ From the activation request's outcome, its properties and the CMIO device's pres
   `camera` (`hostCameraChanged`); type 3 read on the network queue; offers, epochs, frames; `cameraMoved()` from
   `finishMove`; `resetCamera()` from `tearDown`; the pacing through `SessionLink`; ClientStats' fields; DeviceIdle's
   use; DEBUG console lines `camera: …`.
-- `CameraChip.swift` (the indicator and its Stop): gone since 2026-12-23; `SystemDots.swift` has its place (A467/F467).
+- `CameraChip.swift` (the indicator and its Stop): gone since 2026-12-23, its pbxproj entries (A467/F467) too.
 - `SessionLink.swift`: `sendCamera(_:budget:) -> Bool`, which refuses under a fence or a hold (never appends to
   `waiting`) and over the budget, and counts the camera's bytes sent and taken under its lock.
 - `StreamClient.swift` (the hooks above), `HostSettingsPanel.swift` (the rows), `StreamScreen.swift` and

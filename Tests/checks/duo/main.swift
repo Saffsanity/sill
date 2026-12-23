@@ -56,10 +56,6 @@ let shownFold = laptopFold.offsetBy(dx: 0, dy: -82)
 check(DuoPosture(hinge: .partiallyOpen, fold: shownFold).info(in: size(669, 869)) == .known(rect(0, 373.5, 669, 40)), "in the reader's own space")
 check(FoldInfo.known(bookFold).verticalBand == bookFold && FoldInfo.known(bookFold).horizontalBand == nil, "the book pose's fold is vertical")
 check(FoldInfo.known(laptopFold).horizontalBand == laptopFold && FoldInfo.known(laptopFold).verticalBand == nil, "the laptop pose's is horizontal")
-// A view inside the stream screen, 82 pt down it or 84 pt in (Settings, the bar beside iOS's status bar: SystemDots.Strip).
-check(FoldInfo.known(laptopFold).moved(x: 0, y: -82) == .known(shownFold) && FoldInfo.known(bookFold).moved(x: -84, y: 0) == .known(bookFold.offsetBy(dx: -84, dy: 0))
-      && FoldInfo.known(bookFold).moved(x: 0, y: 0) == .known(bookFold) && FoldInfo.known(nil).moved(x: 5, y: 5) == .known(nil)
-      && FoldInfo.inferred.moved(x: 5, y: 5) == .inferred, "the fold in the space of a view further in")
 check(FoldInfo.inferred.band == nil && FoldInfo.known(nil).band == nil && FoldInfo.known(bookFold).band == bookFold, "band")
 check(FoldInfo.known(rect(0, 0, 40, 40)).horizontalBand != nil && FoldInfo.known(rect(0, 0, 40, 40)).verticalBand == nil, "a square counts as across")
 // The stream screen hides the status bar on the inner display in every pose (Noah's pick,

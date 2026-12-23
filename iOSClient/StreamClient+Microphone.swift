@@ -514,7 +514,7 @@ extension StreamClient {
     #endif
 
     /// Whether the Mac hears this window's microphone now: it runs, and the Mac says an app uses it. What the Settings
-    /// footnote and VoiceOver say; on the screen iOS's own dot shows it (SystemDots).
+    /// footnote and VoiceOver say; on the screen iOS's own dot shows it.
     var microphoneHeard: Bool {
         (micRuns || Self.debugMicrophoneHeard) && micState?.state == MicrophoneState.inUse
     }

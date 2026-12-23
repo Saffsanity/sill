@@ -19,10 +19,10 @@
 //   K8 the halves' two pages: whole at both rests, one slide between them;
 //   K9 the words of Settings;
 //   K11 Mic and Camera (Noah, 2026-12-23), each while the Mac takes it: right after shift on a phone, the numbers of each
-//      width; after its last cap in the halves' one line, whose twelve stay whole; right after shift in the split row; no
+//      width; in the same order in the halves' one line, before the arrows, Keyboard still at its end; right after shift in the split row; no
 //      cap ever cut; VoiceOver's actions and words;
-//   K12 Flip (Noah, the same night), right beside Camera while this device shares its camera, never without Camera; and the
-//      row settling as a tap on Camera brings it in or takes it out: Camera still in view, every cap whole, at every width;
+//   K12 Flip (Noah, the same night), right beside Camera wherever that is, never without it; live only while this device shares its
+//      camera, so that no tap changes the row; and the numbers of each width with it;
 //   K10 20,000 random rows and slides against an independent model, and the degenerate ones.
 import CoreGraphics
 import Foundation
@@ -85,8 +85,8 @@ eq([false, true].flatMap { a in [false, true].map { R.scrolls(arrowKeys: a, func
 // MARK: K3 the row that slides, on PhonePortraitLayout's row
 
 let combos: [[R.Group]] = [[.modifiers, .arrows], [.modifiers, .functions], [.modifiers, .arrows, .functions]]
-/// Every row a phone can have with Mic, Camera, or Camera and Flip.
-let shared: [[R.Group]] = [[.microphone], [.camera], both, [.camera, .flip], three].flatMap { t in
+/// Every row a phone can have with Mic, with Camera and Flip, or with the three (and `both`, two toggles, as a row could have).
+let shared: [[R.Group]] = [[.microphone], [.camera, .flip], both, three].flatMap { t in
     [false, true].flatMap { a in [false, true].map { R.groups(toggles: t, arrowKeys: a, functionKeys: $0) } }
 }
 eq(R.minCapWidth, 44, "K3 a touch target's least: 44 pt")
@@ -100,6 +100,7 @@ func size(_ g: R.Group) -> Int {
     case .toggles(let t): return t.count
     case .arrows: return 4
     case .tools(let spotlight): return spotlight ? 2 : 1
+    case .spotlight: return 1
     case .functions: return 12
     }
 }
@@ -239,10 +240,10 @@ eq(R.moving(scrolled: 50, rests: []), 0, "K6 no rests: no fade")
 // MARK: K7 VoiceOver
 
 eq(all.map(R.Copy.show), ["Show the modifier keys", "Show the arrow keys", "Show the function keys"], "K7 the actions' words (#293's)")
-eq([[.microphone], [.camera], both, [.camera, .flip], three].map { R.Copy.show(.toggles($0)) },
-   ["Show the microphone key", "Show the camera key", "Show the microphone and camera keys", "Show the camera keys", "Show the microphone and camera keys"],
+eq([[.microphone], [.camera, .flip], three].map { R.Copy.show(.toggles($0)) },
+   ["Show the microphone key", "Show the camera keys", "Show the microphone and camera keys"],
    "K7 and Mic's, Camera's and Flip's")
-eq(R.Copy.show(.tools(spotlight: true)), "Show the keyboard key", "K7 and the halves' last caps'")
+eq([R.Group.tools(spotlight: true), .spotlight].map(R.Copy.show), ["Show the keyboard key", "Show the Spotlight key"], "K7 and the halves' last caps'")
 /// The actions of `s`, for every group and at every rest: each group reached where the row rests, all of it in view when it can
 /// be, its first cap VoiceOver's; at a rest an action for exactly the groups not all in view (F1 to F12: none from F1 on).
 func voiceOver(_ s: Strip, _ detail: String) {
@@ -270,7 +271,7 @@ for groups in combos + shared {
     for row: CGFloat in [292, 347, 374, 438] {
         voiceOver(Strip(rowWidth: row, gap: gap, groups: groups), "of \(groups), \(row)")
         let s = Strip(rowWidth: row, gap: gap, groups: groups)
-        for group in all + [.toggles(both), .tools(spotlight: true)] where !groups.contains(group) && s.reach(group) != nil {
+        for group in all + [.toggles(both), .tools(spotlight: true), .spotlight] where !groups.contains(group) && s.reach(group) != nil {
             violated("a group the row has not", "\(group) of \(groups)")
         }
     }
@@ -283,10 +284,8 @@ eq(Strip(rowWidth: 520, gap: gap, groups: [.modifiers]).offered(scrolled: 0), []
 
 // MARK: K11 Mic and Camera
 
-eq(R.toggles(microphone: false, camera: false, sharing: false), [], "K11 neither while the Mac takes neither")
-eq(R.toggles(microphone: true, camera: false, sharing: false), [.microphone], "K11 Mic alone")
-eq(R.toggles(microphone: false, camera: true, sharing: false), [.camera], "K11 Camera alone")
-eq(R.toggles(microphone: true, camera: true, sharing: false), both, "K11 both: Mic, then Camera")
+eq(R.toggles(microphone: false, camera: false), [], "K11 neither while the Mac takes neither")
+eq(R.toggles(microphone: true, camera: false), [.microphone], "K11 Mic alone")
 eq(R.groups(toggles: both, arrowKeys: false, functionKeys: false), [.modifiers, .toggles(both)], "K11 right after shift")
 eq(R.groups(toggles: both, arrowKeys: true, functionKeys: true), [.modifiers, .toggles(both), .arrows, .functions], "K11 before the arrows and F1")
 eq(R.groups(toggles: [], arrowKeys: true, functionKeys: true), all, "K11 without them the row as it was")
@@ -301,38 +300,81 @@ eq(stops(347, [.modifiers, .toggles(both), .arrows, .functions]), [0, 6, 12, 18]
 eq(stops(374, [.modifiers, .toggles(both)]), [0, 1], "K11 seven whole, no other keys: Camera one slide away")
 eq(stops(374, [.modifiers, .toggles([.microphone])]), [0], "K11 and Mic alone fits")
 eq(stops(347, [.modifiers, .toggles(both), .functions]), [0, 2, 8, 14], "K11 six whole with F1 to F12")
-// The halves' one line: its own twelve whole at the start, as without them; then Mic and Camera; then F1 to F12 at once.
-eq(R.halves(toggles: both, spotlight: true, functionKeys: true), [.modifiers, .arrows, .tools(spotlight: true), .toggles(both), .functions], "K11 the halves: after Spotlight")
-eq(R.halves(toggles: [], spotlight: false, functionKeys: false), [.modifiers, .arrows, .tools(spotlight: false)], "K11 the halves' own caps, without Spotlight")
-func half(_ row: CGFloat, _ toggles: [R.Toggle], spotlight: Bool, _ f: Bool) -> Strip {
-    Strip(rowWidth: row, gap: gap, groups: R.halves(toggles: toggles, spotlight: spotlight, functionKeys: f), least: R.functions)
+// One order on every screen (Noah, 2026-12-23: "the location of the arrow keys and the toggles changes on inner vs outer screen
+// right now"): the halves' one line is a phone's row with its arrows, Keyboard standing still after it.
+eq(R.own(spotlight: true), [.modifiers, .arrows, .tools(spotlight: true)], "K11 the halves without a toggle: their own twelve, as before")
+eq(R.own(spotlight: false).flatMap(\.list), R.groups(arrowKeys: true, functionKeys: false).flatMap(\.list) + [.keyboard], "K11 and eleven, a phone's ten and Keyboard")
+eq(R.halves(toggles: both, spotlight: true, functionKeys: true), [.modifiers, .toggles(both), .arrows, .spotlight, .functions], "K11 with them: right after shift, before the arrows")
+for t in [[], [.microphone], [.camera, .flip], three] as [[R.Toggle]] { for f in [false, true] {
+    let phone = R.groups(toggles: t, arrowKeys: true, functionKeys: f).flatMap(\.list)
+    for spotlight in [false, true] {
+        let inner = R.halves(toggles: t, spotlight: spotlight, functionKeys: f).flatMap(\.list)
+        if inner.filter({ $0 != .spotlight }) != phone { violated("another order on the inner display", "\(inner)") }
+        if inner.contains(.keyboard) { violated("Keyboard among what slides", "\(inner)") }
+    }
+} }
+settle("K11 the cover's caps and the inner display's, in one order, with every toggle")
+for group in combos.flatMap({ $0 }) + shared.flatMap({ $0 }) + [.tools(spotlight: true), .tools(spotlight: false), .spotlight] {
+    if group.caps != size(group) || group.list.count != size(group) || Set(group.list).count != group.list.count { violated("a group's caps", "\(group.list)") }
 }
-eq(half(641, both, spotlight: true, true).stops, [0, 2, 14], "K11 the inner display: its twelve, then Mic and Camera, then F1 to F12")
-eq(half(641, both, spotlight: false, true).stops, [0, 1, 13], "K11 without Spotlight: Mic at the start already")
-eq(half(641, [.microphone], spotlight: false, false).stops, [0], "K11 one of them without Spotlight: twelve, nothing to slide")
-near(half(641, both, spotlight: true, true).capWidth, (641 - 11 * 8) / 12, "K11 its caps as wide as without them")
-eq(half(996, both, spotlight: true, false).stops, [0], "K11 an iPad: all fourteen at once")
-eq(half(996, both, spotlight: true, true).stops, [0, 12], "K11 an iPad with F1 to F12: no more than the fourteen at once, F1 to F12 one slide on")
+settle("K11 every group's caps, each once")
+eq(R.Group.tools(spotlight: true).list, [.keyboard, .spotlight], "K11 Keyboard, then Spotlight, in the halves' own row, as before")
+eq(R.Group.toggles(three).list, [.toggle(.microphone), .toggle(.camera), .toggle(.flip)], "K11 a cap is the toggle it is, wherever it stands")
+eq([R.Group.modifiers, .arrows, .functions].map { $0.list.first! }, [.named(0), .arrow(0), .function(0)], "K11 and the key it is")
+func pinned(_ row: CGFloat, _ toggles: [R.Toggle], spotlight: Bool, _ f: Bool, gap g: CGFloat = gap) -> Strip {
+    R.Pinned(rowWidth: row, gap: g, groups: R.halves(toggles: toggles, spotlight: spotlight, functionKeys: f)).strip
+}
+let inner = pinned(641, three, spotlight: true, true)
+eq(Array(inner.caps.prefix(inner.whole)), [.named(0), .named(1), .named(2), .named(3), .named(4), .named(5), .toggle(.microphone), .toggle(.camera),
+                                            .toggle(.flip), .arrow(0), .arrow(1), .arrow(2), .arrow(3)], "K11 the inner display's first view: esc to shift, the three, all four arrows (and Keyboard)")
+near(inner.capWidth, 576.0 / 14, "K11 fourteen caps, 41.1 pt each")
+near(inner.gap, 5, "K11 5 pt apart")
+eq(inner.stops, [0, 1, 13], "K11 then Spotlight, then F1 to F12, all in view")
+eq(pinned(641, three, spotlight: false, false).stops, [0], "K11 while a window streams, no Spotlight: all in view, nothing to slide")
+eq([R.leastGap, R.narrow], [5, 40], "K11 how close and how narrow they get")
+let camera = pinned(641, [.camera, .flip], spotlight: true, false)
+eq(camera.stops, [0], "K11 Camera and Flip without Mic: all of them in view with Spotlight")
+let mic = pinned(641, [.microphone], spotlight: true, false)
+eq(mic.stops, [0], "K11 Mic alone: all in view")
+near(mic.capWidth, 44, "K11 thirteen caps at a touch target's least")
+near(mic.gap, 5.75, "K11 no closer than that takes")
+near(pinned(641, [.microphone], spotlight: false, false).capWidth, (641 - 11 * 8) / 12, "K11 Mic alone while a window streams: twelve caps, as wide as without it")
+let pad = pinned(996, three, spotlight: true, false)
+eq(pad.stops, [0], "K11 an iPad: all fifteen in view")
+near(pad.gap, 8, "K11 8 pt apart as ever")
+eq(pinned(996, three, spotlight: true, true).stops, [0, 12], "K11 with F1 to F12: those one slide on, all at once, the row's last")
+eq(pinned(572, three, spotlight: true, false).stops, [0, 2], "K11 an iPad window's narrowest: twelve, then → and Spotlight")
 var halvesRows = 0
-for w in stride(from: 600.0 - 28, through: 1_400, by: 0.5) { for t in [[.microphone], [.camera], both, [.camera, .flip], three] as [[R.Toggle]] { for spotlight in [false, true] { for f in [false, true] {
-    let s = half(CGFloat(w), t, spotlight: spotlight, f), base = (spotlight ? 12 : 11) + t.count
-    let at = "\(t), Spotlight \(spotlight), F \(f), a row of \(w)"
+for w in stride(from: 600.0 - 28, through: 1_400, by: 0.5) { for t in [[.microphone], [.camera, .flip], three] as [[R.Toggle]] { for spotlight in [false, true] { for f in [false, true] {
+    let s = pinned(CGFloat(w), t, spotlight: spotlight, f), at = "\(t), Spotlight \(spotlight), F \(f), a row of \(w)"
     halvesRows += 1
-    if s.whole < 12 || s.whole > max(12, base) { violated("the caps in view", "\(s.whole) \(at)") }
-    if s.whole > 12, s.capWidth < 44 { violated("more than twelve only where they stay 44 pt", "\(s.capWidth) \(at)") }
-    if abs(CGFloat(s.whole) * s.capWidth + CGFloat(s.whole - 1) * gap - CGFloat(w)) > 1e-6 { violated("the row not filled", at) }
+    // The caps in view, from the words of the rule: the most of (all but F1 to F12), (to the last arrow) that stay 40 pt wide with
+    // Keyboard at 5 pt apart; twelve at the least, or all there are.
+    let arrows = 6 + t.count + 4, own = arrows + (spotlight ? 1 : 0)
+    func wide(_ n: Int) -> Double { (w - Double(n) * 5) / Double(n + 1) }
+    let want = min(s.count, max(12, wide(own) >= 40 ? own : wide(arrows) >= 40 ? arrows : 0))
+    if s.whole != want { violated("the caps in view", "\(s.whole), want \(want) \(at)") }
+    if s.gap > 8 || s.gap < 5 { violated("the gap", "\(s.gap) \(at)") }
+    if s.gap < 8, s.capWidth > 44.001 { violated("closer than they need", "\(s.gap), \(s.capWidth) \(at)") }
+    if s.gap > 5.001, s.capWidth < 43.999 { violated("narrower than they need", "\(s.gap), \(s.capWidth) \(at)") }
+    if s.capWidth < 40, s.whole > 12 { violated("too narrow for one more", "\(s.capWidth) \(at)") }
+    if w >= 641, s.whole < arrows { violated("an arrow out of the first view", at) }
+    if abs(CGFloat(s.whole) * s.capWidth + CGFloat(s.whole - 1) * s.gap - s.rowWidth) > 1e-6 { violated("the sliding row not filled", at) }
+    if abs(s.rowWidth + s.gap + s.capWidth - CGFloat(w)) > 1e-6 { violated("Keyboard not as wide as the rest", at) }
     for rest in s.rests where !cut(s, rest).isEmpty { violated("a cap cut at rest", at) }
     if s.stops != s.stops.sorted() || Set(s.stops).count != s.stops.count { violated("the stops out of order", "\(s.stops) \(at)") }
     if (f ? 3 : 2) < s.stops.count { violated("more stops than groups to show", "\(s.stops) \(at)") }
     voiceOver(s, at)
 } } } }
-settle("K11 \(halvesRows) of the halves' rows from 572 to 1,400 pt: whole caps at every rest, twelve at least")
+settle("K11 \(halvesRows) of the halves' rows from 572 to 1,400 pt: whole caps at every rest, every arrow in the first view from the Duo's 641 pt up, Keyboard always there")
 
 // MARK: K12 Flip
 
-eq(R.toggles(microphone: true, camera: true, sharing: true), three, "K12 Mic, Camera, then Flip while this device shares its camera")
-eq(R.toggles(microphone: false, camera: true, sharing: true), [.camera, .flip], "K12 without Mic, right beside Camera")
-eq(R.toggles(microphone: true, camera: false, sharing: true), [.microphone], "K12 never without Camera, on or not")
+eq(R.toggles(microphone: true, camera: true), three, "K12 Mic, Camera, then Flip, Share Camera on or off: no tap changes the row")
+eq(R.toggles(microphone: false, camera: true), [.camera, .flip], "K12 without Mic, right beside Camera")
+eq(three.map { R.live($0, sharing: false) }, [true, true, false], "K12 Share Camera off: Flip alone is grey")
+eq(three.map { R.live($0, sharing: true) }, [true, true, true], "K12 on: all three take a tap")
+eq(R.Copy.flipWaits, "Turn on Share Camera to switch cameras.", "K12 what VoiceOver says of it while grey")
 eq(stops(438, [.modifiers, .toggles(three)]), [0, 1], "K12 the Duo's cover: Mic and Camera in view, Flip one slide on (nine would be 41.6 pt each)")
 eq(stops(438, [.modifiers, .toggles(three), .arrows, .functions]), [0, 5, 13, 17], "K12 the Duo's cover, all of them: Flip beside the arrows")
 eq(stops(438, [.modifiers, .toggles([.camera, .flip])]), [0], "K12 the Duo's cover without Mic: Camera and Flip, nothing to slide")
@@ -340,42 +382,6 @@ eq(stops(374, [.modifiers, .toggles(three)]), [0, 2], "K12 seven whole: Camera a
 eq(stops(374, [.modifiers, .toggles(three), .arrows, .functions]), [0, 6, 13, 18], "K12 seven whole: the three and the arrows, a row of their own")
 eq(stops(347, [.modifiers, .toggles(three)]), [0, 3], "K12 six whole: shift's three and these")
 eq(stops(472, [.modifiers, .toggles(three)]), [0], "K12 an iPad's compact window: all nine in its first line")
-eq(half(641, three, spotlight: true, true).stops, [0, 3, 15], "K12 the inner display: its twelve, the three, F1 to F12")
-eq(half(996, three, spotlight: true, false).stops, [0], "K12 an iPad: all fifteen at once")
-// A tap on Camera at a rest where it is in view, on or off: the row settles where it still is, and its caps are whole there.
-var settles = 0, moved = 0
-func taps(_ off: Strip, _ on: Strip, _ detail: String) {
-    for (before, after) in [(off, on), (on, off)] {
-        let cap = before.reach(before.groups.first { if case .toggles = $0 { return true } else { return false } }!)!.cap
-        func camera(_ s: Strip) -> Int { cap + (s.groups.contains { if case .toggles(let t) = $0 { return t.first == .microphone } else { return false } } ? 1 : 0) }
-        for (i, stop) in before.stops.enumerated() where stop <= camera(before) && camera(before) < stop + before.whole {
-            let to = after.settled(from: before, at: i), at = "\(before.stops) at \(stop) to \(after.stops): \(to) \(detail)"
-            settles += 1
-            if to != stop { moved += 1 }
-            if !after.stops.contains(to) { violated("settled off a rest", at); continue }
-            if !(to <= camera(after) && camera(after) < to + after.whole) { violated("Camera slid out of view", at) }
-            if after.stops.contains(where: { $0 <= camera(after) && camera(after) < $0 + after.whole && abs($0 - stop) < abs(to - stop) }) {
-                violated("not the nearest rest with Camera", at)
-            }
-        }
-    }
-}
-for t in [[], [.microphone]] as [[R.Toggle]] { for f in [false, true] {
-    for a in [false, true] { for w in stride(from: 272.0, through: 571.5, by: 0.5) {
-        func s(_ more: [R.Toggle]) -> Strip { Strip(rowWidth: CGFloat(w), gap: gap, groups: R.groups(toggles: t + more, arrowKeys: a, functionKeys: f)) }
-        taps(s([.camera]), s([.camera, .flip]), "\(t), arrows \(a), F \(f), a row of \(w)")
-    } }
-    for spotlight in [false, true] { for w in stride(from: 572.0, through: 1_400, by: 0.5) {
-        taps(half(CGFloat(w), t + [.camera], spotlight: spotlight, f), half(CGFloat(w), t + [.camera, .flip], spotlight: spotlight, f), "the halves, \(t), Spotlight \(spotlight), F \(f), \(w)")
-    } }
-} }
-settle("K12 \(settles) taps on Camera, on and off (\(moved) moved the row): Camera still in view, at the nearest rest that has it", also: settles > 10_000 && moved > 1_000)
-let seven = Strip(rowWidth: 374, gap: gap, groups: [.modifiers, .toggles(both)]), sevenOn = Strip(rowWidth: 374, gap: gap, groups: [.modifiers, .toggles(three)])
-eq(sevenOn.settled(from: seven, at: 1), 2, "K12 half way between two rests: the one with Camera, and Flip there too")
-eq(sevenOn.settled(from: seven, at: 9), 2, "K12 a rest the row had not: its last")
-let wide = half(668, [.camera], spotlight: true, true), wideOn = half(668, [.camera, .flip], spotlight: true, true)
-eq([wide.stops, wideOn.stops, [wideOn.settled(from: wide, at: 1)]], [[0, 12], [0, 1, 13], [1]], "K12 from Camera at the leading edge: back to where it is, not on to F1")
-eq(wideOn.settled(from: wideOn, at: 2), 13, "K12 where Camera was not in view: the nearest")
 
 // MARK: K8 the halves' two pages
 
