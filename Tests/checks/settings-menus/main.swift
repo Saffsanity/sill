@@ -327,7 +327,7 @@ check("each group of rows one view, known by its Row, for the harness's scroll a
 check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
       panel.contains("back: goBack) { doneButton }") && panel.contains("if let top = deep.last {\n            if top == .test { client.connectionTester.stop() }") && pager.components(separatedBy: "Button(action: back)").count == 2
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
-      && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack,")
+      && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack, held:")
       && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
 check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
       && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")
