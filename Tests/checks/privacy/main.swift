@@ -769,6 +769,64 @@ do {
     check(all.isEmpty, "a new launch with no device: no lock in two minutes (it locks only after a departure it saw)")
 }
 
+// MARK: - Sill opened itself again (2026-12-22, ReopenPolicy): the lock the one before owed
+
+do {
+    // What is owed, through a visit and its wait.
+    var s = P.State(on: true, wait: 5)
+    same(s.owed, nil, "no device: nothing owed")
+    _ = s.sessions(1, at: 0)
+    same(s.owed, false, "a device connected, at home: owed")
+    s.joined(away: true)
+    same(s.owed, true, "one away from home: owed, and that it was")
+    s.departed(dropped: false)
+    _ = s.sessions(0, at: 10)
+    same(s.owed, true, "during the wait: owed still")
+    _ = s.tick(at: 15, mac: .unlocked, display: true)
+    same(s.owed, nil, "the lock was asked: nothing more")
+    var off = P.State(on: false)
+    _ = off.sessions(1, at: 0)
+    same(off.owed, nil, "the switch off: never")
+    var home = P.State(on: true, onlyAway: true)
+    _ = home.sessions(1, at: 0)
+    same(home.owed, nil, "Only after a device away from home, none away: not")
+    home.joined(away: true)
+    same(home.owed, true, "one away: owed")
+    var here = P.State(on: true, sparesUnlockHere: true)
+    _ = here.sessions(1, at: 0)
+    _ = here.unlocked(here: true, at: 1)
+    same(here.owed, nil, "unlocked at the Mac meanwhile, and spared for it: not")
+    var quits = P.State(on: true)
+    _ = quits.sessions(1, at: 0)
+    _ = quits.quit()
+    same(quits.owed, nil, "a quit owes nothing")
+
+    // The next Sill: a dropped connection's wait (30 s, whatever the choice), then the lock, unless a device is back.
+    var next = P.State(on: true, wait: 5)
+    same(next.takeOver(away: false, at: 0), [.line(W.lastDropped(G))], "taken over as a drop, said")
+    same(next.tick(at: 29, mac: .unlocked, display: true), [], "not before 30 s")
+    check(has(next.tick(at: 30, mac: .unlocked, display: true), .lock), "then the lock")
+    var back = P.State(on: true, wait: 5)
+    _ = back.takeOver(away: false, at: 0)
+    same(back.sessions(1, at: 3), [.line(W.cameBack(G))], "a device back in time ends it")
+    same(back.tick(at: 60, mac: .unlocked, display: true), [], "no lock")
+    var away = P.State(on: true, onlyAway: true)
+    check(!lines(away.takeOver(away: true, at: 0)).isEmpty && away.pending, "Only after a device away from home: that it was away came along")
+    var changed = P.State(on: false)
+    same(changed.takeOver(away: true, at: 0), [], "the switch off since: nothing")
+    check(!changed.pending, "and no wait")
+    var busy = P.State(on: true)
+    _ = busy.sessions(1, at: 0)
+    same(busy.takeOver(away: false, at: 1), [], "a device already back: nothing to take over")
+    same(busy.sessions, 1, "which stays counted")
+    var twice = P.State(on: true)
+    _ = twice.takeOver(away: false, at: 0)
+    same(twice.takeOver(away: false, at: 5), [], "never twice")
+    var ended = P.State(on: true)
+    _ = ended.quit()
+    same(ended.takeOver(away: false, at: 0), [], "nor by a Sill that is quitting")
+}
+
 // MARK: - Wait before locking: 5 or 30 s, and a drop's 30 s (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has")
 
 do {

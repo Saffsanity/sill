@@ -162,7 +162,9 @@ glue.
 12. **A hung Sill (`hangLimit` 10 s, `relaunchSpacing` 600 s).** While dark the main actor beats once a second; a
     watchdog off the main actor that misses `hangLimit` of beats prints its line, opens Sill again (once per
     `relaunchSpacing`) and ends this one at once (`_exit`, no atexit handler that could wait on the stuck thread).
-    The windows go with the process. The decision (`watchdogFires(lastBeat:now:dark:)`) is pure.
+    The windows go with the process. The decision (`watchdogFires(lastBeat:now:dark:)`) is pure. Since 2026-12-22 a
+    stuck Sill opens itself again in every other state too, after 60 s (`ReopenPolicy`), and either way the next Sill
+    takes over the lock owed when the last device leaves (part 1), as after a dropped connection.
 13. **Screens (`screens`).** Every screen AppKit lists but Sill's own displays (vendor 0x5111) and zero-size frames
     (#184's filter). Re-synced at every display change; a new display's window ordered in before the old ones go
     (D12), from the display reconfiguration callback as early as macOS tells.

@@ -167,6 +167,8 @@ final class AppModel {
         SessionLock.shared.watchNotifications()
         // Sill Camera is fed only while this account is on the Mac's screen (CameraSink's note; the hang of 2026-12-21).
         SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }
+        // A stuck Sill that an update's watcher still watches is that watcher's (ReopenPolicy's update).
+        Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }
         Task { @MainActor in
             do {
                 // The identity before the coordinator: its TXT record (the tag, and `p` for Require

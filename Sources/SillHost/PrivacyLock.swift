@@ -19,7 +19,7 @@ import StreamProtocol
 /// ends at the first tick after the wake.
 @MainActor
 final class PrivacyLock {
-    private var state: PrivacyPolicy.State
+    private var state: PrivacyPolicy.State { didSet { LeftBehind.owes(state.owed) } }
     private let locker: ScreenLocker
     private let status: HostStatus
     private let gate: LockGate
@@ -104,6 +104,11 @@ final class PrivacyLock {
     func readingChanged() {
         guard state.pending else { return }
         tick()
+    }
+
+    /// Sill opened itself again (Reopener.launched) while this lock was owed: the devices the last one had dropped now.
+    func takeOver(away: Bool) {
+        run(state.takeOver(away: away, at: now()))
     }
 
     /// Sill is quitting: nothing locks from now on (a wait under way says so).

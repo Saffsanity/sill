@@ -5,7 +5,8 @@ import Foundation
 /// hello logged, and the log said nothing of why. Now a queue of its own asks the main queue to answer every `tick`, and
 /// when the last answer is `limit` seconds old the log says so once: what Sill itself was doing there (`Crumbs`, noted
 /// before each call that waits on another part of macOS), and, in Sill.app, the calls the main thread is in, read from this
-/// process's own thread (MainStack; no debugger). When it runs again, that is said too. It says; it ends nothing.
+/// process's own thread (MainStack; no debugger). When it runs again, that is said too. What Sill does then (it opens
+/// itself again) is ReopenPolicy's.
 ///
 /// - Judged by an ask left unanswered, never by the time alone: the clock is one that stops while the Mac sleeps, and a
 ///   process that did not run for a while (App Nap, a stopped process) finds its last answer old at its first tick, so
@@ -16,8 +17,8 @@ import Foundation
 /// Pure (Foundation only), checked with swiftc (Tests/checks/main-watch).
 enum MainWatchPolicy {
     /// How often the main queue is asked, how much later macOS may make it (it wakes with others then), how old its last
-    /// answer may be, and how many ticks must have passed over an ask it left unanswered. A hang is said 60 to 75 s after it
-    /// began.
+    /// answer may be, and how many ticks must have passed over an ask it left unanswered. A hang is said 60 to
+    /// 85 s after the last answer.
     static let tick: Double = 20
     static let leeway: Double = 5
     static let limit: Double = 60
@@ -105,6 +106,7 @@ enum MainWatchPolicy {
         struct Crumb: Sendable {
             let what: StaticString
             let at: Double
+            var mayAsk = false
         }
         private(set) var inside: [Crumb] = []
         private(set) var last: Crumb?
@@ -115,12 +117,15 @@ enum MainWatchPolicy {
         mutating func began(_ what: StaticString, at now: Double) { last = Crumb(what: what, at: now) }
 
         /// A call that may wait on another part of macOS, entered and left.
-        mutating func enter(_ what: StaticString, at now: Double) {
-            let c = Crumb(what: what, at: now)
+        mutating func enter(_ what: StaticString, at now: Double, mayAsk: Bool = false) {
+            let c = Crumb(what: what, at: now, mayAsk: mayAsk)
             inside.append(c)
             last = c
         }
         mutating func leave() { if !inside.isEmpty { inside.removeLast() } }
+
+        /// It is in a call that macOS may answer with a question on this Mac's screen.
+        var mayAsk: Bool { inside.contains { $0.mayAsk } }
 
         /// The line's words for it: the call it is in; else what it last began, and that nothing of its own runs there now
         /// (so what does is macOS's: the calls that follow the line name it).
@@ -175,7 +180,7 @@ enum MainWatchPolicy {
 
     /// `since`: the time of day the queue last answered.
     static func hungLine(_ s: Double, since: String, crumbs: String) -> String {
-        "Watch: Sill's main thread has not answered for \(seconds(s)) (it last did at \(since)): until it does, no device gets an answer and this log no status line. If it stays so, quit Sill and open it again. \(crumbs)"
+        "Watch: Sill's main thread has not answered for \(seconds(s)) (it last did at \(since)): until it does, no device gets an answer and this log no status line. \(crumbs)"
     }
     static let callsLine = "Watch: the main thread's calls, the innermost first:"
     static func backLine(_ s: Double) -> String { "Watch: Sill's main thread answers again, after \(seconds(s))." }

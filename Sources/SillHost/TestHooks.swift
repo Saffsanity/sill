@@ -23,8 +23,9 @@ enum TestHooks {
         "SILL_TEST_REQUIRE_PAIRING",
         // The device gate's (DeviceGate): a floor above "0" refuses devices.
         "SILL_TEST_MIN_DEVICE_VERSION", "SILL_TEST_GOODBYE",
-        // The main queue's watch (MainWatchPolicy): its times, and the main queue held once.
-        "SILL_TEST_MAIN_WATCH", "SILL_TEST_MAIN_STALL",
+        // The main queue's watch (MainWatchPolicy): its times, the main queue held once, and a test host that starts itself
+        // again when it is stuck (Reopener).
+        "SILL_TEST_MAIN_WATCH", "SILL_TEST_MAIN_STALL", "SILL_TEST_REOPEN",
         // Lock this Mac when the last device leaves (PrivacyPolicy.testHooks): the wait, the displays a password could
         // be typed at, and a lock call that answers as on a macOS without it. A test host locks nothing anyway.
         "SILL_TEST_PRIVACY_GRACE", "SILL_TEST_PRIVACY_DISPLAYS", "SILL_TEST_PRIVACY_NO_SYMBOL",

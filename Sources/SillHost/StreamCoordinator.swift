@@ -453,7 +453,11 @@ package final class StreamCoordinator {
     /// The windows Sill sized for a device in regular mode, each with its way back (WindowRestore,
     /// issue #57): recorded at the first fit (`fitToViewport`), put back when the window stops
     /// streaming (`restoreFits`), handed to the virtual display's stage when it takes the window.
-    private var fits = WindowRestore.Ledger<WindowSizer.Placement>()
+    /// Sill.app itself, the one host that opens itself again when it is stuck (Reopener; the lock's and the darkening's rule).
+    private let isSillApp: Bool
+    private var fits = WindowRestore.Ledger<WindowSizer.Placement>() {
+        didSet { LeftBehind.windows(fits.entries.values.map { ($0.handle.element, $0.record) }) }
+    }
     /// The window streaming in regular mode was in full screen when the catalog last listed it (its
     /// frame covered a display), or when it was picked: off the list, it may be leaving full screen
     /// (`windowsChanged`, WindowRestore.keepsStreaming).
@@ -848,6 +852,7 @@ package final class StreamCoordinator {
                          guardHook.line, cameraHook.line, penClock.line, micHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
             + [padHook.line].compactMap { $0 }
         status = HostStatus()
+        isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
@@ -1540,8 +1545,12 @@ package final class StreamCoordinator {
     /// call raises the system's Screen Recording alert. That should follow a click in Settings or
     /// a device connecting, not a login.
     package func start(preselect: String?, promptForPermissions: Bool = true) async {
-        // The main queue's watch (MainWatch): a hang there is said in the log, with what it hangs in.
-        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost)
+        // The main queue's watch (MainWatch): a hang there is said in the log, with what it hangs in, and Sill opens itself
+        // again (ReopenPolicy).
+        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,
+                               reopening: Reopener.start(real: isSillApp, testHost: server.isTestHost))
+        let reopened = Reopener.launched()
+        if let line = reopened.line { print(line) }
         for line in testHookLines { print(line) }
         if let line = clipboard.testHookLine { print(line) }   // TEST ONLY, and only with one of its variables set
         // TEST ONLY, on a test host with one of SessionLock's variables set.
@@ -1550,6 +1559,7 @@ package final class StreamCoordinator {
         if config.offConsoleView { print(LockPolicy.offConsoleViewStartLine) }
         // Lock this Mac when the last device leaves: a test host's hooks, and one line, only when on.
         for line in privacy.startLines { print(line) }
+        if let away = reopened.owed { privacy.takeOver(away: away) }
         // Darken this Mac's screen: a test host's hooks, and one line, only when on.
         for line in darken.startLines { print(line) }
         // The guard for #380: one line, only when the last run ended while making a display.

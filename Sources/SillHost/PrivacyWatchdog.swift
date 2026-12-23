@@ -91,10 +91,8 @@ final class PrivacyWatchdog: @unchecked Sendable {
         HostLog.shared.flush()
         if let command {
             Self.record(wall)
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: command[0])
-            p.arguments = Array(command.dropFirst())
-            try? p.run()
+            Reopener.remember(.dark)        // counted with MainWatch's, and the lock the next Sill owes (ReopenPolicy)
+            _ = try? Reopener.launch(command)
         }
         _exit(70)
     }
