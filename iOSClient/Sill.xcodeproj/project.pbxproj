@@ -66,6 +66,7 @@
 		A1000001000000120120A001 /* FramePace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000120120F001 /* FramePace.swift */; };
 		A1000001000000120120A002 /* FrameClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000120120F002 /* FrameClock.swift */; };
 		A1000001000000120120A003 /* FrameTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000120120F003 /* FrameTest.swift */; };
+		A1000001000000120120A004 /* FrameCushion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000120120F004 /* FrameCushion.swift */; };
 		A1000001000000000000A5D1 /* StatsForNerds.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5D1 /* StatsForNerds.swift */; };
 		A1000001000000000000A011 /* StreamClient+Viewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F011 /* StreamClient+Viewport.swift */; };
 		A1000001000000000000A012 /* HostSettingsLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F012 /* HostSettingsLedger.swift */; };
@@ -199,6 +200,7 @@
 		A1000001000000120120F001 /* FramePace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramePace.swift; sourceTree = "<group>"; };
 		A1000001000000120120F002 /* FrameClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameClock.swift; sourceTree = "<group>"; };
 		A1000001000000120120F003 /* FrameTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameTest.swift; sourceTree = "<group>"; };
+		A1000001000000120120F004 /* FrameCushion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameCushion.swift; sourceTree = "<group>"; };
 		A1000001000000000000F5D1 /* StatsForNerds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsForNerds.swift; sourceTree = "<group>"; };
 		A1000001000000000000F011 /* StreamClient+Viewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Viewport.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F012 /* HostSettingsLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostSettingsLedger.swift; sourceTree = "<group>"; };
@@ -296,6 +298,7 @@
 				A1000001000000120120F001 /* FramePace.swift */,
 				A1000001000000120120F002 /* FrameClock.swift */,
 				A1000001000000120120F003 /* FrameTest.swift */,
+				A1000001000000120120F004 /* FrameCushion.swift */,
 				A1000001000000000000F5D1 /* StatsForNerds.swift */,
 				A1000001000000000000F008 /* StreamScreen.swift */,
 				A1000001000000000000F00A /* PortraitStreamScreen.swift */,
@@ -533,6 +536,7 @@
 				A1000001000000120120A001 /* FramePace.swift in Sources */,
 				A1000001000000120120A002 /* FrameClock.swift in Sources */,
 				A1000001000000120120A003 /* FrameTest.swift in Sources */,
+				A1000001000000120120A004 /* FrameCushion.swift in Sources */,
 				A1000001000000000000A5D1 /* StatsForNerds.swift in Sources */,
 				A1000001000000000000A007 /* StreamScreen.swift in Sources */,
 				A1000001000000000000A009 /* PortraitStreamScreen.swift in Sources */,

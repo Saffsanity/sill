@@ -492,7 +492,8 @@ the device encodes a moving picture itself and plays it at 120 frames a second t
 asked for its full rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
 handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
-session too), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
+session too), `-SillEvenPicture 1` (docs/frame-pacing-plan.md, in every build: a frame that comes for a refresh already taken is
+held for the next, one at most; `-SillFrameTest even` plays each way without it and with it), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
 recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` (the note after

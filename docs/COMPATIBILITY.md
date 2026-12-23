@@ -141,7 +141,8 @@ device keeps working with Macs from the first public build on, or each says why
 - The picture between arriving and the device's screen (docs/frame-pace-plan.md), once a public build carries it: kind 12's
   `shown`, `screenHz`, `overtaken`, `showMs` and `showMaxMs`, each an optional whole number a device leaves out where it does
   not know it (and in a second without a frame). For the Mac's log alone; an older host skips the keys, an older device sends
-  none, and no host may act on them.
+  none, and no host may act on them. Beside them, on the same terms, how evenly the frames came (docs/frame-pacing-plan.md):
+  `repeats`, `macSkips`, `longestMs` and `held`.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

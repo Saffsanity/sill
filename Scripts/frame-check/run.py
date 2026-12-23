@@ -32,8 +32,11 @@ CASES = {
     # The app's own test: iOS's layer and Sill's renderer at 120 and 60 on this 60 Hz screen.
     "test-duo": ("test", "duo", SCREEN),
     "test-count": ("test", "1734x1080@60,1734x1080@120,1734x1080@120/stamped,1734x1080@60/stamped,1734x1080@60/own,1734x1080@60/own/3,1734x1080@120/own/3", SCREEN),
+    # The cushion (docs/frame-pacing-plan.md) without and with it: frames that come unevenly at this screen's own rate.
+    "test-even": ("test", "1734x1080@60/wifi,1734x1080@60/wifi/even,1734x1080@60/own/wifi,1734x1080@60/own/wifi/even,1734x1080@60,1734x1080@60/even", SCREEN),
     # A session with the stand-in Mac.
     "feed-60": ("feed", "2804x1700 60 20", []),
+    "feed-60-even": ("feed", "2804x1700 60 20", ["-SillEvenPicture", "1"]),
     "feed-120": ("feed", "2804x1700 120 20", SCREEN),
     "feed-120-notasked": ("feed", "2804x1700 120 20", SCREEN + ["-SillScreenAsk", "0"]),
     "feed-120-smoothing": ("feed", "2804x1700 120 20", SCREEN + ["-Sill.pictureSmoothing", "low"]),
@@ -207,7 +210,7 @@ def main():
                     lines.append(f"the app, {len(app_lines)} seconds, one of the middle: {app_lines[len(app_lines) // 2]}")
                     if poses:
                         lines += [f"  {l}" for l in c.lines if l.startswith(("-- ", "frames: ", "screen clock: "))]
-                    for label, pattern in (("came", r"frames: (\d+) came"), ("shown", r", (\d+) shown"), ("dropped", r", (\d+) dropped"), ("overtaken", r", (\d+) overtaken"),
+                    for label, pattern in (("came", r"frames: (\d+) came"), ("shown", r", (\d+) shown"), ("dropped", r", (\d+) dropped"), ("overtaken", r", (\d+) overtaken"), ("repeated", r", (\d+) repeated"), ("held", r", (\d+) held"),
                                            ("screen Hz", r"screen (\d+) Hz"), ("decoded in ms", r"decoded in ([\d.]+) ms"), ("decoded worst", r"decoded in [\d.]+ ms \(worst ([\d.]+)"),
                                            ("arriving to shown ms", r"shown in ([\d.]+) ms"), ("arriving to shown worst", r"shown in [\d.]+ ms \(worst ([\d.]+)")):
                         v = [float(g[0]) for g in numbers(app_lines, pattern)]
