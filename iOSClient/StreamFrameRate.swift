@@ -26,6 +26,22 @@ enum StreamFrameRate {
         return min(screenMaximum, lowPowerMode || cappedAway ? 60 : 120)
     }
 
+    /// The fastest this device's screen itself refreshes, for the Mac's Virtual Desktop (`ViewportScreen.hz`; Noah,
+    /// 2026-12-23: 60 Hz for a device whose screen shows no more), from `reading`, UIScreen's maximumFramesPerSecond now:
+    /// "the maximumFramesPerSecond this screen is capable of" in UIKit's own words, which say nothing of Low Power Mode. So
+    /// a reading of 60 or less in Low Power Mode is not believed: `kept`, the reading of this screen taken with Low Power
+    /// Mode off, is said instead, and nothing at all with none kept (the Mac takes that as 120, a display too fast rather
+    /// than one made slow and made again). `keep`: what to keep now, nil to leave what is kept. Neither a connection away from
+    /// home nor a Frame Rate limit is asked: they hold what is sent (`wanted`), never the screen.
+    static func screen(reading: Int, lowPowerMode: Bool, kept: Int?) -> (say: Int?, keep: Int?) {
+        if !lowPowerMode || reading > 60 { return (reading, reading) }
+        return (kept, nil)
+    }
+
+    /// Where that reading is kept, on this device alone: by the screen's own pixels, held upright, so an iPad's external
+    /// display and each of the iPhone Duo's two screens keep their own.
+    static func screenKey(pixelWidth: Int, pixelHeight: Int) -> String { "Sill.screenRate.\(pixelWidth)x\(pixelHeight)" }
+
     /// The rate the switch is the reason for, nil when it is not: on a route that counts as away, with the switch on, this
     /// device asked for more than 60 (`wanted`) and the Mac's stream runs faster than 60 (`running`, its own word). When
     /// the link cannot carry that, 60 fps halves what it must carry, and is what to offer first (AwayCopy.callout).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TEST ONLY: HDR on the Virtual Desktop (a trial, branch hdr-trial; the host's HDRPolicy) on four loopback test hosts, under
+"""TEST ONLY: HDR on the Virtual Desktop (a trial, branch hdr-trial; the host's HDRPolicy) on five loopback test hosts, under
 half a minute each, nothing made or captured. Each is a synthetic CLI host (the software encoder, no router, no screen) with
 SILL_TEST_DISPLAYS' two stops, the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP) and SILL_TEST_HDR: it says it can, and
 encodes its test pattern in 10 bits. A device whose screen shows HDR is a client whose hello says hdr 1 (--hdr); each client
@@ -11,6 +11,9 @@ reads the profile (main, main10) from the parameter sets it was sent.
 - mixed: PQ chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
   the display stays, the joiner is sent no 10-bit parameter set, and both are told who is in the way. It leaves: 10-bit again.
 - without: a device that can't show it, alone: today's picture on an ordinary display.
+- capped: with the Virtual Desktop at the device's screen's own rate (vd-full-rate): PQ chosen, for a device whose screen says 60
+  Hz: the HDR display is made at 60; its pattern drawn at 60 (SILL_TEST_PATTERN_HZ) with the Frame Rate limit 30: 30 taken a
+  second of the 10-bit frames, evenly, the others left out.
 - cannot: a host that can't (no SILL_TEST_HDR), PQ chosen: nothing said of HDR in its settings, today's picture.
 
     Scripts/desktop-check/hdr.py OUT
@@ -56,6 +59,8 @@ def toggles(out):
     verdict(off and off[-1][1:] == ("Virtual Desktop", "8-bit") and changes(h, 19) == ["removed", "made"], f"toggles: off: made anew, today's picture: {off}")
     verdict(all(c == "8-bit" for _, stop, c in s if stop != "Virtual Desktop"), f"toggles: the Mac's own screens never 10-bit: {s}")
     verdict(profiles(ra) == ["main", "main10", "main"] and "EXPECT ok" in ra.get("out", ""), f"toggles: what the device was sent: {profiles(ra)}")
+    made = [l for _, w, l in live.vd_lines(h) if w == "made"]
+    verdict(len(made) == 3 and all(" at 120 Hz" in l for l in made), f"toggles: each made at 120 Hz, HDR or not (the client does not say its screen): {made}")
     t = [x for x, _, _ in live.vd_lines(h)]
     verdict(all(b - a >= 2.95 for a, b in zip(t, t[1:])), f"toggles: never two changes of the display within 3 s: {[round(x, 1) for x in t]}")
 
@@ -88,6 +93,25 @@ def without(out):
             f"without: alone: today's picture, told why: {streamed(h)}")
 
 
+def capped(out):
+    h = Host(out, "hdr-capped", {**ENV, "SILL_TEST_HDR": "1", "SILL_TEST_PATTERN_HZ": "60"}, args=["--virtual-desktop", "--hdr=pq"])
+    try:
+        a, ra = client(h, out, "hdr-capped-a", 14, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--start-virtual",
+                                                    "--screen=1488x2266@2:60Hz", "--set=maxFPS=30@4", "--device=iPhone Duo", "--hdr", "--expect=hdr=pq,hdrRunning=pq,profile=main10"], 1); a.join()
+    finally:
+        h.stop()
+    made = [l for _, w, l in live.vd_lines(h) if w == "made"]
+    verdict(len(made) == 1 and " at 60 Hz" in made[0], f"capped: the HDR display made once, at the device's screen's 60 Hz: {made}")
+    verdict({x[1:] for x in streamed(h)} == {("Virtual Desktop", "PQ")} and "EXPECT ok" in ra.get("out", ""), f"capped: 10-bit: {streamed(h)}")
+    rows = []
+    for _, l in h.all(r"^\[1s\]", 8, 14.9):
+        n = lambda key: int((re.search(r"(?:^|\s)" + re.escape(key) + r" (\d+)(?= |$)", l) or [0, 0])[1])
+        g = re.search(r"cap\.gap ([\d.]+)/([\d.]+)", l)
+        rows.append((n("cap.complete"), n("cap.leftOut"), float(g[1]) if g else 0, float(g[2]) if g else 0))
+    verdict(len(rows) >= 5 and all(abs(t - 30) <= 1 and abs(t + o - 60) <= 3 for t, o, *_ in rows), f"capped: 30 of the 60 taken in every second: {rows}")
+    verdict(len(rows) >= 5 and all(abs(a - 33.3) <= 0.3 and b - a <= 1 for *_, a, b in rows), "capped: 33.3 ms apart, the longest as the average")
+
+
 def cannot(out):
     h = Host(out, "hdr-cannot", ENV, args=["--virtual-desktop", "--hdr=pq"])
     try:
@@ -100,7 +124,7 @@ def cannot(out):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for run in (toggles, mixed, without, cannot): run(out)
+    for run in (toggles, mixed, without, capped, cannot): run(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1

@@ -156,6 +156,12 @@ device keeps working with Macs from the first public build on, or each says why
   "direct", a later word shown as nothing; none away from home) and `linkMbps`; `askedMbps` is kept for a target held
   under what the Quality asks, and no Mac sends it yet; each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
   hello said `stats` 1 or more and that subscribed with no stop since. A later generation says 2 in both places.
+- The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
+  number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
+  rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
+  most; a device that leaves it out (every one before it, or one that does not know) counts as 120, as every device did. An older
+  host skips the key and makes its display as it did. No kind and no hello field: a screen changes during a session (an iPad's
+  window dragged to an external display), and the viewport is what follows it.
 - The picture between arriving and the device's screen (docs/frame-pace-plan.md), once a public build carries it: kind 12's
   `shown`, `screenHz`, `overtaken`, `showMs` and `showMaxMs`, each an optional whole number a device leaves out where it does
   not know it (and in a second without a frame). For the Mac's log alone; an older host skips the keys, an older device sends

@@ -134,8 +134,9 @@ MUTANTS = [
     ("the room never kept", "Viewport.swift", "        self.room = room\n", "        self.room = nil\n"),
     ("the screen never kept", "Viewport.swift", "        self.screen = screen\n", "        self.screen = nil\n"),
     ("the screen's kind never kept", "Viewport.swift",
-     "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone\n",
-     "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = nil\n"),
+     "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone; self.hz = hz\n",
+     "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = nil; self.hz = hz\n"),
+    ("the screen's own rate never kept", "Viewport.swift", "self.phone = phone; self.hz = hz\n", "self.phone = phone; self.hz = nil\n"),
     # The microphone (kind 48, docs/microphone-plan.md §4): its number and the list's field; the rest of its
     # wire is the microphone check's.
     ("kind 48 as 250", "StreamMessage.swift", "case microphone = 48", "case microphone = 250"),

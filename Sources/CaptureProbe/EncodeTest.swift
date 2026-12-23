@@ -274,6 +274,9 @@ final class VirtualStage: @unchecked Sendable {
     init(display: VirtualDisplay) { self.display = display }
     static let skip = CommandLine.arguments.first { $0.hasPrefix("--skip=") }.flatMap { Int($0.dropFirst(7)) } ?? 0
 
+    /// `--link`'s CADisplayLink (macOS 14).
+    private var link: AnyObject?
+
     func show(still: Bool) {
         let id = display.displayID
         let b = display.bounds
@@ -295,6 +298,24 @@ final class VirtualStage: @unchecked Sendable {
         win.contentView = view; win.setFrame(rect, display: true); win.orderFrontRegardless()
         window = win
         guard !still else { return }
+        // --link: moved by the window's own display link, as an app draws (a browser's requestAnimationFrame): once a refresh, in
+        // step with it, at the rate macOS tells the app; its draws are printed every second.
+        if CommandLine.arguments.contains("--link"), #available(macOS 14.0, *) {
+            let mover = LinkMover { [weak self] in
+                guard let self else { return }
+                self.frames += 1
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                for (i, bar) in bars.enumerated() {
+                    bar.position.x = (CGFloat(self.frames) * CGFloat(4 + (i % 5) * 3)).truncatingRemainder(dividingBy: rect.width)
+                }
+                CATransaction.commit()
+            }
+            let link = view.displayLink(target: mover, selector: #selector(LinkMover.tick(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 120, maximum: 120, preferred: 120)
+            link.add(to: .main, forMode: .common)       // it keeps its target
+            self.link = link
+            return
+        }
         let t = DispatchSource.makeTimerSource(queue: .main)
         t.schedule(deadline: .now(), repeating: .microseconds(8_333), leeway: .microseconds(200))
         t.setEventHandler { [weak self] in
@@ -316,9 +337,22 @@ final class VirtualStage: @unchecked Sendable {
     /// when it next turns. Not waited for: waiting on the main thread from here hung the tool on 2026-12-22.
     func finish() {
         display.destroy()
-        DispatchQueue.main.async { self.timer?.cancel(); self.timer = nil; self.window?.close(); self.window = nil }
+        DispatchQueue.main.async { (self.link as? CADisplayLink)?.invalidate(); self.link = nil; self.timer?.cancel(); self.timer = nil; self.window?.close(); self.window = nil }
         print("   virtual display removed; online displays now \(Self.onlineCount())")
     }
 
     static func onlineCount() -> Int { var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n); return Int(n) }
+}
+
+/// `--link`: what a display link calls at each refresh, and how many a second it was called.
+final class LinkMover: NSObject {
+    private let move: () -> Void
+    private var draws = 0, since = CACurrentMediaTime()
+    init(move: @escaping () -> Void) { self.move = move }
+    @objc func tick(_ link: CADisplayLink) {
+        move()
+        draws += 1
+        let now = CACurrentMediaTime()
+        if now - since >= 1 { print("   app: \(draws) draws a second"); draws = 0; since = now }
+    }
 }

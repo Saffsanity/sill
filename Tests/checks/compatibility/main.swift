@@ -807,6 +807,18 @@ check(Wire.decode(Viewport.self, from: Data(#"{"width":1133,"height":744,"fps":6
         .map { $0.screen == nil && $0.room?.width == 1133 } == true, "a device before it: no screen")
 check(Wire.decode(Viewport.self, from: Data(#"{"width":393,"height":793,"screen":{"pixelWidth":1179,"pixelHeight":2556,"scale":3}}"#.utf8))
         .map { $0.screen?.phone == nil && $0.screen?.pixelWidth == 1179 } == true, "a screen without `phone` decodes, phone nil (an iPad's)")
+// 2026-12-23: the screen's own fastest rate (`hz`), beside the rate asked for (`fps`): a Mac makes the Virtual Desktop at it.
+// Left out when nil; an older host's `screen` reads the rest and skips it; an older device's has none.
+var fast = screened; fast.fps = 60; fast.screen = ViewportScreen(pixelWidth: 1179, pixelHeight: 2556, scale: 3, phone: true, hz: 120)
+check(json(fast) == #"{"fps":60,"height":793,"room":{"height":793,"width":393},"screen":{"hz":120,"phone":true,"pixelHeight":2556,"pixelWidth":1179,"scale":3},"width":393}"#,
+      "kind 9's screen with its own rate, a 120 Hz iPhone in Low Power Mode: \(json(fast))")
+check(Wire.decode(Viewport.self, from: Wire.encode(fast)) == fast, "…round-trips")
+struct ScreenOf080: Decodable, Equatable { var pixelWidth: Int; var pixelHeight: Int; var scale: Double; var phone: Bool? }
+struct ViewportOf080: Decodable, Equatable { var width: Double; var fps: Int?; var screen: ScreenOf080? }
+check(Wire.decode(ViewportOf080.self, from: Wire.encode(fast))
+      == ViewportOf080(width: 393, fps: 60, screen: ScreenOf080(pixelWidth: 1179, pixelHeight: 2556, scale: 3, phone: true)),
+      "a host before it reads the screen and skips its rate")
+check(Wire.decode(Viewport.self, from: Wire.encode(screened))?.screen.map { $0.hz == nil && $0.phone == true } == true, "a device before it: no rate")
 
 // Fill the Picture (issue #518): kind 16's tenth field and kind 17's, optional both ways and set after the initializers: a
 // host without it leaves it out (the device shows no row and never sends it), an older device skips it, and an older host

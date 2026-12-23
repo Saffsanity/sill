@@ -9,6 +9,7 @@ P = "Sources/StreamProtocol/StreamRate.swift"
 WANTED = "        return min(screenMaximum, lowPowerMode || cappedAway ? 60 : 120)\n"
 CAPPED = "        let cappedAway = route?.capsFrameRateByDefault == true && !highFrameRateAway\n"
 REASON = "        guard route?.capsFrameRateByDefault == true, highFrameRateAway, wanted > 60, let running, running > 60 else { return nil }\n"
+SCREEN = "        if !lowPowerMode || reading > 60 { return (reading, reading) }\n"
 M = [
     # What a device asks for.
     ("A1 the switch does nothing", D, CAPPED, "        let cappedAway = route?.capsFrameRateByDefault == true\n"),
@@ -31,6 +32,13 @@ M = [
     ("B5 the least above the Mac's Frame Rate", P, "        min(limit, max(least, asked.max() ?? unsaid))\n", "        max(least, min(60, asked.max() ?? unsaid))\n"),
     ("B6 the bits do not follow the rate", P, "{ per60 * fps / 60 }", "{ per60 }"),
     ("B7 the bits per 120 fps", P, "{ per60 * fps / 60 }", "{ per60 * fps / 120 }"),
+    # What it says of the screen itself.
+    ("S1 Low Power Mode's reading believed", D, SCREEN, "        return (reading, reading)\n"),
+    ("S2 nothing believed in Low Power Mode", D, SCREEN, "        if !lowPowerMode { return (reading, reading) }\n"),
+    ("S3 a 60 read in Low Power Mode believed", D, SCREEN, SCREEN.replace("> 60", ">= 60")),
+    ("S4 a guess when nothing was kept", D, "        return (kept, nil)\n", "        return (kept ?? reading, nil)\n"),
+    ("S5 a guess kept", D, "        return (kept, nil)\n", "        return (kept, reading)\n"),
+    ("S6 one place for every screen", D, "Sill.screenRate.\\(pixelWidth)x\\(pixelHeight)", "Sill.screenRate"),
     # When the switch is why.
     ("C1 whatever the route", D, REASON, REASON.replace("route?.capsFrameRateByDefault == true, ", "")),
     ("C2 with the switch off", D, REASON, REASON.replace("highFrameRateAway, ", "")),
