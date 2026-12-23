@@ -17,3 +17,7 @@ notice-cover          -SillLayout 466x678 -SillHinge closed -SillActive desktop 
 notice-flat           -SillLayout 669x951 -SillHinge flat -SillActive desktop -SillSettingsCase hdrbehind -SillHDRScreen 1
 notice-open-sideways  -SillLayout 951x669 -SillHinge flat -SillActive desktop -SillSettingsCase hdrbehind -SillHDRScreen 1
 notice-settings       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrbehind -SillHDRScreen 1 --pose=closed-upright
+# The HDR test (-SillHDRTest, HDRTest.swift; it takes the whole screen, whatever -SillLayout says): a picture with the lines under it, and its
+# end. The simulator has no room over white, so every line there says NO ROOM.
+hdr-test-picture      -SillLayout device -SillHDRTest 1 --wait=5
+hdr-test-end          -SillLayout device -SillHDRTest 1 --wait=60 --log

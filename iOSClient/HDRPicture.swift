@@ -18,6 +18,19 @@ enum HDRPicture {
         return .off
     }
 
+    /// All that a stream's format says of its light, in a line for the console: what iOS has to go by to show it as HDR.
+    static func told(_ format: CMFormatDescription) -> String {
+        func said(_ key: CFString) -> String {
+            guard let v = CMFormatDescriptionGetExtension(format, extensionKey: key) else { return "none" }
+            return (v as? Data).map { $0.map { String(format: "%02x", $0) }.joined() } ?? "\(v)"
+        }
+        let d = CMVideoFormatDescriptionGetDimensions(format)
+        return "\(d.width)×\(d.height), \(said(kCMFormatDescriptionExtension_BitsPerComponent)) bits, primaries \(said(kCMFormatDescriptionExtension_ColorPrimaries)), "
+            + "curve \(said(kCMFormatDescriptionExtension_TransferFunction)), matrix \(said(kCMFormatDescriptionExtension_YCbCrMatrix)), "
+            + "full range \(said(kCMFormatDescriptionExtension_FullRangeVideo)), light levels \(said(kCMFormatDescriptionExtension_ContentLightLevelInfo)), "
+            + "mastering display \(said(kCMFormatDescriptionExtension_MasteringDisplayColorVolume))"
+    }
+
     /// 10-bit 4:2:0, for a decoder asked for its own picture: asked for BGRA it would give the curve's codes as though they
     /// were today's, a grey and washed-out picture.
     static let decodedFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange

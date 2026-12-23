@@ -546,6 +546,12 @@ microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, 
 the device encodes a moving picture itself and plays it at 120 frames a second through the stream's own path, the screen
 asked for its full rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
 handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
+`-SillHDRTest 1` (HDRTest.swift; no connect screen, no Mac, no network: whether this device's screen goes over white for Sill. The
+letters HDR at 4 times white in a white square, six pictures one after another in under a minute: Sill's as the build before
+asked for it, iOS's bare video layer, Sill's as now, the same in the stream's own screen, that in HLG, and iOS's own HDR picture; for each
+the most room iOS gave the screen, then what that means, on the screen for one screenshot and as "hdrtest: …" on the console with each
+layer's settings and the frames' format), `-SillHDRLog 1` (a session's own "hdr: …" line once a second while its picture is HDR:
+every screen's room now and at most, the brightness, Low Power Mode, the heat, the layer's settings and what is round it),
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
 session too), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",

@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreMedia
 import CoreVideo
 import Foundation
+import VideoToolbox
 
 var fails = 0
 func check(_ ok: Bool, _ name: String) { if !ok { fails += 1 }; print(ok ? "ok  " : "FAIL", name) }
@@ -20,13 +21,72 @@ func pattern() -> CVPixelBuffer {
     return b
 }
 
-func encoded(_ hdr: HDRChoice) -> (data: Data, sets: ParameterSets)? {
+/// The HDR test's picture (iOSClient/HDRTest.swift) in 10 bits: a square of ordinary white on dark grey, and in it the letters
+/// HDR at 4 times white, which show only on a screen that goes over white.
+func lettersFrame(_ hdr: HDRChoice) -> CVPixelBuffer {
+    var pb: CVPixelBuffer?
+    CVPixelBufferCreate(nil, width, height, HDRPolicy.pixelFormat, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &pb)
+    let b = pb!
+    CVBufferSetAttachment(b, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020, .shouldPropagate)
+    CVBufferSetAttachment(b, kCVImageBufferTransferFunctionKey, HDRPolicy.transfer(hdr), .shouldPropagate)
+    CVBufferSetAttachment(b, kCVImageBufferYCbCrMatrixKey, HDRPolicy.matrix, .shouldPropagate)
+    let times = HDRTestPlan.picture(width: width, height: height)
+    CVPixelBufferLockBaseAddress(b, []); defer { CVPixelBufferUnlockBaseAddress(b, []) }
+    let y = CVPixelBufferGetBaseAddressOfPlane(b, 0)!, uv = CVPixelBufferGetBaseAddressOfPlane(b, 1)!
+    for row in 0 ..< height {
+        let line = (y + row * CVPixelBufferGetBytesPerRowOfPlane(b, 0)).assumingMemoryBound(to: UInt16.self)
+        for x in 0 ..< width { line[x] = UInt16((64 + 876 * HDRPolicy.code(timesWhite: times[row * width + x], in: hdr)).rounded()) << 6 }
+    }
+    for row in 0 ..< height / 2 {
+        let line = (uv + row * CVPixelBufferGetBytesPerRowOfPlane(b, 1)).assumingMemoryBound(to: UInt16.self)
+        for x in 0 ..< width { line[x] = 512 << 6 }
+    }
+    return b
+}
+
+func description(_ sets: ParameterSets) -> CMVideoFormatDescription? {
+    let copies = sets.sets.map { [UInt8]($0) }
+    let pointers = copies.map { c in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: c.count); p.initialize(from: c, count: c.count); return UnsafePointer(p) }
+    var desc: CMVideoFormatDescription?
+    CMVideoFormatDescriptionCreateFromHEVCParameterSets(allocator: nil, parameterSetCount: copies.count, parameterSetPointers: pointers, parameterSetSizes: copies.map(\.count),
+                                                        nalUnitHeaderLength: Int32(sets.nalUnitHeaderLength), extensions: nil, formatDescriptionOut: &desc)
+    return desc
+}
+
+/// The luma code (0 to 1) in the middle of the letter H's left bar, and of the white beside it, out of a keyframe decoded in
+/// 10 bits by the software decoder.
+func decodedCodes(_ data: Data, _ desc: CMVideoFormatDescription) -> (letter: Double, white: Double)? {
+    var session: VTDecompressionSession?
+    VTDecompressionSessionCreate(allocator: nil, formatDescription: desc,
+                                 decoderSpecification: [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: false] as CFDictionary,
+                                 imageBufferAttributes: [kCVPixelBufferPixelFormatTypeKey: HDRPicture.decodedFormat] as CFDictionary, outputCallback: nil, decompressionSessionOut: &session)
+    var block: CMBlockBuffer?, sample: CMSampleBuffer?, size = data.count
+    CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: data.count, blockAllocator: nil, customBlockSource: nil, offsetToData: 0,
+                                       dataLength: data.count, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+    guard let session, let block else { return nil }
+    data.withUnsafeBytes { _ = CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: data.count) }
+    CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: desc, sampleCount: 1, sampleTimingEntryCount: 0, sampleTimingArray: nil,
+                              sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
+    guard let sample else { return nil }
+    var out: (Double, Double)?
+    VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { _, _, image, _, _ in
+        guard let image else { return }
+        CVPixelBufferLockBaseAddress(image, .readOnly); defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+        let row = CVPixelBufferGetBaseAddressOfPlane(image, 0)! + height / 2 * CVPixelBufferGetBytesPerRowOfPlane(image, 0)
+        func code(_ x: Double) -> Double { (Double(row.assumingMemoryBound(to: UInt16.self)[Int(x * Double(width))] >> 6) - 64) / 876 }
+        out = (code(HDRTestPlan.inLetter), code(HDRTestPlan.besideLetter))
+    }
+    VTDecompressionSessionWaitForAsynchronousFrames(session)
+    return out
+}
+
+func encoded(_ hdr: HDRChoice, letters: Bool = false) -> (data: Data, sets: ParameterSets)? {
     guard let enc = try? HEVCEncoder(width: width, height: height, fps: 30, bitrate: 20_000_000, prioritizeSpeed: true, software: true, hdr: hdr) else { return nil }
     let done = DispatchSemaphore(value: 0)
     var got: (Data, ParameterSets)?
     enc.onEncoded = { data, isKey, sets in if got == nil, isKey, let sets { got = (data, sets); done.signal() } }
-    let frame = pattern()
-    let fed = hdr.isOn ? HDRTestFrame(width: width, height: height, hdr: hdr)?.convert(frame) : frame
+    let frame = letters ? lettersFrame(hdr) : pattern()
+    let fed = letters ? frame : hdr.isOn ? HDRTestFrame(width: width, height: height, hdr: hdr)?.convert(frame) : frame
     guard let fed else { return nil }
     enc.encode(fed, pts: CMClockGetTime(CMClockGetHostTimeClock()))
     guard done.wait(timeout: .now() + 10) == .success else { return nil }
@@ -61,7 +121,7 @@ for hdr in HDRChoice.allCases {
     check(desc.map(HDRPicture.curve) == hdr, "\(name): the device reads its curve from them (\(desc.map(HDRPicture.curve)?.rawValue ?? "none"))")
     check(!units(data).contains(62), "\(name): no data of Dolby Vision's in the frame (units \(units(data)))")
     // HDR10's light level message (SEI 144, 4 bytes) as the device's decoder reads it from the keyframe itself.
-    check((data.range(of: Data([0x90, 0x04]) + HDRPolicy.lightLevels) != nil) == (hdr == .pq), "\(name): \(hdr == .pq ? "says how bright it gets, 500 nits" : "says no light levels")")
+    check((data.range(of: Data([0x90, 0x04]) + HDRPolicy.lightLevels(HDRPolicy.peakNits(room: HDRPolicy.sillsRoom))) != nil) == (hdr == .pq), "\(name): \(hdr == .pq ? "says how bright it gets, 500 nits" : "says no light levels")")
     switch KeyframePicture.picture(frame: data, parameterSets: again) {
     case .failure(let e): check(false, "\(name): the tile's picture (\(e))")
     case .success(let image):
@@ -74,6 +134,30 @@ for hdr in HDRChoice.allCases {
         check(at[1].allSatisfy { abs($0 - 128) <= 12 }, "\(name): its middle grey is the middle grey (\(at[1]))")
         check(at[2].allSatisfy { $0 <= 6 }, "\(name): its black is black (\(at[2]))")
     }
+}
+// Light over white, from the capture's codes to the device's decoder (Noah, 2026-12-23: "I can't see the HDR in the right
+// square"): what goes in at 4 times white comes out at 4 times white, and the format says all that iOS goes by.
+var pictures: [(HDRChoice, Data, ParameterSets)] = []
+for hdr in [HDRChoice.pq, .hlg] {
+    let name = HDRWords.name(hdr)
+    guard let (data, sets) = encoded(hdr, letters: true), let again = ParameterSets(encoded: sets.encoded()), let desc = description(again) else { check(false, "\(name): the letters' frame"); continue }
+    pictures.append((hdr, data, sets))
+    let told = HDRPicture.told(desc)
+    print("     \(told)")
+    check(told.contains("primaries ITU_R_2020") && told.contains("matrix ITU_R_2020") && told.contains("10 bits") && HDRPicture.curve(desc) == hdr,
+          "\(name): the format names the primaries, the curve, the matrix and 10 bits")
+    guard let got = decodedCodes(data, desc) else { check(false, "\(name): the letters' frame decoded"); continue }
+    let letter = HDRPicture.timesWhite(got.letter, in: hdr), white = HDRPicture.timesWhite(got.white, in: hdr)
+    check(abs(letter - 4) < 0.15 && abs(white - 1) < 0.03, "\(name): 4 times white comes out as \(String(format: "%.2f", letter)), white as \(String(format: "%.2f", white))")
+}
+if let at = CommandLine.arguments.firstIndex(of: "--write"), CommandLine.arguments.count > at + 1, pictures.count == 2 {
+    var text = "#if DEBUG\nimport Foundation\n\n/// The HDR test's picture (HDRTest) as Sill's encoder makes it, a keyframe with its parameter sets in each curve. Written by\n"
+        + "/// `Scripts/hdr-check/run.sh --write` (the software encoder); never by hand.\nenum HDRTestFrames {\n"
+    for (hdr, data, sets) in pictures {
+        text += "    static let \(hdr.rawValue) = (sets: \"\(sets.encoded().base64EncodedString())\",\n               frame: \"\(data.base64EncodedString())\")\n"
+    }
+    try! (text + "}\n#endif\n").write(toFile: CommandLine.arguments[at + 1], atomically: true, encoding: .utf8)
+    print("wrote \(CommandLine.arguments[at + 1]): \(pictures.map { "\($0.1.count) bytes" })")
 }
 print(fails == 0 ? "hdr-check: all passed" : "hdr-check: \(fails) failed")
 exit(fails == 0 ? 0 : 1)

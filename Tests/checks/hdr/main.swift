@@ -301,5 +301,28 @@ check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), 
 check(source("iOSClient/HDRNoticeCard.swift").contains("var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))"), "by its model and its own screen, never a display plugged into it")
 check(view.contains("if let ownRenderer, !hdr.isOn {"), "Picture Smoothing's 8-bit renderer is given no HDR frame")
 
+// MARK: The HDR test on the device (-SillHDRTest)
+
+typealias T = HDRTestPlan
+func verdict(_ got: Set<T.Step>, left: T.Step? = nil, lowPower: Bool = false) -> String {
+    T.verdict(Dictionary(uniqueKeysWithValues: T.Step.allCases.map { ($0, T.Reading(before: $0 == left ? 2 : 1, most: got.contains($0) ? 5 : 1)) }), lowPower: lowPower)
+}
+let every = Set(T.Step.allCases)
+check(T.Step.allCases == [.before, .bare, .sill, .stream, .streamHLG, .own], "the build before first, iOS's own picture last: its room helps no other")
+check(Double(T.Step.allCases.count) * (T.shows + T.rests) + 1 < 60 && T.leastRest < T.rests, "under a minute, whatever the screen does")
+check(verdict([]).contains("Not Sill") && verdict([], lowPower: true).contains("Low Power Mode is on") && !verdict([]).contains("Low Power"), "none at all, iOS's own neither: the iPhone, and Low Power Mode only when it is on")
+check(verdict([.own]).contains("gives none to Sill's frames") && verdict([.own, .bare]).contains("picture view is in the way"), "the frames, or the view")
+check(verdict([.own, .bare, .sill]).contains("round it is in the way") && verdict([.own, .bare, .sill, .stream]).contains("HLG gets none") && verdict([.own, .bare, .sill, .streamHLG]).contains("PQ gets none"), "the stream's screen, or one curve")
+check(verdict([.own, .sill, .stream, .streamHLG]).contains("how Sill asked") && verdict(every.subtracting([.before])).contains("how Sill asked"), "the older switch was what was missing, the bare layer without it or not")
+check(verdict(every).contains("the Mac's stream") && verdict(every.subtracting([.own])).contains("Unclear"), "all of them; a video and not a picture")
+check(T.Step.allCases.allSatisfy { verdict(every, left: $0).contains("Run it again") } && T.verdict([.own: .init(before: 1, most: 5)], lowPower: false) == "Not finished.", "room left over from another picture: nothing is concluded; nor before the end")
+check(T.line(.own, .init(before: 1, most: 7.96)) == "iOS's own HDR picture: up to 8.0× white" && T.line(.bare, .init(before: 1, most: 1.05)) == "iOS's video layer, nothing asked: NO ROOM"
+      && T.line(.sill, .init(before: 2, most: 2)) == "Sill's picture, as now: up to 2.0× white (2.0× was there before)", "each line")
+let letters = T.picture(width: 640, height: 384)
+func pixel(_ x: Double) -> Double { letters[192 * 640 + Int(x * 640)] }
+check(pixel(T.inLetter) == 4 && pixel(T.besideLetter) == 1 && pixel(0.05) == T.ground && Set(letters) == [T.ground, 1, 4], "the letters at 4 times white, in a square of white, on dark grey")
+check(view.contains("displayLayer.wantsExtendedDynamicRangeContent = older\n        if #available(iOS 26.0, *) { displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard }")
+      && view.contains("var older = curve.isOn\n        #if DEBUG\n        if asksOnlyTheNewerWay { older = false }\n        #endif"), "the picture's layer asks for the room in both of iOS's ways, but in the test's first step")
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

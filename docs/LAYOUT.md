@@ -2054,6 +2054,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HDRPicture` (the HDR trial: the curve a stream's format says, and an ordinary picture of an HDR frame for a tile),
   `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
   device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
+  `HDRTest` (DEBUG, `-SillHDRTest` and `-SillHDRLog`: whether the screen goes over white for Sill, with no Mac in it), its steps, picture and
+  verdict in `HDRTestPlan` (pure, `Tests/checks/hdr`), its frames in `HDRTestFrames` (written by `Scripts/hdr-check/run.sh --write`),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each

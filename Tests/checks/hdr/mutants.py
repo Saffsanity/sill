@@ -8,6 +8,7 @@ import module
 P = "Sources/SillHost/HDRPolicy.swift"
 W = "Sources/StreamProtocol/HDR.swift"
 D = "Sources/StreamProtocol/HDRDevices.swift"
+H = "iOSClient/HDRTestPlan.swift"
 M = [
     ("C1 macOS 14 too", P, "major >= 15", "major >= 14"),
     ("C2 an Intel Mac too", P, "major >= 15 && appleSilicon", "major >= 15"),
@@ -79,6 +80,16 @@ M = [
     ("B2 PQ in HLG's colours", W, "[0x63E6C4, 0x66BDFF, 0xB9A2FF]", "[0xFFD35A, 0xFF9A62, 0xFF86B4]"),
     ("B3 SDR in colour", W, "case .off: return []", "case .off: return [0xFFD35A]"),
     ("B4 PQ one flat colour", W, "[0x63E6C4, 0x66BDFF, 0xB9A2FF]", "[0x66BDFF, 0x66BDFF, 0x66BDFF]"),
+    ("Q1 iOS's own picture first", H, "case before, bare, sill, stream, streamHLG, own", "case own, before, bare, sill, stream, streamHLG"),
+    ("Q2 ten seconds a picture", H, "shows = 4.0", "shows = 10.0"),
+    ("Q3 room left over believed", H, "guard r.values.allSatisfy(\\.tells) else", "guard true else"),
+    ("Q4 a reading's trembling taken for room", H, "given = 1.1", "given = 1.0"),
+    ("Q5 Low Power Mode named when off", H, "return lowPower ?", "return !lowPower ?"),
+    ("Q6 the view blamed for the frames", H, "if !got(.bare), !got(.sill) {", "if !got(.bare), !got(.sill), false {"),
+    ("Q7 the stream's screen never blamed", H, "if !got(.stream), !got(.streamHLG) {", "if !got(.stream), !got(.streamHLG), false {"),
+    ("Q8 the curves swapped", H, '\\(got(.stream) ? "HLG" : "PQ") gets none', '\\(got(.stream) ? "PQ" : "HLG") gets none'),
+    ("Q9 the change not named", H, "if !got(.before) {", "if !got(.before), false {"),
+    ("Q10 letters no brighter than white", H, "letters = 4.0", "letters = 1.0"),
     ("H1 the hook in Sill.app", P, "guard testHost else {", "guard true else {"),
 ]
 sys.exit(0 if module.mutate("hdr", M, sys.argv[1]) else 1)
