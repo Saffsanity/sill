@@ -10,3 +10,4 @@ Sources/SillHost/OriginPolicy.swift
 Sources/SillHost/EthernetOffer.swift
 iOSClient/DiscoveryPolicy.swift
 iOSClient/StatsForNerds.swift
+iOSClient/FramePace.swift
