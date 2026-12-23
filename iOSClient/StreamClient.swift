@@ -2879,6 +2879,8 @@ final class StreamClient: ObservableObject {
         // a Mac that takes cameras sends it kind 46's demands; whether the camera ever runs is the switch's.
         hello.camera = CameraCodec.generation
         hello.stats = StatsWire.generation
+        // Silence is not sent to it: a sound that wakes its output plays from its start (AudioOutput, AudioPlayout).
+        hello.soundRests = AudioRest.generation
         // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
         hello.textFocus = TextFocus.generation
         return hello

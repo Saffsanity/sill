@@ -59,6 +59,11 @@ import Foundation
 ///    or the path changing. The floor starts again from that second's packets (or that packet), the
 ///    picture's window from its next frame, and the difference is closed by a jump.
 /// The engine's idle (rule 14) is AudioOutput's.
+/// 15. A sound that wakes the output (`wake`): the Mac sends no silence (its AudioQuiet), so after one the output is off
+///    and starts with the sound's first packet, whose time has passed once it runs. That packet is then not late: the
+///    sound starts as soon as the output can play it, whole, and all of it plays that much later (`held`, at most
+///    `wakeMost`). The time is given back at `wakeBack`, slower than rule 11 follows by single frames, so no jump: 100 ms
+///    in about a minute.
 ///
 /// The microphone's mode (`Mode.microphone`, docs/microphone-plan.md §3.4): the same model times a device's
 /// microphone on the Mac (MicrophoneReceiver), where no picture rides along. No frame is fed and none is
@@ -103,6 +108,11 @@ public struct AudioPlayout {
     public static let stepPackets = 50
     /// Fades, in and out.
     public static let fadeSeconds = 0.005
+    /// Rule 15: the most a sound that wakes the output is held, how much of it is given back a second, and what the first
+    /// packet gets beyond rule 6's least.
+    public static let wakeMost = 0.300
+    public static let wakeBack = 0.0015
+    public static let wakeSpare = 0.005
     /// Rule 7.
     public static let dedupeCount = 256
     /// Packets kept while the engine starts, before its first render gives a timeline (a second's).
@@ -340,6 +350,9 @@ public struct AudioPlayout {
     private var madeJump: (by: Double, cause: JumpCause)?
     /// Rule 11's direction: +1 adding frames, −1 dropping, 0.
     private var correcting = 0
+    /// Rule 15: the next packet placed is the first of a sound that wakes the output; and what it was held by, since when.
+    private var wakes = false
+    private var hold: (by: Double, since: Double)?
     /// The error of the last packet that followed another.
     public private(set) var lastError: Double?
 
@@ -500,6 +513,16 @@ public struct AudioPlayout {
         return plan
     }
 
+    /// Rule 15: the output was off for a silence the Mac did not send, and starts for the packet that comes next (the
+    /// caller's, right after the start's `.playback` reset): the sound is held rather than cut.
+    public mutating func wake() { wakes = true }
+
+    /// Rule 15: how much later than it is due the sound plays at `now`.
+    public func held(now: Double) -> Double {
+        guard let hold else { return 0 }
+        return max(0, hold.by - max(0, now - hold.since) * Self.wakeBack)
+    }
+
     /// The decoder could not decode a packet the plan kept: the caller plays silence in its place,
     /// and the decoder starts afresh at the next packet (rule 9).
     public mutating func decodeFailed() {
@@ -537,6 +560,8 @@ public struct AudioPlayout {
             owedCause = nil
             madeJump = nil
             correcting = 0
+            wakes = false
+            hold = nil
             expectedSeq = nil
             primingLeft = 0
             fadeNext = true
@@ -631,7 +656,16 @@ public struct AudioPlayout {
         expireFrames(now: now)
         let lag = pictureLag(now: now)
         let delay = self.delay(now: now, lag: lag)
-        let due = a.stamp + floor + delay
+        var due = a.stamp + floor + delay + held(now: now)
+        if wakes {
+            // Rule 15: what the first packet lacks to play whole.
+            wakes = false
+            let lacks = now + ioBuffer + Self.margin + Self.wakeSpare - (due - outputLatency)
+            if lacks > 0 {
+                hold = (min(lacks, Self.wakeMost), now)
+                due += min(lacks, Self.wakeMost)
+            }
+        }
         let picture = lag.map { a.stamp + floor + $0 } ?? -.infinity
         var placed: Planned?
         if let h = hand, !jumpOwed, h.takes(a) {

@@ -169,6 +169,8 @@ final class StreamServer {
         /// that plays none (every device before 2026-09-27, a test client without --audio), which is
         /// sent no kind 43.
         var audioCodec: String?
+        /// Its hello said it takes a rest of the sound (`Hello.soundRests`, AudioQuiet): a silence not sent.
+        var soundRests = false
         /// The epoch whose format it was sent: a packet of another epoch goes after that epoch's format.
         var audioEpochSent: Int?
         /// Sound messages handed to its connection and not taken yet (`audioCap`).
@@ -305,6 +307,10 @@ final class StreamServer {
     var onAudioListenersChanged: ((Int) -> Void)?
     /// The last count reported. On `queue`.
     private var audioListeners = 0
+    /// Whether every device that plays the sound takes a rest of it (AudioQuiet), whenever that changes; false with
+    /// none. Called on the network queue.
+    var onAudioQuietChanged: ((Bool) -> Void)?
+    private var audioQuiet = false
     /// The current epoch's format message, for a device whose first packet of the epoch is next. On
     /// `queue`.
     private var audioFormat: (epoch: Int, data: Data)?
@@ -1649,6 +1655,7 @@ final class StreamServer {
         print(DeviceGate.helloLine(hello, endpoint: "\(c.endpoint)"))
         // The Mac's sound goes only to a device that said it plays a codec this host makes.
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
+        client.soundRests = (hello.soundRests ?? 0) >= AudioRest.generation
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
         client.camera = max(0, hello.camera ?? 0)
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
@@ -2582,9 +2589,13 @@ final class StreamServer {
     static let audioCapHome = 100
     static let audioCapRemote = 1500
 
-    /// On `queue`: the count of devices that play the sound, reported when it changed.
+    /// On `queue`: the count of devices that play the sound, and whether each of them takes a rest of it, reported when
+    /// they changed.
     private func updateAudioListeners() {
-        let n = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }.count
+        let listeners = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }
+        let quiet = !listeners.isEmpty && listeners.allSatisfy(\.soundRests)
+        if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
+        let n = listeners.count
         guard n != audioListeners else { return }
         audioListeners = n
         onAudioListenersChanged?(n)

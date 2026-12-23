@@ -82,6 +82,10 @@ struct World {
     var joinAt: Int? = nil
     /// The first timeline reading comes this long after the first packet (the engine starting).
     var engineStart = 0.0
+    /// Rule 14 and 15: 10 s without a packet stop the output, and the next one starts it (engineStart again); `wakes`: a
+    /// segment's start then is a sound that wakes it (`wake`).
+    var idles = false
+    var wakes = false
     var readingJitter = 0.0
     /// Mute (true) and unmute (false) at these times; each is a `.playback` reset, and unmuting
     /// restarts the engine (engineStart again).
@@ -340,6 +344,7 @@ final class Run {
         model.away(w.away)
         model.rtt(median: w.rtt)
         var engineAt: Double?
+        var lastPacketAt: Double?
         var muted = false
         events.removeAll { $0.t > w.seconds + 1 }
         events.append((w.seconds + 1, order, .second))
@@ -378,6 +383,14 @@ final class Run {
                 let dup = !delivered.insert(Int64(ep) << 32 | Int64(sq)).inserted
                 if dup { duplicatesSent += 1 }
                 let before = (model.floor, model.cover(now: t), model.need(now: t))
+                if w.idles, let last = lastPacketAt, t - last >= 10 {
+                    apply(model.reset(.playback), t)
+                    t0 = nil
+                    playerEnd = nil
+                    engineAt = t + w.engineStart
+                    if w.wakes, start { model.wake() }
+                }
+                lastPacketAt = t
                 if engineAt == nil, !muted { engineAt = t + w.engineStart }
                 feedReading(t)
                 // The microphone's mode: the packets that came together are one message, counted whole first.
@@ -1111,6 +1124,69 @@ do {
     m.mute(true)
     let p = m.packet(epoch: 1, seq: 0, stamp: 0.99, segmentStart: true, now: 1)
     check(!p.decode && p.id == nil && m.floor != nil, "muted: the floor counts it, nothing decoded")
+}
+
+// MARK: - Rule 15: a sound that wakes the output
+
+// Twenty seconds without a packet (the Mac sends no silence), and the output starts with the sound's first packet.
+do {
+    /// The packets of the segment after the silence, and how many of the segment the Mac sent.
+    func after(_ r: Run) -> [Played] { r.packets.filter { $0.stamp > wallBase + 24.9 } }
+    func woken(_ start: Double, wakes: Bool = true, more: (inout World) -> Void = { _ in }) -> Run {
+        var w = World()
+        w.seconds = 160
+        w.engineStart = start
+        w.pauses = [(at: 5, pause: 20)]
+        w.idles = true
+        w.wakes = wakes
+        w.label = "a sound after a silence"
+        more(&w)
+        return simulate(w)
+    }
+    let cut = after(woken(0.120, wakes: false))
+    check((cut.first?.stamp ?? 0) - wallBase > 25.05, "without the hold a 120 ms start cuts the sound's first \(ms((cut.first?.stamp ?? 0) - wallBase - 25))")
+    let r = woken(0.120)
+    noViolations(r, "a sound that wakes the output")
+    let sound = after(r)
+    check(abs((sound.first?.stamp ?? 0) - (wallBase + 25)) < 1e-6 && sound.first?.fadeIn == true, "with it, the sound plays from its very first frame")
+    let seqs = sound.map { Int($0.seq) }
+    check(zip(seqs, seqs.dropFirst()).allSatisfy { $1 == $0 + 1 } && r.seconds.filter { $0.t > 25 }.allSatisfy { $0.s.late == 0 }, "…every packet of it, none late")
+    let lag = { (p: Played) in p.ear - (p.stamp - wallBase) }
+    let settled = sound.last.map(lag) ?? .nan
+    let begun = sound.first.map(lag) ?? .nan
+    check(begun - settled > 0.030 && begun - settled < 0.130, "…later at first, by what the start took beyond the need: \(ms(begun - settled))")
+    check(sound.allSatisfy { abs($0.decision.error) < 0.004 }, "…closely where it is due all along: the hold is followed by single frames")
+    check(r.jumpsMade.filter { $0.t > 25 }.isEmpty, "…with no jump")
+    let halfway = sound.first { $0.stamp > wallBase + 25 + (begun - settled) / 2 / AudioPlayout.wakeBack }.map(lag) ?? .nan
+    check(abs(halfway - settled - (begun - settled) / 2) < 0.005, "…half of it given back half way: \(ms(halfway - settled)) of \(ms(begun - settled))")
+    let back = 25 + (begun - settled) / AudioPlayout.wakeBack + 5
+    check(back < 125 && sound.filter { $0.stamp > wallBase + back }.allSatisfy { abs(lag($0) - settled) < 0.003 }, "…and all of it within \(Int(back - 25)) s")
+    // A start the need covers holds nothing.
+    let quick = woken(0.002)
+    noViolations(quick, "an output that starts at once")
+    let q = after(quick)
+    check(abs((q.first?.stamp ?? 0) - (wallBase + 25)) < 1e-6 && abs((q.first.map(lag) ?? 0) - (q.last.map(lag) ?? 1)) < 0.004, "an output that starts within the need: nothing cut, nothing held")
+    // One slower than the most it holds loses only what is beyond it.
+    let slow = woken(0.700)
+    noViolations(slow, "a very slow start")
+    let s = after(slow)
+    let lost = (s.first?.stamp ?? 0) - wallBase - 25
+    check(lost > 0.2 && lost < 0.5, "a 700 ms start: held \(ms(AudioPlayout.wakeMost)), only the rest cut: \(ms(lost))")
+    check(s.first.map(lag).map { $0 < AudioPlayout.wakeMost + 0.150 } == true, "…and never held more")
+    // Other links and outputs.
+    for (what, more) in [("away", { (w: inout World) in w.away = true; w.transit = { 0.060 + 0.020 * abs(sin($0 * 9)) } }),
+                         ("a Bluetooth output", { w in w.outputLatency = 0.180; w.engineStart = 0.250 }),
+                         ("clocks that drift", { w in w.hostDrift = 80e-6; w.outDrift = -80e-6; w.readingJitter = 0.0003 }),
+                         ("512-frame packets", { w in w.F = 512; w.P = 256 })] as [(String, (inout World) -> Void)] {
+        let x = woken(0.120, more: more)
+        noViolations(x, "a sound that wakes the output, \(what)")
+        check(abs((after(x).first?.stamp ?? 0) - (wallBase + 25)) < 0.004, "\(what): from its first frame")
+    }
+    // Muted meanwhile: nothing is held once it plays again.
+    let again = woken(0.120) { $0.mutes = [(at: 30, muted: true), (at: 32, muted: false)] }
+    noViolations(again, "muted while held")
+    let late = again.packets.filter { $0.stamp > wallBase + 33 }
+    check(abs((late.first.map(lag) ?? 1) - (late.last.map(lag) ?? 0)) < 0.004, "a mute and unmute: played where it is due again")
 }
 
 // MARK: - The microphone's mode (docs/microphone-plan.md §3.4)

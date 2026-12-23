@@ -875,8 +875,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   display (`appAudioDisplay`, #365), or of every app but Sill's, bounded start
   and stop, the running stream under a lock; never run by a test),
   `SyntheticAudio` (a synthetic host's test tone; the TEST ONLY
-  `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE` and `SILL_TEST_AUDIO_END`, a
-  start that ends by itself or fails), `TestTone` (440 Hz and a
+  `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE`, `SILL_TEST_AUDIO_SILENT` and
+  `SILL_TEST_AUDIO_END`, a start that ends by itself or fails), `AudioQuiet` (the silence that is not
+  sent: after 10 s of it nothing, until the next sound; pure, `Tests/checks/audio-packetizer`), `TestTone` (440 Hz and a
   click at each whole second of the stamps' clock; pure) and `AudioSourceRule`
   (`AudioKey`, `AudioSourceRule` with the retry's wait, `PCMLayout`,
   `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and

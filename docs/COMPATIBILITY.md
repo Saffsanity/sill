@@ -290,6 +290,10 @@ device keeps working with Macs from the first public build on, or each says why
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.
+- Silence that is not sent (docs/audio-plan.md, "Silence is not sent"), once a public build carries it: the hello's `soundRests`,
+  1 from a device that plays a sound's start whole after one. A Mac stops kind 43 after 10 s of pure silence, and starts it with
+  the next sound as a new segment of the same epoch (its seqs go on), only while every device it sends sound to says so; with
+  one that does not, or an older one, listening, all of them get the silence as packets, as before. An older Mac skips the key.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

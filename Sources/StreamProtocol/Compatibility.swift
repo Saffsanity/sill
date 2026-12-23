@@ -119,6 +119,9 @@ public struct Hello: Codable, Sendable, Equatable {
     /// ["aac-eld"]). Nil from a device that plays none, every device before 2026-09-27: a host sends
     /// it no kind 43 (Audio.swift).
     public var audio: [String]?
+    /// 1 from a device that plays the start of a sound whole after a silence that was not sent (`AudioRest.generation`,
+    /// Audio.swift). Nil from every device before: a host sends it the silence too. Set after the initializer.
+    public var soundRests: Int?
     /// 1 from a device that shows a Mac's off-console view (`WindowList.offConsoleView`, LockedMac.viewGeneration;
     /// docs/off-console-plan.md): a host sends it the view's list. Nil from every device before: a host sends
     /// it the locked list without windows, as Sill for Mac 0.6.0 does.

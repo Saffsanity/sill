@@ -19,7 +19,8 @@ import UIKit
 /// (`SharedSession`). It stops on
 /// mute, in the background and at the session's end after a fade (the mixer's own ramp to the
 /// player's volume 0), after 10 s without a packet (rule 10's tail has faded it), and the next
-/// packet starts it again. While the sound cannot be heard (muted, in the background, the session
+/// packet starts it again; after a silence the Mac did not send (its AudioQuiet) that packet is a
+/// sound's first, and the sound waits for the engine rather than lose its start (rule 15). While the sound cannot be heard (muted, in the background, the session
 /// refused during a call) nothing is decoded, and each packet still counts for the floor and the
 /// cover. Interruptions, route changes, a media services reset and the engine's configuration
 /// change are handled here; headphones taken out mute the sound and say so (`onRouteMuted`), as a
@@ -77,6 +78,9 @@ final class AudioOutput {
     /// A session activation failed (a call): no start until the interruption ends or the app comes back.
     private var activationBlocked = false
     private var lastPacketAt: Double?
+    /// The last packet, or the session's start before any: `idleAfter` later the engine's next start is a sound that ends
+    /// a silence, when its packet starts a segment.
+    private var quietSince = 0.0
     /// When this queue last finished starting or stopping an engine: a packet that came before then
     /// waited for Sill, not the link, and the floor and the cover take when it came (rule 6).
     private var engineBusyUntil = 0.0
@@ -175,6 +179,7 @@ final class AudioOutput {
             decoder = nil
             playing = nil
             sessionLive = true
+            quietSince = CACurrentMediaTime()
             self.away = away
             model.away(away)
             statsLock.withLock { lastSecond = nil; lateSinceTaken = 0; anyPlayed = false; shownFormat = nil }
@@ -369,8 +374,13 @@ final class AudioOutput {
         guard sessionLive, let fmt = playing, p.epoch == fmt.epoch, fmt.playable, let decoder else { return }
         let now = CACurrentMediaTime()
         lastPacketAt = now
+        let endsQuiet = p.segmentStart && now - quietSince >= Self.idleAfter
+        quietSince = now
         startSecondTimer()
-        if !muted, heard, !activationBlocked, engine == nil { startEngine() }
+        if !muted, heard, !activationBlocked, engine == nil {
+            startEngine()
+            if endsQuiet, engine != nil { model.wake() }
+        }
         for (i, data) in p.packets.enumerated() {
             let now = CACurrentMediaTime()
             feedReading(now)
