@@ -115,7 +115,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private static func colours(_ pb: CVPixelBuffer) -> String {
         guard CVPixelBufferGetPixelFormatType(pb) == HDRPolicy.pixelFormat else { return "" }
         func tag(_ key: CFString) -> String { (CVBufferCopyAttachment(pb, key, nil) as? String) ?? "none" }
-        return ", 10-bit, \(tag(kCVImageBufferColorPrimariesKey)), \(tag(kCVImageBufferTransferFunctionKey))"
+        return ", 10-bit, \(tag(kCVImageBufferColorPrimariesKey)), \(tag(kCVImageBufferTransferFunctionKey)), \(tag(kCVImageBufferYCbCrMatrixKey))"
     }
 
     private var framesSeen = 0

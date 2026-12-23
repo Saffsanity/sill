@@ -1089,16 +1089,19 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
-        // HDR's row (a trial), on a Mac that can stream it: off, and PQ on an iPhone Duo.
+        // Color, HDR's row (a trial), on a Mac that can stream it: SDR, and HLG and PQ on an iPhone Duo.
         var hdrOff = available
         hdrOff.hdrAvailable = true
         var hdrShowing = showing
         hdrShowing.hdrAvailable = true
         hdrShowing.hdr = HDRState(running: "pq")
         hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
+        var hdrHLG = hdrShowing
+        hdrHLG.hdr = HDRState(running: "hlg")
         return [
-            ("hdr-off", true, .short, "device", 0, hdrOff, true, [], nil),
-            ("hdr-showing", true, .short, "device", 0, hdrShowing, true, [], nil),
+            ("hdr-sdr", true, .short, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hlg", true, .short, "device", 0, hdrHLG, true, [], nil),
+            ("hdr-pq", true, .short, "device", 0, hdrShowing, true, [], nil),
             ("off", false, .short, "device", 0, available, true, [], nil),
             ("on", true, .short, "device", 0, available, true, [], nil),
             ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),

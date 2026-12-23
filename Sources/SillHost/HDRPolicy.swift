@@ -73,8 +73,9 @@ enum HDRPolicy {
     // MARK: White
 
     /// Where ordinary white is in each curve, 0 to 1: PQ's 100 nits, as macOS captures it (measured) and as Apple's video
-    /// convention has it; HLG's 75 in 100, the standard's own place (BT.2408), until next/hdr-build's display tool says
-    /// where macOS puts it. Only a device's tile picture and the test pattern go by these: a capture is sent as it comes.
+    /// convention has it; HLG's 75 in 100, the standard's own place (BT.2408), where macOS captures it too (0.7489 measured on
+    /// 2026-12-23, a 10-bit step below; the top of the curve is 4.9 times white there, and what is brighter is cut off at it).
+    /// Only a device's tile picture and the test pattern go by these: a capture is sent as it comes.
     static func white(_ c: HDRChoice) -> Double { code(timesWhite: 1, in: c) }
 
     /// The code of a grey `times` as bright as ordinary white, 0 to 1.
@@ -195,7 +196,7 @@ enum HDRPolicy {
     // MARK: The lines (Sill.log), and the TEST ONLY hook
 
     static func words(_ c: HDRChoice) -> String { c.isOn ? "HDR (\(HDRWords.name(c)), 10-bit)" : "the 8-bit picture" }
-    static func refusedLine(_ what: String) -> String { "HDR: \(what); today's picture until HDR is chosen again." }
+    static func refusedLine(_ what: String) -> String { "HDR: \(what); the picture stays SDR until HLG or PQ is chosen again." }
 
     static let testVariable = "SILL_TEST_HDR"
     /// TEST ONLY: `SILL_TEST_HDR=1` on a test host: this Mac is said to be able to, its said Virtual Desktop to be HDR, and its

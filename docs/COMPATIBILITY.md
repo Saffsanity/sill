@@ -250,7 +250,7 @@ device keeps working with Macs from the first public build on, or each says why
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.
 - HDR on the Virtual Desktop (StreamProtocol's HDR.swift; a trial, no public build has it), once a public build carries it: the
-  hello's `hdr` (1) from a device whose screen shows HDR; kind 16's `settings.hdr`, "off", "hlg" or "pq", only from a Mac that
+  hello's `hdr` (1) from a device whose screen shows HDR; kind 16's `settings.hdr`, "off" (SDR, as Settings names it), "hlg" or "pq", only from a Mac that
   can stream it, and its `hdr` (`HDRState`: `running`, `without`, `keepsUpAt`, all optional); kind 17's `hdr`, one of the same
   three words, taken from a paired device alone, home or away. A Mac sends a 10-bit picture (HEVC Main 10, BT.2020, its curve
   in the parameter sets) only while every connected device's hello says `hdr` 1 or more, and never one to a device that did

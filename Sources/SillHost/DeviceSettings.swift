@@ -144,11 +144,11 @@ enum DeviceSettings {
         }
         if let v = c.hdr {
             if !paired {
-                refused.append("HDR (only a paired device)")
+                refused.append("color (only a paired device)")
             } else if HDRChoice(rawValue: v) == nil {
-                refused.append("HDR \(v.prefix(16))")
+                refused.append("color \(v.prefix(16))")
             } else if v != HDRChoice.off.rawValue, !hdrAvailable {
-                refused.append("HDR (this Mac cannot stream it)")
+                refused.append("color \(v) (this Mac cannot stream HDR)")
             } else {
                 ok.hdr = v
             }

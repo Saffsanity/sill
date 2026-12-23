@@ -579,7 +579,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
   words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR on the Virtual Desktop, a trial, 2026-12-23: which Macs can,
   when it runs, when the Virtual Desktop is made anew for it, the capture's and the encoder's settings, where white is, when
-  the encoder can't hold the rate; the choice, the notice and every sentence are StreamProtocol's `HDR.swift`; pure,
+  the encoder can't hold the rate; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`; pure,
   `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
@@ -2028,7 +2028,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
-  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154),
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's three-way control, SDR, HLG
+  and PQ, the HDR trial: HLG and PQ in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
+  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon

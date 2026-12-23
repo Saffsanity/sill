@@ -446,8 +446,8 @@ do {
     check(standard.hdr == .off && HostConfig.app.hdr == .off, "standard and app: HDR off")
     var pq = standard
     pq.hdr = .pq
-    eq(standard.changes(to: pq), "HDR Off → PQ", "changes: HDR")
-    eq(pq.changes(to: standard), "HDR PQ → Off", "changes: and back")
+    eq(standard.changes(to: pq), "Color SDR → PQ", "changes: HDR")
+    eq(pq.changes(to: standard), "Color PQ → SDR", "changes: and back")
     check(pq.validated().hdr == .pq && pq.streamSettings(away: true).hdr == "pq" && standard.streamSettings(away: false).hdr == "off", "kept by validated, and reported")
     func change(_ w: String) -> HostSettingsChange { var c = HostSettingsChange(token: 1); c.hdr = w; return c }
     for remote in [false, true] {

@@ -49,7 +49,14 @@ M = [
     ("N1 a closed notice comes back", W, "    public mutating func close() { closed = true }\n", "    public mutating func close() {}\n"),
     ("N2 one that was over comes back", W, "        if self.state?.keepsUpAt != nil, state?.keepsUpAt == nil { closed = true }\n", ""),
     ("V1 an unknown word is PQ", W, "?? .off }\n}\n\npublic enum HDRWire", "?? .pq }\n}\n\npublic enum HDRWire"),
-    ("V2 the levers' words swapped", W, 'case .sixty: return "HDR at 60 fps"', 'case .sixty: return "Turn Off HDR"'),
+    ("V2 the levers' words swapped", W, 'case .sixty: return "\\(running(c)) at 60 fps"', 'case .sixty: return "\\(name(.off)) at 60 fps"'),
+    ("V3 SDR still named Off", W, 'case .off: return "SDR"\n', 'case .off: return "Off"\n'),
+    ("V4 the notice names HDR, not what was chosen", W, "{ c.isOn ? name(c) : \"HDR\" }", '{ "HDR" }'),
+    ("V5 --hdr=sdr not taken", W, 'word == "sdr" ? .off : ', ""),
+    ("B1 HLG too dark for its name", W, "[0xFFD35A, 0xFF9A62, 0xFF86B4]", "[0xFFD35A, 0xE0521A, 0xFF86B4]"),
+    ("B2 PQ in HLG's colours", W, "[0x63E6C4, 0x66BDFF, 0xB9A2FF]", "[0xFFD35A, 0xFF9A62, 0xFF86B4]"),
+    ("B3 SDR in colour", W, "case .off: return []", "case .off: return [0xFFD35A]"),
+    ("B4 PQ one flat colour", W, "[0x63E6C4, 0x66BDFF, 0xB9A2FF]", "[0x66BDFF, 0x66BDFF, 0x66BDFF]"),
     ("H1 the hook in Sill.app", P, "guard testHost else {", "guard true else {"),
 ]
 sys.exit(0 if module.mutate("hdr", M, sys.argv[1]) else 1)

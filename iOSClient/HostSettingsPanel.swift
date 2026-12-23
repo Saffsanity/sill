@@ -808,9 +808,9 @@ struct HostSettingsPanel: View {
                 Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.")
             }
             // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
-            if let about = state.hdr?.keepsUpAt, let stream = state.stream {
-                Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
-                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+            if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
+                Callout(text: HDRWords.noticeTitle(hdr.runs, rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
+                        levers: HDRLeverButtons(curve: hdr.runs, rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
                                                                                                       paired: state.takesVirtualDesktop),
                                                 leading: true) { client.changeSettings($0.change) })
             }
@@ -967,7 +967,7 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// HDR on the Virtual Desktop (a trial; HDRWords has every sentence), right under it: Off, HLG or PQ, for every device,
+    /// Color, HDR on the Virtual Desktop (a trial; HDRWords has every sentence), right under it: SDR, HLG or PQ, for every device,
     /// from a paired one alone (the ledger's rule 11). Dimmed while the Virtual Desktop is off, its footnote saying it needs
     /// it. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
     /// connected device's can't, a line says so and the choice is kept.
@@ -977,11 +977,7 @@ struct HostSettingsPanel: View {
             let choice = HDRChoice.read(word)
             Rows {
                 AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
-                    Picker(HDRWords.row, selection: binding(choice) { HostSettingsChange.hdr($0.rawValue) }) {
-                        ForEach(HDRChoice.allCases, id: \.self) { Text(HDRWords.name($0)).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
+                    ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) })
                 }
                 .disabled(!paired || !vdesk)
             }
