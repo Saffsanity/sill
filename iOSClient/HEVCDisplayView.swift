@@ -395,17 +395,11 @@ final class HEVCDisplayView: UIView {
     }
 
     /// An HDR picture may be brighter than white; today's leaves the layer as it always was. Main thread.
-    /// Both of iOS's switches, on iOS 26 too. CALayer.h says that the newer one, `preferredDynamicRange`, gives a screen room over
-    /// white only for a layer whose own `contents` say how far over it they go, and that it asks for no layer but its own. This
-    /// layer has no contents: the picture is in a layer of iOS's inside it, which says 0, "untagged" (looked at on a Mac,
-    /// 2026-12-23). The older switch has no such condition. With the newer alone Noah's iPhone Duo stayed at 1 times white, 8 to be
-    /// had; whether this is why is for `-SillHDRTest 1` to say on that iPhone (HDRTest).
+    /// Nothing more is documented for it, and nothing more is known to be missing: AVSampleBufferDisplayLayer asks for "high" by
+    /// itself from the start and hands `preferredDynamicRange` on to its video (read in iOS 27.1's own code, 2026-12-23), and the
+    /// frames' format says the curve. The older switch is for iOS 17 to 25. Whether a device then goes over white: `-SillHDRTest 1`.
     private func showRange(_ curve: HDRChoice) {
-        var older = curve.isOn
-        #if DEBUG
-        if asksOnlyTheNewerWay { older = false }
-        #endif
-        displayLayer.wantsExtendedDynamicRangeContent = older
+        displayLayer.wantsExtendedDynamicRangeContent = curve.isOn
         if #available(iOS 26.0, *) { displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard }
         #if DEBUG
         showsHDR = curve.isOn
@@ -743,8 +737,6 @@ final class HEVCDisplayView: UIView {
     var stampsFrames = false
     /// The frame test (FrameTest, `bare`): no frame carries a time but Even Motion's, as before 2026-12-22.
     var bareFrames = false
-    /// The HDR test (HDRTest): the room over white asked for as before 2026-12-23. Before `apply`.
-    var asksOnlyTheNewerWay = false
     /// An HDR picture shows (HDRTest.look). Main thread.
     private(set) var showsHDR = false
     /// `-SillHDRLog 1`: how many times white the last keyframe's brightest is (HDRTest.brightest). Main thread.
