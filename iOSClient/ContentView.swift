@@ -978,8 +978,32 @@ struct LayoutHarness: View {
         return client
     }
 
+    /// With `-SillCameraTapAt` in a fake screen: whether iOS shows its pill and status bar, which go a third of a second after the
+    /// mock's camera stops, as the real ones go after it. Nil: as the launch arguments have it, for good.
+    @State private var iosDots: Bool? = nil
+    private static let cameraTapped = UserDefaults.standard.string(forKey: "SillCameraTapAt") != nil
+
+    /// The fake screen's safe area, and its hinge's reading, as they are now.
+    private var insetsNow: EdgeInsets? {
+        guard let iosDots, spec.duoEnvironment.hinge != .closed else { return spec.insets }
+        return DuoPosture.displayInsets(spec.size, statusBarHidden: !iosDots)
+            .map { EdgeInsets(top: $0.top, leading: $0.leading, bottom: $0.bottom, trailing: $0.trailing) } ?? spec.insets
+    }
+    private var duoNow: DuoEnvironment {
+        spec.duoEnvironment
+    }
+
     var body: some View {
-        if spec.device { onDevice } else { fakeScreen }
+        if spec.device {
+            onDevice
+        } else {
+            fakeScreen.task(id: mock.cameraLook.capturing) {
+                guard Self.cameraTapped else { return }
+                let on = mock.cameraLook.capturing
+                if iosDots != nil { try? await Task.sleep(for: .seconds((on ? 0.05 : 0.3) * SlowMotion.factor)) }
+                if !Task.isCancelled { iosDots = on }
+            }
+        }
     }
 
     /// `-SillLayout device`: the mock's screen as the app shows its own (ContentView's `app`), the hinge and the safe
@@ -999,16 +1023,17 @@ struct LayoutHarness: View {
             ZStack {
                 Color.black
                 insetScreen
-                    .environment(\.duoEnvironment, spec.duoEnvironment)
+                    .environment(\.duoEnvironment, duoNow)
                     // The fake screen's safe area, which full screen measures its room by (a device: the window's).
-                    .environment(\.harnessSafeArea, spec.insets ?? EdgeInsets())
+                    .environment(\.harnessSafeArea, insetsNow ?? EdgeInsets())
                     .frame(width: spec.size.width, height: spec.size.height)
                     .coordinateSpace(.named(DuoPosture.displaySpace))
                     // `-SillMockHardware 1`: an iPhone's Dynamic Island, rounded corners and home indicator drawn
                     // over the fake screen, for full screen's photos of where the hidden picture goes.
                     .overlay { if MockHardware.wanted { MockHardware(size: spec.size, insets: spec.insets) } }
                     // `-SillMockDots camera|microphone`: what iOS draws on the Duo's inner display while either runs.
-                    .overlay { if let dot = MockDots.wanted { MockDots(dot: dot, size: spec.size) } }
+                    .overlay { if let dot = MockDots.wanted, iosDots ?? true { MockDots(dot: dot, size: spec.size).transition(.opacity) } }
+                    .animation(.easeInOut(duration: 0.25), value: iosDots)
                     .modifier(MockHardware.Clip())
                     .padding(1)
                     .background(Color(hex: 0x333333))
@@ -1063,7 +1088,7 @@ struct LayoutHarness: View {
     /// The fake screen with the safe area it stands for: what the simulator's own already gives it
     /// where they overlap (the Duo's simulator at the display's size), and the rest added.
     @ViewBuilder private var insetScreen: some View {
-        if let want = spec.insets {
+        if let want = insetsNow {
             GeometryReader { g in
                 let have = g.safeAreaInsets
                 screen.safeAreaPadding(EdgeInsets(top: max(0, want.top - have.top), leading: max(0, want.leading - have.leading),
