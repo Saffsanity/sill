@@ -587,7 +587,7 @@ extension StreamClient {
         connected = true
         remoteRoute = r
         askedNearby = false
-        connectedAt = Date()
+        sessionClock.began(at: Date())
         status = "Connected to \(hostName)"
         if case .paired = pairing { pairing = .idle }
         resetLiveness()

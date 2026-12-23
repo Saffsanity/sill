@@ -590,7 +590,7 @@ enum MockCatalog {
 
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
-        client.connectedAt = Date().addingTimeInterval(c == .legacy ? -10 : -60)
+        client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.

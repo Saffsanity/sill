@@ -4,8 +4,8 @@ import SwiftUI
 /// GitHub and how many more sponsor privately, then Sill's maker (`Thanks.maker`) and the contributors with what each
 /// brought, every name opening the person's GitHub page in the browser. The list is `Thanks`
 /// (Sources/SillMenuBar/Thanks.swift), built in, the same as the site's contribute page (Tests/checks/thanks), the maker
-/// apart: nothing is fetched. No tip link (docs/LAYOUT.md: tip links
-/// never in the iOS app). A sheet of its own over the Settings pane, dark as the app, closed by Done or a swipe down.
+/// apart: nothing is fetched. No tip link (docs/LAYOUT.md: tip links never in the
+/// iOS app). A sheet of its own over the Settings pane, dark as the app, closed by Done or a swipe down.
 struct ThanksPage: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -62,11 +62,11 @@ struct ThanksPage: View {
         .preferredColorScheme(.dark)
     }
 
-    /// A name that opens the person's GitHub page (the browser, through the environment's openURL), with what they
-    /// brought under it for a contributor. As plain text if the account could not make a page (`Thanks.profile`).
     /// The maker's row, where `-SillThanks 2` scrolls.
     private static let makerRowID = "maker"
 
+    /// A name that opens the person's GitHub page (the browser, through the environment's openURL), with what they
+    /// brought under it for a contributor. As plain text if the account could not make a page (`Thanks.profile`).
     @ViewBuilder private func name(_ person: Thanks.Person, under: String? = nil) -> some View {
         let label = VStack(alignment: .leading, spacing: 2) {
             Text(person.name)
