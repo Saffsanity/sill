@@ -111,6 +111,18 @@ device keeps working with Macs from the first public build on, or each says why
   with a nightly's build "0.7.1 (1712)"; a device before 0.7.1 reads only `r` and `p` and skips it, a
   Mac before says none and its rows show nothing extra. A device shows only a value in that form and
   acts on none: the record is anyone's to forge.
+- The Bonjour TXT key `e` (EthernetTXT, Sill for Mac 0.7.1): where the Mac's Ethernet answers, only while it has
+  one beside its Wi-Fi on the same network: base64url of a ChaCha20-Poly1305 box whose key is HMAC-SHA256 of the
+  recognition key over "sill-ethernet-v1" and whose nonce is the 12 bytes of the record's own `r`, around the home
+  door's port (2 bytes, high first), the address (4 or 16) and, when it has one, the last 8 bytes of its fe80::/64
+  address. The label, the layout and the four lengths (22, 30, 34 and 42 bytes) never change: another layout takes a
+  key of its own beside this one. A device before 0.7.1 reads `r`, `p` and `v` and skips it; one that cannot open it
+  (not paired with that Mac, a newer key) and one whose dial of it is not answered within a second dials the row as it
+  is listed; a Mac before says none, and its row is dialled as ever.
+- Kind 16's `cameInOn` (HostSettingsState.CameIn, Sill for Mac 0.7.1): which of the Mac's own links that connection
+  came in on, `cable`, `ethernet`, `wifi` or `direct`; left out by every host before, on loopback and away from home. A
+  device before skips it; one that gets none, or a word it does not know, goes by what it dialled. The words never
+  change, and a later host may add one.
 - Unlock with Face ID or Touch ID (kind 51 `unlockTyping`, UnlockTyping.swift, docs/unlock-biometric-plan.md; #506
   by mrandika, built on in branch unlock-biometric-080; no public build has it yet, so this sets its floor): the
   window list's `unlockTyping` (1) only from a host whose own switch, Let devices unlock this Mac, is on, left out

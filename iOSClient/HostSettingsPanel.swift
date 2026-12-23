@@ -2388,6 +2388,7 @@ struct HostSettingsPanel: View {
     private static func spoken(_ route: DiscoveryPolicy.Method) -> String {
         switch route {
         case .wired: return "connected by cable"
+        case .ethernet: return "connected over Ethernet"   // never this device's own link's word (DiscoveryPolicy.Method)
         case .wifi: return "connected over Wi-Fi"
         case .direct: return "connected directly"
         }

@@ -82,7 +82,9 @@ Scripts/mic-check/build.sh $T/tools && python3 Scripts/mic-check/live.py $T all 
 /usr/local/bin/python3 Scripts/security-check/live.py $T [unlock|size|listings|names|all]   # TEST ONLY: a hostile device against such hosts, each under a minute (a release SillHost first; a Python whose ssl has TLS 1.3): megabytes for a password, a camera format that lies about its picture, the fullest listing of the Sill Folder over and over, another name in every report; SILL_SECURITY_HOST=PATH another build's SillHost for a "before". A hostile Mac is Tests/checks/mac-trust/run.sh's, over the same TLS
 Tests/checks/mic-plugin/run.sh && Tests/checks/mic-setup/run.sh   # Sill Microphone, the plug-in, against a stand-in Host (clang; nothing loaded into the audio server), and its setup's states, words and scripts (nothing run as root); each with --mutants
 SILL_SIGN_IDENTITY=- Scripts/make-app.sh   # (no --install, never opened) a Sill.app with Sill Microphone.driver in Contents/Library/Audio, signed ad hoc, to read `codesign --verify --strict --deep` and the driver's slices; remove it after (lsregister -u, then rm -rf .build/Sill.app)
-.build/release/SillMenuBar -SillRenderPreviews $T/p   # the bare binary: pane-microphone-<off|unavailable|missing|notLoaded|old|setUp|installing|failed>-*, pane-permissions-microphone-<state>-*, card-microphone-* (a device's microphone in the menu); -SillSetAfter '<s> deviceMicrophone=0|1' turns Use iPhone and iPad microphones off or on
+SILL_TEST_ETHERNET=none@0,127.0.0.1@10,none@20 SILL_TEST_SERVICE_TYPE=_silltest._tcp SILL_TEST_REMOTE_DIR=$T/remote SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY: what a test host says of its Ethernet in its Bonjour record (`e`, EthernetOffer), from each second on, or one address from the start (`127.0.0.1`): this Mac's own network is never read, and a session that comes in at that address counts as on its Ethernet (kind 16's cameInOn, sillclient's `in=ethernet`)
+Scripts/ethernet-check/live.py $T   # that record as a device's browser hears it, opened with a paired device's key, on three such hosts (`dns-sd -L` under the test type; a release SillHost first)
+.build/release/SillMenuBar -SillRenderPreviews $T/p   # the bare binary: card-ethernet-* (a device come in on this Mac's Ethernet), pane-microphone-<off|unavailable|missing|notLoaded|old|setUp|installing|failed>-*, pane-permissions-microphone-<state>-*, card-microphone-* (a device's microphone in the menu); -SillSetAfter '<s> deviceMicrophone=0|1' turns Use iPhone and iPad microphones off or on
 SILL_TEST_FIREWALL=executable SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the macOS firewall's answers canned (executable|bundle|both|all|off|allowed|unreadable, or a file holding one, read at each check): "Firewall: the macOS firewall blocks Sill’s executable, …"
 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate; …/socketfilterfw --listapps; …/socketfilterfw --getappblocked PATH   # the firewall, read-only as any user; never --unblockapp, --add, --remove or --set* (they change it, with sudo)
 python3 Scripts/sillclient.py PORT 6 none --clipboard --copy=hello@2 --expect=clipboard=none   # subscribe, send text as a device's Paste does; each kind 32 printed
@@ -494,8 +496,8 @@ console's "audio: …" lines say what happened (the format, the engine and its
 latencies, a line a second, each jump with its size and cause, and in manual
 rendering where each click of a synthetic host's test tone was heard),
 `-SillStats compact|full|off` (Stats for Nerds, docs/stats-plan.md: the overlay on for the run at that size, made-up
-figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery` (the mock's Mac: an
-older Sill for Mac, whose rows say a newer one shows more; one with a battery), `-SillStatsTick 1` (the mock's figures
+figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery|ethernet` (the mock's Mac: an
+older Sill for Mac, whose rows say a newer one shows more; one with a battery; one reached on its Ethernet), `-SillStatsTick 1` (the mock's figures
 change once a second, as a session's do: the CPU cases), `-SillStatsMic 1`
 (this device's microphone in them, its level a scripted voice, moving under `-SillStatsTick 1`, else still; never a
 microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, DEBUG), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
@@ -713,7 +715,7 @@ panel's route word change at the hand-over; the console's "discovery: …" and
 '<spec>'` (with `-SillConnect`: the session's Mac listed as a network row whose
 cable and Wi-Fi come and go on cue, so the session follows the best path for
 real; the spec is ContentView's contract, the console's "path: …" lines say
-what happened), `-SillInputScript '<t> <step>; …'` (with `-SillLive 1`: input
+what happened; `ethernet=HOST:PORT` with `+ethernet` and `-ethernet` is the Mac's own Ethernet), `-SillInputScript '<t> <step>; …'` (with `-SillLive 1`: input
 with no finger, t seconds after the session's first window list: `down`, `pad
 DX,DY`, `lift` and `click` on the portrait pad, `padscroll DX,DY` two fingers
 scrolling it with their coast, `tap X,Y` on the stream at a frame fraction,

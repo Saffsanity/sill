@@ -178,6 +178,7 @@ Sill has layouts of its own.
   at the end of Settings, show them again.
 - **Nearby**, your device finds your Mac with Bonjour on your local network.
   Over a USB cable, your Mac shows as Wired and the connection uses the cable.
+  If your Mac is on both Ethernet and Wi-Fi, your device uses its Ethernet.
   With no shared network, Direct Wireless Connection (off by default) connects
   over peer-to-peer Wi-Fi, the way AirDrop does.
 - **Pairing**: you pair each iPhone or iPad with your Mac once. Tap your Mac on

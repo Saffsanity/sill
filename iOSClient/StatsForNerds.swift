@@ -99,6 +99,8 @@ enum StatsForNerds {
         /// The route in the app's words: "Wi‑Fi", "Wired", "Direct", or "Remote" with how ("through Tailscale").
         var route: String?
         var remoteHow: String?
+        /// Which of the Mac's own links this session came in on, as the Mac says (`HostSettingsState.cameInOn`).
+        var macSide: MacSide?
         var roundTrip: Spread?
         /// How much the round trip varied over the last second: the average change between one and the next.
         var jitter: Int?
@@ -172,6 +174,24 @@ enum StatsForNerds {
     }
 
     enum Thermal: String, Equatable { case nominal, fair, serious, critical }
+
+    /// The Mac's end of a session at home, where it can be another link than this device's: its Ethernet or its Wi-Fi. Over
+    /// the USB cable and Direct both ends are the route's own word.
+    enum MacSide: Equatable {
+        case ethernet, wifi
+
+        /// From kind 16's word (HostSettingsState.CameIn, spelled here so that this file compiles on its own): nil from a
+        /// Mac before 0.7.1, and for a word this app does not know.
+        init?(cameInOn: String?) {
+            switch cameInOn {
+            case "ethernet"?: self = .ethernet
+            case "wifi"?: self = .wifi
+            default: return nil
+            }
+        }
+
+        var words: String { self == .ethernet ? "to the Mac’s Ethernet" : "to the Mac’s Wi\u{2011}Fi" }
+    }
 
     // MARK: The words
 
@@ -253,7 +273,7 @@ enum StatsForNerds {
         // Network
         var network: [Row] = []
         if let route = f.route {
-            let text = f.remoteHow.map { "\(route), \($0)" } ?? route
+            let text = (f.remoteHow ?? f.macSide?.words).map { "\(route), \($0)" } ?? route
             network.append(Row(text: text, spoken: text.replacingOccurrences(of: "\u{2011}", with: "-")))
         }
         if let rtt = f.roundTrip {

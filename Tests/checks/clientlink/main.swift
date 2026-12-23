@@ -66,8 +66,9 @@ check("one: anri0 typed .wiredEthernet is Wired", L.route(name: "anri0", type: .
 check("one: anri1 is Wired too", L.route(name: "anri1", type: nil) == .wired)
 check("one: en0 typed .wifi is Wi-Fi", L.route(name: "en0", type: .wifi) == .wifi)
 check("one: en1 typed .wifi (a desktop Mac's Wi-Fi) is Wi-Fi", L.route(name: "en1", type: .wifi) == .wifi)
-check("one: en0 typed .wiredEthernet (a desktop Mac's port) is Wired", L.route(name: "en0", type: .wiredEthernet) == .wired)
-check("one: en7 typed .wiredEthernet (USB Ethernet, the cable as enN) is Wired", L.route(name: "en7", type: .wiredEthernet) == .wired)
+check("one: en0 typed .wiredEthernet (a desktop Mac's port) is Ethernet", L.route(name: "en0", type: .wiredEthernet) == .ethernet)
+check("one: en7 typed .wiredEthernet (USB Ethernet; the cable as enN is StreamServer's to tell) is Ethernet",
+      L.route(name: "en7", type: .wiredEthernet) == .ethernet)
 check("one: en0 of unknown type has no word (the name alone says nothing)", L.route(name: "en0", type: nil) == nil)
 for (name, type) in [("lo0", I.Kind.loopback), ("utun3", .other), ("pdp_ip0", .cellular), ("anpi0", .other),
                      ("bridge0", .other), ("ap1", .other), ("nan0", .other), ("", .other)] {
@@ -89,17 +90,28 @@ check("route: the scope decides over the path (anri0 scope, a Wi-Fi path)", L.ro
 check("route: the scope decides over the path (awdl0 scope, a mixed path)", L.route(endpoint: awdl, interfaces: [en0wifi, lo0]) == .direct)
 check("route: the scope's type is its own entry's, not the first one's",
       L.route(endpoint: wifi, interfaces: [lo0, en0wifi]) == .wifi && L.route(endpoint: wifi, interfaces: [en7wired, en0wifi]) == .wifi)
-check("route: a desktop Mac's en0 scope typed .wiredEthernet is Wired",
-      L.route(endpoint: "fe80::1%en0.5000", interfaces: [I(name: "en0", type: .wiredEthernet)]) == .wired)
+check("route: a desktop Mac's en0 scope typed .wiredEthernet is Ethernet",
+      L.route(endpoint: "fe80::1%en0.5000", interfaces: [I(name: "en0", type: .wiredEthernet)]) == .ethernet)
 check("route: a loopback client has no word (IPv4 and IPv6)",
       L.route(endpoint: v4, interfaces: [lo0]) == nil && L.route(endpoint: v6lo, interfaces: [lo0]) == nil)
 check("route: the probe's connection to this Mac's own address (en0 + lo0) has no word",
       L.route(endpoint: "10.128.0.34:54983", interfaces: [en0wifi, lo0]) == nil
       && L.route(endpoint: "fd4e:4f6b:37dc:4a0f:1083:aa29:4357:c7a9.54985", interfaces: [en0wifi, lo0]) == nil)
 check("route: no scope, a Wi-Fi path is Wi-Fi (a device over IPv4)", L.route(endpoint: "192.168.1.23:52344", interfaces: [en0wifi]) == .wifi)
-check("route: no scope, a wired path is Wired", L.route(endpoint: "192.168.1.23:52344", interfaces: [en7wired]) == .wired)
+check("route: no scope, a wired path is Ethernet", L.route(endpoint: "192.168.1.23:52344", interfaces: [en7wired]) == .ethernet)
 check("route: no scope, the same interface twice still agrees", L.route(endpoint: "192.168.1.23:52344", interfaces: [en0wifi, en0wifi]) == .wifi)
 check("route: no scope, Wi-Fi and wired disagree: no word", L.route(endpoint: "192.168.1.23:52344", interfaces: [en0wifi, en7wired]) == nil)
+// The Mac on Ethernet and Wi-Fi on one network (2026-12-22): the address the device came in at says which.
+let both = [en0wifi, en7wired]
+check("arrival: at the Ethernet's own address: Ethernet, though the path lists both", L.route(endpoint: "192.168.1.23:52344", interfaces: both, arrival: "en7") == .ethernet)
+check("arrival: at the Wi-Fi's: Wi-Fi", L.route(endpoint: "192.168.1.23:52344", interfaces: both, arrival: "en0") == .wifi)
+check("arrival: over a global IPv6 address too", L.route(endpoint: "fd4e::1.5000", interfaces: both, arrival: "en7") == .ethernet)
+check("arrival: a scope still decides first", L.route(endpoint: wifi, interfaces: both, arrival: "en7") == .wifi)
+check("arrival: on an interface the path does not list, the path decides", L.route(endpoint: "192.168.1.23:52344", interfaces: both, arrival: "en9") == nil
+      && L.route(endpoint: "192.168.1.23:52344", interfaces: [en0wifi], arrival: "en9") == .wifi)
+check("arrival: a connection from this Mac itself (lo0 beside it) has no word", L.route(endpoint: "10.128.0.34:54983", interfaces: [en0wifi, lo0], arrival: "en0") == nil)
+check("arrival: over a tunnel: no word", L.route(endpoint: "10.8.0.2:5000", interfaces: [I(name: "utun3", type: .other)], arrival: "utun3") == nil)
+check("arrival: the stand-in counts there too", L.route(endpoint: "10.0.0.2:5000", interfaces: both, arrival: "en0", peerToPeer: standIn) == .direct)
 check("route: no scope, no path: no word", L.route(endpoint: "10.0.0.2:5000", interfaces: []) == nil)
 check("route: no scope, a VPN path: no word", L.route(endpoint: "10.8.0.2:5000", interfaces: [I(name: "utun3", type: .other)]) == nil)
 check("route: no scope, awdl0 alone is Direct", L.route(endpoint: "10.0.0.2:5000", interfaces: [awdl0]) == .direct)

@@ -35,6 +35,8 @@ enum TestHooks {
         "SILL_TEST_PRIVACY_INPUT", "SILL_TEST_PRIVACY_LOG", "SILL_TEST_PRIVACY_STALL",
         // Files' (FileHub, docs/files-plan.md §7.6): the folder, each decision logged, the free space the rule reads.
         "SILL_TEST_FILES_DIR", "SILL_TEST_FILES_LOG", "SILL_TEST_FILES_FREE",
+        // The Mac's Ethernet as the Bonjour record says it to devices (EthernetOffer.testScript).
+        "SILL_TEST_ETHERNET",
         // And the Mac's files to a device: a pick answered with these files (no Open panel), after so many seconds and with
         // the Desktop shown for it as for the panel, what streams as though (PickPanel.testView); files offered on cue.
         "SILL_TEST_FILES_PICK", "SILL_TEST_FILES_PICK_WAIT", "SILL_TEST_FILES_PICK_VIEW", "SILL_TEST_FILES_OFFER",

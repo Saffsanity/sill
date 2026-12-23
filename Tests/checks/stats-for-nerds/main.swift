@@ -345,6 +345,23 @@ check(rows("Mac", S.sections(battery)).last == "Battery 82%, on power", "a Mac w
 var remote = f; remote.route = "Remote"; remote.remoteHow = "through Tailscale"
 check(rows("Network", S.sections(remote)).first == "Remote, through Tailscale", "a remote route with its how")
 check(S.compact(remote).hasSuffix(" · Remote"), "the strip says Remote alone")
+
+// The Mac's end of a session at home, as the Mac says it (kind 16's cameInOn, Noah, 2026-12-22): its Ethernet or its Wi-Fi
+// beside this device's own link; nothing for the cable, Direct, a word from a later Mac, or a Mac that says none.
+var side = f; side.macSide = S.MacSide(cameInOn: "ethernet")
+check(rows("Network", S.sections(side)).first == "Wi\u{2011}Fi, to the Mac’s Ethernet", "over Wi-Fi to the Mac's Ethernet: \(rows("Network", S.sections(side)))")
+check(S.sections(side)[1].rows[0].spoken == "Wi-Fi, to the Mac’s Ethernet", "…spoken")
+check(S.compact(side) == S.compact(f), "the strip says this device's link alone")
+check(S.copied(side, at: Date(timeIntervalSince1970: 0)).contains("Wi\u{2011}Fi, to the Mac’s Ethernet"), "the copy says it too")
+side.macSide = S.MacSide(cameInOn: "wifi")
+check(rows("Network", S.sections(side)).first == "Wi\u{2011}Fi, to the Mac’s Wi\u{2011}Fi", "to the Mac's Wi-Fi")
+side.route = "Wired"; side.macSide = S.MacSide(cameInOn: "ethernet")
+check(rows("Network", S.sections(side)).first == "Wired, to the Mac’s Ethernet", "this device's own Ethernet adapter, to the Mac's Ethernet")
+check([nil, "cable", "direct", "satellite", "Ethernet", ""].allSatisfy { S.MacSide(cameInOn: $0) == nil }, "no words for the cable, Direct, none, or a word not known")
+side.route = "Remote"; side.remoteHow = "through Tailscale"
+check(rows("Network", S.sections(side)).first == "Remote, through Tailscale", "away from home, how it came wins")
+side.route = nil; side.remoteHow = nil
+check(!rows("Network", S.sections(side)).contains { $0.contains("Ethernet") }, "no route: no row for the Mac's end alone")
 check(S.streamingText(.window(app: "Xcode")) == "A window of Xcode" && S.streamingText(.desktop(stop: 2)) == "Desktop 2"
       && S.streamingText(.desktop(stop: nil)) == "The Desktop" && S.streamingText(.nothing) == "Streaming nothing"
       && S.streamingText(.virtualDesktop(width: nil, height: nil, scale: nil, hz: 60)) == "Virtual Desktop · 60 Hz", "what streams")

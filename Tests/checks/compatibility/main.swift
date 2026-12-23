@@ -317,6 +317,21 @@ check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisp
       "a state without it has no sessionPaired key")
 check(Wire.decode(HostSettingsState.self, from: Data(#"{"settings":{"maxFPS":60,"bitrate":8000000,"captureScale":1,"prioritizeSpeed":true,"virtualDisplay":false,"directWireless":true},"persistent":true,"virtualDisplayAvailable":true,"softwareEncoder":false}"#.utf8))?.sessionPaired == nil,
       "an older host's state: sessionPaired nil")
+// Kind 16's cameInOn (2026-12-22, Sill for Mac 0.7.1): which of the Mac's links this connection came in on. Optional both
+// ways: an older host leaves it out, an older device skips it, and a word from a later host is still a string.
+for word in [HostSettingsState.CameIn.cable, HostSettingsState.CameIn.ethernet, HostSettingsState.CameIn.wifi, HostSettingsState.CameIn.direct, "satellite"] {
+    var state = HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
+    state.cameInOn = word
+    check(json(state).contains(#""cameInOn":"\#(word)""#) && Wire.decode(HostSettingsState.self, from: Wire.encode(state)) == state,
+          "kind 16 carries cameInOn \(word) and round-trips")
+    check(Wire.decode(OldState.self, from: Wire.encode(state)) != nil, "an older device reads it and skips cameInOn \(word)")
+}
+check([HostSettingsState.CameIn.cable, HostSettingsState.CameIn.ethernet, HostSettingsState.CameIn.wifi, HostSettingsState.CameIn.direct]
+      == ["cable", "ethernet", "wifi", "direct"], "cameInOn's words, which never change")
+check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)).contains("cameInOn"),
+      "a state without it has no cameInOn key")
+check(Wire.decode(HostSettingsState.self, from: Data(#"{"settings":{"maxFPS":60,"bitrate":8000000,"captureScale":1,"prioritizeSpeed":true,"virtualDisplay":false,"directWireless":true},"persistent":true,"virtualDisplayAvailable":true,"softwareEncoder":false}"#.utf8)).map { $0.cameInOn == nil } == true,
+      "an older host's state: cameInOn nil")
 // ClientStats' two fields.
 let heard = ClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad", frameAgeMaxMs: 20, rttMaxMs: 11, audioBehindMs: 42, audioLate: 3)
 check(Wire.decode(ClientStats.self, from: Wire.encode(heard)) == heard && json(heard).contains(#""audioBehindMs":42"#) && json(heard).contains(#""audioLate":3"#),

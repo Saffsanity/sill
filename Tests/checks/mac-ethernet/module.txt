@@ -1,0 +1,12 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: both ends' own files.
+Sources/StreamProtocol/EthernetTXT.swift
+Sources/StreamProtocol/RemoteIdentity.swift
+Sources/StreamProtocol/AddressParser.swift
+Sources/StreamProtocol/SafeText.swift
+Sources/StreamProtocol/Pairing.swift
+Sources/StreamProtocol/VersionTXT.swift
+Sources/StreamProtocol/HostSettings.swift
+Sources/SillHost/OriginPolicy.swift
+Sources/SillHost/EthernetOffer.swift
+iOSClient/DiscoveryPolicy.swift
+iOSClient/StatsForNerds.swift

@@ -73,7 +73,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
   `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
-  0.7.1"; pure, `Tests/checks/version-txt`), `AddressParser.swift`, `SafeText.swift`, `NameRules.swift` (every
+  0.7.1"; pure, `Tests/checks/version-txt`), `EthernetTXT.swift` (where the Mac's Ethernet answers, in its TXT
+  record, `e`, sealed for the devices paired with it; pure, `Tests/checks/mac-ethernet`), `AddressParser.swift`, `SafeText.swift`, `NameRules.swift` (every
   name's cleaning, NFC, the Mac's own name at most 63 bytes, a device's own name; docs/names-plan.md,
   Tests/checks/names).
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
@@ -438,9 +439,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and who is too far behind and dropped once with one line, 64 MiB queued or
   the oldest frame waiting 10 s at home and 30 s away, beside the drain
   backstop; pure, `Tests/checks/home-pacing`), `ClientLink`
-  (which route a client came by, from its endpoint's scope, and the menu card's
-  word for it: Wired, Wi-Fi, Direct or none; pure, checked on its own with
-  `swiftc -package-name sill`, which its `package` access needs),
+  (which route a client came by, from its endpoint's scope or the interface that owns the address it
+  came in at, and the menu card's
+  word for it: Wired (the USB cable), Ethernet, Wi-Fi, Direct or none; pure, checked on its own with
+  `swiftc -package-name sill`, which its `package` access needs), `EthernetOffer` (which of this Mac's
+  addresses its devices are told to come in on first: its Ethernet's, while it is beside its Wi-Fi on one
+  network; pure, `Tests/checks/mac-ethernet`) and `EthernetWatch` (reads this Mac's services for it from
+  SCDynamicStore, at the start and at each change),
   `InputInjector` (CGEvents: pointer and scroll where InputLanding lands them, scroll with phases, text as
   TypedKeys gives it, with exactly its flags (Shift or none: a ⌘Space before typing otherwise tainted the text
   events and Spotlight ignored them), HID keys as KeyStrokes gives them, each
@@ -1505,6 +1510,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries; a verdict per rule.
+  `Scripts/ethernet-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-22-prefer-ethernet.md) runs three synthetic test
+  hosts on loopback, one after the other, each under a minute: a scripted Ethernet coming and going in the Bonjour
+  record as a device's browser hears it, opened with a paired device's key and with none other, a session told where it
+  came in, one said from the start, a Mac that says nothing, and the dial as the app makes it.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
@@ -1575,7 +1584,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `rebuildBrowser`), the network one also when it is left waiting and as Sill becomes active
   (`browserWaiting`, `lookAtWaitingBrowser`, `becameActive`); `FoundMac` rows; connection, parsing, reconnect, the move of a session over
   AWDL to the network, a live session following the best path
-  (`followBestPath`: to the cable, to Wi-Fi, made again over either), a remote
+  (`followBestPath`: to the cable, to the Mac's Ethernet, to Wi-Fi, made again over any), what a row is
+  dialled on first (`firstDial`: the cable, the Mac's Ethernet, this device's own adapter), a remote
   session's move home (`moveHomeIfListed`, `MoveKind.fromRemote`), ping,
   generic `send`, and the pointer: kind 26 judged on its queue, `renderPointer`,
   `setOwnPointer`, `sendFromKeyRow`, a hand-over's carry-over),
@@ -1601,8 +1611,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `DiscoveryPolicy` (when to look nearby, the rows and the word each ends in,
   the session's route word for the Settings panel,
   when a reconnect may take a Direct row, when a session over AWDL moves to
-  the network, when a live session at home moves to the cable or to Wi-Fi or is
-  made again (`pathPlan`, `upWait`; a remote one only home: `moveHome`, over
+  the network, when a live session at home moves to the cable, to the Mac's Ethernet or to Wi-Fi or is
+  made again (`pathPlan`, `upWait`), where and when the Mac's Ethernet is dialled (`ethernetDial`,
+  `firstDial`, `EthernetMisses`; a remote one only home: `moveHome`, over
   TLS pinned to the saved Mac's key: `moveHomeTrust`, to a row chosen and
   refused by row: `moveHomeRow`, `HomeRows`, its kind 18 held to the floor taken
   as the move starts: `HomeMoveInfo`), the memory of Macs with
