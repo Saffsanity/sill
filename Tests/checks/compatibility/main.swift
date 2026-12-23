@@ -891,6 +891,25 @@ check(Wire.decode(HelloBefore.self, from: Wire.encode(picksHello)).map { $0.appV
       "an older host reads the hello, desktopPick skipped")
 check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0","files":1}"#.utf8)).map { $0.desktopPick == nil } == true,
       "a 0.7.0 device's hello: desktopPick nil (the host keeps Open Apps on the Virtual Desktop for it)")
+// Start on the Virtual Desktop (DesktopDisplays, 2026-12-22): the hello's `desktopStart` (the device's switch, on) and the
+// window list's (the host takes it). Additive: each left out when nil, skipped by a reader before it.
+var starts = brings
+starts.desktopStart = DesktopDisplays.startGeneration
+check(DesktopDisplays.startGeneration == 1 && json(starts).contains(#""desktopStart":1"#) && !json(brings).contains("desktopStart"),
+      "the list's desktopStart: 1, left out when nil: \(json(starts))")
+check(decodedOld != nil && decodedOld?.desktopStart == nil, "an older host's list decodes, desktopStart nil: the switch dimmed, the order as before")
+check(Wire.decode(WindowList.self, from: Wire.encode(starts)).map { $0.desktopStart == 1 && $0.desktopPick == 1 && $0.desktopDisplays == 2 } == true,
+      "desktopStart round-trips beside desktopPick and the Desktop's stops")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(starts)).map { $0.macName == "Mac mini" && $0.clipboard == 2 } == true,
+      "a reader from before it skips desktopStart")
+var startsHello = picksHello
+startsHello.desktopStart = DesktopDisplays.startGeneration
+check(json(startsHello).contains(#""desktopStart":1"#) && !json(picksHello).contains("desktopStart"), "the hello's desktopStart: only with the switch on")
+check(Wire.decode(HelloBefore.self, from: Wire.encode(startsHello)).map { $0.appVersion == "0.7.1" && $0.files == 1 } == true,
+      "an older host reads the hello, desktopStart skipped (the device starts on the main display)")
+check(Wire.decode(Hello.self, from: Wire.encode(startsHello)).map { $0.desktopStart == 1 && $0.desktopPick == 1 } == true
+      && Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0"}"#.utf8)).map { $0.desktopStart == nil } == true,
+      "the hello's desktopStart round-trips; nil from a device before it")
 let bringWindow = BringToDesktop(window: 812, fill: true), bringApp = BringToDesktop(app: "com.apple.Notes")
 check(json(bringWindow) == #"{"fill":true,"window":812}"# && json(bringApp) == #"{"app":"com.apple.Notes"}"#, "kind 54's JSON: \(json(bringWindow)) \(json(bringApp))")
 check(Wire.decode(BringToDesktop.self, from: Data(#"{"window":812,"fill":true,"later":2}"#.utf8))?.checked() == bringWindow,

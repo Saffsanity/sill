@@ -982,7 +982,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept and main-follow, separated") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow and make-refused, separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -1141,6 +1141,9 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main"], on: true).knobs
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-kept"], on: true).knobs == VDS.TestKnobs(main: true, mainKept: true)
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-follow"], on: true).knobs == VDS.TestKnobs(main: true, mainFollow: true),
       "main, main-kept and main-follow read (macOS makes it the main display; it takes no hand-back; only at a follow in place)")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "make-refused"], on: true).knobs == VDS.TestKnobs(makeRefused: true)
+      && VDS.TestDisplay.madeAt(VDS.Size(widthPt: 1218, heightPt: 800, scale: 2), knobs: VDS.TestKnobs(makeRefused: true)) == nil
+      && VDS.TestDisplay.madeAt(VDS.Size(widthPt: 1218, heightPt: 800, scale: 2), knobs: VDS.TestKnobs()) != nil, "make-refused read: no size comes up")
 
 // 2,000 random lives of a Virtual Desktop whose rate changes (the limit from the Mac or a device, a chosen rate, its device
 // coming and going, the Mac locked and unlocked, a change under way), each change in place against the said display, some
@@ -1797,6 +1800,13 @@ check(minute.nextAllowed == 63 && minute.changes.first == 3, "then 3 s after the
 for i in 0..<5 { minute.removed(at: 70 + Double(i)) }
 check(minute.changes.count == 10 && minute.changes.last == 74, "only the last ten kept")
 check(Life(grace: 5).nextAllowed == -Double.infinity, "no change yet: any time")
+// A device that starts on it (DesktopDisplays.startsOnVirtual) waits what is left of the spacing with nothing streaming.
+var start = Life(grace: 5)
+check(start.startWait(at: 0) == 0, "no change yet: no wait")
+start.made(.virtualDesktop, at: 0); start.removed(at: 10)
+check(start.startWait(at: 10) == 3 && start.startWait(at: 11) == 2 && start.startWait(at: 13) == 0 && start.startWait(at: 60) == 0,
+      "just after it went: the spacing's rest, 3 s at most, then none")
+check(minute.startWait(at: 74) == 0 && minute.nextAllowed > 77, "a minute's changes full: no wait (the main display shows meanwhile), \(minute.nextAllowed)")
 // The lines.
 check(Life.removedLine(.grace, moved: 3, of: 3, to: "Built-in Retina Display", grace: 30)
       == "Virtual Desktop: no device has shown it for 30 s; moved 3 windows to Built-in Retina Display and removed it.", "the grace's line, as the plan words it")
@@ -1974,6 +1984,11 @@ check(Words.panelFootnote(on: true, mac: "Mac mini", size: (1218, 800), hz: 60)
 check(Words.panelFootnote(on: true, mac: "Mac mini", size: nil, hz: 60) == "Tap Desktop to step to it. It is here only while a device shows it.",
       "on with no size said: no size")
 check(Words.sizeLine(widthPt: 800, heightPt: 1218, hz: nil) == "Its size: 800 × 1218.", "a size with no rate")
+check(Words.startRow == "Start on the Virtual Desktop", "Start on the Virtual Desktop's row (Noah, 2026-12-22)")
+check(Words.startFootnote(virtualDesktopOn: true, mac: "Mac mini")
+      == "Connecting goes straight to the Virtual Desktop instead of Mac mini’s main screen. If it can’t be made, the main screen shows.", "…its footnote")
+check(Words.startFootnote(virtualDesktopOn: false, mac: "Studio")
+      == "With Virtual Desktop on, connecting can go straight to it instead of Studio’s main screen.", "…dimmed, what it needs, with the Mac's name")
 check(Words.unpaired(mac: "Mac mini") == "Only a device paired with Mac mini can change this.", "unpaired: why the switch is disabled")
 // Sill for Mac: Settings › Displays' status, the menu's subtitle, the card.
 check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true, seconds: 5) == "Showing on iPad mini: 1218 × 800, 60 Hz",

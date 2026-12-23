@@ -141,6 +141,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// device's own switch took (it sends kind 54 while that is on). Nil from every device before (Sill 0.7.x): a host
     /// keeps Open Apps on the Virtual Desktop for it. Set after the initializer, whose parameters stay as they were.
     public var desktopPick: Int?
+    /// 1 from a device whose Start on the Virtual Desktop is on as it connects (`DesktopDisplays.startGeneration`): a host
+    /// that says `desktopStart` too starts it there when nothing streams yet (DesktopDisplays.startsOnVirtual). Left out with
+    /// the switch off, on a connection a running session moves to, and by every device before; a host before it skips the
+    /// key and starts the device on the main display. Set after the initializer, as `desktopPick`.
+    public var desktopStart: Int?
     /// 1 from a device that takes the Sill Folder's messages (SyncPolicy.generation; docs/files-sync-plan.md §5): a
     /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
     /// device before: a host sends it none of them. 2 (SyncPolicy.folders, §11): it also lists folders inside it, and

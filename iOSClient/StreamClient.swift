@@ -1117,6 +1117,10 @@ final class StreamClient: ObservableObject {
     /// DesktopPick): 1 from a Mac that does, nil from one before it, whose Bring Windows to the Desktop shows dimmed and
     /// which is sent no kind 54. Cleared with the session.
     @Published var hostDesktopPick: Int?
+    /// Whether this session's Mac starts a device on the Virtual Desktop when its hello asks (`WindowList.desktopStart`,
+    /// DesktopDisplays): 1 from a Mac that does, nil from one before it, whose Start on the Virtual Desktop shows dimmed
+    /// and whose stops the Desktop button counts from the main display. Cleared with the session.
+    @Published var hostDesktopStart: Int?
     /// Whether this session's Mac types a device's password at its own lock screen itself (`WindowList.unlockTyping`,
     /// kind 51, UnlockTyping): 1 from a Mac that does, nil from one before it, which the unlock chip offers nothing
     /// on (UnlockPolicy.hostTypes). Cleared with the session.
@@ -2878,8 +2882,11 @@ final class StreamClient: ObservableObject {
     /// The hello for one connection: with this device's own name only when the connection is pinned to a saved
     /// Mac's key (`pinned`; CustomDeviceName.sent), and with the app icon this device shows now
     /// (AppIconNow, issue #495), both read as it is made, so a change since goes with it.
-    static func helloPayload(pinned: Bool) -> Data {
+    /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
+    /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
+    static func helloPayload(pinned: Bool, starts: Bool = true) -> Data {
         var hello = helloBase
+        if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
@@ -2894,13 +2901,13 @@ final class StreamClient: ObservableObject {
     /// and each one's fallback; nothing else goes out on it before the hand-over); a remote dial's
     /// winner before it becomes the session's (`adopt`). Never on a pairing connection, whose one
     /// message is kind 19. Older Macs skip it. Any thread.
-    private func sendHello(on c: NWConnection, pinned: Bool) {
-        let payload = Self.helloPayload(pinned: pinned)
+    private func sendHello(on c: NWConnection, pinned: Bool, starts: Bool = true) {
+        let payload = Self.helloPayload(pinned: pinned, starts: starts)
         let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         c.send(content: message.serialized(), completion: .contentProcessed { _ in })
         #if DEBUG
         if let hello = Wire.decode(Hello.self, from: payload) {
-            print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)\(hello.name == nil ? "" : ", with this device's name")")
+            print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)\(hello.name == nil ? "" : ", with this device's name")\(hello.desktopStart == nil ? "" : ", starting on the Virtual Desktop")")
         }
         #endif
     }
@@ -3165,7 +3172,7 @@ final class StreamClient: ObservableObject {
         // message (inside TLS at a TLS home door). Nothing else goes out on it before the
         // hand-over: what the session sends meanwhile waits in SessionLink (a fence, a hold), which
         // releases it onto `c` only after.
-        sendHello(on: c, pinned: Self.pinsSavedKey(kind == .fromRemote ? homeMoveTrust : session?.home))
+        sendHello(on: c, pinned: Self.pinsSavedKey(kind == .fromRemote ? homeMoveTrust : session?.home), starts: false)
         moving = Move(connection: c, kind: kind, ethernet: ethernet)
         // A move up gives up; a reconnect over the cable (`sessionDead`) has the row as listed for
         // its fallback instead, whose own dial has the move's 5 s.
@@ -4587,6 +4594,7 @@ final class StreamClient: ObservableObject {
         hostDictatedBreaks = nil
         hostRecordings = nil
         hostDesktopPick = nil
+        hostDesktopStart = nil
         hostUnlockTyping = nil
         unlockAnswer = nil
         macBattery = nil
@@ -4760,7 +4768,25 @@ final class StreamClient: ObservableObject {
     var desktopButton: DesktopDisplays.Button {
         let shown = desktopStops
         return DesktopDisplays.button(displays: shown.displays, current: shown.current, names: shown.names,
-                                      desktopStreams: active == .desktop, virtual: shown.virtual)
+                                      desktopStreams: active == .desktop, virtual: shown.virtual,
+                                      virtualFirst: virtualDesktopFirst(shown.virtual))
+    }
+
+    /// Start on the Virtual Desktop, this device's own switch (its Settings, Picture and Display), off unless turned on.
+    static var startsOnVirtualDesktop: Bool {
+        let d = UserDefaults.standard
+        return d.object(forKey: DesktopDisplays.startKey) == nil ? DesktopDisplays.startDefaultOn : d.bool(forKey: DesktopDisplays.startKey)
+    }
+
+    /// Whether the Desktop button counts from the Virtual Desktop (stop `virtual`): that switch on, and a Mac that takes it.
+    func virtualDesktopFirst(_ virtual: Int?) -> Bool {
+        DesktopDisplays.virtualFirst(on: Self.startsOnVirtualDesktop, host: hostDesktopStart, virtual: virtual)
+    }
+
+    /// The switch turned in Settings: stored, and the Desktop button drawn again in its order at once.
+    func setStartsOnVirtualDesktop(_ on: Bool) {
+        objectWillChange.send()
+        UserDefaults.standard.set(on, forKey: DesktopDisplays.startKey)
     }
 
     /// A window list's stops: the button follows them; after this device's own step, the first list that
@@ -4782,7 +4808,7 @@ final class StreamClient: ObservableObject {
         desktopStepSentFrom = nil
         // The stop's own words, as VoiceOver reads the button: "Virtual Desktop, 3 of 3" on the Virtual Desktop's.
         let face = DesktopDisplays.button(displays: count, current: shown, names: list.desktopDisplayNames, desktopStreams: true,
-                                          virtual: list.desktopVirtual)
+                                          virtual: list.desktopVirtual, virtualFirst: virtualDesktopFirst(list.desktopVirtual))
         UIAccessibility.post(notification: .announcement,
                              argument: face.accessibilityValue ?? DesktopDisplays.value(shown, of: count, names: list.desktopDisplayNames))
     }
@@ -5532,6 +5558,7 @@ final class StreamClient: ObservableObject {
                 self.hostDictatedBreaks = list.dictatedBreaks
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
+                if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
                 if self.hostUnlockTyping != list.unlockTyping { self.hostUnlockTyping = list.unlockTyping }
                 if self.macBattery != list.macBattery { self.macBattery = list.macBattery }
                 self.desktopStopsChanged(list)

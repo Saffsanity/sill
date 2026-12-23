@@ -173,6 +173,15 @@ device keeps working with Macs from the first public build on, or each says why
   says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
   `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
   nothing. A later generation says 2 in both places.
+- Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
+  `desktopStart` (1: the device's own switch is on as it connects; left out while it is off, and on a connection a running
+  session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
+  nothing streams yet), in every list, a locked Mac's too. No kind of its own: the device asks for the Desktop as always
+  (kind 6). A host before it skips the hello's key and starts the device on the main display; a device before it never
+  sends it. A device whose Mac does not say it shows the switch dimmed. The device's button may count its stops from the
+  Virtual Desktop: `desktopDisplay` and `desktopVirtual` keep their meaning and their order (the main display first, the
+  Virtual Desktop last), and so does kind 47, whose cycle is one circle wherever a device starts to count. While nothing
+  streams, `desktopDisplay` is the stop the Desktop comes back to or starts on, before its display is made too.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

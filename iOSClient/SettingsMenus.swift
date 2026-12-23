@@ -75,7 +75,7 @@ enum SettingsMenus {
         case virtualDisplay, virtualDesktop, prioritizeSpeed
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
         case appliesNote
-        case bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
+        case startOnVirtual, bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
         /// Stats for Nerds (docs/stats-plan.md): this device's switch, last on the page.
         case statsForNerds
         // Sound, Camera and Microphone (Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the
@@ -128,7 +128,7 @@ enum SettingsMenus {
         var macs: Bool {
             switch self {
             case .notices, .stream, .problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote,
-                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:
+                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:
                 return true
             default:
                 return false
@@ -147,7 +147,7 @@ enum SettingsMenus {
         switch page {
         case .picture:
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
-            return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,
+            return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
                     .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
@@ -163,9 +163,10 @@ enum SettingsMenus {
         }
     }
 
-    /// A row that hangs under another and follows it on its page (Bring Windows to the Desktop under the Virtual
-    /// Desktop, after the note that closes the Mac's rows, whose "every device" is not true of it).
-    static let hangsUnder: [Row: Row] = [.bringWindows: .virtualDesktop]
+    /// A row that hangs under another and follows it on its page (Start on the Virtual Desktop and Bring Windows to the
+    /// Desktop under the Virtual Desktop, after the note that closes the Mac's rows, whose "every device" is not true of
+    /// them).
+    static let hangsUnder: [Row: Row] = [.startOnVirtual: .virtualDesktop, .bringWindows: .virtualDesktop]
 
     /// The page a row is on; nil for the first screen's and for what `content` places.
     static func page(of row: Row) -> Page? {
@@ -224,7 +225,7 @@ enum SettingsMenus {
         case .notices, .problem, .appliesNote, .sillHostNote: return h.macSettings
         case .macStatus: return !h.macSettings
         case .stream, .virtualDisplay, .prioritizeSpeed, .bringWindows, .sendAudio: return h.macSettings
-        case .virtualDesktop: return h.macSettings && h.virtualDesktop
+        case .virtualDesktop, .startOnVirtual: return h.macSettings && h.virtualDesktop
         case .directWireless: return h.macSettings && h.directWireless
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
@@ -407,6 +408,7 @@ enum SettingsMenus {
         case "fullscreen": return .fullScreen
         case "vdesk": return .virtualDesktop
         case "fill": return .virtualDisplay         // Fill the Picture, under Virtual Display (issue #518)
+        case "start": return .startOnVirtual
         case "bring": return .bringWindows
         case "keys": return .keys
         case "camera": return .camera
@@ -436,7 +438,7 @@ enum SettingsMenus {
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
-                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "bring", "keys",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "start", "bring", "keys",
                              "camera", "cameracorner", "hinge", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "away", "awayrate", "smoothing", "tour",
                              "stats"]

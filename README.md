@@ -143,7 +143,8 @@ Sill has layouts of its own.
 - **The Virtual Desktop** gives your device a desktop of its own, after your
   Mac's screens: turn on Add a desktop for your devices in Sill's Settings ›
   Displays on your Mac (off unless you turn it on), or Virtual Desktop in
-  Settings on a device you paired, then tap Desktop to step to it. It takes
+  Settings on a device you paired, then tap Desktop to step to it, or turn on
+  Start on the Virtual Desktop there to connect straight to it. It takes
   your device's size and refresh rate, follows it as it turns, and goes 5
   seconds after no device shows it. An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
