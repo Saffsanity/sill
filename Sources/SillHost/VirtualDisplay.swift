@@ -100,6 +100,8 @@ final class VirtualDisplay {
     /// The backing in pixels each way: the descriptor's maximum, fixed at `init` (`maxPixels`); a mode past it is never
     /// taken (probes P2 and P2b, 2026-11-23).
     let backing: (wide: Int, high: Int)
+    /// Made as an HDR display (`init`'s `hdr`), which it stays for its life, a follow in place included (`applyModes`).
+    let hdr: Bool
 
     /// Zero after `destroy()`.
     private(set) var displayID: CGDirectDisplayID = 0
@@ -143,6 +145,9 @@ final class VirtualDisplay {
     ///     display can later take a size up to it in place by `applyModes` (the Virtual Desktop's room turned, or another
     ///     device's: VirtualDesktopSize.backing; probe P2c's step 4 made a display with the room alone and a square
     ///     backing, and turned it). None by default: the modes' own.
+    ///   - hdr: its modes' transfer function is HDR's from its first settings, so macOS tells apps there is room above white
+    ///     (5 times it, macOS 27.3.1). Never on a live display: it then goes on telling them there is none (measured
+    ///     2026-12-22, HDRPolicy). Needs `hdrProblem` nil; throws without it.
     init(name: String,
          widthPt: Int,
          heightPt: Int,
@@ -152,7 +157,8 @@ final class VirtualDisplay {
          productID: UInt32 = 0x0001,
          serialNum: UInt32 = 1,
          otherModes: [ModeSize] = [],
-         backing: (wide: Int, high: Int)? = nil) throws {
+         backing: (wide: Int, high: Int)? = nil,
+         hdr: Bool = false) throws {
         let modes = Self.modeList(asked: ModeSize(width: widthPt, height: heightPt), others: otherModes)
         for m in modes {
             guard m.width >= 320, m.height >= 240, m.width <= 8192, m.height <= 8192 else {
@@ -169,6 +175,7 @@ final class VirtualDisplay {
         self.productID = productID
         self.serialNum = serialNum
         self.modesListed = modes
+        self.hdr = hdr
 
         // The largest mode's pixels each way, or the backing asked for when that is more: the window server sizes the
         // display's backing for the descriptor's maximum, and takes no mode past it.
@@ -214,7 +221,7 @@ final class VirtualDisplay {
         // macOS 27: which of the two is current at creation depends on what macOS remembered for
         // this vendor/product/serial, so `waitUntilOnline` selects the requested one explicitly
         // with public API.
-        let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz)
+        let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)
         guard try VirtualDisplay.applySettings(settings, to: display) else { throw Failure.applySettingsFailed }
 
         let id = try Runtime.getUInt32(display, "displayID")
@@ -312,7 +319,7 @@ final class VirtualDisplay {
         guard let display = object, displayID != 0 else { throw Failure.noDisplayID }
         let list = Self.modeList(asked: sizes.first ?? ModeSize(width: widthPt, height: heightPt), others: Array(sizes.dropFirst()))
         let rate = newRate ?? refreshHz
-        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate)
+        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)
         guard try VirtualDisplay.applySettings(settings, to: display) else { return false }
         modesListed = list
         widthPt = list[0].width
@@ -387,8 +394,12 @@ final class VirtualDisplay {
 
     /// A `CGVirtualDisplaySettings` listing `modes` (each at `refreshHz`), HiDPI when `scale` is 2: what `init` applies,
     /// and `applyModes` again on the live display. Each mode is made before the settings object, as `init` always did.
-    private static func newSettings(_ modes: [ModeSize], scale: Int, refreshHz: Double) throws -> AnyObject {
-        let made = try modes.map { try Runtime.newMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: refreshHz) }
+    /// `hdr`: each mode with HDR's transfer function.
+    private static func newSettings(_ modes: [ModeSize], scale: Int, refreshHz: Double, hdr: Bool) throws -> AnyObject {
+        let made = try modes.map {
+            hdr ? try Runtime.newMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: refreshHz, transferFunction: hdrTransferFunction)
+                : try Runtime.newMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: refreshHz)
+        }
         let settings = try Runtime.newObject("CGVirtualDisplaySettings")
         try Runtime.setUInt32(settings, "setHiDPI:", scale == 2 ? 1 : 0)
         try Runtime.setObject(settings, "setModes:", made as NSArray)
@@ -417,6 +428,14 @@ final class VirtualDisplay {
         ("CGVirtualDisplaySettings", "setHiDPI:", "v@:I"),
         ("CGVirtualDisplaySettings", "setModes:", "v@:@"),
     ]
+
+    /// The transfer function that makes a mode an HDR one (measured on macOS 27.0.1 and 27.3.1: 1; 2 and 3 do nothing).
+    static let hdrTransferFunction: UInt32 = 1
+    /// The one private method an HDR display needs beside the surface, and its encoding. Not in `privateAPISurface`: without
+    /// it every display but an HDR one is made as before.
+    static let hdrAPI = (cls: "CGVirtualDisplayMode", selector: "initWithWidth:height:refreshRate:transferFunction:", encoding: "@@:IIdI")
+    /// Why no HDR display can be made here; nil when one can.
+    static func hdrProblem() -> String? { methodProblem(cls: hdrAPI.cls, selector: hdrAPI.selector, encoding: hdrAPI.encoding) }
 
     /// Checks the whole private surface without creating anything. Empty means every class
     /// and selector is present with the expected signature; otherwise one line per problem.
@@ -538,6 +557,7 @@ private enum Runtime {
     typealias AllocFn = @convention(c) (AnyClass, Selector) -> UnsafeMutableRawPointer?
     typealias InitObjFn = @convention(c) (UnsafeMutableRawPointer, Selector, AnyObject) -> UnsafeMutableRawPointer?
     typealias InitModeFn = @convention(c) (UnsafeMutableRawPointer, Selector, UInt32, UInt32, Double) -> UnsafeMutableRawPointer?
+    typealias InitHDRModeFn = @convention(c) (UnsafeMutableRawPointer, Selector, UInt32, UInt32, Double, UInt32) -> UnsafeMutableRawPointer?
 
     /// `[[Class alloc] <initSelector>:arg]` for an init taking one object.
     /// alloc returns +1; init consumes it and returns +1, which `takeRetainedValue` adopts.
@@ -556,6 +576,16 @@ private enum Runtime {
         let (initFn, sel) = try initIMP(c, "initWithWidth:height:refreshRate:", "@@:IId", as: InitModeFn.self)
         let raw = try alloc(c)
         guard let obj = initFn(raw, sel, width, height, refreshRate) else { throw VirtualDisplay.Failure.initReturnedNil(name) }
+        return Unmanaged<AnyObject>.fromOpaque(obj).takeRetainedValue()
+    }
+
+    /// `[[CGVirtualDisplayMode alloc] initWithWidth:height:refreshRate:transferFunction:]` (`VirtualDisplay.hdrAPI`).
+    static func newMode(width: UInt32, height: UInt32, refreshRate: Double, transferFunction: UInt32) throws -> AnyObject {
+        let api = VirtualDisplay.hdrAPI
+        let c: AnyClass = try cls(api.cls)
+        let (initFn, sel) = try initIMP(c, api.selector, api.encoding, as: InitHDRModeFn.self)
+        let raw = try alloc(c)
+        guard let obj = initFn(raw, sel, width, height, refreshRate, transferFunction) else { throw VirtualDisplay.Failure.initReturnedNil(api.cls) }
         return Unmanaged<AnyObject>.fromOpaque(obj).takeRetainedValue()
     }
 

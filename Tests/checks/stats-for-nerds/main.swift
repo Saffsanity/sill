@@ -327,6 +327,10 @@ check(S.compactSpoken(f).contains("116 frames a second") && S.compactSpoken(f).h
 let sections = S.sections(f)
 check(sections.map(\.title) == ["Picture", "Network", "Mac", "This iPhone", "Sound"], "the sections: \(sections.map(\.title))")
 func rows(_ title: String, _ s: [S.Section] = sections) -> [String] { s.first { $0.title == title }?.rows.map(\.text) ?? [] }
+var glowing = f
+glowing.room = "Screen up to 2.4× white now, 8× at most"
+check(rows("Picture", S.sections(glowing)) == [rows("Picture")[0], "Screen up to 2.4× white now, 8× at most"] + rows("Picture").dropFirst(), "HDR (a trial): how bright the screen goes, under the codec")
+check(S.sections(glowing)[0].rows[1].spoken == "Screen up to 2.4 times white now, 8 times at most", "and its × spoken")
 check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 120",
                           "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 2 waited for a keyframe · 3 keyframes",
                           "Keyframes asked for: 1"], "Picture: \(rows("Picture"))")

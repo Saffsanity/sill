@@ -17,6 +17,11 @@ final class HEVCDisplayView: UIView {
     private var formatDescription: CMVideoFormatDescription?
     private var waitingForKeyframe = true
     private var lastParameterSets: Data?
+    /// The curve the stream's format says (HDRPicture): `off` is today's 8-bit picture. On `renderQueue`.
+    private var hdr = HDRChoice.off
+    /// The same on main, at each change: the client draws an HDR picture with the system's layer alone, whatever Picture
+    /// Smoothing says, and Stats for Nerds names it.
+    var onHDR: ((HDRChoice) -> Void)?
     /// Picture in Picture paused (PictureInPicturePolicy.frozen): no frame goes onto the layer, which keeps
     /// the last one it showed, until it plays again (`setFrozen`). On `renderQueue`.
     private var frozen = false
@@ -357,6 +362,9 @@ final class HEVCDisplayView: UIView {
         guard status == noErr, let desc else { print("format description failed: \(status)"); return }
         formatDescription = desc
         waitingForKeyframe = true
+        let curve = HDRPicture.curve(desc)
+        let curveChanged = curve != hdr
+        hdr = curve
         ownRenderer?.setFormat(desc)
         decodeTimer = nil
         clock.sized()
@@ -364,6 +372,7 @@ final class HEVCDisplayView: UIView {
         let size = CGSize(width: CGFloat(dimensions.width), height: CGFloat(dimensions.height))
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            if curveChanged { self.showRange(curve) }
             self.pointerVideoSize = size
             self.onVideoSize?(size)
             self.placeCursor()
@@ -373,6 +382,19 @@ final class HEVCDisplayView: UIView {
         // Remove the last frame too: switching sources should show black until the new keyframe,
         // not the previous window frozen in place.
         displayLayer.flushAndRemoveImage()
+    }
+
+    /// An HDR picture may be brighter than white; today's leaves the layer as it always was. Main thread.
+    private func showRange(_ curve: HDRChoice) {
+        if #available(iOS 26.0, *) {
+            displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard
+        } else {
+            displayLayer.wantsExtendedDynamicRangeContent = curve.isOn
+        }
+        #if DEBUG
+        print("display: \(HDRWords.codec(curve))")
+        #endif
+        onHDR?(curve)
     }
 
     /// Picture in Picture's pause (`on`) and play: paused, frames are dropped before they are decoded and the
@@ -516,6 +538,8 @@ final class HEVCDisplayView: UIView {
         formatDescription = nil
         lastParameterSets = nil
         waitingForKeyframe = true
+        let wasHDR = hdr.isOn
+        hdr = .off
         #if DEBUG
         interruptedAt = nil
         #endif
@@ -526,6 +550,7 @@ final class HEVCDisplayView: UIView {
         flushAfterOwn = false
         // The pointer's copy of the size is main-thread state; the client zeroes its own alongside.
         DispatchQueue.main.async { [weak self] in
+            if wasHDR { self?.showRange(.off) }
             self?.streamRate = nil
             self?.pointerVideoSize = .zero
             self?.placeCursor()
@@ -612,8 +637,10 @@ final class HEVCDisplayView: UIView {
         // when the route says so (always but with Picture Smoothing). Its decoder gone, it waits for a keyframe by itself
         // (PictureSmoothing.feed), so the system's layer beside it goes on; the keyframe it starts again at is told as any
         // that ends a wait, or the client would go on asking the Mac for one.
+        // Never an HDR picture, which it would draw in 8 bits with its light wrong: the client gives those to the system's
+        // layer alone (`onHDR`), a moment after their format came.
         var back = resuming
-        if let ownRenderer {
+        if let ownRenderer, !hdr.isOn {
             clock.came(at: arrived, own: true, stamp: stamp, turn: turn)
             switch ownRenderer.decode(sample, isKeyframe: isKeyframe, arrived: arrived, at: turn?.at) {
             case .wait: if !feedsSystem { waitedCount += 1 }
@@ -641,7 +668,7 @@ final class HEVCDisplayView: UIView {
         #endif
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
-        if ownRenderer == nil { clock.came(at: arrived, own: false, stamp: stamp, turn: turn) }
+        if ownRenderer == nil || hdr.isOn { clock.came(at: arrived, own: false, stamp: stamp, turn: turn) }
         displayLayer.enqueue(sample)
         if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {

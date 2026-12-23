@@ -802,7 +802,7 @@ private struct VirtualDisplayPane: View {
                                   size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
                                   tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
-                                  known: settings.knownDevices)
+                                  known: settings.knownDevices, hdr: $settings.config.hdr)
             // A Mac with no working screen (PR #200, #61, #298): Sill's own display, on by default (Noah on #61), with a
             // switch of its own (Noah, 2026-11-18: "Anything that it would make sense to add a toggle to you should add a
             // toggle"), apart from "Stream from a virtual display", which is the windows'. A row while the display exists.
@@ -865,6 +865,8 @@ struct VirtualDesktopSection: View {
     let tryAgain: (() -> Void)?
     /// The devices this Mac knows (HostSettings.knownDevices), for Custom…'s ceiling and lines.
     var known: [VirtualDesktopBudget.Device] = []
+    /// Color, HDR's choice (HostConfig.hdr, a trial): its row only on a Mac that can stream it (`snapshot.hdrAvailable`).
+    var hdr: Binding<HDRChoice>?
 
     /// Custom…'s fields: what is typed, before Use This Size takes it.
     @State private var customOpen: Bool
@@ -880,9 +882,10 @@ struct VirtualDesktopSection: View {
     /// size in use when it is one typed, else empty.
     init(on: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
          snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
-         draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
+         hdr: Binding<HDRChoice>? = nil, draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
         _on = on; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
+        self.hdr = hdr
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
         _customOpen = State(initialValue: draft != nil || typed != nil)
         _widthText = State(initialValue: draft?.width ?? typed.map { String($0.width) } ?? "")
@@ -915,6 +918,10 @@ struct VirtualDesktopSection: View {
                     }
                 }
             }
+            if snapshot.hdrAvailable, let hdr {
+                LabeledContent(HDRWords.row) { ColorSegments(choice: hdr) }
+                    .disabled(!on)
+            }
             LabeledContent("Status") {
                 HStack(spacing: 8) {
                     Text(statusText).multilineTextAlignment(.trailing)
@@ -932,6 +939,7 @@ struct VirtualDesktopSection: View {
                 Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
                 Footnote(DesktopPick.macFootnote)
                 Footnote(VirtualDesktopWords.pickersFootnote)
+                if snapshot.hdrAvailable, hdr != nil { Footnote(HDRWords.macFootnote) }
                 if !customOpen, Self.wide(size) { Footnote(VirtualDesktopWords.wideFootnote) }
             }
         }
@@ -1062,6 +1070,7 @@ struct VirtualDesktopSection: View {
         if let d = snapshot.sillDisplay, d.virtualDesktop {
             return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown,
                                               seconds: wait.rawValue)
+                + (vd.shown && snapshot.hdr.runs.isOn ? HDRWords.macStatus : "")
         }
         if !accessibility { return VirtualDesktopWords.withoutAccessibility }
         return VirtualDesktopWords.available

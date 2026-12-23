@@ -57,6 +57,7 @@ final class HEVCEncoder {
     private let fps: Int
     private let bitrate: Int
     private let prioritizeSpeed: Bool
+    let hdr: HDRChoice
     /// The session frames go into. It changes only in `submit`, on `encodeQueue`, when a new one
     /// replaces it; read there and in `deinit`.
     private var session: VTCompressionSession?
@@ -136,8 +137,9 @@ final class HEVCEncoder {
         return n != 0
     }()
 
+    /// `hdr`: the curve of the 10-bit frames it is given (HDRPolicy.encoderProperties); off: today's 8-bit ones.
     init(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool, software: Bool = false,
-         quiet: Bool = false) throws {
+         quiet: Bool = false, hdr: HDRChoice = .off) throws {
         self.width = width
         self.height = height
         self.software = software
@@ -145,13 +147,14 @@ final class HEVCEncoder {
         self.fps = fps
         self.bitrate = bitrate
         self.prioritizeSpeed = prioritizeSpeed
+        self.hdr = hdr
         // A hardware stream session at a high rate lets a second frame in beside the one being encoded
         // (EncoderSecondPlace has why and the measurements); a probe's session (quiet) keeps one, as before.
         mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
                                                                           stored: UserDefaults.standard.string(forKey: EncoderSecondPlace.key)))
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
-                                       software: software)
+                                       software: software, hdr: hdr)
         if !software, !quiet, Self.replacingSlowSessions { slowState = EncoderSlowState(now: CACurrentMediaTime()) }
 
         let t = DispatchSource.makeTimerSource(queue: watchdogQueue)
@@ -184,7 +187,7 @@ final class HEVCEncoder {
     /// A session with this encoder's settings, ready for its first frame: the stream's first, and
     /// each one that replaces a session settled in the slow state.
     private static func makeSession(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool,
-                                    software: Bool) throws -> VTCompressionSession {
+                                    software: Bool, hdr: HDRChoice) throws -> VTCompressionSession {
         var s: VTCompressionSession?
         var spec: [CFString: Any] = [:]
         if software { spec[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder] = false }
@@ -208,6 +211,13 @@ final class HEVCEncoder {
         set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
         if prioritizeSpeed || software, #available(macOS 14.0, *) {
             set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
+        }
+        // HDR: Main 10 in the chosen curve, over the 8-bit profile above. A colour refused would show wrong on every device.
+        for p in HDRPolicy.encoderProperties(hdr) {
+            let status = VTSessionSetProperty(session, key: p.key, value: p.value)
+            guard status != noErr else { continue }
+            print("HDR: the encoder refused \(p.key) (\(status))")
+            if p.must { VTCompressionSessionInvalidate(session); throw EncoderError.create(status) }
         }
         VTCompressionSessionPrepareToEncodeFrames(session)
         return session
@@ -525,9 +535,9 @@ final class HEVCEncoder {
     /// on (making one takes tens of ms, which must count against no frame's clock); `submit` hands
     /// the next frame to it. One that cannot be made leaves the stream on the old one.
     private func makeReplacement() {
-        let (w, h, fps, bitrate, speed) = (width, height, fps, bitrate, prioritizeSpeed)
+        let (w, h, fps, bitrate, speed, hdr) = (width, height, fps, bitrate, prioritizeSpeed, hdr)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: false)
+            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: false, hdr: hdr)
             guard let self else { if let made { HEVCEncoder.retire(made) }; return }
             self.lock.lock()
             let taken = made != nil && !self.mailbox.dead

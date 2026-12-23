@@ -1,0 +1,19 @@
+# HDR on the Virtual Desktop (a trial, 2026-12-23; StreamProtocol's HDR.swift): its row, Color, in Settings, Picture and Display, under
+# Virtual Desktop, and the notice when the Mac's encoder can't hold the rate, on the agents' Duo (iOS 27.1). The simulator's
+# screen shows no HDR, so -SillHDRScreen 1 says it does.
+#   Scripts/harness-photos.sh Scripts/harness-photos/hdr-duo.cases
+hdr-cover-sdr         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdroff -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
+hdr-cover-pq          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrpq -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
+hdr-cover-hlg         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrhlg -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
+hdr-cover-other       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrother -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
+hdr-cover-no-vd       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrnovd -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
+hdr-cover-ax3         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrpq -SillHDRScreen 1 -SillSettingsScroll hdr -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+hdr-cover-no-screen   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdroff -SillHDRScreen 0 -SillSettingsScroll vdesk --pose=closed-upright
+hdr-flat-sdr          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase hdroff -SillHDRScreen 1 -SillSettingsScroll hdr
+hdr-flat-hlg          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase hdrhlg -SillHDRScreen 1 -SillSettingsScroll hdr
+hdr-flat-pq           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase hdrpq -SillHDRScreen 1 -SillSettingsScroll hdr
+# The notice: over the trackpad upright, in the picture's corner without one; and Settings' callout.
+notice-cover          -SillLayout 466x678 -SillHinge closed -SillActive desktop -SillSettingsCase hdrbehind -SillHDRScreen 1 --pose=closed-upright
+notice-flat           -SillLayout 669x951 -SillHinge flat -SillActive desktop -SillSettingsCase hdrbehind -SillHDRScreen 1
+notice-open-sideways  -SillLayout 951x669 -SillHinge flat -SillActive desktop -SillSettingsCase hdrbehind -SillHDRScreen 1
+notice-settings       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrbehind -SillHDRScreen 1 --pose=closed-upright

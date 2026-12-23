@@ -161,6 +161,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// a host sends it no kind 64. Said whatever the device's own Keyboard for Text Fields says (TextFocusAsk).
     public var textFocus: Int?
 
+    /// 1 from a device whose screen shows HDR (`HDRWire.generation`, HDR.swift): a host may send it a 10-bit picture. Nil from
+    /// one whose screen can't, and from every device before it: while one is connected, every device gets the 8-bit picture.
+    /// Set after the initializer.
+    public var hdr: Int?
+
     /// The app icon this device shows on its Home Screen, by its name in Sill's Settings there ("original",
     /// "retroSunshine": AppIconChoice's raw value; issue #495): Sill for Mac's menu bar icon can match it. Display only,
     /// and only from a paired key. A string, never an enum: a Mac reads a name it does not know as the original's

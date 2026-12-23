@@ -243,8 +243,9 @@ final class MetalStreamRenderer {
         onNeedsKeyframe?()
     }
 
-    fileprivate static func makeSession(_ format: CMVideoFormatDescription) -> VTDecompressionSession? {
-        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+    /// `pixels`: what it decodes into; this renderer draws BGRA.
+    fileprivate static func makeSession(_ format: CMVideoFormatDescription, pixels: OSType = kCVPixelFormatType_32BGRA) -> VTDecompressionSession? {
+        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: pixels,
                                            kCVPixelBufferMetalCompatibilityKey: true]
         var made: VTDecompressionSession?
         let status = VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil,
@@ -433,7 +434,9 @@ final class DecodeTimer {
     private var times: [Double] = []        // under `lock`
 
     init?(_ format: CMVideoFormatDescription, said: @escaping (Double) -> Void) {
-        guard let session = MetalStreamRenderer.makeSession(format) else { return nil }
+        // An HDR picture into its own 10 bits, as iOS's layer has it: into BGRA the turn into it would be timed too.
+        let pixels = HDRPicture.curve(format).isOn ? HDRPicture.decodedFormat : kCVPixelFormatType_32BGRA
+        guard let session = MetalStreamRenderer.makeSession(format, pixels: pixels) else { return nil }
         self.session = session
         self.said = said
     }

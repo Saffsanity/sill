@@ -1,4 +1,5 @@
 import CoreGraphics
+import StreamProtocol
 
 /// The host's knobs, as one value. The CLI streams with `standard` (plus its --virtual-display and
 /// --direct-wireless flags); the menu bar app starts from `app`, the same values with the virtual display
@@ -297,6 +298,13 @@ package struct HostConfig: Equatable, Sendable {
     /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
     package var fillPicture = true
 
+    /// HDR on the Virtual Desktop (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in HLG or
+    /// PQ, while every connected device's screen shows HDR. Off in both `standard` and `app` until Noah has compared the
+    /// two. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=hlg|pq`) and from a paired device's
+    /// Settings, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`). A change makes the Virtual
+    /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
+    package var hdr = HDRChoice.off
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
@@ -522,6 +530,7 @@ package struct HostConfig: Equatable, Sendable {
         if virtualDesktopHz != new.virtualDesktopHz {
             parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
         }
+        if hdr != new.hdr { parts.append("\(HDRWords.row) \(HDRWords.name(hdr)) → \(HDRWords.name(new.hdr))") }
         if fillPicture != new.fillPicture { parts.append("fill the picture \(onOff(fillPicture)) → \(onOff(new.fillPicture))") }
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")

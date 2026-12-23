@@ -77,6 +77,8 @@ enum StatsForNerds {
         var pixelWidth: Int?
         var pixelHeight: Int?
         var codec: String?
+        /// While HDR shows: how bright this screen goes, now and at most (HDRWords.room).
+        var room: String?
         /// The Mac's capture scale (kind 16's Resolution: 1 is every pixel of a Retina screen).
         var scale: Double?
         /// The frames a second the Mac streams at (kind 16's running stream), why it is fewer than this screen shows where
@@ -293,6 +295,7 @@ enum StatsForNerds {
         if let c = f.codec { first.append(c) }
         if let s = f.scale { first.append("scale \(number(s))×") }
         if !first.isEmpty { picture.append(Row(text: first.joined(separator: " · "), spoken: first.joined(separator: ", ").replacingOccurrences(of: "×", with: " by "))) }
+        if let room = f.room { picture.append(Row(text: room, spoken: room.replacingOccurrences(of: "×", with: " times"))) }
         var rate = "\(f.arriving) fps arriving"
         var rateSpoken = "\(f.arriving) frames a second arriving"
         if let shown = f.shown { rate += " · \(shown) shown"; rateSpoken += ", \(shown) shown" }

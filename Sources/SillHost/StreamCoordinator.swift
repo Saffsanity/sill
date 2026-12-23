@@ -447,6 +447,29 @@ package final class StreamCoordinator {
     // their hello until a stream starts (`select`'s end): a device that joins a stream, or whose first one has started, is
     // moved nowhere by it later.
     private var virtualStarters = Set<ObjectIdentifier>()
+
+    // HDR on the Virtual Desktop (a trial; HDRPolicy, HostConfig.hdr): what each connected device's hello said of it (nil:
+    // none yet, since `at`), the curve that streams now, whether it failed this run, how the encoder holds the rate, and a
+    // test host's hook with what its said display is.
+    private var hdrDevices: [ObjectIdentifier: (said: Int??, at: Double)] = [:]
+    private var hdrRuns = HDRChoice.off
+    private var hdrRefused = false
+    private var hdrPace: HDRPolicy.Pace?
+    private var testHDR = false
+    private var testHDRSteps: [(choice: HDRChoice, at: Double)] = []
+    private var testDisplayHDR: Bool?
+    /// Whether this Mac can stream HDR at all (HDRPolicy.macCan): looked up once, by a host that could make a display.
+    private lazy var hdrMacCan: Bool = {
+        if testHDR { return testVirtualDesktop }
+        guard appKitLoop, !synthetic else { return false }
+        #if arch(arm64)
+        let silicon = true
+        #else
+        let silicon = false
+        #endif
+        return HDRPolicy.macCan(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion, appleSilicon: silicon,
+                                displayTakesIt: VirtualDisplay.hdrProblem() == nil)
+    }()
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -862,6 +885,10 @@ package final class StreamCoordinator {
         let vdHook = VirtualDesktopLife.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                  stops: displaysHook.stops != nil, wait: config.virtualDesktopWait.seconds)
         testVirtualDesktop = vdHook.on
+        let hdrHook = HDRPolicy.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks))
+        testHDR = hdrHook.on
+        testHDRSteps = hdrHook.steps
+        if let line = hdrHook.line { print(line) }
         testVirtualDesktopGrace = vdHook.grace
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
         let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on || testHeadless.path != nil)
@@ -1203,6 +1230,8 @@ package final class StreamCoordinator {
                 self.filesTakers.remove(id)
                 self.desktopPickers.remove(id)
                 self.virtualStarters.remove(id)
+                self.hdrDevices[id] = nil
+                self.lookAtHDR()
                 self.syncTakers.remove(id)
                 self.padTakers.remove(id)
                 self.syncFolderTakers.remove(id)
@@ -1449,6 +1478,13 @@ package final class StreamCoordinator {
                     self.virtualStarters.insert(id)
                 }
             }
+            // Whether its screen shows HDR: the stream is 10-bit only while every device's does (HDRPolicy).
+            let hdr = hello.hdr
+            Task { @MainActor in
+                guard let self, self.connections[id] != nil else { return }
+                self.hdrDevices[id] = (.some(hdr), CFAbsoluteTimeGetCurrent())
+                self.lookAtHDR()
+            }
             // Files from the Mac go only to a device whose hello takes them (FileHub, docs/files-plan.md §5.1).
             if (hello.files ?? 0) >= FilePolicy.deviceTakes {
                 Task { @MainActor in self?.filesHello(id) }
@@ -1510,6 +1546,8 @@ package final class StreamCoordinator {
             let encoded = counts["enc.out"] ?? 0
             Task { @MainActor in
                 self?.status.update { $0.encodedFPS = encoded }
+                self?.hdrSecond(encoded: encoded, skipped: counts["enc.mailboxDrop"] ?? 0)
+                if self?.status.snapshot.hdr.without == "" { self?.publishHDR() }      // its name came with its stats
                 self?.sendMacStats(counts)
             }
         }
@@ -1688,6 +1726,15 @@ package final class StreamCoordinator {
             if !hardwareResponds { enterSoftwareFallback(afterHang: false) }
         }
         if virtualDisplay { enableVirtualDisplay() }
+        // TEST ONLY (SILL_TEST_HDR): HDR's choice changed as a person's.
+        for step in testHDRSteps {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(step.at))
+                var next = self.target
+                next.hdr = step.choice
+                self.setTarget(next)
+            }
+        }
         // The Virtual Desktop's chosen size: what this Mac's encoder carries of it (part B), once the launch probe is done.
         lookAtVirtualDesktopEncoder()
         // The Apps list: this Mac's own disk at once; its other volumes too once a device connects
@@ -1943,6 +1990,12 @@ package final class StreamCoordinator {
         // How long it stays once no device shows it (Settings › Displays; the Mac's alone): the rule looks again at once, so a
         // shorter wait already over removes it now (the spacing still holds), and a longer one keeps it. A test host's own
         // grace (SILL_TEST_VD_GRACE) stays.
+        // HDR: the Virtual Desktop made anew for off to on and back, the stream alone started again between HLG and PQ. A
+        // choice made again is tried again.
+        if old.hdr != next.hdr {
+            hdrRefused = false
+            lookAtHDR()
+        }
         if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
             desktopLife.graceSeconds = next.virtualDesktopWait.seconds
             lookAtVirtualDesktop()
@@ -2784,6 +2837,7 @@ package final class StreamCoordinator {
             refreshVirtualDesktop()
             let (ok, refused) = DeviceSettings.accepted(change, virtualDisplayAvailable: appKitLoop,
                                                         virtualDesktopAvailable: status.snapshot.virtualDesktop.available,
+                                                        hdrAvailable: hdrMacCan,
                                                         fromRemote: routes[id].map { $0.isRemote } ?? true,
                                                         paired: sessionPaired(id))
             if !refused.isEmpty { print("Settings from \(who) refused: \(refused.joined(separator: ", "))") }
@@ -3675,8 +3729,9 @@ package final class StreamCoordinator {
             if pendingStageCaptureRefresh != nil {
                 Task { @MainActor in await self.refreshStageCaptureIfNeeded() }
             }
-            // The Virtual Desktop: shown now or no longer (its grace starts), looked at once this switch is over.
-            Task { @MainActor in self.lookAtVirtualDesktop() }
+            // The Virtual Desktop: shown now or no longer (its grace starts), looked at once this switch is over; and HDR,
+            // where a device came or went meanwhile.
+            Task { @MainActor in self.lookAtVirtualDesktop(); self.lookAtHDR() }
         }
 
         await capture.stop()
@@ -3713,6 +3768,7 @@ package final class StreamCoordinator {
         releaseKeysOfDevicesThatLeft()
         injector.stopRepeating()            // nor does a held key repeat into the next source (KeyRepeat)
         encoder = nil                  // deinit invalidates the VT session
+        hdrRuns = .off; hdrPace = nil
         server.resetForNewStream()          // every client waits for the next parameter sets + keyframe
         lastParameterSets = nil             // and the new stream's first go out as a new frame (DisplayWake)
         // New settings take effect here, between pipelines, before the rate, the scale and the
@@ -3957,6 +4013,7 @@ package final class StreamCoordinator {
         case .desktop:
             // The Desktop asked for on the Virtual Desktop's stop: made first, so its capture is built on it (phase 2b; the
             // spacing may hold it back, and the Desktop shows the main display meanwhile).
+            await hdrHellos()
             await ensureVirtualDesktop()
             if !lockAllowed.display {
                 // A locked Mac's Desktop (LockPolicy): the placeholder, a black still and no capture.
@@ -4352,8 +4409,13 @@ package final class StreamCoordinator {
             (width, height) = held
         }
         let displayHz = shownHz(source, picture: picture, staged: sourceRect != nil)
-        let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
-                                  software: useSoftwareEncoder)
+        // 10-bit only for the Desktop on Sill's own HDR display, with every device able to show it (HDRPolicy).
+        let hdr = source == .desktop && picture == .display ? HDRPolicy.runs(hdrSeen()) : .off
+        let enc: HEVCEncoder
+        do {
+            enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
+                                  software: useSoftwareEncoder, hdr: hdr)
+        } catch { throw hdrFailed(hdr, "the encoder refused it (\(error))", error) }
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
                 guard let enc else { return }
@@ -4365,12 +4427,12 @@ package final class StreamCoordinator {
             let now = Date().timeIntervalSince1970
             if let ps = parameterSets {
                 let sets = ps.encoded()
-                server.broadcast(StreamMessage(kind: .parameterSets, timestamp: now, isKeyframe: true, payload: sets), picture: picture)
+                server.broadcast(StreamMessage(kind: .parameterSets, timestamp: now, isKeyframe: true, payload: sets), picture: picture, hdr: hdr.isOn)
                 // Every keyframe repeats them; a new frame size goes out with the first that differ.
                 let sentAt = CFAbsoluteTimeGetCurrent()
                 Task { @MainActor in self?.parameterSetsSent(sets, at: sentAt) }
             }
-            server.broadcast(StreamMessage(kind: .frame, timestamp: now, isKeyframe: isKey, payload: data), picture: picture)
+            server.broadcast(StreamMessage(kind: .frame, timestamp: now, isKeyframe: isKey, payload: data), picture: picture, hdr: hdr.isOn)
         }
         if source == .desktop, picture != .placeholder, desktopStartsToFail > 0 {
             // TEST ONLY (SILL_TEST_DESKTOP_FAIL, a --synthetic host): this start fails where the capture
@@ -4388,14 +4450,19 @@ package final class StreamCoordinator {
             stillCapture.start(width: width, height: height)
         } else if let filter {
             capture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
-            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz,
-                                    showsCursor: false, sourceRect: sourceRect,
-                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale))
+            do {
+                try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz,
+                                        showsCursor: false, sourceRect: sourceRect,
+                                        scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
+            } catch { throw hdrFailed(hdr, "its capture did not start (\(error))", error) }
         } else {
             syntheticCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
-            syntheticCapture.start(width: width, height: height, fps: fps)
+            syntheticCapture.start(width: width, height: height, fps: fps, hdr: hdr)
         }
         encoder = enc
+        hdrRuns = hdr
+        hdrPace = hdr.isOn ? HDRPolicy.Pace(rate: fps) : nil
+        publishHDR()
         encoderAsked = asked
         placeholderStreams = picture == .placeholder
         self.asItIs = asItIs             // before `active`, whose change asks where the pointer and input land
@@ -4405,7 +4472,7 @@ package final class StreamCoordinator {
         streamDisplayScale = displayScale
         streamDisplayHz = displayHz
         injector.displayScale = displayScale
-        print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps")
+        print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps" + (hdr.isOn ? ", \(HDRPolicy.words(hdr))" : ""))
         // The card names Sill's own display when the Desktop shows it (a Mac with no working screen).
         let onSills = kind == .desktop && picture == .display && headlessDisplay != nil && desktopOnSills(desktopStreamDisplay)
         status.update {
@@ -5964,6 +6031,7 @@ package final class StreamCoordinator {
             $0.virtualDesktop.available = note == nil
             $0.virtualDesktop.note = note
             $0.virtualDesktop.shown = shown
+            $0.hdrAvailable = hdrMacCan
         }
     }
 
@@ -5987,6 +6055,7 @@ package final class StreamCoordinator {
         s.guardHolds = displayGuard?.holds ?? false
         s.exists = displays.exists(.desktop)
         s.shares = virtualDesktopShares
+        s.remakes = HDRPolicy.remakes(hdrSeen())
         // A test host's screens are SILL_TEST_DISPLAYS' stops, unless SILL_TEST_HEADLESS scripts them.
         if testVirtualDesktop, testHeadlessFile == nil, let stops = catalog.testDisplays {
             s.realScreens = stops.filter { $0.role == .screen && $0.online }.count
@@ -6143,6 +6212,8 @@ package final class StreamCoordinator {
         let screen = follows ? vp.flatMap(Self.screen) : nil
         let works = follows ? vp.flatMap(worksSize) : nil
         let pixels = VirtualDesktopSize.pixelWords(asked, space: space, screen: screen)
+        // HDR from its first settings, or never in its life (HDRPolicy).
+        let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))
         sayVirtualDesktopWaited(.make, now: now)
         // The guard's marker from just before the private calls until Sill has lived with the display, or it failed (#380;
         // SillDisplays).
@@ -6152,6 +6223,7 @@ package final class StreamCoordinator {
             // TEST ONLY: said, never made (SillDisplays.say); one more test stop, at the size and rate a Mac's would be asked for.
             displays.say(.desktop)
             desktopLife.made(.virtualDesktop, at: now)
+            testDisplayHDR = hdr
             testVirtualDisplay = VirtualDesktopSize.TestDisplay(made: asked, backing: backing, hz: hz, knobs: testVirtualDesktopKnobs)
             // What it came up at, as Noah's probes P3 and P4 saw macOS make a size (nil: at no mode, as a Mac's that never
             // comes up): an iPhone's not kept is made again at the size that works, as a Mac's.
@@ -6176,8 +6248,9 @@ package final class StreamCoordinator {
         let made: VirtualDisplay
         do {
             made = try displays.make(.desktop, widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, refreshHz: Double(hz),
-                                     backing: (backing.wide, backing.high))
+                                     backing: (backing.wide, backing.high), hdr: hdr)
         } catch {
+            if hdr { await makeWithoutHDR("\(error)"); return }
             if await notKeptAtMake(asked, came: nil, works: works) { return }
             virtualDesktopFailed("\(error)")
             return
@@ -6199,12 +6272,14 @@ package final class StreamCoordinator {
         guard b.width > 0 else {
             displays.remove(.desktop)
             desktopLife.removed(at: CFAbsoluteTimeGetCurrent())
+            if hdr { await makeWithoutHDR("the display never came up"); return }
             if await notKeptAtMake(asked, came: nil, works: works) { return }
             virtualDesktopFailed("it never came up (asked \(asked.widthPt)×\(asked.heightPt) @\(asked.scale)× at \(hz) Hz)")
             return
         }
         let came = VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: newDisplay.currentScale)
         if await notKeptAtMake(asked, came: came, works: works) { return }
+        if hdr { print("HDR: the Virtual Desktop is an HDR display (id \(newDisplay.displayID)): \(Self.headroomWords(newDisplay.displayID)).") }
         let cameHz = CGDisplayCopyDisplayMode(newDisplay.displayID).map { Int($0.refreshRate.rounded()) }.flatMap { $0 > 0 ? $0 : nil } ?? hz
         _ = await displays.waitUntilListed(newDisplay, as: .desktop, timeout: 3)
         guard headlessDisplay === newDisplay, !shuttingDown else { return }
@@ -6225,6 +6300,102 @@ package final class StreamCoordinator {
         await catalog.refreshWindows()
         // The windows Sill moved off it before, back in their places (or the same share of its new area).
         bringVirtualDesktopWindowsBack(to: newDisplay.bounds)
+    }
+
+    // MARK: HDR on the Virtual Desktop (a trial; HDRPolicy)
+
+    /// What HDRPolicy's rules see now. `making`: the Virtual Desktop is about to be made, so there is no display yet.
+    private func hdrSeen(making: Bool = false) -> HDRPolicy.Seen {
+        let now = CFAbsoluteTimeGetCurrent()
+        var s = HDRPolicy.Seen()
+        s.choice = config.hdr
+        s.macCan = hdrMacCan
+        s.refused = hdrRefused
+        s.software = useSoftwareEncoder && !testHDR
+        s.onSills = testVirtualDesktop ? desktopStreamDisplay == Self.testVirtualDesktopID : desktopOnSills(desktopStreamDisplay)
+        s.displayHDR = making ? nil : testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr
+        s.devices = connections.keys.map { id in
+            hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) } ?? .no
+        }
+        return s
+    }
+
+    /// A device connected: its hello is waited for, and looked at again once it is late.
+    private func hdrArrived(_ id: ObjectIdentifier) {
+        guard hdrDevices[id] == nil else { return }
+        hdrDevices[id] = (nil, CFAbsoluteTimeGetCurrent())
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(HDRPolicy.helloWait + 0.05))
+            if let d = self.hdrDevices[id], d.said == nil { self.lookAtHDR() }
+        }
+    }
+
+    /// While HDR is chosen, the hellos still on their way, a second at most: a Virtual Desktop made before them would be an
+    /// ordinary one, and made anew a moment later.
+    private func hdrHellos() async {
+        guard hdrSeen().wanted, catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice else { return }
+        let end = CFAbsoluteTimeGetCurrent() + HDRPolicy.helloWait
+        while hdrSeen().devices.contains(.waiting), CFAbsoluteTimeGetCurrent() < end, !shuttingDown {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// The choice, a device or the display changed: the Virtual Desktop made anew when it has to be (its own rule, spaced as
+    /// every change of it), else the stream started again when it should run the other way. Nothing during a switch, whose end
+    /// looks again.
+    private func lookAtHDR() {
+        guard !shuttingDown else { return }
+        publishHDR()
+        guard !switching, !virtualDesktopChanging else { return }
+        let seen = hdrSeen()
+        if HDRPolicy.remakes(seen), desktopLife.role == .virtualDesktop { lookAtVirtualDesktop(); return }
+        // The last device leaving ends the stream anyway: never started again for that.
+        guard active == .desktop, !connections.isEmpty, !placeholderStreams, HDRPolicy.runs(seen) != hdrRuns else { return }
+        Task { @MainActor in
+            guard self.active == .desktop, !self.connections.isEmpty, !self.switching, !self.virtualDesktopChanging, !self.placeholderStreams,
+                  HDRPolicy.runs(self.hdrSeen()) != self.hdrRuns else { return }
+            await self.select(.desktop)
+        }
+    }
+
+    /// The pipeline could not start in HDR: one line, HDR off until it is chosen again, and the Desktop's one more try
+    /// (`startDesktopAgain`) starts it with today's picture. `error` as it came, for the caller to throw on.
+    private func hdrFailed(_ hdr: HDRChoice, _ what: String, _ error: Error) -> Error {
+        if hdr.isOn {
+            print(HDRPolicy.refusedLine(what))
+            hdrRefused = true
+        }
+        return error
+    }
+
+    /// The second the stats line just closed, while HDR streams: whether the encoder holds the rate, told to every device.
+    private func hdrSecond(encoded: Int, skipped: Int) {
+        guard hdrPace != nil else { return }
+        let before = hdrPace?.keepsUpAt
+        hdrPace?.second(encoded: encoded, skipped: skipped)
+        guard hdrPace?.keepsUpAt != before else { return }
+        if let about = hdrPace?.keepsUpAt {
+            print("HDR: the encoder holds about \(about) of \(fps) frames a second in \(HDRPolicy.words(hdrRuns)); the devices are told.")
+        }
+        publishHDR()
+    }
+
+    /// Kind 16's `hdr` and Sill for Mac's status, when they changed.
+    private func publishHDR() {
+        guard hdrMacCan else { return }
+        let seen = hdrSeen()
+        var state = HDRState(running: hdrRuns.isOn ? hdrRuns.rawValue : nil, keepsUpAt: hdrPace?.keepsUpAt)
+        if seen.wanted {
+            // The first by name of those that can't; one not named yet only while no other is.
+            let now = CFAbsoluteTimeGetCurrent()
+            let names = connections.keys.filter { id in
+                hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) == .no } ?? false
+            }.map { id in status.snapshot.devices.first { $0.id == id }?.name ?? "" }
+            state.without = names.filter { !$0.isEmpty }.min() ?? names.first
+        }
+        guard state != status.snapshot.hdr else { return }
+        status.update { $0.hdr = state }
+        publishSettings()
     }
 
     // MARK: The main display beside the Virtual Desktop (MainDisplay; #576, #535)
@@ -6322,6 +6493,21 @@ package final class StreamCoordinator {
         testVirtualDisplay = nil
         await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
         return true
+    }
+
+    /// The HDR display was not made or never came up (`why`): one line, HDR off until it is chosen again, and the Virtual
+    /// Desktop made at once as the ordinary one it always was, so the Desktop never goes without it.
+    private func makeWithoutHDR(_ why: String) async {
+        print(HDRPolicy.refusedLine("the Virtual Desktop could not be made as an HDR display (\(why))"))
+        hdrRefused = true
+        await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
+    }
+
+    /// How much brighter than white macOS says a display goes, for the log: 5.00 as measured; 1.00 would mean its apps draw
+    /// no HDR at all.
+    private static func headroomWords(_ id: CGDirectDisplayID) -> String {
+        guard let screen = VirtualStage.screen(for: id) else { return "macOS does not list its screen yet" }
+        return String(format: "macOS tells its apps there is room for %.2f times white", screen.maximumPotentialExtendedDynamicRangeColorComponentValue)
     }
 
     /// The size that works for viewport `v`'s space when macOS does not keep an iPhone's pixel-for-pixel one: the 800-point
@@ -6627,6 +6813,7 @@ package final class StreamCoordinator {
         virtualDesktopNow = nil
         desktopFollow = nil
         testVirtualDisplay = nil
+        testDisplayHDR = nil
         headlessHz = nil
         catalog.sillsAsVirtualDesktop = false
         status.update { $0.sillDisplay = nil }
@@ -8171,6 +8358,7 @@ package final class StreamCoordinator {
         server.send(settingsMessage(state), to: connection)
         lastPublished[id] = state
         connections[id] = connection
+        hdrArrived(id)
         pushFilesContext()       // before it can offer files: its name and its pairing (FileHub)
         // Who this Mac is and how to reach it from afar (kind 18, signed), on both doors, only from
         // a host with an identity. An older device skips it too.
@@ -8250,6 +8438,8 @@ package final class StreamCoordinator {
         // The camera's word for this connection (CameraReceiver), while the list says `camera`.
         if cameraAdvertised != nil { state.camera = cameraStates[id] }
         state.virtualDesktopState = virtualDesktopState(target: t, snapshot: s, viewport: viewports[id])
+        // HDR, only from a Mac that can: a device shows its row for no other.
+        if hdrMacCan { state.hdr = s.hdr } else { state.settings.hdr = nil }
         state.frameRates = SettingsChoices.maxFPS     // 30 too (#489): a device offers it only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
