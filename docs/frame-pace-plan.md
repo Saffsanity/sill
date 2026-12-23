@@ -74,3 +74,42 @@ decoded from shown, nor why one was lost.
 picture with its own encoder, plays it in a loop through the stream's own path at 120, with the screen asked and not asked, by
 iOS's layer and by Sill's renderer, then counts how often a dragged finger's moves are handed over. About 80 seconds; each
 result stays on the screen and goes to the console.
+
+## Measured on the iPhone Duo, 2026-12-22
+
+This branch, merged with the keyboard flash fix, was installed on Noah's Duo at 22:23. Before it, over Wi-Fi at 2804×1700 and 120
+with the link clean (Direct Wireless Connection off since 22:16): "The stuttering is much improved! But still there a little bit".
+With it (22:28): "It looks incredible, definitely smoother but just a little microstuttering. Showing very close to rock solid 120
+fps line that slightly dips … fluctuates between 120 and very small dips to 119 or 118."
+
+His Mac's log, streams at 120 alone, seconds with 20 moves or more. UIKit hands touches over once a refresh of the screen, so the
+moves a second are the screen's rate as Sill had it:
+
+| | pointer moves a second: middle, 90%, most | seconds over 65 | frames that arrived a second, middle |
+|---|---|---|---|
+| both logs, until 22:20 that night | 57, 61, 65 | 0 of 793 | 92 |
+| 22:16 to 22:23, the link clean, without this | 58, 60, 61 | 0 of 14 | 119 |
+| 22:23 to 22:29, with this | 114, 120, 122 | 39 of 52 | 120 |
+
+So as many frames came in the minutes before, and the screen could show about half of them. Expected: +100% moves a second;
+measured: +97% (58 to 114). Scrolls: only 8 such seconds came, the best 71 against 64 before: more than 60, not yet proven at 120.
+Not measured on the Duo: the time from arriving to the screen, and the screen's rate by its own clock (Stats for Nerds' "Screen 120
+Hz"), which nobody has read out.
+
+What is left, the dips to 118 and 119, has two causes, the Mac's own missed refreshes and frames that come late for theirs:
+branch `frame-pacing`.
+
+## Measured on the simulator
+
+The agents' Duo, iOS 27.1, with a stand-in Mac on this Mac (Scripts/frame-check), 2804×1700, 16 seconds each in the middle. It
+proves the counts and what becomes of the frames, never a device's speed: its screen is a 60 Hz one and its decoder this Mac's.
+
+| | came | dropped | overtaken | decoded in, worst | arriving to shown, worst |
+|---|---|---|---|---|---|
+| 60, iOS's layer | 60 | 0 | 0 | | |
+| 120, iOS's layer, asked | 120 | 0 | 60 | | |
+| 60, Picture Smoothing | 60 | 0 | 0 | 9.7 ms, 21 | 12.4 ms, 23.3 |
+| 120, Picture Smoothing, asked | 120 | 0 | 60 | 10.3 ms, 21.9 | 13.1 ms, 24.8 |
+
+At 120 on a 60 Hz screen every other frame is overtaken, as it must be. **iOS's own "shown" does not know that**: it said 120
+shown for that stream. It counts the frames its layer took, so without Picture Smoothing "shown" is right only beside "overtaken".
