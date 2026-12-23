@@ -954,6 +954,9 @@ package final class StreamCoordinator {
         }
         // Darken this Mac's screen, rule 6 (the Virtual Desktop first): its wait's end asks whether Sill's own display goes.
         darken.sillDisplayGoes = { [weak self] within in self?.sillDisplayGoes(within: within) ?? false }
+        // Lock this Mac when the last device leaves, rule 10: what a device needs to get in again on a Mac with no screen.
+        privacy.wayBack = { [weak self] in self?.wayBackIn() ?? PrivacyPolicy.WayBack() }
+        privacy.testRoles = { [weak self] in self?.testHeadlessRoles }
         catalog.isLocked = { !gate.allowed.windows }    // the off-console view lists windows and takes thumbnails
         // TEST ONLY: a test host's stops in place of this Mac's displays (SILL_TEST_DISPLAYS).
         if let stops = displaysHook.stops {
@@ -1099,7 +1102,7 @@ package final class StreamCoordinator {
                 // Lock this Mac when the last device leaves: how it ended, before the count it changes (the server calls
                 // this before onClientCountChanged, and each Task runs on the main actor in the order it was made): a
                 // dropped connection waits 30 s whatever Wait before locking says (2026-12-08).
-                self.privacy.departed(dropped: DarkenPolicy.dropped(departure))
+                self.privacy.departed(dropped: DarkenPolicy.dropped(departure), paired: self.sessionPaired(ObjectIdentifier(connection)))
                 self.clientFPS[ObjectIdentifier(connection)] = nil
                 self.fitScales[ObjectIdentifier(connection)] = nil
                 self.settingsArrivals[ObjectIdentifier(connection)] = nil
@@ -2051,6 +2054,27 @@ package final class StreamCoordinator {
             guardHolds: guardHolds ?? (displayGuard?.holds ?? false),       // two runs in a row ended making one (#380)
             switchOn: switchOn ?? config.headlessDisplay                    // the person's switch, on by default
         )
+    }
+
+    /// Rule 10 of Lock this Mac when the last device leaves, on a Mac with no screen (PrivacyPolicy.WayBack): whether Sill
+    /// would make its display for the next device at the lock screen, by the gate above, with the permission that device's
+    /// keys need and whether any device is paired. A test host with SILL_TEST_HEADLESS stands in for a Mac as there.
+    private func wayBackIn() -> PrivacyPolicy.WayBack {
+        let scripted = testHeadlessFile != nil
+        return PrivacyPolicy.WayBack(canMake: scripted || (appKitLoop && !synthetic && virtualDesktopAPIProblem == nil),
+                                     switchOn: config.headlessDisplay, held: displayGuard?.holds ?? false,
+                                     screenRecording: scripted || CGPreflightScreenCaptureAccess(),
+                                     accessibility: scripted || AXIsProcessTrusted(),
+                                     paired: status.snapshot.remote?.paired.isEmpty == false)
+    }
+
+    /// TEST ONLY: a scripted host's displays (SILL_TEST_HEADLESS) by their roles, with the one it said it made; nil on
+    /// every other host.
+    private var testHeadlessRoles: [DesktopDisplays.Role]? {
+        testHeadlessFile.map { path in
+            HeadlessDesktopPolicy.testHeadlessList((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").displays
+                .map { $0.kind == .standIn ? DesktopDisplays.Role.standIn : .screen } + (testHeadlessMade ? [.sillDesktop] : [])
+        }
     }
 
     /// A device's name as the card has it (its ClientStats), for Sill's display's line; "a device" before it said.

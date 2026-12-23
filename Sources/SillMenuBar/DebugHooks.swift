@@ -1504,16 +1504,24 @@ extension DebugHooks {
     /// (docs/privacy-mode-plan.md, part 1), as it is (its display off with the lock, every session counting, 30 seconds);
     /// with its display left on and only after a device away from home; with this Mac's displays none a lock screen could
     /// take a password at (#298); after a lock macOS did not let Sill make; Wait before locking at 5 seconds (2026-12-08:
-    /// the footnote says a drop's 30).
+    /// the footnote says a drop's 30). pane-devices-lockscreenless-{off,held,recording,accessibility,unpaired,gone}: a Mac
+    /// with no screen, by what a device lacks to get in again (rule 10: PrivacyPolicy.NoDisplay).
     static func privacyLockSamples() -> [(name: String, status: PrivacyLockStatus, sleeps: Bool, onlyAway: Bool)] {
         var on = PrivacyLockStatus()
         on.on = true
-        var noDisplay = on
-        noDisplay.noDisplay = true
+        func screenless(_ why: PrivacyPolicy.NoDisplay) -> PrivacyLockStatus {
+            var s = on
+            s.noDisplay = why
+            s.failure = PrivacyPolicy.Words.missed(why)
+            return s
+        }
         var failed = on
         failed.failure = PrivacyPolicy.Words.unavailableReason
-        return [("lock", on, true, false), ("lockaway", on, false, true), ("locknodisplay", noDisplay, true, false),
+        let missing: [(String, PrivacyPolicy.NoDisplay)] = [("off", .switchedOff), ("held", .held), ("recording", .noScreenRecording),
+                                                            ("accessibility", .noAccessibility), ("unpaired", .unpaired), ("gone", .notThere)]
+        return [("lock", on, true, false), ("lockaway", on, false, true), ("locknodisplay", screenless(.cannotMake), true, false),
                 ("lockfailed", failed, true, false), ("lockshort", on, true, false)]
+            + missing.map { ("lockscreenless-\($0.0)", screenless($0.1), true, false) }
     }
 
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over

@@ -299,9 +299,10 @@ package struct PrivacyLockStatus: Equatable {
     /// A wait after the last device left, or a lock's confirmation, runs: Sill.app holds App Nap off meanwhile, so
     /// the wait's ticks keep their time.
     package var pending = false
-    /// This Mac had no display to type its password at when Sill last looked (rule 10, issue #298).
-    package var noDisplay = false
-    /// Why the last lock Sill asked for did not happen, in Settings' words; nil once one did, and before any.
+    /// Why this Mac had no display a device could type its password at when Sill last looked (rule 10, issue #298); nil
+    /// when it had one.
+    package var noDisplay: PrivacyPolicy.NoDisplay?
+    /// Why the last lock did not happen, in Settings' words; nil once one did, and before any.
     package var failure: String?
 
     package init() {}
