@@ -93,7 +93,7 @@ final class HEVCEncoder {
     private let lock = NSLock()
     /// The frame inside VideoToolbox, the one waiting behind it, whether the session is dead, and
     /// what the next frame to go in carries (its timestamp, a requested keyframe).
-    private var mailbox = EncoderMailbox<Frame>()
+    private var mailbox: EncoderMailbox<Frame>
     /// Forced keyframes VideoToolbox dropped and we asked for again (bounded, see `submit`).
     private var forcedRetries = 0
     /// Most recent captured frame. ScreenCaptureKit only delivers frames when the window repaints,
@@ -145,6 +145,10 @@ final class HEVCEncoder {
         self.fps = fps
         self.bitrate = bitrate
         self.prioritizeSpeed = prioritizeSpeed
+        // A hardware stream session at a high rate lets a second frame in beside the one being encoded
+        // (EncoderSecondPlace has why and the measurements); a probe's session (quiet) keeps one, as before.
+        mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
+                                                                          stored: UserDefaults.standard.string(forKey: EncoderSecondPlace.key)))
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
                                        software: software)
@@ -450,7 +454,8 @@ final class HEVCEncoder {
         let now = CACurrentMediaTime()
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
         var event: EncoderSlowState.Event?
-        if let bytes, !mailbox.dead, let inside = mailbox.inside, inside.id == id, inside.handed {
+        // A frame's own turn: from its hand-over, or from when the frame before it came back if it went in beside one.
+        if let bytes, !mailbox.dead, let inside = mailbox.inside(id), inside.handed {
             let turnaround = now - inside.since
             event = slowState?.returned(turnaround: turnaround, bytes: bytes, at: now)
             encodeTimes.count += 1

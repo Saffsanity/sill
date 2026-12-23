@@ -4,6 +4,7 @@ import CoreMedia
 import CoreGraphics
 import ImageIO
 import CoreText
+import ScreenCaptureKit
 
 /// `SillHost --synthetic`: a moving test pattern stands in for ScreenCaptureKit, so the encoder,
 /// its software fallback and the network path can be exercised without Screen Recording.
@@ -53,7 +54,19 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     /// `label`'s luma, drawn once at `start`, nil for none.
     private var drawnLabel: SyntheticLabel?
 
+    /// TEST ONLY (SILL_TEST_SYNTHETIC_DISPLAY=<display ID>, a --synthetic host, 2026-12-22): the "pattern" is the capture
+    /// of that display, taken as Sill takes a Desktop (420f, sRGB, the frames' own timestamps), so a loopback test host
+    /// runs Sill's whole pipeline on real captured frames, such as a 120 Hz virtual display a test tool made.
+    static let fromDisplay: CGDirectDisplayID? = ProcessInfo.processInfo.environment["SILL_TEST_SYNTHETIC_DISPLAY"].flatMap { UInt32($0) }
+    private var feed: DisplayFeed?
+
     func start(width: Int, height: Int, fps: Int) {
+        if let id = Self.fromDisplay {
+            let feed = DisplayFeed { [weak self] pb, pts in self?.onFrame?(pb, pts) }
+            self.feed = feed
+            feed.start(display: id, width: width, height: height, fps: fps)
+            return
+        }
         timer?.cancel()
         let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
                                       kCVPixelBufferWidthKey: width, kCVPixelBufferHeightKey: height,
@@ -79,6 +92,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
 
     /// Returns once no tick is running any more, so no late frame reaches the next encoder.
     func stop() async {
+        if let feed { self.feed = nil; await feed.stop() }
         timer?.cancel(); timer = nil
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             queue.async { [weak self] in self?.pool = nil; c.resume() }
@@ -290,5 +304,49 @@ private struct SyntheticPicture {
             for row in 0 ..< rows { memcpy(uv.advanced(by: row * uvStride), src.baseAddress! + row * (width / 2) * 2, uvBytes) }
         }
         return true
+    }
+}
+
+
+/// TEST ONLY: a display's capture for `SyntheticCapture.fromDisplay`.
+final class DisplayFeed: NSObject, SCStreamOutput, @unchecked Sendable {
+    private let onFrame: (CVPixelBuffer, CMTime) -> Void
+    private let queue = DispatchQueue(label: "sill.synthetic.display", qos: .userInteractive)
+    private var stream: SCStream?
+    init(onFrame: @escaping (CVPixelBuffer, CMTime) -> Void) { self.onFrame = onFrame }
+
+    func start(display id: CGDirectDisplayID, width: Int, height: Int, fps: Int) {
+        Task {
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                guard let d = content.displays.first(where: { $0.displayID == id }) else {
+                    print("Synthetic capture: display \(id) is not listed (SILL_TEST_SYNTHETIC_DISPLAY); nothing streams"); return
+                }
+                let cfg = SCStreamConfiguration()
+                cfg.width = width; cfg.height = height
+                // SILL_TEST_FEED_RATE=N: the capture is asked for N a second, not the stream's rate (the capture gives 108 to 110 when asked 120).
+                let asked = ProcessInfo.processInfo.environment["SILL_TEST_FEED_RATE"].flatMap { Int($0) } ?? fps
+                cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(asked))
+                cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                cfg.queueDepth = 5
+                cfg.showsCursor = false
+                cfg.colorSpaceName = CGColorSpace.sRGB
+                let stream = SCStream(filter: SCContentFilter(display: d, excludingWindows: []), configuration: cfg, delegate: nil)
+                try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+                try await stream.startCapture()
+                self.stream = stream
+                print("Synthetic capture: display \(id) (\(d.width)×\(d.height) points) at \(width)×\(height) @\(fps) fps (SILL_TEST_SYNTHETIC_DISPLAY)")
+            } catch { print("Synthetic capture: display \(id) did not start: \(error.localizedDescription)") }
+        }
+    }
+
+    func stop() async { try? await stream?.stopCapture(); stream = nil }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, let pb = CMSampleBufferGetImageBuffer(sb) else { return }
+        if let a = (CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
+           let raw = a[.status] as? Int, raw != SCFrameStatus.complete.rawValue { return }
+        Stats.shared.bump("cap.complete")
+        onFrame(pb, CMSampleBufferGetPresentationTimeStamp(sb))
     }
 }
