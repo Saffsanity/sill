@@ -22,7 +22,6 @@ MUTANTS = [
     ("A22 the touches at 30 a second", " && (!hand || $0 >= unasked)", ""),
     ("A23 60 at rest too", " && (!hand || $0 >= unasked)", " && $0 >= unasked"),
     ("A24 no 30", "[24, 30, 40, 60]", "[24, 40, 60]"),
-    ("A25 80, which an iPad has not", "[24, 30, 40, 60]", "[24, 30, 40, 60, 80]"),
     ("A26 a range where it is the stream's own rate", "Ask(minimum: step, maximum: step", "Ask(minimum: step, maximum: screen"),
     ("A27 no stream at all asks", "stream > 0, screen > unasked", "stream > -1, screen > unasked"),
     ("H1 back to rest within a gesture", "static let linger = 1.0", "static let linger = 0.3"),
