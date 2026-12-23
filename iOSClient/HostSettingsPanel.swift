@@ -1156,7 +1156,23 @@ struct HostSettingsPanel: View {
     /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
     /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
     /// `gestures`, the Desktop first while a window streams).
+    ///
+    /// In parts, each its own property, so no one getter makes a large type: with every row in one builder, making it
+    /// overflowed the main thread's stack as Settings opened (the combined 0.7.1 test build on an iPhone Duo on iOS
+    /// 27.3, 2026-12-20: SIGSEGV in the Swift runtime's type decoder under `thisDevice.getter`). The parts alone were not
+    /// enough (it then overflowed under `filesRows.getter`): the app's 16 MB stack ended it (docs/BUILD-AND-RUN.md). A
+    /// new row goes into the part it belongs to; one more part before any passes ten rows.
     @ViewBuilder private var thisDevice: some View {
+        thisDevice1
+        thisDevice2
+        thisDevice3
+        thisDevice4
+        thisDevice5
+        thisDevice6
+    }
+
+    /// The heading, the recording, Picture in Picture.
+    @ViewBuilder private var thisDevice1: some View {
         Text("This \(device)")
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.muted)
@@ -1185,6 +1201,10 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
         }
+    }
+
+    /// The picture's rows: Full Screen where the Mac's settings do not show, Larger Picture, Hide Thumbnails While Typing.
+    @ViewBuilder private var thisDevice2: some View {
         // Full Screen and Shake to Show Controls here only while the Mac's settings do not show (loading, or a
         // Mac without them): FullScreenPolicy.rowsPlace.
         if fullScreenPlace == .thisDevice { fullScreenRows }
@@ -1210,6 +1230,10 @@ struct HostSettingsPanel: View {
             .id(Self.hideThumbnailsRowID)
             Footnote(text: PhoneKeyboardLift.Copy.footnote)
         }
+    }
+
+    /// Files and photos, and the clipboard.
+    @ViewBuilder private var thisDevice3: some View {
         // Files and photos (docs/files-plan.md §9), before the clipboard as the overview's §2.2 orders This
         // ‹device›: they move into settings-pane's whole-screen pane with the rest of this group.
         filesRows
@@ -1253,6 +1277,10 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+    }
+
+    /// Touch: Touch Mode, Hold, Then Drag, Reverse Scrolling.
+    @ViewBuilder private var thisDevice4: some View {
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
         // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
@@ -1295,6 +1323,10 @@ struct HostSettingsPanel: View {
         }
         .id(Self.reverseScrollRowID)
         Footnote(text: Self.reverseScrollFooter(device: device))
+    }
+
+    /// Follow the Pointer, how long a thumbnail is held, the gestures.
+    @ViewBuilder private var thisDevice5: some View {
         // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
         // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
         // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
@@ -1330,6 +1362,10 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+    }
+
+    /// Pinch, and the Apple Pencil's switches.
+    @ViewBuilder private var thisDevice6: some View {
         // Pinch (PinchRouting; issue #260, PR #261 and its review of 2026-11-18): Zoom Picture or Zoom on ‹Mac›, this
         // device's own, never sent, and Rotate on ‹Mac› under it while Zoom on ‹Mac› is. For every Mac: one that cannot
         // take the pinch shows Zoom Picture, dimmed, whatever is stored (the picture zooms there), and says to update
