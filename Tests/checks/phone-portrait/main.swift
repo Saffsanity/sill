@@ -905,5 +905,45 @@ for rule in cRules {
     check("the cover's column grid (\(cSizes) layouts): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
 }
 
+// MARK: - Row 1 without Aa (Hide Aa When It Can’t Be Used, AaButton; 2026-12-23)
+
+// Four buttons share the row (with Larger Picture and the Mac's menus five), as wide as one another, `gap` apart, from its one
+// end to its other; Menus under Settings as wide as it, the strip up to `gap` before it; nothing else moves or changes size.
+check("Aa in row 1 unless said otherwise", L(size: pro.container).textSize)
+check("no Aa: an 18 Pro's four buttons 87.5 wide", L(size: pro.container, textSize: false).buttons.enumerated().allSatisfy { i, b in
+    i == 1 ? b.width == 0 : near(b, CGRect(x: 14 + CGFloat(i == 0 ? 0 : i - 1) * 95.5, y: 273, width: 87.5, height: 50)) })
+func without(_ size: CGSize, _ keyboard: CGFloat?, _ column: L.Column?) -> String? {
+    let l = L(size: size, keyboard: keyboard, column: column, textSize: false), was = L(size: size, keyboard: keyboard, column: column)
+    func shares(_ rects: [CGRect]) -> Bool {
+        near(rects[0].minX, l.row1.minX) && near(rects[rects.count - 1].maxX, l.row1.maxX) && rects.allSatisfy { near($0.width, rects[0].width) && $0.height == 50 }
+            && zip(rects, rects.dropFirst()).allSatisfy { near($1.minX - $0.maxX, 8) }
+    }
+    func rest(_ b: [CGRect]) -> [CGRect] { [b[0], b[2], b[3], b[4]] }
+    if l.buttons.count != 5 || l.buttonsBesideMenus.count != 5 { return "one rect a button" }
+    if l.buttons[1].width != 0 || l.buttonsBesideMenus[1].width != 0 { return "Aa has room" }
+    if l.buttons[1].minX != l.buttons[2].minX { return "Aa's empty rect not at Keyboard" }
+    if !shares(rest(l.buttons)) { return "the four do not share the row" }
+    if l.largerPicture {
+        if !shares([l.buttonsBesideMenus[0], l.menus] + rest(l.buttonsBesideMenus).dropFirst()) { return "the five with Menus do not share the row" }
+    } else {
+        if l.buttonsBesideMenus != l.buttons { return "beside Menus other buttons" }
+        if !near(l.menus.width, l.buttons[4].width) || !near(l.menus.maxX, l.strip.maxX - 8) { return "Menus not under Settings" }
+        if !near(l.stripBesideMenus.maxX, l.menus.minX - 8) || l.stripBesideMenus.width < 96 { return "the strip beside Menus" }
+    }
+    if l.picture != was.picture || l.row1 != was.row1 || l.strip != was.strip || l.keys != was.keys || l.caps != was.caps || l.trackpad != was.trackpad
+        || l.drawer != was.drawer || l.dim != was.dim || l.trackpadSpan != was.trackpadSpan { return "something else moved" }
+    return l.narrowed.textSize || !was.narrowed.textSize ? "narrowed forgets it" : nil
+}
+var wrongWithout: [String] = [], looked = 0
+for w in stride(from: CGFloat(320), through: 599, by: 1) { for h in stride(from: w + 200, through: 1200, by: 37) { for keyboard in [nil, CGFloat(301)] {
+    looked += 1
+    if let why = without(CGSize(width: w, height: h), keyboard, nil) { wrongWithout.append("\(w)×\(h) \(keyboard ?? 0): \(why)") }
+} } }
+for takenTo in [nil, CGFloat(170), 230, 300, 678] {
+    looked += 1
+    if let why = without(CGSize(width: 466, height: 678), nil, L.Column(width: 84, takenTo: takenTo)) { wrongWithout.append("the cover, \(takenTo ?? -1): \(why)") }
+}
+check("no Aa: \(looked) screens, \(wrongWithout.first ?? "none wrong")", wrongWithout.isEmpty)
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

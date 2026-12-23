@@ -203,6 +203,8 @@ struct ContentView: View {
 ///   only at a synthetic host, or put a relay that drops kind 8 (input) in front of the host.
 /// * `-SillActive none` — start with nothing streaming (also `desktop`, or a window ID like `104`).
 ///   The mock otherwise starts on Code's window, as the boards draw it.
+/// * `-SillActiveAt '<s> <desktop|none|window ID>[; …]'` — the mock streams something else at those seconds (the bar with
+///   `-Sill.hideAaUnusable 1`, Hide Aa When It Can’t Be Used, as Aa goes and comes: AaButton).
 /// * `-SillDesktopDisplays 3,2` — the mock's Mac has three stops, the Desktop on the second: the
 ///   Desktop button reads "Desktop 2", with three dots while the Desktop streams (`-SillActive desktop`)
 ///   and "2/7" from seven stops (DesktopDisplays, issue #91, docs/virtual-desktop-plan.md §1). `2` alone

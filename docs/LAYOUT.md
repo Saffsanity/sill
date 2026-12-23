@@ -1839,6 +1839,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again only when the style, place or motion changes, upright every shape outside the pill (no mask), the Mac
   Battery's still ring or outline and percent, the swipe and its name, VoiceOver's adjustable element; AC0D02/FC0D02; Settings' Around the
   Camera group under App Icon on the Duo, `CameraCornerPicker`'s tiles and `CameraCornerPreview`'s still pictures),
+  `AaButton` (2026-12-23, docs/steps/2026-12-23-aa-hide.md: Hide Aa When It Can’t Be Used, Settings' last row on Look,
+  off by default: when the bar has the Aa button, `hold`, its words; pure, `Tests/checks/aa-button`; pbxproj AC1E01/FC1E01;
+  StreamScreen's `AaFollows` keeps what it holds, and the bars' room without it is DuoPosture's and PhonePortraitLayout's
+  `textSize`),
   `CoverTurning` (2026-12-22, docs/steps/2026-12-22-cover-landscape.md: which ways up Sill takes on the closed iPhone
   Duo, sideways only with the hinge at the bottom unless Settings' Hinge Down When Sideways is off; its words; pure,
   `Tests/checks/cover-turning`; pbxproj AC1D01/FC1D01) and `CoverTurningKeeper` (the app delegate's supported

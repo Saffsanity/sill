@@ -588,7 +588,7 @@ remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
 remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
-them, `cameracorner`, `hinge`, `getfiles`, `sync`,
+them, `cameracorner`, `hinge`, `aa`, `getfiles`, `sync`,
 `unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus, `awayrate` High Frame Rate Away's
 since 2026-12-22, whose row shows with `-SillScreenFPS 120`; `fullscreen` stays on the first
 screen; Settings itself always opens on its first screen), `-SillSettingsLook current|a|b|c` (since 2026-12-22, one of
@@ -880,6 +880,9 @@ Sill's bare keyboard is what brings them (what it corrects goes to the Mac).
 `-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
 typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).
+Hide Aa When It Can’t Be Used (AaButton, 2026-12-23): `-Sill.hideAaUnusable 1` turns it on for one run (the normal app too),
+and in the mock `-SillActiveAt '<s> <desktop|none|window ID>[; …]'` changes what streams at those seconds, so the button goes
+and comes (`-SillSlowMotion F` slows it for a photo): `Scripts/harness-photos/aa-hide-duo.cases`.
 The closed Duo's way up (CoverTurning, 2026-12-22): `-Sill.coverHingeDownOnly NO` turns Hinge Down When Sideways off for
 one run (the normal app too), `-SillTurningNote 1` writes which way up iOS has the app over everything, with a ring where
 iOS says the real camera is (a screenshot follows the interface, so both ways sideways look alike), and the console says

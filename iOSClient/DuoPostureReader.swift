@@ -261,11 +261,12 @@ private struct DuoLogger: ViewModifier {
 extension BarMetrics {
     /// This bar in the book pose (DuoPosture.bookBar): the right group's buttons and gaps as they
     /// clear the fold, the strip's width so that it ends short of it (nil: as before). Unchanged
-    /// anywhere else. `spotlightBeside`: Spotlight is in the bar beside Menus (DuoPosture.spotlightPlace puts it
+    /// anywhere else. `spotlightBeside`: Spotlight is in the bar beside both Menus and Aa (DuoPosture.spotlightPlace puts it
     /// there only where the group keeps its size; DEBUG `-SillSpotlightPlace bar` anywhere).
     func clearing(_ fold: FoldInfo, width: CGFloat, spotlightBeside: Bool = false) -> (bar: BarMetrics, stripWidth: CGFloat?) {
         // Menus, Aa, Keyboard, Desktop and Settings: Menus counted whether or not it shows, so the
-        // bar never moves when the Mac's menus come and go (Spotlight takes its room while it does not show).
+        // bar never moves when the Mac's menus come and go (Spotlight takes its room while it does not show). Aa too
+        // (AaButton): the buttons keep their size as it comes and goes, and Spotlight takes its room.
         let book = DuoPosture.bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
                                       compactButtonWidth: BarMetrics.compact.buttonWidth, buttons: spotlightBeside ? 6 : 5)
         guard book.stripWidth != nil else { return (self, nil) }

@@ -640,15 +640,18 @@ extension DuoPosture {
     /// - Else, while the Mac sends menus and the bar holds Menus, the first item of the Menus pull-down: the Duo's cover
     ///   sideways, where Menus or the last thumbnail would go.
     /// - Else nowhere: nothing streams but the Desktop, or the bar has no room for either.
-    static func spotlightPlace(desktop: Bool, menus: Bool, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
+    ///
+    /// `textSize`: the bar has Aa (AaButton: with Hide Aa When It Can’t Be Used on it has none over the Desktop, and
+    /// Spotlight may take its room, on the Duo's cover sideways too).
+    static func spotlightPlace(desktop: Bool, menus: Bool, textSize: Bool = true, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
                                buttonWidth: CGFloat, compactButtonWidth: CGFloat, thumbWidth: CGFloat) -> SpotlightPlace {
         guard desktop else { return .none }
         let row = width - 2 * padding
-        let others = barButtons + (menus ? 1 : 0)
+        let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)
         // The book pose's right group: Menus (counted whether or not it shows), Aa, Keyboard, Desktop and Settings, and
-        // Spotlight, in Menus' room while it does not show, else beside it.
+        // Spotlight, in Menus' room while it does not show, or in Aa's while the bar has none, else beside them.
         let group = bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
-                            compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)
+                            compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)
         if group.clears, barHolds(width: row, buttons: others + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
             return .bar
         }

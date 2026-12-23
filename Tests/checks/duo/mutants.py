@@ -11,11 +11,14 @@ MUTANTS = {
     # Spotlight on its side (issue #549, 2026-12-20).
     "SP1 Spotlight while a window streams": ("        guard desktop else { return .none }\n        let row", "        let row"),
     "SP2 the row without its padding": ("let row = width - 2 * padding", "let row = width"),
-    "SP3 Menus not counted beside it": ("let others = barButtons + (menus ? 1 : 0)", "let others = barButtons"),
+    "SP3 Menus not counted beside it": ("let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)", "let others = barButtons - (textSize ? 0 : 1)"),
     "SP4 the bar without room for Spotlight": ("barHolds(width: row, buttons: others + 1,", "barHolds(width: row, buttons: others,"),
     "SP5 the book pose's group allowed into the fold": ("        if group.clears, barHolds", "        if barHolds"),
-    "SP6 the book pose counting Spotlight beside no Menus": ("compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 6)"),
-    "SP7 the book pose not counting Spotlight": ("compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 5)"),
+    "SP6 the book pose counting Spotlight beside no Menus": ("compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 6)"),
+    "SP7 the book pose not counting Spotlight": ("compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 5)"),
+    # Without Aa in the bar (AaButton, 2026-12-23).
+    "SP14 the bar without Aa counts it": ("let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)", "let others = barButtons + (menus ? 1 : 0)"),
+    "SP15 the book pose without Aa counts it": ("buttons: menus && textSize ? 6 : 5)", "buttons: menus ? 6 : 5)"),
     "SP8 Menus' item with no menus": ("        if menus, barHolds(width: row, buttons: others,", "        if barHolds(width: row, buttons: others,"),
     "SP9 Menus' item where Menus does not fit": ("        if menus, barHolds(width: row, buttons: others, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {",
                                                 "        if menus {"),

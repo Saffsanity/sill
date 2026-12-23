@@ -42,7 +42,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-six settings in all", settings.count == 46)
+check("forty-seven settings in all", settings.count == 47)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -59,7 +59,7 @@ let expected: [Page: [Row]] = [
     .files: [.sendFiles, .getFiles, .syncFolder],
     .recording: [.recording],
     .connection: [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock],
-    .look: [.appIcon, .cameraCorner, .hingeDown],
+    .look: [.appIcon, .cameraCorner, .hingeDown, .hideAa],
     .about: [.tour, .thanks],
 ]
 for p in Page.allCases { check("\(p.rawValue): its rows in order", M.rows(p) == expected[p]) }
@@ -118,7 +118,7 @@ all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = t
 all.appIcon = true; all.duo = true; all.fastScreen = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
-// An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
+// An iPhone on a new Mac: no Pencil, no Look but the icon and Aa, no Mac key commands.
 var phone = M.Here()
 phone.virtualDesktop = true; phone.directWireless = true; phone.awayFromHome = true; phone.macHasSound = true
 phone.microphone = true; phone.pictureInPicture = true; phone.largerPicture = true; phone.hideThumbnails = true
@@ -130,7 +130,7 @@ check("an iPad: all eleven", M.menus(pad) == Page.allCases)
 var duo = phone; duo.duo = true; duo.appIcon = false
 check("a Duo where iOS cannot change the icon: Look for Around the Camera", M.menus(duo).contains(.look))
 var bare = phone; bare.appIcon = false; bare.duo = false
-check("neither the icon nor the Duo: no Look", !M.menus(bare).contains(.look))
+check("neither the icon nor the Duo: Look for the Aa button alone", M.menus(bare).contains(.look) && M.content(.look, bare).device == [.hideAa])
 var noFiles = phone; noFiles.sendFiles = false; noFiles.getFiles = false; noFiles.syncFolder = false; noFiles.camera = false
 check("nothing of files or photos here: no such menu, camera or not", !M.menus(noFiles).contains(.files)
       && !M.menus({ var h = noFiles; h.camera = true; return h }()).contains(.files))
@@ -231,8 +231,10 @@ check("Connection and Security", M.summary(.connection, all, device: "iPhone")
       == "Direct wireless, away from home, this iPhone’s name, the background, Unlock")
 check("Connection and Security, an older Mac and no Unlock", M.summary(.connection, { var h = older; h.unlock = false; return h }(), device: "iPad")
       == "This iPad’s name, the background")
-check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the Camera, turning sideways" && M.summary(.look, phone, device: "iPhone") == "App Icon"
-      && M.summary(.look, duo, device: "iPhone") == "Around the Camera, turning sideways")
+check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the Camera, turning sideways, the Aa button" && M.summary(.look, phone, device: "iPhone") == "App Icon, the Aa button"
+      && M.summary(.look, duo, device: "iPhone") == "Around the Camera, turning sideways, the Aa button" && M.summary(.look, bare, device: "iPad") == "The Aa button")
+check("Hide Aa When It Can’t Be Used on every device and Mac, this device's own, last on Look", [all, phone, pad, duo, bare, older].allSatisfy { M.shows(.hideAa, $0) }
+      && !Row.hideAa.macs && Row.hideAa.kind == .setting && M.rows(.look).last == .hideAa)
 check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
 check("About and Help", M.summary(.about, all, device: "iPad") == "The tour, What’s New, Sponsors and Contributors")
 for p in Page.allCases {
@@ -264,7 +266,7 @@ for key in M.anchorKeys {
 let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "fill": .virtualDisplay, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "camera": .camera, "typing": .hideThumbnails,
-                               "stats": .statsForNerds, "textfields": .textFields, "hinge": .hingeDown, "evenmotion": .evenMotion]
+                               "stats": .statsForNerds, "textfields": .textFields, "hinge": .hingeDown, "aa": .hideAa, "evenmotion": .evenMotion]
 for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }
 check("Full Screen's key: the first screen", M.startPage(page: nil, scroll: "fullscreen") == nil)
 check("-SillSettingsPage names a page, and wins", M.startPage(page: "look", scroll: "touch") == .look
@@ -327,6 +329,9 @@ check("Stats for Nerds' switch, its .onChange and its footnote as the test build
       panel.contains("Toggle(isOn: $statsForNerds) {\n                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
+check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
+      && panel.contains("Toggle(isOn: $hidesAa) {\n                Text(AaButton.Copy.title).foregroundStyle(Palette.text)")
+      && panel.contains("Footnote(text: AaButton.Copy.footnote)"))
 check("Even Motion's switch, its words, the pictures told at once",
       panel.contains("Toggle(isOn: $evenMotion) {\n                Text(EvenMotion.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: evenMotion) { _, on in\n                FrameClock.setEven(on)")

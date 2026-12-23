@@ -167,6 +167,8 @@ struct PortraitStreamScreen: View {
     /// pane is the same view hidden or not, so it keeps its input view and its frame animates.
     var hidden = false
     var room: CGRect = .zero
+    /// Whether the bar has Aa (AaButton.inBar, StreamScreen's `aaInBar`).
+    var aaInBar = true
     /// The swipe in's picture of this layout (StreamScreen's `revealPreview`): the controls with the black they
     /// sit on and nothing of the picture's place (RevealCut.halves, RevealCut.phone), its trackpad only the well,
     /// no viewport and no console lines.
@@ -200,7 +202,7 @@ struct PortraitStreamScreen: View {
                 // On the Duo's cover upright the arrangement runs on over the camera's column (this screen reaches
                 // over it, below); where this screen could not, drawn from its top leading corner, wider than it.
                 let size = CGSize(width: cover == nil ? geo.size.width : max(geo.size.width, coverScreen), height: geo.size.height)
-                phone(PhonePortraitLayout(size: size, keyboard: largerKeyboard, column: cover), origin: geo.frame(in: .global).origin)
+                phone(PhonePortraitLayout(size: size, keyboard: largerKeyboard, column: cover, textSize: aaInBar), origin: geo.frame(in: .global).origin)
                     .frame(width: size.width, height: size.height, alignment: .topLeading)
             } else {
                 halves(geo.size, origin: geo.frame(in: .global).origin)
@@ -462,8 +464,8 @@ struct PortraitStreamScreen: View {
     /// it; the strip's end and the Desktop button fade while it is open. `width`: the bar's row.
     private func windowBar(width: CGFloat) -> some View {
         // Apps, Menus, Aa, Desktop, Settings, and the strip: Menus only where the row holds it and
-        // still a whole thumbnail (not in a 320 pt Slide Over).
-        let menusFit = MacMenuButton.fits(width: width, buttons: 5, buttonWidth: metrics.buttonWidth, gap: 12,
+        // still a whole thumbnail (not in a 320 pt Slide Over). Without Aa (AaButton) one button fewer.
+        let menusFit = MacMenuButton.fits(width: width, buttons: aaInBar ? 5 : 4, buttonWidth: metrics.buttonWidth, gap: 12,
                                           thumbWidth: metrics.thumbWidth)
         return HStack(spacing: 12) {
             appsButton()
@@ -482,11 +484,14 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity)
             }
 
-            TextScaleControl(scale: $textScale, open: $scaleOpen,
-                             width: metrics.buttonWidth, height: metrics.buttonHeight,
-                             radius: metrics.buttonRadius, pointsPerStep: 36,
-                             offered: client.textScaleOffersOff, available: client.textScaleSelectable,
-                             unavailableHint: client.textScaleUnavailableHint)
+            if aaInBar {
+                TextScaleControl(scale: $textScale, open: $scaleOpen,
+                                 width: metrics.buttonWidth, height: metrics.buttonHeight,
+                                 radius: metrics.buttonRadius, pointsPerStep: 36,
+                                 offered: client.textScaleOffersOff, available: client.textScaleSelectable,
+                                 unavailableHint: client.textScaleUnavailableHint)
+                    .transition(.opacity)
+            }
 
             desktopButton()
                 .opacity(scaleOpen ? 0 : 1)
@@ -497,6 +502,7 @@ struct PortraitStreamScreen: View {
                 .allowsHitTesting(!scaleOpen)
         }
         .frame(height: metrics.barHeight)
+        .animation(.easeOut(duration: 0.18), value: aaInBar)
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: client.menus.hasMenus)
     }
@@ -646,12 +652,16 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity)
             }
 
-            TextScaleControl(scale: $textScale, open: $scaleOpen,
-                             width: width, height: layout.row1.height,
-                             radius: metrics.buttonRadius, pointsPerStep: menus ? layout.rulerStepBesideMenus : layout.rulerStep,
-                             iconBox: PortraitMetrics.phoneIconBox, iconSpacing: metrics.buttonSpacing,
-                             offered: client.textScaleOffersOff, available: client.textScaleSelectable,
-                             unavailableHint: client.textScaleUnavailableHint)
+            // Hide Aa When It Can’t Be Used: gone while it could do nothing, the row shared by the rest (AaButton).
+            if aaInBar {
+                TextScaleControl(scale: $textScale, open: $scaleOpen,
+                                 width: width, height: layout.row1.height,
+                                 radius: metrics.buttonRadius, pointsPerStep: menus ? layout.rulerStepBesideMenus : layout.rulerStep,
+                                 iconBox: PortraitMetrics.phoneIconBox, iconSpacing: metrics.buttonSpacing,
+                                 offered: client.textScaleOffersOff, available: client.textScaleSelectable,
+                                 unavailableHint: client.textScaleUnavailableHint)
+                    .transition(.opacity)
+            }
 
             barButton(open: keyboardShown, symbol: "keyboard", label: "Keyboard", width: width,
                       accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
@@ -670,6 +680,7 @@ struct PortraitStreamScreen: View {
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
         }
+        .animation(.easeOut(duration: 0.18), value: aaInBar)
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: menus)
     }
@@ -693,6 +704,7 @@ struct PortraitStreamScreen: View {
             }
         }
         .frame(width: layout.strip.width, height: layout.strip.height, alignment: .topLeading)
+        .animation(.easeOut(duration: 0.18), value: aaInBar)      // Menus keeps Settings' width
         .animation(.easeOut(duration: 0.18), value: menus)
     }
 

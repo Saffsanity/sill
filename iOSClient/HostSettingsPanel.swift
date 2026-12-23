@@ -236,6 +236,8 @@ struct HostSettingsPanel: View {
     /// Around the Camera (CameraCorner): the style around the Duo's cover camera, this device's own, never sent.
     @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
     @AppStorage(CoverTurning.key) private var hingeDownOnly = CoverTurning.defaultOn
+    /// Hide Aa When It Can’t Be Used (AaButton): off unless turned on, this device's own, never sent.
+    @AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
     /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
@@ -296,7 +298,7 @@ struct HostSettingsPanel: View {
     /// DEBUG `-SillSettingsScroll <key>`: Settings opens on the page of the key's row and scrolls to it, so a photo of
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
     /// `speed`, `commands`, `hold`, `textfields`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
-    /// `vdesk`, `fill` (Fill the Picture, under Virtual Display), `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
+    /// `vdesk`, `fill` (Fill the Picture, under Virtual Display), `bring`, `keys`, `camera`, `cameracorner`, `aa`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
     /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `evenmotion`, `tour`, `stats`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
@@ -1221,6 +1223,7 @@ struct HostSettingsPanel: View {
         case .appIcon: return AnyView(appIcon)
         case .cameraCorner: return AnyView(cameraCorner)
         case .hingeDown: return AnyView(hingeDownRow)
+        case .hideAa: return AnyView(hideAaRow)
         case .tour: return AnyView(tour)
         case .thanks: return AnyView(thanks)
         }
@@ -1341,6 +1344,18 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: CoverTurning.Copy.footnote)
         }
+    }
+
+    /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23): on every device, last on Look; the bar follows at once.
+    @ViewBuilder private var hideAaRow: some View {
+        Rows {
+            Toggle(isOn: $hidesAa) {
+                Text(AaButton.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: hidesAa) { client.noteAction() }
+        }
+        Footnote(text: AaButton.Copy.footnote)
     }
 
     /// The last line, after Take the Tour's footnote (Noah, 2026-11-11: "at the bottom of settings";
