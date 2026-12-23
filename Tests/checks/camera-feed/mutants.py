@@ -162,5 +162,21 @@ M = [
     ("no word of the pass in the line", F, ' + (s.pass.map { " (\\($0.words))" } ?? "")', ""),
     ("no pass worded as taken", F, '            case .none: return "no read pass had come from Sill"', '            case .none: return "read with Sill\'s pass"'),
     ("errno 0 worded as a refusal", F, 'return e == 0 ? "this macOS takes no read pass" : ', "return "),
+    # Whose the token is, and what is asked by it (docs/camera-plan.md §23.4).
+    ("an empty token taken for another's", F, "        if empty { return .empty }\n", ""),
+    ("another process's token taken for the client's", F, "return pid == client && pid > 0 ? .client : .another(pid)", "return pid > 0 ? .client : .another(pid)"),
+    ("a token of no process taken for the client's", F, "return pid == client && pid > 0 ? .client", "return pid == client ? .client"),
+    ("the client's own token taken for another's", F, "return pid == client && pid > 0 ? .client : .another(pid)", "return .another(pid)"),
+    ("another process's token set aside for the client's life", F, "        case .another: return nil\n", "        case .another: return lifeKnown ? .connected : nil\n"),
+    ("a life not known asked all the same", F, "return lifeKnown ? .connected : nil", "return .connected"),
+    ("an empty token's client never asked", F, "        case .empty, .none: return lifeKnown", "        case .empty: return nil\n        case .none: return lifeKnown"),
+    ("a macOS without tokens never asked", F, "        case .empty, .none: return lifeKnown", "        case .none: return nil\n        case .empty: return lifeKnown"),
+    ("its own token not asked by", F, "        case .client: return .connection\n", "        case .client: return lifeKnown ? .connected : nil\n"),
+    ("the fed line says nothing of the token", F, "CoreMediaIO named it \\(named).\\(token)\"\n        case .refuse", "CoreMediaIO named it \\(named).\"\n        case .refuse"),
+    ("the refusal says nothing of the token", F, "\\(busy). CoreMediaIO named it \\(named).\\(token)\"", "\\(busy). CoreMediaIO named it \\(named).\""),
+    ("passed on or not worded the other way", F, "$0 ? \", as CoreMediaIO passed it on\" :", "!$0 ? \", as CoreMediaIO passed it on\" :"),
+    ("a life asked worded as not known", F, "(s.token == .connected ? \"its life", "(s.token != .connected ? \"its life"),
+    ("another's token worded without its pid", F, "audit token names pid \\(pid), not", "audit token names another process, not"),
+    ("a Sill Camera signed by no team speaks of tokens", F, "        guard s.team.flatMap(requirement(team:)) != nil, let named = s.named else", "        guard let named = s.named else"),
 ]
 sys.exit(0 if module.mutate("camera-feed", M, sys.argv[1]) else 1)

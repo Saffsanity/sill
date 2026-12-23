@@ -129,7 +129,7 @@ M = [
     ("the row's approval without the triangle", X, "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true,",
      "case .awaitingApproval: return .button(RowCopy.openSettings, warning: false,"),
     ("not fed read as not allowed", X, "        case .ready, .inUse, .noPicture, .notFed, .cameraDenied: return .allowed\n",
-     "        case .ready, .inUse, .cameraDenied: return .allowed\n        case .notFed: return .words(RowCopy.notInstalled)\n"),
+     "        case .ready, .inUse, .noPicture, .cameraDenied: return .allowed\n        case .notFed: return .words(RowCopy.notInstalled)\n"),
     ("turned off in Settings has no button", X, "        case .disabledInSettings: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)\n",
      "        case .disabledInSettings: return .words(RowCopy.installed)\n"),
     ("off and installed: not installed", X, "        case .off(let installed): return .words(installed ? RowCopy.installed : RowCopy.notInstalled)",

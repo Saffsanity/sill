@@ -11,8 +11,8 @@ let fm = FileManager.default
 
 /// What the look says of `pid`, as Sill Camera takes it at its connection: `version` the life of the pid it connected in.
 func seen(_ pid: Int32, version: Int32?, pass: String?, folder: String) -> P.Seen {
-    let token = version.map { (bytes: L.token(pid: pid, version: $0), kind: P.Token.connected) }
-    return L.seen(signingID: "unknown", pid: pid, team: team, token: token, pass: pass, requirement: wanted, folder: folder)
+    // As macOS 27.3's CoreMediaIO passes Sill on: with an empty token.
+    L.seen(signingID: "unknown", pid: pid, team: team, connection: Data(count: 32), connected: version, passedOn: true, pass: pass, requirement: wanted, folder: folder)
 }
 
 // The check as its own child inside the sandbox: "look PID VERSION FOLDER [PASS]" or "opens FOLDER PASS…", one line out.
@@ -134,6 +134,7 @@ check(P.passAcceptable(pass), "a read pass for the check's apps (\(pass.count) c
 let t = L.token(pid: 0x01020304, version: 7)
 check(t.count == 32 && L.pid(of: t) == 0x01020304 && [UInt8](t)[20..<24].elementsEqual([4, 3, 2, 1]) && [UInt8](t)[28] == 7, "a token: 32 bytes, the pid sixth, its version last")
 check(L.pid(of: t.dropLast()) == nil && L.pid(of: Data()) == nil && L.pid(of: t + [0]) == nil, "nothing else is one")
+check(L.empty(Data(count: 32)) && !L.empty(t) && !L.empty(Data(count: 31) + [1]), "an empty token: every word 0")
 check(L.version(of: getpid()) != nil && L.version(of: 0x7FFF_FFF0) == nil && L.program(of: getpid()) != nil && L.program(of: 0x7FFF_FFF0) == nil,
       "a process there is has a life and a program; one there isn't, neither")
 check(L.requirement("nonsense (") == nil, "a requirement that does not read")
@@ -145,12 +146,27 @@ do {
     let s = seen(c.pid, version: c.version, pass: nil, folder: folder)
     check(s.process == 0 && s.file == nil && P.look(s) == .sill && verdict(s) == .accept && s.token == .connected && s.path == exe(a).path, "the genuine program running: taken, by its running code (\(s))")
     check(verdict(seen(c.pid, version: c.version - 1, pass: nil, folder: folder)) == .refuse(.elsewhere), "another life of its pid: not this process")
-    check(verdict(seen(c.pid, version: nil, pass: nil, folder: folder)) == .refuse(.elsewhere), "no token: refused, though its file is genuine")
-    let other = L.seen(signingID: nil, pid: c.pid, team: team, token: (L.token(pid: getpid(), version: L.version(of: getpid())!), .connection), pass: nil, requirement: wanted, folder: folder)
-    check(other.process == nil && verdict(other) == .refuse(.elsewhere), "another process's token: not looked by (\(other))")
-    let noTeam = L.seen(signingID: nil, pid: c.pid, team: nil, token: (L.token(pid: c.pid, version: c.version), .connection), pass: nil, folder: folder)
+    let unknown = seen(c.pid, version: nil, pass: nil, folder: folder)
+    check(unknown.process == nil && unknown.token == nil && verdict(unknown) == .refuse(.elsewhere),
+          "an empty token and no life known: refused, though its file is genuine and so is what has the pid now (\(unknown))")
+    /// The look by the token CoreMediaIO holds, with the life it connected in known or not.
+    func by(_ connection: Data?, connected: Int32?) -> P.Seen {
+        L.seen(signingID: nil, pid: c.pid, team: team, connection: connection, connected: connected, pass: nil, requirement: wanted, folder: folder)
+    }
+    let its = L.token(pid: c.pid, version: c.version)
+    let own = by(its, connected: nil), ownFirst = by(its, connected: c.version - 1)
+    check(own.token == .connection && own.named == .client && verdict(own) == .accept && ownFirst.token == .connection && verdict(ownFirst) == .accept,
+          "its own token: asked by that, whatever is known of its life (\(own), \(ownFirst))")
+    let stale = by(L.token(pid: c.pid, version: c.version - 1), connected: c.version)
+    check(stale.token == .connection && verdict(stale) == .refuse(.elsewhere), "its own token of another life: refused, never helped by the life known (\(stale))")
+    let none = by(nil, connected: c.version), short = by(its.dropLast(), connected: c.version)
+    check(none.named == P.Named.none && none.token == .connected && verdict(none) == .accept && short.named == P.Named.none, "no token held: its life since it connected (\(none), \(short.named!))")
+    let other = by(L.token(pid: getpid(), version: L.version(of: getpid())!), connected: c.version)
+    check(other.process == nil && other.token == nil && other.named == .another(getpid()) && verdict(other) == .refuse(.elsewhere),
+          "another process's token: nobody asked, though its own life is known (\(other))")
+    let noTeam = L.seen(signingID: nil, pid: c.pid, team: nil, connection: its, connected: c.version, pass: nil, folder: folder)
     check(noTeam.process == nil && verdict(noTeam) == .refuse(.unchecked), "a Sill Camera signed by no team looks at nobody")
-    let sills = L.seen(signingID: nil, pid: c.pid, team: team, token: (L.token(pid: c.pid, version: c.version), .connection), pass: nil, folder: folder)
+    let sills = L.seen(signingID: nil, pid: c.pid, team: team, connection: its, connected: nil, pass: nil, folder: folder)
     check(sills.process == -67050 && verdict(sills) == .refuse(.notSill), "and by Sill's own requirement it is a stranger (\(sills))")
     // In the sandbox: only with the pass, and only while it is held.
     let with = sandboxed(["look", "\(c.pid)", "\(c.version)", folder, pass]), without = sandboxed(["look", "\(c.pid)", "\(c.version)", folder])

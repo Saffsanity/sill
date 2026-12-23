@@ -297,6 +297,11 @@ package struct CameraFeedPolicy {
         package var pid: Int32
         /// This Sill Camera's own team, from its own signature; nil for a build signed by no team.
         package var team: String?
+        /// What the audit token CoreMediaIO holds for the client names; nil when it was not looked at.
+        package var named: Named?
+        /// Whether CoreMediaIO says it passed the client on (its class's `isToProxy`); nil when it does not say. Logged,
+        /// never proof.
+        package var passedOn: Bool?
         /// The audit token the running code was asked by; nil when none could be had.
         package var token: Token?
         /// The client's running code, asked by that token and checked against Sill's requirement; nil when not tried. The
@@ -309,10 +314,10 @@ package struct CameraFeedPolicy {
         package var file: Int32?
         /// The read pass the looks ran with. Logged, never proof.
         package var pass: Pass?
-        package init(signingID: String?, pid: Int32, team: String?, token: Token? = nil, process: Int32? = nil, path: String? = nil,
-                     file: Int32? = nil, pass: Pass? = nil) {
-            self.signingID = signingID; self.pid = pid; self.team = team; self.token = token; self.process = process; self.path = path
-            self.file = file; self.pass = pass
+        package init(signingID: String?, pid: Int32, team: String?, named: Named? = nil, passedOn: Bool? = nil, token: Token? = nil,
+                     process: Int32? = nil, path: String? = nil, file: Int32? = nil, pass: Pass? = nil) {
+            self.signingID = signingID; self.pid = pid; self.team = team; self.named = named; self.passedOn = passedOn
+            self.token = token; self.process = process; self.path = path; self.file = file; self.pass = pass
         }
     }
 
@@ -321,8 +326,41 @@ package struct CameraFeedPolicy {
     package enum Token: Equatable {
         /// The client's connection's own.
         case connection
-        /// Made of the client's pid and its version as the client connected, on a macOS whose CoreMediaIO gives none.
+        /// Made of the client's pid and its version as the client connected, where CoreMediaIO gives none (`Named.empty`,
+        /// `Named.none`).
         case connected
+    }
+
+    /// What the audit token CoreMediaIO holds for a client names (docs/camera-plan.md §23.4).
+    package enum Named: Equatable {
+        /// The client itself: the token of its own connection.
+        case client
+        /// Nothing: every word of it is 0. So is the token of each client that macOS 27.3's CoreMediaIO passes on to a camera
+        /// extension from the service that stands before it: its message names the client by pid alone.
+        case empty
+        /// Another process, or one that cannot be: two statements of CoreMediaIO's that do not agree.
+        case another(Int32)
+        /// There is no token to read: a macOS whose CoreMediaIO holds none.
+        case none
+    }
+
+    /// `pid`: the process the token names, nil without one; `empty`: every word of it is 0; `client`: the client's own pid.
+    package static func named(pid: Int32?, empty: Bool, client: Int32) -> Named {
+        guard let pid else { return .none }
+        if empty { return .empty }
+        return pid == client && pid > 0 ? .client : .another(pid)
+    }
+
+    /// The token the client's running code is asked by. Its connection's own when it names the client. With none, or an
+    /// empty one, the client's life as it connected (`lifeKnown`): that names one process as well, and a process that took
+    /// the pid since, or became another program, is not it. Never the life the pid has as the client asks to feed: whoever
+    /// has the pid by then would answer for the client. And nobody is asked where the token names another process.
+    package static func token(_ named: Named, lifeKnown: Bool) -> Token? {
+        switch named {
+        case .client: return .connection
+        case .empty, .none: return lifeKnown ? .connected : nil
+        case .another: return nil
+        }
     }
 
     /// The read pass the looks ran with (CameraFeedPass).
@@ -480,13 +518,29 @@ package struct CameraFeedPolicy {
         case .unknown(.elsewhere): what = "its program, \(program), is outside \(readableFolder), where Sill Camera looks for Sill; its running code \(status(s.process))"
         case .unknown(.status): what = "it couldn't be told whether this is Sill: its running code \(status(s.process)), its program \(program) \(status(s.file))" + (s.pass.map { " (\($0.words))" } ?? "")
         }
+        let token = tokenWords(s)
         switch verdict {
         case .accept:
-            return "Sill Camera: fed by Sill (pid \(s.pid)): \(what). CoreMediaIO named it \(named)."
+            return "Sill Camera: fed by Sill (pid \(s.pid)): \(what). CoreMediaIO named it \(named).\(token)"
         case .refuse(let r):
             let busy = r == .busy ? "; another Sill\(feederPid.map { " (pid \($0))" } ?? "") feeds it" : ""
-            return "Sill Camera: refused a feed from pid \(s.pid) (\(r.rawValue)): \(what)\(busy). CoreMediaIO named it \(named)."
+            return "Sill Camera: refused a feed from pid \(s.pid) (\(r.rawValue)): \(what)\(busy). CoreMediaIO named it \(named).\(token)"
         }
+    }
+
+    /// The line's last sentence where the client's own token did not answer: what came instead, and what was asked. Empty
+    /// where it did, and for a Sill Camera signed by no team, which asks nobody.
+    private static func tokenWords(_ s: Seen) -> String {
+        guard s.team.flatMap(requirement(team:)) != nil, let named = s.named else { return "" }
+        let came: String
+        switch named {
+        case .client: return ""
+        case .another(let pid): return " Its connection's audit token names pid \(pid), not pid \(s.pid), so nobody was asked."
+        case .none: came = "This macOS gives no audit token of its connection"
+        case .empty:
+            came = "Its connection's audit token is empty" + (s.passedOn.map { $0 ? ", as CoreMediaIO passed it on" : ", though CoreMediaIO didn't pass it on" } ?? "")
+        }
+        return " \(came); " + (s.token == .connected ? "its life since it connected was asked." : "its life since it connected isn't known, so nobody was asked.")
     }
 
     // MARK: The words
