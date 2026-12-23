@@ -97,13 +97,13 @@ check("Start on the Virtual Desktop (this device's) after the note that says eve
 }())
 check("no Start on the Virtual Desktop beside a Mac without the Virtual Desktop", !M.shows(.startOnVirtual, M.Here())
       && M.shows(.startOnVirtual, { var h = M.Here(); h.virtualDesktop = true; return h }()))
-// HDR (a trial): only beside a Mac that can, on a screen that can, and with the Virtual Desktop it belongs to.
+// HDR (a trial): only beside a Mac that can and on a screen that can, the Virtual Desktop there or not.
 check("HDR right under the Virtual Desktop, among the Mac's rows", {
     let rows = M.rows(.picture); return rows[rows.firstIndex(of: .hdr)! - 1] == .virtualDesktop && Row.hdr.macs }())
-check("HDR only where both the Mac and the device can, and the Mac has the Virtual Desktop", [false, true].allSatisfy { mac in
+check("HDR where both the Mac and the device can, whatever the Virtual Desktop", [false, true].allSatisfy { mac in
     [false, true].allSatisfy { vd in [false, true].allSatisfy { can in
         var h = M.Here(); h.macSettings = mac; h.virtualDesktop = vd; h.hdr = can
-        return M.shows(.hdr, h) == (mac && vd && can)
+        return M.shows(.hdr, h) == (mac && can)
     } }
 })
 // Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the other section as Files and Photos".

@@ -1,4 +1,4 @@
-# HDR on the Virtual Desktop (a trial, 2026-12-23; StreamProtocol's HDR.swift): its row, Color, in Settings, Picture and Display, under
+# HDR (a trial, 2026-12-23; StreamProtocol's HDR.swift): its row, Color, in Settings, Picture and Display, under
 # Virtual Desktop, and the notice when the Mac's encoder can't hold the rate, on the agents' Duo (iOS 27.1). The simulator's
 # screen shows no HDR, so -SillHDRScreen 1 says it does.
 #   Scripts/harness-photos.sh Scripts/harness-photos/hdr-duo.cases

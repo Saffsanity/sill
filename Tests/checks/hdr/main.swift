@@ -1,4 +1,4 @@
-// HDR on the Virtual Desktop (a trial, branch hdr-trial; Noah, 2026-12-22): run.sh says what this compiles and checks.
+// HDR (a trial, branch hdr-trial; Noah, 2026-12-22, and "like for like", 2026-12-23): run.sh says what this compiles and checks.
 import CoreVideo
 import Foundation
 import ScreenCaptureKit
@@ -19,10 +19,23 @@ check(HDRChoice.allCases.map(\.isOn) == [false, true, true], "off is today's pic
 
 // MARK: Whether this Mac can, and which screens show it
 
-for major in 14...27 { for silicon in [false, true] { for method in [false, true] {
-    check(P.macCan(macOS: major, appleSilicon: silicon, displayTakesIt: method) == (major >= 15 && silicon && method),
-          "macOS \(major), \(silicon ? "Apple silicon" : "Intel"), the private method \(method ? "there" : "missing")")
-} } }
+for major in 14...27 { for silicon in [false, true] {
+    check(P.macCan(macOS: major, appleSilicon: silicon) == (major >= 15 && silicon), "macOS \(major), \(silicon ? "Apple silicon" : "Intel")")
+} }
+
+// MARK: Which of the Mac's screens are HDR now (like for like)
+
+let screens: [(String, Double, Bool)] = [("an ordinary monitor, as Noah's two", 1, false), ("one whose High Dynamic Range is off", 1.0, false), ("a hair over white", 1.1, false),
+    ("a MacBook Air's", 2, true), ("an HDR display of Sill's", 5, true), ("a MacBook Pro's XDR", 16, true), ("a number that is none", .nan, false), ("no end", .infinity, false), ("nothing", 0, false)]
+for (name, room, yes) in screens {
+    check(P.isHDR(room: room) == yes && P.Shown.screen(room: room).isHDR == yes, "\(name): \(yes ? "HDR" : "not")")
+}
+check(!P.Shown.none.isHDR && !P.Shown.sills(hdr: false).isHDR && P.Shown.sills(hdr: true).isHDR, "nothing to judge: no; Sill's own: as it was made")
+check(P.Shown.sills(hdr: true).room == 5 && P.Shown.screen(room: 16).room == 16 && P.Shown.none.room == 5, "how far over white: a screen's own, 5 on Sill's")
+check(P.screenLine(.sills(hdr: true), runs: .pq) == nil && P.screenLine(.none, runs: .off) == nil, "the log's line is for the Mac's own screens")
+check(P.screenLine(.screen(room: 16), runs: .hlg) == "HDR: macOS says this screen goes to 16.00 times white: sent in HLG."
+      && P.screenLine(.screen(room: 1), runs: .off) == "HDR: macOS says this screen goes to 1.00 times white: sent in SDR, as it shows."
+      && P.screenLine(.screen(room: 2), runs: .off) == "HDR: macOS says this screen goes to 2.00 times white, and it is sent in SDR (a device, the encoder or an earlier failure stands in the way).", "it says what macOS says, and what is sent")
 
 // MARK: Which devices show it (Noah, 2026-12-23: an exclusion list of the LCD devices that are not Mini-LED; the net for a new model)
 
@@ -55,32 +68,43 @@ check(P.takes(helloSaid: nil, connectedFor: 0) == .waiting && P.takes(helloSaid:
 // MARK: When it runs, and the display: every state there is, against the rules in words
 
 let mixes: [[P.Takes]] = [[], [.yes], [.no], [.waiting], [.yes, .yes], [.yes, .no], [.yes, .waiting], [.no, .waiting]]
+let shows: [P.Shown] = [.none, .sills(hdr: false), .sills(hdr: true), .screen(room: 1), .screen(room: 2), .screen(room: 16)]
 var states = 0
-for choice in HDRChoice.allCases { for can in [false, true] { for refused in [false, true] { for software in [false, true] {
-    for onSills in [false, true] { for display in [nil, false, true] as [Bool?] { for devices in mixes {
+for choice in HDRChoice.allCases { for can in [false, true] { for refused in [false, true] { for make in [false, true] { for software in [false, true] {
+    for shown in shows { for display in [nil, false, true] as [Bool?] { for devices in mixes {
         states += 1
-        let s = Seen(choice: choice, macCan: can, refused: refused, software: software, onSills: onSills, displayHDR: display, devices: devices)
+        let s = Seen(choice: choice, macCan: can, refused: refused, canMake: make, software: software, shown: shown, displayHDR: display, devices: devices)
         let every = !devices.isEmpty && !devices.contains(.no) && !devices.contains(.waiting)
         let wanted = choice != .off && can && !refused
+        let bright = shown == .sills(hdr: true) || shown == .screen(room: 2) || shown == .screen(room: 16)
         let runs = P.runs(s)
-        if runs != (wanted && !software && onSills && display == true && every ? choice : .off) { check(false, "runs: \(s) gave \(runs)") }
+        if runs != (wanted && !software && bright && every ? choice : .off) { check(false, "runs: \(s) gave \(runs)") }
         let should = P.displayHDR(s)
-        if should != (wanted && (display == true || every)) { check(false, "the display: \(s) gave \(should)") }
+        if should != (wanted && make && (display == true || every)) { check(false, "the display: \(s) gave \(should)") }
         if P.remakes(s) != (display != nil && display != should) { check(false, "made anew: \(s)") }
+        // A window's display: as the Virtual Desktop's, and only where the screen it came from is HDR.
+        for home in shows where P.stageHDR(s, home: home) != (should && home.isHDR) { check(false, "a window's display: \(s) from \(home)") }
         // What a person would notice.
+        if runs != .off, !shown.isHDR { check(false, "an ordinary screen sent as HDR: \(s)") }
         if runs != .off, devices.contains(.no) || devices.contains(.waiting) { check(false, "a 10-bit picture beside a device that did not say it shows one: \(s)") }
         if choice == .off, runs != .off || should { check(false, "off is today's picture, on today's display: \(s)") }
-        if display == true, wanted, P.remakes(s) { check(false, "a device that comes and goes makes the display anew: \(s)") }
+        if display == true, wanted, make, P.remakes(s) { check(false, "a device that comes and goes makes the display anew: \(s)") }
+        // The Mac's own screens need no display of Sill's.
+        var none = s; none.displayHDR = nil; none.canMake = false
+        if P.runs(none) != runs { check(false, "the Mac's own screen waits for a display of Sill's: \(s)") }
     } } }
-} } } }
-check(states == 3 * 2 * 2 * 2 * 2 * 3 * mixes.count, "every state looked at: \(states)")
+} } } } }
+check(states == 3 * 2 * 2 * 2 * 2 * shows.count * 3 * mixes.count, "every state looked at: \(states)")
 // Once made as it should be, it is not made anew: no loop, whatever the devices.
-for devices in mixes { for choice in HDRChoice.allCases {
-    var s = Seen(choice: choice, macCan: true, onSills: true, displayHDR: nil, devices: devices)
+for devices in mixes { for choice in HDRChoice.allCases { for home in shows {
+    var s = Seen(choice: choice, macCan: true, displayHDR: nil, devices: devices)
     s.displayHDR = P.displayHDR(s)
-    check(!P.remakes(s), "made for \(choice.rawValue) with \(devices): stays")
-} }
-var toggled = Seen(choice: .hlg, macCan: true, onSills: true, displayHDR: true, devices: [.yes])
+    let stage = P.stageHDR(Seen(choice: choice, macCan: true, displayHDR: nil, devices: devices), home: home)
+    if P.remakes(s) { check(false, "made for \(choice.rawValue) with \(devices), and made anew") }
+    if P.stageHDR(Seen(choice: choice, macCan: true, displayHDR: stage, devices: devices), home: home) != stage { check(false, "a window's, from \(home)") }
+} } }
+check(true, "a display once made as it should be stays")
+var toggled = Seen(choice: .hlg, macCan: true, shown: .sills(hdr: true), displayHDR: true, devices: [.yes])
 toggled.choice = .pq
 check(!P.remakes(toggled) && P.runs(toggled) == .pq, "between HLG and PQ the display stays, and only the stream starts again")
 
@@ -110,9 +134,19 @@ check(value(kVTCompressionPropertyKey_TransferFunction, .hlg) == kCVImageBufferT
 check(value(kVTCompressionPropertyKey_HDRMetadataInsertionMode, .hlg) == kVTHDRMetadataInsertionMode_None as String, "HLG without data for each frame, which made it slow")
 check([HDRChoice.hlg, .pq].allSatisfy { P.encoderProperties($0).filter(\.must).count == 4 && P.encoderProperties($0).prefix(4).allSatisfy(\.must) }, "the profile and the three colours are musts, the rest hints")
 check(value(kVTCompressionPropertyKey_HDRMetadataInsertionMode, .pq) == nil && value(kVTCompressionPropertyKey_MasteringDisplayColorVolume, .hlg) == nil
-      && P.masteringDisplay.count == 24 && P.lightLevels.count == 4, "PQ with HDR10's two, 24 and 4 bytes")
-check(P.lightLevels == Data([0x01, 0xF4, 0, 200]) && P.masteringDisplay[16 ..< 20] == Data([0x00, 0x4C, 0x4B, 0x40]),
-      "both say 500 nits, the 5 times white (100) that the Virtual Desktop's apps are told, not the 1000 that has a device darken white to make room")
+      && P.masteringDisplay(500).count == 24 && P.lightLevels(500).count == 4, "PQ with HDR10's two, 24 and 4 bytes")
+func light(_ room: Double?) -> (Data?, Data?) {
+    let p = room.map { P.encoderProperties(.pq, room: $0) } ?? P.encoderProperties(.pq)
+    func data(_ k: CFString) -> Data? { p.first { $0.key == k }.flatMap { $0.value as? Data } }
+    return (data(kVTCompressionPropertyKey_ContentLightLevelInfo), data(kVTCompressionPropertyKey_MasteringDisplayColorVolume))
+}
+for room in [nil, 5] as [Double?] {
+    check(light(room).0 == Data([0x01, 0xF4, 0, 200]) && light(room).1?[16 ..< 20] == Data([0x00, 0x4C, 0x4B, 0x40]),
+          "both say 500 nits, the 5 times white (100) that the apps on Sill's display are told, not the 1000 that has a device darken white to make room")
+}
+check(light(16).0 == Data([0x03, 0x20, 0, 200]) && light(16).1?[16 ..< 20] == Data([0x00, 0x7A, 0x12, 0x00]), "an XDR screen's 16 times white: 800 nits said, no more")
+check(light(2).0 == Data([0, 200, 0, 200]) && light(1.3).0 == Data([0, 130, 0, 130]), "a MacBook Air's 200, and an average never over the brightest")
+check([0, 1, .nan, -.infinity].map { P.peakNits(room: $0) } == [100, 100, 100, 100] && P.peakNits(room: 1e9) == 800, "never less than white, never a number that is none")
 check(P.colorSpaceName(.hlg) == CGColorSpace.itur_2100_HLG && P.colorSpaceName(.pq) == CGColorSpace.itur_2100_PQ
       && P.pixelFormat == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, "the capture asks for the same curve, in 10 bits as the encoder takes them")
 
@@ -184,8 +218,7 @@ check(once.shows == 90, "a new connection starts afresh")
 
 typealias W = HDRWords
 check([W.row] + HDRChoice.allCases.map(W.name) == ["Color", "SDR", "HLG", "PQ"], "the row and its three values (Noah, 2026-12-23)")
-check(W.footnote(virtualDesktopOn: true, mac: "Mac mini") == "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games on the Virtual Desktop. Try both. SDR is the standard picture; windows and Mac mini’s own screens always use it.", "its footnote")
-check(W.footnote(virtualDesktopOn: false, mac: "Mac mini") == "Turn on Virtual Desktop to choose HLG or PQ.", "…with the Virtual Desktop off")
+check(W.footnote(mac: "Mac mini") == "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of Mac mini that’s HDR, with its windows. SDR is the standard picture.", "its footnote")
 check(W.without("iPad mini") == "iPad mini can’t show HDR, so every device gets SDR while it’s connected."
       && W.without("") == "A connected device can’t show HDR, so every device gets SDR while it’s connected.", "another device in the way")
 check(W.noticeTitle(.pq, rate: 120) == "PQ can’t keep up at 120 fps" && W.noticeTitle(.hlg, rate: 90) == "HLG can’t keep up at 90 fps"
@@ -196,11 +229,11 @@ check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } 
 check(W.codec(.off) == "HEVC" && W.codec(.hlg) == "HEVC 10-bit, HDR (HLG)" && W.codec(.pq) == "HEVC 10-bit, HDR (PQ)", "Stats for Nerds")
 check(W.room(now: 2.437, most: 8) == "Screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04) == "Screen up to 1× white now, 16× at most"
       && W.room(now: .nan, most: .infinity) == "Screen up to ?× white now, ?× at most", "and how bright the screen goes")
-let everyWord = [W.row, W.footnote(virtualDesktopOn: true, mac: "M"), W.footnote(virtualDesktopOn: false, mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(.pq, rate: 1),
+let everyWord = [W.row, W.footnote(mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(.pq, rate: 1),
                  W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed] + HDRLever.allCases.map { W.lever($0, .hlg, rate: 1) }
 check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly apostrophes, no dashes")
 
-check(W.macFootnote == "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. They need an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture.", "the Mac's footnote")
+check(W.macFootnote == "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. They work on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. They need an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture.", "the Mac's footnote")
 
 // MARK: The colours of the chosen HLG and PQ (Noah: "Have HLG and PQ be colorful when selected")
 
@@ -229,6 +262,9 @@ check(HDRPaint.colors(.hlg).allSatisfy { a in HDRPaint.colors(.pq).allSatisfy { 
 
 // MARK: The hook, and where the host uses the rules (read from the repository)
 
+func rooms(_ v: String) -> [String] { P.testHook(environment: ["SILL_TEST_HDR": v], testHost: true).rooms.map { "\($0.screen)=\($0.room)@\($0.at)" } }
+check(rooms("pq@2,screen1=5@0,screen2=1@9.5") == ["1=5.0@0.0", "2=1.0@9.5"] && hook("pq@2,screen1=5@0") == (true, ["pq@2.0"], true), "a said screen's High Dynamic Range, beside the choice's steps")
+check(["screen=5@1", "screen0=5@1", "screen1@1", "screen1=0.5@1", "screen1=5", "screen1=nan@1", "window1=5@1"].allSatisfy { !hook($0).on }, "one that does not read: ignored whole")
 func hook(_ v: String?, _ testHost: Bool = true) -> (on: Bool, steps: [String], line: Bool) {
     let h = P.testHook(environment: v.map { ["SILL_TEST_HDR": $0] } ?? [:], testHost: testHost)
     return (h.on, h.steps.map { "\($0.choice.rawValue)@\($0.at)" }, h.line != nil)
@@ -242,7 +278,14 @@ let root = FileManager.default.currentDirectoryPath
 func source(_ path: String) -> String { (try? String(contentsOfFile: root + "/" + path, encoding: .utf8)) ?? "" }
 let host = source("Sources/SillHost/StreamCoordinator.swift"), server = source("Sources/SillHost/StreamServer.swift")
 let client = source("iOSClient/StreamClient.swift"), view = source("iOSClient/HEVCDisplayView.swift")
-check(host.contains("let hdr = source == .desktop && picture == .display ? HDRPolicy.runs(hdrSeen()) : .off"), "a window, a locked Mac's still: never")
+check(host.contains("let hdr = picture == .placeholder ? .off : HDRPolicy.runs(hdrSeen(of: source))"), "a locked Mac's still: never; else by the display that shows it")
+check(host.contains("guard hdr.isOn, !shuttingDown, source == .desktop ? lockAllowed.display : lockAllowed.windows else { throw error }")
+      && host.contains("picture: picture, asItIs: asItIs, hdr: .off)\n            hdrRefused = true\n"), "one that does not start in HDR: once more in SDR, never while locked, and HDR off only when that one starts")
+check(host.contains("VirtualStage.screen(for: id).map { .screen(room: Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue)) }"), "a screen by the most macOS says it goes to, never by what it goes to at this moment")
+check(host.contains("guard hdrOwed else { hdrOwed = true; return }") && host.contains("self?.hdrLook()"), "looked at once a second, the same answer twice")
+check(host.contains("stage.hdr = stageHDR(for: id, cameFrom: home ?? w.frame)"), "a window's display by the screen it came from")
+let stageSource = source("Sources/SillHost/VirtualStage.swift")
+check(stageSource.contains("displays.sharing(.stage) == nil, d.hdr == hdr,") && stageSource.components(separatedBy: "if hdr { withoutHDR(").count == 3, "and made anew for it; one that can't be made HDR is made ordinary at once")
 check(host.contains("payload: data), picture: picture, hdr: hdr.isOn)") && host.contains("payload: sets), picture: picture, hdr: hdr.isOn)"), "every 10-bit frame and its parameter sets are said to be")
 check(server.contains("                if hdr, !client.takesHDR {\n                    Stats.shared.bump(\"net.notHDR\")\n                    client.needsKeyframe = true\n                    continue\n")
       && server.contains("client.takesHDR = HDRWire.deviceTakes(hello.hdr)"), "and go to no device that did not say it takes them")
