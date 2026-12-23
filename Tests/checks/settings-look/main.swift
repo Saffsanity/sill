@@ -173,6 +173,8 @@ check("unfolded where everything fits: nothing scrolls", pane.scrolled == 0)
 let where420 = memory.place
 memory.stands(stream, Seen(top: 12, from: 12, height: 300, room: 0), layout: "tall", at: 5.9)
 check("a row there grown a little later: nothing scrolled, so nothing left", memory.place == where420 && where420 != nil)
+memory.stands(stream, Seen(top: 2, from: 12, height: 300, room: 0), layout: "tall", at: 5.95)
+check("rows that fit, pulled a little by a finger: nothing left there either", memory.place == where420)
 pane = layOut(cover(), &memory, at: 6)
 check("folded again without a touch: where it was, not the top", near(pane.scrolled, at420, 0.5))
 pane = layOut(side(), keeping: pane.scrolled, &memory, at: 7)

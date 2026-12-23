@@ -578,6 +578,7 @@ let rising = L.levels((0..<5).flatMap { tone(0.01 * pow(2, Float($0)), 960) })
 check(zip(rising, rising.dropFirst()).allSatisfy { $0 < $1 } && rising.count == 5, "a buffer's parts in the order they were heard")
 check(L.levels([]) == [] && L.levels([0.5, 0.5, 0.5]).count == 3 && L.levels(tone(0.1, 4_803)).count == 5, "none for no samples, a short buffer's few, a leftover with the last")
 check(L.levels(Array(repeating: 0, count: 960 * 4) + tone(0.5, 963)).last! > 0.9, "the last part takes what is left over")
+check(L.levels([0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5]).last! > 0.9, "all of what is left over")
 check(L.history([], adding: [1, 2], count: 4) == [0, 0, 1, 2] && L.history([1, 2, 3], adding: [4, 5], count: 4) == [2, 3, 4, 5]
       && L.history([1, 2, 3], adding: [], count: 2) == [2, 3], "the last levels, nothing before them")
 var peak = L.Peak()
@@ -586,8 +587,9 @@ for _ in 0..<10 { peak.hear(0.2, after: 0.1) }
 check(peak.value == 0.8, "the loudest stands for a second")
 for _ in 0..<3 { peak.hear(0.2, after: 0.1) }
 check(peak.value < 0.8 && peak.value > 0.5, "then falls: \(peak.value)")
-for _ in 0..<40 { peak.hear(0.2, after: 0.1) }
-check(peak.value == 0.2, "never under the level now")
+var under = false
+for _ in 0..<40 { peak.hear(0.2, after: 0.1); under = under || peak.value < 0.2 }
+check(peak.value == 0.2 && !under, "never under the level now, at any step")
 peak.hear(0.9, after: 0.1)
 check(peak.value == 0.9, "a louder one at once")
 check(L.rate([]) == nil && L.rate([(10, 0)]) == nil, "no time, no rate")

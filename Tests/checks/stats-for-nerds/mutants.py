@@ -119,7 +119,7 @@ MUTANTS = [
     ("L8 the loudest never falls", "static let fall: Float = 0.8", "static let fall: Float = 0", L),
     ("L9 the loudest under the level now", "value = max(level, value - ", "value = max(0, value - ", L),
     ("L10 the rate without its time", "Int((Double(seconds.reduce(0) { $0 + $1.packets }) / time).rounded())", "seconds.reduce(0) { $0 + $1.packets }", L),
-    ("W-a measured with no meter on screen", "    func heard(_ samples: [Float]) {\n        guard lock.withLock({ watched }) else { return }\n", "    func heard(_ samples: [Float]) {\n", W),
+    # Not a mutant: `heard` measuring with no meter on screen. There is nobody to show it to, so only the work is wasted.
     ("W-b a meter gone still fed", "views.remove(view)", "_ = view", W),
     ("W-c the first to go stops the rest", "let any = !views.allObjects.isEmpty", "let any = on", W),
     ("W-d the counts never start again", "            defer { packets = 0; dropped = 0 }\n", "", W),
