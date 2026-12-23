@@ -99,13 +99,22 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// Desktop's own switch (`HostSettingsChange.virtualDesktopApps`). Optional because it came ninth: nil is a host
     /// without it (the device shows no row, never sends it, and its Apps list picks as before).
     public var virtualDesktopApps: Bool?
+    /// Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; the host's `HostConfig.lockAfterSession`),
+    /// as the Mac's Settings › Devices shows it: shortly after the last session ends, unless one comes back, the Mac locks.
+    /// Off by default. A device shows it as the last switch of its Settings panel (open decision 11, revisited) and sets it
+    /// for the Mac, as the Mac's own switch does: on from any session, off only from a paired one at home
+    /// (`HostSettingsChange.lockAfterSession`). The switch's two companions and its wait stay the Mac's alone, never sent.
+    /// Optional because it came tenth: nil is a host without it on the wire (the device shows no row and never sends it).
+    public var lockAfterSession: Bool?
 
-    /// `directWireless`, `sendAudio`, `virtualDesktop` and `virtualDesktopApps` have no default: every host must say, so
-    /// the compiler finds one that forgets.
+    /// `directWireless`, `sendAudio`, `virtualDesktop`, `virtualDesktopApps` and `lockAfterSession` have no default: every
+    /// host must say, so the compiler finds one that forgets.
     public init(maxFPS: Int, bitrate: Int, captureScale: Double, prioritizeSpeed: Bool, virtualDisplay: Bool,
-                directWireless: Bool?, sendAudio: Bool?, virtualDesktop: Bool?, virtualDesktopApps: Bool?) {
+                directWireless: Bool?, sendAudio: Bool?, virtualDesktop: Bool?, virtualDesktopApps: Bool?,
+                lockAfterSession: Bool?) {
         self.maxFPS = maxFPS; self.bitrate = bitrate; self.captureScale = captureScale
         self.prioritizeSpeed = prioritizeSpeed; self.virtualDisplay = virtualDisplay
+        self.lockAfterSession = lockAfterSession
         self.virtualDesktopApps = virtualDesktopApps
         self.virtualDesktop = virtualDesktop
         self.directWireless = directWireless
@@ -325,12 +334,20 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// keeping the Mac's value. A device sends it only to a host that reported it (`StreamSettings.virtualDesktopApps`
     /// non-nil); a host before it would drop it.
     public var virtualDesktopApps: Bool?
+    /// Lock this Mac when the last device leaves from a device's Settings panel: on from any session, home or away, since
+    /// a lock only narrows who can use the Mac; off only from a paired session at home (`HostSettingsState.sessionPaired`),
+    /// as Direct Wireless, since off leaves the Mac unlocked after a visit. A refused one is named in the host's log and
+    /// its answer keeps the Mac's value. A device sends it only to a host that reported it
+    /// (`StreamSettings.lockAfterSession` non-nil); a host before it would drop it.
+    public var lockAfterSession: Bool?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
-                sendAudio: Bool? = nil, virtualDesktop: Bool? = nil, virtualDesktopApps: Bool? = nil) {
+                sendAudio: Bool? = nil, virtualDesktop: Bool? = nil, virtualDesktopApps: Bool? = nil,
+                lockAfterSession: Bool? = nil) {
         self.token = token; self.maxFPS = maxFPS; self.bitrate = bitrate; self.captureScale = captureScale
         self.prioritizeSpeed = prioritizeSpeed; self.virtualDisplay = virtualDisplay
+        self.lockAfterSession = lockAfterSession
         self.virtualDesktopApps = virtualDesktopApps
         self.virtualDesktop = virtualDesktop
         self.directWireless = directWireless
@@ -341,6 +358,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     public var isEmpty: Bool {
         maxFPS == nil && bitrate == nil && captureScale == nil && prioritizeSpeed == nil && virtualDisplay == nil
             && directWireless == nil && sendAudio == nil && virtualDesktop == nil && virtualDesktopApps == nil
+            && lockAfterSession == nil
     }
 
     /// `s` with this change laid over it: the device's merge (its ledger, and the DEBUG mock's
@@ -358,6 +376,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
         if let v = sendAudio { r.sendAudio = v }
         if let v = virtualDesktop { r.virtualDesktop = v }
         if let v = virtualDesktopApps { r.virtualDesktopApps = v }
+        if let v = lockAfterSession { r.lockAfterSession = v }
         return r
     }
 }

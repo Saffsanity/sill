@@ -165,8 +165,8 @@ do {
 }
 
 // Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; #283), the Mac's alone: off in `standard`
-// and `app`, named in the log's line, kept by `validated`, set by a HostConfig made with it, never moved by a device's
-// change at home or away, and no other knob moved by it.
+// and `app`, named in the log's line, kept by `validated`, set by a HostConfig made with it, moved by a device's change
+// only when the change carries it (on from any session, off only from a paired one at home), and no other knob moved by it.
 do {
     check(!standard.lockAfterSession && !HostConfig.app.lockAfterSession, "standard and app: the lock when the last device leaves off")
     var on = standard
@@ -186,7 +186,36 @@ do {
                                  directWireless: true, sendAudio: true)
     check(on.applying(all).lockAfterSession && on.applyingAway(all).lockAfterSession
           && !standard.applying(all).lockAfterSession && !standard.applyingAway(all).lockAfterSession,
-          "a device's change never moves it, at home or away")
+          "a device's change without it never moves it, at home or away")
+    check(standard.applying(HostSettingsChange(lockAfterSession: true)).lockAfterSession
+          && standard.applyingAway(HostSettingsChange(lockAfterSession: true)).lockAfterSession
+          && !on.applying(HostSettingsChange(lockAfterSession: false)).lockAfterSession
+          && !on.applyingAway(HostSettingsChange(lockAfterSession: false)).lockAfterSession,
+          "a device's change of it lands on the one shared switch, at home or away")
+    check(standard.applying(HostSettingsChange(lockAfterSession: true)) == on
+          && on.applying(HostSettingsChange(lockAfterSession: true)).lockSleepsDisplay == on.lockSleepsDisplay,
+          "…and moves nothing else, its wait and display switch the Mac's alone")
+    // Who may move it (DeviceSettings.accepted): on from any session, home or away, paired or not; off only from a
+    // paired session at home, so a stranger at an open door, or anyone away, can never take the Mac's lock away.
+    for (remote, paired) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (onOK, onRefused) = DeviceSettings.accepted(HostSettingsChange(lockAfterSession: true), virtualDisplayAvailable: true,
+                                                        virtualDesktopAvailable: true, fromRemote: remote, paired: paired)
+        check(onOK.lockAfterSession == true && onRefused.isEmpty,
+              "accepted: the lock on from a session \(remote ? "away" : "at home"), \(paired ? "paired" : "unpaired")")
+        let (offOK, offRefused) = DeviceSettings.accepted(HostSettingsChange(maxFPS: 60, lockAfterSession: false), virtualDisplayAvailable: true,
+                                                          virtualDesktopAvailable: true, fromRemote: remote, paired: paired)
+        let takes = !remote && paired
+        check(offOK.lockAfterSession == (takes ? false : nil) && offOK.maxFPS == 60 && offRefused.count == (takes ? 0 : 1),
+              "accepted: the lock off from a session \(remote ? "away" : "at home"), \(paired ? "paired" : "unpaired"): \(takes ? "taken" : "refused, the rest applied")")
+    }
+    let (_, awayWords) = DeviceSettings.accepted(HostSettingsChange(lockAfterSession: false), virtualDisplayAvailable: true,
+                                                 virtualDesktopAvailable: true, fromRemote: true, paired: true)
+    let (_, strangerWords) = DeviceSettings.accepted(HostSettingsChange(lockAfterSession: false), virtualDisplayAvailable: true,
+                                                     virtualDesktopAvailable: true, fromRemote: false, paired: false)
+    eq(awayWords, ["lock when the last device leaves off (not from a remote connection)"], "accepted: the lock off from afar, named")
+    eq(strangerWords, ["lock when the last device leaves off (only a paired device)"], "accepted: the lock off unpaired, named")
+    eq(standard.streamSettings(away: false).lockAfterSession, false, "a device sees it off")
+    eq(on.streamSettings(away: true).lockAfterSession, true, "…and on, away too")
     var others = on
     others.lockAfterSession = false
     check(others == standard, "turning it on moves no other knob")

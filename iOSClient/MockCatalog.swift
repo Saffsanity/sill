@@ -441,6 +441,9 @@ enum MockCatalog {
         // Open Apps on the Virtual Desktop (2026-11-29): its row under the Virtual Desktop's, on in each case above (the
         // Mac's default), disabled while the Virtual Desktop is off; and turned off with the Virtual Desktop on.
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
+        case lock            // Lock this Mac when the last device leaves on, a paired session: the switch works both ways
+        case lockunpaired    // the same on an unpaired session: on stays, off is the Mac's (the switch disabled, its words)
+        case nolock          // a Mac before the switch on the wire (0.7.0): no row
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
 
@@ -538,7 +541,8 @@ enum MockCatalog {
             // Send Audio switch and Mute under it show. `nosound` and `nodirect` are older Macs. A
             // paired session (`sessionPaired`, 2026-10-29), whose Direct Wireless switch works.
             settings: StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: false,
-                                     directWireless: false, sendAudio: false, virtualDesktop: nil, virtualDesktopApps: nil),
+                                     directWireless: false, sendAudio: false, virtualDesktop: nil, virtualDesktopApps: nil,
+                                     lockAfterSession: false),
             persistent: true, virtualDisplayAvailable: true, softwareEncoder: false,
             stream: RunningStream(width: 2880, height: 1800, fps: 60, mbps: 15, onVirtualDisplay: false),
             sessionPaired: true)
@@ -569,6 +573,7 @@ enum MockCatalog {
         case .nodirect:
             state.settings.directWireless = nil
             state.settings.sendAudio = nil
+            state.settings.lockAfterSession = nil
             state.sessionPaired = nil
         case .remote, .remoteslow:
             client.remoteRoute = .vpn("Tailscale")
@@ -630,6 +635,13 @@ enum MockCatalog {
             state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
         case .noremote:
             state.sessionPaired = nil   // an older Mac
+        case .lock:
+            state.settings.lockAfterSession = true
+        case .lockunpaired:
+            state.settings.lockAfterSession = true
+            state.sessionPaired = false
+        case .nolock:
+            state.settings.lockAfterSession = nil
         case .default, .legacy, .pending, .timeout, .wired, .noroute:
             break
         }

@@ -1295,6 +1295,7 @@ enum SettingsScript {
                 case "prioritizeSpeed": change.prioritizeSpeed = on
                 case "virtualDisplay": change.virtualDisplay = on
                 case "sendAudio": change.sendAudio = on
+                case "lockAfterSession": change.lockAfterSession = on
                 default: print(when + "no setting \(kv[0])")
                 }
             }
