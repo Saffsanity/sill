@@ -94,6 +94,12 @@ struct ContentView: View {
 ///   screen upright with `-SillHinge half` or `flat`, which hides it; on the cover the camera's
 ///   84 pt strip, at the right upright and the left on its side); every other size has none, as
 ///   before. `-SillSafeArea T,L,B,R` sets it (`none` for none).
+///   `-SillLayout device`: no fake screen: the mock's stream screen (or connect screen) is the window's own, with
+///   the device's safe area, its hinge and fold as iOS reports them, and it turns with the device: what the app
+///   does as an iPhone Duo is folded and turned while it runs (Scripts/harness-photos.sh's `--then`), with no Mac.
+/// * `-SillMockVirtualDesktop 1` — the mock Mac streams its Virtual Desktop, which takes the size of the space the
+///   picture has here as a Mac's does (MockVirtualDesktop): 0.4 s after a viewport that only Full Screen or the
+///   controls changed, 1.4 s after a turn or a fold; no picture before the first.
 /// * `-SillHinge closed|half|flat` — stands in for the Duo's hinge (iOS 27.1's `onHingeChange`) and
 ///   its fold (the `.division` reserved region): `half` the fold in the way, 40 pt across the middle
 ///   of the fake screen's longer side (the book pose sideways, the laptop pose upright); `flat` the
@@ -106,7 +112,8 @@ struct ContentView: View {
 ///   `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses that style for the run, `-SillMockBattery
 ///   57,charging|none|unknown` the mock Mac's battery (64% without it), `-SillCornerName 1` holds the style's name as a
 ///   swipe shows it. `-SillPictureFill 1` draws the mock's picture (black otherwise) blue with a white rim, so a
-///   photo shows where a picture of `-SillVideoSize`'s shape goes.
+///   photo shows where a picture of `-SillVideoSize`'s shape goes; `-SillPictureFill desktop` draws a desktop there at
+///   its own size (HarnessDesktop: a menu bar, a window, a Dock), so a photo shows how large a Mac's things are.
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
 ///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen);
@@ -777,7 +784,9 @@ struct MockHardware: View {
 
 struct LayoutHarness: View {
     struct Spec {
+        /// The fake screen's size; `.zero` for the window's own (`-SillLayout device`).
         let size: CGSize
+        var device: Bool { size == .zero }
         let drawerOpen: Bool
         let keyboardShown: Bool
         let scaleOpen: Bool
@@ -822,10 +831,11 @@ struct LayoutHarness: View {
         static var fromLaunchArguments: Spec? {
             let defaults = UserDefaults.standard
             guard let raw = defaults.string(forKey: "SillLayout") else { return nil }
-            let parts = raw.lowercased().split(separator: "x")
+            let device = raw.lowercased() == "device"
+            let parts = device ? ["0", "0"] : raw.lowercased().split(separator: "x")
             guard parts.count == 2,
                   let width = Double(parts[0]), let height = Double(parts[1]),
-                  width > 0, height > 0 else { return nil }
+                  device || (width > 0 && height > 0) else { return nil }
             return Spec(size: CGSize(width: width, height: height),
                         drawerOpen: defaults.bool(forKey: "SillDrawer"),
                         keyboardShown: defaults.bool(forKey: "SillKeyboard"),
@@ -909,6 +919,21 @@ struct LayoutHarness: View {
     }
 
     var body: some View {
+        if spec.device { onDevice } else { fakeScreen }
+    }
+
+    /// `-SillLayout device`: the mock's screen as the app shows its own (ContentView's `app`), the hinge and the safe
+    /// area the device's.
+    private var onDevice: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            screen
+        }
+        .preferredColorScheme(.dark)
+        .background(WindowSessionObserver(client: mock))
+    }
+
+    private var fakeScreen: some View {
         GeometryReader { geo in
             let fit = Fit(screen: spec.size, room: geo.size)
             ZStack {

@@ -23,17 +23,7 @@ MUTANTS = {
     "SP11 the thumbnail's padding forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth"),
     "SP12 the thumbnail forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + 16"),
     "SP13 the bar's buttons four": ("static let barButtons = 5", "static let barButtons = 4"),
-    # The keyboard's fold (2026-12-20): UIKit's laptop page before the fold reads in the way.
-    "KF1 no keyboard's fold": ("              abs(reportedTop - band.minY) <= 1 else { return fold }\n        return .known(band)",
-                               "              abs(reportedTop - band.minY) <= 1 else { return fold }\n        return fold"),
-    "KF2 any keyboard's top": ("              abs(reportedTop - band.minY) <= 1 else { return fold }", "              true else { return fold }"),
-    "KF3 the page's top a point off": ("abs(reportedTop - band.minY) <= 1 else", "abs(reportedTop - band.minY) <= 0.25 else"),
-    "KF4 a fold down the screen too": ("band.width > band.height, let reportedTop", "let reportedTop"),
-    "KF5 over a fold in the way": ("guard case .known(nil) = fold, let band", "guard fold != .inferred, let band"),
-    "KF6 the controls from the split alone": ("        guard let band = keyboardFold.horizontalBand else { return controlsTop }\n        return max(controlsTop, band.maxY.rounded(.up))",
-                                             "        return controlsTop"),
-    "KF7 the controls on the band": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.minY.rounded(.up))"),
-    "KF8 the band's foot rounded down": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.maxY.rounded(.down))"),
+    # Where the fold lies, in the way or not (2026-12-20); the page reported open flat is DuoPane's (Tests/checks/duo-pane).
     "KF9 the fold band on the cover": ("        guard onInnerDisplay, let fold else { return nil }", "        guard let fold else { return nil }"),
     "KF10 the fold band unclipped": ("        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen", "        return fold"),
     # No reload inside the keyboard's animation (keys-flash, 2026-12-21).

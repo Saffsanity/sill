@@ -663,25 +663,6 @@ func standInAssumed(_ height: Double) -> String {
     let s = standIn(glass(455.5, read: rect(0, 951 - CGFloat(height), 669, CGFloat(height))))
     return s?.row != nil ? "row" : s?.toggle == true ? "toggle" : "none"
 }
-// The keyboard's fold (2026-12-20, Noah's Duo: "keys flash above streamed picture"): UIKit reports its laptop page, from
-// the fold's top edge (455.5), while the layouts still read the fold flat; the stand-in then goes by the fold across.
-let flatTilNow = FoldInfo.known(nil)
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 455.5) == .known(laptopFold), "the page: the fold across")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 456.3) == .known(laptopFold)
-      && DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 454.6) == .known(laptopFold), "within a point")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 457) == flatTilNow
-      && DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 454) == flatTilNow, "more than a point off: flat")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 555) == flatTilNow, "open flat, a keyboard as itself: flat")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: nil) == flatTilNow, "no keyboard: flat")
-check(DuoPosture.keyboardFold(flatTilNow, band: nil, reportedTop: 455.5) == flatTilNow, "no fold reported: flat")
-check(DuoPosture.keyboardFold(.known(nil), band: rect(455.5, 0, 40, 669), reportedTop: 0) == .known(nil), "a fold down the screen: as it is")
-check(DuoPosture.keyboardFold(.known(laptopFold), band: rect(0, 400, 669, 40), reportedTop: 400) == .known(laptopFold),
-      "a fold in the way already: as it reads")
-check(DuoPosture.keyboardFold(.inferred, band: laptopFold, reportedTop: 455.5) == .inferred, "inferred (before iOS 27.1): as it is")
-check(DuoPosture.keyboardControlsTop(.known(laptopFold), controlsTop: 412) == 496, "under the band's foot, 495.5 up to 496")
-check(DuoPosture.keyboardControlsTop(.known(laptopFold), controlsTop: 500) == 500, "never above the split's")
-check(DuoPosture.keyboardControlsTop(.known(nil), controlsTop: 412) == 412 && DuoPosture.keyboardControlsTop(.inferred, controlsTop: 475) == 475,
-      "no fold across: the split's")
 // Where the fold lies, in the way or not: open flat too; never on the cover or without a hinge; clipped to the screen.
 check(DuoPosture(hinge: .fullyOpen, fold: laptopFold).foldBand(in: upright) == laptopFold
       && DuoPosture(hinge: .partiallyOpen, fold: laptopFold).foldBand(in: upright) == laptopFold, "open flat and folded: the band")
@@ -689,28 +670,6 @@ check(DuoPosture(hinge: .closed, fold: laptopFold).foldBand(in: upright) == nil 
       && DuoPosture(hinge: .fullyOpen).foldBand(in: upright) == nil, "the cover, no hinge, no fold: none")
 check(DuoPosture(hinge: .fullyOpen, fold: rect(-10, 455.5, 700, 40)).foldBand(in: upright) == rect(0, 455.5, 669, 40)
       && DuoPosture(hinge: .fullyOpen, fold: rect(0, 1000, 669, 40)).foldBand(in: upright) == nil, "clipped to the screen")
-// The whole rule, as PortraitStreamScreen runs it: the fold still read flat, the picture's pane at the picture's shape
-// (412), the page reported and the English keyboard read at 555: the key row under the fold, 500–551, exactly where it is
-// once the fold reads in the way; the flat rule alone put the toggle on the picture (photos1, kb-stale).
-func staleStandIn(read: CGRect?, paneFoot: CGFloat = 412) -> DuoPosture.KeyboardStandIn? {
-    let fold = DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 455.5)
-    let top = DuoPosture.keyboardControlsTop(fold, controlsTop: paneFoot)
-    return standIn(glass(455.5, read: read, laptop: fold.horizontalBand != nil, controls: top), controls: top, fold: fold)
-}
-check(staleStandIn(read: rect(0, 555, 669, 396)) == row(500, 51) && standIn(glass(455.5, read: rect(0, 555, 669, 396))) == row(500, 51),
-      "the stale fold: the row under the fold, where the fold in the way puts it")
-check(staleStandIn(read: nil) == toggleAlone && staleStandIn(read: rect(0, 506, 669, 445)) == toggleAlone,
-      "the stale fold, no reading or the emoji keyboard: the toggle, as in the laptop pose")
-check(standIn(glass(455.5, laptop: false, controls: 412), controls: 412, fold: flatTilNow) == toggleAlone
-      && standIn(glass(455.5, laptop: false, controls: 383), controls: 383, fold: flatTilNow) == .init(row: rect(14, 400.5, 641, 51), toggle: false),
-      "the flat rule alone with the page: the toggle on the picture, or a row on the upper page (what this rule keeps from showing)")
-for top in stride(from: CGFloat(300), through: 495, by: 1) {
-    for glassTop in stride(from: CGFloat(500), through: 950, by: 5) {
-        let s = staleStandIn(read: rect(0, glassTop, 669, 951 - glassTop), paneFoot: top)
-        check((s?.row?.minY ?? 1000) >= 495.5, "the pane's foot at \(top), the glass at \(glassTop): nothing of the row above the fold's foot")
-    }
-}
-
 // Through the stand-in: what is assumed decides like a reading, until a reading replaces it.
 check(standInAssumed(396) == "row" && standInAssumed(445) == "toggle", "assumed English: the row; assumed emoji: the toggle")
 // Noah's numbers (2026-10-27, "A"): under the fold the caps the room less 8, at most 58, the black above

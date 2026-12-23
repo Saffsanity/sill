@@ -682,6 +682,16 @@ check(Wire.decode(VirtualDesktopState.self, from: Data(#"{"available":true,"show
       == VirtualDesktopState(available: true, shown: false), "a later host's state decodes, phase 3's sizes and rates skipped")
 check(Wire.decode(VirtualDesktopState.self, from: Data(#"{"available":true}"#.utf8)) == nil
       && Wire.decode(VirtualDesktopState.self, from: Data(#"{"shown":true}"#.utf8)) == nil, "available and shown are said by every host that sends it")
+// 2026-12-22: whose size it has (`matchesDevice`): said by Macs from 0.7.1 on, skipped by an older device; a Mac before says
+// nothing, and a device takes that as the default, a device's (DuoPane.macFitsPicture).
+struct VirtualDesktopStateOf070: Decodable, Equatable { var available: Bool; var note: String?; var shown: Bool; var size: String?; var hz: Int? }
+var whoseState = VirtualDesktopState(available: true, shown: true, size: "979x612@2", hz: 120)
+check(!json(whoseState).contains("matchesDevice"), "not said: no key")
+whoseState.matchesDevice = false
+check(json(whoseState) == #"{"available":true,"hz":120,"matchesDevice":false,"shown":true,"size":"979x612@2"}"#, "whose size: \(json(whoseState))")
+check(Wire.decode(VirtualDesktopState.self, from: Wire.encode(whoseState)) == whoseState, "…and it round-trips")
+check(Wire.decode(VirtualDesktopStateOf070.self, from: Wire.encode(whoseState)) == VirtualDesktopStateOf070(available: true, shown: true, size: "979x612@2", hz: 120),
+      "a 0.7.0 device skips it")
 check(VirtualDesktopState.size(widthPt: 1218, heightPt: 800, scale: 2) == "1218x800@2" && VirtualDesktopState.size(widthPt: 800, heightPt: 1218, scale: 1) == "800x1218@1",
       "a size's words: points, then the scale")
 check(VirtualDesktopState.parse("1218x800@2").map { $0.widthPt == 1218 && $0.heightPt == 800 && $0.scale == 2 } == true

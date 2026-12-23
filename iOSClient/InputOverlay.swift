@@ -2556,6 +2556,9 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// No reading yet and one on its way (a reload, after a show where looks tell nothing): from the change
     /// until the reading or DuoPosture.keyboardSettle, nothing stands in, so the toggle does not flash.
     @Published private(set) var settling = false
+    /// The height of the last keyboard UIKit reported as itself on the Duo open flat and upright (DuoPane.flatHeight; the
+    /// stream screen says): what its next keyboard is taken for while UIKit reports the laptop pose's page there.
+    var lastFlat: CGFloat? = nil
     /// Readings are wanted (the laptop pose with the person's keyboard up), as the stream screen last said:
     /// until it says so, its first render there counts as settling.
     @Published private(set) var readingsWanted = false
@@ -2565,6 +2568,10 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The stream's input view while it holds the keyboard (first responder): the one a reload reloads.
     private weak var holder: InputOverlayView?
     private var wantsReadings = false
+    /// They are wanted open flat, for the laptop pose's page reported there (DuoPane.reportsLaptopPage): the keyboards the
+    /// hints know are the laptop pose's, taller, so nothing is assumed from them and nothing learned (DuoPane.glass has
+    /// its own).
+    private var openFlat = false
     /// Where the stream screen's controls begin on the screen: whether a look leaves the row room.
     private var controlsTop: CGFloat = 0
     /// What is scheduled after the last change: looks, reloads, the wait for a switch's own report.
@@ -2637,9 +2644,11 @@ final class KeyboardFrameMonitor: ObservableObject {
     }
 
     /// The stream screen wants readings (the Duo's inner display in the laptop pose, the person's keyboard
-    /// up), with its controls' top on the screen, or no longer does.
-    func setWantsReadings(_ wants: Bool, controlsTop: CGFloat) {
+    /// up; `openFlat`, or open flat with that pose's page reported), with its controls' top on the screen, or no longer
+    /// does.
+    func setWantsReadings(_ wants: Bool, controlsTop: CGFloat, openFlat: Bool = false) {
         self.controlsTop = controlsTop
+        self.openFlat = openFlat
         guard wants != wantsReadings else { return }
         wantsReadings = wants
         if readingsWanted != wants { readingsWanted = wants }
@@ -2748,7 +2757,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The keyboard the hints say a show or a switch brings, on screen at once until it is read
     /// (DuoPosture.keyboardPrediction).
     private func assume(_ why: String) {
-        guard let screen = holder?.window?.screen.bounds,
+        guard !openFlat, let screen = holder?.window?.screen.bounds,
               let height = DuoPosture.keyboardPrediction(cause: cause, current: read.map { Double($0.height) }, hints: hints,
                                                           key: DuoPosture.keyboardHintKey(mode: mode, width: screen.width),
                                                           widthKey: DuoPosture.keyboardWidthKey(screen.width)) else { return }
@@ -2764,7 +2773,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// A reading (a look or a reload's report) teaches the hints what the keyboard after `cause` is.
     private func learn(_ reading: CGRect) {
         predicted = false
-        guard let width = holder?.window?.screen.bounds.width, cause != .other else { return }
+        guard !openFlat, let width = holder?.window?.screen.bounds.width, cause != .other else { return }
         let learned = DuoPosture.keyboardHints(hints, after: Double(reading.height), cause: cause, before: causeBefore,
                                                key: DuoPosture.keyboardHintKey(mode: mode, width: width),
                                                widthKey: DuoPosture.keyboardWidthKey(width))

@@ -1742,11 +1742,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   far the area under the bar reaches into it, what it leaves out under the bar,
   full screen's room under the box); the landscape bar's room (`barHolds`, MacMenuButton.fits) and Spotlight on its side
   (`spotlightPlace`, issue #549: a bar button after Keyboard, else the Menus pull-down's first item, while the Desktop
-  streams); the keyboard's fold (`keyboardFold`, `keyboardControlsTop`, `foldBand`: the key row under the fold as soon
-  as UIKit reports its laptop page, docs/steps/2026-12-20-duo-small.md); no reload of the input views inside the
+  streams); where the fold lies, in the way or not (`foldBand`, for DuoPane); no reload of the input views inside the
   keyboard's own animation (`keyboardReloadWait`, keys-flash in the same step file); the harness's stand-ins (the fold, the cover's occlusions)
   and the displays' safe areas; pure, `Tests/checks/duo`;
-  pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
+  pbxproj AB01/FB01), `DuoPane` (2026-12-22, docs/steps/2026-12-22-duo-layout-state.md: the Duo open flat and upright:
+  whose shape the picture's pane takes, never one it gave the Mac (`macFitsPicture`, the Virtual Desktop among them
+  unless the Mac says it has a size of its own); how far a stroke goes down the flat pad under a tall pane (`padSpan`);
+  the software keyboard's glass while UIKit reports the laptop pose's page after a bend (`glass`, `reportsLaptopPage`,
+  `reportedTop`, `flatHeight`) and the Keyboard toggle above a tall keyboard (`toggleFoot`); pure,
+  `Tests/checks/duo-pane`; pbxproj AD2202/FD2202), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment` (under the stream screen its layouts' hinge, `DuoEnvironment.laidOut`),
   `DuoPosture.read`, the `.division`
   region as a screen's own GeometryReader sees it, and the `.occlusion` regions
@@ -2063,6 +2067,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the site's addresses, written once; getsill.app is live since 2026-09-25;
   and the App Store address for a Mac's update notice, the App Store Connect
   record's since PR #27),
+  `HarnessDevice` (DEBUG, 2026-12-22: what the harness has for `-SillLayout device`, the mock in the simulator's own
+  window: `MockVirtualDesktop`, `HarnessDesktop`, and `HarnessDo`, harness-photos' `--then=S:do=…`; pbxproj AD2201/FD2201),
+  `SmallTrackpadMock` (DEBUG, 2026-12-22: the three mockups of a Small Trackpad on the Duo open flat, `-SillSmallTrackpad
+  under|beside|corner`; pbxproj AD2203/FD2203),
   `MockCatalog` (harness data and the settings cases; the Virtual Desktop's `vdesk…`, `vdeskappsoff`), `HostSettingsLedger`
   (the Mac's settings with this device's unanswered picks, nine fields, the Virtual Desktop's and Open Apps on the Virtual
   Desktop's only on a session the Mac says is paired, rule 11; `opensAppsOnVirtualDesktop`, whether the Apps list opens an app
@@ -2550,6 +2558,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
+  `--then=S:WHAT`, repeated, folds, bends or turns the Duo while that launch goes on (a pose, `hinge=DEG`), does what a
+  finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
+  beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
   `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;

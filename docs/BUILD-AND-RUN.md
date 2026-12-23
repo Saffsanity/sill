@@ -114,6 +114,7 @@ Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this bran
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1) and "Sill agents iPad" (iOS 27.0), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
+Scripts/harness-photos.sh Scripts/harness-photos/duo-layout-state.cases   # the Duo folded, bent and turned while the mock runs in its own window (`-SillLayout device`, `--then=S:POSE|hinge=DEG|do=keyboard|photo`), each case's console beside its photo (`--log`)
 Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main   # Stats for Nerds in every pose, both sizes, and the overlay's CPU against the switch off (a case's --cpu=S: the app's CPU over S s after its photo, a share of one core)
 SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
 Scripts/pacing/run.sh                   # remote pacing and the link's judge, this tree against origin/main, no encoder, all on loopback (~25 min; --full ~45; --list)
@@ -433,7 +434,13 @@ by Tests/duorig): launch arguments `-SillLayout 951x669` (inner landscape) /
 display gives Sill, the status bar's strip included but on the stream screen
 upright with `-SillHinge half` or `flat` (`-SillSafeArea T,L,B,R` sets
 another; the first guesses, `1000x710` / `710x1000` / `500x710` / `710x500`,
-have none), `-SillHinge
+have none), `-SillLayout device` (no fake screen: the mock in the simulator's own
+window, with its safe area, hinge and fold, turning with it, for a Duo folded while
+the app runs: Scripts/harness-photos.sh's `--then`, whose `do=` steps reach HarnessDo
+by a notification inside the simulator), `-SillMockVirtualDesktop 1` (a mock Mac
+whose Virtual Desktop follows the picture's space as a Mac's does: the console's
+`mock: the Virtual Desktop follows: …`), `-SillSmallTrackpad under|beside|corner`
+(the mockups of a Small Trackpad on the Duo open flat, SmallTrackpadMock), `-SillHinge
 closed|half|flat` (the hinge and a 40 pt fold across the middle of the longer
 side; without it the harness knows no hinge, even on the Duo's simulator;
 `closed` at 466x678 also stands in for what iOS reports in the cover's camera
@@ -847,7 +854,8 @@ bottom edge (docs/steps/2026-12-20-duo-real.md, "Filled"; nothing in Full Screen
 -SillVideoSize WxH` shows where a picture of that shape goes by the lens alone, "Full Screen by the lens"), `-SillCameraCorner macBattery` puts the
 percent in the room under the pill, and `-SillCornerName 1` (DEBUG) holds the style's name there (on its side in the
 area's corner) as a swipe shows it, for a photo, and `-SillPictureFill 1` (DEBUG) draws the mock's picture, black otherwise, blue with
-a white rim where the video would show, so a photo shows where a picture of `-SillVideoSize`'s shape goes.
+a white rim where the video would show, so a photo shows where a picture of `-SillVideoSize`'s shape goes
+(`desktop`: a Mac's desktop at its own size, HarnessDesktop).
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled

@@ -84,7 +84,7 @@ struct DuoPosture: Equatable {
 
     /// Where the fold lies across a screen of `size`, in the way or not (open flat iOS reports it inactive), clipped to the
     /// screen; nil off the inner display (the cover, no hinge) and where none is reported. Only the keyboard's rule reads it
-    /// (`keyboardFold`): every layout goes by `info(in:)`.
+    /// (DuoPane.reportsLaptopPage): every layout goes by `info(in:)`.
     func foldBand(in size: CGSize) -> CGRect? {
         guard onInnerDisplay, let fold else { return nil }
         let onScreen = fold.intersection(CGRect(origin: .zero, size: size))
@@ -259,7 +259,8 @@ extension DuoPosture {
 
     /// Where the glass begins, in the screen's space; nil while no keyboard is up (`reported`, the top UIKit
     /// reports, nil or at or below the foot).
-    /// - Open flat (`laptop` false) UIKit reports every keyboard as itself, live: its top.
+    /// - Open flat (`laptop` false) UIKit reports every keyboard as itself, live: its top (but the laptop pose's page
+    ///   after a bend: DuoPane.glass, which every caller goes through).
     /// - In the laptop pose UIKit reports every keyboard as the whole lower page, (0, 455.5, 669×495.5) on
     ///   the Duo, whatever it draws at the foot (the English keyboard from 555, the emoji and Chinese
     ///   (Pinyin) ones from 506; the iOS 27.1 simulator), and the begin frame of a switch's report is UIKit's
@@ -483,30 +484,6 @@ extension DuoPosture {
     /// it"): a 44 pt button, its bottom 8 pt above the picture pane's bottom edge, in its leading corner.
     static let keyboardToggleSize: CGFloat = 44
     static let keyboardToggleInset: CGFloat = 8
-
-    /// The fold the keyboard's stand-in goes by on the inner display upright (`fold`, what the layouts read; `band`, where
-    /// the fold lies in the way or not, `foldBand`; `reportedTop`, the top of the keyboard UIKit reports, nil while none is
-    /// up): the fold across in the way as soon as UIKit reports its laptop page, which begins at the fold's top edge
-    /// (455.5 on the Duo), though the layouts still read it flat. On Noah's Duo (2026-12-20, laptop pose, the Virtual
-    /// Desktop) the picture's pane went from the picture's shape (396 pt) to the fold's (439) as the keyboard came: the
-    /// fold read flat until then, and the flat rule took the page's top for the glass and put the key row, or the toggle,
-    /// on the upper page over the picture until the fold read in the way. With this the key row goes where the laptop pose
-    /// puts it, under the fold, and stays there when the fold reads in the way (keys flashed over the picture, Noah: "keys
-    /// flash above streamed picture"). Anything else (a fold in the way already, none, a keyboard that begins elsewhere, a
-    /// fold down the screen): `fold` as it is.
-    static func keyboardFold(_ fold: FoldInfo, band: CGRect?, reportedTop: CGFloat?) -> FoldInfo {
-        guard case .known(nil) = fold, let band, band.width > band.height, let reportedTop,
-              abs(reportedTop - band.minY) <= 1 else { return fold }
-        return .known(band)
-    }
-
-    /// Where the controls begin for the keyboard's stand-in: under the fold's band while the keyboard's fold is across
-    /// (`keyboardFold`), never above `controlsTop` (the split's, at the fold in the laptop pose, the picture's pane's foot
-    /// open flat).
-    static func keyboardControlsTop(_ keyboardFold: FoldInfo, controlsTop: CGFloat) -> CGFloat {
-        guard let band = keyboardFold.horizontalBand else { return controlsTop }
-        return max(controlsTop, band.maxY.rounded(.up))
-    }
 
     /// What stands in for the window bar and the key row while the person's software keyboard covers them.
     struct KeyboardStandIn: Equatable {
