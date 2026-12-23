@@ -21,3 +21,12 @@ copy of the app, has the compiler list every use of it: 85 curves and 52 `withAn
 
 Verified without a simulator: the iOS app typechecks in Debug and Release; the check's 42 cases, SwiftUI itself drawing in a
 window that is never shown; the 29 text mutants. Not verified: every rate on a device, and what is in the plan's "Not known yet".
+
+**CI's three failures (#622, 2026-12-23).** None was the app's. mac-ethernet did not compile (FramePace needs FrameCushion since
+#611) and recording found the keyboard's development record naming Documents: both came with the base and were fixed in
+7619cda23, cherry-picked here. full-rate's "SwiftUI asks its place until it stands still" counted looks, a fifth to three fifths
+of which had to draw; a busy Mac wakes a resting run loop five times a second while SwiftUI keeps a moving one awake, so most
+looks were the move's (`taskpolicy -b` on the built check failed every time). The drawn cases now go by the clock and by
+what SwiftUI drew, and wait for rest instead of a fixed time; 24 runs at once at background priority pass. Found on the way:
+"the default curve not watched" was a compiled mutant no case caught; `withAnimation` with no curve named must now be asked for
+to its end.
