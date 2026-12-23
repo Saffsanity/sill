@@ -369,9 +369,9 @@ check("Settings comes up and goes down the same way, ground and rows as one",
 // Settings moves at the screen's full rate as everything of Sill's does (Tests/checks/full-rate); a frame of it is late where the
 // screen under it is drawn anew.
 check("under Settings nothing is published that only the screen under it shows",
-      client.contains("if !underSettings || remoteRoute != nil { objectWillChange.send() }")
+      client.contains("        get { linkSecond.stats }\n        set { linkSecond.stats = newValue }\n")
       && client.contains("if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }")
-      && client.contains("DispatchQueue.main.async { self.showThumbnail(image, of: windowID) }")
+      && client.contains("                self.showThumbnail(image, of: windowID)\n")
       && client.contains("if !self.underSettings || self.windows != list.windows { self.windows = list.windows }")
       && client.contains("if !self.underSettings || self.active != list.active { self.active = list.active }"))
 check("and the windows' pictures that came meanwhile are shown once it has gone", client.contains("if !came.isEmpty { thumbnails.merge(came) { $1 } }")

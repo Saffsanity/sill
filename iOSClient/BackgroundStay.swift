@@ -9,11 +9,12 @@ import Foundation
 /// panel stores a choice alone, never the default.
 ///
 /// What it costs while Sill is away, at most as long as iOS gives an app that asks once (about 30 seconds, less when iOS is
-/// short of memory or power): the connection, its pings and the picture's data go on, so the Mac keeps capturing and
-/// encoding and the device's radio stays up; away from Wi-Fi the picture's data is cellular. The sound stops as Sill leaves
-/// (PictureInPicturePolicy.soundHeard), so no audio session or background mode keeps Sill running. Nothing is asked for
-/// while Picture in Picture keeps Sill running anyway. As the time runs out the session ends from this side, the Mac stops
-/// at once, and Sill connects again on the return.
+/// short of memory or power): the connection and its pings. The picture and the sound's data stop `settle` after Sill left
+/// (kind 65, DeviceTakes), and the Mac encodes none while no other device takes them; the picture comes back with a full
+/// frame as Sill does. A Mac from before that sends them all along, over cellular away from Wi-Fi. The sound is silent as
+/// Sill leaves (PictureInPicturePolicy.soundHeard), so no audio session or background mode keeps Sill running. Nothing is
+/// asked for while Picture in Picture keeps Sill running anyway. As the time runs out the session ends from this side, the
+/// Mac stops at once, and Sill connects again on the return.
 ///
 /// Pure: Foundation only (Tests/checks/background-stay). StreamClient's `beginBackgroundGrace` carries it out.
 enum BackgroundStay {
@@ -36,13 +37,17 @@ enum BackgroundStay {
         switchOn && connected && !runsAnyway && !asked
     }
 
+    /// How long Sill has been away, with nothing keeping it running, when the picture and the sound stop: a glance at
+    /// another app costs no full frame on the return, and Picture in Picture has said by then that it shows the picture.
+    static let settle: Double = 3
+
     // MARK: Words
 
     static let title = "Stay Connected in the Background"
     /// Under the switch: what it keeps, how long, what happens then, and what it costs.
     static func footnote(mac: String) -> String {
         "Go to the Home Screen or another app for a moment and you come back to the same window at once. "
-            + "\(mac) keeps streaming while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. "
+            + "\(mac) keeps your session while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. "
             + "This uses some battery, and cellular data when you’re not on Wi‑Fi."
     }
 }

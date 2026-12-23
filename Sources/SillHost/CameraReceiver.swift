@@ -115,7 +115,7 @@ final class CameraReceiver: @unchecked Sendable {
     }
 
     /// Starts: the switch, the lock's reading and Sill Camera's readiness pushed in, the output's
-    /// callbacks set, the grace's tick every second.
+    /// callbacks set (the grace's tick: `keepTime`).
     func start(switchOn: Bool) {
         output.onApp = { [weak self] use in
             let app = use.map { CameraHostPolicy.AppUse(name: $0.name, width: $0.width, height: $0.height, fps: $0.fps) }
@@ -127,18 +127,27 @@ final class CameraReceiver: @unchecked Sendable {
             handle(.switchChanged(switchOn))
             handle(.readyChanged(output.ready))
             handle(.unlockedChanged(unlocked))
-            let t = DispatchSource.makeTimerSource(queue: queue)
-            t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
-            t.setEventHandler { [weak self] in
-                guard let self else { return }
-                handle(.tick)
-                early.expire(at: now)
-                closeSecond()
-            }
-            t.resume()
-            timer = t
             output.start()
         }
+    }
+
+    /// The grace's tick, every second, only while there is something to count: a session, an offer, or what a device said
+    /// before its session. With no device connected Sill's camera wakes nothing.
+    private func keepTime() {
+        guard timer == nil, !policy.resting || !early.isEmpty else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            handle(.tick)
+            early.expire(at: now)
+            closeSecond()
+            guard policy.resting, early.isEmpty else { return }
+            timer?.cancel()
+            timer = nil
+        }
+        t.resume()
+        timer = t
     }
 
     // MARK: From the coordinator (the main actor): sessions, the trust list, the lock, the switch
@@ -223,6 +232,7 @@ final class CameraReceiver: @unchecked Sendable {
 
     private func handle(_ event: CameraHostPolicy.Event) {
         apply(policy.handle(event, at: now))
+        keepTime()
     }
 
     /// The path's second: whether the app sees the device's picture, and if not, why, in one line.
@@ -242,6 +252,7 @@ final class CameraReceiver: @unchecked Sendable {
             let waits = early.hold((message, connection, arrived), from: ObjectIdentifier(connection), sample: message.payload.first == CameraMessage.typeFrame,
                                    size: message.payload.count, small: CameraMessage.maxFormatPayload, at: now)
             Stats.shared.bump(waits ? "cam.early" : "cam.refused.unknown")
+            keepTime()
             return
         }
         // Judged at the more restrictive of the reading as it arrived and the reading now (LockPolicy): what a

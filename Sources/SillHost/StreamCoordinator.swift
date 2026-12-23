@@ -1098,6 +1098,8 @@ package final class StreamCoordinator {
             guard let self, !self.switching else { return }
             self.audioFollow()
         }
+        server.onAudioQuietChanged = { [audio] allowed in audio.setQuietAllowed(allowed) }
+        server.onAudioHeardChanged = { [audio] heard in audio.setHeard(heard) }
         server.onAudioListenersChanged = { [weak self] count in
             Task { @MainActor in
                 guard let self else { return }
@@ -1404,6 +1406,7 @@ package final class StreamCoordinator {
             self.broadcastList()
             Task { @MainActor in await self.followDesktopDisplay() }
         }
+        catalog.streamRepaintedAt = { [weak self] in self?.encoder?.repaintedAt }
         catalog.onThumbnail = { [weak self] id, jpeg in
             self?.server.broadcast(StreamMessage(kind: .thumbnail, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeThumbnail(windowID: id, jpeg: jpeg)))
@@ -2748,6 +2751,7 @@ package final class StreamCoordinator {
             await bringToDesktop(req, asker: ObjectIdentifier(connection))
         case .input:
             guard let event = passed?.event else { return }     // it does not decode, or a release held back
+            cursorShapes.used()
             let device = ObjectIdentifier(connection)
             guard let rect = currentSourceRect() else {
                 // Nothing streams (between sources, or the stream stopped: the window closed under a
@@ -4651,6 +4655,7 @@ package final class StreamCoordinator {
             }
         }
         let server = self.server
+        enc.rests = { server.pictureRests }
         enc.onEncoded = { [weak self] data, isKey, parameterSets in
             let now = Date().timeIntervalSince1970
             if let ps = parameterSets {
@@ -8483,6 +8488,8 @@ package final class StreamCoordinator {
         list.stats = StatsWire.generation
         // This host takes part in a device's Connection Test (kind 62, docs/connection-test-plan.md).
         list.connectionTest = ConnectionTestWire.generation
+        // This host stops sending a device what it says it does not take now (kind 65, DeviceTakes), in every list too.
+        list.deviceTakes = DeviceTakes.generation
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation

@@ -24,7 +24,14 @@ final class WindowCatalog {
     /// `infos` with the windows minimized to the Dock among them, each in the place it had (Noah, 2026-12-23): what a device's
     /// list has. Nothing here that streams, launches or restores a window goes by these: a minimized one is on no screen and
     /// has to come out of the Dock first (`minimized`, the coordinator's `bringOutOfDock`).
-    private(set) var listed: [WindowInfo] = []
+    private(set) var listed: [WindowInfo] = [] {
+        didSet {
+            // A device forgets the thumbnail of a window that left its list: one that comes back needs it anew.
+            let ids = Set(listed.map(\.id))
+            for id in thumbStamps.keys where !ids.contains(id) { thumbStamps[id] = nil }
+            thumbsSent.formIntersection(ids)
+        }
+    }
     /// The minimized windows of `listed`, as ScreenCaptureKit gave them when they were first seen so.
     private(set) var minimized: [CGWindowID: SCWindow] = [:]
     /// The minimized windows a look asked ScreenCaptureKit for, listed or not (CatalogWindows.asksForAll).
@@ -363,7 +370,13 @@ final class WindowCatalog {
     /// Set by a kick that arrives mid-pass: run another pass instead of sleeping.
     private var passOwed = false
     /// What each window looked like when its thumbnail was last taken, and when.
-    private var thumbStamps: [UInt32: (info: WindowInfo, at: ContinuousClock.Instant)] = [:]
+    private var thumbStamps: [UInt32: (info: WindowInfo, at: ContinuousClock.Instant, media: CFTimeInterval)] = [:] {
+        didSet { if thumbStamps.isEmpty { thumbsSent = [] } }
+    }
+    /// The windows whose newest thumbnail (`pictures`) every device has: forgotten with the stamps, as a device joins.
+    private var thumbsSent: Set<UInt32> = []
+    /// When the streamed picture last changed (CACurrentMediaTime; HEVCEncoder.repaintedAt); nil when nothing tells.
+    var streamRepaintedAt: (() -> CFTimeInterval?)?
     /// Refreshes can overlap (startup call plus the first poll); only the newest result applies.
     private var refreshSeq = 0
     private var appliedSeq = 0
@@ -799,10 +812,11 @@ final class WindowCatalog {
                                        name: VirtualStage.screen(for: id)?.localizedName)
     }
 
-    /// Thumbnail cadence, per window: every pass (2 s) if its `WindowInfo` changed since its last
-    /// thumbnail or it is the active source; otherwise every `staticThumbnailInterval` (6 s), which
+    /// Thumbnail cadence, per window (CatalogLook.takesThumbnail): every pass (2 s) if its `WindowInfo` changed
+    /// since its last thumbnail or it is the active source and moves; otherwise every `staticThumbnailInterval` (6 s), which
     /// still catches content changing inside a window of fixed size and title. A window is
-    /// stamped before the capture, so one that fails to capture also backs off to 6 s.
+    /// stamped before the capture, so one that fails to capture also backs off to 6 s. One that is byte for byte the
+    /// last is not sent again (CatalogLook.sendsThumbnail), but to devices that need every one (`thumbStamps` emptied).
     private func refreshThumbnails() async {
         guard !Self.screenless else { return }      // TEST ONLY: no captures either
         // 2× the 104×66 pt tile in the client's bar. Fit each window's aspect inside that box.
@@ -815,8 +829,8 @@ final class WindowCatalog {
         // and a device shows its app's icon.
         for id in minimized.keys where thumbStamps[id] == nil {
             guard let info = infoByID[id], let last = pictures[id] else { continue }
-            thumbStamps[id] = (info, now)
-            onThumbnail?(id, last)
+            thumbStamps[id] = (info, now, CACurrentMediaTime())
+            sendThumbnail(id, last)
         }
         for w in windows {
             if Task.isCancelled || withholding { return }   // locked meanwhile: no more captures
@@ -826,14 +840,16 @@ final class WindowCatalog {
             if away.contains(w.windowID) {
                 if thumbStamps[w.windowID] != nil { continue }
                 if let last = pictures[w.windowID] {
-                    thumbStamps[w.windowID] = (info, now)
-                    onThumbnail?(w.windowID, last)
+                    thumbStamps[w.windowID] = (info, now, CACurrentMediaTime())
+                    sendThumbnail(w.windowID, last)
                     continue
                 }
             }
-            if let stamp = thumbStamps[w.windowID], stamp.info == info, w.windowID != activeWindowID,
-               now - stamp.at < Self.staticThumbnailInterval { continue }
-            thumbStamps[w.windowID] = (info, now)
+            let stamp = thumbStamps[w.windowID], streamed = w.windowID == activeWindowID
+            guard CatalogLook.takesThumbnail(age: stamp.map { CatalogLook.seconds(now - $0.at) }, changed: stamp.map { $0.info != info } ?? true,
+                                             interval: CatalogLook.seconds(Self.staticThumbnailInterval), streamed: streamed,
+                                             repaintedAt: streamed ? streamRepaintedAt?() : nil, takenAt: stamp?.media ?? 0) else { continue }
+            thumbStamps[w.windowID] = (info, now, CACurrentMediaTime())
             let sf = min(box.width / w.frame.width, box.height / w.frame.height)
             let config = SCStreamConfiguration()
             config.width = max(2, Int(w.frame.width * sf))
@@ -844,9 +860,16 @@ final class WindowCatalog {
                   let jpeg = Self.jpeg(image, quality: 0.6) else { continue }
             // Locked while it was taken: dropped (the unlock takes every thumbnail afresh).
             if withholding { return }
-            pictures[w.windowID] = jpeg
-            onThumbnail?(w.windowID, jpeg)
+            let last = pictures.updateValue(jpeg, forKey: w.windowID)
+            guard CatalogLook.sendsThumbnail(jpeg, last: last, first: !thumbsSent.contains(w.windowID)) else { Stats.shared.bump("thumb.same"); continue }
+            sendThumbnail(w.windowID, jpeg)
         }
+    }
+
+    private func sendThumbnail(_ id: UInt32, _ jpeg: Data) {
+        thumbsSent.insert(id)
+        Stats.shared.bump("thumb.sent")
+        onThumbnail?(id, jpeg)
     }
 
     // MARK: Icons

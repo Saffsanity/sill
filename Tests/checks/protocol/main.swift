@@ -383,8 +383,8 @@ check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a pi
       && StreamMessage.maxHostPayload(for: .connectionTest) >= ConnectionTest.Limits.piece
       && StreamMessage.maxClientPayload(for: .connectionTest, clipboardImages: false) >= ConnectionTest.Limits.piece
       && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
-check("kind 63 is the apps' dates (appDates); 65 unknown (skipped)",
-      header(63)?.kind == .appDates && header(65)?.kind == .unknown)
+check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes); 66 unknown (skipped)",
+      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .unknown)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)

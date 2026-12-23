@@ -169,6 +169,8 @@ final class StreamServer {
         /// that plays none (every device before 2026-09-27, a test client without --audio), which is
         /// sent no kind 43.
         var audioCodec: String?
+        /// Its hello said it takes a rest of the sound (`Hello.soundRests`, AudioQuiet): a silence not sent.
+        var soundRests = false
         /// The epoch whose format it was sent: a packet of another epoch goes after that epoch's format.
         var audioEpochSent: Int?
         /// Sound messages handed to its connection and not taken yet (`audioCap`).
@@ -209,6 +211,11 @@ final class StreamServer {
         /// Text focus (kind 64, TextFocus.swift): only the first hello can opt this connection in (`Hello.textFocus`); it is
         /// `textFocusOn` until its own switch goes off (TextFocusAsk), and again once it is on. What it was last told.
         var takesTextFocus = false
+        /// What it takes of the stream now, by its last kind 65 (DeviceTakes): everything, until it says otherwise.
+        var takes = DeviceTakes.everything
+        /// When a keyframe was last asked for as it took the picture again (system uptime).
+        var pictureBackAt = -Double.infinity
+        var lastTakesPrint = 0.0  // CFAbsoluteTime of the last line that says so, to rate-limit the log
         var textFocusOn = false
         var lastTextFocus: TextFocus?
         /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
@@ -308,6 +315,14 @@ final class StreamServer {
     var onAudioListenersChanged: ((Int) -> Void)?
     /// The last count reported. On `queue`.
     private var audioListeners = 0
+    /// Whether every device that plays the sound takes a rest of it (AudioQuiet), whenever that changes; false with
+    /// none. Called on the network queue.
+    var onAudioQuietChanged: ((Bool) -> Void)?
+    private var audioQuiet = false
+    /// Whether any device that plays the sound takes it now (none does while each is muted: kind 65, DeviceTakes), whenever
+    /// that changes. Called on the network queue.
+    var onAudioHeardChanged: ((Bool) -> Void)?
+    private var audioHeard = true
     /// The current epoch's format message, for a device whose first packet of the epoch is next. On
     /// `queue`.
     private var audioFormat: (epoch: Int, data: Data)?
@@ -377,6 +392,8 @@ final class StreamServer {
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
             // A kind 26 just sent keeps its link awake this turn.
             if reported.contains(id) { continue }
+            // It takes no picture now (DeviceTakes): its radio may rest.
+            if !client.takes.takesPicture { continue }
             // Over TLS every record costs CPU (the remote plan's H20): skip a tick right after
             // anything else went out. The link is busy anyway, so the device's radio stays awake
             // exactly as before. The plain door keeps every tick.
@@ -419,7 +436,7 @@ final class StreamServer {
         var sent = Set<ObjectIdentifier>()
         var watched = false
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
-            guard let report = reading.report(for: id, seen: client.inputsRead) else {
+            guard client.takes.takesPicture, let report = reading.report(for: id, seen: client.inputsRead) else {
                 client.lastPointer = nil
                 continue
             }
@@ -1442,6 +1459,7 @@ final class StreamServer {
         clients[ObjectIdentifier(client.connection)] = client
         // Another device's picture comes before a test.
         if test.owner != nil { endTest(told: .streaming) }
+        updatePictureRests()
         onClientCountChanged?(clients.count)
         directDevicesChanged()
         updateTicking()
@@ -1705,6 +1723,7 @@ final class StreamServer {
         print(DeviceGate.helloLine(hello, endpoint: "\(c.endpoint)"))
         // The Mac's sound goes only to a device that said it plays a codec this host makes.
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
+        client.soundRests = (hello.soundRests ?? 0) >= AudioRest.generation
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
         client.camera = max(0, hello.camera ?? 0)
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
@@ -1902,6 +1921,7 @@ final class StreamServer {
         directDevicesChanged()
         updateTicking()
         updateSweep()
+        updatePictureRests()
         if client.audioCodec != nil { updateAudioListeners() }
         if client.statsOn { statsSubscribersChanged() }
         if test.owner == id { endTest(told: nil) }
@@ -2114,7 +2134,7 @@ final class StreamServer {
         }
         let since = lastFrameAt.map { ProcessInfo.processInfo.systemUptime - $0 }
         guard client.connection.state == .ready,
-              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe,
+              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe && client.takes.takesPicture,
                                    keyframesInFlight: client.keyframesInFlight.count, sinceFrame: since) else { return }
         client.fileSlot = nil
         client.lastSentAt = Date().timeIntervalSince1970
@@ -2320,6 +2340,13 @@ final class StreamServer {
                         client.statsOn = on
                         self.statsSubscribersChanged()
                     }
+                } else if header.kind == .deviceTakes {
+                    // What the device takes from now on (DeviceTakes). Read here, never by the coordinator.
+                    if let takes = DeviceTakes.read(payload), takes != client.takes {
+                        let before = client.takes
+                        client.takes = takes
+                        self.takesChanged(client, from: before)
+                    }
                 } else if header.kind == .textFocus {
                     // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
                     // anything else changes nothing. Read here, never by the coordinator.
@@ -2359,6 +2386,67 @@ final class StreamServer {
             if header.payloadLength == 0 { deliver(Data()); return }
             self.readPayload(client, length: header.payloadLength, into: nil, deliver: deliver)
         }
+    }
+
+    /// On `queue`: `client` said it takes something else of the stream than `before` (kind 65).
+    private func takesChanged(_ client: Client, from before: DeviceTakes) {
+        if client.takes.takesPicture != before.takesPicture {
+            saysTakes(client, client.takes.takesPicture ? "takes the picture again" : "takes no picture for now")
+            pictureTaken(by: client)
+        } else if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
+            saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
+        }
+        updateAudioListeners()
+    }
+
+    /// On `queue`: `client` takes no picture from now on, or takes it again (its person left Sill, or is back). While it
+    /// takes none, nothing is asked for it and nothing counts against its link, as before its first keyframe; back, it
+    /// starts with a keyframe asked for at once, as when a device joins (at most one a second for each).
+    private func pictureTaken(by client: Client) {
+        updatePictureRests()
+        client.keyframeWanted = false
+        client.needsKeyframe = true
+        client.awaitingFirstKeyframe = !client.takes.takesPicture
+        guard client.takes.takesPicture else { return }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let wait = client.pictureBackAt + 1 - uptime
+        client.pictureBackAt = uptime + max(0, wait)
+        guard wait > 0 else { askKeyframeBack(for: client); return }
+        queue.asyncAfter(deadline: .now() + wait) { [weak self, weak client] in
+            guard let self, let client, self.clients[ObjectIdentifier(client.connection)] === client,
+                  client.takes.takesPicture, client.needsKeyframe else { return }
+            self.askKeyframeBack(for: client)
+        }
+    }
+
+    /// The keyframe `client`'s picture comes back with, counted as asked for on its behalf, so the pacing asks for
+    /// another only if this one does not come.
+    private func askKeyframeBack(for client: Client) {
+        if client.route.isRemote {
+            lastRemoteKeyframeRequest = Date().timeIntervalSince1970
+        } else {
+            homeKeyframeRequests.recordRequest(now: ProcessInfo.processInfo.systemUptime)
+            client.homePacing.requested()
+        }
+        onKeyframeNeeded?()
+    }
+
+    /// Whether there are devices and none of them takes the picture now: the encoder then keeps the newest frame and
+    /// encodes none (HEVCEncoder.rests). Read from the capture's queue, written on `queue`.
+    private let restLock = NSLock()
+    private var rests = false
+    var pictureRests: Bool { restLock.withLock { rests } }
+    private func updatePictureRests() {
+        let now = !clients.isEmpty && !clients.values.contains { $0.takes.takesPicture }
+        restLock.withLock { rests = now }
+    }
+
+    /// One line of what a device takes, once a second at most for each.
+    private func saysTakes(_ client: Client, _ what: String) {
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now - client.lastTakesPrint >= 1 else { return }
+        client.lastTakesPrint = now
+        print("\(client.device ?? "\(client.connection.endpoint)") \(what).")
     }
 
     /// The most of a client's payload one read asks for: every message but a clipboard image is one read,
@@ -2460,6 +2548,11 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
+                // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
+                if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
+                    if message.kind == .frame { Stats.shared.bump("net.rest") }
+                    continue
+                }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.
@@ -2652,9 +2745,17 @@ final class StreamServer {
     static let audioCapHome = 100
     static let audioCapRemote = 1500
 
-    /// On `queue`: the count of devices that play the sound, reported when it changed.
+    /// On `queue`: the count of devices that play the sound, and whether each of them takes a rest of it, reported when
+    /// they changed.
     private func updateAudioListeners() {
-        let n = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }.count
+        let listeners = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }
+        let hearing = listeners.filter(\.takes.takesSound)
+        // While none hears it, as it would be for all of them.
+        let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
+        if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
+        let heard = listeners.isEmpty || !hearing.isEmpty
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
+        let n = listeners.count
         guard n != audioListeners else { return }
         audioListeners = n
         onAudioListenersChanged?(n)
@@ -2666,13 +2767,13 @@ final class StreamServer {
         queue.async { [self] in audioFormat = (epoch, format) }
     }
 
-    /// One packets message (a whole kind 43) of `epoch`, to every ready device that plays the sound:
+    /// One packets message (a whole kind 43) of `epoch`, to every ready device that plays the sound and takes it now:
     /// the epoch's format first to a device that has not had it, then the packet, unless the device
     /// has `audioCap` messages untaken. None while the Mac reads locked (LockPolicy). Thread-safe.
     func broadcastAudio(packets: Data, epoch: Int) {
         queue.async { [self] in
             if lockGate.withholds(.audio) { withheld(.audio, for: nil); return }
-            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.connection.state == .ready {
+            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.takes.takesSound && client.connection.state == .ready {
                 if client.audioEpochSent != epoch {
                     guard let format = audioFormat, format.epoch == epoch else { continue }
                     sendAudio(format.data, to: client)

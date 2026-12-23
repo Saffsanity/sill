@@ -212,7 +212,7 @@ final class HEVCDisplayView: UIView {
         addSubview(hud)
         self.hud = hud
         // [weak hud]: the view owns the subscriptions, the subscriptions must not own the view.
-        Publishers.CombineLatest(client.linkSeconds, client.$videoSize)
+        Publishers.CombineLatest(client.linkSecond.$stats, client.$videoSize)
             .receive(on: DispatchQueue.main)
             .sink { [weak hud] stats, size in hud?.update(stats: stats, videoSize: size) }
             .store(in: &hudSubscriptions)

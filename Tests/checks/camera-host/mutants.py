@@ -8,6 +8,9 @@ T = "Sources/SillHost/CameraTestHook.swift"
 B = "Sources/SillHost/MediaBacklog.swift"
 W = "Sources/SillHost/CameraWatch.swift"
 M = [
+    ("no time kept for an offer's grace", F, "sessions.isEmpty && offers.isEmpty", "sessions.isEmpty"),
+    ("no time kept for a session", F, "sessions.isEmpty && offers.isEmpty", "offers.isEmpty"),
+    ("time kept with nothing to count", F, "sessions.isEmpty && offers.isEmpty", "false"),
     # What waits for the receivers.
     ("any message but a frame waits, however long", B, "        return !sample && size <= small && pending + size <= most + reserve", "        return !sample"),
     ("small messages without end", B, "size <= small && pending + size <= most + reserve", "size <= small"),

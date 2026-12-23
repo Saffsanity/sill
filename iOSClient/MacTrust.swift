@@ -65,8 +65,9 @@ enum MacTrust {
             return .any
         // What the session itself needs: who this device is (its version and model, never its name), the size it
         // shows the picture at, whether it keeps up, a picture that has to start again, the Mac's own figures, whether its text fields bring up the keyboard here, a
-        // Connection Test's steps and padding (figures alone: ConnectionTest.Report has no name), and, for the Apps list sorted by one, a date of its apps.
-        case .hello, .viewport, .ping, .clientStats, .keyframeRequest, .macStats, .textFocus, .connectionTest, .appDates:
+        // Connection Test's steps and padding (figures alone: ConnectionTest.Report has no name), and, for the Apps list sorted by one, a date of its apps;
+        // and whether it takes the picture and the sound now.
+        case .hello, .viewport, .ping, .clientStats, .keyframeRequest, .macStats, .textFocus, .connectionTest, .appDates, .deviceTakes:
             return .any
         // Text or an image only from the person's tap on Paste. The subscription goes to a proven Mac alone
         // (StreamClient.updateClipboardSubscription), since its copies are heard from no other (`into`).
@@ -98,7 +99,7 @@ enum MacTrust {
         case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:
             return .proven
         // Pairing has a connection of its own; the rest only a device sends.
-        case .pairRequest, .pairResult, .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input,
+        case .pairRequest, .pairResult, .deviceTakes, .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input,
              .pen, .gesture, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted, .hello, .viewport, .ping,
              .clientStats, .keyframeRequest, .microphone, .unknown:
             return .never

@@ -276,6 +276,8 @@ final class StreamClient: ObservableObject {
         }
     }
     @Published var thumbnails: [UInt32: UIImage] = [:] // by window ID
+    /// What each was made from, as it came, to know the same one again. Main thread.
+    private var thumbnailData: [UInt32: Data] = [:]
     @Published var icons: [String: UIImage] = [:]      // by bundle ID
     @Published var apps: [AppInfo] = []                // installed apps, for "All apps"
 
@@ -477,9 +479,10 @@ final class StreamClient: ObservableObject {
 
     // The Mac's sound (kind 43; docs/audio-plan.md §7.5, StreamClient+Audio.swift, AudioOutput).
     /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default): local, remembered
-    /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), never sent to the Mac. Main thread.
+    /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), told to the Mac only as the
+    /// sound not taken now (`updateTakes`), so it is not sent. Main thread.
     @Published var soundMuted = UserDefaults.standard.bool(forKey: StreamClient.soundMutedKey) {
-        didSet { if soundMuted != oldValue { sound.setMuted(soundMuted) } }
+        didSet { if soundMuted != oldValue { sound.setMuted(soundMuted); updateTakes() } }
     }
     /// Whether the Mac had sound (`macHasSound`) when a move handed the session over: the panel's Mute
     /// switch stays until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
@@ -500,17 +503,14 @@ final class StreamClient: ObservableObject {
     /// What this device measured over the last second: frames, frame age and round trip. The
     /// network queue closes a window every second while connected and publishes it here; nil
     /// before the first one closes and after a disconnect. The HUD shows it, and
-    /// `ClientStatsReporter` sends each one to the host exactly once, both from `linkSeconds`. Main thread.
+    /// `ClientStatsReporter` sends each one to the host exactly once. Announced by `linkSecond` alone, to the
+    /// few that show it: published here, it drew the whole stream screen again every second for figures nobody
+    /// saw (the battery audit's A5). Main thread.
     private(set) var linkStats: LinkStats? {
-        get { linkSeconds.value }
-        set {
-            // Under Settings only its header shows any of it, and only from afar (the round trip).
-            if !underSettings || remoteRoute != nil { objectWillChange.send() }
-            linkSeconds.send(newValue)
-        }
+        get { linkSecond.stats }
+        set { linkSecond.stats = newValue }
     }
-    /// Each second as it closes (`linkStats`), whoever draws.
-    let linkSeconds = CurrentValueSubject<LinkStats?, Never>(nil)
+    let linkSecond = LinkSecond()
 
     /// Settings covers the stream screen, from its opening until it has gone (SettingsCovers). Meanwhile what only the
     /// screen under it shows is not published: each publish draws that whole screen and Settings anew, which is a frame or
@@ -537,6 +537,11 @@ final class StreamClient: ObservableObject {
     @Published private(set) var slowLink = false
     /// The last five seconds' round-trip medians that had a pong, oldest first. Main thread.
     private var recentRttMedians: [Int] = []
+
+    /// The last second's measurements, an object of their own so that only what shows them follows them.
+    final class LinkSecond: ObservableObject {
+        @Published fileprivate(set) var stats: LinkStats?
+    }
 
     /// One second of measurements.
     struct LinkStats: Equatable {
@@ -1116,6 +1121,13 @@ final class StreamClient: ObservableObject {
     private var testerStops: (() -> Void)?
     private var testerHears: ((LinkStats) -> Void)?
     var statsAsked = false
+    /// The window list's `deviceTakes`, and what this connection's Mac was last told this device takes (kind 65,
+    /// DeviceTakes): everything, as each connection starts. Main thread.
+    private var hostTakes: Int?
+    private var takesSaid = DeviceTakes.everything
+    /// Sill has been away for `BackgroundStay.settle` with nothing keeping it running, and the look that says so.
+    private var leftSill = false
+    private var leaveWork: DispatchWorkItem?
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
@@ -1333,7 +1345,9 @@ final class StreamClient: ObservableObject {
     @Published var clipboardNote: ClipboardNote?
     /// The stream's recording on this device (#284, docs/recording-plan.md; StreamClient+Recording): its phase and
     /// the light's numbers, and the note after it (its own, never the clipboard's). Main thread.
-    @Published var recording = RecordingStatus()
+    @Published var recording = RecordingStatus() {
+        didSet { if recording.phase != oldValue.phase { updateTakes() } }
+    }
     @Published var recordingNote: RecordingNote?
     /// The recording's recorder, from "1" until its stop; its endings' observers; what its count and its
     /// "Starting…" scheduled (cancelled by a newer generation). Main thread.
@@ -1772,6 +1786,21 @@ final class StreamClient: ObservableObject {
         let running = PictureInPicturePolicy.running(appForeground: !appInBackground, pip: pictureInPictureState)
         guard running != appInForeground else { return }
         appInForeground = running
+        // Nobody sees the picture once Sill has been away for a moment with nothing keeping it running: the Mac stops
+        // sending it (`updateTakes`), and sends a full frame as soon as someone does again.
+        leaveWork?.cancel(); leaveWork = nil
+        if running {
+            leftSill = false
+            updateTakes()
+        } else {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, !self.appInForeground else { return }
+                self.leftSill = true
+                self.updateTakes()
+            }
+            leaveWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + BackgroundStay.settle, execute: work)
+        }
         #if DEBUG
         if appInBackground, Self.pictureInPictureOn {
             print("pip: Sill " + (running ? "runs as in the foreground: Picture in Picture keeps it running" : "is in the background"))
@@ -2965,6 +2994,8 @@ final class StreamClient: ObservableObject {
         hello.stats = StatsWire.generation
         // Connection Test: a Mac that takes part answers its steps with kind 62.
         hello.connectionTest = ConnectionTestWire.generation
+        // Silence is not sent to it: a sound that wakes its output plays from its start (AudioOutput, AudioPlayout).
+        hello.soundRests = AudioRest.generation
         // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
         hello.textFocus = TextFocus.generation
         return hello
@@ -3654,6 +3685,9 @@ final class StreamClient: ObservableObject {
         // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
         statsAsked = false
         updateStatsAsk()
+        // And what this device takes: the new connection starts with everything.
+        takesSaid = .everything
+        updateTakes()
         // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
         textFocusStopped = false
         updateTextFocusAsk()
@@ -4676,6 +4710,8 @@ final class StreamClient: ObservableObject {
         if hostConnectionTest != nil { hostConnectionTest = nil }
         testerStops?()
         statsAsked = false
+        hostTakes = nil
+        takesSaid = .everything
         hostTextFocus = nil
         textFocusStopped = false
         macStats = nil
@@ -4748,6 +4784,8 @@ final class StreamClient: ObservableObject {
         queue.async { [weak self] in self?.lockListed = false; self?.offConsoleListed = false; self?.unlockWaitsForKeyframe = false }
         active = .none
         thumbnails = [:]
+        thumbnailData = [:]
+        waitingThumbnails = [:]
         icons = [:]
         apps = []
         videoSize = .zero
@@ -5061,6 +5099,22 @@ final class StreamClient: ObservableObject {
     func send(_ kind: StreamMessageKind, payload: Data) {
         let message = StreamMessage(kind: kind, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         link.send(message.serialized())
+    }
+
+    /// Tells the Mac what this device takes of the stream now, when that changed (kind 65): at each list, after a move,
+    /// and wherever `takesNow` can change. A Mac from before it is told nothing and sends everything. Main thread.
+    func updateTakes() {
+        guard let next = DeviceTakes.next(hostSays: hostTakes, said: takesSaid, now: takesNow) else { return }
+        takesSaid = next
+        send(.deviceTakes, payload: Wire.encode(next))
+        #if DEBUG
+        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")
+        #endif
+    }
+
+    /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
+    private var takesNow: DeviceTakes {
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
@@ -5668,6 +5722,8 @@ final class StreamClient: ObservableObject {
                 self.hostStats = list.stats
                 if self.hostConnectionTest != list.connectionTest { self.hostConnectionTest = list.connectionTest }
                 self.updateStatsAsk()
+                self.hostTakes = list.deviceTakes
+                self.updateTakes()
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
@@ -5807,7 +5863,12 @@ final class StreamClient: ObservableObject {
         case .thumbnail:
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
                   let image = UIImage(data: jpeg) else { return }
-            DispatchQueue.main.async { self.showThumbnail(image, of: windowID) }
+            DispatchQueue.main.async {
+                // The same picture again (a Mac before 0.7.1 sends each anew): nothing to draw.
+                guard self.thumbnails[windowID] == nil || self.thumbnailData[windowID] != jpeg else { return }
+                self.thumbnailData[windowID] = jpeg
+                self.showThumbnail(image, of: windowID)
+            }
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }

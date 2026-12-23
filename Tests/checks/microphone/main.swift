@@ -498,6 +498,19 @@ _ = g.handle(.joined(5, key: "kA", paired: true, name: "iPad"), at: 11.95)
 fx = g.handle(.format(5, F()), at: 11.95)
 check(g.holder == "kA" && g.wanted(5, at: 12) && states(fx)[5] == .some(S(state: S.inUse, codecs: ["aac-eld"])), "a reconnect within the grace keeps it, without a claim")
 _ = g.handle(.tick, at: 30)
+// Nothing to count without a session or an offer: the Mac's side then keeps no time (`resting`).
+do {
+    var q = H(); ready(&q)
+    _ = q.handle(.appChanged(true), at: 0)
+    check(q.resting, "no device: at rest, an app using Sill Microphone or not")
+    _ = q.handle(.joined(1, key: "kA", paired: true, name: "iPad"), at: 1)
+    check(!q.resting, "a session: its limits and silences are counted")
+    _ = q.handle(.format(1, F(claim: true)), at: 1)
+    _ = q.handle(.left(1), at: 2)
+    check(!q.resting, "gone with its offer standing: the grace is counted")
+    _ = q.handle(.tick, at: 13)
+    check(q.resting && q.holder == nil, "the grace over: at rest again")
+}
 check(g.holder == "kA", "and the grace is over for nobody")
 // An end from a session that no longer says the offer (the old connection of a move, a window no longer
 // chosen) ends nothing.

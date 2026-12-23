@@ -91,7 +91,7 @@ MUTANTS = [
     ("G6 Settings opened by its layout, its ground after its rows", W, "reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))", "reduceMotion ? .opacity : .move(edge: .bottom)"),
     ("G7 Settings sliding under Reduce Motion", W, "reduceMotion ? .opacity : MovedWhole.rising(", "MovedWhole.rising("),
     # Nothing drawn anew under Settings (2026-12-23); its rate is Tests/checks/full-rate's.
-    ("H18 every second drawing the screen under Settings", C, "if !underSettings || remoteRoute != nil { objectWillChange.send() }", "objectWillChange.send()"),
+    ("H18 every second drawing the screen under Settings", C, "        set { linkSecond.stats = newValue }\n", "        set { objectWillChange.send(); linkSecond.stats = newValue }\n"),
     ("H19 every window's picture too", C, "if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }", "thumbnails[window] = image"),
     ("H20 the pictures that came meanwhile lost", C, "if !came.isEmpty { thumbnails.merge(came) { $1 } }", ""),
     ("H21 the screen left stale after Settings", G, "{ if opening == left { client.underSettings = false } }", "{ }"),

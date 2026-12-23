@@ -303,6 +303,6 @@ grouped please, leaving the other section as Files and Photos".
   move; since the same day by the mechanism every animation of Sill's has (docs/full-rate-plan.md).
 - **Nothing drawn anew under it.** Each thing StreamClient publishes draws the whole stream screen and Settings again: the
   second's figures, once a second, and every window's picture as it comes; each can be a late frame in what Settings is
-  moving. While Settings covers the screen (`StreamClient.underSettings`) the figures are not published, but from
-  afar, where its header shows the round trip; the pictures wait and are shown once it has gone; a window list publishes only
-  what changed. Who counts the seconds (the reports to the Mac, Stats for Nerds) hears each as before (`linkSeconds`).
+  moving. While Settings covers the screen (`StreamClient.underSettings`) the pictures wait and are shown once it has gone; a window list
+  publishes only what changed. The figures have an object of their own (`linkSecond`), which only what shows or counts them
+  follows: Settings' header, the reports to the Mac, Stats for Nerds.

@@ -18,6 +18,8 @@ MUTANTS = [
     ("asked under Picture in Picture", ASKS, "        switchOn && connected && !asked\n"),
     ("asked twice", ASKS, "        switchOn && connected && !runsAnyway\n"),
     ("how long left out", ", for about 30 seconds at most.", "."),
+    ("the picture stopped at once", "static let settle: Double = 3", "static let settle: Double = 0"),
+    ("the picture never stopped", "static let settle: Double = 3", "static let settle: Double = 40"),
     ("the cost left out", '            + "This uses some battery, and cellular data when you’re not on Wi‑Fi."\n', ""),
 ]
 caught = 0

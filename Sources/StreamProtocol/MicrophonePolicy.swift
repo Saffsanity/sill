@@ -437,6 +437,9 @@ public enum MicrophonePolicy {
             return id
         }
 
+        /// No session and no offer: time changes nothing here (`tick`), so nobody need count it.
+        public var resting: Bool { sessions.isEmpty && offers.isEmpty }
+
         // MARK: Events
 
         public mutating func handle(_ event: Event, at now: Double) -> [Effect] {

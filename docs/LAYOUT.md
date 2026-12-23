@@ -177,7 +177,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `InputSource.swift` — the Mac's input source
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
-  tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `Audio.swift` — the Mac's sound
+  tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `DeviceTakes.swift` — what a device takes of the stream now (kind 65: no
+  sound, no picture, or everything); pure, `Tests/checks/compatibility`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -897,8 +898,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   display (`appAudioDisplay`, #365), or of every app but Sill's, bounded start
   and stop, the running stream under a lock; never run by a test),
   `SyntheticAudio` (a synthetic host's test tone; the TEST ONLY
-  `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE` and `SILL_TEST_AUDIO_END`, a
-  start that ends by itself or fails), `TestTone` (440 Hz and a
+  `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE`, `SILL_TEST_AUDIO_SILENT` and
+  `SILL_TEST_AUDIO_END`, a start that ends by itself or fails), `AudioQuiet` (the silence that is not
+  sent: after 10 s of it nothing, until the next sound; pure, `Tests/checks/audio-packetizer`), `TestTone` (440 Hz and a
   click at each whole second of the stamps' clock; pure) and `AudioSourceRule`
   (`AudioKey`, `AudioSourceRule` with the retry's wait, `PCMLayout`,
   `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and
@@ -1051,7 +1053,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   amounts to, and holds it in order with the input around it (`Held.pen`); the
   window list says `pencil` 1, locked or not (as `gestures` and `keyRepeat`: the
   lock refuses the Pencil as it refuses kind 8, and a list without it would have a
-  device say "Update Sill"). `CursorClass` (whether the Mac's cursor is one of
+  device say "Update Sill"). `CursorClass` (`CursorPace`, how often the cursor is read; and whether the Mac's cursor is one of
   AppKit's standard ones, by its fingerprint or its 1×–10× images; pure,
   `Tests/checks/pen`), which `CursorShapeWatcher` asks of each new shape for kind 50.
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
@@ -2085,7 +2087,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
   in StreamScreen.swift take it, issue #113), `BackgroundStay` (Stay Connected in the Background, PR #448:
   `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
-  time as Sill leaves; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
+  time as Sill leaves; how soon after it the picture stops, `settle`; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
   off unless turned on: Arrow Keys, `Sill.arrowKeys`, offered on an iPhone alone, issue #287, PR #315, and Function
   Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:

@@ -275,6 +275,11 @@ public struct WindowList: Codable {
     /// after the initializer, as `keyRepeat`.
     public var appDates: Int?
 
+    /// Whether this host reads what a device takes of the stream (kind 65, DeviceTakes.swift): 1 (`DeviceTakes.generation`)
+    /// stops a device's sound or picture while the device says so. In every list, a locked Mac's too. Nil from every host
+    /// before it: a device sends it no kind 65, and gets both all the time. Set after the initializer, as `keyRepeat`.
+    public var deviceTakes: Int?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says
