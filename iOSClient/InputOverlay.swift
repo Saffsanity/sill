@@ -2320,13 +2320,27 @@ final class InputOverlayProxy {
     /// The hardware keyboard's holding never calls it.
     var onOwnChange: ((Bool) -> Void)?
 
+    /// Keyboard for Text Fields: when the person's keyboard comes up and goes away by itself (TextFieldKeyboard). Told of
+    /// every change of it, and who made it (`mover`).
+    private(set) lazy var textFields = TextFieldKeyboardLink(self)
+    private var mover = TextFieldKeyboard.Cause.person
+
     /// The Keyboard button (and the portrait key row's keyboard cap).
     func toggleKeyboard() { change("the Keyboard button") { $0.toggled() } }
+    /// Full Screen takes the person's keyboard down with the controls, and brings it back with them (`setKeyboard`).
+    func putKeyboardAside() { change("put aside with the controls", by: .aside) { $0.isOwn ? $0.toggled() : [] } }
+    /// Keyboard for Text Fields' own steps, as the Keyboard button's.
+    func byItself(up: Bool) {
+        change(up ? "a text field on the Mac" : "the cursor left the text field", by: .rule) { up ? $0.shown(true) : $0.isOwn ? $0.toggled() : [] }
+    }
     /// Takes the keyboard down or puts the person's back, and with it hardware-key forwarding to the
     /// Mac: the overlay forwards keys only while it is first responder. The Settings panel takes it
     /// down while open, so Esc reaches its Done button instead of the Mac, and puts the person's back
     /// after (a hardware keyboard's hold comes back by itself, `takers`).
-    func setKeyboard(shown: Bool) { change(shown ? "the person's keyboard back" : "taken down") { $0.shown(shown) } }
+    func setKeyboard(shown: Bool) {
+        if shown, !textFields.rule.comesBack { return }     // it was a text field's, and the cursor left it meanwhile
+        change(shown ? "the person's keyboard back" : "taken down", by: .aside) { $0.shown(shown) }
+    }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
     func update(attached: Bool) { change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) } }
     /// What is open over the stream that takes the keyboard (StreamScreen).
@@ -2377,7 +2391,11 @@ final class InputOverlayProxy {
 
     /// One event: the rule's answer done in order, and the person's own keyboard reported when that
     /// changed. Re-entrant: the view's first responder changes report back here as they happen.
-    private func change(_ event: String, _ step: (inout HardwareKeyboardPolicy) -> [HardwareKeyboardPolicy.Action]) {
+    private func change(_ event: String, by cause: TextFieldKeyboard.Cause? = nil,
+                        _ step: (inout HardwareKeyboardPolicy) -> [HardwareKeyboardPolicy.Action]) {
+        let outer = mover
+        if let cause { mover = cause }      // and of the first responder's own changes on the way, which come back here
+        defer { mover = outer }
         let before = policy.hold
         let actions = step(&policy)
         #if DEBUG
@@ -2406,6 +2424,7 @@ final class InputOverlayProxy {
                 }
             }
         }
+        textFields.keyboard(up: policy.isOwn, by: mover)
         if policy.isOwn != reportedOwn {
             reportedOwn = policy.isOwn
             if reportedOwn, KeyboardShowPath.quiet {

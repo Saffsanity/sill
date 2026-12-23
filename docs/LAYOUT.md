@@ -79,7 +79,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Tests/checks/names).
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,
-  the device's first message); `Goodbye` (Remote.swift) carries `message`,
+  the device's first message); `TextFocus.swift` (kind 64, pull request #500's: `TextFocus`, whether the cursor on the Mac
+  stands in a text field, a password's or not, and `tap`, that this device's own click was in it; `TextFocusAsk`, the
+  device's switch off and on; `Hello.textFocus`, `WindowList.textFocus`); `Goodbye` (Remote.swift) carries `message`,
   `minimumVersion` and `reconnect` too, and `WindowList` the host's
   `hostVersion` and `protocol`. `MacMenu.swift` — the Mac's menus (kinds 24,
   25 and 27): `MacMenu` (a top level, or the answer to one fetch or press),
@@ -410,7 +412,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
+  `.cursorShape`; `showsTextCursor`, whether the Mac shows its text cursor now), `TextFocusWatcher` (kind 64: when the
+  Mac's focus is looked at, while something streams, pointer state is allowed and a device wants it: at each focus
+  notification, a 500 ms fallback poll, and a few times after a device's click; main-actor lifecycle),
+  `TextFocusReader` (the questions to Accessibility, on a queue of their own: what has the keyboard, its role, whether it
+  takes text, its frame, what lies under a click; never a field's text), `TextFocusPolicy.swift` (pure: which elements
+  take text, Terminal and its like, whether a click was in the field that has the cursor, `TextFocusClicks`,
+  `TextFocusTracker`, what is said to whom, and `TextFocusDebouncer`, 120 ms; `Tests/checks/text-focus`),
+  `TextFocusTestHook` (TEST ONLY: a synthetic host's made-up text fields, `SILL_TEST_TEXT_FOCUS`), `StreamServer`
+  (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
   after ListenerRetry's wait and at a wake, issue #318, `scheduleRetry`, `retryFailedListenerNow`, by the
   replacement Direct Wireless uses; `ListenerRetry` the waits, the end of a run of failures and the words,
@@ -1503,7 +1513,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
-  window lists' `keyRepeat` 2. `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md)
+  window lists' `keyRepeat` 2. `Scripts/focus-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-21-text-focus.md):
+  Keyboard for Text Fields' Mac side on one synthetic loopback host with made-up fields, four test clients.
+  `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md)
   runs one synthetic test host on loopback (about 10 s) with the dry run's input log and sends typed text ("Hello,
   World! é 你好 😀 @#€", "WORD", a Return between capitals, "x" with ⌘ held): what each would post on this Mac's
   layout, every string whole and in order, every key up, Shift in pairs, no flag left (`posted.txt` in OUT).
@@ -1814,6 +1826,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each edit that sends ⇧Return asks, and where the Mac says chat box the fence goes
   back (`answered`) and a correction across those breaks goes as one guarded edit
   (`Action.guarded`); pure, `Tests/checks/soft-newlines`; pbxproj A428/F428),
+  `TextFieldKeyboard` (Keyboard for Text Fields, #310 and #470, Settings › Keyboard and Dictation, off unless turned on,
+  `Sill.textFieldKeyboard`: when the software keyboard comes up by itself for a tap in a text field on the Mac or for
+  Spotlight, when it goes, and what the person's own hand settles; `TextFieldLift`, how far the picture moves up on a
+  screen on its side so that the field shows over it; Keyboard When Apps Opens, `AppsKeyboard`, off unless turned on, `Sill.appsKeyboard`,
+  is HardwareKeyboardPolicy's; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
+  (the InputOverlayProxy's: the session's kind 64 and clicks in, the keyboard up and away through the proxy;
+  `TextFieldInView`, the picture's move; the client's side of kind 64; DEBUG `-SillTextField`; pbxproj A64B/F64B),
   `DictationRecord` (DEBUG builds only, the whole file: while Dictated Line Breaks
   is on, the shape of each text system call, never a character of it, copied from
   Settings › Keys › Copy Dictation Record; `Tests/checks/dictation-record`, whose

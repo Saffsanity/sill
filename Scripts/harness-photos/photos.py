@@ -31,7 +31,8 @@ photo and the ones after it (`simctl ui appearance`; the one it had is put back 
 on; `--battery=20[,charging|charged|discharging]` the battery iOS draws in its status bar;
 `--cpu=S`, after the photo, the app's CPU time over the next S seconds as a share of one core (`ps`'s
 cumulative time of the app's process, read twice: Stats for Nerds' overlay against the switch off, docs/stats-plan.md),
-a line "NAME: CPU P% of a core over S s" in the output; `#` starts a comment.
+a line "NAME: CPU P% of a core over S s" in the output; `#` starts a comment. With a case that has
+-SillHardwareKeyboard 0 the simulator is first told that it has no hardware keyboard, so its software keyboard shows.
 Scripts/harness-photos/example.cases has some.
 
     duo-landscape-drawer  -SillLayout 951x669 -SillHinge flat -SillDrawer 1
@@ -424,6 +425,14 @@ def cpu_share(launch_output, seconds):
 
 
 
+def software_keyboard(udid):
+    """The booted simulator draws its software keyboard again, as a fresh one does: once iOS there has seen a hardware
+    keyboard (Tests/keyrig's keys, Device Hub) it keeps every software keyboard off the screen for good, and a case that
+    asks for one (-SillHardwareKeyboard 0) showed the button lit over no keyboard (2026-12-21)."""
+    for key in ("HardwareKeyboardLastSeen", "AutomaticMinimizationEnabled"):
+        run(["xcrun", "simctl", "spawn", udid, "defaults", "write", "com.apple.keyboard.preferences", key, "-bool", "false"], check=False)
+
+
 def appearance(udid):
     """The booted simulator's appearance, light or dark (simctl ui), or None when it says neither."""
     out = run(["xcrun", "simctl", "ui", udid, "appearance"], check=False).stdout.strip()
@@ -538,6 +547,8 @@ def photos(argv):
             die("refused: another simulator booted meanwhile; stopping")
         # The appearance the simulator had, put back at the end when a case changed it.
         look = appearance(udid) if any(c[4] for c in cases) else None
+        if any("-SillHardwareKeyboard 0" in " ".join(c[1]) for c in cases):
+            software_keyboard(udid)
         status_bar(udid, STATUS_BATTERY)
         for commit, app in apps:
             say(f"photographing {commit[:12]} on {sim['name']}")

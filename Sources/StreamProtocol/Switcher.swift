@@ -209,6 +209,13 @@ public struct WindowList: Codable {
     /// one. Set after the initializer, as `keyRepeat`.
     public var dictatedBreaks: Int?
 
+    /// Whether this host says where a device's taps land in text fields (kind 64, TextFocus.swift): 1
+    /// (`TextFocus.generation`) sends a device that takes it the state and its own taps in a field, and reads the device's
+    /// `TextFocusAsk`. In every list, a locked Mac's too (nothing of it is sent while locked). Nil from every host before
+    /// it: a device sends it no kind 64, and shows its Keyboard for Text Fields dimmed. Set after the initializer, as
+    /// `keyRepeat`.
+    public var textFocus: Int?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says

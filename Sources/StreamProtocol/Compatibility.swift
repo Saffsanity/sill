@@ -152,12 +152,18 @@ public struct Hello: Codable, Sendable, Equatable {
     /// no kind 55. Said whatever the device's own Game Controller switch says; set after the initializer.
     public var gamepads: Int?
 
+    /// 1 from a device that takes editable focus (kind 64, TextFocus.swift). Nil from every older device:
+    /// a host sends it no kind 64. Said whatever the device's own Keyboard for Text Fields says (TextFocusAsk).
+    public var textFocus: Int?
+
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
-                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil) {
+                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil,
+                textFocus: Int? = nil) {
         self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device
         self.audio = audio
         self.offConsoleView = offConsoleView
         self.files = files
         self.name = name
+        self.textFocus = textFocus
     }
 }

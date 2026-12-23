@@ -160,6 +160,19 @@ device keeps working with Macs from the first public build on, or each says why
   `shown`, `screenHz`, `overtaken`, `showMs` and `showMaxMs`, each an optional whole number a device leaves out where it does
   not know it (and in a second without a frame). For the Mac's log alone; an older host skips the keys, an older device sends
   none, and no host may act on them.
+- Text focus (kind 64, TextFocus.swift; pull request #500's number, hello field and message, issues #310 and #470; branch
+  text-focus), once a public build carries it. Host → device: JSON `editable` and `secure`,
+  both written, missing `secure` read as false, and secure true only with editable true. Only to a
+  connection whose first hello says `textFocus` 1 or more; nil from every older device. Changes settle
+  for 120 ms; a joining opted-in connection receives the current state, including false. Nothing is
+  sent while pointer state is withheld, including the off-console view; the watcher resets to false
+  while withheld or nothing streams, and publishes a fresh baseline when it resumes. `tap` true, left out otherwise: this
+  device's own click (kind 8 or 45) was in the field that has the cursor; to that device alone, at every such click, the
+  state unchanged or not; a device that does not know it reads the state again. A device brings its keyboard up on `tap`
+  alone. Never a field's text, name, place or app. The window list's `textFocus` (1, in a locked Mac's list too): the host
+  says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
+  `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
+  nothing. A later generation says 2 in both places.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

@@ -85,8 +85,11 @@ Sill has layouts of its own.
   the window under its pointer. Chinese, Japanese, Korean and other languages
   whose input methods compose text are typed with the keyboards you set up on
   your device: you compose and choose there, and what you choose is typed on
-  your Mac. Dictation types on your Mac too. Reverse Scrolling, in Settings,
-  turns a finger's scroll and the on-screen trackpad's the other way.
+  your Mac. Dictation types on your Mac too. Turn on Keyboard for Text Fields, in
+  Settings, and your device's keyboard comes up by itself when you tap a text
+  field on your Mac, and goes away when you leave the field. Reverse
+  Scrolling, in Settings, turns a finger's scroll and the on-screen trackpad's
+  the other way.
   A finger held a moment on the picture and then moved drags what's under it,
   a window, a slider or a selection, and one lifted without moving right-clicks;
   with Hold, Then Drag off, in Settings, a hold right-clicks at once.

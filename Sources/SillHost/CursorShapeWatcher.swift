@@ -84,6 +84,14 @@ final class CursorShapeWatcher {
         return Set(cursors.map { fingerprint(of: $0.image, hotspot: $0.hotSpot) })
     }()
 
+    /// The text cursors (the I-beam, upright and for vertical text), fingerprinted once, and whether the Mac shows one
+    /// now: where a click on it was on text (TextFocusWatcher).
+    private static let textCursors: Set<Int> = Set([NSCursor.iBeam, .iBeamCursorForVerticalLayout].map { fingerprint(of: $0.image, hotspot: $0.hotSpot) })
+    static func showsTextCursor() -> Bool {
+        guard let cursor = NSCursor.currentSystem else { return false }
+        return textCursors.contains(fingerprint(of: cursor.image, hotspot: cursor.hotSpot))
+    }
+
     private static func fingerprint(of image: NSImage, hotspot: NSPoint) -> Int {
         var hasher = Hasher()
         hasher.combine(hotspot.x); hasher.combine(hotspot.y)

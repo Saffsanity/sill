@@ -206,6 +206,11 @@ final class StreamServer {
         /// (`Hello.stats`), and it subscribed with a kind 58 and has not stopped since. Only both send it any.
         var takesStats = false
         var statsOn = false
+        /// Text focus (kind 64, TextFocus.swift): only the first hello can opt this connection in (`Hello.textFocus`); it is
+        /// `textFocusOn` until its own switch goes off (TextFocusAsk), and again once it is on. What it was last told.
+        var takesTextFocus = false
+        var textFocusOn = false
+        var lastTextFocus: TextFocus?
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -1648,6 +1653,8 @@ final class StreamServer {
         client.camera = max(0, hello.camera ?? 0)
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
         client.takesStats = StatsWire.deviceTakes(hello.stats)
+        client.takesTextFocus = TextFocusPolicy.takesTextFocus(hello)
+        if client.takesTextFocus { textFocusAsked(true, by: client) }
         updateAudioListeners()
         onClientHello?(c, hello)
     }
@@ -1957,6 +1964,44 @@ final class StreamServer {
         }
     }
 
+    /// A device that takes kind 64 wants it from now on (its hello, or its own switch on again) or no longer (off): the
+    /// coordinator looks at the Mac's focus only while one does, and tells it what is so now. On the network queue.
+    var onTextFocusWanted: ((NWConnection, Bool) -> Void)?
+
+    /// On `queue`.
+    private func textFocusAsked(_ on: Bool, by client: Client) {
+        guard client.takesTextFocus, on != client.textFocusOn else { return }
+        client.textFocusOn = on
+        client.lastTextFocus = nil
+        onTextFocusWanted?(client.connection, on)
+    }
+
+    /// A stable focus change, the current state for a connection that wants it from now on, or a tap for the one that
+    /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
+    /// opt in gets none. Thread-safe.
+    /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+        let target = connection.map(ObjectIdentifier.init)
+        let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
+                                 isKeyframe: false, payload: Wire.encode(focus)).serialized()
+        queue.async { [self] in
+            guard !lockGate.withholds(.textFocus) else {
+                for client in clients.values { client.lastTextFocus = nil }
+                return
+            }
+            var sent = false
+            for (id, client) in clients where target == nil || target == id {
+                guard client.textFocusOn, !client.revoked, !client.evicted, client.connection.state == .ready,
+                      focus.tap == true || client.lastTextFocus != focus else { continue }
+                client.lastTextFocus = focus.state
+                send(data, to: client)
+                sent = true
+            }
+            // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
+            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
+        }
+    }
+
     /// A transfer's message to one device (kind 49, from FileHub on `sill.files`), skipped without a word
     /// once the device is gone. While the gate withholds files (a locked Mac, the off-console view) only a
     /// refusal or a cancel goes (LockPolicy.passesLocked), so a device hears at once why its transfer
@@ -2215,6 +2260,10 @@ final class StreamServer {
                         client.statsOn = on
                         self.statsSubscribersChanged()
                     }
+                } else if header.kind == .textFocus {
+                    // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
+                    // anything else changes nothing. Read here, never by the coordinator.
+                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, by: client) }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.
                 } else if header.kind == .gamepad {

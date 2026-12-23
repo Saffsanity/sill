@@ -392,7 +392,7 @@ check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDe
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .cursorKind, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera]
+                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -401,7 +401,7 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         switch kind {
         // A window's frames always; the display's where the rule does not let it stream (a locked screen does, off console never).
         case .frame, .parameterSets: want = (picture ?? .window) == .window || (picture == .display && !P.allowed(rd).display)
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: want = true
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: want = true
         case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
         default: want = false
         }
@@ -822,7 +822,7 @@ for kind in gateKinds { for picture in pictures {
     switch kind {
     case .audio: want = !a.sound
     case .clipboard: want = !a.clipboard
-    case .cursorShape, .cursorKind, .macPointer: want = !a.pointer   // kind 50 describes the cursor shape after it
+    case .cursorShape, .cursorKind, .macPointer, .textFocus: want = !a.pointer   // kind 50 describes the cursor shape after it
     case .fileChunk, .fileTransfer: want = true          // nothing a device sends acts in the view, nor goes to it
     case .camera: want = true   // off console the camera is refused, the view or not
     default: want = false

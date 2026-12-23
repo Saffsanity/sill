@@ -56,6 +56,9 @@ Scripts/keyboard-check/live.py OUT     # TEST ONLY: four synthetic hosts on loop
 SILL_TEST_INPUT_LOG=1 SILL_TEST_INPUT_SOURCES='{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},{"id":"py","name":"Pinyin","languages":["zh-Hans"],"latin":false,"method":true}],"current":"py","capsLock":true,"shortcut":"49:0x40000"}' … .build/release/SillHost --synthetic   # TEST ONLY, a synthetic host alone: the input sources a device's keyboard switches there, never this Mac's (InputSourceSwitch.testTable; "method" for an input method, else a layout; "shortcut":"off", or left out for a Mac that does not say); without it a synthetic host has none
 python3 Scripts/sillclient.py PORT 4 desktop --input='{"inputSource":{"language":"en-US"}}@1' --input='{"inputSource":{}}@2'   # a device's keyboard switched to English, then its Caps Lock alone: "Input source: a device's keyboard is now en-US: ABC (key 49, control)" and the shortcut's events
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
+SILL_TEST_TEXT_FOCUS='field 0.1,0.1,0.4,0.05;password 0.1,0.3,0.4,0.05;@6 1' SILL_TEST_POINTER_PATH=$T/path SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic   # TEST ONLY: text fields made up on the test pattern, in place of this Mac's focus, which a test host never reads (kind 64, Keyboard for Text Fields): each a kind (field, password, area, readonly, silent) and its place as fractions of the picture, and "@S N", the cursor moved to the Nth by the app itself at S seconds (0: none); a click in one moves the cursor there 0.1 s later (the pointer path is what lets clicks land)
+python3 Scripts/sillclient.py PORT 10 desktop --text-focus --tap=0.2,0.12@2 --text-focus-off@6   # Keyboard for Text Fields (kind 64) against a host as above: the hello says textFocus 1; each kind 64 printed ("tap":true for this client's own click in a field), the summary's TEXTFOCUS line all of them; the stop at 6 s, --text-focus-on@T the switch on again; the window list's textFocus=1
+Scripts/focus-check/live.py OUT        # TEST ONLY: Keyboard for Text Fields' Mac side on one synthetic loopback host and a locked one (~45 s), after swift build -c release, inside the heavy lock
 Scripts/typed-keys-check/live.py OUT   # TEST ONLY: one synthetic host on loopback with the input log; typed text ("Hello, World! é 你好 😀 @#€", "WORD", "A⏎b", "x" with ⌘ held) as it would be posted on this Mac's layout: each key down's string on a line before it ("Test input: typing "H""), Shift's own key around capitals, a verdict per rule, OUT/posted.txt (needs .build/release/SillHost; ~10 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
 SILL_TEST_BATTERY='57;57;58,charging;none' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Mac's battery as these steps say, one every 2 s, never this Mac's read (MacBatteryWatch): "57", "57,charging", "57,lowpower" (the Mac in Low Power Mode), "57,charging,lowpower", "none" (no battery), "unknown" (nothing said); each window list carries it and a change sends the list again (sillclient.py prints battery= and the second)
@@ -548,7 +551,8 @@ vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|remove
 remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
 remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
-opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `cameracorner`, `getfiles`, `sync`,
+opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
+them, `cameracorner`, `getfiles`, `sync`,
 `unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus, `awayrate` High Frame Rate Away's
 since 2026-12-22, whose row shows with `-SillScreenFPS 120`; `fullscreen` stays on the first
 screen; Settings itself always opens on its first screen), `-SillSettingsEnd 1` (Settings'
@@ -782,7 +786,9 @@ on an 18 Pro) reaches into the simulator's safe area and runs its trackpad past
 its bottom edge: photograph it on a larger simulator, or in the normal app.
 `-SillKeyboard 1` raises the software keyboard for real in a live session (the
 mock only lights the button), `-SillKeyboardToggle <s>[,<s>…]` toggles it at
-those seconds as the Keyboard button does, and in a live session (the normal
+those seconds as the Keyboard button does, `-SillTextField '<event>@<s>[;…]'` makes a tap in a text field on the Mac at
+s seconds with no Mac to say so (`tap`, or `tap-low` at the picture's foot: Keyboard for Text Fields, off by default, brings the keyboard up with `-Sill.textFieldKeyboard 1`, in the mock too; `field` and
+`leave`: the cursor comes to a field, or leaves it, by itself; `spotlight` and `button`: those buttons), and in a live session (the normal
 app with `-SillConnect`, or `-SillLive 1`) `-SillDrawer 1`, `-SillSettings 1`
 and `-SillScaleOpen 1` open theirs 1.5 s after the stream starts
 (`-SillDrawerSearch <text>`: the open drawer searches with its field's keyboard

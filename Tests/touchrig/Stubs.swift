@@ -13,8 +13,9 @@ enum Palette {
 }
 
 enum HEVCDisplayView {
-    /// Aspect-fit, as the real one draws the video.
-    static func videoRect(in bounds: CGRect, videoSize: CGSize) -> CGRect {
+    /// Aspect-fit, as the real one draws the video but for the hairline PictureFit gives up (`screenScale`, not asked by
+    /// surfaces from before it).
+    static func videoRect(in bounds: CGRect, videoSize: CGSize, screenScale: CGFloat? = nil) -> CGRect {
         guard videoSize.width > 0, videoSize.height > 0, bounds.width > 0, bounds.height > 0 else { return .zero }
         let scale = min(bounds.width / videoSize.width, bounds.height / videoSize.height)
         let w = videoSize.width * scale, h = videoSize.height * scale
@@ -47,3 +48,13 @@ enum StreamClient {
     /// Surfaces from before the switch never ask.
     static var holdThenDragOn: Bool { ProcessInfo.processInfo.environment["RIG_HOLD"] != "off" }
 }
+
+#if FIELDS
+/// The app's TextFieldKeyboardLink (Keyboard for Text Fields, issue #310), as InputOverlayProxy tells it of the keyboard: the
+/// rig has no Mac to say where a tap landed, so nothing comes up or goes by itself.
+final class TextFieldKeyboardLink {
+    let rule = TextFieldKeyboard()
+    init(_ proxy: InputOverlayProxy) {}
+    func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {}
+}
+#endif

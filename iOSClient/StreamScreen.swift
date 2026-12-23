@@ -733,6 +733,9 @@ struct StreamScreen: View {
             // dictation and an input method may revise (#138).
             let proxy = overlay
             client.onCaretMayMove = { [weak proxy] in proxy?.caretMayHaveMoved() }
+            // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
+            client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
+            proxy.textFields.fullScreen = chromeHidden
             // A fresh connection starts on the Desktop (the client asks for it as soon as the host
             // reports nothing streaming), so the drawer stays closed until the user opens it.
             sendViewport()
@@ -818,6 +821,15 @@ struct StreamScreen: View {
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, open in
+            // Keyboard for Text Fields: a keyboard that came up by itself is no one's to keep. The list's search box has it
+            // where it takes one (Keyboard When Apps Opens); else it goes. A defer, so it has the last word.
+            defer {
+                if open, overlay.textFields.rule.ours {
+                    let searches = AppDrawer.searchesOnOpen(personsKeyboardUp: false, hardwareKeyboard: overlay.policy.attached, client: client)
+                    drawerSearchPending = searches
+                    if !searches { overlay.byItself(up: false) }
+                }
+            }
             client.noteAction()
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
@@ -1050,6 +1062,7 @@ struct StreamScreen: View {
                 overlay.setKeyboard(shown: true)
             }
         }
+        overlay.textFields.runLaunchArgument()
         let times = (defaults.string(forKey: "SillKeyboardToggle") ?? "")
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 >= 0 }
         for time in times {
@@ -1763,7 +1776,8 @@ struct StreamScreen: View {
             return false
         }
         keyboardBeforeHide = keyboardWasUp ?? keyboardShown
-        if keyboardShown { overlay.toggleKeyboard() }
+        overlay.putKeyboardAside()
+        overlay.textFields.fullScreen = true
         chromeSlides = true
         reveal = nil
         withAnimation(chromeMotion) { chrome = chrome.afterHide; refusedLine = nil }
@@ -1796,6 +1810,7 @@ struct StreamScreen: View {
         if windowSmallerSince != nil { windowCovers(false) }
         if !person { client.noteForMac(FullScreenPolicy.Copy.cameBackNote(why)) }
         applyShakeToUndo()
+        overlay.textFields.fullScreen = false
         if keyboardBeforeHide { overlay.setKeyboard(shown: true) }
         keyboardBeforeHide = false
         if person { client.noteAction() }
@@ -2506,6 +2521,8 @@ struct StreamScreen: View {
                 }
                 TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
             }
+            // Keyboard for Text Fields: on its side, a field tapped low on the picture comes into view over the keyboard.
+            .modifier(TextFieldInView(overlay.textFields))
             // Full screen's letterbox is black, as a film's (and edge to edge on the cover); the panel's own grey otherwise.
             .background(square ? Color.black : Palette.panel)
             // A locked Mac: its cover over the picture (LockedMac), under the link's line.

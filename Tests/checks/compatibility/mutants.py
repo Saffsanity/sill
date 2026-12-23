@@ -184,6 +184,25 @@ MUTANTS = [
     ("kind 54 with both taken", "DesktopPick.swift", "        case (.some, nil): return self\n", "        case (.some, _): return self\n"),
     ("kind 54 with an empty app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where a.count <= 255: return self"),
     ("kind 54 with any app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where !a.isEmpty: return self"),
+    # Text focus (kind 64, TextFocus): the hello's and the list's textFocus, the host's message, the device's switch.
+    ("kind 64 as 65", "StreamMessage.swift", "    case textFocus = 64", "    case textFocus = 65"),
+    ("the hello's textFocus not on the wire", "Compatibility.swift", "    public var textFocus: Int?\n", "    public var textFocus: Int? { get { nil } set {} }\n"),
+    ("the list's textFocus not on the wire", "Switcher.swift", "    public var textFocus: Int?\n", "    public var textFocus: Int? { get { nil } set {} }\n"),
+    ("textFocus' generation 2", "TextFocus.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
+    ("a password's field that takes no text", "TextFocus.swift", "        self.secure = editable && secure\n", "        self.secure = secure\n"),
+    ("a tap where no text goes", "TextFocus.swift", "        self.tap = editable && tap ? true : nil", "        self.tap = tap ? true : nil"),
+    ("a tap said as false", "TextFocus.swift", "        self.tap = editable && tap ? true : nil", "        self.tap = editable && tap"),
+    ("the state of a tap a tap", "TextFocus.swift", "    public var state: TextFocus { TextFocus(editable: editable, secure: secure) }", "    public var state: TextFocus { self }"),
+    ("a tap forgets the password", "TextFocus.swift", "    public var tapped: TextFocus { TextFocus(editable: editable, secure: secure, tap: true) }",
+     "    public var tapped: TextFocus { TextFocus(editable: editable, tap: true) }"),
+    ("a message without secure refused", "TextFocus.swift", "try c.decodeIfPresent(Bool.self, forKey: .secure) ?? false", "try c.decode(Bool.self, forKey: .secure)"),
+    ("a message without a tap refused", "TextFocus.swift", "try c.decodeIfPresent(Bool.self, forKey: .tap) ?? false", "try c.decode(Bool.self, forKey: .tap)"),
+    ("the tap never read", "TextFocus.swift", "try c.decodeIfPresent(Bool.self, forKey: .tap) ?? false", "false"),
+    ("an older host taken for one that says it", "TextFocus.swift", "{ (listTextFocus ?? 0) >= generation }", "{ (listTextFocus ?? 1) >= generation }"),
+    ("a later host taken for an older one", "TextFocus.swift", "{ (listTextFocus ?? 0) >= generation }", "{ listTextFocus == generation }"),
+    ("text focus' stop read as on", "TextFocus.swift", "        return ask.stop != true\n", "        return true\n"),
+    ("text focus' ask's cap ignored", "TextFocus.swift", "guard payload.count <= maxPayload, let ask", "guard let ask"),
+    ("text focus' stop of false sent", "TextFocus.swift", "{ self.stop = stop == true ? true : nil }", "{ self.stop = stop }"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

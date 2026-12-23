@@ -33,6 +33,8 @@ host_files=(StreamServer Backlog CableLink ClientLink DarkenPolicy DeviceGate Do
 # the second list, and SillAudio whole as a target of its own, as in the real package.
 audio_files=(AudioPipeline AudioPacketizer AudioEncoder SyntheticAudio TestTone)
 audio_files_lib=(AudioPipeline AudioSourceRule SyntheticAudio TestTone)
+# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's; a side before it lacks the file.
+host_files+=(TextFocusPolicy)
 
 # put DEST: stdin to DEST, only if it differs.
 put() {

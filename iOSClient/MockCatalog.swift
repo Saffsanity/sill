@@ -680,6 +680,9 @@ enum MockCatalog {
         // to the Desktop, which `legacy` and `bringold` dim. `-bringWindowsToDesktop 0` and `-bringWindowsFill 0` (launch
         // arguments, never saved) show the switches off.
         client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
+        // …and says where taps land in text fields (`WindowList.textFocus` 1, kind 64): Keyboard for Text Fields, which
+        // `legacy` dims.
+        client.hostTextFocus = c == .legacy ? nil : TextFocus.generation
         // …and says its battery (`WindowList.macBattery`): 64%, or `-SillMockBattery 57,charging|none|unknown` (SILL_TEST_
         // BATTERY's words: a Mac without one, or one that says nothing, as an older Mac). The Duo's Mac Battery style.
         let battery = defaults.string(forKey: "SillMockBattery").flatMap(MacBattery.test) ?? .some(MacBattery(percent: 64))
