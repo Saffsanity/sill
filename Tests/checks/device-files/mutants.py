@@ -8,6 +8,13 @@ L = "iOSClient/SessionLink.swift"
 M = [
     # The person's own files go first (polish-071)
     ("a person's send behind the folder's transfer (dropped)", D, "        if !sources.isEmpty { yieldSync(outgoing: true) }\n", ""),
+    # Sync the Sill Folder off stops what moves (review-071-ios-input, 6)
+    ("the folder's file to the Mac goes on with the switch off", D, "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }\n", ""),
+    ("the Mac's file goes on with the switch off", D, "                if let i = inn, i.sync != nil { perform(i.receiver.stop(.off, tellPeer: true), i) }\n", ""),
+    ("the switch off stops the person's own file", D, "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }\n",
+     "                if let o = out { perform(o.sender.stop(.off, tellPeer: true), o) }\n"),
+    ("the Mac not told of the switch", D, "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }\n",
+     "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: false), o) }\n"),
     # The window and the uplink ledger
     ("the window ignored", D, "guard let action = o.sender.next(window: window(now: Self.clock())) else { return }",
      "guard let action = o.sender.next(window: Int.max) else { return }"),

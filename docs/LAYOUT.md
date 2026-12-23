@@ -32,7 +32,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   locked, `locked` and `offConsole`; `WindowInfo`, `AppInfo`, `StreamSource`),
   `LockedMac` (the device's words for a locked Mac: why, the drawer's and the
   panel's line, the cover over the stream and its "Unlocking…", checked with the
-  host's LockPolicy) and image blob framing; its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
+  host's LockPolicy) and image blob framing (`WindowsByID.swift`: windows as another program listed them, by ID, one listed
+  twice taken once; `Tests/checks/windows-by-id`); its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
   its percent and whether it charges, `{}` without one, in every list from a host that reads it and the list sent
   again on a change; `reading`, the test hook's words; checked in `Tests/checks/camera-corner`). `Viewport.swift` —
   `Viewport` (kind 9: the device's panel, the space its picture has, which the stage fits a window to and sizes
@@ -221,7 +222,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (TLS to the saved Mac itself), `mayType`, the answer's phases, `biometryChanged`, the Keychain's service and the
   old one's, and every word; pure, `Tests/checks/unlock-policy`. `iOSClient/UnlockChip.swift`: the Keychain item
   (`UnlockPasswordStore`: `.biometryCurrentSet`, `WhenPasscodeSetThisDeviceOnly`, not synchronizable, the biometry's
-  state beside it), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
+  state beside it; whether Face ID is there asked of the system once and kept, `UnlockPolicy.Kept`), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
   Settings › This iPhone.
 - `Sources/SillHost/` — the `SillHostCore` library. `StreamCoordinator` (main
   actor; owns the pipeline, switches sources on client request, raises the
@@ -528,11 +529,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   words are StreamProtocol's `FillPictureWords`), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
-  reconfiguration callback, the teardown at Quit, a test host's display only said to be made; the
+  reconfiguration callback, the teardown at Quit, a test host's display only said to be made; what each change did
+  to the Mac's own screens, for the log; the
   stage's display and the Desktop's, one display in two roles: a Mac with no screen's and the Virtual
   Desktop; main actor) and
   `SillDisplayRole` (the stage's and the Desktop's identities; pure, `Tests/checks/sill-displays`, which
-  also reads the wiring as text), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
+  also reads the wiring as text), `DisplayNumbers` (#357, 2026-12-21: the number macOS gives each display, how it gives
+  them out, and what Sill does when a display of its own has another one's: one more beside it, three at most, made again
+  when a monitor comes with it later, `SillDisplays.waitUntilUp`; the lines; pure, `Tests/checks/display-numbers`, over a
+  model of macOS's side), `StageWait` (#333, 2026-12-21: the stage's display waits ten seconds, empty, for the next pick,
+  and what speaks against it; pure, `Tests/checks/stage-release`),
+  `DisplayFacts` (#333 and #380, 2026-12-21: a line for each of the Mac's screens that went, came, fell asleep or has
+  another mode after a change of Sill's display; pure, `Tests/checks/display-facts`), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
   PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY
   SILL_TEST_HEADLESS; `HeadlessDisplayKind`, a display's kind by role; `VirtualDesktopSize`, its
   size and rate, the device's (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
@@ -589,7 +597,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `releaseForQuit` for the app's Quit; `installKeyRelease` for the CLI's
   default path: a device's keys let go and a sized window goes back, then the
   signal's own end),
-  `VirtualDisplaySelfTest`
+  `MainWatch` (the watch on Sill's main queue, since 2026-12-21: a queue of its
+  own asks it to answer every 20 s, and when its last answer is 60 s old the log
+  says so once, with what Sill noted it was doing there, `MainWork`, and in
+  Sill.app the main thread's calls, read by `MainStack` from this process's own
+  thread, no debugger; and again when it answers; it ends nothing; `closely`, every second and after 5 s around a
+  change of Sill's own displays, #380. The rules, the
+  walk up the frames and the lines are `MainWatchPolicy`'s; pure,
+  `Tests/checks/main-watch`, which also runs both for real),
+  `LastRun` (#380, 2026-12-21: how the last run of Sill.app ended, said at the next launch when it did not quit: the mark
+  a run keeps, macOS's own crash report cut down to one line, the last line of the log; pure, `Tests/checks/last-run`) and
+  `LastRunStore` (the mark in Application Support/Sill/running and the reports in ~/Library/Logs/DiagnosticReports, read;
+  Sill.app's alone), `DeviceNote` (#472, 2026-12-21: a paired device's own line in this log, `ClientStats.note`; pure,
+  `Tests/checks/device-note`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
@@ -631,9 +651,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
-  notify(3)'s screen state, both watched, the session dictionary bounded and off
+  notify(3)'s screen state, both watched (a lock and an unlock each by the name
+  loginwindow posts it under, `LockPolicy.screenNames`, so neither waits for the
+  main thread), the session dictionary bounded and off
   main; Sill.app's notifications, `.deliverImmediately`, whose handler sets the
   reading; `gate`, set the moment the reading changes; `onChange`, `devices`;
+  `onScreen`, this account on or off the Mac's screen by the console's own witness,
+  told before anything else of a look: Sill.app's camera feed goes by it;
   the TEST ONLY SILL_TEST_LOCKED, SILL_TEST_LOCKED_FILE, SILL_TEST_LOCK_NOTIFY,
   SILL_TEST_LOCK_NOTE and SILL_TEST_LOCK_LOG), `LockPolicy` (a locked Mac: the
   three readings and the witnesses' rule, unknown counting as locked; `Reader`,
@@ -933,7 +957,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the app Sill Camera's demand names (by pid, else its identifier's last part; one, two or "and N
   more", 40 characters at most), the sink's two frames, the newest winning, and the answer (`answer`:
   taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
-  `deviceWait`; `refusalWords`); pure, `Tests/checks/camera-app`.
+  `deviceWait`; `refusalWords`); since 2026-12-21 (docs/camera-plan.md §22) `Screen`, which lets Sill feed
+  only while this account is on the Mac's screen and has been back 3 s, and `Call` and `Calls`, the name and
+  the 5 s bound of every CoreMediaIO call, with the lines of both; pure, `Tests/checks/camera-app`.
 - `Sources/SillCameraExtension/` — Sill Camera, the Core Media I/O camera extension
   (docs/camera-plan.md §6.4, §7, §9): `main.swift` (`CMIOExtensionProvider.startService`, the run
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
@@ -993,8 +1019,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
   unless Settings › Devices' switch is on, whoever opened it, and the
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
-  pure, `Tests/checks/pairing-sharing`; and the note "Hidden from screen sharing." on the menu's
-  "‹device› Wants to Pair"), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
+  pure, `Tests/checks/pairing-sharing`; the note "Hidden from screen sharing." on the menu's
+  "‹device› Wants to Pair"; and the notice behind that window while it is hidden, which screen sharing shows in its place,
+  #502, #515, 2026-12-21), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
   which launch is the command, the socket's messages, the wrong passwords' door, the order of Sill's checks,
   the code's end, every word and log line, the QR code as text; pure, `Tests/checks/terminal-pairing`),
   `TerminalPairingLink` (its two ends: the command, run before HostLog, and `TerminalPairingServer`, the
@@ -1020,7 +1047,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   API, its sink stream, the state written before any frame, the demand read back, the feed taken only once
   Sill Camera's demand names Sill, a refusal, no answer within 5 s or no device within 10 s said, an older
   Sill Camera never fed; each frame fitted into the app's size with VTPixelTransferSession and queued, two at
-  most; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`; nothing of
+  most; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`, through `call`,
+  which names and bounds it; the feed stopped the moment this account leaves the Mac's screen,
+  `accountOnScreen`, because CoreMediaIO can hang Sill's main thread over a stream that runs through a user
+  switch, docs/camera-plan.md §22; nothing of
   CoreMediaIO while the switch is off, and a dry run in the bare binary). Update Now, the one-click update
   (docs/one-click-update-plan.md): `UpdateInstallPolicy` (the trust and endpoints
   Sill.app uses, `Trust.release` and `Endpoints.github`, immutable; the refusals and
@@ -1696,7 +1726,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
-  use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
+  use, a transfer of files' progress, the camera and the microphone used by the Mac among it; pure,
+  `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
   `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
@@ -1735,7 +1766,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   delay; `DeviceCamera`, the stream on `sill.camera.media` from the source through CameraStream and the
   encoder to SessionLink; ClientStats' camera fields and DeviceIdlePolicy's camera; A466/F466) and
   `CameraChip` (the indicator in the chip corner: "Camera" over "‹app› on ‹Mac›" with Stop, "Camera Paused",
-  the symbol alone in Full Screen; A467/F467); StreamScreen places the chip, the Settings panel's This iPad
+  the symbol alone in Full Screen and over an open panel; A467/F467) and `LiveSigns` (where that sign and the
+  microphone's stand among the chips: one column in the chips' corner, the signs nearest it, so nothing there covers them,
+  whatever is open but Settings; the symbol alone; a row at the top over the tour and the pairing overlay; past the recording's light where the two do not fit side by side; pure,
+  `Tests/checks/live-signs`; pbxproj A911/F911); StreamScreen places the column, the Settings panel's This iPad
   group has Share Camera (a beta) and Camera: Front | Back,
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
@@ -1744,7 +1778,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after 12, back at 200), the preview's cut, `RevealCut` (each layout's picture's place, from its own
   geometry with DuoPosture's split and PhonePortraitLayout), the pointer's dwell at the edge, when it is
   offered, when the controls come back by themselves, the shake (`Sill.shakeToShowControls`), the Settings
-  rows' place, the hint, the room (and `hiddenRoom`, the same room measured while the controls show: the
+  rows' place, the hint, Start in Full Screen (`Start`: once, at a session's start, after the tour; `SessionClock`, when a
+  session and its connection began, a move keeping the first), the room (and `hiddenRoom`, the same room measured while the controls show: the
   viewport's `room`, by which the Mac's Virtual Desktop tells a turn from a tap, phase 2b), the words; pure,
   `Tests/checks/full-screen`;
   pbxproj A279/F279),
@@ -1830,7 +1865,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
   system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
-  draws, `plan`, with pinch zoom; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
+  draws, `plan`, with pinch zoom; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
+  at a keyframe alone; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
@@ -1852,10 +1888,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the figures, the strip's and the panel's rows with VoiceOver's words, the Copy button's text without the Mac's name,
   and `place`, the first free corner of the picture's area clear of every rectangle kept off, else the best free band
   (`better`: the tallest, then the highest, then the leftmost; `band` in each column of `bandColumns`: the left edge and
-  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; pure,
+  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; `draws`, never over the open Apps
+  list; `Holders`, one battery watch for every window's overlay; pure,
   `Tests/checks/stats-for-nerds`; pbxproj A5D1/F5D1), `StatsOverlay` (the overlay on the stream screen, the strip or the
   panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
-  switch is on, the display layer's renderer's shown and dropped frames, battery monitoring while on; the client's ask,
+  switch is on, the display layer's renderer's shown and dropped frames while its picture is the one on screen, battery
+  monitoring while on (`BatteryWatch`); the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
@@ -2030,11 +2068,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
-  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, the
+  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
+  while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
-  `StreamClient+Gamepad` (`GamepadLink`: every controller, Bluetooth or wired, read report by report from
-  GameController's buffered input on `sill.pad`, and the touch controller's states, sent through
-  `SessionLink.sendPad`, never kept behind a fence; `PadReadings`, the live lines for Settings; the switch
+  `StreamClient+Gamepad` (`PadReader`: every controller, Bluetooth or wired, read once for every window, report by report
+  from GameController's buffered input on `sill.pad`; `GamepadLink`, a window's: those reports
+  and the touch controller's states, sent through
+  `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
   fits an area, `Placement` (where it goes upright and that the picture and the trackpad take no touches while it is
   on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and
@@ -2133,7 +2173,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Microphone, the app's one switch, off at every launch, and the permission, asked only as it is turned
   on; `MicrophoneHub`, the window the microphone goes from; the glue that steps MicrophonePolicy's
   DeviceLink on every change and starts or stops the recording; an interruption's pause; and `MicrophoneLight`,
-  the sign over both stream screens while the Mac hears this window's microphone). AudioOutput's
+  the sign while the Mac hears this window's microphone, placed by `LiveSigns`) and `DeviceMicrophone` (the device's own
+  rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
+  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; the auto-lock
+  while it records and the row's sentence about it; pure, `Tests/checks/mic-device`; A912/F912). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
   processing, the tap on its input, other audio ducked as little as iOS allows), and `SharedSession`
   holds two needs, playing (`.playback`, mixing) and recording (`.playAndRecord`, `.voiceChat`, mixing,
@@ -2356,7 +2399,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page), compares a baseline's
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page;
+  `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,

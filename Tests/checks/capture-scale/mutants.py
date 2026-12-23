@@ -88,6 +88,9 @@ MUTANTS = [
     ("L10 the fraction of the wrong side", "        let py = rect.minY + CGFloat(unit(y)) * rect.height\n",
      "        let py = rect.minY + CGFloat(unit(y)) * rect.width\n"),
     # Sill's virtual display: no side under 800 points (an iPhone's 754×784 display came up at 1x).
+    ("B1 the guess of 24 points everywhere (#380's second make)", "{ major > 15 ? 40 : 24 }", "{ 24 }"),
+    ("B2 the bar as macOS 27 draws it on this Mac, a point short of another's", "{ major > 15 ? 40 : 24 }", "{ major > 15 ? 30 : 24 }"),
+    ("B3 macOS 26 as an app built before it reads it taken for an older one", "{ major > 15 ? 40 : 24 }", "{ major > 16 ? 40 : 24 }"),
     ("V1 the old floor, 320 (an iPhone upright's 754×784 display at 1x)", "    static let minSide: CGFloat = 800\n",
      "    static let minSide: CGFloat = 320\n"),
     ("V2 only the width held to the floor", "height: min(max(s.height, minSide), maxSide))",

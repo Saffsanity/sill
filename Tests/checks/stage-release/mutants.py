@@ -1,4 +1,4 @@
-"""Mutants of StageRelease.swift (Sources/SillHost) and of the way out's wiring (VirtualStage.swift, StreamCoordinator.swift):
+"""Mutants of StageRelease.swift and StageWait.swift (Sources/SillHost) and of the way out's wiring (VirtualStage.swift, StreamCoordinator.swift):
 each changes one file in one place, is compiled with the check (main.swift) and must make it fail. A mutant that does not
 compile is not counted as caught. The wiring's mutants change the source the check reads as text, and are put back after.
 The check unmutated must pass first: with it failing, every mutant would count as caught (2026-12-22: 54 of 54, 17 of them
@@ -10,6 +10,7 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "stage-release")
 os.makedirs(OUT, exist_ok=True)
 RULE = "Sources/SillHost/StageRelease.swift"
+WAIT = "Sources/SillHost/StageWait.swift"
 STAGE = "Sources/SillHost/VirtualStage.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
 SIZER = "Sources/SillHost/WindowSizer.swift"      # its wiring too
@@ -72,9 +73,27 @@ MUTANTS = [
     (RULE, "S22 never another display", "        return online.first { $0 != stage }\n", "        return nil\n"),
     (RULE, "S23 another display before the main one", "        if main != stage { return main }\n", "        if main != stage { return online.first { $0 != stage } }\n"),
     (RULE, "S24 the stage itself a home", "        return online.first { $0 != stage }\n", "        return online.first\n"),
+    # The wait for another pick (#333)
+    (WAIT, "P1 thirty seconds", "    static let seconds: Double = 10\n", "    static let seconds: Double = 30\n"),
+    (WAIT, "P2 five seconds", "    static let seconds: Double = 10\n", "    static let seconds: Double = 5\n"),
+    (WAIT, "P3 waits with nothing streaming", "        s.desktop && s.devices > 0", "        s.devices > 0"),
+    (WAIT, "P4 waits with nobody there", "s.desktop && s.devices > 0 && s.allowed", "s.desktop && s.allowed"),
+    (WAIT, "P5 waits on a locked Mac", " && s.allowed && s.realScreens", " && s.realScreens"),
+    (WAIT, "P6 waits as the Mac's only display", " && s.realScreens > 0 && !s.sillsDesktop", " && !s.sillsDesktop"),
+    (WAIT, "P7 waits beside the Virtual Desktop (#357)", " && !s.sillsDesktop && !s.shares", " && !s.shares"),
+    (WAIT, "P8 waits with a monitor's number (#357)", " && !s.sillsDesktop && !s.shares", " && !s.sillsDesktop"),
+    (WAIT, "P8b waits as the main display (#576)", " && !s.shares && !s.isMain", " && !s.shares"),
+    (WAIT, "P9 never waits", "        s.desktop && s.devices > 0", "        false && s.desktop && s.devices > 0"),
     # The wiring
-    (COORD, "W1 select's Desktop back to removing at once", "                await stage.leaveFullScreenIfNeeded()\n                await stage.releaseHome()\n            }",
-     "                await stage.leaveFullScreenIfNeeded()\n                stage.release()\n            }"),
+    (COORD, "W1 select's Desktop back to removing at once", "                await stage.releaseHome(keepingDisplay: waits)\n                if waits { stage.waitForPick() }\n",
+     "                stage.release()\n"),
+    (COORD, "W1b kept with nothing to end it", "                if waits { stage.waitForPick() }\n", ""),
+    (COORD, "W1c a lock leaves the empty display", "        lookAtWaitingStage()                 // a display that waits, empty, for a pick goes at any lock (StageWait)\n", ""),
+    (COORD, "W1d the last screen's going leaves it", "            self.lookAtWaitingStage()               // the last screen went (StageWait)\n", ""),
+    (COORD, "W1e the Virtual Desktop's stop not weighed", "sillsDesktop: hasHeadlessDisplay || asksForSills,", "sillsDesktop: hasHeadlessDisplay,"),
+    (STAGE, "W1f a pick leaves the wait running", "        endWait()                                             // a display that waited", "        // a display that waited"),
+    (STAGE, "W1g the Desktop starting again lengthens the wait", "        guard waiting == nil, display != nil, placement == nil else { return }", "        guard display != nil, placement == nil else { return }"),
+    (STAGE, "W1h an empty display macOS took starts the stream again", "        if !waited { onLost?() }", "        onLost?()"),
     (COORD, "W2 Virtual Display off back to removing at once", "await stage.leaveFullScreenIfNeeded(); await stage.releaseHome()\n                if case .window = source",
      "await stage.leaveFullScreenIfNeeded(); stage.release()\n                if case .window = source"),
     (COORD, "W3 Quit waits", "        stage.release()\n        releaseCheck?.cancel()\n", "        Task { await stage.releaseHome() }\n        releaseCheck?.cancel()\n"),
@@ -112,26 +131,27 @@ for path, name, old, new in MUTANTS:
         print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
-    rule = os.path.join(ROOT, RULE)
+    pure = path in (RULE, WAIT)
+    sources = [os.path.join(ROOT, p) for p in (RULE, WAIT) if p != path]
     try:
-        if path == RULE:
-            src = os.path.join(OUT, "StageRelease.swift")
-            open(src, "w").write(orig.replace(old, new, 1))
+        if pure:
+            sources.append(os.path.join(OUT, os.path.basename(path)))
+            open(sources[-1], "w").write(orig.replace(old, new, 1))
         else:
-            src = rule
             open(full, "w").write(orig.replace(old, new, 1))
-        c = subprocess.run(["swiftc", "-O", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+        c = subprocess.run(["swiftc", "-O", *sources, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
         if c.returncode != 0:
             print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
         r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
     finally:
-        if path != RULE: open(full, "w").write(orig)
+        if not pure: open(full, "w").write(orig)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1
         print(f"{name}: caught ({failed[0][:110] if failed else f'exit {r.returncode}'})")
     else:
         print(f"{name}: NOT CAUGHT")
-if os.path.exists(os.path.join(OUT, "StageRelease.swift")): os.remove(os.path.join(OUT, "StageRelease.swift"))
+for f in ("StageRelease.swift", "StageWait.swift"):
+    if os.path.exists(os.path.join(OUT, f)): os.remove(os.path.join(OUT, f))
 print(f"{caught} of {len(MUTANTS)} mutants caught")
 sys.exit(0 if caught == len(MUTANTS) else 1)

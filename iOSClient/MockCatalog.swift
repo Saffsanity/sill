@@ -212,7 +212,7 @@ enum MockCatalog {
         case "refused": on = true; state = MicrophoneState(state: MicrophoneState.refused)
         case "older": list = nil; state = nil
         case "denied": permission = .denied
-        case "interrupted": on = true; client.micInterrupted = true
+        case "interrupted": on = true; client.micHold.began()
         case "noinput": on = true; MicrophoneHub.debugNoInput = true
         case "window": on = true; MicrophoneHub.debugOtherWindow = true
         default: print("-SillMicCase \(c): not a case")
@@ -594,7 +594,7 @@ enum MockCatalog {
 
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
-        client.connectedAt = Date().addingTimeInterval(c == .legacy ? -10 : -60)
+        client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.

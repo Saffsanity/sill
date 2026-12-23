@@ -215,6 +215,11 @@ device keeps working with Macs from the first public build on, or each says why
   everywhere (kind 2's `macName`, kind 18's `name`, kind 20's `name`, the link's `n` and the Bonjour
   name), at most 63 bytes of UTF-8 (NameRules.macName); a later host keeps within it. Neither side's
   name for the other (a Mac's rename of a device, a device's nickname for a Mac) is ever sent.
+- The stats' `note` (kind 12, `ClientStats.note`, 2026-12-21), once a public build carries it: an
+  optional string, one line of the device's for the Mac's log, in one report and then left out, sent
+  only on a session pinned to a saved Mac's key. A host prints it from a paired key alone, cleaned and
+  cut at 200 characters (DeviceNote), and never acts on it; a host before it skips the key, an older
+  device never sends it, and its words may change with any version.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the

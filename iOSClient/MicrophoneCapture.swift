@@ -34,7 +34,8 @@ final class MicrophoneCapture {
 
     let queue = DispatchQueue(label: "sill.mic", qos: .userInteractive)
     private let sender = MicrophoneSender(lastEpoch: Int.random(in: 0...65_535))
-    /// Each message, on `queue`, in order: the session's link takes it.
+    /// Each message, on `queue`, in order: the session's link takes it. Set once, before the first `start`
+    /// (StreamClient's `microphoneCapture`), and read on `queue` from then on.
     var onMessage: ((StreamMessage, Kind) -> Void)?
     private let formatLock = NSLock()
     private var currentFormat: MicrophoneFormat?

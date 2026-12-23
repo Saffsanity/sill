@@ -7,6 +7,11 @@ F = "Sources/SillHost/LockPolicy.swift"
 S = "Sources/StreamProtocol/Switcher.swift"
 C = "Sources/StreamProtocol/Compatibility.swift"
 M = [
+    # A lock that only means macOS did not answer (#380).
+    ("an unanswered read said as a lock", F, "        case .screenLocked where unanswered:\n", "        case .screenLocked where false:\n"),
+    ("every lock said as an unanswered read", F, "        case .screenLocked where unanswered:\n", "        case .screenLocked where true:\n"),
+    ("a lock another witness saw said as an unanswered read", F, "{ w.session == .unanswered && wantsSessionRead(w) }", "{ w.session == .unanswered }"),
+    ("any reading of the dictionary said as an unanswered one", F, "{ w.session == .unanswered && wantsSessionRead(w) }", "{ wantsSessionRead(w) }"),
     # The one display Sill makes while locked (PR #200, #298).
     ("Sill's Desktop display made off console", F, "static func makesDesktopDisplay(_ r: Reading) -> Bool { r != .offConsole }",
      "static func makesDesktopDisplay(_ r: Reading) -> Bool { true }"),
@@ -347,5 +352,10 @@ M = [
     ("gate: a cancel withheld", F, "case .cancel?: return true\n        case .answer?", "case .cancel?: return false\n        case .answer?"),
     ("a locked Mac takes a device's files", F, "case .files(let cancels): return cancels ? .take : .refuse(.files)", "case .files: return .take"),
     ("a locked Mac refuses a transfer's cancel", F, "case .files(let cancels): return cancels ? .take : .refuse(.files)", "case .files: return .refuse(.files)"),
+    # The unlock's own notice, and the gate's witness (2026-12-21).
+    ("screenNames: the state's name alone", F, "        [state, state == screenStateName ? screenUnlockedName : state + \".unlocked\"]", "        [state, state]"),
+    ("screenNames: a test hears macOS's unlock", F, "        [state, state == screenStateName ? screenUnlockedName : state + \".unlocked\"]", "        [state, screenUnlockedName]"),
+    ("screenNames: the unlock's name misspelt", F, 'static let screenUnlockedName = "com.apple.sessionagent.screenIsUnlocked"', 'static let screenUnlockedName = "com.apple.sessionagent.screenUnlocked"'),
+    ("LockGate: the witness read as the view", F, "    var consoleTaken: Bool { state.withLock { $0.consoleTaken } }", "    var consoleTaken: Bool { state.withLock { $0.view } }"),
 ]
 sys.exit(0 if module.mutate("lock-policy", M, sys.argv[1]) else 1)

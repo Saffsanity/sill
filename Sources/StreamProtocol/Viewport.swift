@@ -210,6 +210,11 @@ public struct ClientStats: Codable, Hashable {
     public var cameraKbps: Int?
     public var cameraDropped: Int?
     public var cameraPause: String?
+    /// One line of the device's for the Mac's log, the only log a person can send: why Full Screen hid nothing, or what
+    /// brought the controls back by itself (issue #472). In one report, then left out; only to a Mac this device is paired
+    /// with. The host prints it, cleaned and cut, from a paired device alone (DeviceNote), and acts on nothing. Nil from
+    /// every device before it, and a host before it skips the key. Set after the initializer.
+    public var note: String?
 
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
                 frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,

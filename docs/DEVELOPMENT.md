@@ -2953,7 +2953,8 @@ simulator:
 - Full screen (docs/full-screen-plan.md): `-SillFullScreen 1` starts with
   Sill's controls hidden (in the mock, live and in the normal app), and with
   it `-SillFullScreenReveal 0.4` catches the swipe in 40% of the way, its
-  preview photographed; `-SillFullScreenHint 1` (or `hold`, kept up) the hint;
+  preview photographed; `-SillFullScreenHint 1` (or `hold`, kept up; `refused`, the
+  card of a Settings › Full Screen that hid nothing) the hint;
   `-SillFullScreenRoom screen|housing|safe` where the hidden picture goes;
   `-SillFullScreenToggle 3,6`, `-SillFullScreenSwipe 9` and `-SillShakeAt 12`
   hide or show (as Settings › Full Screen and the swipe in do), play a swipe

@@ -49,7 +49,30 @@ enum CameraPolicy {
         /// Sill's own pairing scanner shows.
         var scanner = false
         var pressure: Pressure = .nominal
+
+        /// iOS's word on the capture session, taken in: true when it changed something, and the camera is decided afresh.
+        /// `.running` clears the interruptions as their end does: iOS says an end only to a session that still ran, and
+        /// Sill may have stopped it meanwhile (the Mac's app let the camera go), so without it the next start had the
+        /// camera on, its green dot lit, and every picture held back as "Another app is using the camera".
+        @discardableResult
+        mutating func heard(_ said: Said) -> Bool {
+            let was = self
+            switch said {
+            case .running, .interruptionEnded: busy = false; multitasking = false
+            case .busy: busy = true
+            case .multitasking: multitasking = true
+            }
+            return self != was
+        }
     }
+
+    /// What iOS says happened to the capture session (`Device.heard`): it runs, its pictures coming; another app or a call
+    /// took the camera; the iPad shares its screen; an interruption ended.
+    enum Said: Equatable { case running, busy, multitasking, interruptionEnded }
+
+    /// How long after a camera that would not open, or a capture session that stopped on an error, it is tried again:
+    /// never at once, or an error that comes back at each start keeps the device busy for nothing.
+    static let retryAfter: Double = 1
 
     /// The device offers its camera (type 1 without a pause, or with one) while the person's switch is on
     /// (turned on since Sill launched), the Mac's list says `camera` 1 or more, the session is connected, and

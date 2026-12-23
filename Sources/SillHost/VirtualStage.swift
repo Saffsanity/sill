@@ -64,11 +64,15 @@ final class VirtualStage {
         /// The guard for #380 holds (DisplayMakeGuard): Sill stopped while making a display two runs in a row, and
         /// makes none by itself until Try Again. Never counted as a creation failure; the window streams where it is.
         case guarded
+        /// Every display macOS made for Sill had the number of another one (DisplayNumbers, issue #357): a stream of it
+        /// would show that one. Never counted as a creation failure; tried again once this Mac's displays have changed.
+        case sharesNumber(String)
 
         var description: String {
             switch self {
             case .locked: return "locked (this Mac is locked: no virtual display is made)"
             case .guarded: return "guarded (\(DisplayMakeGuard.stageSummary), so it makes none by itself until Try Again)"
+            case .sharesNumber(let other): return "sharesNumber (macOS gives Sill's display the number of \(other), which a stream of it would show)"
             case .disabled(let why): return "virtual display disabled: \(why)"
             case .accessibilityOff: return "accessibilityOff (Accessibility permission is needed to move the window)"
             case .screenRecordingOff: return "screenRecordingOff (Screen Recording is needed to capture the display; without it ScreenCaptureKit also hangs while a virtual display exists)"
@@ -101,6 +105,7 @@ final class VirtualStage {
             case .inFullScreen: return "it’s in the Mac’s full screen"
             case .locked: return "this Mac is locked"
             case .guarded: return DisplayMakeGuard.stageSummary
+            case .sharesNumber: return DisplayNumbers.summary
             }
         }
     }
@@ -147,10 +152,11 @@ final class VirtualStage {
 
     /// The window's rectangle in display-local points, trimmed to even output pixels.
     private(set) var captureRect: CGRect = .zero
-    /// Height of the menu bar macOS draws on the virtual display. A guess until measured from
-    /// NSScreen after the first display comes up, then cached for the process.
-    private var menuInset: CGFloat = 24
-    private var insetMeasured = false
+    /// The room at the display's top for the menu bar macOS draws there (VirtualDisplaySize.menuRoom): the same at every
+    /// make, unless a bar measured taller needs more.
+    private var menuInset = VirtualDisplaySize.menuRoom(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+    /// The bar itself, measured from NSScreen once the first display is up, then kept for the process; nil before.
+    private var menuBar: CGFloat?
     /// Set when staging must not be attempted again this run (API missing, repeated failures).
     var disabledReason: String?
     private var creationFailures = 0
@@ -168,6 +174,12 @@ final class VirtualStage {
     private var lastReleased: (windowID: CGWindowID, element: AXUIElement)?
     /// The display `StageRelease.nowhereToEvictLine` was last said for, so it is said once a display (#426).
     private var saidNowhereToEvict: CGDirectDisplayID?
+    /// The displays no display of Sill's got a number of its own beside, and whose it got last (DisplayNumbers): none is
+    /// made beside the same ones again.
+    private var gaveUpBeside: Set<UInt32>?
+    private var gaveUpWith = ""
+    /// The empty display's wait for the next pick (StageWait), while it lasts.
+    private var waiting: Task<Void, Never>?
     /// The window `releaseWindow` last sent home, and the display it left: `releaseHome` removes that display only once the
     /// window server shows the window off it (StageRelease), so macOS never moves it to the main display as the display goes.
     private var homeward: (placement: WindowSizer.Placement, from: CGDirectDisplayID?)?
@@ -378,6 +390,7 @@ final class VirtualStage {
         captureGeneration += 1
         captureMembership = nil
         self.refreshHz = refreshHz
+        endWait()                                             // a display that waited has its window, or goes with a failure
         if homeCorrection?.window == window.windowID {
             homeCorrection?.task.cancel()
             homeCorrection = nil
@@ -713,15 +726,16 @@ final class VirtualStage {
     /// The refresh rate the next display is made at; see `prepare`.
     private var refreshHz = 60
 
-    /// Reuses the current display if `env` fits below its menu bar and its refresh rate matches,
-    /// else (re)creates it, waits for it to come online at 2×, measures the menu bar once, and
+    /// Reuses the current display if `env` fits below its menu bar, its refresh rate matches and no other
+    /// display has its number (DisplayNumbers), else (re)creates it, waits for it to come online at 2× with
+    /// a number of its own, measures the menu bar once, and
     /// waits for ScreenCaptureKit to list it. A recreate never shrinks below the current display,
     /// so one grown to an app's minimum is not grown a second time after a rate change. Throws
-    /// with the display destroyed if it never came up or SCK never saw it.
+    /// with the display destroyed if it never came up, has another's number or SCK never saw it.
     private func ensureDisplay(atLeast env: CGSize) async throws {
         var env = VirtualDisplaySize.clamp(env)
         env.height = min(env.height, VirtualDisplaySize.maxSide - menuInset)   // the menu bar counts toward the 8192 px ceiling
-        if let d = display, d.isAlive, scDisplay != nil, Int(d.refreshHz) == refreshHz,
+        if let d = display, d.isAlive, scDisplay != nil, Int(d.refreshHz) == refreshHz, displays.sharing(.stage) == nil,
            CGFloat(d.widthPt) >= env.width, CGFloat(d.heightPt) - menuInset >= env.height {
             Stats.shared.bump("vd.reused")
             return
@@ -734,21 +748,24 @@ final class VirtualStage {
         // re-records the placement and re-places the window once the new display is listed.
         if placement != nil { releaseWindow() }
         // A locked Mac makes no display: off console one joined the console's display set (2026-10-31). Two runs in a
-        // row ended while making a display (#380): none until Try Again. Otherwise the guard's marker from just before
-        // the old display goes (#380's stops came right after "Removed virtual display N", a remake) until the new one
-        // is up or failed (SillDisplays: `make`'s throw, `waitUntilOnline`).
-        let mayMake = mayMakeDisplay?() ?? true, guarded = displays.guardHolds
-        if mayMake, !guarded { displays.willMake(.stage) }
+        // row ended while making a display (#380): none until Try Again. Beside the very displays the last one shared a
+        // number with to the end: none either (DisplayNumbers). Otherwise the guard's marker from just before
+        // the old display goes (#380's stops came right after "Removed virtual display N", a remake) until Sill has lived
+        // with the new one for a while, or it failed (SillDisplays: `make`'s throw, `waitUntilUp`).
+        let mayMake = mayMakeDisplay?() ?? true, guarded = displays.guardHolds, others = displays.otherIDs()
+        let tries = DisplayNumbers.tries(gaveUpBeside: gaveUpBeside, others: others)
+        if mayMake, !guarded, tries { displays.willMake(.stage) }
         destroyDisplay()
         if !mayMake { throw Failure.locked }
         if guarded { throw Failure.guarded }
+        if !tries { throw Failure.sharesNumber(gaveUpWith) }
         let t0 = Date()
-        let d: VirtualDisplay
+        let made: VirtualDisplay
         do {
             // Made where every display of Sill's is (SillDisplays): the stage's identity, its lost callback (`displayLost`),
             // its ID among the catalog's stage displays, never one of the Desktop's stops even once gone.
-            d = try displays.make(.stage, widthPt: Int(env.width), heightPt: Int(env.height + menuInset), scale: 2,
-                                  refreshHz: Double(refreshHz))
+            made = try displays.make(.stage, widthPt: Int(env.width), heightPt: Int(env.height + menuInset), scale: 2,
+                                     refreshHz: Double(refreshHz))
         } catch {
             creationFailures += 1
             if creationFailures >= 2 { disabledReason = "creating the display failed \(creationFailures) times (\(error))" }
@@ -757,9 +774,17 @@ final class VirtualStage {
         creationFailures = 0
         let created = Self.ms(since: t0)
 
-        let online = await displays.waitUntilOnline(d, timeout: 3)
+        // Up, and with a number of its own (DisplayNumbers): the one just made, or another made beside it for that.
+        let up = await displays.waitUntilUp(made, as: .stage, timeout: 3, mayMake: { mayMakeDisplay?() ?? true })
+        let d = up.display
+        if let other = up.shares {
+            (gaveUpBeside, gaveUpWith) = (others, other.words)
+            destroyDisplay()
+            throw Failure.sharesNumber(other.words)
+        }
+        gaveUpBeside = nil
         let onlineMs = Self.ms(since: t0)
-        if !online {
+        if !up.online {
             if d.bounds.width == 0 {
                 destroyDisplay()
                 throw Failure.neverOnline
@@ -770,17 +795,17 @@ final class VirtualStage {
         }
 
         // The menu bar: AppKit learns the new screen through the run loop, usually within a frame.
-        if !insetMeasured {
+        if menuBar == nil {
             let deadline = Date().addingTimeInterval(1)
             while Self.screen(for: d.displayID) == nil, Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
             if let s = Self.screen(for: d.displayID) {
                 let measured = s.frame.maxY - s.visibleFrame.maxY
-                let guessed = menuInset
-                insetMeasured = true
-                menuInset = measured
-                if CGFloat(d.heightPt) - measured < env.height {
-                    // Guessed too small: once more with the measured bar, so the window fits.
-                    print("Virtual display menu bar is \(Int(measured)) pt, not \(Int(guessed)); recreating the display to fit.")
+                let room = menuInset
+                menuBar = measured
+                menuInset = max(room, measured)
+                if CGFloat(d.heightPt) - menuInset < env.height {
+                    // Taller than the room made for it: once more with the measured bar, so the window fits.
+                    print("Virtual display menu bar is \(Int(measured)) pt, not \(Int(room)); recreating the display to fit.")
                     return try await ensureDisplay(atLeast: env)
                 }
             }
@@ -798,7 +823,7 @@ final class VirtualStage {
         // until 2026-10-27 (the line before this one said so, "online but not at …").
         let b = d.bounds
         print("Virtual display \(Int(b.width))×\(Int(b.height)) pt @\(d.currentScale)× id \(d.displayID): created \(created) ms, online \(onlineMs) ms, "
-              + "listed by ScreenCaptureKit after \(Self.ms(since: t1)) ms, menu bar \(Int(menuInset)) pt\(insetMeasured ? "" : " (assumed)")")
+              + "listed by ScreenCaptureKit after \(Self.ms(since: t1)) ms, menu bar \(Int(menuBar ?? menuInset)) pt\(menuBar == nil ? " (assumed)" : "")")
     }
 
     /// Sends every window that is not `keeping` off the virtual display to the main display (another one when
@@ -930,11 +955,31 @@ final class VirtualStage {
     /// goes exactly where it was instead of wherever the window server dumps it; `releaseHome` also
     /// waits for the window to have left. `note` ends the line ("Google Chrome home after 38 ms").
     func destroyDisplay(note: String? = nil) {
+        endWait()
         captureGeneration += 1
         captureMembership = nil
         if let id = displays.remove(.stage) {
             print("Removed virtual display \(id)" + (note.map { " (\($0))" } ?? ""))
         }
+    }
+
+    /// Whether the display waits, empty, for the next pick.
+    var waits: Bool { waiting != nil && display != nil && placement == nil }
+
+    /// The window went home for the Desktop (`releaseHome(keepingDisplay: true)`): its display waits for the next one
+    /// (StageWait), then goes. A wait under way goes on as it was: the Desktop starting again lengthens none.
+    func waitForPick() {
+        guard waiting == nil, display != nil, placement == nil else { return }
+        waiting = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(StageWait.seconds))
+            guard !Task.isCancelled, let self, self.waits else { return }
+            self.destroyDisplay(note: "no window for \(Int(StageWait.seconds)) s")
+        }
+    }
+
+    private func endWait() {
+        waiting?.cancel()
+        waiting = nil
     }
 
     /// Window home, then display gone, in one go: the teardowns (Quit, the signals, a shutdown mid-switch), which cannot
@@ -1061,9 +1106,11 @@ final class VirtualStage {
     /// lost callback, for the stage's newest display alone: `destroy()` fires it too, and that is ignored there). The
     /// object is dead; the window is already on some real display, so put it where it belongs.
     private func displayLost() {
+        let waited = waiting != nil          // empty, for the next pick (StageWait): nothing streamed from it, so nothing starts again
+        endWait()
         releaseWindow()
         Stats.shared.bump("vd.lost")
-        onLost?()
+        if !waited { onLost?() }
     }
 
     /// Last resort from `atexit`, on any thread, with no main-actor state: the window's element and

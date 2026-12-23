@@ -359,8 +359,10 @@ check(G.atLaunch(markerFound: false, stops: 1) == 1, "no marker: the count as ke
 check(G.atLaunch(markerFound: false, stops: 0) == 0, "no marker, none kept: none")
 check(G.atLaunch(markerFound: true, stops: -3) == 1, "a count under 0 kept: taken as 0")
 check(!G.holds(stops: 0) && !G.holds(stops: 1) && G.holds(stops: 2) && G.holds(stops: 5), "holds from two")
-check(G.afterMake(cameUp: true, stops: 1) == 0 && G.afterMake(cameUp: true, stops: 2) == 0, "a display that came up: 0")
-check(G.afterMake(cameUp: false, stops: 1) == 1 && G.afterMake(cameUp: false, stops: 0) == 0, "one that did not: unchanged")
+check(G.settle == 5, "five seconds with a display")
+check(G.afterMake(cameUp: true, lived: G.settle, stops: 1) == 0 && G.afterMake(cameUp: true, lived: 60, stops: 2) == 0, "a display Sill has lived with: 0")
+check(G.afterMake(cameUp: true, lived: 0, stops: 1) == 1 && G.afterMake(cameUp: true, lived: 4.9, stops: 1) == 1, "one that is only just up: unchanged (#380)")
+check(G.afterMake(cameUp: false, lived: 60, stops: 1) == 1 && G.afterMake(cameUp: true, stops: 1) == 0, "none came up: unchanged, however long ago")
 let when = Date(timeIntervalSince1970: 1_795_000_000)
 check(G.marker(role: "stage", at: when) == "stage 2026-11-18T11:06:40Z\n", "the marker: its role and the time, UTC (\(G.marker(role: "stage", at: when)))")
 check(G.parse(G.marker(role: "desktop", at: when)).map { $0.role == "desktop" && $0.at == when } == true, "a marker read back")
@@ -388,12 +390,23 @@ func store(_ name: String) -> G.Store {
 try? FileManager.default.createDirectory(at: base.appendingPathComponent("a"), withIntermediateDirectories: true)
 var s = store("a")
 check(s.stops == 0 && !s.holds && s.launchLine == nil && !s.markerPresent, "a first launch: nothing")
-s.willMake("stage", at: when)
-check(s.markerPresent, "the marker written before the private calls")
+var make = s.willMake("stage", at: when)
+check(s.markerPresent && make == 1, "the marker written before the private calls, for the run's first make")
 check((try? String(contentsOf: base.appendingPathComponent("a/making-display"), encoding: .utf8)) == "stage 2026-11-18T11:06:40Z\n",
       "…saying what and when")
-s.made(cameUp: true)
-check(!s.markerPresent && s.stops == 0, "came up: the marker gone, nothing counted")
+s.lived(make, seconds: 4.9)
+check(s.markerPresent && s.stops == 0, "up, but not for long: the marker stays, nothing counted")
+s.lived(make, seconds: G.settle)
+check(!s.markerPresent && s.stops == 0, "lived with: the marker gone, nothing counted")
+// The marker is the newest make's alone: whatever the display before it does, a make under way keeps its own.
+make = s.willMake("stage", at: when)
+var next = s.willMake("stage", at: when)
+check(next == make + 1, "each make has a number of its own")
+s.over(make)
+s.lived(make, seconds: G.settle)
+check(s.markerPresent, "the old display gone, or lived with, as the next is made: the next one's marker stays")
+s.over(next)
+check(!s.markerPresent && s.stops == 0, "…and goes with that one: Sill removed it")
 s.willMake("stage", at: when)                    // and the run ends here: a crash
 s = store("a")
 check(s.stops == 1 && kept == 1 && !s.holds && s.launchLine?.hasPrefix("Sill stopped while making a display last time (its window display") == true,
@@ -407,15 +420,24 @@ s = store("a")
 check(s.stops == 2 && s.holds && s.launchLine == nil, "a launch with no marker keeps holding, with no line")
 s.tryAgain()
 check(s.stops == 0 && kept == 0 && !s.holds, "Try Again: 0, kept")
-s.willMake("desktop", at: when)
-s.made(cameUp: false)
+make = s.willMake("desktop", at: when)
+s.over(make)
 check(!s.markerPresent && s.stops == 0, "a make that failed is no stop")
 s.willMake("stage", at: when)
 s = store("a")
 check(s.stops == 1, "one stop")
+make = s.willMake("stage", at: when)
+s.lived(make, seconds: 1)
+check(s.stops == 1 && kept == 1, "a display that is only just up puts nothing back")
+s.lived(make, seconds: G.settle)
+check(s.stops == 0 && kept == 0 && !s.markerPresent, "one Sill has lived with puts the count back")
 s.willMake("stage", at: when)
-s.made(cameUp: true)
-check(s.stops == 0 && kept == 0, "a display that came up resets the count")
+s = store("a")
+make = s.willMake("stage", at: when)
+next = s.willMake("desktop", at: when)
+s.lived(make, seconds: G.settle)
+check(s.stops == 0 && s.markerPresent, "lived with as the other display is made: the count back all the same, that one's marker kept")
+s.over(next)
 s.willMake("stage", at: when)
 s.quitting()
 s = store("a")
@@ -427,6 +449,49 @@ check(s.stops == 1 && s.launchLine?.contains("last time;") == true, "an empty ma
 FileManager.default.createFile(atPath: base.appendingPathComponent("a/making-display").path, contents: Data([0xFF, 0xFE, 0x00, 0xD8]))
 s = store("a")
 check(s.stops == 2 && s.holds && !s.markerPresent, "a marker that is no text counts too, and is taken (\(s.stops))")
+s.tryAgain()
+
+// #380 as it was reported (2026-11-12): five picks, each in a run of its own. In four the run's first display came up, the
+// menu bar was measured, and Sill stopped as it made the display again; the third stopped in its first make. Replayed
+// against the rule of 0.7.0, where a display that came up took the marker and the count back at once, and this one.
+enum Stop { case firstMake, remake }
+let reported: [Stop] = [.remake, .remake, .firstMake, .remake, .remake], alike = Array(repeating: Stop.remake, count: 5)
+/// Whether the guard holds as each run starts: one that holds makes none, the window streams where it is, and Sill goes on.
+func as070(_ stops: [Stop]) -> [Bool] {
+    var count = 0
+    return stops.map { stop in
+        if count >= G.tripAt { return true }
+        if stop == .remake { count = 0 }         // up: the count back
+        count += 1                               // the marker of the make it stopped in, at the next launch
+        return false
+    }
+}
+try? FileManager.default.createDirectory(at: base.appendingPathComponent("b"), withIntermediateDirectories: true)
+func asNow(_ stops: [Stop]) -> [Bool] {
+    kept = 0
+    return stops.map { stop in
+        s = store("b")
+        if s.holds { return true }
+        let first = s.willMake("stage", at: when)
+        guard stop == .remake else { return false }
+        s.lived(first, seconds: 0.8)             // up for a moment
+        s.willMake("stage", at: when)            // the marker before the old display goes…
+        s.over(first)                            // …whose going leaves it, and the run ends here
+        return false
+    }
+}
+check(as070(alike) == [false, false, false, false, false], "0.7.0: five stops like the four, and it never holds (\(as070(alike)))")
+check(as070(reported) == [false, false, false, true, true], "…as reported, from the fourth pick on, for the odd third one alone (\(as070(reported)))")
+check(asNow(alike) == [false, false, true, true, true], "now: from the third on (\(asNow(alike)))")
+check(asNow(reported) == [false, false, true, true, true], "…and as reported (\(asNow(reported)))")
+s = store("b")
+check(s.launchLine == nil && s.holds, "a run that made none leaves no marker, and it goes on holding")
+s.tryAgain()
+// A run that ends after its display was up and before Sill lived with it (ScreenCaptureKit's look, the first capture) counts.
+make = s.willMake("stage", at: when)
+s.lived(make, seconds: 2)
+s = store("b")
+check(s.stops == 1, "a stop right after a display came up counts")
 s.tryAgain()
 // The TEST ONLY store: the count in a file beside the marker.
 let testFolder = base.appendingPathComponent("test")
@@ -459,10 +524,16 @@ for life in 0..<2_000 {
         var crashed = false
         for _ in 0..<Int.random(in: 0...3, using: &rng) {
             if run.holds { check(model >= 2, "life \(life): holds only from two"); break }   // makes none by itself
-            run.willMake(Bool.random(using: &rng) ? "stage" : "desktop", at: when)
-            switch Int.random(in: 0...2, using: &rng) {
-            case 0: run.made(cameUp: true); model = 0
-            case 1: run.made(cameUp: false)
+            let make = run.willMake(Bool.random(using: &rng) ? "stage" : "desktop", at: when)
+            switch Int.random(in: 0...5, using: &rng) {
+            case 0: run.lived(make, seconds: G.settle); model = 0                       // lived with
+            case 1: run.over(make)                                                      // failed, or removed
+            case 2: run.lived(make, seconds: 1); crashed = true; markerLeft = true      // up, and the run ends
+            case 3:                                                                     // made again, and the run ends in that
+                run.willMake("stage", at: when); run.over(make); crashed = true; markerLeft = true
+            case 4:                                                                     // made again, and lived with
+                let again = run.willMake("stage", at: when)
+                run.over(make); run.lived(make, seconds: 9); run.lived(again, seconds: G.settle); model = 0
             default: crashed = true; markerLeft = true
             }
             if crashed { break }
@@ -1661,6 +1732,35 @@ ns.switchOn = true
 ns.exists = true
 never.made(.virtualDesktop, at: 0)
 check(never.look(ns, at: 1) == .keep(until: 30) && never.madeAt == 0, "made and never shown: 30 s from its make")
+// Another display has its number (DisplayNumbers, #357: a dock's monitors back beside it), which every stream of either then
+// shows as one: gone, though a device shows it, and made again for that device; the spacing holds, and a lock.
+var shared = Life(grace: 30)
+var sn = asked
+_ = shared.look(sn, at: 0)
+shared.made(.virtualDesktop, at: 0)
+sn.exists = true
+check(shared.look(sn, at: 50) == .keep(until: nil), "a number of its own: kept while shown")
+sn.shares = true
+check(shared.look(sn, at: 100) == .remove(.shares), "another display's: gone, though a device shows it")
+sn.locked = true
+check(shared.look(sn, at: 101) == .keep(until: nil), "…not under a locked screen")
+sn.locked = false
+shared.removed(at: 102)
+sn.exists = false
+sn.shares = false
+check(shared.look(sn, at: 103) == .spaced(.make, until: 105) && shared.look(sn, at: 105) == .make, "made again for the device, 3 s after")
+shared.made(.virtualDesktop, at: 105)
+sn.exists = true
+check(shared.look(sn, at: 106) == .keep(until: nil), "…with a number of its own: kept")
+sn.shares = true
+check(shared.look(sn, at: 107) == .spaced(.remove(.shares), until: 108), "a second dock at once: the spacing holds")
+sn.shown = false
+check(shared.look(sn, at: 120) == .remove(.shares), "shown by none: gone too, sooner than its grace (a stream of that monitor would show it)")
+sn.realScreens = 0
+check(shared.look(sn, at: 130) == .headless, "the Mac's only display: Watch's, kept")
+check(Life.removedLine(.shares, moved: 2, of: 2, to: "DELL P2219H", grace: 5)
+      == "Virtual Desktop: another display came with its number, and a stream of either may show the other; moved 2 windows to DELL P2219H and removed it.",
+      "its line")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
 var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
@@ -1884,10 +1984,12 @@ check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 3
 // And #576 and #535's: nothing takes it from under a device that shows it with the switch on (neither role's removal);
 // macOS brings a third of the makes up as the main display, and the main place is given back at once there, else after 2
 // s, three times in one display's life at most and never after one macOS did not take (a fifth).
+// And #357's: in a third of them a dock's monitors come back with its number now and then; it goes at once then, shown or
+// not (the one thing that takes it from under a device), but not under a locked screen nor before the spacing.
 var tally: [String: Int] = [:]
 let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
-                  "never from under a device", "given back when due", "given back only when due", "given back at the make"]
+                  "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes"]
 for session in 0..<5_000 {
     // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
     // changing it now and then while the session runs (the coordinator sets it at once).
@@ -1898,6 +2000,7 @@ for session in 0..<5_000 {
     s.realScreens = Int.random(in: 0...2, using: &rng)
     let churn = session % 5 == 0                    // a device flipping the switch and stepping as fast as it can
     let quiet = session % 5 == 1                    // the switch on, a device stepping on and off it now and then
+    let docked = session % 3 == 1                   // a dock's monitors coming back with its number
     s.switchOn = quiet || Bool.random(using: &rng)
     let showRate = churn ? 1.5 : quiet ? 0.03 : [0.05, 0.2, 0.5].randomElement(using: &rng)!
     let switchRate = churn ? 0.8 : quiet ? 0 : [0.0, 0.02, 0.1].randomElement(using: &rng)!
@@ -1940,6 +2043,7 @@ for session in 0..<5_000 {
             else if prevReal == 0 { s.isMain = Bool.random(using: &rng) }   // macOS may leave it the main display, or not
             else if happens(mainRate) { s.isMain.toggle() }                 // the person in System Settings › Displays
         } else { s.isMain = false }
+        if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
         if s.shown || wasShown { lastShown = t }
@@ -1971,6 +2075,12 @@ for session in 0..<5_000 {
         // The answer, against the records.
         if !exists, canMake, t >= free, d != .make { v("made when asked", "\(d) for \(s)") }
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
+        if exists, role == .virtualDesktop, s.shares, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+            switch d {
+            case .remove(.shares), .spaced(.remove(.shares), _): break
+            default: v("shared goes", "\(d) for \(s)")
+            }
+        }
         switch d {
         case .make:
             tally["made", default: 0] += 1
@@ -1998,7 +2108,7 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if onIt { v("never from under a device", "removed (\(why)): \(s)") }
+            if onIt, why != .shares { v("never from under a device", "removed (\(why)): \(s)") }
             switch why {
             case .grace:
                 if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
@@ -2006,6 +2116,7 @@ for session in 0..<5_000 {
                 }
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
             case .offConsole: if !s.offConsole { v("removal reasons", "removed as off console while on it") }
+            case .shares: if !s.shares { v("removal reasons", "removed for its number, its own: \(s)") }
             case .main:
                 if !s.isMain || s.realScreens == 0 || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) { v("removal reasons", "removed as main: \(s), real since \(String(describing: realSince))") }
             }
@@ -2078,7 +2189,9 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // kept in place of a release, 750–860 removed as the main display shown by none).
                       ("given back at the make", 700), ("given back later", 45), ("stayed instead", 35),
                       // Both of Settings' waits, and the wait changed while sessions ran (2026-11-29).
-                      ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100)] {
+                      ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100),
+                      // Another display with its number (2026-12-21).
+                      ("removed shares", 300)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 

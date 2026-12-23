@@ -143,7 +143,13 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { Stats.shared.bump("cap.noPixels"); return }
         Stats.shared.bump("cap.complete")
         framesSeen += 1
-        if framesSeen == 1 { print("Capture: first frame \(CVPixelBufferGetWidth(pixelBuffer))×\(CVPixelBufferGetHeight(pixelBuffer))") }
+        if framesSeen == 1 {
+            // Where on the Mac's screens macOS says it took it: another display's place says this stream shows that one
+            // (DisplayNumbers, issue #357).
+            let from = (attachments.first?[.screenRect] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+                .map { String(format: " from (%.0f,%.0f %.0f×%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
+            print("Capture: first frame \(CVPixelBufferGetWidth(pixelBuffer))×\(CVPixelBufferGetHeight(pixelBuffer))\(from)")
+        }
         onFrame?(pixelBuffer, CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
     }
 

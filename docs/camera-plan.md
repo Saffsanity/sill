@@ -229,6 +229,9 @@ layouts and caps, `CameraFormat`'s and `CameraDemand`'s fields and the reasons a
    the Mac's demand says `wanted` on it; nothing is queued across the hand-over (§6.2).
 9. **The indicator** (`chip`): "Camera" with the app's name while frames go; "Camera Paused" while wanted but paused;
    nothing otherwise. Shown in every layout, and as a camera dot alone while Full Screen hides Sill's controls (2.5.14).
+   Since 2026-12-21 (`LiveSigns`) in one column with the microphone's sign and the chips, nearest the corner, so none of
+   them can cover it; whatever is open but Settings, whose rows say it, over the tour and the pairing overlay included; a
+   dot over an open panel too; and Stats for Nerds keeps off it.
 10. **Auto-lock** (`countsAsUse`): each second the camera captures counts as the person's use for DeviceIdlePolicy, as
     a call keeps a phone awake (§18 Q13).
 11. **The words** (`Copy`): every device sentence of §11.
@@ -606,6 +609,9 @@ It never copies to /Applications, never activates, never runs the extension.
 23. macOS's camera indicator in the menu bar while FaceTime uses Sill Camera (V5).
 24. An Intel Mac, if one is at hand: the decode and Sill Camera.
 25. With the microphone workstream built too: lip sync in FaceTime.
+26. With Use iPhone and iPad cameras on, switch to another user and back, three times (§22): the log says "this account is
+    no longer on the Mac's screen", "no longer feeds", then "is back" and "took Sill's feed" about 3 s after each return, no
+    "has not come back", no "Watch:" line; the status line goes on, and the iPhone connects after each.
 
 ## 14. Docs, site and App Store words
 
@@ -925,6 +931,62 @@ macOS's and nothing Sill can change.
 Live (Sill 0.7.1 (2721) replacing 2719, 08:26): "replacing build 2719 with 2721", "activated (build 2721)" at 26.661,
 Sill Camera 2721 started at 26.871, Sill's first CoreMediaIO read at 28.840, "Sill Camera found" at 28.878, "took
 Sill's feed" at 28.901, and Sill Camera's "fed by Sill … its program … is Sill's, signed by team 9B2KKVM937".
+
+## 22. A user switch with the feed running hangs Sill: the feed stops first (2026-12-21)
+
+**Found** on Noah's Mac (macOS 27.3, Sill 0.7.1 (2721), Use iPhone and iPad cameras on). At 17:14:56 Sill stopped
+answering devices: every hello was logged and none got a list, no status line, no "Unlocked", 0% CPU, until Sill was
+opened again. macOS's own log of the process (`log show`, subsystem com.apple.cmio) shows it whole:
+
+- 14:16:40.920, another user logs in from the lock screen: loginwindow writes the console's user. Sill's lock line comes
+  2 ms later.
+- 14:16:41.830: CoreMediaIO, inside Sill, on a queue of its own: "CGGUIConsoleSessionChangedHandler No longer on console
+  … Suspending devices … Suspend 73", then "Stop (streamID 75 73 0)": Sill Camera's device and the sink stream Sill keeps
+  running. That thread never logged again. Sill Camera had the stop at .833 and was done with it at .834.
+- 17:14:56.3, this account back on the screen: the same handler runs in ControlCenter, avconferenced, MacInCallService and
+  another app that uses cameras, and not in Sill: its queue has been stuck for three hours.
+- 17:14:56.798: CoreMediaIO's work on Sill's main thread ("unsuspend active devices if applicable", the camera extensions
+  one after the other) reaches Sill Camera's, the fourth of six, and stops before "Resume 73". It is the main thread's
+  last line.
+
+**Why**, read in CoreMediaIO's code (`dyld_info -disassemble`, macOS 27.3; no process touched). `Device::Suspend` takes the
+device's lock and, holding it, stops each running stream: `stopStream`, then `completeTransaction`, which is a
+`dispatch_group_wait` with no limit for the reply. Replies are handled on one serial queue a connection, and so are the
+extension's notices of changed properties: a notice's handler (`UpdateControlState`) takes the same lock. A stop changes
+"is running somewhere" and, with Sill Camera, its demand, so a notice follows the reply at once; when it is handled first,
+the queue waits for the lock, the reply waits for the queue and the lock waits for the reply. `Device::Resume` holds the lock
+over its starts in the same way, and takes it before it logs. Sill's own `CMIODeviceStartStream` and `CMIODeviceStopStream`
+take no such lock. Any app that has a camera extension's stream running when the user is switched can meet this; Sill had
+one running all day.
+
+**Changed.**
+- Sill feeds Sill Camera only while this account is on the Mac's screen. SessionLock tells the sink the moment the console's
+  own witness changes (`onScreen`, before anything else of that look), and the sink stops its stream itself, so none runs when
+  CoreMediaIO suspends. The two switches in the log leave 0.91 s (14:16:40.920 to 41.830) and about 0.95 s (the other
+  account's, 17:14:17.750 to 18.7) for a stop that takes a few milliseconds. Back on the screen the feed starts again after
+  `backSettle` (3 s), and not while CoreMediaIO still counts the account as switched away
+  (`kCMIOHardwarePropertySuspendedBySystem`, asked again every 2 s). While the account is away Sill Camera shows an app its
+  words for no feeder, as it did: CoreMediaIO's own stop had the same effect. Another account's Sill can feed it meanwhile
+  ("busy" is asked again at the return).
+- Every call of CoreMediaIO's goes through one place (`CameraSink.call`) that names it and bounds it (`CameraSinkPolicy.Calls`,
+  5 s): past it one line says which call has not come back and what that means, Settings says Sill Camera isn't answering, and
+  nothing but a stop is queued behind it until it returns, which is said too. The demand's read, once a second, is never asked
+  while the one before it is out (they had piled up behind the stuck call for three hours).
+- Four seconds after a leaving, Sill asks CoreMediaIO one harmless question about Sill Camera. If CoreMediaIO hung in its own
+  suspending all the same, that question does not come back, and the log says so while the account is still away.
+- Found beside it, in CoreMediaIO's code: while a stream of a process runs, CoreMediaIO refuses the Mac's idle sleep
+  (`DALPowerManagement::PowerManagementCallback`: `IsAnyDeviceRunning`, then `IOCancelPowerChange`), unless the process allows it.
+  Sill's stream runs whenever the switch is on, a device connected or not, so Sill now allows it
+  (`kCMIOHardwarePropertySleepingIsAllowed`, at its first look). Not measured: on Noah's Mac other things held the sleep too.
+- CoreMediaIO's work on the main thread is its own and has no bound Sill can give it. `MainWatch` (docs/LAYOUT.md) says in the
+  log when the main queue has not answered for 60 s, with the main thread's calls.
+
+**Not done, and why.** Sill Camera itself is unchanged: its notice is queued behind the reply as CoreMediaIO's own is, so a
+later one would not close the race. A process of its own for the feed would keep everything of CoreMediaIO's off Sill's main
+thread for good; it needs a second signed program in the bundle and Sill Camera's check of who feeds it changed, and is Noah's
+to decide.
+
+**Not verified here**: a user switch with a feed running (it needs a signed Sill.app, Sill Camera and two accounts: §13.5, 26).
 
 ## Progress
 

@@ -658,6 +658,68 @@ do {
     dev.stop(); mac.stop()
 }
 
+// MARK: - Sync the Sill Folder turned off stops the files on their way, both ways (review-071-ios-input, 6)
+
+do {
+    // To the Mac: 20 MB under way, held there until the switch goes off.
+    let mac = Mac("switch-off-out")
+    let macSync = scratch.appendingPathComponent("off-mac-sync", isDirectory: true)
+    try! fm.createDirectory(at: macSync, withIntermediateDirectories: true)
+    mac.sync = macSync
+    let devSync = scratch.appendingPathComponent("off-dev-sync", isDirectory: true)
+    _ = make(devSync, "big.bin", 20_000_000)
+    mac.parts.set(30)
+    let dev = Device(mac, sync: devSync)
+    check(waitFor(30) { mac.count(.fileChunk) >= 10 }, "the Sill Folder's file on its way to the Mac: \(why(dev, mac))")
+    dev.files.update(DeviceFiles.Context(mac: "Mac mini", syncOn: false, syncs: false))
+    check(waitFor(10) { dev.files.progress == nil }, "the switch off: the file on its way stops here")
+    mac.parts.set(nil)
+    check(waitFor(10) { mac.hubIdle }, "and the Mac is told: its hub lets it go")
+    let read = mac.count(.fileChunk)
+    usleep(500_000)
+    check(mac.count(.fileChunk) == read && listing(macSync).filter { !$0.hasPrefix(".") }.isEmpty,
+          "nothing more of it goes, and nothing of it is kept: \(mac.count(.fileChunk)) parts, \(listing(macSync))")
+    dev.stop(); mac.stop()
+}
+do {
+    // From the Mac: the same the other way.
+    let mac = Mac("switch-off-in")
+    let macSync = scratch.appendingPathComponent("off-mac-sync-in", isDirectory: true)
+    _ = make(macSync, "big.bin", 40_000_000)
+    mac.sync = macSync
+    mac.rooms.set(40)   // 2.6 MB of 40: it cannot end before the switch goes off
+    let devSync = scratch.appendingPathComponent("off-dev-sync-in", isDirectory: true)
+    try! fm.createDirectory(at: devSync, withIntermediateDirectories: true)
+    let dev = Device(mac, sync: devSync)
+    check(waitFor(30) { dev.files.receiving && mac.partsSent >= 20 }, "the Mac's file on its way here: \(mac.partsSent) parts")
+    dev.files.update(DeviceFiles.Context(mac: "Mac mini", syncOn: false, syncs: false))
+    check(waitFor(10) { !dev.files.receiving }, "the switch off: the file on its way here stops")
+    mac.rooms.set(nil)
+    check(waitFor(10) { mac.hubIdle }, "and the Mac is told")
+    let sent = mac.partsSent
+    usleep(500_000)
+    check(mac.partsSent <= sent + 1 && listing(devSync).filter { !$0.hasPrefix(".") }.isEmpty
+          && ((try? fm.contentsOfDirectory(atPath: dev.staging.path)) ?? []).isEmpty, "nothing more comes, nothing is kept: \(listing(devSync))")
+    dev.stop(); mac.stop()
+}
+do {
+    // A person's own file on its way as the switch goes off is not the folder's: it goes on.
+    let mac = Mac("switch-off-own")
+    let macSync = scratch.appendingPathComponent("off-mac-sync-own", isDirectory: true)
+    try! fm.createDirectory(at: macSync, withIntermediateDirectories: true)
+    mac.sync = macSync
+    let dev = Device(mac, sync: scratch.appendingPathComponent("off-dev-sync-own", isDirectory: true))
+    let mine = make(scratch.appendingPathComponent("src-off-own"), "mine.bin", 20_000_000)
+    mac.parts.set(30)
+    dev.send([DeviceFiles.Source(url: mine, name: "mine.bin")])
+    check(waitFor(20) { dev.last?.phase == .sending && mac.count(.fileChunk) >= 10 }, "the person's own file under way: \(why(dev, mac))")
+    dev.files.update(DeviceFiles.Context(mac: "Mac mini", syncOn: false, syncs: false))
+    mac.parts.set(nil)
+    let end = dev.end(60)
+    if case .done? = end?.phase {} else { check(false, "the person's own file goes on to its end: \(String(describing: end?.phase))") }
+    dev.stop(); mac.stop()
+}
+
 // MARK: - Sill's own copies go once their transfer ends; a second send while one runs
 
 do {

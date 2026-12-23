@@ -67,17 +67,17 @@ do {
     _ = c.next(now: 9.1); c.taken()
     check(c.next(now: 9.4)?.pads.map(\.slot) == [1], "a trigger held counts for the heartbeat, only its slot")
     c.taken()
-    // Detached
+    // Detached: the list without it unplugs its player; a state of it after that list would plug in a new one.
+    c.read(PadState(slot: 1, held: [.north], rt: 40000))
     c.detach(1)
-    check(c.next(now: 9.5)?.pads == [.neutral(slot: 1)], "a detached controller's neutral state goes")
-    c.taken()
+    check(c.next(now: 9.5) == nil && c.next(now: 9.8) == nil, "nothing more of a controller that is gone, at the heartbeat either")
     // Two controllers in one message
     c.read(PadState(slot: 2, held: [.west])); c.read(PadState(slot: 0, held: [.up]))
     check(c.next(now: 10)?.pads.map(\.slot) == [0, 2], "two changed controllers in one message, by slot")
     // Leaving
     c.read(PadState(slot: 0, held: [.down]))
     let leave = c.leave(now: 10.001)
-    check(leave?.pads == [.neutral(slot: 0), .neutral(slot: 1), .neutral(slot: 2)], "the leave: every known controller neutral, at once: \(String(describing: leave?.pads))")
+    check(leave?.pads == [.neutral(slot: 0), .neutral(slot: 2)], "the leave: every controller there is neutral, at once, the one gone left out: \(String(describing: leave?.pads))")
     c.reset()
     check(c.next(now: 11) == nil, "nothing after the leave")
     var fresh = G.Coalescer()
@@ -86,6 +86,141 @@ do {
     c.reset()
     check(c.next(now: 12) != nil, "a reset (a new connection) lets the next go")
 }
+
+// MARK: Sending starts again (review-071-ios-input, 2)
+
+do {
+    // Settings open over a game, the controller tried there (its live reading invites that): A, B, Menu and Home pressed
+    // and let go, X still held as Settings closes.
+    var c = G.Coalescer()
+    c.read(PadState(slot: 0, held: [.up])); _ = c.next(now: 0); c.taken()
+    _ = c.leave(now: 1); c.reset()
+    for button in [PadButtons.south, .east, .menu, .home] {
+        c.read(PadState(slot: 0, held: [button])); c.read(PadState(slot: 0))
+    }
+    c.read(PadState(slot: 0, held: [.west]))
+    check(c.tapped[0] == [.south, .east, .menu, .home], "what was pressed meanwhile is still read, for Settings' line")
+    c.begin()
+    let first = c.next(now: 5)
+    check(first?.pads == [PadState(slot: 0, held: [.west])], "Settings closed: only what is held now goes, no press from before: \(String(describing: first?.pads))")
+    c.taken()
+    c.read(PadState(slot: 0))
+    check(c.next(now: 6)?.pads == [.neutral(slot: 0)], "and its release, no tap")
+    c.taken()
+    c.read(PadState(slot: 0, held: [.south])); c.read(PadState(slot: 0))
+    check(c.next(now: 7)?.pads.first?.tapped == [.south], "a tap in the game right after counts as ever")
+    // Held as Settings closes and let go before anything went out: a press that began under Settings, so nothing of it.
+    _ = c.leave(now: 8); c.reset()
+    c.read(PadState(slot: 0, held: [.north])); c.begin(); c.read(PadState(slot: 0))
+    check(c.next(now: 9)?.pads == [.neutral(slot: 0)], "held as Settings closed and let go at once: no tap")
+    // Pressed before the first session connected: the same.
+    var early = G.Coalescer()
+    early.read(PadState(slot: 0, held: [.south])); early.read(PadState(slot: 0))
+    early.begin()
+    check(early.next(now: 0)?.pads == [.neutral(slot: 0)], "pressed before the session connected: nothing of it")
+}
+
+// MARK: What counts as the person's use (the device's auto-lock)
+
+do {
+    var c = G.Coalescer()
+    c.read(.neutral(slot: 0))
+    check(!c.inUse, "a controller at rest, or the touch controller coming on screen: no use")
+    c.read(PadState(slot: 0, held: [.south]))
+    check(c.inUse, "a button down: use")
+    _ = c.next(now: 0); c.taken()
+    c.read(PadState(slot: 0))
+    _ = c.next(now: 1); c.taken()
+    check(!c.inUse, "let go: none")
+    c.read(PadState(slot: 0, lx: 12000))
+    check(c.inUse, "a stick moved: use")
+    c.read(PadState(slot: 0, held: [.east])); c.read(PadState(slot: 0))
+    check(c.inUse, "a tap already let go: use")
+}
+
+// MARK: A send the connection refused (a move's fence)
+
+do {
+    var c = G.Coalescer()
+    c.read(PadState(slot: 0, held: [.south], lx: 9000)); _ = c.next(now: 0); c.taken()
+    // A let go and B tapped while the session moves to another connection: the fence refuses the message.
+    c.read(PadState(slot: 0, held: [.south, .east]))
+    c.read(PadState(slot: 0))
+    let lost = c.next(now: 0.1)!
+    check(lost.pads == [PadState(slot: 0, held: [], tapped: [.east])], "the release and the tap in one message")
+    c.refused(lost)
+    check(c.next(now: 0.1005) == nil, "not again within the spacing")
+    let again = c.next(now: 0.12)
+    check(again?.pads == lost.pads, "refused: the release and the tap go again, or A stayed down on the Mac and B was lost: \(String(describing: again?.pads))")
+    c.taken()
+    // A press the Mac never heard of, let go before the next try: a tap.
+    c.read(PadState(slot: 0, held: [.north]))
+    let press = c.next(now: 0.2)!
+    c.refused(press)
+    c.read(PadState(slot: 0))
+    check(c.next(now: 0.22)?.pads == [PadState(slot: 0, held: [], tapped: [.north])], "a refused press let go meanwhile: a tap")
+    c.taken()
+    // A controller gone while its last message was refused stays gone.
+    c.read(PadState(slot: 0, held: [.up]))
+    let last = c.next(now: 0.3)!
+    c.detach(0)
+    c.refused(last)
+    check(c.next(now: 0.4) == nil && c.next(now: 1) == nil, "a controller gone meanwhile is not sent after all")
+}
+
+// MARK: The list, and what the Mac is owed of it (review-071-ios-input, 4 and 5)
+
+do {
+    func pads(_ slots: Int...) -> PadList { PadList(pads: slots.map { PadList.Pad(slot: $0, kind: "xbox", name: "Pad \($0)", has: []) }) }
+    var l = G.ListLedger()
+    check(l.owed(pads(0), on: true, takes: false) == nil, "a Mac that takes none is told nothing")
+    check(l.owed(pads(0), on: true, takes: true) == pads(0), "the first list")
+    l.sent(pads(0))
+    check(l.owed(pads(0), on: true, takes: true) == nil, "told once")
+    check(l.owed(pads(0, 1), on: true, takes: true) == pads(0, 1), "a controller more: told")
+    check(l.owed(pads(), on: true, takes: true) == pads(), "the last one gone: told, an empty list")
+    // Settings open, the drawer, a turn: nothing of the list changes, so nothing is owed and the player stays.
+    check(l.owed(pads(0), on: true, takes: true) == nil, "covered or turned: the list is what it was")
+    // The switch off: the Mac hears once that they are gone.
+    check(l.owed(pads(), on: false, takes: true) == PadList(pads: []), "the switch off: a list without any, or they stayed plugged in")
+    l.sent(PadList(pads: []))
+    check(l.owed(pads(), on: false, takes: true) == nil, "once")
+    check(G.ListLedger().owed(pads(), on: false, takes: true) == nil, "off from the start: nothing ever goes")
+    check(l.owed(pads(0), on: true, takes: true) == pads(0), "on again: told again")
+    l.sent(pads(0))
+    // The Mac locked, or its switch turned off and on: it may have let its players go.
+    l.macStopped()
+    check(l.owed(pads(0), on: true, takes: false) == nil && l.owed(pads(0), on: true, takes: true) == pads(0), "the Mac takes them again: told again")
+    check(l.owed(pads(), on: false, takes: true) == PadList(pads: []), "the switch turned off while the Mac took none: still told they are gone")
+    l.sent(pads(0))
+    check(l.owed(pads(0), on: true, takes: true) == nil, "and once told, settled")
+
+    // A move of the session to another connection, its fence standing for 300 ms: the Mac's players of the old one go 10 s
+    // after it closes unless the new one names them. Nobody touches the controller, Settings is open (no state goes).
+    func toldAfterMove(knowsOfMove: Bool) -> Double? {
+        var ledger = G.ListLedger()
+        ledger.sent(pads(0))
+        if knowsOfMove { ledger.newConnection() }
+        var t = 0.0
+        while t < 10 {
+            if let owed = ledger.owed(pads(0), on: true, takes: true) {
+                if t >= 0.3 { ledger.sent(owed); return t }      // the fence is down: the connection takes it
+            } else if !knowsOfMove { return nil }                // nothing owed: nothing is ever tried
+            t += G.listRetry
+        }
+        return nil
+    }
+    check(toldAfterMove(knowsOfMove: false) == nil, "without the move's word the list was never sent on the new connection")
+    let told = toldAfterMove(knowsOfMove: true)
+    check(told.map { $0 >= 0.3 && $0 < 0.4 } == true, "with it, tried again until the fence is down: told after \(String(describing: told)) s, inside the Mac's 10")
+    check(G.listRetry > 0.01 && G.listRetry <= 0.25, "tried again often enough, and not in a loop")
+}
+
+// MARK: A Mac's player numbers (review-071-ios-input, 16)
+
+check((1...4).allSatisfy { G.playerIndex($0) == $0 - 1 }, "players 1 to 4: lights 0 to 3")
+check(G.playerIndex(nil) == nil && [0, 5, -1, 99, Int.min, Int.max].allSatisfy { G.playerIndex($0) == nil },
+      "no light for none, nor for a number that is no player's: Int.min crashed the app")
 
 // MARK: Random runs against a model
 
@@ -162,6 +297,10 @@ let mac = "Noah’s Mac", what = "Play games on Noah’s Mac with a controller c
 check(G.title == "Game Controller", "the row's title")
 check(G.footnote(on: false, device: "iPad", mac: mac, hostGamepads: 1, status: .on, controllers: ["X"]) == what, "off: what it does")
 check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: nil, controllers: []) == what + " Update Sill on Noah’s Mac to use it there.", "an older Mac")
+// A locked Mac's list says nothing of controllers, as an older Mac's: its own word says which (review-071-ios-input, 9).
+check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: .locked, controllers: ["X"]) == what + " It waits while Noah’s Mac is locked.", "a locked Mac: it waits, never Update Sill")
+check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: .offConsole, controllers: []).hasSuffix("It waits while Noah’s Mac is locked."), "another user's: it waits")
+check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: .off, controllers: []).hasSuffix("in Sill’s Settings on Noah’s Mac."), "locked with its switch off: turn it on there")
 check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 0, status: nil, controllers: []) == what + " Turn on Use iPhone and iPad controllers in Sill’s Settings on Noah’s Mac.", "the Mac's switch off, no status yet")
 check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 0, status: .off, controllers: []).hasSuffix("in Sill’s Settings on Noah’s Mac."), "the Mac's switch off")
 check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 0, status: .notReady, controllers: []) == what + " This version of Sill on Noah’s Mac can’t make game controllers yet.", "a Mac that can't")
@@ -172,6 +311,7 @@ check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .o
 check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .on, controllers: []) == "No controller is connected. Pair one in Settings › Bluetooth, or plug one in.", "none connected")
 check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .on, controllers: ["A · Player 1", "B"]) == "A · Player 1\nB", "each controller on a line")
 check(G.controllerLine(name: "Xbox Wireless Controller", player: 2) == "Xbox Wireless Controller · Player 2" && G.controllerLine(name: "DualSense", player: nil) == "DualSense", "a controller's line")
+check(G.controllerLine(name: "DualSense", player: 9) == "DualSense" && G.controllerLine(name: "DualSense", player: .min) == "DualSense", "no player for a number that is none's")
 check(G.spacing == 0.001 && G.heartbeat == 0.25, "1 ms between states, 250 ms heartbeat")
 check(G.Coalescer().spacing == G.spacing && G.Coalescer(spacing: 0.004).spacing == 0.004, "the coalescer's spacing is the policy's unless given")
 

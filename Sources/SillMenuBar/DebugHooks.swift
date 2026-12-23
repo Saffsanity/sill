@@ -747,6 +747,9 @@ enum DebugHooks {
             .background(Color(nsColor: .windowBackgroundColor))
         for (name, appearance) in appearances {
             render(notice, appearance: appearance, to: out.appendingPathComponent("pairing-cablenotice-\(name).png"))
+            // What screen sharing shows in the pairing window's place, at the size it has behind that one.
+            render(PairingNoticeView().frame(width: 440 - 2 * PairingWindowSharing.noticeInset, height: 560),
+                   appearance: appearance, to: out.appendingPathComponent("pairing-sharingnotice-\(name).png"))
         }
 
         var menuText = ""
