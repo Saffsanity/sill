@@ -133,7 +133,7 @@ package enum DirectWirelessWords {
 
     /// Under the menu's item. One line: a menu's subtitle does not wrap.
     package static func menuSubtitle(resting: Bool) -> String {
-        resting ? "Resting while a device is connected another way" : "No shared network needed; slows this Mac’s Wi\u{2011}Fi a little"
+        resting ? "Resting while a device is connected another way" : "No shared network needed; can slow this Mac’s Wi\u{2011}Fi"
     }
 
     // The hint.

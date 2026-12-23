@@ -448,7 +448,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
   after ListenerRetry's wait and at a wake, issue #318, `scheduleRetry`, `retryFailedListenerNow`, by the
   replacement Direct Wireless uses; `ListenerRetry` the waits, the end of a run of failures and the words,
-  pure, `Tests/checks/listener-retry`, which also reads the wiring as text; in Sill.app the home listener's
+  pure, `Tests/checks/listener-retry`, which also reads the wiring as text; with Direct Wireless on, the same
+  replacement lets it rest while a device is connected another way and offers it again once none is connected
+  (`directDevicesChanged`; `DirectRest` when and after which wait, `DirectUse` the once-only hint that it isn't
+  used, `DirectWirelessWords`, all pure, `Tests/checks/direct-rest`, which also reads the wiring as text;
+  `Scripts/direct-check`); in Sill.app the home listener's
   Bonjour registration set again when it was removed and no new one came, and after a wake or a network
   change (`refreshRegistration`, `registrationRemoved`, `watchNetwork`: the service set, then the listener
   replaced, five tries at most), and the registered name the status shows at ready (`registeredServiceName`);
@@ -1624,6 +1628,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries; a verdict per rule.
+  `Scripts/direct-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-23-direct-off.md) runs three synthetic test
+  hosts on loopback, with no Bonjour service, so never AWDL: Direct Wireless resting under a device, offered again
+  after it, left alone under a direct one, and silent while off; `Scripts/direct-check/hop.py` measures this Mac's own
+  Wi-Fi while it is offered and while it rests, and turns AWDL on to do it: never for an agent.
   `Scripts/ethernet-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-22-prefer-ethernet.md) runs three synthetic test
   hosts on loopback, one after the other, each under a minute: a scripted Ethernet coming and going in the Bonjour
   record as a device's browser hears it, opened with a paired device's key and with none other, a session told where it
