@@ -246,6 +246,7 @@ extension StreamClient {
         savedSightings.leftAt[macID] = nil
         setGroup(nil, for: macID)
         setNickname(nil, for: macID)
+        storeFavorites(FavoriteApps.moving(from: macID, to: nil, in: favoriteApps))
         removePreview(for: macID)
         UnlockPasswordStore.remove(macID: macID)            // its password for the lock screen goes too
         persistSavedMacs()
@@ -264,6 +265,7 @@ extension StreamClient {
     func carryGroup(from old: String, to new: String) {
         storeGroups(ConnectionList.carryingGroup(from: old, to: new, in: macGroups))
         storeNicknames(MacTitles.carrying(from: old, to: new, in: macNicknames))
+        storeFavorites(FavoriteApps.moving(from: old, to: new, in: favoriteApps))
     }
 
     private func storeGroups(_ next: [String: String]) {

@@ -432,6 +432,8 @@ enum LockPolicy {
             return true
         case .camera:
             return true
+        case .appDates:      // what runs here and when: as the app list
+            return true
         default:
             return false
         }
@@ -457,6 +459,7 @@ enum LockPolicy {
         switch kind {
         case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: return true
         case .camera: return true
+        case .appDates: return true      // the console's user's, not this session's
         default: return false
         }
     }
@@ -572,7 +575,7 @@ enum LockPolicy {
     /// The window list a device is sent: locked, no windows, no `clipboard` (a device sends no kind 32
     /// then, and offers no Paste), no `files` (it offers no file), no `gamepads` (it sends no controller), no
     /// `microphone` (a device sends no kind 48, and stops recording), no `camera` (a device sends no kind 46, and its
-    /// camera stops), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
+    /// camera stops), no `appDates` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
@@ -597,6 +600,7 @@ enum LockPolicy {
         l.files = nil
         l.sync = nil
         l.gamepads = nil
+        l.appDates = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         // One in the Dock would have to come out to be seen, and nothing of a device acts on the Mac then.

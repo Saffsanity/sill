@@ -185,9 +185,6 @@ MUTANTS = [
      "                recording: Bool? = true, name: String? = nil) {"),
     ("recording false by default (a device not recording sends no key)", "Viewport.swift",
      "                recording: Bool? = nil, name: String? = nil) {", "                recording: Bool? = false, name: String? = nil) {"),
-    ("recording true by default", "Viewport.swift", "                recording: Bool? = nil) {", "                recording: Bool? = true) {"),
-    ("recording false by default (a device not recording sends no key)", "Viewport.swift", "                recording: Bool? = nil) {",
-     "                recording: Bool? = false) {"),
     # The app icon a device shows (issue #495): the hello's and the stats' `appIcon`.
     ("appIcon not in the hello", "Compatibility.swift", "    public var appIcon: String?\n", "    public var appIcon: String? { get { nil } set {} }\n"),
     ("appIcon not in the stats", "Viewport.swift", "    public var appIcon: String?\n", "    public var appIcon: String? { get { nil } set {} }\n"),
@@ -214,6 +211,10 @@ MUTANTS = [
     ("kind 54 with both taken", "DesktopPick.swift", "        case (.some, nil): return self\n", "        case (.some, _): return self\n"),
     ("kind 54 with an empty app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where a.count <= 255: return self"),
     ("kind 54 with any app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where !a.isEmpty: return self"),
+    # The apps' dates (kind 63, AppDates; tests/checks/apps-list has the payloads' rules).
+    ("kind 63 as 65", "StreamMessage.swift", "    case appDates = 63", "    case appDates = 65"),
+    ("the list's appDates not on the wire", "Switcher.swift", "    public var appDates: Int?\n", "    public var appDates: Int? { get { nil } set {} }\n"),
+    ("the answer's system renamed", "AppDates.swift", "    public var system: [String]?\n", "    public var system: [String]?\n    enum CodingKeys: String, CodingKey { case of, dates, system = \"macOS\" }\n"),
     # Text focus (kind 64, TextFocus): the hello's and the list's textFocus, the host's message, the device's switch.
     ("kind 64 as 65", "StreamMessage.swift", "    case textFocus = 64", "    case textFocus = 65"),
     ("the hello's textFocus not on the wire", "Compatibility.swift", "    public var textFocus: Int?\n", "    public var textFocus: Int? { get { nil } set {} }\n"),

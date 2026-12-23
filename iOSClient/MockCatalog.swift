@@ -51,6 +51,13 @@ enum MockCatalog {
         AppInfo(name: "Music", bundleID: "com.apple.Music"),
     ]
 
+    /// `-SillAppsMore 1`: hours since each was used and updated, nil for no date.
+    private typealias MoreApp = (name: String, used: Double?, updated: Double?)
+    private static let moreApps: [MoreApp] = [
+        ("App Store", nil, 120), ("Books", 336, 120), ("Chess", 1200, 120), ("Clock", nil, 120), ("Keynote", 60, 50), ("Maps", 26, 120),
+        ("Numbers", nil, 1), ("Pages", 3, 1), ("Photos", 0.2, 120), ("Preview", 30, 120), ("Reminders", 100, 120), ("Weather", 9000, 120),
+    ]
+
     /// A client populated as if a Mac had just sent its whole catalog. Main thread.
     ///
     /// `active` is what the Mac would be streaming: the default is Code's window, as the boards
@@ -76,7 +83,22 @@ enum MockCatalog {
         let inDock = UserDefaults.standard.integer(forKey: "SillWindowMinimized")
         if inDock > 0, inDock <= client.windows.count { client.windows[inDock - 1].minimized = true }
         client.active = active
+        // `-SillAppsFewOpen 1`: two apps open alone (Code and Notes), so the Apps list's other sections are in view.
+        if UserDefaults.standard.bool(forKey: "SillAppsFewOpen") { client.windows = Array(client.windows[1...2]) }
         client.apps = mockApps
+        // `-SillAppsMore 1`: a Mac's worth of apps in the Apps list, with a day each for its sorts by date (kind 63), as a Mac
+        // answers; `-SillAppDatesOld 1`: a Mac from before the dates.
+        if UserDefaults.standard.bool(forKey: "SillAppsMore") {
+            client.apps += moreApps.map { AppInfo(name: $0.name, bundleID: "com.apple." + $0.name.replacingOccurrences(of: " ", with: "")) }
+            let now = Date().timeIntervalSince1970
+            func dates(_ of: String, _ hours: (MoreApp) -> Double?) -> AppDates {
+                AppDates(of: of, dates: Dictionary(uniqueKeysWithValues: zip(client.apps.suffix(moreApps.count), moreApps).compactMap { app, m in
+                    hours(m).map { (app.bundleID, now - $0 * 3600) }
+                }), system: of == AppDates.updated ? client.apps.suffix(moreApps.count).filter { !["Pages", "Numbers", "Keynote"].contains($0.name) }.map(\.bundleID) : nil)
+            }
+            client.appDates = [AppDates.used: dates(AppDates.used, \.used), AppDates.updated: dates(AppDates.updated, \.updated)]
+        }
+        client.hostAppDates = UserDefaults.standard.bool(forKey: "SillAppDatesOld") ? nil : AppDates.generation
         client.videoSize = CGSize(width: 2800, height: 1800)
         // `-SillVideoSize 848x844`: the mock's frame at another shape, so the harness draws a phone's
         // Larger Picture pane as a window the Mac fitted to its room would make it (or a taller one).
@@ -92,7 +114,7 @@ enum MockCatalog {
         MockVirtualDesktop.seed(client)
 
         var icons: [String: UIImage] = [:]
-        for app in mockWindows.map({ ($0.bundleID, $0.appName) }) + mockApps.map({ ($0.bundleID, $0.name) }) {
+        for app in mockWindows.map({ ($0.bundleID, $0.appName) }) + client.apps.map({ ($0.bundleID, $0.name) }) {
             icons[app.0] = icon(colour: boardColours[app.0] ?? 0x3A3D44, initials: String(app.1.prefix(2)))
         }
         client.icons = icons

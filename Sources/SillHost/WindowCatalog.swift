@@ -905,7 +905,8 @@ final class WindowCatalog {
     private var appsLookLanded = 0
     /// Where each listed app is, from the look that landed: a launch's way to an app Launch Services
     /// does not know (one on another disk it never registered, #370).
-    private var installedPaths: [String: String] = [:]
+    /// And where a read of its dates looks (AppDatesHub, kind 63).
+    private(set) var installedPaths: [String: String] = [:]
     /// This host takes the second look (`start(volumes:)`): not a test host.
     private var readsVolumes = false
     /// The volumes of one's own (InstalledApps.volumes) when the newest look at them was asked for, nil

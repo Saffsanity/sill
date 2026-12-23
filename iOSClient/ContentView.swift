@@ -127,6 +127,9 @@ struct ContentView: View {
 ///   ruler only while a window streams, so never over a synthetic host's Desktop.
 ///   `-SillDrawerSearch <text>`: the open drawer searches for that text with the keyboard up for its
 ///   field (in a live session the real keyboard), so a photo shows what the keyboard leaves in view.
+///   In the mock, for the Apps list's favorites and sorts (AppsList): `-SillAppsMore 1` a Mac's worth of apps with dates,
+///   `-SillAppsFewOpen 1` two apps open alone, `-SillAppsMenu 1` the sort's menu opened as a tap opens it, `-SillAppsEdit 1`
+///   Edit Favorites on, `-SillAppDatesOld 1` a Mac from before the dates.
 ///   `-SillDrawerOpenAt <s>`: the drawer opened s seconds in as the Apps button opens it, its motion and all (the mock
 ///   too), and `-SillSlowMotion F` every motion on the stream screen F times slower (SwiftUI's and Core Animation's,
 ///   StreamScreen's `SlowMotion`), so a photo at a wait catches a frame of a motion (the harness takes one a launch).

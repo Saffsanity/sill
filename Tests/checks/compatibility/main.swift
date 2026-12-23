@@ -1050,6 +1050,17 @@ check(json(says).contains(#""textFocus":1"#) && Wire.decode(WindowList.self, fro
 check(decodedOld != nil && decodedOld?.textFocus == nil, "an older host's list has none")
 check(Wire.decode(ReaderBefore.self, from: Wire.encode(says))?.macName == "Mac mini", "an older reader skips it")
 
+// The apps' dates (kind 63, AppDates; the Apps list's sorts by date): additive, only where a host's list says it.
+check(StreamMessageKind(rawValue: 63) == .appDates && StreamMessageKind.appDates.rawValue == 63, "kind 63 is the apps' dates")
+var dated = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(dated).contains("appDates") && !AppDates.hostTakes(dated.appDates), "a list without it says nothing")
+dated.appDates = AppDates.generation
+check(json(dated).contains(#""appDates":1"#) && Wire.decode(WindowList.self, from: Wire.encode(dated))?.appDates == 1, "the list's appDates: 1, round-tripped")
+check(decodedOld != nil && decodedOld?.appDates == nil && Wire.decode(ReaderBefore.self, from: Wire.encode(dated))?.macName == "Mac mini",
+      "an older host's list has none, an older reader skips it")
+check(json(AppDatesAsk(of: "used")) == #"{"of":"used"}"# && json(AppDates(of: "updated", dates: ["a": 5], system: ["b"])) == #"{"dates":{"a":5},"of":"updated","system":["b"]}"#
+      && json(AppDates(of: "used", dates: [:])) == #"{"dates":{},"of":"used"}"#, "the ask's and the answer's keys")
+
 // The app icon a device shows (issue #495): `appIcon` in its hello, and again in each second's stats. A string, so a later
 // icon's name reads; additive both ways: a device before it says none, a host before it skips the key.
 var iconHello = Hello(appVersion: "0.7.1", device: "iPad (iPad14,1)", files: 1)

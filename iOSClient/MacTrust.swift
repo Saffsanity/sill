@@ -65,8 +65,8 @@ enum MacTrust {
             return .any
         // What the session itself needs: who this device is (its version and model, never its name), the size it
         // shows the picture at, whether it keeps up, a picture that has to start again, the Mac's own figures, whether its text fields bring up the keyboard here, a
-        // Connection Test's steps and padding (figures alone: ConnectionTest.Report has no name).
-        case .hello, .viewport, .ping, .clientStats, .keyframeRequest, .macStats, .textFocus, .connectionTest:
+        // Connection Test's steps and padding (figures alone: ConnectionTest.Report has no name), and, for the Apps list sorted by one, a date of its apps.
+        case .hello, .viewport, .ping, .clientStats, .keyframeRequest, .macStats, .textFocus, .connectionTest, .appDates:
             return .any
         // Text or an image only from the person's tap on Paste. The subscription goes to a proven Mac alone
         // (StreamClient.updateClipboardSubscription), since its copies are heard from no other (`into`).
@@ -86,7 +86,7 @@ enum MacTrust {
     static func into(_ kind: StreamMessageKind) -> Door {
         switch kind {
         // The picture, its sound, its pointer and what the switcher and the menus show: shown, played, never kept.
-        case .parameterSets, .frame, .audio, .windowList, .thumbnail, .appIcon, .appList, .cursorShape, .cursorKind,
+        case .parameterSets, .frame, .audio, .windowList, .thumbnail, .appIcon, .appList, .appDates, .cursorShape, .cursorKind,
              .macPointer, .macMenu, .macStats, .textFocus, .connectionTest, .pong, .tick:
             return .any
         // Its settings (read through `heard`), who it says it is (believed only when the connection's own key signed

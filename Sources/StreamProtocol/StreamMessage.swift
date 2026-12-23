@@ -157,7 +157,8 @@ public enum StreamMessageKind: UInt8 {
     //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62        Connection Test (`connectionTest`, a case above since branch connection-test)
-    //   63, 65–249 free
+    //   63        the apps' dates (`appDates`, a case below)
+    //   65–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -201,6 +202,12 @@ public enum StreamMessageKind: UInt8 {
                              // a device whose hello says `textFocus` 1 or more. Device → host JSON TextFocusAsk, its
                              // switch off (`{"stop":true}`) or on again (`{}`), only to a host whose window list says
                              // `textFocus` 1 or more. Never a person (DisplayWake)
+    // When the Mac's apps were last used and last updated (AppDates.swift; Noah, 2026-12-23), 63: the lowest number free in
+    // the handoff's KINDS-IN-FLIGHT (62 is the Connection Test's). Older readers map it to `.unknown` and skip it.
+    case appDates = 63       // both ways: device → host JSON AppDatesAsk, sent while its Apps list is open and sorted by
+                             // Last Used or Last Updated, only to a host whose window list says `appDates` 1 or more; host →
+                             // that device JSON AppDates, only in answer to one. Refused and withheld while the Mac is
+                             // locked, as the app list is. Never a person (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

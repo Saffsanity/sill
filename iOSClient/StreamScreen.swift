@@ -3864,6 +3864,14 @@ struct AppDrawer: View {
     /// The search field has the keyboard: as the drawer opens (`searchPending`), a tap anywhere on its box,
     /// or DEBUG `-SillDrawerSearch` (ContentView's contract).
     @FocusState private var searchFocused: Bool
+    /// The sort chosen last, which the list opens with, and Show Favorites (AppsList); this device's own.
+    @AppStorage(AppSort.key) private var sortRaw = AppSort.standard.rawValue
+    @AppStorage(FavoriteApps.showKey) private var showsFavorites = FavoriteApps.showDefaultOn
+    /// Edit Favorites is on: the favorites as it found them. The rows keep their places until Done, so none moves away
+    /// under the finger that stars it.
+    @State private var editing: [String]?
+    /// The date the list has waited a second for in vain: All apps then shows A to Z rather than nothing.
+    @State private var waitedFor: String?
 
     /// Whether a drawer opening now takes the keyboard for its search field (AppsKeyboard, Keyboard When Apps Opens): with
     /// the switch on, or a hardware keyboard, which draws none. Not while the person's own keyboard is up, which they
@@ -3891,29 +3899,51 @@ struct AppDrawer: View {
                 // The off-console view (docs/off-console-plan.md): what the picture is, above the open apps; nothing
                 // is launched then, so no All apps.
                 if client.lockView { viewLine }
-                searchField
+                HStack(spacing: 8) {
+                    searchField
+                    // Nothing is launched in the off-console view, so nothing is sorted and nothing is a favorite there.
+                    if !client.lockView {
+                        AppsSortButton(sort: AppSort.stored(sortRaw), showsFavorites: showsFavorites, macHasDates: macHasDates,
+                                       mac: client.macName, editing: editing != nil, choose: choose, done: { editing = nil })
+                    }
+                }
                 ScrollView {
                     VStack(spacing: 6) {
                         if !openApps.isEmpty {
-                            header("Open now")
+                            header(AppsList.Copy.open)
                             ForEach(openApps) { app in
                                 DrawerRow(height: 50,
                                           highlighted: app.bundleID == activeBundleID,
                                           title: app.name,
-                                          trailing: MinimizedWindow.count(app.windows),
-                                          action: { show(app) }) {
+                                          trailing: editing == nil ? MinimizedWindow.count(app.windows) : nil,
+                                          mark: editing == nil && marks(app.bundleID),
+                                          star: star(app.bundleID),
+                                          action: { if !toggled(app.bundleID) { show(app) } }) {
                                     AppIcon(image: client.icons[app.bundleID], name: app.name,
                                             size: 32, radius: 9, fontSize: 12)
                                 }
+                                .modifier(FavoriteMenu(items: holdMenu(app.bundleID)))
                             }
                         }
-                        if !closedApps.isEmpty, !client.lockView {
-                            header("All apps").padding(.top, 2)
-                            ForEach(closedApps) { app in
-                                DrawerRow(height: 46, highlighted: false, title: app.name, trailing: nil,
-                                          action: { launch(app.bundleID) }) {
-                                    AppIcon(image: client.icons[app.bundleID], name: app.name,
-                                            size: 32, radius: 9, fontSize: 12)
+                        if !client.lockView {
+                            let closed = closedSections
+                            let favorites = closed.favorites.filter { matches($0.name) }, all = closed.all.filter { matches($0.name) }
+                            if !favorites.isEmpty {
+                                header(AppsList.Copy.favorites).padding(.top, 2)
+                                ForEach(favorites) { app in
+                                    closedRow(app, trailing: nil, menu: holdMenu(app.bundleID, shown: closed.favorites.map(\.bundleID)))
+                                }
+                            }
+                            if !all.isEmpty {
+                                header(AppsList.Copy.all, note: sort == .standard ? nil : sort.title).padding(.top, 2)
+                                // Its first order of the session comes with the Mac's dates, a moment after the list opens:
+                                // no rows until then, rather than rows that change places under a finger.
+                                if !waitsForDates {
+                                    let now = Date()
+                                    ForEach(all) { app in
+                                        closedRow(app, trailing: AppsList.when(dates?.dates[app.bundleID], sort: sort, now: now),
+                                                  menu: holdMenu(app.bundleID))
+                                    }
                                 }
                             }
                         }
@@ -3922,6 +3952,18 @@ struct AppDrawer: View {
                 .scrollIndicators(.hidden)
             }
         }
+        // This view is there only while the list is open, so the Mac is asked for a date only then, and only for the one the
+        // list is sorted by; again when an app opens or closes meanwhile (one closed was just used).
+        .task(id: Asking(of: asksFor, open: Set(client.windows.map(\.bundleID)))) {
+            guard let of = asksFor else { return }
+            client.askForAppDates(of)
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { waitedFor = of }
+        }
+        #if DEBUG
+        // `-SillAppsEdit 1`: the list with Edit Favorites on, for a photo.
+        .onAppear { if UserDefaults.standard.bool(forKey: "SillAppsEdit") { editing = client.favorites } }
+        #endif
         .padding(14)
         // The list appears in its box (Noah, 2026-12-20, the Duo sideways: "the list scrolls in from off the screen
         // instead of in the UI box that is drawn"): the search field and the list are UIKit's views, which SwiftUI would
@@ -4021,14 +4063,23 @@ struct AppDrawer: View {
     }
     #endif
 
-    private func header(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Palette.muted)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 10)
-            .padding(.horizontal, 10)
-            .padding(.bottom, 2)
+    /// `note`: the sort, at the right of All apps.
+    private func header(_ title: String, note: String? = nil) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let note {
+                Text(note)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.accent)
+                    .fixedSize()
+            }
+        }
+        .padding(.top, 10)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 2)
     }
 
     // MARK: Contents
@@ -4049,11 +4100,69 @@ struct AppDrawer: View {
             .filter { matches($0.name) }
     }
 
-    private var closedApps: [AppInfo] {
-        let running = Set(client.windows.map(\.bundleID))
-        return client.apps
-            .filter { !running.contains($0.bundleID) && matches($0.name) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    // MARK: Favorites and the sort (AppsList)
+
+    private var macHasDates: Bool { AppDates.hostTakes(client.hostAppDates) }
+    private var sort: AppSort { AppSort.stored(sortRaw).shown(macHasDates: macHasDates) }
+    private var dates: AppDates? { sort.dates.flatMap { client.appDates[$0] } }
+    private var asksFor: String? {
+        AppSort.asks(open: drawerOpen, showsAll: client.lockWhy == nil && !client.lockView, sort: sort, macHasDates: macHasDates)
+    }
+    private var waitsForDates: Bool { sort.dates != nil && dates == nil && waitedFor != sort.dates }
+
+    private struct Asking: Equatable {
+        var of: String?
+        var open: Set<String>
+    }
+
+    /// Favorites and All apps, before the search narrows them.
+    private var closedSections: AppsList.Sections {
+        AppsList.sections(apps: client.apps, open: Set(client.windows.map(\.bundleID)), favorites: editing ?? client.favorites,
+                          showsFavorites: showsFavorites, sort: sort, dates: dates)
+    }
+
+    private func closedRow(_ app: AppInfo, trailing: String?, menu: [FavoriteMenu.Item]) -> some View {
+        DrawerRow(height: 46, highlighted: false, title: app.name, trailing: editing == nil ? trailing : nil, star: star(app.bundleID),
+                  action: { if !toggled(app.bundleID) { launch(app.bundleID) } }) {
+            AppIcon(image: client.icons[app.bundleID], name: app.name, size: 32, radius: 9, fontSize: 12)
+        }
+        .modifier(FavoriteMenu(items: menu))
+    }
+
+    /// An open favorite's small star: it is in Open now alone while it is open.
+    private func marks(_ app: String) -> Bool { showsFavorites && !client.lockView && client.favorites.contains(app) }
+
+    /// The row's star while Edit Favorites is on, nil otherwise.
+    private func star(_ app: String) -> Bool? { editing == nil ? nil : client.favorites.contains(app) }
+
+    /// A tap while Edit Favorites is on stars the app or takes its star; false otherwise.
+    private func toggled(_ app: String) -> Bool {
+        guard let editing else { return false }
+        client.favorites = FavoriteApps.toggled(app, in: client.favorites, before: editing)
+        return true
+    }
+
+    private func choose(_ does: AppsList.Item.Does) {
+        switch does {
+        case .sort(let next): sortRaw = next.rawValue
+        case .show: showsFavorites.toggle()
+        case .edit: editing = client.favorites
+        }
+    }
+
+    /// What holding an app offers. `shown`: the favorites the list shows, for one of them.
+    private func holdMenu(_ app: String, shown: [String] = []) -> [FavoriteMenu.Item] {
+        guard showsFavorites, editing == nil, !client.lockView else { return [] }
+        let list = client.favorites
+        guard list.contains(app) else {
+            return [.init(title: AppsList.Copy.add, symbol: "star") { client.favorites = FavoriteApps.toggled(app, in: list) }]
+        }
+        var items: [FavoriteMenu.Item] = []
+        for up in [true, false] {
+            guard let next = FavoriteApps.moved(app, up: up, in: list, shown: shown) else { continue }
+            items.append(.init(title: up ? AppsList.Copy.up : AppsList.Copy.down, symbol: up ? "arrow.up" : "arrow.down") { client.favorites = next })
+        }
+        return items + [.init(title: AppsList.Copy.remove, symbol: "star.slash") { client.favorites = FavoriteApps.toggled(app, in: list) }]
     }
 
     private var activeBundleID: String? {
@@ -4105,21 +4214,44 @@ struct AppDrawer: View {
     }
 }
 
-/// One app row: icon, name, optional trailing count.
+/// What holding an app in the Apps list offers: a favorite made, moved or taken out. Nothing with no items.
+struct FavoriteMenu: ViewModifier {
+    struct Item {
+        let title: String
+        let symbol: String
+        let act: () -> Void
+    }
+    let items: [Item]
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            ForEach(items.indices, id: \.self) { i in
+                Button(action: items[i].act) { Label(items[i].title, systemImage: items[i].symbol) }
+            }
+        }
+    }
+}
+
+/// One app row: icon, name, optional trailing count. `mark`: a small star after the name (an open favorite). `star`: a star at
+/// the right, filled or not, while Edit Favorites is on.
 struct DrawerRow<Leading: View>: View {
     let height: CGFloat
     let highlighted: Bool
     let title: String
     let trailing: String?
+    let mark: Bool
+    let star: Bool?
     let action: () -> Void
     let leading: () -> Leading
 
-    init(height: CGFloat, highlighted: Bool, title: String, trailing: String?,
+    init(height: CGFloat, highlighted: Bool, title: String, trailing: String?, mark: Bool = false, star: Bool? = nil,
          action: @escaping () -> Void, @ViewBuilder leading: @escaping () -> Leading) {
         self.height = height
         self.highlighted = highlighted
         self.title = title
         self.trailing = trailing
+        self.mark = mark
+        self.star = star
         self.action = action
         self.leading = leading
     }
@@ -4128,11 +4260,26 @@ struct DrawerRow<Leading: View>: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 leading()
-                Text(title)
-                    .font(.system(size: 15))
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                    if mark {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Palette.muted)
+                            .accessibilityLabel(AppsList.Copy.mark)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let star {
+                    Image(systemName: star ? "star.fill" : "star")
+                        .font(.system(size: 17))
+                        .foregroundStyle(star ? Palette.accent : Palette.muted)
+                        .frame(width: 28)
+                        .accessibilityLabel(star ? AppsList.Copy.mark : "Not a favorite")
+                }
                 if let trailing {
                     // Whole, on one line, whatever the title's length: the title truncates instead
                     // ("Not paired", "Update Sill" and "3 windows" hold a space).

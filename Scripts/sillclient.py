@@ -58,6 +58,8 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --keyframe@T       send kind 44 (a keyframe request, empty: a device's picture was interrupted) T
                      seconds in: the host's encoder makes a keyframe, which every client gets (the
                      summary's "keyframes at"), at most one request a second per connection
+  --app-dates=WORD@T send kind 63 (an open Apps list sorted by a date) T seconds in: "used" or "updated", or any other word,
+                     which the host answers nothing; its answer is printed, "appDates at 2.10s: of=used 17 dates, 0 system"
   --next-display@T   send kind 47 (the Desktop button's tap while the Desktop streams, empty) T seconds in:
                      the Desktop moves to the Mac's next stop (DesktopDisplays). Only to a --synthetic host on
                      this Mac, whose stops are SILL_TEST_DISPLAYS' (any other host would step this Mac's own
@@ -342,7 +344,7 @@ with status 2 (--raw17, --raw9 and --input go out as written). Find PORT with: l
 The --synthetic hosts do not advertise over Bonjour, so this is the only way to reach them."""
 import json, re, socket, struct, sys, time
 
-KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind",58:"macstats",64:"textfocus"}
+KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind",58:"macstats",63:"appdates",64:"textfocus"}
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
              "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
@@ -368,7 +370,7 @@ TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after"
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "app-dates")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
@@ -1635,6 +1637,8 @@ def fire(e, now):
         global reading; reading = False; print(f"  stopped reading at {at}")
     elif name == "pairing-wanted":
         s.sendall(msg(21)); print(f"  sent kind 21 (pairing wanted) at {at}")
+    elif name == "app-dates":
+        s.sendall(msg(63, json.dumps({"of": text}).encode())); print(f"  sent kind 63 (the apps' dates, {text}) at {at}")
     elif name == "keyframe":
         s.sendall(msg(44)); print(f"  sent kind 44 (keyframe request) at {at}")
     elif name == "unlock":
@@ -1914,6 +1918,10 @@ while time.time() - t0 < dur:
             # Whether the cursor on the Mac stands in a text field, and whether this client's click was in it (TextFocus).
             focus_heard.append([round(now - t0, 2), json.loads(payload)])
             print(f"  textFocus at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
+        elif kind == 63:
+            # When the Mac's apps were last used or updated (AppDates).
+            d = json.loads(payload)
+            print(f"  appDates at {now - t0:.2f}s: of={d.get('of')} {len(d.get('dates', {}))} dates, {len(d.get('system') or [])} system")
         elif kind == 58:
             # Stats for Nerds: the Mac's last second (MacStats).
             macstats_at.append(round(now - t0, 2)); macstats_last = payload.decode("utf-8", "replace")

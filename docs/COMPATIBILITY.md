@@ -170,6 +170,13 @@ device keeps working with Macs from the first public build on, or each says why
   not known. A JSON past 16 KB is dropped whole. A host takes each step once and in order, one device's test at a time, and ends
   the test at padding it did not ask for or past its limit (100 MB, 5 MB for a device away from home); it never closes the
   connection for it. A later step an older host does not know is ignored, so a later device must not wait for its answer for good.
+- When the Mac's apps were last used and updated (kind 63, AppDates.swift; branch apps-favorites), once a public build carries it:
+  the window list's `appDates` (1), left out by every host before and while the Mac is locked; a device's kind 63, JSON
+  `{"of":"used"}` or `{"of":"updated"}`, only to a host whose list says 1 or more, and only while its Apps list is open and
+  sorted by that date; the host's, only in answer and to that device alone, `{"of":…,"dates":{bundle identifier: seconds since
+  1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
+  host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
+  favorites themselves, the sort and Show Favorites are the device's own and never sent.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at

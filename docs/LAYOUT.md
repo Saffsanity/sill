@@ -207,6 +207,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/protocol`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
+  `AppDates.swift` — `AppDatesAsk` and `AppDates` (kind 63, both ways: when the Mac's apps
+  were last used or last updated, asked for by an open Apps list sorted by it;
+  `Tests/checks/apps-list`, `Tests/checks/compatibility`).
   `DictatedBreaks.swift` — `DictatedBreak` (kind 56, both ways: a device's ask
   after a dictated line break's ⇧Return, the Mac's answer with its number for that
   field when ⇧Return is a new line there, and a correction across such a break,
@@ -373,7 +376,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
   `Tests/checks/desktop-return`), `WindowsReport`
-  (`--print-windows`), `InstalledApps`
+  (`--print-windows`), `AppDatesReader` (kind 63: when each app of the Apps list was
+  last used, the newer of macOS's own date and `AppUseRecord`'s, which Sill.app notes
+  as an app comes to the front, and last updated, its Info.plist's change time;
+  `AppDatesHub` reads them only when a device asks; `Tests/checks/app-dates`,
+  `Scripts/app-dates-check`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
   at any depth (#135's), never inside a bundle, another package or a
   framework, and never walking into a link or a Finder alias inside a scanned
@@ -1767,7 +1774,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again (`rowRecords`, `RowRecordKey`: the cable pulled, 2026-10-27); pure, checked with swiftc),
   `StreamScreen`
   (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
-  Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; layout
+  Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
+  and this device's favorites are `AppsList`, `AppSort` and `FavoriteApps` (AppsList.swift, pure,
+  `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`
