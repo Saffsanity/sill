@@ -59,8 +59,8 @@ band of dots, a wave through their opacity. Sun Rays: 36 rays on the side in a w
 length. Mac Battery: drawn once and still; it stays so. Until 2026-12-23 all three asked for 15 a second (10 to 20).
 
 What 15 looks like: on its side the rings move 7 pt a second, 21 pixels: 1.4 pixels a step at 15, less than one at 30. Upright
-they reach 28 pt a second at the foot, 84 pixels: 5.6 a step at 15, 2.8 at 30, 0.7 at 120. The longest rays upright, 300 pt of
-room under the pill, sway at up to about 80 pt a second, 240 pixels: 16 a step at 15, 8 at 30, 2 at 120. So upright the full
+they reach 28 pt a second at the foot, 84 pixels: 5.6 a step at 15, 2.8 at 30, 0.7 at 120. The rays under the
+pill upright, with 300 pt of room, sway at up to about 110 pt a second, 340 pixels: 23 a step at 15, 11 at 30, 3 at 120. So upright the full
 rate shows.
 
 What the full rate always would cost: a style never stops, so it would hold the whole screen at 120 for as long as the cover
