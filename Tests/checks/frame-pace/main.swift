@@ -430,7 +430,8 @@ func says(_ ms: Double...) -> Double { ms.forEach { speed.measured($0 / 1000) };
 check(says(11.4) == 16.7 && says(13) == 20.8, "slower: at once")
 check(says(12.4, 12.4, 12.4, 12.4) == 20.8, "a little quicker: kept, so that it does not go back and forth")
 check(says(11.4, 11.4) == 20.8 && says(11.4) == 16.7, "quicker for three readings: down")
-check(says(8, 8, 11.4, 8, 8) == 16.7 && says(8.2) == 12.5, "three running, not three in all; the slowest of them")
+check(says(8, 8, 11, 8, 8) == 16.7 && says(8.2) == 12.5, "three running, not three in all; the slowest of them")
+check(says(1, 1, 4.5) == 12.5, "the slowest of the three counts")
 check(says(0, -1, .nan, .infinity) == 12.5, "no time is no reading")
 
 // What iOS says it never showed, second by second: (lost, of them without a refresh of their own).
