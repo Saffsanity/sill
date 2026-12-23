@@ -398,10 +398,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (in place, by Noah's probes P2b and P2c of 2026-11-23), the `backing` it is made with (4096 px square for
   This device: every iPhone's and iPad's space both ways), `InPlace` (a
   follow's steps: applySettings: with the size alone, the switch for a turn, each read back with a
-  bounded wait, a fall back to the size it had at 2x, else its removal) and, TEST ONLY, `TestDisplay`
+  bounded wait, a fall back to the size it had at 2x, else its removal), following the rate (Noah, 2026-12-20:
+  `rateDevice`, whose rate it has; `rateStep`, in place whenever the rate it should have is not the one last asked,
+  shown or not, later while locked or busy; `RateInPlace`, applySettings: with its size alone at the new rate, read
+  back, else removed and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
   (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
-  `oneXFirst`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a Mac where macOS draws it
-  elsewhere); `DisplayMakeGuard`, #380's
+  `oneXFirst`; its rate, `applyRate`, `readHz`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a
+  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO); `DisplayMakeGuard`, #380's
   guard, TEST ONLY SILL_TEST_MAKE_GUARD;
   `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
   `VirtualDesktopBudget` (part B, 2026-11-25: a size the person types, up to a device's budget, twice its screen each
@@ -1021,6 +1024,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
   unpaired one; it imports live.py's host and client.
+  `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
+  on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
+  and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
+  display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
