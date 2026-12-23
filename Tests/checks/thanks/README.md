@@ -1,0 +1,5 @@
+# `thanks`
+
+**Checks:** the thank-you page both apps build in (issue #154; `Thanks`, `Sources/SillMenuBar/Thanks.swift`) against the site's contribute page (`site/contribute.html`), so a release's apps and its site never thank different people: the sponsors by the name they show on GitHub and their account, in the page's order; the private sponsors' count, as the page words it ("sixteen more who sponsor privately"); the month ("As of December 2026"); every contributor by name and account with each contribution's words and pull request, in order; no account named twice in a list. Then the rules the pages are drawn by: a GitHub page only for an account name GitHub allows (`profile`), counts in words to ninety-nine (`words`), lists joined as the site joins them (`joined`), the line under a contributor and its capital (`workLine`), the private sponsors' line for none, one and many, and the words of the rows, the page and its footnotes.
+
+**Compiles:** `Sources/SillMenuBar/Thanks.swift` (Foundation only), and reads `site/contribute.html`; `mutants.py` also changes the page.
