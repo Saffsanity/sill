@@ -60,6 +60,8 @@ osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # an
 
 The tune keeps one pace, the first cut's: a day is 21 frames, and it waits only on the day of the first community change and on the newest big release. The words fit into that; the tune is never slowed for a line.
 
+A line starts a tenth of a second before its cue (the note, the chord or the picture it comes with) and is fully up two tenths after it, so it is seen with it. One that has an `in` of its own, such as the names on their notes, starts on its cue.
+
 `words` has one rule for reading: somebody who reads everything in the order it comes, at 19 characters a second, finishes every line before it starts to leave. (Subtitles for adults allow 20.) Up to the thanks, where the tune sets the time, it finds how quick a reader the lines ask for, prints it, and stops over 25 (`--quick`). A name counts the first time only; the two lists of the thanks are looked through, not read, and stay at least two seconds with everybody in them; the close's small print is the films' usual card.
 
 `pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts.

@@ -56,7 +56,7 @@ const roll = (t, notes, v, gap, why, voice) => notes.forEach((m, i) => add(t + g
 const BEAT = 22 / 60, DAY = film.BEAT, at = film.at, S = film.S, tune = [];
 const firstLit = facts.days[0];
 add(film.T.first, 'tine', on(stepOf(firstLit.commits), 0), 0.78, 0.12, 'day 1, alone, ringing on', { ring: 3.4 });
-roll(film.T.first + 4.9, [45, 52, 57, 64], 0.30, 0.09, 'the whole wall comes into view');
+roll(film.T.title, [45, 52, 57, 64], 0.30, 0.09, 'the whole wall comes into view');
 let hand = 0, group = -1;
 for (const q of facts.days) {
   const d = q.day, t = at[d], c = chordOf(d), g = Math.floor((d - 1) / 5), pan = panOf(d);

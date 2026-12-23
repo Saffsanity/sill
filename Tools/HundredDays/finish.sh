@@ -125,7 +125,7 @@ film() { # scale megabits file
 if [ -z "$DRAFT" ]; then
   room 3000
   film 2 68 "$OUT/$NAME-4K.mp4"
-  host compare "$OUT/$NAME-4K.mp4" 2 14 32.5 50 64 72 85 91 --scale 2
+  host compare "$OUT/$NAME-4K.mp4" 2 12.5 31 48.5 64 72 85 91 --scale 2
   FROM=$OUT/$NAME-4K.mp4
 fi
 room 500
