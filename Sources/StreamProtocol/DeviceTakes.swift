@@ -36,6 +36,12 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// A host whose window list said `deviceTakes` (nil from every host before it) reads kind 65.
     public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
 
+    /// What a device takes now. No sound while it is `muted`, unless it is `recording` the stream (its movie has the sound
+    /// whatever Mute says).
+    public static func now(muted: Bool, recording: Bool) -> DeviceTakes {
+        DeviceTakes(sound: recording || !muted)
+    }
+
     /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.
     public static func next(hostSays listed: Int?, said: DeviceTakes, now: DeviceTakes) -> DeviceTakes? {
         hostSays(listed) && now != said ? now : nil

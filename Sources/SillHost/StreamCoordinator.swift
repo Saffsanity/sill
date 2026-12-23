@@ -1088,6 +1088,7 @@ package final class StreamCoordinator {
             self.audioFollow()
         }
         server.onAudioQuietChanged = { [audio] allowed in audio.setQuietAllowed(allowed) }
+        server.onAudioHeardChanged = { [audio] heard in audio.setHeard(heard) }
         server.onAudioListenersChanged = { [weak self] count in
             Task { @MainActor in
                 guard let self else { return }

@@ -1064,6 +1064,9 @@ check(DeviceTakes.next(hostSays: 1, said: .everything, now: quietOne) == quietOn
       "a change is told, to a later host too")
 check(DeviceTakes.next(hostSays: 1, said: quietOne, now: quietOne) == nil && DeviceTakes.next(hostSays: nil, said: .everything, now: quietOne) == nil
       && DeviceTakes.next(hostSays: 0, said: .everything, now: quietOne) == nil, "the same is not said again, and nothing to an older host")
+check(DeviceTakes.now(muted: false, recording: false) == .everything && DeviceTakes.now(muted: true, recording: false) == quietOne
+      && DeviceTakes.now(muted: true, recording: true) == .everything && DeviceTakes.now(muted: false, recording: true) == .everything,
+      "a muted device takes no sound, unless it records")
 // A sound that wakes a device's output (AudioRest): the hello's `soundRests`.
 var rests = Hello(appVersion: "0.7.1")
 check(!json(rests).contains("soundRests") && AudioRest.generation == 1, "a hello without it says nothing")

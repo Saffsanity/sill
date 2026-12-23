@@ -213,6 +213,7 @@ final class StreamServer {
         var takesTextFocus = false
         /// What it takes of the stream now, by its last kind 65 (DeviceTakes): everything, until it says otherwise.
         var takes = DeviceTakes.everything
+        var lastTakesPrint = 0.0  // CFAbsoluteTime of the last line that says so, to rate-limit the log
         var textFocusOn = false
         var lastTextFocus: TextFocus?
         init(_ c: NWConnection) { connection = c }
@@ -313,6 +314,10 @@ final class StreamServer {
     /// none. Called on the network queue.
     var onAudioQuietChanged: ((Bool) -> Void)?
     private var audioQuiet = false
+    /// Whether any device that plays the sound takes it now (none does while each is muted: kind 65, DeviceTakes), whenever
+    /// that changes. Called on the network queue.
+    var onAudioHeardChanged: ((Bool) -> Void)?
+    private var audioHeard = true
     /// The current epoch's format message, for a device whose first packet of the epoch is next. On
     /// `queue`.
     private var audioFormat: (epoch: Int, data: Data)?
@@ -2316,6 +2321,18 @@ final class StreamServer {
 
     /// On `queue`: `client` said it takes something else of the stream than `before` (kind 65).
     private func takesChanged(_ client: Client, from before: DeviceTakes) {
+        if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
+            saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
+            updateAudioListeners()
+        }
+    }
+
+    /// One line of what a device takes, once a second at most for each.
+    private func saysTakes(_ client: Client, _ what: String) {
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now - client.lastTakesPrint >= 1 else { return }
+        client.lastTakesPrint = now
+        print("\(client.device ?? "\(client.connection.endpoint)") \(what).")
     }
 
     /// The most of a client's payload one read asks for: every message but a clipboard image is one read,
@@ -2606,8 +2623,12 @@ final class StreamServer {
     /// they changed.
     private func updateAudioListeners() {
         let listeners = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }
-        let quiet = !listeners.isEmpty && listeners.allSatisfy(\.soundRests)
+        let hearing = listeners.filter(\.takes.takesSound)
+        // While none hears it, as it would be for all of them.
+        let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
         if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
+        let heard = listeners.isEmpty || !hearing.isEmpty
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
         let n = listeners.count
         guard n != audioListeners else { return }
         audioListeners = n
@@ -2620,13 +2641,13 @@ final class StreamServer {
         queue.async { [self] in audioFormat = (epoch, format) }
     }
 
-    /// One packets message (a whole kind 43) of `epoch`, to every ready device that plays the sound:
+    /// One packets message (a whole kind 43) of `epoch`, to every ready device that plays the sound and takes it now:
     /// the epoch's format first to a device that has not had it, then the packet, unless the device
     /// has `audioCap` messages untaken. None while the Mac reads locked (LockPolicy). Thread-safe.
     func broadcastAudio(packets: Data, epoch: Int) {
         queue.async { [self] in
             if lockGate.withholds(.audio) { withheld(.audio, for: nil); return }
-            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.connection.state == .ready {
+            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.takes.takesSound && client.connection.state == .ready {
                 if client.audioEpochSent != epoch {
                     guard let format = audioFormat, format.epoch == epoch else { continue }
                     sendAudio(format.data, to: client)

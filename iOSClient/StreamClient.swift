@@ -474,9 +474,10 @@ final class StreamClient: ObservableObject {
 
     // The Mac's sound (kind 43; docs/audio-plan.md §7.5, StreamClient+Audio.swift, AudioOutput).
     /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default): local, remembered
-    /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), never sent to the Mac. Main thread.
+    /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), told to the Mac only as the
+    /// sound not taken now (`updateTakes`), so it is not sent. Main thread.
     @Published var soundMuted = UserDefaults.standard.bool(forKey: StreamClient.soundMutedKey) {
-        didSet { if soundMuted != oldValue { sound.setMuted(soundMuted) } }
+        didSet { if soundMuted != oldValue { sound.setMuted(soundMuted); updateTakes() } }
     }
     /// Whether the Mac had sound (`macHasSound`) when a move handed the session over: the panel's Mute
     /// switch stays until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
@@ -1288,7 +1289,9 @@ final class StreamClient: ObservableObject {
     @Published var clipboardNote: ClipboardNote?
     /// The stream's recording on this device (#284, docs/recording-plan.md; StreamClient+Recording): its phase and
     /// the light's numbers, and the note after it (its own, never the clipboard's). Main thread.
-    @Published var recording = RecordingStatus()
+    @Published var recording = RecordingStatus() {
+        didSet { if recording.phase != oldValue.phase { updateTakes() } }
+    }
     @Published var recordingNote: RecordingNote?
     /// The recording's recorder, from "1" until its stop; its endings' observers; what its count and its
     /// "Starting…" scheduled (cancelled by a newer generation). Main thread.
@@ -4992,7 +4995,10 @@ final class StreamClient: ObservableObject {
         #endif
     }
 
-    private var takesNow: DeviceTakes { .everything }
+    /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
+    private var takesNow: DeviceTakes {
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle)
+    }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
     /// (kind 46 type 1) through `link.send`, kept in order across a move's fence; a frame (type 2) through

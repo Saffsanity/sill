@@ -206,14 +206,15 @@ final class AudioOutput {
         }
     }
 
-    /// This device's mute (the Settings panel's Mute switch): at once, locally; the Mac keeps sending, and
-    /// each packet still counts for the floor and the cover, so unmuting is quick. Any thread.
+    /// This device's mute (the Settings panel's Mute switch): at once, locally. The Mac stops sending as it is
+    /// told (DeviceTakes); what an older one goes on sending still counts for the floor and the cover. Unmuted, the
+    /// sound is back with the Mac's next packets, once the engine runs: joined where it is, never held. Any thread.
     func setMuted(_ on: Bool) {
         queue.async { [self] in
             guard muted != on else { return }
             muted = on
             // Unmuting is the person asking for sound: a session refused during a call is tried again.
-            if !on { activationBlocked = false }
+            if !on { activationBlocked = false; quietSince = CACurrentMediaTime() }
             updateSilence()
             if on {
                 // The microphone's voice engine runs on, silent: the Mac's sound is not decoded while muted.

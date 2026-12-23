@@ -7,3 +7,5 @@ A6; each is a commit of its own here, so any one can be dropped. Its section B, 
 ## The wins
 
 - **A1, silence is not sent** (docs/audio-plan.md, "Silence is not sent").
+- **A2, a muted device gets no sound** (docs/audio-plan.md, "A muted device gets none"): it tells the Mac (kind 65), which sends it none
+  and encodes none while nobody hears it.

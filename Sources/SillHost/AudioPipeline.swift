@@ -121,6 +121,7 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
     private var quiet = AudioQuiet()     // silence is not sent (AudioQuiet)…
     private var quietAllowed = false     // …while every device that plays the sound takes that (`setQuietAllowed`)
     private var quietSaid = false        // said for this source
+    private var heard = true             // a device takes the sound now (`setHeard`)
     private var encoderUnavailable = false
     private var formatRefused = false
 
@@ -142,6 +143,10 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
 
     /// Every device that plays the sound takes a rest of it (the server: `Hello.soundRests`). Any thread.
     func setQuietAllowed(_ on: Bool) { queue.async { self.quietAllowed = on } }
+
+    /// Whether any device takes the sound now (the server: false while every one that plays it is muted, DeviceTakes).
+    /// None does: nothing is encoded, while the capture goes on, so an unmuted device hears the next chunk. Any thread.
+    func setHeard(_ on: Bool) { queue.async { self.heard = on } }
 
     // MARK: The source (main actor)
 
@@ -378,8 +383,16 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
         }
         guard var p = packetizer, let enc = encoder else { return }
         var blocks: [AudioBlock] = []
-        switch quiet.take(silent: AudioQuiet.silent(chunk.samples), from: chunk.hostTime,
-                          to: chunk.hostTime + Double(chunk.frames) / chunk.sampleRate, allowed: quietAllowed) {
+        let step = quiet.take(silent: AudioQuiet.silent(chunk.samples), from: chunk.hostTime,
+                              to: chunk.hostTime + Double(chunk.frames) / chunk.sampleRate, allowed: quietAllowed)
+        guard heard else {
+            // Every device is muted: a new segment starts with the first chunk one of them takes.
+            p.rest()
+            packetizer = p
+            Stats.shared.bump("aud.unheard")
+            return
+        }
+        switch step {
         case .send:
             break
         case .rest:

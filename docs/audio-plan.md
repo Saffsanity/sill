@@ -2478,3 +2478,11 @@ its sound hardware ran for whole sessions of silence, and the packets kept its W
 - **Who gets it**: only devices that say `soundRests` in their hello. One older device listening, and all get the silence.
 - **A recording** (`RecordedSound`) writes silence where no packets came, so its track is as long as its picture, as before.
 - Not known: how long a real device's output takes to start, on its speaker and on Bluetooth.
+
+### A muted device gets none (the same day)
+
+A muted device tells the Mac that it takes no sound now (kind 65, `DeviceTakes`: `{"sound":false}`), to a Mac whose window list says
+`deviceTakes`; `{}` when it is unmuted, or while it records the stream, whose movie has the sound whatever Mute says. The Mac sends
+that device none, and encodes none while every device that plays the sound is muted (`AudioPipeline.setHeard`, `aud.unheard`). The
+capture goes on, so unmuting costs one round trip and the start of the device's output: the sound is joined where it is, and what was
+played before it was ready is not made up. An older device never says it and an older Mac is never told: the sound is sent as before.
