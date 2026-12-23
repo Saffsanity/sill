@@ -113,6 +113,7 @@ MUTANTS = {
     "M30 the overlay waits": ("var waitsForClose: Bool { self == .tour || self == .fullScreen }",
                               "var waitsForClose: Bool { self == .tour || self == .fullScreen || self == .overlay }"),
     "M31 a slower close": ("static let closeSeconds: Double = 0.25", "static let closeSeconds: Double = 0.4"),
+    "M32 its top left at the screen's foot": ("{ max(0, height) + max(0, topInset) }", "{ max(0, height) }"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

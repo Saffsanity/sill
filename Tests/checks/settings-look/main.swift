@@ -326,7 +326,8 @@ func source(_ n: Int, _ path: String) -> String {
     return (try? String(contentsOfFile: args.count > n ? args[n] : path, encoding: .utf8)) ?? ""
 }
 let pager = source(1, "iOSClient/SettingsPager.swift"), panel = source(2, "iOSClient/HostSettingsPanel.swift")
-check("the sources read", pager.count > 5_000 && panel.count > 10_000)
+let streamScreen = source(3, "iOSClient/StreamScreen.swift")
+check("the sources read", pager.count > 5_000 && panel.count > 10_000 && streamScreen.count > 10_000)
 /// The code of a declaration, from its first line to the next blank line at its own depth.
 func part(_ text: String, _ from: String, to: String) -> String {
     guard let a = text.range(of: from), let b = text.range(of: to, range: a.upperBound..<text.endIndex) else { return "" }
@@ -342,6 +343,17 @@ check("and the slide itself is outside that", pagerBody.range(of: ".still()\n   
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
       && panel.contains("back: goBack, held: heldPull)\n                .ignoresSafeArea(edges: .horizontal)"))
+// The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
+// when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
+check("a page and the first screen under it move as they are drawn, not as they are laid out",
+      pager.contains("content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())")
+      && pager.contains("struct MovedWhole: GeometryEffect {") && !pager.contains(".move(edge:") && !pager.contains(".offset(") && !pager.contains(".padding(.leading, x)"))
+check("a page comes in from the trailing edge", pagerBody.contains("insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),"))
+check("each frame of a move is drawn", pager.contains("get { AnimatablePair(x, y) }\n        set { x = newValue.first; y = newValue.second }"))
+check("Settings comes up and goes down the same way, ground and rows as one",
+      pager.contains(".modifier(active: MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout())")
+      && streamScreen.contains("reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))")
+      && streamScreen.contains(".transition(settingsTransition(height: geo.size.height, topInset: insets.top))"))
 let scroller = part(panel, "    private func part<Content: View>(", to: "    // MARK: Header and foot (pinned)")
 check("a scroll view's width and its rows' are said", scroller.contains(".frame(width: column.width, alignment: .leading)")
       && scroller.contains(".frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)"))

@@ -79,8 +79,7 @@ struct SettingsPager: View {
     /// goes the rest and no further, so it leaves as the first screen comes to its place.
     private func turning(_ drawn: CGFloat) -> AnyTransition {
         if fades { return .opacity }
-        guard drawn > 0 else { return .move(edge: .trailing) }
-        return .asymmetric(insertion: .move(edge: .trailing),
+        return .asymmetric(insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),
                            removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),
                                               identity: Standing(x: 0)))
     }
@@ -110,10 +109,40 @@ private extension View {
 }
 
 /// A view `x` from its place toward the trailing edge, its size kept; measured from the leading edge, so right to left
-/// mirrors it.
+/// mirrors it. Moved as it is drawn, not as it is laid out (`MovedWhole`).
 private struct Standing: ViewModifier {
     let x: CGFloat
-    func body(content: Content) -> some View { content.padding(.leading, x).padding(.trailing, -x) }
+    @Environment(\.layoutDirection) private var layoutDirection
+    func body(content: Content) -> some View {
+        content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())
+    }
+}
+
+/// A view and all that is in it drawn `x` and `y` from its place, as one picture; used with `ignoredByLayout()`, so everything
+/// in it is laid out where it comes to rest, the ground under the status bar and beside the camera too, and the pane is not laid
+/// out again at each frame. Settings opens and closes with it (StreamScreen's `settingsTransition`), and its pages come and go.
+///
+/// A place that is laid out (`.move`, `.offset`, padding) does not move a view whole: SwiftUI hands the new place down and each
+/// view in it that draws something goes there with its own animation. Settings' screens have none (`still`), so their words and
+/// cards stood in their places at the first frame while the ground, outside `still`, came up behind them for 0.35 s (Noah,
+/// 2026-12-23, on his iPhone Duo: "The background loads in too slowly when accessing Settings").
+struct MovedWhole: GeometryEffect {
+    var x: CGFloat
+    var y: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(x, y) }
+        set { x = newValue.first; y = newValue.second }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: x, y: y))
+    }
+
+    /// Up from under the screen's bottom edge, and back down there: `travel` is SettingsPane's.
+    static func rising(_ travel: CGFloat) -> AnyTransition {
+        .modifier(active: MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout())
+    }
 }
 
 // MARK: - The place the rows are left at

@@ -284,3 +284,10 @@ grouped please, leaving the other section as Files and Photos".
   what is chosen. `c`: the inner screen's look on every screen, each thing with as many lines of words as it has there: one
   line under a menu's name, as many of its words as fit whole, one footnote under the card, one line under Full Screen. A
   page looks the same in all of them. Their photos beside the old page's: handoff settings-look/mockups.
+- **One picture as it moves** (Noah, 2026-12-23, on the fixes test build: "The background loads in too slowly when accessing
+  Settings"). "Nothing inside a moving screen is animated" had a second effect: SwiftUI hands a laid-out move (`.move`,
+  padding) down to each view that draws, and those went to their end at the first frame. So, on every opening of Settings, the
+  words and cards stood over the stream at once and only the ground came up behind them in 0.35 s; closing, they went at once
+  and the ground after them; a menu's page did the same from the side. Now the pane, a page and the first screen under it move
+  as they are drawn (`MovedWhole`, a geometry effect the layout does not see): everything in them is laid out where it comes
+  to rest, the ground under the status bar and beside the camera too, and nothing is laid out again on the way.
