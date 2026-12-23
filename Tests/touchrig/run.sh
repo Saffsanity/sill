@@ -65,6 +65,7 @@ for f in iOSClient/TrackpadView.swift iOSClient/InputOverlay.swift iOSClient/Poi
          iOSClient/HardwareKeyboardPolicy.swift iOSClient/HardwareKeyMap.swift iOSClient/TextComposition.swift iOSClient/StreamZoom.swift \
          iOSClient/PhonePortraitLayout.swift iOSClient/FullScreenPolicy.swift iOSClient/RevealEdgePan.swift \
          iOSClient/DuoPosture.swift iOSClient/TouchHold.swift iOSClient/PinchRouting.swift iOSClient/SoftNewlines.swift \
+         iOSClient/DictatedLines.swift iOSClient/RowTyping.swift \
          iOSClient/TextFieldKeyboard.swift iOSClient/PenStrokes.swift; do
     fetch "$f"
 done
@@ -76,7 +77,7 @@ spfiles=$(for f in $sp; do basename "$f"; done)
 cd "$work/src"
 # One module: StreamProtocol is compiled in, so every import of it goes.
 sed -i '' '/^import StreamProtocol$/d' *.swift
-# HIDKey, the app's own, cut from PortraitStreamScreen.swift, with KeyModifiers where the sources keep
+# HIDKey, the app's own (RowTyping.swift; before 2026-12-22 cut from PortraitStreamScreen.swift), with KeyModifiers where the sources keep
 # it there (before KeyChords.swift, which the surfaces' shortcuts and hardware keys go through).
 sed -n '/^\/\/ MARK: - Keys$/,/^\/\/ MARK: - Screen$/p' PortraitStreamScreen.swift > Keys.swift
 rm PortraitStreamScreen.swift
@@ -98,7 +99,7 @@ cp "$here/Stubs.swift" "$here/main.swift" "$here/TouchSynth.h" "$here/TouchSynth
 target=arm64-apple-ios17.0-simulator
 xcrun -sdk iphonesimulator clang -target $target -fobjc-arc -Wall -c TouchSynth.m -o TouchSynth.o
 xcrun -sdk iphonesimulator swiftc -target $target -swift-version 5 -module-name TouchRig -Onone ${flags[@]+"${flags[@]}"} \
-    -package-name sill -import-objc-header Bridging.h Stubs.swift Keys.swift $spfiles $(ls PointerPresence.swift TrackpadGestures.swift KeyChords.swift HardwareKeyboardPolicy.swift TextComposition.swift SoftNewlines.swift StreamZoom.swift PhonePortraitLayout.swift FullScreenPolicy.swift RevealEdgePan.swift DuoPosture.swift TouchHold.swift PinchRouting.swift TextFieldKeyboard.swift PenStrokes.swift 2>/dev/null) \
+    -package-name sill -import-objc-header Bridging.h Stubs.swift Keys.swift $spfiles $(ls PointerPresence.swift TrackpadGestures.swift KeyChords.swift HardwareKeyboardPolicy.swift TextComposition.swift SoftNewlines.swift DictatedLines.swift RowTyping.swift StreamZoom.swift PhonePortraitLayout.swift FullScreenPolicy.swift RevealEdgePan.swift DuoPosture.swift TouchHold.swift PinchRouting.swift TextFieldKeyboard.swift PenStrokes.swift 2>/dev/null) \
     TrackpadView.swift InputOverlay.swift main.swift TouchSynth.o -o "$work/TouchRig.app/TouchRig"
 cat > "$work/TouchRig.app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

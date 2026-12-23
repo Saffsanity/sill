@@ -3,7 +3,8 @@
 **Checks:** Dictated Line Breaks (`SoftNewlines`, `Sill.dictatedLineBreaks`, off unless turned on): its name and
 footnote in Settings; line breaks inside multi-character `insert`, `unmark` and `replace` go out as ⇧Return and make
 what came before them final, as a Return does, so no correction ever reaches back across one (in Terminal, where
-⇧Return runs the line, nothing is typed or run a second time; in a chat box such a correction is not sent); a
+⇧Return runs the line, nothing is typed or run a second time) and of such a correction only what follows the last
+break goes (`DictatedLines`, Tests/checks/dictated-lines); with the switch off it is refused whole; a
 Return on its own from the text system waits at most 45 ms and becomes ⇧Return only when a voice keyboard's next
 words (two characters or more) follow inside that time, so a Return typed by hand sends whatever follows it and
 however late the main thread handles it (a single character, an input method's letter, an emoji, a second Return,
@@ -20,8 +21,8 @@ a Return that sent, and another field's yes open nothing; the keyboard moved to 
 the guarded edit is dropped, nothing typed or run, and the device forgets; kind 56's ⇧Return is
 `KeyChord.press(Return, shift)` and its `events`. Then 3,000 random sessions typed by hand (every Return sends),
 5,000 random dictation, token-stream, chat and Terminal sessions, and 3,000 with a Mac that answers kind 56 at random
-moments (the Mac holds what the device holds, no edit but the person's own backspace reaches into a line that was
+moments (the Mac holds what the device holds, or after a correction on final lines all that follows them, no edit but the person's own backspace reaches into a line that was
 sent or ran, and nothing is ever guarded in Terminal). Mutants marked #440 put back what
 PR #440 had before its review's findings 1, 2, 3 and 4 were fixed.
 
-**Compiles:** `iOSClient/SoftNewlines.swift`, `iOSClient/TextComposition.swift` and `iOSClient/KeyChords.swift` with `Sources/StreamProtocol/*.swift` (`module.py`, `-package-name sill`)
+**Compiles:** `iOSClient/SoftNewlines.swift`, `iOSClient/DictatedLines.swift`, `iOSClient/TextComposition.swift` and `iOSClient/KeyChords.swift` with `Sources/StreamProtocol/*.swift` (`module.py`, `-package-name sill`)

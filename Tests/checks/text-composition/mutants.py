@@ -31,15 +31,15 @@ MUTANTS = [
     ("T13 a range past the end is not cut there", "let end = min(max(range.location + range.length, start), utf16.count)",
      "let end = max(range.location + range.length, start)"),
     ("T14 a correction leaves out what follows its range", "        return before + text + after\n", "        return before + text\n"),
-    ("T15 a forget drops what is composed, unsent", "        let out = unmark()\n        sent = \"\"\n",
+    ("T15 a forget drops what is composed, unsent", "        let out = catchUp() + unmark()\n        sent = \"\"\n",
      "        marked = nil\n        let out: [Output] = []\n        sent = \"\"\n"),
-    ("T16 a forget forgets nothing", "        let out = unmark()\n        sent = \"\"\n", "        let out = unmark()\n"),
+    ("T16 a forget forgets nothing", "        let out = catchUp() + unmark()\n        sent = \"\"\n", "        let out = catchUp() + unmark()\n"),
     ("T47 a forget keeps what is composed on the device (the PR's: dropped by the input method at the next key)",
-     "        let out = unmark()\n", "        let out: [Output] = []\n"),
+     "        let out = catchUp() + unmark()\n", "        let out: [Output] = []\n"),
     # The tail
-    ("T17 what was sent trimmed to 200 characters in every edit (the PR's cut)", "        sent = new\n", "        sent = String(new.suffix(200))\n"),
-    ("T18 a trim while an input method composes", "var wantsTrim: Bool { marked == nil && sent.count > Self.limit }", "var wantsTrim: Bool { sent.count > Self.limit }"),
-    ("T19 a trim at the limit itself", "var wantsTrim: Bool { marked == nil && sent.count > Self.limit }", "var wantsTrim: Bool { marked == nil && sent.count >= Self.limit }"),
+    ("T17 what was sent trimmed to 200 characters in every edit (the PR's cut)", "        sent = new\n        fence = min(", "        sent = String(new.suffix(200))\n        fence = min("),
+    ("T18 a trim while an input method composes", "var wantsTrim: Bool { marked == nil && behind == nil && sent.count > Self.limit }", "var wantsTrim: Bool { sent.count > Self.limit }"),
+    ("T19 a trim at the limit itself", "var wantsTrim: Bool { marked == nil && behind == nil && sent.count > Self.limit }", "var wantsTrim: Bool { marked == nil && behind == nil && sent.count >= Self.limit }"),
     ("T20 a trim keeps one character less", "let kept = String(sent.suffix(Self.keep))", "let kept = String(sent.suffix(Self.keep - 1))"),
     ("T21 a trim keeps the front", "let kept = String(sent.suffix(Self.keep))", "let kept = String(sent.prefix(Self.keep))"),
     ("T22 a trim whenever asked", "        guard wantsTrim else { return }\n        let kept", "        let kept"),
@@ -47,7 +47,7 @@ MUTANTS = [
     # Backspaces and retyping
     ("T24 one backspace too many", "if old.count > common { out.append(.backspaces(old.count - common)) }", "if old.count > common { out.append(.backspaces(old.count - common + 1)) }"),
     ("T25 backspaces counted in code points, not characters",
-     "        let old = Array(String(utf16CodeUnits: Array(units[from...]), count: units.count - from))\n"
+     "        let old = Array(behind ?? String(utf16CodeUnits: Array(units[from...]), count: units.count - from))\n"
      "        let now = Array(String(utf16CodeUnits: Array(newUnits[from...]), count: newUnits.count - from))\n",
      "        let old = String(utf16CodeUnits: Array(units[from...]), count: units.count - from).unicodeScalars.map(Character.init)\n"
      "        let now = String(utf16CodeUnits: Array(newUnits[from...]), count: newUnits.count - from).unicodeScalars.map(Character.init)\n"),

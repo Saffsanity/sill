@@ -85,6 +85,10 @@ struct TextComposition: Equatable {
     /// this is not typed again, and text that does not would change what is final, and sends nothing.
     /// Empty but right after such a deletion; the next edit, and a new selection, end it.
     private(set) var retype = ""
+    /// What the Mac still has after the fence while it is behind the document (`stand`): dictation took its phrase
+    /// back, and the Mac's goes with the finished text that replaces it, as one edit (`catchUp`; DictatedLines).
+    /// Nil, as always with Dictated Line Breaks off, when the Mac has what the document has there.
+    private(set) var behind: String?
 
     /// Past this many characters, the tail is due a trim (`wantsTrim`): only a long stretch of typing or
     /// dictation with no click, key or pick in it gets there.
@@ -228,6 +232,28 @@ struct TextComposition: Equatable {
         return true
     }
 
+    /// Dictated Line Breaks (`DictatedLines.rewriting`): the document becomes `new`, whose first units, up to `fence`,
+    /// stand for what the Mac has for good, whatever they say; the Mac is as it was until `catchUp`.
+    mutating func stand(_ new: String, fence: Int) {
+        behind = afterFence
+        sent = new
+        self.fence = fence
+        marked = nil
+        markedSelection = NSRange(location: 0, length: 0)
+        selection = nil
+        retype = ""
+    }
+
+    /// The Mac is brought to the document after a `stand`: backspaces over what differs after the fence, then the rest.
+    mutating func catchUp() -> [Output] { behind == nil ? [] : commit(sent) }
+
+    /// The document from `start` (UTF-16) on, and its range.
+    func text(from start: Int) -> String { String(decoding: sent.utf16.dropFirst(start), as: UTF16.self) }
+    func toEnd(from start: Int) -> NSRange { NSRange(location: start, length: max(sent.utf16.count - start, 0)) }
+
+    /// What the Mac has after the fence.
+    var afterFence: String { behind ?? String(decoding: sent.utf16.dropFirst(fence), as: UTF16.self) }
+
     /// The Mac's caret is about to move some other way (a click, an arrow, a shortcut, a pick): what is
     /// being composed goes to the Mac first, as it stands, where the caret still is, as a text field keeps
     /// a composition when a tap moves its caret; then what was sent is forgotten, nothing of it is final
@@ -235,7 +261,7 @@ struct TextComposition: Equatable {
     /// the composition was lost: told that the document changed, iPadOS's input method dropped it at the
     /// next key.
     mutating func forget() -> [Output] {
-        let out = unmark()
+        let out = catchUp() + unmark()
         sent = ""
         generation += 1
         selection = nil
@@ -244,8 +270,9 @@ struct TextComposition: Equatable {
         return out
     }
 
-    /// The tail is past `limit` and nothing is being composed: the input view trims it at its next turn.
-    var wantsTrim: Bool { marked == nil && sent.count > Self.limit }
+    /// The tail is past `limit`, nothing is being composed and the Mac is not behind: the input view trims it at its
+    /// next turn.
+    var wantsTrim: Bool { marked == nil && behind == nil && sent.count > Self.limit }
 
     /// The tail's last `keep` characters are kept, when it wants a trim, and the fence with them (at their
     /// start when it fell in what was cut). Every offset moves: the input view tells the text system, as
@@ -319,8 +346,9 @@ struct TextComposition: Equatable {
         markedSelection = NSRange(location: 0, length: 0)
         let from = keepsFinal(new) ? fence : 0
         let units = Array(sent.utf16), newUnits = Array(new.utf16)
-        let old = Array(String(utf16CodeUnits: Array(units[from...]), count: units.count - from))
+        let old = Array(behind ?? String(utf16CodeUnits: Array(units[from...]), count: units.count - from))
         let now = Array(String(utf16CodeUnits: Array(newUnits[from...]), count: newUnits.count - from))
+        behind = nil
         var common = 0
         while common < old.count, common < now.count, old[common] == now[common] { common += 1 }
         var out: [Output] = []

@@ -4,7 +4,7 @@ import StreamProtocol
 // The keys this device sends for a shortcut: the Spotlight key's ⌘Space, the clipboard's ⌘V after a
 // Paste (paste right away), the portrait key row's keys with whatever is latched (held down from the
 // touch to the release: `HeldCap`), a latched ⌘, ⌃ or ⌥ on the software keyboard (a latched shift with
-// its return or tab too), the modifiers the portrait trackpad holds down around a click or a drag, and a
+// its return, tab, digits, marks and space too: `RowTyping`), the modifiers the portrait trackpad holds down around a click or a drag, and a
 // hardware keyboard's keys (Esc also through a key command, and on a Mac running the iPad app the ⌘
 // shortcuts too, #129, each sent once whichever channel UIKit uses; the letters, digits and the rest too
 // while the Mac types them: `KeyTyping`). One place, so each goes out the way a keyboard sends it: a
