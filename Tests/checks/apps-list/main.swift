@@ -57,7 +57,7 @@ func when(_ text: String, _ sort: AppSort = .lastUsed) -> String? { AppsList.whe
 for (time, want, wantUpdated) in [("2026-12-23 14:59:30", "Now", "Today"), ("2026-12-23 14:59:00", "1 min. ago", "Today"), ("2026-12-23 14:00:01", "59 min. ago", "Today"),
                                   ("2026-12-23 14:00:00", "1 hr. ago", "Today"), ("2026-12-23 00:00:00", "15 hr. ago", "Today"), ("2026-12-22 23:59:59", "Yesterday", "Yesterday"),
                                   ("2026-12-21 12:00:00", "Monday", "Monday"), ("2026-12-17 00:00:00", "Thursday", "Thursday"), ("2026-12-16 23:00:00", "Dec 16", "Dec 16"),
-                                  ("2026-01-01 00:00:00", "Jan 1", "Jan 1"), ("2025-12-31 23:00:00", "Dec 31, 2025", "Dec 31, 2025"), ("2026-12-23 15:20:00", "Now", "Today")] {
+                                  ("2026-01-01 00:00:00", "Jan 1", "Jan 1"), ("2025-12-31 23:00:00", "Dec 31, 2025", "Dec 31, 2025"), ("2026-12-23 15:20:00", "Now", "Today"), ("2026-12-25 09:00:00", "Now", "Today")] {
     check(when(time) == want, "\(time) used: \(when(time) ?? "nil"), not \(want)")
     check(when(time, .lastUpdated) == wantUpdated, "\(time) updated: \(when(time, .lastUpdated) ?? "nil"), not \(wantUpdated)")
 }
