@@ -26,6 +26,12 @@ public enum HDRWire {
     public static let generation = 1
     /// Whether a device takes a 10-bit picture, by its hello's `hdr`.
     public static func deviceTakes(_ said: Int?) -> Bool { (said ?? 0) >= generation }
+
+    /// How many times brighter than white a screen must go to count as one that shows HDR (UIScreen.potentialEDRHeadroom). By
+    /// Apple's figures (WWDC 2021 and 2022) an iPhone's XDR screen goes to 8 and an iPad Pro's to 16; most other iPads reach
+    /// about 2, where little shows and one of them would keep HDR from every other device.
+    public static let leastHeadroom = 3.0
+    public static func screenShows(potentialHeadroom: Double) -> Bool { potentialHeadroom >= leastHeadroom }
 }
 
 /// Kind 16's `hdr`, the same for every connection: from a Mac that can stream HDR, nil from any other. Plain strings, never

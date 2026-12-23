@@ -176,7 +176,7 @@ final class StatsSampler: ObservableObject {
         if client.videoSize.width > 0, client.videoSize.height > 0 {
             f.pixelWidth = Int(client.videoSize.width)
             f.pixelHeight = Int(client.videoSize.height)
-            f.codec = "HEVC"    // the only codec the display view decodes
+            f.codec = HDRWords.codec(client.hdrPicture)     // the only codec the display view decodes, and its light
         }
         f.scale = host?.settings.captureScale
         f.macRate = host?.stream?.fps

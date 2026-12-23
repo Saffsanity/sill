@@ -72,7 +72,10 @@ enum SettingsMenus {
         /// "This iPad" ("This iPhone") over this device's rows on a page that has the Mac's first.
         case deviceHeading
         // Picture and Display.
-        case virtualDisplay, virtualDesktop, prioritizeSpeed
+        case virtualDisplay, virtualDesktop
+        /// HDR on the Virtual Desktop (a trial; HDRWords), right under it.
+        case hdr
+        case prioritizeSpeed
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
         case appliesNote
         case startOnVirtual, bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
@@ -127,7 +130,7 @@ enum SettingsMenus {
         /// settings do; the rest are this device's own.
         var macs: Bool {
             switch self {
-            case .notices, .stream, .problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote,
+            case .notices, .stream, .problem, .virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote,
                  .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:
                 return true
             default:
@@ -147,7 +150,7 @@ enum SettingsMenus {
         switch page {
         case .picture:
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
-            return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
+            return [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
                     .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
@@ -182,6 +185,8 @@ enum SettingsMenus {
         var macSettings = true
         /// The Mac has the Virtual Desktop's setting.
         var virtualDesktop = false
+        /// The Mac can stream HDR and this device's screen shows it.
+        var hdr = false
         /// The Mac has Direct Wireless Connection's.
         var directWireless = false
         /// The Mac said whether this device is paired (Away from home).
@@ -226,6 +231,7 @@ enum SettingsMenus {
         case .macStatus: return !h.macSettings
         case .stream, .virtualDisplay, .prioritizeSpeed, .bringWindows, .sendAudio: return h.macSettings
         case .virtualDesktop, .startOnVirtual: return h.macSettings && h.virtualDesktop
+        case .hdr: return h.macSettings && h.virtualDesktop && h.hdr
         case .directWireless: return h.macSettings && h.directWireless
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
@@ -407,6 +413,7 @@ enum SettingsMenus {
         case "holddrag": return .holdThenDrag
         case "fullscreen": return .fullScreen
         case "vdesk": return .virtualDesktop
+        case "hdr": return .hdr
         case "fill": return .virtualDisplay         // Fill the Picture, under Virtual Display (issue #518)
         case "start": return .startOnVirtual
         case "bring": return .bringWindows
@@ -438,7 +445,7 @@ enum SettingsMenus {
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
-                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "start", "bring", "keys",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
                              "camera", "cameracorner", "hinge", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "away", "awayrate", "smoothing", "tour",
                              "stats"]
