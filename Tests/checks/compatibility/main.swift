@@ -171,6 +171,11 @@ check(StreamMessageKind.cursorKind.rawValue == 50 && StreamMessageKind(rawValue:
 check(String(decoding: Wire.encode(CursorKind(standard: false)), as: UTF8.self) == #"{"standard":false}"#, "an app's own cursor: {\"standard\":false}")
 check(Wire.decode(CursorKind.self, from: Data(#"{"standard":true,"later":1}"#.utf8)) == CursorKind(standard: true), "a later field is skipped")
 check(Wire.decode(CursorKind.self, from: Data("{}".utf8)) == CursorKind(standard: nil), "an empty one decodes, standard nil")
+// Kind 51, TrackpadOnly: a device that is only the Mac's trackpad, with no picture (issue #551).
+check(StreamMessageKind.trackpadOnly.rawValue == 51 && StreamMessageKind(rawValue: 51) == .trackpadOnly, "kind 51 is trackpadOnly")
+check(json(TrackpadOnly(on: true)) == #"{"on":true}"#, "a device that is only the trackpad says on")
+check(Wire.decode(TrackpadOnly.self, from: Data(#"{"on":false,"later":1}"#.utf8)) == TrackpadOnly(on: false), "a later field of kind 51 is skipped")
+check(Wire.decode(TrackpadOnly.self, from: Data("{}".utf8)) == nil, "kind 51 without its word is none")
 let gestureMessage = StreamMessage(kind: .gesture, timestamp: 1, isKeyframe: false, payload: Wire.encode(gesture)).serialized()
 check(StreamMessage.parseHeader(gestureMessage)?.kind == .gesture, "the gesture's header parses")
 check(gestureMessage.count == StreamMessage.headerLength + Wire.encode(gesture).count, "one header, then the JSON")
@@ -360,8 +365,8 @@ check(decodedOld != nil && decodedOld?.pencil == nil, "an older host's list deco
 check(Wire.decode(WindowList.self, from: Wire.encode(withPencil))?.pencil == 1 && Wire.decode(WindowList.self, from: Wire.encode(withPencil))?.gestures == 1,
       "pencil round-trips, beside gestures")
 check(StreamMessageKind.pen.rawValue == 45 && StreamMessageKind(rawValue: 45) == .pen, "kind 45 is pen")
-check([46, 48, 51].allSatisfy { StreamMessageKind(rawValue: $0) == nil },
-      "46, 48 (held for the camera and the microphone) and 51 not this build's; 49 is files' (set-070-b)")
+check([46, 48, 52].allSatisfy { StreamMessageKind(rawValue: $0) == nil },
+      "46, 48 (held for the camera and the microphone) and 52 not this build's; 49 is files' (set-070-b)")
 let penMessage = StreamMessage(kind: .pen, timestamp: 1, isKeyframe: false, payload: Wire.encode(penMove)).serialized()
 check(StreamMessage.parseHeader(penMessage)?.kind == .pen, "the pen's header parses")
 check(penMessage.first == 45 && penMessage.count == StreamMessage.headerLength + Wire.encode(penMove).count, "kind 45 first, one header, then the JSON")

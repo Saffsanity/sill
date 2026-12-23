@@ -72,6 +72,7 @@
 		A1000001000000000000AE65 /* StreamZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE65 /* StreamZoom.swift */; };
 		A1000001000000000000A113 /* ThumbnailHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F113 /* ThumbnailHold.swift */; };
 		A1000001000000000000A178 /* TouchHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F178 /* TouchHold.swift */; };
+		A1000001000000000000A551 /* TrackpadOnlyScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F551 /* TrackpadOnlyScreen.swift */; };
 		A1000001000000000000AE01 /* VersionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE01 /* VersionLabel.swift */; };
 		A1000001000000000000A5E1 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5E1 /* SettingsPane.swift */; };
 		A1000001000000000000A7F1 /* PictureFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7F1 /* PictureFit.swift */; };
@@ -172,6 +173,7 @@
 		A1000001000000000000FE65 /* StreamZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamZoom.swift; sourceTree = "<group>"; };
 		A1000001000000000000F113 /* ThumbnailHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailHold.swift; sourceTree = "<group>"; };
 		A1000001000000000000F178 /* TouchHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHold.swift; sourceTree = "<group>"; };
+		A1000001000000000000F551 /* TrackpadOnlyScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadOnlyScreen.swift; sourceTree = "<group>"; };
 		A1000001000000000000FE01 /* VersionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionLabel.swift; sourceTree = "<group>"; };
 		A1000001000000000000F5E1 /* SettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7F1 /* PictureFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureFit.swift; sourceTree = "<group>"; };
@@ -260,6 +262,7 @@
 				A1000001000000000000FE65 /* StreamZoom.swift */,
 				A1000001000000000000F113 /* ThumbnailHold.swift */,
 				A1000001000000000000F178 /* TouchHold.swift */,
+				A1000001000000000000F551 /* TrackpadOnlyScreen.swift */,
 				A1000001000000000000FE01 /* VersionLabel.swift */,
 				A1000001000000000000F5E1 /* SettingsPane.swift */,
 				A1000001000000000000F1C2 /* AppIconChoice.swift */,
@@ -464,6 +467,7 @@
 				A1000001000000000000AE65 /* StreamZoom.swift in Sources */,
 				A1000001000000000000A113 /* ThumbnailHold.swift in Sources */,
 				A1000001000000000000A178 /* TouchHold.swift in Sources */,
+				A1000001000000000000A551 /* TrackpadOnlyScreen.swift in Sources */,
 				A1000001000000000000AE01 /* VersionLabel.swift in Sources */,
 				A1000001000000000000A5E1 /* SettingsPane.swift in Sources */,
 				A1000001000000000000A1C2 /* AppIconChoice.swift in Sources */,

@@ -82,6 +82,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      --pen and --raw45 go only to a --synthetic host on this Mac, as input does; the
                      window list's line says pencil= when the host takes a pen (a host without it
                      skips kind 45, and a device sends such a host its Pencil as kind 8)
+  --raw51=JSON@T     send this literal kind 51 payload T seconds in: {"on":true} makes this client only the
+                     Mac's trackpad (#551: no picture goes to it, and --input='{"nudge":{"dx":0.1,"dy":0}}@T'
+                     moves the pointer from where it is), {"on":false} shows a picture again. The window list's
+                     line says trackpad= when the host takes it
   --hello=VER[,PROTO] send a hello (kind 23) first, before the select, as a device from 2026-09-25 on does:
                      {"appVersion": VER, "protocol": PROTO, "device": the --device name, else "sillclient"};
                      --hello=none sends {} (a hello with nothing in it). Without it no hello is sent: an
@@ -256,7 +260,7 @@ LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"
 EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
          "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "next-display",
-         "recording", "recording-off", "pen", "raw45",
+         "recording", "recording-off", "pen", "raw45", "raw51",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive")
 INPUT = ("move", "tap", "key", "input")
 # What --gesture may send: TrackpadGesture's six names (Gesture.swift). Anything else goes with --raw28.
@@ -1116,7 +1120,7 @@ def fire(e, now):
         s.sendall(msg(45, json.dumps(parsed).encode())); print(f"  sent pen {json.dumps(parsed)} at {at}")
     elif name == "raw45":
         s.sendall(msg(45, text.encode())); print(f"  sent raw kind 45 {text} at {at}")
-    elif name in ("raw7", "raw15"):
+    elif name in ("raw7", "raw15", "raw51"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
     elif name == "send-file":
         global files_out
@@ -1221,6 +1225,7 @@ while time.time() - t0 < dur:
                   + (f" pinch={d['pinch']}" if "pinch" in d else "")
                   + (f" pencil={d['pencil']}" if "pencil" in d else "")
                   + (f" keyRepeat={d['keyRepeat']}" if "keyRepeat" in d else "")
+                  + (f" trackpad={d['trackpad']}" if "trackpad" in d else "")
                   + (f" desktopDisplays={d['desktopDisplays']}" if "desktopDisplays" in d else "")
                   + (f" desktopDisplay={d['desktopDisplay']}" if "desktopDisplay" in d else "")
                   + (f" desktopVirtual={d['desktopVirtual']}" if "desktopVirtual" in d else "")

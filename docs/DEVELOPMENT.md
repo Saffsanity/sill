@@ -1329,6 +1329,30 @@ set the switches for one run, `-SillSettingsScroll pinch` opens the panel at
 them, and a synthetic host's input log (`SILL_TEST_INPUT_LOG=1`) prints each
 gesture event it would post: `Test input: magnify 0.05 (phase 2) at 756,474`.
 
+## Trackpad Only
+
+Settings › Trackpad Only makes an iPhone or iPad the Mac's trackpad and keyboard,
+with no picture (issue #551): a remote for a Mac whose own screen is in view, on
+a TV say. The device says so with kind 51 (`TrackpadOnly`), at each connection's
+first window list and first of all on a move's new connection, only to a Mac
+whose list says `trackpad` 1 or more; with an older Mac the row is dimmed.
+
+The Mac then sends that connection no picture, and captures nothing when no other
+device shows one. The pad's finger sends `InputEvent.nudge`, a movement in
+fractions of the width of the display the pointer is on, and the Mac moves its
+pointer from where it is, across its displays (`TrackpadPointer`); clicks, scrolls
+and gestures land at the pointer. A locked Mac takes from it what it takes from
+any device.
+
+`-Sill.trackpadOnly 1` with `-SillLayout 393x852` shows the screen in the layout
+harness, and `-SillSettingsScroll trackpadonly` opens the panel at the row.
+Against a synthetic host with `SILL_TEST_INPUT_LOG=1`:
+
+```
+python3 Scripts/sillclient.py PORT 10 desktop --raw51='{"on":true}@3' \
+    --input='{"nudge":{"dx":0.1,"dy":0.1}}@5' --tap=0.5,0.5@6 --raw51='{"on":false}@8'
+```
+
 ## Recording the stream
 
 Settings › This iPad (This iPhone) › Start Recording (issue #284, built on #303; docs/recording-plan.md): Settings

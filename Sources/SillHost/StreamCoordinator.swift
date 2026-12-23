@@ -355,6 +355,8 @@ package final class StreamCoordinator {
     /// the encoder fallback, a lost display): the source being restarted. Nil during a switch to
     /// another source.
     private var restartOf: StreamSource?
+    /// The switch in flight is to nothing: the picture stops.
+    private var stopping = false
     /// A device's pick of a different source that came in during that restart (`handlePick`);
     /// taken by select's defer. Never set during a switch to another source: the device's automatic
     /// Desktop request can land then (StreamClient's window list handling) and must not override
@@ -463,6 +465,15 @@ package final class StreamCoordinator {
     package let remote: RemoteAccess?
     /// Each admitted connection's route (home and its origin, or the remote door's), from the server.
     private var routes: [ObjectIdentifier: ClientRoute] = [:]
+    /// The registered sessions, the server's count. `catalog.clientCount` counts those that show a picture:
+    /// these less the ones that are only the Mac's trackpad (`trackpadOnly`).
+    private var sessionCount = 0
+    /// The devices that are only the Mac's trackpad and keyboard (kind 51, issue #551): no picture of them is
+    /// asked for or sent, and their input lands at the Mac's own pointer (`landing`).
+    private var trackpadOnly: Set<ObjectIdentifier> = []
+    private var trackpad = TrackpadPointer()
+    /// The displays their input lands on, as last read (`trackpadDisplays`).
+    private var trackpadDisplaysRead: (displays: [TrackpadPointer.Display], at: CFAbsoluteTime)?
     /// Connections the Mac no longer serves (StreamServer.closeSessions: a pairing removed, Remote
     /// Access or internet access off, Require pairing on), from the moment the server marks them until
     /// they leave: nothing they send lands but the up of a key or a button they hold down on the Mac
@@ -874,6 +885,7 @@ package final class StreamCoordinator {
                 // A chosen size: the picture the devices left allow, and a measure of the encoder that waited for none.
                 self.lookAtVirtualDesktopBudget()
                 self.routes[id] = nil
+                self.trackpadOnly.remove(id)        // before the count that follows, which is of what is left
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
                 self.appsAndIconsSent.remove(id)
@@ -915,36 +927,13 @@ package final class StreamCoordinator {
         server.onClientCountChanged = { [weak self] count in
             Task { @MainActor in
                 guard let self else { return }
-                let wasEmpty = self.catalog.clientCount == 0
                 // Lock this Mac when the last device leaves: every registered session counts, and only those (a
                 // pairing connection, one the device gate refuses and one an update's hold sends away never are).
                 self.privacy.sessions(count)
                 // SessionLock looks once a second while someone watches, and at once as the first comes.
                 SessionLock.shared.devices(count)
-                self.catalog.clientCount = count          // the catalog idles itself at 0
-                // Nobody is watching: stop capturing and encoding. The next client picks afresh.
-                // The fallback display stays between devices while no real screen works, and goes once one has
-                // worked two seconds (HeadlessDesktopPolicy.Watch), devices or not; when the last leaves, after
-                // `select(.none)` has stopped the capture.
-                if count == 0 { self.viewport = nil; self.clientFPS = [:]; self.fitScales = [:] }   // the next device starts from scratch
-                if count == 0 { self.viewports = [:]; self.newestViewport = nil; self.desktopAsker = nil }
-                if count == 0 { self.gestureChords.forget() }                 // and did not open a view it could close
-                // On the software encoder, the hardware is checked only while someone watches.
-                if count == 0 { self.stopRecheck() } else { self.devicesPresent(firstArrived: wasEmpty) }
-                // With nobody left, no window comes back at the unlock (LockPolicy.Restore).
-                if count == 0 { self.restore.devicesLeft() }
-                if count > 0 {
-                    self.deselectWhenSettled = false
-                } else if self.switching {
-                    self.deselectWhenSettled = true     // `select` would refuse it now; its tail applies it
-                } else {
-                    if self.active != .none { await self.select(.none) }
-                    if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }
-                }
-                // The Virtual Desktop: shown no more once the last device left (its grace starts), or by a device that came.
-                self.lookAtVirtualDesktop()
-                // Its chosen size: a measure of this Mac's encoder that waited for no device to be connected (part B).
-                if count == 0 { self.lookAtVirtualDesktopEncoder() }
+                self.sessionCount = count
+                await self.picturesChanged()
             }
         }
         cursorShapes.onChange = { [weak self] blob, standard in
@@ -1342,7 +1331,7 @@ package final class StreamCoordinator {
     @discardableResult
     private func routesChanged(joined: ObjectIdentifier?, endpoint: String?) -> Bool {
         let before = awayWanted
-        awayWanted = AwayPolicy.wanted(devicesAway: routes.values.map(\.isAway), current: awayWanted)
+        awayWanted = AwayPolicy.wanted(devicesAway: routes.filter { !trackpadOnly.contains($0.key) }.values.map(\.isAway), current: awayWanted)
         let flipped = awayWanted != before
         if flipped {
             print(awayWanted ? AwayPolicy.awayLine(target) : AwayPolicy.homeLine(target, endpoint: endpoint ?? "a device"))
@@ -1350,6 +1339,116 @@ package final class StreamCoordinator {
         }
         status.update { $0.away = awayWanted && !routes.isEmpty }   // publishes (status.onChange)
         return flipped
+    }
+
+    /// How many devices show a picture changed: one came or left, or one became only the Mac's trackpad or
+    /// stopped being it. With none left nothing is captured or encoded, whatever trackpads are connected.
+    private func picturesChanged() async {
+        let count = max(0, sessionCount - trackpadOnly.count)
+        let wasEmpty = catalog.clientCount == 0
+        catalog.clientCount = count          // the catalog idles itself at 0
+        // Nobody is watching: stop capturing and encoding. The next client picks afresh.
+        // The fallback display stays between devices while no real screen works, and goes once one has
+        // worked two seconds (HeadlessDesktopPolicy.Watch), devices or not; when the last leaves, after
+        // `select(.none)` has stopped the capture.
+        if count == 0 { viewport = nil; clientFPS = [:]; fitScales = [:] }   // the next device starts from scratch
+        if count == 0 { viewports = [:]; newestViewport = nil; desktopAsker = nil }
+        if sessionCount == 0 { gestureChords.forget() }          // and did not open a view it could close
+        // On the software encoder, the hardware is checked only while someone watches.
+        if count == 0 { stopRecheck() } else { devicesPresent(firstArrived: wasEmpty) }
+        // With nobody left, no window comes back at the unlock (LockPolicy.Restore).
+        if count == 0 { restore.devicesLeft() }
+        if count > 0 {
+            deselectWhenSettled = false
+        } else if switching {
+            deselectWhenSettled = true     // `select` would refuse it now; its tail applies it
+        } else {
+            if active != .none { await select(.none) }
+            if catalog.clientCount == 0 { releaseHeadlessDisplayIfDone() }
+        }
+        // The Virtual Desktop: shown no more once the last device left (its grace starts), or by a device that came.
+        lookAtVirtualDesktop()
+        // Its chosen size: a measure of this Mac's encoder that waited for no device to be connected (part B).
+        if count == 0 { lookAtVirtualDesktopEncoder() }
+    }
+
+    // MARK: A device that is only the trackpad (kind 51, issue #551)
+
+    /// A device says whether it is only the Mac's trackpad. On, it counts as one that shows no picture: its
+    /// viewport and rate go, and the stream with them when it was the last to show one. Off, it starts as a
+    /// device that just joined: the catalog and a keyframe; it asks for what it shows itself.
+    private func setTrackpadOnly(_ on: Bool, _ connection: NWConnection) async {
+        let id = ObjectIdentifier(connection)
+        guard routes[id] != nil, trackpadOnly.contains(id) != on else { return }
+        print("\(deviceName(connection)) \(on ? "is only this Mac’s trackpad now: no picture goes to it." : "shows a picture again.")")
+        server.setPictureless(connection, on)
+        if on {
+            trackpadOnly.insert(id)
+            clientFPS[id] = nil
+            fitScales[id] = nil
+            viewports[id] = nil
+            if newestViewport == id { newestViewport = nil }
+            if desktopAsker == id { desktopAsker = nil }
+            if virtualDesktopNow?.device == id { virtualDesktopNow?.device = nil }
+            if showVirtualDesktopTo == id { showVirtualDesktopTo = nil }
+            lookAtVirtualDesktopBudget()
+        } else {
+            trackpadOnly.remove(id)
+        }
+        // The home or the away quality is for the devices that show a picture.
+        let flipped = routesChanged(joined: nil, endpoint: deviceName(connection))
+        await picturesChanged()
+        if on {
+            if active != .none, catalog.clientCount > 0, streamRate(for: active) != fps {
+                await select(active)        // a 120 Hz device left a 60 Hz one behind
+            } else if flipped {
+                await applyPending()
+            }
+        } else {
+            catalog.thumbnailsWanted = true
+            sendCatalog(to: connection)
+            encoder?.requestKeyframe()
+            if flipped { await applyPending() }
+        }
+    }
+
+    /// What a device that is only the trackpad does not ask for: what streams, and how. One that says it
+    /// anyway (a message on its way as it turned the picture off) changes nothing for the others.
+    private static func ofThePicture(_ kind: StreamMessageKind) -> Bool {
+        switch kind {
+        case .selectSource, .nextDisplay, .viewport, .keyframeRequest, .launchApp: return true
+        default: return false
+        }
+    }
+
+    /// Where a device's event lands: on the streamed source, or, from a device that is only the trackpad, at
+    /// the Mac's own pointer (TrackpadPointer). Nil when there is nowhere: nothing streams, no display.
+    private func landing(of event: InputEvent, from device: KeyStrokes.Device) -> TrackpadPointer.Landing? {
+        guard trackpadOnly.contains(device) else {
+            return currentSourceRect().map { TrackpadPointer.Landing(event: event, rect: $0, scale: nil) }
+        }
+        let now = CFAbsoluteTimeGetCurrent()
+        return trackpad.land(event, pointer: injector.pointerNow(), displays: trackpadDisplays(at: now), at: now)
+    }
+
+    /// The displays a trackpad's pointer moves over: the Mac's active ones, read at most twice a second. The
+    /// display Sill makes for a picked window is one only while the pointer is on it: no screen shows it, so
+    /// the pointer can leave it but not be lost on it. A test host's stops, or its test pattern.
+    private func trackpadDisplays(at now: CFAbsoluteTime) -> [TrackpadPointer.Display] {
+        if synthetic {
+            return catalog.testDisplays?.map { TrackpadPointer.Display(frame: $0.frame, scale: nil) }
+                ?? [TrackpadPointer.Display(frame: Self.testPatternRect, scale: nil)]
+        }
+        if let read = trackpadDisplaysRead, now >= read.at, now - read.at < 0.5 { return read.displays }
+        let pointer = injector.pointerNow()
+        let displays = WindowCatalog.activeDisplayIDs().compactMap { id -> TrackpadPointer.Display? in
+            let frame = CGDisplayBounds(id)
+            guard !frame.isEmpty, catalog.role(of: id) != .stage || frame.contains(pointer) else { return nil }
+            let scale = CGDisplayCopyDisplayMode(id).flatMap { $0.width > 0 ? CGFloat($0.pixelWidth) / CGFloat($0.width) : nil }
+            return TrackpadPointer.Display(frame: frame, scale: scale)
+        }
+        trackpadDisplaysRead = (displays, now)
+        return displays
     }
 
     /// Darken this Mac's screen (PrivacyScreen): the registered sessions now, away from home and at home, those the
@@ -1874,12 +1973,14 @@ package final class StreamCoordinator {
             refusedWhileLocked(why, message, from: connection)
             return
         }
+        // A device that is only the Mac's trackpad asks for no picture.
+        if trackpadOnly.contains(sender), Self.ofThePicture(message.kind) { return }
         // A press on a display that reads asleep wakes it and goes no further, nor does its release
         // (DisplayWake.pass, PR #228): a tap on a black picture clicks nothing out of sight. Only input the
         // lock took gets here, so what the lock refuses or lets go is never held back.
         let passed = input.map { event in
             displayWake.pass(event, from: sender, at: CFAbsoluteTimeGetCurrent(),
-                             asleep: { pressLandsAsleep(event) })
+                             asleep: { pressLandsAsleep(event, from: sender) })
         }
         // An Apple Pencil's tip (kind 45) likewise: its down there wakes the display and goes no further,
         // nor does its lift, and its stroke between them only moves the pointer: nothing is drawn out of
@@ -1887,7 +1988,7 @@ package final class StreamCoordinator {
         let penEvent = pen.flatMap { PenTablet.pointerEvent(for: $0) }
         let penPassed = pen.map { p in
             displayWake.pass(pen: p, from: sender, at: CFAbsoluteTimeGetCurrent(),
-                             asleep: { penEvent.map { pressLandsAsleep($0) } ?? false })
+                             asleep: { penEvent.map { pressLandsAsleep($0, from: sender) } ?? false })
         }
         let waking = passed?.waking == true || penPassed?.waking == true
         if waking { Stats.shared.bump(DisplayWake.heldKey) }
@@ -1949,7 +2050,10 @@ package final class StreamCoordinator {
         case .input:
             guard let event = passed?.event else { return }     // it does not decode, or a release held back
             let device = ObjectIdentifier(connection)
-            guard let rect = currentSourceRect() else {
+            let isTrackpad = trackpadOnly.contains(device)
+            // A movement from a device that has not said it is only the trackpad has no meaning.
+            if !isTrackpad, case .nudge = event { return }
+            guard let landing = landing(of: event, from: device) else {
                 // Nothing streams (between sources, or the stream stopped: the window closed under a
                 // drag): input has nowhere to land. The up of a key or a button the Mac has down still
                 // goes (DroppedInput), a button's where the pointer is (`.null`), so no modifier this
@@ -1963,9 +2067,13 @@ package final class StreamCoordinator {
             gestureChords.input(Self.gestureInput(event))
             // A synthetic host acts on nothing: it posts no event (InputInjector.dryRun), so it
             // activates and raises nothing either.
-            if !synthetic { raiseIfInteracting(event) }
-            deliver(event, in: rect, from: device)
+            // A trackpad's acts on whatever is under the Mac's pointer: it brings no streamed window forward.
+            if !synthetic, !isTrackpad { raiseIfInteracting(event) }
+            deliver(landing.event, in: landing.rect, scale: landing.scale, from: device)
             desktopInputMayActivate(event)
+        case .trackpadOnly:
+            guard let t = Wire.decode(TrackpadOnly.self, from: message.payload) else { return }
+            await setTrackpadOnly(t.on, connection)
         case .pen:
             // An Apple Pencil as a pen (docs/pencil-pressure-plan.md §4.3): the mouse events of kind
             // 8 with a tablet pen's pressure and tilt, so it goes through kind 8's rules as the
@@ -1973,7 +2081,7 @@ package final class StreamCoordinator {
             // and brings the window forward, as a click does.
             guard let pen = penPassed?.input else { return }     // it does not decode, or a lift held back
             let device = ObjectIdentifier(connection)
-            guard let rect = currentSourceRect() else {
+            guard !trackpadOnly.contains(device), let rect = currentSourceRect() else {
                 // Nowhere to land: the up of a button the Mac has down still goes, where the pointer
                 // is, and the pen's leave (PenTablet.stillGoes), as kind 8's ups do above.
                 if injector.penStillGoes(pen) { deliver(pen: pen, in: .null, from: device) }
@@ -2189,14 +2297,14 @@ package final class StreamCoordinator {
     /// is staged there, as CoreGraphics reads it; the main display when nothing streams or the press
     /// lands on no display. A test host never reads a display: its test pattern never sleeps, but
     /// under SILL_TEST_DISPLAY_ASLEEP while that file exists.
-    private func pressLandsAsleep(_ event: InputEvent) -> Bool {
+    private func pressLandsAsleep(_ event: InputEvent, from device: KeyStrokes.Device) -> Bool {
         if synthetic { return testDisplayAsleepFile.map { FileManager.default.fileExists(atPath: $0) } ?? false }
-        guard case .pointer(_, let x, let y) = event, let rect = currentSourceRect(), !rect.isNull else {
+        guard let landing = landing(of: event, from: device), case .pointer(_, let x, let y) = landing.event, !landing.rect.isNull else {
             return CGDisplayIsAsleep(CGMainDisplayID()) != 0
         }
         var display = CGDirectDisplayID(0)
         var count: UInt32 = 0
-        let point = InputLanding.point(x: x, y: y, in: rect, displayScale: nil)
+        let point = InputLanding.point(x: x, y: y, in: landing.rect, displayScale: nil)
         guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count == 1 else {
             return CGDisplayIsAsleep(CGMainDisplayID()) != 0
         }
@@ -2637,6 +2745,9 @@ package final class StreamCoordinator {
     private func handlePick(_ source: StreamSource) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
+            // While the picture stops (Trackpad Only turned on, #551, and off again at once) a pick waits too:
+            // nothing streams after it, so dropping it would leave its device with no picture.
+            if stopping { pickArrivedWhileSwitching = source }
             if let r = restartOf, source != r { pickArrivedWhileSwitching = source }
             return
         }
@@ -2675,9 +2786,11 @@ package final class StreamCoordinator {
         switching = true
         if source != active { missingPolls = 0 }    // a window's looks off the list are its own
         restartOf = (source == active && source != .none) ? source : nil
+        stopping = source == .none
         defer {
             switching = false
             restartOf = nil
+            stopping = false
             var pick = pickArrivedWhileSwitching
             pickArrivedWhileSwitching = nil
             // Requests that arrived mid-switch, applied now that `switching` is clear again (every
@@ -2743,7 +2856,7 @@ package final class StreamCoordinator {
         heldInput = []; holdUntil = 0
         for item in dropped {
             switch item {
-            case .input(let event, _, let device):
+            case .input(let event, _, _, let device):
                 if (gone(device) || lockedOut(device)) ? injector.releasesWhatItHolds(event, from: device) : injector.isUpOfSomethingDown(event) {
                     injector.apply(event, in: .null, from: device)
                 }
@@ -3344,7 +3457,7 @@ package final class StreamCoordinator {
     /// one that left while it waited (`gone`), gets only the up of what it holds down (RevokedInput)
     /// and none of its chords; of an Apple Pencil's, only what lets its pen go (PenTablet.stillGoes).
     private enum Held {
-        case input(InputEvent, CGRect, KeyStrokes.Device), chord(keyCode: UInt16, flags: UInt64, device: KeyStrokes.Device)
+        case input(InputEvent, CGRect, CGFloat?, KeyStrokes.Device), chord(keyCode: UInt16, flags: UInt64, device: KeyStrokes.Device)
         case pen(PenInput, CGRect, KeyStrokes.Device)
     }
     private var heldInput: [Held] = []
@@ -3355,11 +3468,12 @@ package final class StreamCoordinator {
     /// How long held input waits for the app to become frontmost before it is replayed anyway.
     private static let activationTimeout: TimeInterval = 0.6
 
-    private func deliver(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
+    /// `scale`: as `InputInjector.apply` has it, of a trackpad's display.
+    private func deliver(_ event: InputEvent, in rect: CGRect, scale: CGFloat? = nil, from device: KeyStrokes.Device) {
         // Queue while holding, and while anything is still queued, so order is never inverted.
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
-        logClick(event, in: rect)
-        injector.apply(event, in: rect, from: device)
+        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, scale, device)); return }
+        if !trackpadOnly.contains(device) { logClick(event, in: rect) }
+        injector.apply(event, in: rect, scale: scale, from: device)
     }
 
     /// The same for an Apple Pencil's message: held in order with the input around it.
@@ -3375,7 +3489,7 @@ package final class StreamCoordinator {
         heldInput = []
         for item in held {
             switch item {
-            case .input(let event, let rect, let device):
+            case .input(let event, let rect, let scale, let device):
                 // Held for the streamed window's app, which a locked Mac no longer streams (LockPolicy):
                 // whoever sent it, only the up of what it holds down still goes, where the pointer is.
                 if gone(device) || lockReading.locked {
@@ -3383,7 +3497,8 @@ package final class StreamCoordinator {
                     else { Stats.shared.bump(gone(device) ? "in.revoked" : "in.locked") }
                     continue
                 }
-                logClick(event, in: rect); injector.apply(event, in: rect, from: device)
+                if !trackpadOnly.contains(device) { logClick(event, in: rect) }
+                injector.apply(event, in: rect, scale: scale, from: device)
             case .chord(let keyCode, let flags, let device):
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }   // no gesture at a locked Mac
@@ -3470,7 +3585,8 @@ package final class StreamCoordinator {
     /// rectangle cannot be read: the repeat stops), held while input waits for an app's activation (a
     /// repeat must not go out ahead of it), else on the source.
     private func keyRepeatLanding() -> KeyRepeat.Landing {
-        guard currentSourceRect() != nil else { return .nowhere }
+        // A trackpad's keys land whatever streams.
+        guard currentSourceRect() != nil || !trackpadOnly.isEmpty else { return .nowhere }
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { return .held }
         return .lands
     }
@@ -3489,6 +3605,7 @@ package final class StreamCoordinator {
         case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }; needsFocus = true
         case .scroll: needsFocus = false
         case .scrollGesture(let phase, _, _): guard phase == .began else { return }; needsFocus = false
+        case .nudge: return
         case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .key(_, let down, _): guard down else { return }; needsFocus = true
         case .text: needsFocus = true
@@ -6042,6 +6159,7 @@ package final class StreamCoordinator {
             case .leftUp, .rightUp: return .buttonUp
             }
         case .scroll, .scrollGesture, .magnify, .rotate: return .scroll
+        case .nudge: return .pointerMove
         case .key(_, let down, _): return down ? .keyDown : .keyUp
         case .text: return .text
         }
@@ -6091,6 +6209,8 @@ package final class StreamCoordinator {
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation
+        // This host serves a device that is only its trackpad, with no picture (kind 51, issue #551).
+        list.trackpad = TrackpadOnly.generation
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
