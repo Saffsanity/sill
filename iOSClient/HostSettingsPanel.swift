@@ -1205,6 +1205,9 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         .id(Self.nameRowID)
+        // Done, Esc and the way back to the first screen take the field away with the keyboard still in it, and a view
+        // being removed is not promised its `onChange`: what was typed is kept as the row goes.
+        .onDisappear(perform: commitName)
         Footnote(text: CustomDeviceName.Copy.footnote(device: device)
                  + (client.connected && client.sessionPinnedMacID == nil ? " " + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : ""))
         // Recording the stream (#284): this device's action, its first rows.
