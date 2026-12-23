@@ -57,23 +57,6 @@ final class HEVCEncoder {
     private let fps: Int
     private let bitrate: Int
     private let prioritizeSpeed: Bool
-    /// Frames handed to VideoToolbox get even timestamps (EncoderStamps); the count is touched on `encodeQueue` alone.
-    private let evenStamps: Bool
-    private var evenCount: Int64 = 0
-    /// TEST ONLY (SILL_TEST_ENC rekick=N[,rekickalt][,rekickprop=bitrate]): every N frames the session is told a setting
-    /// again, to see whether that restarts the hardware's fast first stretch. Touched on `encodeQueue` only.
-    private static let trialTokens = (ProcessInfo.processInfo.environment["SILL_TEST_ENC"] ?? "").split(separator: ",").map(String.init)
-    private static let rekick = trialTokens.first { $0.hasPrefix("rekick=") }.flatMap { Int($0.dropFirst(7)) }
-    private var submitCount = 0
-    /// TEST ONLY (SILL_TEST_ENC inside=N): captured frames go straight to the session, up to N inside it at once, past the
-    /// mailbox (which lets one in), to measure whether the hardware keeps its speed when it sees the capture's cadence.
-    /// Not a design: no watchdog, no slow-state judge, no keyframe retry on this path.
-    private static let trialInside = trialTokens.first { $0.hasPrefix("inside=") }.flatMap { Int($0.dropFirst(7)) }
-    private var trialInsideCount = 0
-    private var trialStarted = false
-    /// TEST ONLY (SILL_TEST_ENC pace=N): the session is told N frames a second in every way (its even stamps, its expected
-    /// rate, and its bitrate scaled by N / fps so a frame gets the bits it got), whatever the stream's own rate is.
-    private static let pace = trialTokens.first { $0.hasPrefix("pace=") }.flatMap { Int($0.dropFirst(5)) }
     /// The session frames go into. It changes only in `submit`, on `encodeQueue`, when a new one
     /// replaces it; read there and in `deinit`.
     private var session: VTCompressionSession?
@@ -103,8 +86,6 @@ final class HEVCEncoder {
     /// The frame inside VideoToolbox, the one waiting behind it, whether the session is dead, and
     /// what the next frame to go in carries (its timestamp, a requested keyframe).
     private var mailbox: EncoderMailbox<(CVPixelBuffer, CMTime)>
-    /// Whether the second place is open, judged from each frame's own turn inside VideoToolbox. Under `lock`.
-    private var secondPlace = EncoderSecondPlace.Judge()
     /// Forced keyframes VideoToolbox dropped and we asked for again (bounded, see `submit`).
     private var forcedRetries = 0
     /// Most recent captured frame. ScreenCaptureKit only delivers frames when the window repaints,
@@ -155,15 +136,10 @@ final class HEVCEncoder {
         self.fps = fps
         self.bitrate = bitrate
         self.prioritizeSpeed = prioritizeSpeed
-        self.evenStamps = EncoderStamps.even(software: software, stored: UserDefaults.standard.string(forKey: EncoderStamps.key))
-        self.mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
+        // A hardware stream session at a high rate lets a second frame in beside the one being encoded
+        // (EncoderSecondPlace has why and the measurements); a probe's session (quiet) keeps one, as before.
+        mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
                                                                           stored: UserDefaults.standard.string(forKey: EncoderSecondPlace.key)))
-        self.mailbox.secondOpen = self.mailbox.limit > 1
-        // TEST ONLY (SILL_TEST_ENC secondAfter=N): the second place stays closed for the session's first N seconds.
-        if let n = Self.trialTokens.first(where: { $0.hasPrefix("secondAfter=") }).flatMap({ Double($0.dropFirst(12)) }), self.mailbox.limit > 1 {
-            self.secondPlace = EncoderSecondPlace.Judge(closedUntil: CACurrentMediaTime() + n)
-            self.mailbox.secondOpen = false
-        }
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
                                        software: software)
@@ -203,11 +179,6 @@ final class HEVCEncoder {
         var s: VTCompressionSession?
         var spec: [CFString: Any] = [:]
         if software { spec[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder] = false }
-        // TEST ONLY (SILL_TEST_ENC, the encoder investigation of 2026-12-22): comma-separated changes to the session's
-        // settings, to find which one the hardware's slowdown after 3 × its expected rate in frames hangs on.
-        let trial = Set((ProcessInfo.processInfo.environment["SILL_TEST_ENC"] ?? "").split(separator: ",").map(String.init))
-        func trialValue(_ name: String) -> Int? { trial.first { $0.hasPrefix(name + "=") }.flatMap { Int($0.dropFirst(name.count + 1)) } }
-        if trial.contains("lowlatency") { spec[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] = true }
         let status = VTCompressionSessionCreate(
             allocator: nil, width: Int32(width), height: Int32(height),
             codecType: kCMVideoCodecType_HEVC, encoderSpecification: spec.isEmpty ? nil : spec as CFDictionary,
@@ -215,7 +186,6 @@ final class HEVCEncoder {
             outputCallback: nil, refcon: nil, compressionSessionOut: &s)
         guard status == noErr, let session = s else { throw EncoderError.create(status) }
 
-        let bitrate = software ? bitrate : pace.map { bitrate * $0 / max(1, fps) } ?? bitrate   // TEST ONLY (pace=N)
         func set(_ key: CFString, _ value: CFTypeRef) { VTSessionSetProperty(session, key: key, value: value) }
         set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main_AutoLevel)
@@ -224,31 +194,12 @@ final class HEVCEncoder {
         // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
         // every working stream so far has used.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
-        // The rate the encoder is told to be ready for, not the stream's own: told only that, the hardware settles
-        // into a slow speed after every quiet stretch and stays there (EncoderReadyRate has the measurements).
-        let told = EncoderReadyRate.told(fps: fps, software: software,
-                                         stored: UserDefaults.standard.string(forKey: EncoderReadyRate.key))
-        set(kVTCompressionPropertyKey_ExpectedFrameRate, told.expected as CFNumber)
-        if let maximum = told.maximum, #available(macOS 15.0, *) {
-            set(kVTCompressionPropertyKey_MaximumRealTimeFrameRate, maximum as CFNumber)
-        }
-        if trial.contains("cbr"), #available(macOS 13.0, *) {
-            set(kVTCompressionPropertyKey_ConstantBitRate, bitrate as CFNumber)
-        } else if let q = trialValue("q") {
-            set(kVTCompressionPropertyKey_Quality, (Double(q) / 100) as CFNumber)
-        } else {
-            set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
-            if !trial.contains("nodrl") { set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray) }
-        }
-        if prioritizeSpeed || software || trial.contains("speed"), #available(macOS 14.0, *) {
+        set(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
+        set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
+        set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
+        if prioritizeSpeed || software, #available(macOS 14.0, *) {
             set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
         }
-        if let n = trialValue("expected") { set(kVTCompressionPropertyKey_ExpectedFrameRate, n as CFNumber) }
-        if let n = pace, !software { set(kVTCompressionPropertyKey_ExpectedFrameRate, n as CFNumber) }
-        if let n = trialValue("keyint") { set(kVTCompressionPropertyKey_MaxKeyFrameInterval, n as CFNumber) }
-        if trial.contains("norealtime") { set(kVTCompressionPropertyKey_RealTime, kCFBooleanFalse) }
-        if trial.contains("nopower"), #available(macOS 14.0, *) { set(kVTCompressionPropertyKey_MaximizePowerEfficiency, kCFBooleanFalse) }
-        if !trial.isEmpty { print("Encoder TEST ONLY settings (SILL_TEST_ENC): \(trial.sorted().joined(separator: ","))") }
         VTCompressionSessionPrepareToEncodeFrames(session)
         return session
     }
@@ -358,35 +309,6 @@ final class HEVCEncoder {
 
     /// Capture queue. Returns at once.
     func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
-        if let limit = Self.trialInside, !software, !quiet {
-            lock.lock()
-            if trialInsideCount >= limit { lock.unlock(); bump("enc.mailboxDrop"); return }
-            trialInsideCount += 1
-            let first = !trialStarted; trialStarted = true
-            let session = self.session
-            lastFrame = pixelBuffer
-            lock.unlock()
-            encodeQueue.async { [weak self] in
-                guard let self else { return }
-                guard let session else { self.lock.lock(); self.trialInsideCount -= 1; self.lock.unlock(); return }
-                let t0 = CACurrentMediaTime()
-                let stamp = EncoderStamps.stamp(frame: self.evenCount, fps: Self.pace ?? self.fps)
-                self.evenCount += 1
-                let p = self.evenStamps ? CMTime(value: stamp.value, timescale: stamp.timescale) : pts
-                let props: CFDictionary? = first ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
-                let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: p,
-                                                             duration: .invalid, frameProperties: props, infoFlagsOut: nil) { [weak self] status, _, sb in
-                    guard let self else { return }
-                    self.lock.lock(); self.trialInsideCount -= 1; self.lock.unlock()
-                    Stats.shared.bump("enc.usSum", by: Int((CACurrentMediaTime() - t0) * 1_000_000))
-                    guard status == noErr, let sb else { self.bump("enc.error"); return }
-                    self.bump("enc.out")
-                    self.handle(sb)
-                }
-                if status != noErr { self.lock.lock(); self.trialInsideCount -= 1; self.lock.unlock(); self.bump("enc.refused") }
-            }
-            return
-        }
         lock.lock()
         let now = CACurrentMediaTime()
         if !mailbox.dead { slowState?.captured(at: now) }
@@ -466,27 +388,8 @@ final class HEVCEncoder {
         // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
         let forced = handOver.keyframe || retired != nil
         let props: CFDictionary? = forced ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
-        // Even stamps for a hardware session, not the capture's own (EncoderStamps has the measurements). Only this
-        // queue hands frames over, so the count needs no lock; it runs on across a session that replaces another.
-        let pts: CMTime
-        if evenStamps {
-            let stamp = EncoderStamps.stamp(frame: evenCount, fps: Self.pace ?? fps)
-            pts = CMTime(value: stamp.value, timescale: stamp.timescale)
-            evenCount += 1
-        } else {
-            pts = handOver.pts
-        }
+        let pts = handOver.pts
 
-        submitCount += 1
-        if let n = Self.rekick, n > 0, submitCount % n == 0, !software {
-            let turn = submitCount / n
-            if Self.trialTokens.contains("rekickprop=bitrate") {
-                VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: (bitrate + (turn % 2)) as CFNumber)
-            } else {
-                let rate = fps + (Self.trialTokens.contains("rekickalt") ? turn % 2 : 0)
-                VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: rate as CFNumber)
-            }
-        }
         if testHoldEachFrame > 0 { Thread.sleep(forTimeInterval: testHoldEachFrame) }
         if id == TestHang.frame, !quiet, !software, TestHang.take() {
             // TEST ONLY (SILL_TEST_ENCODER_HANG): this frame waits here, then goes in late and comes
@@ -540,21 +443,13 @@ final class HEVCEncoder {
         let now = CACurrentMediaTime()
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
         var event: EncoderSlowState.Event?
+        // A frame's own turn: from its hand-over, or from when the frame before it came back if it went in beside one.
         if let bytes, !mailbox.dead, let inside = mailbox.inside(id), inside.handed {
-            // The frame's own turn: from its hand-over, or from when the frame before it came back if it went in
-            // behind one (EncoderMailbox.returned starts its clock again).
             let turnaround = now - inside.since
-            if mailbox.limit > 1 {
-                let open = secondPlace.returned(turn: turnaround, now: now, fps: fps)
-                if open != mailbox.secondOpen { mailbox.secondOpen = open; if !quiet { Stats.shared.bump(open ? "enc.secondOpened" : "enc.secondClosed") } }
-            }
             event = slowState?.returned(turnaround: turnaround, bytes: bytes, at: now)
             encodeTimes.count += 1
             encodeTimes.sum += turnaround
             encodeTimes.longest = max(encodeTimes.longest, turnaround)
-            // The second's line says how long frames took: enc.usSum / enc.out is the microseconds a frame, measured
-            // from its hand-over to its return (2026-12-22, to see the encoder's speed when it is not overloaded too).
-            if !quiet { Stats.shared.bump("enc.usSum", by: Int(turnaround * 1_000_000)) }
         }
         let outcome = mailbox.returned(id, now: now)
         // Queued before the lock is released, like every frame let in (`admitLocked`).

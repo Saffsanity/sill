@@ -123,12 +123,11 @@ final class StandIn {
     var fate: [Int: String] = [:]
     private var nextSerial = 0
 
-    /// `limit` 2 with `secondOpen`: a hardware session at a high rate whose frames keep their speed (EncoderSecondPlace).
-    init(clock: Clock, engine: Engine, limit: Int = 1, secondOpen: Bool = false) {
+    /// `limit` 2: a hardware session at a high rate (EncoderSecondPlace).
+    init(clock: Clock, engine: Engine, limit: Int = 1) {
         self.clock = clock
         self.engine = engine
         box = Box(limit: limit)
-        box.secondOpen = secondOpen
     }
 
     func newFrame(index: Int, pts: CMTime, capturedAt: Double, reencode: Bool) -> Frame {
@@ -151,7 +150,7 @@ final class StandIn {
         if box.waiting != nil { expect(!box.dead && box.inside != nil, "\(at): a frame waits while the place is free or the session is dead") }
         guard !box.dead else { return }
         let bookkept = Set(box.insides.map(\.id)), real = Set(vtHolds.keys).union(onQueue)
-        expect(box.insides.count <= (box.secondOpen ? box.limit : max(1, min(box.insides.count, box.limit))), "\(at): \(box.insides.count) frames inside, limit \(box.limit)")
+        expect(box.insides.count <= box.limit, "\(at): \(box.insides.count) frames inside, limit \(box.limit)")
         expect(bookkept == real, "\(at): the mailbox has \(bookkept.sorted()) inside, the queue and VideoToolbox hold \(real.sorted())")
         for inside in box.insides {
             expect(inside.handed == handedOver.contains(inside.id), "\(at): frame \(inside.id) counts as handed over: \(inside.handed), handed over: \(handedOver.contains(inside.id))")
@@ -1005,16 +1004,11 @@ do {
     func at(_ ms: Int64) -> CMTime { CMTime(value: ms, timescale: 1000) }
     scenarioName = "direct: the limit"
     expect(B().limit == 1 && B(limit: 0).limit == 1 && B(limit: 2).limit == 2 && B(limit: 5).limit == 2, "limits: \(B().limit) \(B(limit: 0).limit) \(B(limit: 2).limit) \(B(limit: 5).limit), not 1 1 2 2")
-    expect(!B(limit: 2).secondOpen, "a new mailbox's second place is open before its owner opened it")
-    var one = B(); one.secondOpen = true
-    expect(one.admit(1, now: 0) == .goesIn(id: 1) && one.admit(2, now: 0.001) == .waits(replaced: false), "a mailbox of one let a second frame in once told the second place is open")
+    var one = B()
+    expect(one.admit(1, now: 0) == .goesIn(id: 1) && one.admit(2, now: 0.001) == .waits(replaced: false), "a mailbox of one let a second frame in")
 
-    scenarioName = "direct: the second place, closed"
-    var shut = B(limit: 2)
-    expect(shut.admit(1, now: 0) == .goesIn(id: 1) && shut.admit(2, now: 0.001) == .waits(replaced: false), "a closed second place let a second frame in")
-
-    scenarioName = "direct: the second place, open"
-    var t = B(limit: 2); t.secondOpen = true
+    scenarioName = "direct: the second place"
+    var t = B(limit: 2)
     expect(t.admit(1, now: 0) == .goesIn(id: 1), "the first frame was not let in as frame 1")
     expect(t.admit(2, now: 0.004) == .goesIn(id: 2), "the second frame was not let in beside the first")
     expect(t.admit(3, now: 0.008) == .waits(replaced: false), "a third frame did not wait behind two inside")
@@ -1042,41 +1036,27 @@ do {
     if case .freed = t.returned(2, now: 0.020) {} else { expect(false, "the last frame back did not free the place") }
     expect(t.insides.isEmpty && t.inside == nil && t.waiting == nil, "something is left inside or waiting at the end")
 
-    scenarioName = "direct: the second place closes with two inside"
-    var c = B(limit: 2); c.secondOpen = true
-    _ = c.admit(1, now: 0); _ = c.admit(2, now: 0.004); _ = c.admit(3, now: 0.008)
-    _ = c.handOver(1, pts: at(1), now: 0.001); _ = c.handOver(2, pts: at(5), now: 0.005)
-    c.secondOpen = false
-    if case .freed = c.returned(1, now: 0.010) {} else { expect(false, "a closed second place let the waiting frame in beside the one inside") }
-    expect(c.waiting == 3 && c.insides.map(\.id) == [2], "after the close: waiting \(String(describing: c.waiting)), inside \(c.insides.map(\.id))")
-    expect(c.admit(4, now: 0.011) == .waits(replaced: true), "a closed second place let a new frame in beside the one inside")
-    if case .next(let f, let id) = c.returned(2, now: 0.020) {
-        expect(f == 4 && id == 3, "the waiting frame came in as \(f), frame \(id), not 4, frame 3")
-    } else {
-        expect(false, "the waiting frame did not go in once the place was free")
-    }
-
     scenarioName = "direct: a frame on the queue keeps its clock"
-    var q = B(limit: 2); q.secondOpen = true
+    var q = B(limit: 2)
     _ = q.admit(1, now: 0); _ = q.admit(2, now: 0.004)
     _ = q.handOver(1, pts: at(1), now: 0.001)
     _ = q.returned(1, now: 0.010)
     expect(q.inside(2) == B.Inside(id: 2, since: 0.004, handed: false), "a frame not handed over yet had its clock started again when another came back: \(String(describing: q.inside(2)))")
 
     scenarioName = "direct: the watchdog with two inside"
-    var w = B(limit: 2); w.secondOpen = true
+    var w = B(limit: 2)
     _ = w.admit(1, now: 0); _ = w.handOver(1, pts: at(1), now: 0)
     _ = w.admit(2, now: 0.004); _ = w.handOver(2, pts: at(5), now: 0.004)
     _ = w.returned(1, now: 1.0)
     expect(!w.giveUpIfHung(now: 2.4, after: 1.5), "the watchdog timed frame 2 from its hand-over, not from when frame 1 came back")
     expect(w.giveUpIfHung(now: 2.51, after: 1.5) && w.dead, "the watchdog did not fire 1.5 s after frame 2's turn began")
-    var w2 = B(limit: 2); w2.secondOpen = true
+    var w2 = B(limit: 2)
     _ = w2.admit(1, now: 0); _ = w2.handOver(1, pts: at(1), now: 0)
     _ = w2.admit(2, now: 1.0); _ = w2.handOver(2, pts: at(5), now: 1.0)
     expect(w2.giveUpIfHung(now: 1.51, after: 1.5), "the watchdog timed the newer frame, not the one inside longest")
 
     scenarioName = "direct: giving up and the teardown with two inside"
-    var g = B(limit: 2); g.secondOpen = true
+    var g = B(limit: 2)
     _ = g.admit(1, now: 0); _ = g.admit(2, now: 0.004); _ = g.admit(3, now: 0.008)
     _ = g.handOver(1, pts: at(1), now: 0.002)
     expect(g.teardown == .drain, "a live session with two let in tears down as \(g.teardown), not a drain")
@@ -1084,18 +1064,18 @@ do {
     expect(g.waiting == nil, "a frame still waits after giving up")
     expect(g.teardown == .stalled(since: 0.002), "given up on with frame 1 inside and frame 2 on the queue: \(g.teardown), not stalled since 0.002")
     expect(g.handOver(2, pts: at(5), now: 0.02) == nil, "a frame went in after the session was given up on")
-    var h = B(limit: 2); h.secondOpen = true
+    var h = B(limit: 2)
     _ = h.admit(1, now: 0); _ = h.admit(2, now: 0.004)
     expect(!h.giveUp(), "giving up with both frames still on the queue said a frame is inside")
     expect(h.teardown == .idle, "given up on with nothing handed over: \(h.teardown), not idle")
-    var k = B(limit: 2); k.secondOpen = true
+    var k = B(limit: 2)
     _ = k.admit(1, now: 0); _ = k.admit(2, now: 0.004)
     _ = k.handOver(1, pts: at(1), now: 0.001); _ = k.handOver(2, pts: at(5), now: 0.005)
     _ = k.returned(1, now: 0.010)
     expect(k.giveUp() && k.teardown == .stalled(since: 0.010), "given up on with frame 2 inside after frame 1 came back: \(k.teardown), not stalled since 0.010")
 }
 
-// S19: EncoderSecondPlace, which says when (the rule HEVCEncoder follows).
+// S19: EncoderSecondPlace, which says which sessions have the second place.
 do {
     scenarioName = "second place: who may"
     typealias P = EncoderSecondPlace
@@ -1104,107 +1084,6 @@ do {
     expect(P.limit(fps: 120, software: true, stored: nil) == 1, "a software session may use the second place")
     expect(P.limit(fps: 120, software: false, stored: "off") == 1, "switched off, a session may still use the second place")
     expect(P.limit(fps: 120, software: false, stored: "on") == 2 && P.limit(fps: 120, software: false, stored: "") == 2, "only \"off\" switches it off")
-    scenarioName = "second place: the judge"
-    let iv = 1.0 / 120
-    /// Frames of `turn` intervals each, one an interval, for `seconds` from `from`: whether the place is open at the end, and when that is.
-    func feed(_ j: inout P.Judge, _ turn: Double, from: Double, seconds: Double) -> Double {
-        var t = from
-        while t < from + seconds - 1e-9 { _ = j.returned(turn: turn * iv, now: t, fps: 120); t += iv }
-        return t
-    }
-    var a = P.Judge()
-    expect(a.open, "a new session's second place is closed")
-    for n in 0 ..< 7 { _ = a.returned(turn: 0.05, now: Double(n) * iv, fps: 120) }
-    expect(a.open, "seven slow frames closed it: eight are needed to judge")
-    expect(!a.returned(turn: 0.05, now: 7 * iv, fps: 120), "eight frames of the slow state did not close it")
-    var t = feed(&a, 6, from: 8 * iv, seconds: 1)
-    expect(!a.open, "closed for the slow state, it opened again while frames still took 50 ms")
-    t = feed(&a, 1.27, from: t, seconds: 12 * iv)
-    expect(!a.open, "it opened again with half of the last 24 frames still slow")
-    expect(a.returned(turn: 1.27 * iv, now: t, fps: 120), "closed for the slow state, it did not open once most of the last 24 frames were fast again (no rest: nothing was tried)")
-
-    var mixed = P.Judge()
-    for n in 0 ..< 24 { _ = mixed.returned(turn: n % 6 == 0 ? 0.004 : 0.05, now: Double(n) * iv, fps: 120) }
-    expect(!mixed.open, "a few fast frames among slow ones kept it open: the median is judged, not the fastest frame")
-    var between = P.Judge()
-    _ = feed(&between, 1.7, from: 0, seconds: 8 * iv)
-    expect(!between.open, "1.7 intervals a frame did not close it at once: over 1.5 a second frame only waits")
-    var short = P.Judge()
-    t = feed(&short, 1.3, from: 0, seconds: 2.2)
-    t = feed(&short, 1.27, from: t, seconds: 20.3)
-    expect(short.open, "it did not open after its first rest")
-    t = feed(&short, 0.98, from: t, seconds: 5)
-    t = feed(&short, 1.3, from: t, seconds: 2.2)
-    expect(!short.open, "not paying after five seconds of paying did not close it")
-    t = feed(&short, 1.27, from: t, seconds: 21)   // a rest of 20 s would have it open here (and closed again 2 s on)
-    expect(!short.open, "five seconds of paying put the rest back to 20 s: ten are needed, and this rest is 40 s")
-
-    var fast = P.Judge()
-    _ = feed(&fast, 0.98, from: 0, seconds: 30)
-    expect(fast.open, "a place that pays (0.98 intervals a frame) closed")
-    var edge = P.Judge()
-    _ = feed(&edge, 1.149, from: 0, seconds: 10)
-    expect(edge.open, "1.149 intervals a frame does not pay")
-    _ = feed(&edge, 1.499, from: 10, seconds: 1.9)
-    expect(edge.open, "it closed before two seconds of not paying")
-
-    var b = P.Judge()
-    t = feed(&b, 1.3, from: 0, seconds: 1.95)
-    expect(b.open, "not paying for 1.95 s closed it: two seconds")
-    t = feed(&b, 1.3, from: t, seconds: 0.2)
-    expect(!b.open, "not paying (1.3 intervals a frame) for over two seconds did not close it")
-    let closedAt = t
-    t = feed(&b, 1.27, from: t, seconds: 19.5)
-    expect(!b.open, "it opened \(t - closedAt) s into its first rest of 20 s")
-    t = feed(&b, 1.27, from: t, seconds: 0.8)
-    expect(b.open, "it did not open after its rest of 20 s")
-    t = feed(&b, 1.3, from: t, seconds: 2.2)
-    expect(!b.open, "not paying a second time did not close it")
-    t = feed(&b, 1.27, from: t, seconds: 39.5)
-    expect(!b.open, "the second rest was not twice the first")
-    t = feed(&b, 1.27, from: t, seconds: 0.8)
-    expect(b.open, "it did not open after its second rest of 40 s")
-    // Paying for 10 s puts the rest back to 20 s.
-    t = feed(&b, 0.98, from: t, seconds: 10.5)
-    t = feed(&b, 1.3, from: t, seconds: 2.2)
-    expect(!b.open, "not paying after it had paid did not close it")
-    t = feed(&b, 1.27, from: t, seconds: 19.5)
-    expect(!b.open, "it opened inside the rest")
-    t = feed(&b, 1.27, from: t, seconds: 0.8)
-    expect(b.open, "having paid for 10 s did not put the rest back to 20 s")
-
-    var blip = P.Judge()
-    t = feed(&blip, 1.3, from: 0, seconds: 1.5)
-    t = feed(&blip, 0.98, from: t, seconds: 0.5)
-    t = feed(&blip, 1.3, from: t, seconds: 1.5)
-    expect(blip.open, "two stretches of not paying with a break between them closed it: only two seconds without a break do")
-
-    var long = P.Judge()
-    t = 0
-    var rests: [Double] = []
-    for _ in 0 ..< 7 {
-        t = feed(&long, 1.3, from: t, seconds: 2.2)
-        expect(!long.open, "not paying did not close it")
-        let from = t
-        while !long.open, t - from < 1000 { _ = long.returned(turn: 1.27 * iv, now: t, fps: 120); t += iv }
-        rests.append(((t - from) / 10).rounded() * 10)
-    }
-    expect(rests == [20, 40, 80, 160, 320, 320, 320], "the rests were \(rests), not 20, 40, 80, 160, 320 and 320 from then on")
-
-    var late = P.Judge(closedUntil: 6)
-    expect(!late.open, "a judge made closed is open")
-    t = feed(&late, 1.27, from: 0, seconds: 5.9)
-    expect(!late.open, "a judge closed until 6 s opened before")
-    t = feed(&late, 1.27, from: t, seconds: 0.3)
-    expect(late.open, "a judge closed until 6 s did not open after")
-    var none = P.Judge()
-    for n in 0 ..< 30 { _ = none.returned(turn: 1.0, now: Double(n), fps: 0) }
-    expect(none.open, "with no rate there is nothing to judge by, yet it closed")
-    var old = P.Judge()
-    t = feed(&old, 1.3, from: 0, seconds: 1.0)
-    t = feed(&old, 0.98, from: t, seconds: 13 * iv)
-    t = feed(&old, 1.3, from: t, seconds: 1.5)
-    expect(old.open, "thirteen fast frames of the last 24 did not count as a break (the median, over the last 24)")
 }
 
 // S20: two places through HEVCEncoder's glue at 120 a second, against one engine that serves a frame at a time.
@@ -1212,7 +1091,7 @@ do {
     func run(_ name: String, chip: Double, limit: Int) -> StandIn {
         scenarioName = name
         let clock = Clock()
-        let s = StandIn(clock: clock, engine: .serial(pre: 0, chip: chip, post: 0), limit: limit, secondOpen: limit > 1)
+        let s = StandIn(clock: clock, engine: .serial(pre: 0, chip: chip, post: 0), limit: limit)
         s.inOrder = true
         schedule(s, captures: captureTimes(fps: 120, from: 0, to: 10))
         s.startWatchdog(until: 12)
