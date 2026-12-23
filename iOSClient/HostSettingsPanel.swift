@@ -74,6 +74,9 @@ struct HostSettingsPanel: View {
     /// pane's content keeps clear of it. The window's (StreamScreen's `deviceInsets`; in the harness its fake
     /// screen's), since a reader that ignores an edge reports no inset there, this pane's own included.
     var bottomInset: CGFloat = 0
+    /// The row it opens at, on its menu's page (StreamScreen's `openSettings(at:)`); nil: the first screen, as ever.
+    var startRow: SettingsMenus.Row? = nil
+    @State private var startRowSeen = false
 
     /// Full Screen's row: whether a hide can start now (FullScreenPolicy.hideAllowed, the panel itself not
     /// counted), whether Sill's window covers the screen (FullScreenPolicy.offered: the footnote says why the
@@ -136,6 +139,10 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// This device's Function Keys (#297; PhoneKeyRow.functionKeysKey) and Standard Function Keys under it
+    /// (FunctionKey.standardKey): both off unless turned on, read by the key row, never sent.
+    @AppStorage(PhoneKeyRow.functionKeysKey) private var functionKeys = PhoneKeyRow.functionKeysDefault
+    @AppStorage(FunctionKey.standardKey) private var standardFunctionKeys = FunctionKey.standardDefault
     /// Dictated Line Breaks (#437, PR #440; SoftNewlines.switchKey): off unless turned on, read by the input view
     /// at each edit, never sent; line breaks in dictated text go to the Mac as ⇧Return.
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
@@ -216,6 +223,8 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.shareCameraKey) private var shareCamera = false
     /// Camera: Front | Back under it while it is on: front unless chosen, remembered.
     @AppStorage(StreamClient.cameraPositionKey) private var cameraPosition = CameraCodec.positionFront
+    /// Mirror Camera under that: the pictures left to right, off unless turned on (CameraPolicy.mirrorDefaultOn).
+    @AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -398,12 +407,21 @@ struct HostSettingsPanel: View {
             }
             .ignoresSafeArea()
         }
-        .onAppear { headerFocus = page == nil ? .first : .page }
+        .onAppear {
+            // Opened at a row: its menu's page at once, with no motion of its own under the pane's.
+            if let startRow, page == nil, let its = SettingsMenus.page(of: startRow) {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { page = its }
+            }
+            headerFocus = page == nil ? .first : .page
+        }
         #if DEBUG
         .task { await SettingsHarness.run(harnessStep) }
         #endif
         // VoiceOver goes to the new page's title, and back to the menu it came from.
         .onChange(of: page) { old, new in
+            if new == nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
                 if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
@@ -603,7 +621,7 @@ struct HostSettingsPanel: View {
             // Where the person left these rows, through a turn, a fold or a closing (SettingsPlaceKeeper).
             .environment(\.settingsScreen, screen)
             .settingsPlace(screen, reader)
-            .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
+            .onAppear { if let id = startRow ?? Self.startsAt, startRow == nil || !startRowSeen { reader.scrollTo(id, anchor: .top) } }
             #if DEBUG
             .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
             #endif
@@ -2150,6 +2168,7 @@ struct HostSettingsPanel: View {
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
+    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
     /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
@@ -2173,6 +2192,7 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
+        functionKeyRows
         // Keyboard When Apps Opens (AppsKeyboard), on every device.
         Rows {
             Toggle(isOn: $appsKeyboard) {
@@ -2227,6 +2247,27 @@ struct HostSettingsPanel: View {
         }
         // Use Option as ⌘ and Caps Lock (HardwareKeyMap, issues #549 and #482): while a hardware keyboard is attached.
         HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches)
+    }
+
+    /// Function Keys (#297, FunctionKeys.swift), on every device, off unless turned on, and while it is on and the Mac takes
+    /// what the icons show, Standard Function Keys. The words say what a tap does with this Mac: a locked one, whose list
+    /// offers nothing, is not taken for an older one.
+    @ViewBuilder private var functionKeyRows: some View {
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys) || client.lockWhy != nil
+        Rows {
+            Toggle(isOn: $functionKeys) {
+                Text(FunctionKey.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            if functionKeys, macTakes {
+                RowDivider()
+                Toggle(isOn: $standardFunctionKeys) {
+                    Text(FunctionKey.Copy.standardTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+        }
+        Footnote(text: FunctionKey.Copy.footnote(on: functionKeys, macTakes: macTakes, standard: standardFunctionKeys, mac: mac))
     }
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
@@ -2379,6 +2420,18 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Mirror Camera (Noah, 2026-12-23), under Camera: Front | Back while Share Camera is on, a getter of its own as that is.
+    private var cameraMirrorRow: some View {
+        Toggle(isOn: $cameraMirrored) {
+            Text(CameraPolicy.Copy.mirror).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+        .onChange(of: cameraMirrored) { _, _ in
+            client.noteAction()
+            client.cameraMirrorChanged()
+        }
+    }
+
     @ViewBuilder private var cameraRows: some View {
         let row = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
         // On, and on for this window's Mac (SharedWith); `shareCamera` read so the row follows the switch from anywhere.
@@ -2398,6 +2451,8 @@ struct HostSettingsPanel: View {
                 if sharing, row == .enabled {
                     RowDivider()
                     cameraPositionRow
+                    RowDivider()
+                    cameraMirrorRow
                 }
             }
             Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: sharing, state: client.cameraState,
@@ -2412,6 +2467,9 @@ struct HostSettingsPanel: View {
                 .padding(.horizontal, 14)
                 .padding(.top, -6)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if sharing, row == .enabled {
+                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))
             }
         }
     }

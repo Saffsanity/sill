@@ -380,7 +380,27 @@ check(row({ $0.switchOn = true; $0.state = S(state: "later", codecs: ["aac-eld"]
       "an unknown state reads as off")
 check(P.Copy.rowTitle == "Share Microphone" && P.Copy.rowSpoken(mac: "Studio", device: "iPad") == "Send this iPad’s microphone to Studio", "the row's title and VoiceOver")
 check(P.Copy.openSettings == "Open Settings", "the button")
-check(P.Copy.light == "Microphone" && P.Copy.lightSpoken(mac: "Studio") == "Studio hears this microphone", "the sign over the stream")
+check(P.Copy.keySpoken(on: false, heard: false, mac: "Studio") == "Off" && P.Copy.keySpoken(on: true, heard: false, mac: "Studio") == "On"
+      && P.Copy.keySpoken(on: true, heard: true, mac: "Studio") == "On. Studio hears this microphone.", "Mic in the key row, its state spoken")
+/// Mic in the key row, for a paired device at a Mac that takes it (its list's 1), changed as `edit` has it.
+func key(_ edit: (inout P.Device) -> Void = { _ in }) -> Bool {
+    var d = P.Device()
+    d.connected = true
+    d.list = MicrophoneCodec.generation
+    d.state = S(state: S.idle, codecs: ["aac-eld"])
+    edit(&d)
+    return P.offersKey(d)
+}
+check(key() && key { $0.switchOn = true }, "the key while the Mac takes it, Share Microphone off or on")
+check(key { $0.state = nil } && key { $0.state = S(state: S.inUse, codecs: ["aac-eld"]) }
+      && key { $0.state = S(state: S.another, codecs: ["aac-eld"], device: "iPhone") } && key { $0.state = S(state: S.refused) },
+      "before kind 16 says anything, in use, another device's, and while the Mac rests from it")
+check(key { $0.permission = .denied }, "the permission refused: the key is there, its tap says why")
+check(!key { $0.permission = .denied; $0.list = 0 }, "but not at a Mac whose switch is off")
+check(!key { $0.list = 0 } && !key { $0.list = nil } && !key { $0.state = S(state: S.off) } && !key { $0.state = S(state: S.notReady) }
+      && !key { $0.state = S(state: S.unpaired) } && !key { $0.state = S(state: "later") },
+      "none with the Mac's switch off, an older Mac, Sill Microphone not set up, an unpaired device, a state this build does not know")
+check(!key { $0.connected = false } && !key { $0.locked = true }, "none without a session or at a locked Mac")
 
 // MARK: - The Mac's rule
 

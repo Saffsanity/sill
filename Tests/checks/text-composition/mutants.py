@@ -66,6 +66,9 @@ MUTANTS = [
      "case .text, .scrollGesture, .magnify, .rotate, .inputSource: return false\n        case .scroll: return true"),
     ("T33b a switch of the Mac's input source moves the caret", "case .text, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: return false",
      "case .text, .scroll, .scrollGesture, .magnify, .rotate: return false\n        case .inputSource: return true"),
+    ("T33c Spotlight's key leaves what was typed to be revised", "return [\"spotlight\", \"missionControl\", \"dictation\"].contains(name)",
+     "return [\"missionControl\", \"dictation\"].contains(name)"),
+    ("T33d the volume's key ends a composition", "return [\"spotlight\", \"missionControl\", \"dictation\"].contains(name)", "return !name.isEmpty"),
     # A Return or a Tab typed as text: where it ends, and the fence after it
     ("T48 a Return or a Tab typed as text forgets what was typed (b1012a17's: dictation's new line said mid-utterance typed the corrected phrase again, a second message)",
      "case .text, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: return false",

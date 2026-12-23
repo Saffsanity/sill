@@ -141,6 +141,8 @@ final class InputInjector {
             pinch(.rotate, phase, at: point(x, y, in: rect), value: degrees)
         case .inputSource(let language):
             switchInputSource(language)
+        case .specialKey(let name, let modifiers):
+            specialKey(name, modifiers: modifiers, from: device)
         }
     }
 
@@ -178,6 +180,12 @@ final class InputInjector {
 
     /// TEST ONLY: one line for an event a dry run would have posted (`testLog`).
     private func logTest(_ event: CGEvent) {
+        // The function row's media keys and volume (SpecialKeys.Button): the button and its state are in the system event's data.
+        if let button = NSEvent(cgEvent: event), button.type == .systemDefined {
+            let read = SpecialKeys.Button.read(data1: button.data1)
+            print("Test input: button \(read.type) \(read.down ? "down" : "up") (\(KeyStrokes.names(event.flags.rawValue)))")
+            return
+        }
         let what: String
         switch event.type {
         case .keyDown, .keyUp, .flagsChanged:
@@ -1095,6 +1103,36 @@ final class InputInjector {
             }
         }
         Stats.shared.bump("in.inputSource")
+    }
+
+    // MARK: An Apple keyboard's function row (issue #297)
+
+    /// One press of a key of the function row as its icon says (SpecialKeys: which events, with which flags), posted as an
+    /// Apple keyboard's own. A name this Sill does not know presses nothing. None at a locked Mac, whose lists offer none: its
+    /// login screen is not this session's.
+    private func specialKey(_ name: String, modifiers: UInt64, from device: KeyStrokes.Device) {
+        guard let key = SpecialKey(rawValue: name) else { Stats.shared.bump("in.unknownKey"); return }
+        if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
+        switch SpecialKeys.press(key, modifiers: modifiers, held: keys.heldFlags) {
+        case .keys(let strokes): post(strokes, by: device)
+        case .buttons(let buttons): post(buttons)
+        }
+    }
+
+    /// The media keys' and the volume's events: no key's, but the system event every such key makes (NSEvent's
+    /// `.systemDefined`; SpecialKeys.Button), with the tag every event of Sill's carries (`source`). Both are made before
+    /// either is posted, so none goes down without its up.
+    private func post(_ buttons: [SpecialKeys.Button]) {
+        let events = buttons.compactMap { b in
+            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(b.eventFlags)),
+                               timestamp: Self.clock(), windowNumber: 0, context: nil, subtype: SpecialKeys.Button.subtype,
+                               data1: b.data1, data2: -1)?.cgEvent
+        }
+        guard events.count == buttons.count else { return }
+        for event in events {
+            event.setIntegerValueField(.eventSourceUserData, value: DarkenPolicy.eventTag)
+            if post(event) { Stats.shared.bump("in.specialKey") }
+        }
     }
 
     // MARK: Accessibility permission

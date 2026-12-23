@@ -26,6 +26,10 @@ MUTANTS = {
     # Where the fold lies, in the way or not (2026-12-20); the page reported open flat is DuoPane's (Tests/checks/duo-pane).
     "KF9 the fold band on the cover": ("        guard onInnerDisplay, let fold else { return nil }", "        guard let fold else { return nil }"),
     "KF10 the fold band unclipped": ("        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen", "        return fold"),
+    # The fold in the space of a view further in (Settings and the bar beside iOS's status bar, 2026-12-23).
+    "MV1 the fold moved the wrong way": ("return .known(band.offsetBy(dx: x, dy: y))", "return .known(band.offsetBy(dx: -x, dy: -y))"),
+    "MV2 the fold not moved": ("return .known(band.offsetBy(dx: x, dy: y))", "return self"),
+    "MV3 the fold lost": ("guard let band, x != 0 || y != 0 else { return self }", "guard let band, x == 0 && y == 0 else { return .known(nil) }"),
     # No reload inside the keyboard's animation (keys-flash, 2026-12-21).
     "RW1 a reload at once whatever runs": ("        guard let animationEnds else { return 0 }\n        let free", "        guard let animationEnds, false else { return 0 }\n        let free"),
     "RW2 no margin past the end": ("        let free = animationEnds + keyboardReloadAfterAnimation\n", "        let free = animationEnds\n"),

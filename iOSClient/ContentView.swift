@@ -294,9 +294,7 @@ struct ContentView: View {
 ///   Share Camera rows (with `-Sill.shareCamera 1` for the switch on; it starts off at every launch):
 ///   `off`, `update`, `notready`, `unpaired`, `idle`, `inuse`, `another`, and while FaceTime wants it the
 ///   device's pauses `denied` (Open Settings), `multitasking`, `busy`, `thermal`, `nocamera`
-///   (MockCatalog.seedCamera). `-SillCameraChip on|paused` shows Share Camera's indicator over the stream
-///   (FaceTime using it, or paused), in the clipboard chip's corner; with `-SillFullScreen 1`, the camera
-///   symbol alone. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
+///   (MockCatalog.seedCamera), and the key row's Camera with it. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
 ///   photo) sends CameraPattern's moving pattern instead of the camera, on VideoToolbox's software encoder in
 ///   the simulator.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
@@ -792,6 +790,54 @@ struct MockHardware: View {
     }
 }
 
+/// DEBUG `-SillMockDots camera|microphone` (ContentView's contract): what iOS 27.3 draws on the real iPhone Duo's open inner
+/// display while an app uses its camera, which no simulator draws: the black pill over the camera with the dot in it
+/// (`DuoPosture.standInCamera`), and on its side the muted bell, the clock and the battery's ring round the Wi-Fi in the
+/// status bar's box, upright the clock and the ring at the top's end. Places measured on Noah's screenshot (2026-12-23;
+/// docs/steps/2026-12-23-row-toggles.md). A drawing for photos: nothing here touches the stream screen's own layout.
+struct MockDots: View {
+    let dot: String
+    let size: CGSize
+    static let wanted = UserDefaults.standard.string(forKey: "SillMockDots")
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if let camera = DuoPosture.standInCamera(size) {
+                Capsule().fill(Color.black)
+                    .overlay(alignment: size.width > size.height ? .trailing : .top) {
+                        Circle().fill(dot == "camera" ? Color.green : Color.orange).frame(width: 6, height: 6)
+                            .padding(size.width > size.height ? .trailing : .top, 14)
+                    }
+                    .frame(width: camera.width, height: camera.height)
+                    .offset(x: camera.minX, y: camera.minY)
+            }
+            if size.width > size.height {
+                VStack(spacing: 7) {
+                    Image(systemName: "bell.slash.fill").font(.system(size: 14))
+                    Text(verbatim: "3:00").font(.system(size: 16.5, weight: .semibold))
+                    ring
+                }
+                .frame(width: 84)
+                .offset(x: size.width - 84, y: 21)
+            } else {
+                HStack(spacing: 8) { Text(verbatim: "3:00").font(.system(size: 16.5, weight: .semibold)); ring }
+                    .frame(width: 134, height: 82)
+                    .offset(x: size.width - 134)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var ring: some View {
+        Image(systemName: "wifi").font(.system(size: 15, weight: .semibold))
+            .frame(width: 42, height: 42)
+            .overlay { Circle().trim(from: 0, to: 0.84).stroke(Color.white, lineWidth: 3) }
+    }
+}
+
 struct LayoutHarness: View {
     struct Spec {
         /// The fake screen's size; `.zero` for the window's own (`-SillLayout device`).
@@ -876,7 +922,11 @@ struct LayoutHarness: View {
                 guard n.count == 4 else { return nil }
                 return EdgeInsets(top: n[0], leading: n[1], bottom: n[2], trailing: n[3])
             }
-            let hidden = streamScreen && DuoPosture.hidesStatusBar(DuoPosture(hinge: hinge ?? .unknown).pose(size))
+            // But while the mock's microphone or camera runs, when Sill leaves it shown for iOS's dot (SystemDots).
+            let defaults = UserDefaults.standard
+            let live = SystemDotsBar.asks(defaults.string(forKey: "SillMicCase") == "inuse"
+                || defaults.string(forKey: "SillCameraCase") == "inuse" && defaults.bool(forKey: StreamClient.shareCameraKey))
+            let hidden = streamScreen && !live && DuoPosture.hidesStatusBar(DuoPosture(hinge: hinge ?? .unknown).pose(size))
             return DuoPosture.displayInsets(size, statusBarHidden: hidden)
                 .map { EdgeInsets(top: $0.top, leading: $0.leading, bottom: $0.bottom, trailing: $0.trailing) }
         }
@@ -957,6 +1007,8 @@ struct LayoutHarness: View {
                     // `-SillMockHardware 1`: an iPhone's Dynamic Island, rounded corners and home indicator drawn
                     // over the fake screen, for full screen's photos of where the hidden picture goes.
                     .overlay { if MockHardware.wanted { MockHardware(size: spec.size, insets: spec.insets) } }
+                    // `-SillMockDots camera|microphone`: what iOS draws on the Duo's inner display while either runs.
+                    .overlay { if let dot = MockDots.wanted { MockDots(dot: dot, size: spec.size) } }
                     .modifier(MockHardware.Clip())
                     .padding(1)
                     .background(Color(hex: 0x333333))

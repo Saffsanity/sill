@@ -3,7 +3,7 @@ import Foundation
 // The device's rules for Share Camera (CameraPolicy, CameraPacing; docs/camera-plan.md §6.1, §6.2 with §0's
 // settlement), compiled with Sources/StreamProtocol as one module (module.txt): the row, offering and
 // capturing over every combination of their inputs, the pause's order, the format, the heat, the bitrate and
-// its steps, the keyframes, the chip, every word; then the send budget on a virtual clock: a link of 1, 2, 5,
+// its steps, the keyframes, the key row's Camera and Flip, Mirror Camera upright however the device is held, every word; then the send budget on a virtual clock: a link of 1, 2, 5,
 // 20 and 100 Mbit/s carrying the camera and a person's taps, against the budget's promises.
 var failures = 0
 var checks = 0
@@ -294,15 +294,106 @@ do {
     } } }
 }
 
-// MARK: - The chip
+// MARK: - Camera in the key row
 
-check(P.chip(offering: true, state: inUse, capturing: true) == .on(app: "FaceTime"), "frames going: Camera, FaceTime")
-check(P.chip(offering: true, state: st("inUse"), capturing: true) == .on(app: nil), "an app Sill Camera cannot name")
-check(P.chip(offering: true, state: inUse, capturing: false) == .paused, "wanted but paused: Camera Paused")
-for s in states where s?.state != "inUse" {
-    check(P.chip(offering: true, state: s, capturing: false) == .none, "\(String(describing: s?.state)): no chip")
+for state in [nil, "idle", "inUse", "another", "later"] as [String?] {
+    check(P.offersKey(row: .enabled, state: state), "the key while the Mac takes the camera: \(state ?? "nothing said yet")")
 }
-check(P.chip(offering: false, state: inUse, capturing: false) == .none, "not offering: no chip")
+for state in ["off", "notReady", "unpaired"] {
+    check(!P.offersKey(row: .enabled, state: state), "none while the Mac says \(state)")
+}
+for row in [P.Row.hidden, .updateMac, .disabled] {
+    check(!P.offersKey(row: row, state: nil) && !P.offersKey(row: row, state: "idle"), "none where Settings has no switch to turn: \(row)")
+}
+
+// MARK: - Flip in the key row: the other of Camera: Front | Back
+
+check(P.other("front") == "back" && P.other("back") == "front", "the other camera")
+check(P.other("") == "back" && P.other("later") == "back", "a choice this build does not know is the front one, as everywhere: the other is the back one")
+check(C.flip(position: "front") == "Switch to Back Camera" && C.flip(position: "back") == "Switch to Front Camera", "VoiceOver says which camera a tap changes to")
+
+// MARK: - Mirror Camera: left to right, and upright, however the device is held
+
+/// The capture's connection as Apple describes it (AVCaptureSession.h, AVCaptureOutputBase.h): the sensor's picture turned
+/// clockwise by `videoRotationAngle`, then "mirrored about its vertical axis"; 0, 90, 180 and 270 alone taken; the mirroring
+/// never set while iOS adjusts it or where it is not supported (AVFoundation throws).
+final class Connection: CameraConnection {
+    var automaticallyAdjustsVideoMirroring = true { didSet { changes += 1 } }
+    var isVideoMirroringSupported = true
+    var isVideoMirrored = false {
+        didSet {
+            changes += 1
+            if automaticallyAdjustsVideoMirroring || !isVideoMirroringSupported { thrown += 1 }
+        }
+    }
+    var videoRotationAngle: CGFloat = 0 { didSet { changes += 1; if !isVideoRotationAngleSupported(videoRotationAngle) { thrown += 1 } } }
+    func isVideoRotationAngleSupported(_ a: CGFloat) -> Bool { [0, 90, 180, 270].contains(a) }
+    var changes = 0, thrown = 0
+    /// Where a direction on the sensor's picture (x right, y up) points in the picture that comes out.
+    func out(_ v: (Int, Int), mirrorFirst: Bool = false) -> [Int] {
+        var p = v
+        if mirrorFirst, isVideoMirrored { p.0 = -p.0 }
+        for _ in 0..<Int(videoRotationAngle / 90) { p = (p.1, -p.0) }       // a quarter turn clockwise
+        if !mirrorFirst, isVideoMirrored { p.0 = -p.0 }
+        return [p.0, p.1]
+    }
+    /// The size of the picture that comes out of a 1280 by 720 sensor.
+    var size: [Int] { videoRotationAngle == 90 || videoRotationAngle == 270 ? [720, 1280] : [1280, 720] }
+}
+/// Where the world's direction lies on the sensor of a camera whose picture is level once turned clockwise by `angle`.
+func sensor(_ v: (Int, Int), angle: CGFloat) -> (Int, Int) {
+    var p = v
+    for _ in 0..<Int(angle / 90) { p = (-p.1, p.0) }
+    return p
+}
+/// The angle RotationCoordinator gives, by posture, for a built-in camera: sideways the front and the back one's differ by half a turn.
+let postures: [(name: String, back: CGFloat, front: CGFloat)] =
+    [("upright", 90, 90), ("on its left side", 0, 180), ("on its right side", 180, 0), ("upside down", 270, 270)]
+let held = postures.flatMap { [("\($0.name), the back camera", $0.back), ("\($0.name), the front camera", $0.front)] }
+var turned = 0
+for (name, angle) in held { for mirror in [false, true] {
+    let c = Connection()
+    P.turn(c, horizon: angle, mirror: mirror)
+    let up = c.out(sensor((0, 1), angle: angle)), right = c.out(sensor((1, 0), angle: angle))
+    check(up == [0, 1], "\(name), Mirror Camera \(mirror ? "on" : "off"): up is up, got \(up)")
+    check(right == [mirror ? -1 : 1, 0], "\(name): left and right \(mirror ? "change places" : "as they are"), got \(right)")
+    check(c.thrown == 0, "\(name): nothing AVFoundation throws at")
+    let before = c.changes
+    P.turn(c, horizon: angle, mirror: mirror)
+    check(c.changes == before, "\(name): said again, nothing set")
+    // The switch while the camera runs: the mirroring alone, the picture's size as it was, so CameraStream keeps its encoder.
+    let size = c.size
+    P.turn(c, horizon: angle, mirror: !mirror)
+    check(c.changes == before + 1 && c.size == size && c.videoRotationAngle == angle && c.isVideoMirrored != mirror, "\(name): the switch sets the mirroring alone")
+    check(c.out(sensor((0, 1), angle: angle)) == [0, 1], "\(name): still upright after the switch")
+    // The device turned meanwhile: upright, and mirrored as before.
+    for (to, next) in held {
+        P.turn(c, horizon: next, mirror: !mirror)
+        check(c.out(sensor((0, 1), angle: next)) == [0, 1] && c.out(sensor((1, 0), angle: next)) == [mirror ? 1 : -1, 0], "from \(name) to \(to): upright, the mirroring kept")
+        turned += 1
+    }
+} }
+check(turned == 128, "every turn from every way of holding it, both cameras, on and off (\(turned))")
+// Not empty: a connection that mirrored before it turned would have an upright phone's picture on its head (what Noah's try
+// would show), and the same picture sideways.
+do {
+    let c = Connection()
+    P.turn(c, horizon: 90, mirror: true)
+    check(c.out(sensor((0, 1), angle: 90), mirrorFirst: true) == [0, -1], "the other order, upright: on its head")
+    P.turn(c, horizon: 180, mirror: true)
+    check(c.out(sensor((0, 1), angle: 180), mirrorFirst: true) == [0, 1], "the other order, sideways: no difference")
+    let none = Connection(); none.isVideoMirroringSupported = false
+    P.turn(none, horizon: 90, mirror: true)
+    check(!none.isVideoMirrored && none.thrown == 0 && none.videoRotationAngle == 90, "a connection that cannot mirror: level, not mirrored, nothing thrown")
+    let odd = Connection()
+    P.turn(odd, horizon: 45, mirror: true)
+    P.turn(odd, horizon: nil, mirror: true)
+    check(odd.isVideoMirrored && odd.videoRotationAngle == 0 && odd.thrown == 0, "no angle yet, or one it does not take: mirrored, the angle left alone")
+}
+check(!P.mirrorDefaultOn, "off unless turned on")
+check(C.mirror == "Mirror Camera", "its name")
+check(C.mirrorFootnote(mac: "Mac mini") == "Mirror Camera flips the camera’s picture left to right, for an app on Mac mini that shows it backwards. In a call, the others see it flipped too.",
+      "what it does, and who sees it")
 
 // MARK: - The words
 
@@ -318,7 +409,7 @@ check(note(st("notReady")) == "Sill Camera isn’t ready on Mac mini. In Sill’
 check(note(st("notReady"), row: .disabled) == note(st("notReady")),
       "not ready with the list's 0, which disables the row: kind 16's words, never the switch's")
 check(note(st("unpaired")) == "Pair this iPad with Mac mini to share its camera.", "unpaired")
-check(note(on: false) == "Lets apps on Mac mini, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and Sill shows when it’s on.",
+check(note(on: false) == "Lets apps on Mac mini, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on.",
       "the switch off: what it does")
 check(note(st("idle")) == "Apps on Mac mini can choose “Sill Camera”. The camera turns on only while one of them uses it.", "on, nothing using it")
 check(note(inUse) == "FaceTime on Mac mini is using this iPad’s camera." && note(st("inUse")) == "An app on Mac mini is using this iPad’s camera.", "in use, named or not")
@@ -335,11 +426,10 @@ check(note(inUse, pause: "busy") == "Another app is using the camera. Sill’s c
 check(note(inUse, pause: "background") == note(inUse) && note(inUse, pause: "scanner") == note(inUse), "Sill away or its scanner up: the Mac's word stands")
 check(note(st("later")) == note(st("idle")), "a later state never captures, and its words are the switch's own")
 check(C.row == "Share Camera" && C.beta == "Beta" && C.position == "Camera" && C.front == "Front" && C.back == "Back", "the row's words")
-check(C.chipTitle == "Camera" && C.chipPaused == "Camera Paused" && C.chipStop == "Stop" && C.chipStopLabel == "Stop sharing the camera"
-      && C.chipFullScreenLabel == "Camera on" && C.chipPausedLabel == "Camera paused.", "the chip's words")
-check(C.chipDetail(app: "FaceTime", mac: mac) == "FaceTime on Mac mini" && C.chipDetail(app: nil, mac: mac) == "On", "the chip's second line")
-check(C.chipLabel(app: "FaceTime", mac: mac) == "Camera on. FaceTime on Mac mini is using it."
-      && C.chipLabel(app: nil, mac: mac) == "Camera on. An app on Mac mini is using it.", "VoiceOver's")
+check(C.keySpoken(on: false, capturing: false, app: nil, mac: mac) == "Off" && C.keySpoken(on: true, capturing: false, app: "FaceTime", mac: mac) == "On",
+      "Camera in the key row, its state spoken")
+check(C.keySpoken(on: true, capturing: true, app: "FaceTime", mac: mac) == "On. FaceTime on Mac mini is using this camera."
+      && C.keySpoken(on: true, capturing: true, app: nil, mac: mac) == "On. An app on Mac mini is using this camera.", "and who uses it while it runs")
 
 // MARK: - The send budget
 

@@ -13,7 +13,7 @@ import SwiftUI
 //   Before the hinge's first report the fold alone says which display this is and whether it is
 //   folded (DuoPosture.hinge(reported:regionActive:)), so the first layout is already the pose's.
 // - The stream screen hides the status bar on the inner display in every pose
-//   (DuoPosture.hidesStatusBar, `duoStatusBar`); every other screen keeps it.
+//   (DuoPosture.hidesStatusBar, `SystemDotsBar`); every other screen keeps it.
 //
 // DEBUG: the harness's `-SillHinge closed|half|flat` stands in for all of it (ContentView's
 // LayoutHarness): a hinge, and a fold given in the fake display's named space.
@@ -79,18 +79,6 @@ extension EnvironmentValues {
 extension View {
     /// The app's root: the Duo's hinge into the environment. Nothing at all before iOS 27.1.
     func readsDuoPosture() -> some View { modifier(DuoPostureReader()) }
-
-    /// The stream screen's status bar (DuoPosture.hidesStatusBar): hidden on the inner display in
-    /// every pose, so the picture keeps the 82 pt above the fold upright and the 84 pt strip's
-    /// width sideways; shown everywhere else, as before. In a background, so that hiding and
-    /// showing it never rebuilds the screen's views; off the Duo it adds nothing.
-    func duoStatusBar(_ posture: DuoPosture, size: CGSize) -> some View {
-        background {
-            if DuoPosture.hidesStatusBar(posture.pose(size)) {
-                Color.clear.statusBarHidden(true)
-            }
-        }
-    }
 
     /// The stream screen's fold for everything under it, and, in DEBUG, one console line each time
     /// the posture changes ("duo: stream screen: book, the fold x 455.5–495.5 in the way, 951×669").
@@ -360,3 +348,64 @@ private struct DuoCoverLogger: ViewModifier {
     }
 }
 #endif
+
+/// The stream screen's status bar, as SystemDots says: hidden on the iPhone Duo's inner display in every pose
+/// (DuoPosture.hidesStatusBar), so the picture keeps the 82 pt above the fold upright and the 84 pt strip's width sideways, and in
+/// Full Screen everywhere; and in none of these while the microphone or the camera runs for the Mac, so that iOS's dot shows.
+/// In a background, so that hiding and showing it never rebuilds the screen's views.
+///
+/// DEBUG: a console line at each change of what is asked, and a second later what iOS made of it. `-SillDots none`: the bar
+/// hidden as if neither ran, to see whether iOS draws its dot without it; `-SillDots overlays`: Full Screen's home indicator
+/// left alone as well.
+struct SystemDotsBar: ViewModifier {
+    let microphone: Bool
+    let camera: Bool
+    let duo: Bool
+    let pose: DuoPosture.Pose
+    let fullScreen: Bool
+
+    private var asked: SystemDots.StatusBar {
+        SystemDots.statusBar(live: Self.asks(microphone || camera), duo: duo, poseHides: DuoPosture.hidesStatusBar(pose), fullScreen: fullScreen)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background { if asked != .system { Color.clear.statusBarHidden(asked == .hidden) } }
+            #if DEBUG
+            .task(id: line) {
+                print(line)
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes where scene.activationState == .foregroundActive {
+                    guard let bar = scene.statusBarManager else { continue }
+                    let f = bar.statusBarFrame
+                    print("dots: iOS has its status bar \(bar.isStatusBarHidden ? "hidden" : "shown"), "
+                          + "(\(Int(f.minX)), \(Int(f.minY)), \(Int(f.width))×\(Int(f.height)))")
+                }
+            }
+            #endif
+    }
+
+    private var line: String {
+        SystemDots.line(microphone: microphone, camera: camera, asked: asked, homeIndicatorFades: fullScreen && !Self.keepsOverlays,
+                        pose: pose.rawValue, fullScreen: fullScreen)
+    }
+
+    /// `live`, but for DEBUG `-SillDots none`.
+    static func asks(_ live: Bool) -> Bool {
+        #if DEBUG
+        return live && UserDefaults.standard.string(forKey: "SillDots") != "none"
+        #else
+        return live
+        #endif
+    }
+
+    /// DEBUG `-SillDots overlays`; never in Release.
+    static var keepsOverlays: Bool {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "SillDots") == "overlays"
+        #else
+        return false
+        #endif
+    }
+}

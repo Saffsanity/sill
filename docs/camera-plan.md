@@ -232,6 +232,8 @@ layouts and caps, `CameraFormat`'s and `CameraDemand`'s fields and the reasons a
    Since 2026-12-21 (`LiveSigns`) in one column with the microphone's sign and the chips, nearest the corner, so none of
    them can cover it; whatever is open but Settings, whose rows say it, over the tour and the pairing overlay included; a
    dot over an open panel too; and Stats for Nerds keeps off it.
+   **Gone since 2026-12-23** (Noah: "I dont want a symbol as iOS will already have a symbol"): iOS's green dot is the sign,
+   kept in sight in every pose and in Full Screen (`SystemDots`); Camera in the key row, or Settings, stops it.
 10. **Auto-lock** (`countsAsUse`): each second the camera captures counts as the person's use for DeviceIdlePolicy, as
     a call keeps a phone awake (§18 Q13).
 11. **The words** (`Copy`): every device sentence of §11.
@@ -379,7 +381,7 @@ From the activation request's outcome, its properties and the CMIO device's pres
 - `CameraCapture.swift` (new; A463/F463): `AVCaptureSession` on `sill.camera.session`; the front wide camera (the back
   one by the row); the active format for the size and rate; `AVCaptureDevice.RotationCoordinator` (iOS 17) setting
   the output connection's `videoRotationAngle`, so buffers arrive upright; not mirrored (apps on the Mac mirror their
-  own self-view); `centerStageControlMode = .cooperative` on iPads that have it; observers for interruptions (began,
+  own self-view) unless Mirror Camera is on (§24.6); `centerStageControlMode = .cooperative` on iPads that have it; observers for interruptions (began,
   ended, their reasons), runtime errors and `systemPressureState`; never `isMultitaskingCameraAccessEnabled` unless
   `isMultitaskingCameraAccessSupported` (Stage Manager on an external display), and never the `voip` mode.
 - `CameraEncoder.swift` (new; A464/F464): `VTCompressionSession` HEVC Main, real time, no frame reordering,
@@ -392,7 +394,7 @@ From the activation request's outcome, its properties and the CMIO device's pres
   `camera` (`hostCameraChanged`); type 3 read on the network queue; offers, epochs, frames; `cameraMoved()` from
   `finishMove`; `resetCamera()` from `tearDown`; the pacing through `SessionLink`; ClientStats' fields; DeviceIdle's
   use; DEBUG console lines `camera: …`.
-- `CameraChip.swift` (new; A467/F467): the indicator and its Stop.
+- `CameraChip.swift` (the indicator and its Stop): gone since 2026-12-23; `SystemDots.swift` has its place (A467/F467).
 - `SessionLink.swift`: `sendCamera(_:budget:) -> Bool`, which refuses under a fence or a hold (never appends to
   `waiting`) and over the budget, and counts the camera's bytes sent and taken under its lock.
 - `StreamClient.swift` (the hooks above), `HostSettingsPanel.swift` (the rows), `StreamScreen.swift` and
@@ -427,21 +429,23 @@ drawn once per state.
 | Setting | Where | Key | Default | Notes |
 |---|---|---|---|---|
 | Share Camera | the device's Settings panel, This iPad (This iPhone), after Share Clipboard | `Sill.shareCamera` (#193's) | off | per device, never sent; shown while the Mac says `camera` |
-| Camera (Front, Back) | under Share Camera while it is on | `Sill.cameraPosition` | `front` | sent as `position` |
+| Camera (Front, Back) | under Share Camera while it is on; Flip beside Camera in the key row changes the same choice (2026-12-23) | `Sill.cameraPosition` | `front` | sent as `position` |
+| Mirror Camera | under Camera: Front \| Back, while Share Camera is on | `Sill.cameraMirrored` | off | per device, never sent; either camera; at once while the camera runs (§24.6) |
 | Use iPhone and iPad cameras | Sill.app, Settings › Streaming, "Camera and Microphone (beta)" (§0; Devices in the first draft) | `deviceCamera` (`me.saffer.sill.mac`) | off | the Mac's alone; installs Sill Camera when turned on; applies at once |
 | Crop an upright picture to fill the frame | the same section, while the switch above it is on | `cameraFillsUpright` (`me.saffer.sill.mac`) | on | §24.3: off, the whole upright picture with black at its sides; the Mac's alone; applies with the next picture |
 | Remove Sill Camera… | the same section | none | | deactivates the extension (macOS may ask for an administrator) |
 
 DEBUG only: `-SillCameraCase off|idle|inuse|another|notready|unpaired|denied|paused|thermal|nocamera`,
-`-SillCameraChip on|paused|fullscreen`, `-SillCameraSource pattern`, `-Sill.shareCamera 1`. TEST ONLY on a test host:
+`-SillCameraSource pattern`, `-Sill.shareCamera 1`. TEST ONLY on a test host:
 the three `SILL_TEST_CAMERA*` variables (§7).
 
 ## 11. Every sentence shown to a person
 
 **The device** (`CameraPolicy.Copy`; "iPad" is the device's word, ‹Mac› the Mac's name):
-- Row: "Share Camera", with a "Beta" tag as Send Audio has. Under it while on: "Camera", Front | Back.
+- Row: "Share Camera", with a "Beta" tag as Send Audio has. Under it while on: "Camera", Front | Back, and since
+  2026-12-23 "Mirror Camera" (§24.6).
 - Footnotes:
-  - off: "Lets apps on ‹Mac›, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and Sill shows when it’s on."
+  - off: "Lets apps on ‹Mac›, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on."
   - on, waiting: "Apps on ‹Mac› can choose “Sill Camera”. The camera turns on only while one of them uses it."
   - on, in use: "‹FaceTime› on ‹Mac› is using this iPad’s camera." (no name known: "An app on ‹Mac› is using this iPad’s camera.")
   - another: "‹iPhone› is ‹Mac›’s camera now. Turn Share Camera off and on to use this iPad instead."
@@ -585,7 +589,7 @@ each type 3 printed on a line. The fixture: three seconds of a 640×360 test pat
 - G1: the Settings row in each `-SillCameraCase` (mock only, through `Scripts/harness-photos.sh` on the agents' pair):
   the Duo's 951×669, 669×951, 466×678 and 678×466, the iPad's 1133×744 and 744×1133, an iPhone's 393×852, at the
   default text size and accessibility extra large, with `-SillSettingsScroll camera`.
-- G2: the chip (`-SillCameraChip on|paused|fullscreen`) in landscape, the portrait halves, a phone upright and the
+- G2 (until 2026-12-23): the chip in landscape, the portrait halves, a phone upright and the
   Duo's laptop pose, clear of the clipboard's chip and the link's line.
 - G3: `-SillRenderPreviews` from the bare `SillMenuBar` binary: the Devices pane's Camera section in every
   `CameraExtensionState`, macOS 14's and 15's approval words; the card's camera line. Nothing is activated.
@@ -1172,6 +1176,17 @@ samples. Its own code was read for a refusal by format on the way out, and has n
 with this in it (Sill Camera updates with it): Photo Booth, then QuickTime Player's New Movie Recording, each on Sill Camera with
 the iPhone upright and then sideways. The picture fills the frame, and the log has one "Camera: ‹app› shows ‹iPhone›'s picture"
 line for each; if words show instead, the line that says why is the one to send.
+
+**24.6 Mirror Camera (2026-12-23).** Noah: "Also add the ability to flip the cameras image off by default as a toggle in
+settings". A switch of the device's under Camera: Front | Back, off unless turned on, for either camera: the pictures go left to
+right, to every app on the Mac. The place is the capture connection's own mirroring; nothing of it goes on the wire and the Mac
+knows nothing of it. The angle that keeps the picture upright is the same with it on: `AVCaptureVideoDataOutput` turns the
+pictures themselves, and `isVideoMirrored` mirrors the video that flows through the connection about its vertical axis
+(AVCaptureSession.h, AVCaptureOutputBase.h), which is the turned picture's. Were it the other way round, a phone held upright
+would send a picture on its head, and one held sideways the same picture as now. Turned while the camera runs, only the
+mirroring is set: the same format, size, encoder and epoch, no keyframe; the first mirrored picture is an ordinary, larger
+frame. `CameraPolicy.turn` is the rule, on the start, on each turn of the device and on the switch; the `camera` check runs it on
+a stand-in for the connection in every posture, with either camera, through every turn between them.
 
 ## Progress
 

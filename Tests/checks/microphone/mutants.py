@@ -28,7 +28,15 @@ MUTANTS = [
     ("offers taken while refused", "HostSettings.swift", "public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse].contains(state) }", "public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse, Self.refused].contains(state) }"),
     ("the list's microphone never kept", "Switcher.swift", "    public var microphone: Int?\n", "    public var microphone: Int? { get { nil } set {} }\n"),
     ("the card's session one off", MP, "            return id\n        }\n\n        // MARK: Events", "            return id + 1\n        }\n\n        // MARK: Events"),
-    ("the sign says another word", MP, 'public static let light = "Microphone"', 'public static let light = "Mic"'),
+    # Mic in the key row.
+    ("heard not spoken", MP, 'on ? (heard ? "On. \\(mac) hears this microphone." : "On") : "Off"', 'on ? "On" : "Off"'),
+    ("the key's state turned round", MP, 'on ? (heard ? "On. \\(mac) hears this microphone." : "On") : "Off"', 'on ? "Off" : (heard ? "On. \\(mac) hears this microphone." : "On")'),
+    ("Mic at a Mac whose switch is off", MP, "let list = d.list, list >= MicrophoneCodec.generation else { return false }", "d.list != nil else { return false }"),
+    ("Mic at a locked Mac", MP, "guard d.connected, !d.locked, let list = d.list, list", "guard d.connected, let list = d.list, list"),
+    ("Mic without a session", MP, "guard d.connected, !d.locked, let list = d.list, list", "guard !d.locked, let list = d.list, list"),
+    ("Mic on an unpaired device", MP, "MicrophoneState.notReady?, MicrophoneState.unpaired?: return false", "MicrophoneState.notReady?: return false"),
+    ("Mic before Sill Microphone is set up", MP, "MicrophoneState.notReady?, MicrophoneState.unpaired?: return false", "MicrophoneState.unpaired?: return false"),
+    ("Mic only while Share Microphone is on", MP, "        guard d.connected, !d.locked, let list = d.list, list", "        guard d.switchOn, d.connected, !d.locked, let list = d.list, list"),
     # The device.
     ("offers without the permission", MP, "d.switchOn && d.permission == .granted && macTakes(d)", "d.switchOn && macTakes(d)"),
     ("offers from a window not chosen", MP, "macTakes(d) && d.chosen && (d.state", "macTakes(d) && (d.state"),

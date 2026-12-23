@@ -4757,6 +4757,8 @@ package final class StreamCoordinator {
         case .key(_, let down, _): guard down else { return }; needsFocus = true
         // A switch of the input source is a key too: with macOS's per-window sources it belongs to the app in front.
         case .text, .inputSource: needsFocus = true
+        // A key of the function row as its icon says is macOS's own; only dictation writes into the app in front.
+        case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true
         }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - lastRaiseCheck > 0.5 else { return }     // a burst of keys or scroll ticks is one check
@@ -8214,6 +8216,8 @@ package final class StreamCoordinator {
         case .text: return .text
         // A switch of the input source closes none of them, as Caps Lock at the Mac does not.
         case .inputSource: return .keyUp
+        // Mission Control's key closes what a gesture opened, as a key at the Mac does.
+        case .specialKey: return .keyDown
         }
     }
 
@@ -8262,6 +8266,8 @@ package final class StreamCoordinator {
         // Caps Lock switches it, so that a device's does too.
         list.inputSource = InputSource.generation
         list.capsLockSwitches = injector.inputSources.capsLockSwitches ? true : nil
+        // This host presses an Apple keyboard's function row as its icons say (SpecialKeys, issue #297).
+        list.specialKeys = SpecialKey.generation
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation

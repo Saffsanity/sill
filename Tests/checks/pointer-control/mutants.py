@@ -39,6 +39,7 @@ MUTANTS = [
     ("a scroll gesture moves nothing", CONTROL, "        case .pointer, .scroll, .scrollGesture, .magnify, .rotate: return true\n        case .text, .key, .inputSource: return false\n",
      "        case .pointer, .scroll, .magnify, .rotate: return true\n        case .text, .key, .inputSource, .scrollGesture: return false\n"),
     ("a switch of the input source moves the pointer", CONTROL, "        case .text, .key, .inputSource: return false\n", "        case .text, .key: return false\n        case .inputSource: return true\n"),
+    ("the volume's key moves the pointer", CONTROL, "        case .specialKey: return false\n", "        case .specialKey: return true\n"),
     ("an undecodable payload moves the pointer", CONTROL, ".map(movesPointer) ?? false", ".map(movesPointer) ?? true"),
     # The fraction
     ("inside judged after rounding", CONTROL, "let inside = x >= 0 && x < 1 && y >= 0 && y < 1",

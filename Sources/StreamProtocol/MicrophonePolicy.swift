@@ -227,6 +227,17 @@ public enum MicrophonePolicy {
         }
     }
 
+    /// Whether the key row has Mic (PhoneKeyRow, ShareKeys): while this Mac takes this device's microphone, its switch on, Sill
+    /// Microphone set up and this device paired, whatever Share Microphone says here: the key is what turns that on and off.
+    /// Never dimmed: where the row in Settings would be, or would say why not, there is no key.
+    public static func offersKey(_ d: Device) -> Bool {
+        guard d.connected, !d.locked, let list = d.list, list >= MicrophoneCodec.generation else { return false }
+        switch d.state?.knownState {
+        case MicrophoneState.off?, MicrophoneState.notReady?, MicrophoneState.unpaired?: return false
+        default: return true
+        }
+    }
+
     // MARK: - The Mac
 
     /// The Mac's rule as a reducer: the receiver pushes in what happens (a session joins or leaves, a kind 48's
@@ -701,10 +712,10 @@ public enum MicrophonePolicy {
         }
         public static let denied = "Sill isn’t allowed to use the microphone. You can allow it in Settings."
         public static let openSettings = "Open Settings"
-        /// The sign over the stream while ‹Mac› hears this device's microphone (MicrophoneLight), and what VoiceOver
-        /// says of it.
-        public static let light = "Microphone"
-        public static func lightSpoken(mac: String) -> String { "\(mac) hears this microphone" }
+        /// The state VoiceOver reads after "Share Microphone" on the key row's Mic; `heard`: an app on ‹Mac› uses it now.
+        public static func keySpoken(on: Bool, heard: Bool, mac: String) -> String {
+            on ? (heard ? "On. \(mac) hears this microphone." : "On") : "Off"
+        }
         public static func paused(device: String) -> String { "Paused during the call on this \(device)." }
         public static func noInput(device: String) -> String { "This \(device) has no microphone to use right now." }
         public static let otherWindow = "Your other Sill window sends the microphone."

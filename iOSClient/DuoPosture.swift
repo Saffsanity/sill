@@ -31,6 +31,12 @@ enum FoldInfo: Equatable {
         return nil
     }
 
+    /// The same fold in the space of a view whose origin is `x`, `y` back from this one's (minus: further on).
+    func moved(x: CGFloat, y: CGFloat) -> FoldInfo {
+        guard let band, x != 0 || y != 0 else { return self }
+        return .known(band.offsetBy(dx: x, dy: y))
+    }
+
     /// A fold down the middle of a screen held sideways: the book pose.
     var verticalBand: CGRect? {
         guard let band, band.height > band.width else { return nil }
@@ -132,7 +138,7 @@ struct DuoPosture: Equatable {
     /// width, so Sill has all 951 pt and the book pose's bar keeps its regular size (`bookBar`). It
     /// stays on the cover, as on an iPhone, and on every other screen in every pose (the connect
     /// screen keeps the clock and the Wi-Fi it asks about). The alternatives: `pose == .laptop ||
-    /// pose == .flatPortrait` here keeps it sideways; dropping StreamScreen's `.duoStatusBar` line
+    /// pose == .flatPortrait` here keeps it sideways; dropping it from StreamScreen's `SystemDotsBar`
     /// keeps it everywhere.
     static func hidesStatusBar(_ pose: Pose) -> Bool {
         pose == .laptop || pose == .flatPortrait || pose == .book || pose == .flatLandscape
@@ -759,6 +765,19 @@ extension DuoPosture {
         if word == "column" { return [lens, CGRect(x: 382, y: 0, width: 84, height: 678)] }
         if let bottom = word.flatMap({ Double($0) }) { return [lens, CGRect(x: 382, y: 0, width: 84, height: CGFloat(bottom))] }
         return [lens, CGRect(x: 384, y: 0, width: 82, height: 84)]
+    }
+
+    /// The inner display's camera as the real iPhone Duo reports it on iOS 27.3, a reserved region of kind occlusion, inactive
+    /// while nothing uses the camera (DEBUG consoles of 2026-12-20 to 22): (658.6, 22.4, 62×39.5) on its side and
+    /// (22.4, 230.4, 39.5×62) upright, the same place turned; exactly the black pill iOS draws there while the camera runs
+    /// (658.6 to 720.6 by 22.5 to 62 on Noah's screenshot of 2026-12-23). The iOS 27.1 simulator's is another: (677.3, 21,
+    /// 58×37). Nil at any other size. Only the harness uses it.
+    static func standInCamera(_ size: CGSize) -> CGRect? {
+        switch (size.width, size.height) {
+        case (951, 669): return CGRect(x: 658.6, y: 22.4, width: 62, height: 39.5)
+        case (669, 951): return CGRect(x: 22.4, y: 230.4, width: 39.5, height: 62)
+        default: return nil
+        }
     }
 
     /// The safe area (top, leading, bottom, trailing) each of the Duo's displays gives Sill, as the

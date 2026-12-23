@@ -83,14 +83,15 @@ enum SettingsMenus {
         case statsForNerds
         // Sound, Camera and Microphone (Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the
         // other section as Files and Photos").
-        /// Send Audio, with Mute under it; Share Camera, with Front | Back under it; Share Microphone.
+        /// Send Audio, with Mute under it; Share Camera, with Front | Back and Mirror Camera under it; Share Microphone.
         case sendAudio, camera, microphone
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
-        /// The Keys group: Arrow Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        /// The Keys group: Arrow Keys, Function Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
+        /// Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
@@ -343,6 +344,7 @@ enum SettingsMenus {
             add("text fields")
             add("the clipboard", h.clipboard)
             add("arrow keys", h.arrowKeys)
+            add("function keys")
             add("the Apps list")
             add("modifier keys")
             add("dictated line breaks")

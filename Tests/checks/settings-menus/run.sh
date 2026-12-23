@@ -4,7 +4,7 @@
 # Resolution, Frame Rate and Full Screen, the pages' order and each page's order rules, which menus show on which
 # device and Mac, the summaries' words, where each harness argument lands; and HostSettingsPanel drawing what it says
 # (every row behind its own AnyView, the old one-builder parts gone, Disconnect on the first screen alone), Recording's
-# footnote naming Send Audio's menu as it is called, and the app's 16 MB main-thread stack (the iOS 27.3 crash) in both
+# footnote naming Send Audio's menu as it is called, Mirror Camera under Camera: Front | Back, and the app's 16 MB main-thread stack (the iOS 27.3 crash) in both
 # builds.
 #   Tests/checks/settings-menus/run.sh             compile and run the check
 #   Tests/checks/settings-menus/run.sh --mutants   one-line mutants of SettingsMenus.swift and the panel; each must fail it
