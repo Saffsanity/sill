@@ -26,7 +26,6 @@ fullscreen-panel    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -S
 phone-fullscreen    -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillFullScreen 1 -SillStats full
 older-mac           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac old
 mac-battery         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac battery
-mac-busy            -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac busy
 recording-light     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats compact -SillRecording on
 panel-light         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full --appearance=light
 settings-row        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll stats --wait=5 --appearance=dark
