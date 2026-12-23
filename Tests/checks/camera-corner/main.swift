@@ -534,5 +534,53 @@ got.lock.unlock()
 check(said == [MacBattery(percent: 57), MacBattery(percent: 58, charging: true), .noBattery, nil, MacBattery(percent: 9)],
       "each change handed on once, a repeat never: \(said)")
 
+// MARK: iOS's disc at the cover's camera, while a dot shows (Noah, 2026-12-23: "make the picture smaller so that it doesn't
+// overlap in portrait and landscape"; next/row-toggles/noah-*.jpg)
+let boxUp = r(384, 0, 82, 84), boxSide = r(0, 0, 84, 82), lensTurned = r(611.7, 399.7, 37, 37)
+let discUp = C.disc([lensUp, boxUp], screen: screenUp), discSide = C.disc([lensSide, boxSide], screen: screenSide)
+check(near(discUp, r(395.7, 25.3, 45, 66.09), 0.02) && near(discSide, r(25.3, 25.3, 45, 66.09), 0.02),
+      "down from the lens both ways up, to 87.4 as measured, and 4 pt: \(String(describing: discUp)) \(String(describing: discSide))")
+check(near(C.disc([lensTurned, r(594, 384, 84, 82)], screen: screenSide), r(607.7, 374.61, 45, 87.18), 0.02), "the other way round: as far up as down")
+check(C.disc(nil, screen: screenUp) == nil && C.disc([lensUp], screen: screenUp) == nil, "no camera read: no disc")
+// Full Screen: the Virtual Desktop sized to the space, and the shapes of the table.
+let vdUp = CGSize(width: 1398, height: 1810), vdSide = CGSize(width: 2034, height: 1174)
+let vdUpNow = C.fullScreenPicture(roomsUp, video: vdUp, disc: discUp), vdSideNow = C.fullScreenPicture(roomsSide, video: vdSide, disc: discSide)
+check(near(vdUpNow, r(6.43, 91.39, 453.13, 586.61), 0.1), "upright: the Virtual Desktop's picture under the disc, in the middle, 0.972 of its size: \(vdUpNow)")
+check(near(vdSideNow, r(14.48, 91.39, 649.04, 374.61), 0.1), "on its side: the same, 0.957: \(vdSideNow)")
+for (shape, rooms) in [(vdUp, roomsUp), (vdSide, roomsSide)] {
+    check(C.fullScreenPicture(rooms, video: shape, disc: nil) == C.fullScreenPicture(rooms, video: shape), "no disc: the regular, largest size")
+}
+check(C.fullScreenPicture(roomsUp, video: shapes[0].1, disc: discUp) == C.fullScreenPicture(roomsUp, video: shapes[0].1)
+      && C.fullScreenPicture(roomsSide, video: shapes[2].1, disc: discSide) == C.fullScreenPicture(roomsSide, video: shapes[2].1),
+      "a picture the disc does not reach (16:9 upright, 4:3 beside the camera) stays as it is")
+let wide = C.fullScreenPicture(roomsSide, video: shapes[1].1, disc: discSide)
+check(near(wide, r(0, 91.39, 678, 290.57), 0.02), "21:9 on its side: moved 4 pt down, no smaller: \(wide)")
+check(near(C.fullScreenPicture(roomsSide, video: .zero, disc: discSide), r(0, 91.39, 678, 374.61), 0.02), "no picture yet: the room under the disc")
+// With the controls: on its side the panel is edge to edge under the bar (78 pt), upright it is beside the column.
+let barPanel = r(0, 78, 678, 388)
+check(abs(C.discInset(panel: barPanel, video: CGSize(width: 1608, height: 1000), disc: discSide) - 13.39) < 0.02, "under the bar: 13.4 pt lower")
+check(abs(C.discInset(panel: barPanel, video: .zero, disc: discSide) - 13.39) < 0.02, "no picture yet: as one that fills the panel")
+check(abs(C.discInset(panel: barPanel.offsetBy(dx: -84, dy: 0), video: vdSide, disc: discSide?.offsetBy(dx: -84, dy: 0)) - 13.39) < 0.02, "in the reader's own space")
+check(C.discInset(panel: barPanel, video: vdSide, disc: nil) == 0, "no disc: 0")
+check(C.discInset(panel: barPanel, video: CGSize(width: 1200, height: 1600), disc: discSide) == 0, "a tall window in the middle, clear of it: 0")
+check(C.discInset(panel: r(8, 8, 366, 229), video: CGSize(width: 1600, height: 1000), disc: discUp) == 0, "upright with the controls the picture is beside the column: 0")
+check(C.discInset(panel: r(8, 86, 578, 372), video: vdSide, disc: C.disc([lensTurned, r(594, 384, 84, 82)], screen: screenSide)) == 0, "the other way round, beside it: 0")
+check(C.discInset(panel: r(0, 78, 678, 388), video: vdSide, disc: r(300, 420, 45, 45)) == 0, "never down to a disc in the lower half")
+// The sweep of above, with the disc: never under it or the hole, its shape, on the screen, no larger than at rest, only as small as
+// the room under the disc makes it, and untouched where the disc does not reach it.
+var discFailures = 0
+for ratio in stride(from: 0.2, through: 5.0, by: 0.05) {
+    let shape = CGSize(width: 1000 * ratio, height: 1000)
+    for (rooms, lens, box) in [(roomsUp, lensUp, boxUp), (roomsSide, lensSide, boxSide), (roomsTurned, lensTurned, r(594, 384, 84, 82))] {
+        let sc = rooms.screen, d = C.disc([lens, box], screen: sc)!
+        let rest = C.fullScreenPicture(rooms, video: shape), p = C.fullScreenPicture(rooms, video: shape, disc: d)
+        var ok = !onHole(p, d) && !onHole(p, rooms.hole) && abs(p.width / p.height - ratio) < 0.001 && p.minX >= -0.001 && p.minY >= -0.001
+            && p.maxX <= sc.maxX + 0.001 && p.maxY <= sc.maxY + 0.001 && p.width <= rest.width + 0.001 && p.width >= rest.width * 0.95
+        if !onHole(rest, d) { ok = ok && p == rest }
+        if !ok { discFailures += 1; print("  disc: \(ratio) on \(sc.size): \(p), at rest \(rest)") }
+    }
+}
+check(discFailures == 0, "the disc: every shape clear of it, in every way of holding the cover")
+
 print(failures == 0 ? "camera-corner: all \(checks) checks pass" : "camera-corner: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

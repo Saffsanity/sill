@@ -695,6 +695,9 @@ draws as a dim rectangle; `-SillPencilPointer 1` is Q2's flip),
 (what the mock Mac says of this device's camera and what the camera does, for Share Camera's rows; with
 `-Sill.shareCamera 1` the switch on, which otherwise starts off at every launch; `-SillSettingsScroll camera`
 scrolls the panel to the rows; the key row's Camera with it; nothing captures in the harness),
+`-SillMockDots microphone|front|back` (at the Duo's four sizes, what iOS draws on the real one while that runs: the inner display's
+pill or small dot, the cover's disc; a drawing alone, what makes way follows `-SillMicCase inuse`, `-SillCameraCase inuse` and
+`-Sill.cameraPosition`; the console's `dots:` lines say what does),
 `-SillCameraTapAt <s>[,<s>…]` (the mock's Share Camera turned on or off at those seconds as the key row's Camera does, its
 capture with it; the console's `picture:` lines say every place the picture's panel is laid out at), `-SillCameraSource pattern` (a
 live session only, never a photo: CameraPattern's moving pattern instead of the camera, on VideoToolbox's

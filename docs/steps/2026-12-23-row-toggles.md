@@ -40,20 +40,44 @@ show sideways."
 - **The signs are gone**: the orange Microphone, the Camera strip with Stop, Full Screen's camera symbol, "Camera Paused".
   `LiveSigns` is `ChipCorner` now (only how far a chip keeps from the recording's light). Stopping the camera with no key row
   on screen is Settings › Share Camera.
-- **iOS's dots** show with the status bar hidden: Noah's four screenshots of his Duo (docs/iphone-duo-plan.md). So Sill hides
+- **iOS's dots** show with the status bar hidden: Noah's sixteen screenshots of his Duo (docs/iphone-duo-plan.md). So Sill hides
   the bar exactly as before this branch, on the Duo's inner display in every pose and in Full Screen, whatever runs. Tried first and
-  taken out the same night: leaving the bar shown while either ran (`SystemDots`), its strip kept clear by the bar, Settings and
-  the picture, then the bar parted around the camera's pill (`BarParting`, 48695a95c). It brought the black band on the
-  cover sideways, the clock and a wide pill over the inner display's bar, and the picture's jump as the camera stopped.
+  taken out the same night: leaving the bar shown while either ran; it brought the clock over the picture and the picture's
+  jump as the camera stopped.
+- **The bar parts around iOS's pill** (`SystemDots.partsBar`, `BarParting`): only while the front camera runs on the inner display held
+  sideways, open flat or half folded, and the bar shows. Noah, of the first cut (48695a95c): "The icons moved for the camera (good) but
+  this should only happen when the camera is on the inside screen in landscape (and it is happening when the rear camera is in
+  use, bad)". Spotlight ends 8 pt before the pill and all before it moves 122 pt left with it, the thumbnails' room 361 to 239
+  pt; Desktop and Settings already stand at the bar's end with the status bar hidden, 64 pt after the pill. "Front" is iOS's virtual
+  front camera: the inner display's while the Duo is open, the cover's while it is closed, where no bar parts.
+- **The cover's picture keeps clear of iOS's disc** (`SystemDots.disc`, `CameraCorner.disc`, `discInset`): while the microphone or a camera runs
+  and the Duo is closed. Noah: "The outer screen you should avoid it when it is shown. Make the picture smaller so that it doesn't
+  overlap in portrait and landscape." The disc reaches 2.14 lens radii down from the lens's centre (measured: iOS does not report it),
+  the picture keeps 4 pt from it. In Full Screen it goes from 74.3 to 91.4 pt down (a Virtual Desktop's picture 0.972 of its size upright,
+  0.957 sideways); sideways under the bar from 78 to 91.4 (0.966); upright with the controls it is beside the disc and stays. A picture
+  the disc does not reach stays as it is. Never on the inner display (Noah: "you should not avoid the camera pill on the inner
+  screen").
+- **The Virtual Desktop keeps its size meanwhile**: the Mac is told the panel as without the disc, so its windows are not laid out again
+  and the stream does not restart each time an app listens; the picture is scaled by 3 to 4 percent instead, a little softer than pixel
+  for pixel. Resizing it would keep it sharp (`full-side-resized`, `full-up-resized` in the photos).
+- **One move each way** (`DotLinger`): as either starts, and 2 s after it stopped, when iOS's own has gone; stopping and starting again
+  within that moves nothing. At once under Reduce Motion.
+- **The black band of Full Screen on the cover sideways** is its rule, not the strip: Noah, 2026-12-21, "use all available area as
+  long as you're not cutting it away with the camera hole", and of the Virtual Desktop there "closer to the 16 by 9 image". So the picture
+  has the whole width, 678 pt, from 8 pt under the lens (74.3) down. Going to the edge beside the camera (the rule of 2026-12-20) is
+  the picture's under the bar, where the bar fills that band. Beside the camera in Full Screen it would be 604 by 466, taller than
+  16:9, with the black in a column at the camera's side instead.
 - **App Review 2.5.14** (a clear sign while recording) rests on iOS's dot now.
 - Merging #594: conflicts in PortraitStreamScreen, HostSettingsPanel, SettingsMenus, the settings-menus check and LAYOUT.md, both
   sides kept (Function Keys right after Arrow Keys, then Keyboard When Apps Opens).
 
 Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 162 lines (19,884 of the halves' rows, 20,000 random rows
 and slides) and the 41 mutants of what changed last (two survived first: a group's own count and order, now checked); Mirror Camera's rule in `camera`, on a stand-in for the capture connection
-written from Apple's headers. Queued as this was written: `run-all`, all the mutants, the photos (`row-toggles-duo.cases`).
+written from Apple's headers. `system-dots` 377 checks, all 34 mutants
+caught (one per case in which the bar must stand still); `camera-corner` 1,223, the disc's 14 mutants caught. Queued as this was written: `run-all`, all the mutants, the photos (`row-toggles-duo.cases`).
 
-Not verified: the camera's green dot on the inner display sideways (seen only with the bar shown, as a wide pill over
-Spotlight and Desktop). If it is that wide with the bar hidden too, `BarParting` is in 48695a95c. Mirror Camera and Flip on a real
+Not verified: any of it on the Duo since the parting's condition and the disc's rule were written. How long iOS keeps its dot after
+the microphone or the camera stops (2 s is assumed). The disc with the cover the other way round (room is kept above and below
+the lens). A small picture pinched larger under the bar can reach under the disc. Mirror Camera and Flip on a real
 camera: Apple's headers do not say in so many words that the turn comes before the mirroring; if it does not, a phone held upright
 sends a picture on its head with Mirror Camera on, and the angle's opposite is the fix (one line in `CameraPolicy.turn`).
