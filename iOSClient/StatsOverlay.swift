@@ -100,7 +100,7 @@ final class StatsSampler: ObservableObject {
             self.client = client
             if !watchesBattery { watchesBattery = true; BatteryWatch.hold() }
             client.displayView.countsRefreshes = true
-            subscription = client.$linkStats.sink { [weak self] stats in self?.tick(stats) }
+            subscription = client.linkSeconds.sink { [weak self] stats in self?.tick(stats) }
         } else {
             if subscription != nil { self.client?.displayView.countsRefreshes = false }
             subscription = nil

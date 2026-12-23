@@ -11,6 +11,8 @@ import Foundation
 ///   `fullScreen`, `version`…), stands in the middle, as a finger would leave them;
 /// * `swipe <0…1>` — a finger's swipe in from the leading edge, holding the page drawn back that share of the width;
 /// * `lift` — that finger lifted: the page goes back;
+/// * `roll <s>` — the rows scrolled up and down for that long, a step at each refresh, as a finger that never rests would
+///   (SettingsPace.roll), for the frames' count (`-SillSettingsFrames 1`);
 /// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
 ///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
 ///   simulator.
@@ -22,6 +24,7 @@ enum SettingsHarness {
         case scrollToRow(SettingsMenus.Row)
         case swipe(CGFloat)
         case lift
+        case roll(Double)
         case turn(CGSize, FoldInfo)
     }
 
@@ -52,6 +55,7 @@ enum SettingsHarness {
             return what.flatMap(SettingsMenus.Row.init(rawValue:)).map(Step.scrollToRow)
         case "swipe": return what.flatMap { Double($0) }.map { Step.swipe(CGFloat($0)) }
         case "lift": return .lift
+        case "roll": return what.flatMap { Double($0) }.map(Step.roll)
         case "turn":
             let sides = (what ?? "").split(separator: "x").compactMap { Double($0) }
             guard sides.count == 2 else { return nil }

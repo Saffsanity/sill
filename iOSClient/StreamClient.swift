@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Network
 import QuartzCore
@@ -497,8 +498,36 @@ final class StreamClient: ObservableObject {
     /// What this device measured over the last second: frames, frame age and round trip. The
     /// network queue closes a window every second while connected and publishes it here; nil
     /// before the first one closes and after a disconnect. The HUD shows it, and
-    /// `ClientStatsReporter` sends each one to the host exactly once. Main thread.
-    @Published private(set) var linkStats: LinkStats?
+    /// `ClientStatsReporter` sends each one to the host exactly once, both from `linkSeconds`. Main thread.
+    private(set) var linkStats: LinkStats? {
+        get { linkSeconds.value }
+        set {
+            // Under Settings only its header shows any of it, and only from afar (the round trip).
+            if !underSettings || remoteRoute != nil { objectWillChange.send() }
+            linkSeconds.send(newValue)
+        }
+    }
+    /// Each second as it closes (`linkStats`), whoever draws.
+    let linkSeconds = CurrentValueSubject<LinkStats?, Never>(nil)
+
+    /// Settings covers the stream screen, from its opening until it has gone (SettingsPace.covers). Meanwhile what only the
+    /// screen under it shows is not published: each publish draws that whole screen and Settings anew, which is a frame or
+    /// more late in whatever Settings is moving (Noah, 2026-12-23: "The settings menu looks low frame rate when it appears and
+    /// is in use"). The windows' pictures wait here and are shown as Settings goes. Main thread.
+    var underSettings = false {
+        didSet {
+            guard !underSettings, !waitingThumbnails.isEmpty else { return }
+            let live = Set(windows.map(\.id)), came = waitingThumbnails.filter { live.contains($0.key) }
+            waitingThumbnails = [:]
+            if !came.isEmpty { thumbnails.merge(came) { $1 } }
+        }
+    }
+    private var waitingThumbnails: [UInt32: UIImage] = [:]
+
+    /// A window's new picture. Main thread.
+    func showThumbnail(_ image: UIImage, of window: UInt32) {
+        if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }
+    }
 
     /// The Settings panel's slow-link callout (docs/remote-access-plan.md §7.11): on a remote route,
     /// the median of the last five one-second round-trip medians is over 250 ms
@@ -5615,11 +5644,14 @@ final class StreamClient: ObservableObject {
                 }
                 self.retitleSession()
                 let previous = self.active
-                self.windows = list.windows
-                self.active = list.active
+                // Under Settings only what changed (`underSettings`).
+                if !self.underSettings || self.windows != list.windows { self.windows = list.windows }
+                if !self.underSettings || self.active != list.active { self.active = list.active }
                 // Forget thumbnails for windows that are gone.
                 let live = Set(list.windows.map(\.id))
-                self.thumbnails = self.thumbnails.filter { live.contains($0.key) }
+                if !self.underSettings || !self.thumbnails.keys.allSatisfy(live.contains) {
+                    self.thumbnails = self.thumbnails.filter { live.contains($0.key) }
+                }
                 // The first list after a move without a fence: if the Mac stopped the stream meanwhile,
                 // what this device was watching is picked again (`resumeSource`).
                 if let resume = self.resumeSource {
@@ -5680,7 +5712,7 @@ final class StreamClient: ObservableObject {
         case .thumbnail:
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
                   let image = UIImage(data: jpeg) else { return }
-            DispatchQueue.main.async { self.thumbnails[windowID] = image }
+            DispatchQueue.main.async { self.showThumbnail(image, of: windowID) }
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }

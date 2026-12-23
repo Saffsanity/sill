@@ -291,3 +291,21 @@ grouped please, leaving the other section as Files and Photos".
   and the ground after them; a menu's page did the same from the side. Now the pane, a page and the first screen under it move
   as they are drawn (`MovedWhole`, a geometry effect the layout does not see): everything in them is laid out where it comes
   to rest, the ground under the status bar and beside the camera too, and nothing is laid out again on the way.
+- **At the screen's rate** (Noah, 2026-12-23, with that on his iPhone Duo: "The settings menu looks low frame rate when it
+  appears and is in use to me on duo outer screen and inner screen. It should run at 120Hz for 120Hz displays"). An iPhone gives
+  an app that asks for nothing 60 refreshes a second, and SwiftUI asks for nothing: in the iOS 27.1 simulator's SwiftUICore an
+  animation has a frame interval only where its transaction carries one, which no public call sets
+  (`Transaction.animationFrameInterval` is Apple's own); without one the display link that runs it is given
+  `CAFrameRateRangeDefault`. The stream's clock asks only while the picture moves. So the pane, a page and going back moved at
+  60, and before `MovedWhole`, when the rows did not move at all, there was less to see it by. `MovedWhole` keeps nothing
+  flattened: a geometry effect is a transform, with no drawing group, snapshot or rasterized layer in it, during the move or
+  after. Now `SettingsPace` asks for the screen's fastest rate while Settings moves or is used (`SettingsRate`: a move until it
+  stands still, a touch or a scroll and half a second after it) and at each refresh of a move changes a number a view reads, at
+  which SwiftUI draws; an animation's place is that of the time it is drawn at (`AnimatorState.update` gates only on the
+  interval nobody set). At rest it asks for nothing. Beside the stream's clock, also once that asks for 60 for a stream of 60
+  (`frame-pacing`): of two links the screen runs at the faster.
+- **Nothing drawn anew under it.** Each thing StreamClient publishes draws the whole stream screen and Settings again: the
+  second's figures, once a second, and every window's picture as it comes; each can be a late frame in what Settings is
+  moving. While Settings covers the screen (`StreamClient.underSettings`) the figures are not published, but from
+  afar, where its header shows the round trip; the pictures wait and are shown once it has gone; a window list publishes only
+  what changed. Who counts the seconds (the reports to the Mac, Stats for Nerds) hears each as before (`linkSeconds`).

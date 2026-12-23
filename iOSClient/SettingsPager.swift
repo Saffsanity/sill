@@ -26,6 +26,8 @@ struct SettingsPager: View {
     let width: CGFloat
     /// Reduce Motion: a page fades in over the first screen and out again, and nothing slides.
     let fades: Bool
+    /// Told as a page a finger let go begins to go back to its place (SettingsPace).
+    let pace: SettingsPace
     let motion: Animation
     /// Back to the first screen, with `motion`.
     let back: () -> Void
@@ -66,13 +68,18 @@ struct SettingsPager: View {
         }
         .frame(width: width, alignment: .topLeading)
         // A swipe in from the leading edge goes back a page (SettingsBackSwipe), before anything else a stroke there might do.
-        .background(SettingsBackSwipe(active: open, moved: { pull = CGFloat($0) }, settle: { withAnimation(motion) { pull = 0 } },
-                                      back: back))
+        .background(SettingsBackSwipe(active: open, moved: { pull = CGFloat($0) }, settle: settle, back: back))
         // Gone, by the finger or any other way while it held the page: the next page opens in its place.
         .onChange(of: open) { _, open in if !open { pull = 0 } }
         #if DEBUG
         .onChange(of: held) { _, held in if let held { pull = held } else { back() } }
         #endif
+    }
+
+    /// Let go too soon: the page goes back to its place.
+    private func settle() {
+        pace.moves(.settle)
+        withAnimation(motion) { pull = 0 }
     }
 
     /// A page comes in from the trailing edge and goes out there; let go by a finger that has `drawn` it part of the way, it
@@ -136,7 +143,10 @@ struct MovedWhole: GeometryEffect {
     }
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(translationX: x, y: y))
+        #if DEBUG
+        SettingsFrames.shared.drew(x: x, y: y)
+        #endif
+        return ProjectionTransform(CGAffineTransform(translationX: x, y: y))
     }
 
     /// Up from under the screen's bottom edge, and back down there: `travel` is SettingsPane's.
@@ -209,6 +219,8 @@ struct SettingsPaneKey: Hashable {
 struct SettingsScreen {
     let place: SettingsPlaceKeeper
     let layout: SettingsPaneKey
+    /// Told of each step of a scroll.
+    let pace: SettingsPace
 }
 
 private struct SettingsScreenKey: EnvironmentKey {
@@ -235,7 +247,10 @@ struct SettingsMark: ViewModifier {
             SettingsPlace.Seen(top: geo.frame(in: .scrollView).minY, from: geo.frame(in: .named(SettingsPlaceKeeper.rows)).minY,
                                height: geo.size.height, room: geo.bounds(of: .scrollView)?.height ?? 0)
         } action: { seen in
-            if let mark, let screen { screen.place.stands(mark, seen, in: screen.layout) }
+            if let mark, let screen {
+                screen.place.stands(mark, seen, in: screen.layout)
+                screen.pace.scrolled()
+            }
         }
     }
 }

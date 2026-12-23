@@ -583,10 +583,16 @@ screen; Settings itself always opens on its first screen), `-SillSettingsLook cu
 the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),
 `-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
-holding the page drawn back that far, `lift` it lifted, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
+holding the page drawn back that far, `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
 screen that size, folded or not, at the corner of this one; with `-SillSlowMotion 20` a photo at a wait shows one frame
 of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
-and all, in the mock too), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
+and all, in the mock too), `-SillSettingsFrames 1` (the frames
+Settings draws a second as it opens, changes pages, scrolls and closes, at the pane's foot; the whole of it, with Sill's work
+for one, on the console as "settings frames:" lines, which every Debug build prints; on a device the foot's line shows
+without it while Stats for Nerds is on), with it `-SillSettingsRate 0` (the screen asked for nothing, SwiftUI told nothing
+and everything published, as before 2026-12-23), `-SillSettingsBeat <N>` (SwiftUI told to draw N times a second whatever the
+screen: on a simulator, whose screen is 60 Hz, "places a second" says whether it does) and `-SillSettingsNoise 1` (a window's
+picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out

@@ -8,8 +8,8 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-look")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"place": "iOSClient/SettingsPlace.swift", "look": "iOSClient/SettingsLook.swift", "pager": "iOSClient/SettingsPager.swift",
          "panel": "iOSClient/HostSettingsPanel.swift", "menus": "iOSClient/SettingsMenus.swift",
-         "stream": "iOSClient/StreamScreen.swift"}
-S, L, G, P, W = "place", "look", "pager", "panel", "stream"
+         "stream": "iOSClient/StreamScreen.swift", "pace": "iOSClient/SettingsPace.swift", "client": "iOSClient/StreamClient.swift"}
+S, L, G, P, W, R, C = "place", "look", "pager", "panel", "stream", "pace", "client"
 MUTANTS = [
     # The motion.
     ("A1 the first screen left where it is under a page", S, "open ? -under * width * (1 - share(pull)) : 0", "0"),
@@ -88,6 +88,28 @@ MUTANTS = [
     ("G5 the pane laid out again at each frame", G, "MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout()", "MovedWhole(x: 0, y: travel), identity: MovedWhole(x: 0, y: 0)"),
     ("G6 Settings opened by its layout, its ground after its rows", W, "reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))", "reduceMotion ? .opacity : .move(edge: .bottom)"),
     ("G7 Settings sliding under Reduce Motion", W, "reduceMotion ? .opacity : MovedWhole.rising(", "MovedWhole.rising("),
+    # The screen at its full rate while Settings moves or is used (2026-12-23).
+    ("H1 let go before it stands still", S, "static let settles = 2.0", "static let settles = 1.0"),
+    ("H2 the screen kept at its full rate long after", S, "static let settles = 2.0", "static let settles = 4.0"),
+    ("H3 a shorter move ending a longer one", S, "movesUntil = max(movesUntil, now + seconds * Self.settles)", "movesUntil = now + seconds * Self.settles"),
+    ("H4 nothing asked while a finger is on it", S, "{ draws(at: now) || now - usedAt < Self.linger }", "{ draws(at: now) }"),
+    ("H5 nothing asked while it moves", S, "{ draws(at: now) || now - usedAt < Self.linger }", "{ now - usedAt < Self.linger }"),
+    ("H6 the screen never at rest again", S, "static let linger = 0.5", "static let linger = 5.0"),
+    ("H7 the opening at whatever rate iOS gives", W, "        settingsPace.moves(.open)\n", ""),
+    ("H8 the closing too", W, "        settingsPace.moves(.close)\n", ""),
+    ("H9 a page too", P, "        pace.moves(.page)\n", ""),
+    ("H10 going back too", P, "        pace.moves(.back)\n", ""),
+    ("H11 a page let go too", G, "        pace.moves(.settle)\n", ""),
+    ("H12 a scroll not told", G, "                screen.pace.scrolled()\n", ""),
+    ("H13 only the stream's rate asked for", R, "FramePace.ask(stream: fastest, screen: fastest)", "FramePace.ask(stream: client.wantedFPS, screen: fastest)"),
+    ("H14 the screen at 120 and SwiftUI still at 60", R, "        #else\n        if rate.draws(at: now) { beat.count &+= 1 }\n        #endif\n", "        #endif\n"),
+    ("H15 the link never let go", R, "        if !rate.asks(at: now) { stop() }\n", ""),
+    ("H16 the beat read by nothing", W, "        .modifier(SettingsPaced(pace: settingsPace, client: client, open: settingsOpen))\n", ""),
+    ("H17 the watch of the touches in the rows' way", R, "func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }", "func canPrevent(_ other: UIGestureRecognizer) -> Bool { true }"),
+    ("H18 every second drawing the screen under Settings", C, "if !underSettings || remoteRoute != nil { objectWillChange.send() }", "objectWillChange.send()"),
+    ("H19 every window's picture too", C, "if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }", "thumbnails[window] = image"),
+    ("H20 the pictures that came meanwhile lost", C, "if !came.isEmpty { thumbnails.merge(came) { $1 } }", ""),
+    ("H21 the screen left stale after Settings", R, "                if self?.open != true { client?.underSettings = false }\n", ""),
     # The panel.
     ("F1 a scroll view finding its width where it is", P, "            .frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)\n",
      "            .ignoresSafeArea(edges: .horizontal)\n"),
@@ -131,7 +153,7 @@ for name, which, old, new in MUTANTS:
         os.remove(exe)
         subprocess.run(["swiftc", "-O", paths["menus"], paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe], check=True)
         built_from_sources = True
-    r = subprocess.run([exe, paths[G], paths[P], paths[W]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[G], paths[P], paths[W], paths[R], paths[C]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

@@ -31,6 +31,32 @@ enum SettingsMotion {
     private static func share(_ pull: CGFloat) -> CGFloat { min(max(pull, 0), 1) }
 }
 
+/// How long Settings has the screen at its full rate (SettingsPace), 120 Hz where it has that: while something of its own
+/// moves, when SwiftUI is also told to draw at each of those refreshes, and while the person's hand is on it. At rest it asks
+/// for nothing. Times are the media clock's, in seconds.
+struct SettingsRate {
+    /// A spring's `duration` says when it looks arrived; this many of them after its start it is less than a tenth of a
+    /// point from its place at any size a pane has, and still.
+    static let settles = 2.0
+    /// After the last touch or the last row scrolled: a switch still turning, a flick between two of its steps.
+    static let linger = 0.5
+
+    private var movesUntil = -Double.infinity
+    private var usedAt = -Double.infinity
+
+    init() {}
+
+    /// A move that takes `seconds` begins.
+    mutating func moves(at now: Double, lasting seconds: Double) { movesUntil = max(movesUntil, now + seconds * Self.settles) }
+    /// The person touched the pane, or its rows scrolled.
+    mutating func used(at now: Double) { usedAt = now }
+
+    /// SwiftUI draws at each refresh.
+    func draws(at now: Double) -> Bool { now < movesUntil }
+    /// The screen is asked for its full rate.
+    func asks(at now: Double) -> Bool { draws(at: now) || now - usedAt < Self.linger }
+}
+
 /// A place in a screen's scrolling rows, told by a row and not by a distance, so it is the same place on a screen of another
 /// size: a menu's row or a group's (`Mark`), and how far down the room it stands.
 struct SettingsPlace: Equatable {
