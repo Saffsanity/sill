@@ -10,7 +10,8 @@
 # stand-in Mac; WindowRestore.swift compiled for its tolerance and Access). The coordinator's (commit 8): a test host's grace
 # and its TEST ONLY hook, the make's line, and VirtualDesktopWords' note (why this Mac cannot make it now; StreamProtocol's,
 # with DesktopDisplays.swift for the stop's name). Part B (2026-11-25): a size the person types and each device's budget
-# (VirtualDesktopBudget; CaptureScale.swift compiled for #295's EncoderLimit).
+# (VirtualDesktopBudget; CaptureScale.swift compiled for #295's EncoderLimit). The rate followed in place (2026-12-20:
+# rateDevice, rateStep, RateInPlace against the said display's rate, 2,000 random lives).
 #   Tests/checks/virtual-desktop/run.sh             compile and run the check
 #   Tests/checks/virtual-desktop/run.sh --mutants   one-line mutants of the five files; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
