@@ -359,8 +359,10 @@ package final class StreamCoordinator {
     // Desktop's).
     private var desktopPickers = Set<ObjectIdentifier>()
     private var bringFills: [String: Bool] = [:]
-    /// How long the last look at an app waited for held the main thread (DesktopBring.pause), in seconds.
-    private var waitedLookTook = 0.0
+    /// The apps a kind 54 opened hidden, until their first window is on the Desktop and they show (DesktopBring.Hidden).
+    private var openedHidden: [String: DesktopBring.Hidden] = [:]
+    /// The waited apps a look is out for (AppReach.waited): one look at a time for each.
+    private var lookedFor = Set<String>()
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -2289,6 +2291,7 @@ package final class StreamCoordinator {
             pendingLaunch = nil              // a launch asked for before the lock picks nothing now
             _ = desktopLaunches.clear()      // nor moves a window onto the Virtual Desktop, or to the Desktop
             bringFills = [:]
+            showOpenedHidden()
             injector.stopRepeating()         // a held key repeats no more
             files.stopAll(.locked, tellPeer: true)   // every transfer, its partial files deleted
         }
@@ -4459,6 +4462,7 @@ package final class StreamCoordinator {
         // The Virtual Desktop's windows to the main display first, synchronously (a window in full screen left to macOS).
         if desktopLife.role == .virtualDesktop { _ = moveVirtualDesktopWindowsOut(waitsForFullScreen: false) }
         displays.removeAll()             // the Desktop's display (the stage's went with its window, above)
+        showOpenedHidden()               // an app Sill opened hidden does not stay so
         displayGuard?.quitting()         // a clean quit while a display was being made is no stop (#380's guard)
     }
 
@@ -5170,18 +5174,21 @@ package final class StreamCoordinator {
     /// host's said window): each with a standard window on screen has it brought over. True when one was picked as before
     /// instead (the caller's look is then over).
     private func desktopLaunchesLooked(_ listed: Set<String>) async -> Bool {
-        var picked = false
+        let start = active
         for bundleID in desktopLaunches.bundleIDs where listed.contains(bundleID) {
             guard let ask = desktopLaunches.asked[bundleID] else { continue }
-            let before = active
+            // One look at a time for an app: `lookForBrought`'s and the catalog's polls may meet while it answers.
+            guard lookedFor.insert(bundleID).inserted else { continue }
+            defer { lookedFor.remove(bundleID) }
             if let fill = bringFills[bundleID] {
                 // Bring Windows to the Desktop: to the Desktop shown now.
-                if await bringNow(window: nil, app: bundleID, fill: fill, device: ask.device, waited: true), active != before { picked = true }
-                continue
+                _ = await bringNow(window: nil, app: bundleID, fill: fill, device: ask.device, waited: true)
+            } else {
+                _ = await bringToVirtualDesktop(bundleID, device: ask.device)
             }
-            if await bringToVirtualDesktop(bundleID, device: ask.device), active != before { picked = true }
         }
-        return picked
+        // Something picked meanwhile, by a device too: what the caller read before it is stale.
+        return active != start
     }
 
     /// The app's window to the Virtual Desktop now, for `device` (VirtualDesktopApps.choose): on it already, forward there;
@@ -5198,7 +5205,9 @@ package final class StreamCoordinator {
         }
         let app = appName(bundleID)
         guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return false }
-        let windows = WindowSizer.appWindows(pid: pid)
+        // Off the main thread: an app still launching may not answer for a second at a time.
+        let windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: pid) }
+        guard virtualDesktopBounds() == vd else { return false }        // gone or resized meanwhile: the next look
         let screens = WindowSizer.displayFrames()
         let choice = VirtualDesktopApps.choose(windows.map(\.window), virtualDesktop: vd, among: screens)
         guard choice != .none else { return false }
@@ -5768,8 +5777,12 @@ package final class StreamCoordinator {
         if active != .desktop { await handlePick(.desktop) }
         if let bundleID = req.app {
             pendingLaunch = nil             // nothing is picked, an earlier launch's window neither
-            desktopLaunches.took(bundleID)  // asked again: waited for afresh below if it still has no window
-            bringFills[bundleID] = nil
+            // Asked again: waited for afresh below if it still has no window. One still being opened hidden stays waited for,
+            // so it is not shown before its window is where it goes.
+            if openedHidden[bundleID] == nil {
+                desktopLaunches.took(bundleID)
+                bringFills[bundleID] = nil
+            }
         }
         if await bringNow(window: req.window, app: req.app, fill: fill, device: device) { return }
         guard let bundleID = req.app else {
@@ -5790,15 +5803,23 @@ package final class StreamCoordinator {
                     _ = await self.desktopLaunchesLooked([bundleID])
                 }
             }
+        } else if openedHidden[bundleID] != nil, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first != nil {
+            // Picked again while it is being opened: still hidden, its first window still comes.
+            print(DesktopBring.openingLine(app: appName(bundleID), to: target, device: device))
         } else if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first,
-                  running.isHidden || WindowSizer.unminimize(pid: running.processIdentifier) {
-            if running.isHidden { running.unhide() }
+                  await comesBack(running) {
             print(DesktopBring.unminimizedLine(app: appName(bundleID), device: device))
         } else {
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) ?? catalog.installedAppURL(for: bundleID)
             else { return }
             let config = NSWorkspace.OpenConfiguration()
             config.activates = false
+            // Not running: opened hidden, and shown once its first window is on the Desktop (DesktopBring.Hidden). One that
+            // runs without a window is asked for one as it is: hiding it would hide its windows on other Spaces.
+            if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+                config.hides = true
+                openedHidden[bundleID] = DesktopBring.Hidden(opened: CFAbsoluteTimeGetCurrent())
+            }
             NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
                 if let error { print("Launch failed: \(error.localizedDescription)") }
             }
@@ -5818,22 +5839,64 @@ package final class StreamCoordinator {
     }
 
     /// An app opened or brought back for a device is looked at every DesktopBring.lookEvery seconds (Accessibility's windows,
-    /// not the catalog's 2 s poll) until its first window is brought, so that window shows on its own screen only as long as
-    /// the launch takes to give it to Accessibility. An app with no window yet is not asked at all, and one slow to answer
-    /// is asked less often (DesktopBring.onScreen, lookTimeout, pause): every device's input runs on this thread.
+    /// not the catalog's 2 s poll) until its first window is brought. The looks are taken off this thread (AppReach), where
+    /// every device's input runs: an app still launching may not answer for seconds. One opened hidden does not stay so past
+    /// the wait, whatever ended it.
     private func lookForBrought(_ bundleID: String, wait: Double) {
         let start = CFAbsoluteTimeGetCurrent()
         Task { @MainActor in
-            var pause = DesktopBring.lookEvery
             while !self.shuttingDown, DesktopBring.looksAgain(fill: self.bringFills[bundleID], waited: self.desktopLaunches.asked[bundleID] != nil,
                                                               elapsed: CFAbsoluteTimeGetCurrent() - start, wait: wait) {
-                try? await Task.sleep(for: .seconds(pause))
+                try? await Task.sleep(for: .seconds(DesktopBring.lookEvery))
                 guard !self.switching, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first != nil else { continue }
-                self.waitedLookTook = 0
                 _ = await self.desktopLaunchesLooked([bundleID])
-                pause = DesktopBring.pause(afterLook: self.waitedLookTook)
+            }
+            if self.openedHidden[bundleID] != nil { self.showOpened(bundleID) }
+        }
+    }
+
+    /// A running app with no window on screen for a device that picked it: shown again if hidden, else a minimized window of
+    /// its brought back from the Dock. False when it has neither.
+    private func comesBack(_ running: NSRunningApplication) async -> Bool {
+        if running.isHidden {
+            running.unhide()
+            return true
+        }
+        let pid = running.processIdentifier
+        return await AppReach.run(on: AppReach.picks) { WindowSizer.unminimize(pid: pid) }
+    }
+
+    /// A look at an app opened hidden that brought nothing (DesktopBring.Hidden).
+    private func lookedHidden(_ bundleID: String, _ running: NSRunningApplication, knowsWindow: Bool, device: String) {
+        guard var h = openedHidden[bundleID] else { return }
+        let step = h.look(at: CFAbsoluteTimeGetCurrent(), hidden: running.isHidden, launched: running.isFinishedLaunching, knowsWindow: knowsWindow)
+        openedHidden[bundleID] = h
+        switch step {
+        case .wait:
+            break
+        case .shown:
+            openedHidden[bundleID] = nil
+        case .show, .showAndAsk:
+            showOpened(bundleID)
+            print(DesktopBring.shownLine(app: appName(bundleID), device: device))
+            guard step == .showAndAsk, let url = running.bundleURL else { return }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+                if let error { print("Launch failed: \(error.localizedDescription)") }
             }
         }
+    }
+
+    /// An app opened hidden shows now, wherever its windows are.
+    private func showOpened(_ bundleID: String) {
+        openedHidden[bundleID] = nil
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) { app.unhide() }
+    }
+
+    /// Every app opened hidden shows now (the lock, Quit).
+    private func showOpenedHidden() {
+        for b in Array(openedHidden.keys) { showOpened(b) }
     }
 
     /// An app's name for a line: the app's, or the app of a thumbnail's window (a test host's said one), else "An app".
@@ -5868,7 +5931,8 @@ package final class StreamCoordinator {
     /// The window (a thumbnail's `window`, or `app`'s own choice) to the Desktop shown now, for `device`: there already,
     /// forward; elsewhere, moved and forward; Fill the Desktop, filling it; in full screen, not one Sill can move, or refused,
     /// it streams by itself (a pick), one line each. False, and nothing done, when there is no such window on screen.
-    /// `waited`: a look at an app waited for, which holds the main thread only DesktopBring.lookTimeout for its answer.
+    /// The app is asked, and its window moved and brought forward, off this thread (AppReach.bring): an app that is
+    /// launching, or hung, holds up no device's input. `waited`: a look at an app waited for.
     private func bringNow(window: CGWindowID?, app bundleID: String?, fill: Bool, device: String, waited: Bool = false) async -> Bool {
         guard let target = await desktopTarget() else {
             // No Desktop to bring it to (the Virtual Desktop not made within 4 s): as before, by itself.
@@ -5886,42 +5950,53 @@ package final class StreamCoordinator {
             return true
         }
         let pid: pid_t
+        var running: NSRunningApplication?
         if let window {
             guard let p = catalog.window(id: window)?.owningApplication?.processID else { return false }
             pid = p
-        } else if let bundleID, let p = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier {
-            pid = p
+        } else if let bundleID, let r = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            pid = r.processIdentifier
+            running = r
         } else {
             return false
         }
-        let asked = CFAbsoluteTimeGetCurrent()
-        let windows = waited ? WindowSizer.appWindows(pid: pid, timeout: DesktopBring.lookTimeout) : WindowSizer.appWindows(pid: pid)
-        if waited { waitedLookTook = CFAbsoluteTimeGetCurrent() - asked }
-        let screens = WindowSizer.displayFrames()
-        let choice = DesktopBring.choose(window, in: windows.map(\.window), target: target.frame, among: screens)
-        guard choice != .none else { return false }
         let app = bringName(window: window, app: bundleID)
-        if let bundleID { desktopLaunches.took(bundleID); bringFills[bundleID] = nil }
-        func appWindow(_ id: CGWindowID) -> WindowSizer.AppWindow? { windows.first { $0.window.id == id } }
-        switch choice {
+        let area = WindowSizer.visibleArea(around: target.frame).flatMap { $0.intersects(target.frame) ? $0 : nil } ?? target.frame
+        let hidden = bundleID.map { openedHidden[$0] != nil } ?? false
+        let ask = AppReach.Ask(window: window, pid: pid, app: app, openedHidden: hidden, isHidden: hidden && running?.isHidden == true,
+                               target: target.frame, area: area, areas: WindowSizer.visibleAreas(), screens: WindowSizer.displayFrames(), fill: fill)
+        let told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }
+        if waited, let bundleID, desktopLaunches.asked[bundleID] == nil { return true }     // the lock, or another look, meanwhile
+        // Nothing to bring yet: no window, or, of an app still hidden or still launching, none that could be moved so far.
+        let brings: Bool
+        switch told.brought {
+        case .moved, .stayed: brings = true
+        case .refused: brings = !ask.isHidden
+        case .gone: brings = !waited
+        case nil: brings = told.choice != .none && !ask.isHidden
+        }
+        guard brings else {
+            if let bundleID, let running { lookedHidden(bundleID, running, knowsWindow: told.knowsWindow, device: device) }
+            return false
+        }
+        if let bundleID { desktopLaunches.took(bundleID); bringFills[bundleID] = nil; openedHidden[bundleID] = nil }
+        if told.refused { Stats.shared.bump("win.activateRefused") } else if told.brought != nil { Stats.shared.bump("win.activated") }
+        if told.timedOut { Stats.shared.bump("win.axTimeout") }
+        if told.raised { Stats.shared.bump("win.raised") }
+        switch told.choice {
         case .there(let id), .move(let id):
-            guard let w = appWindow(id), let element = w.element else { return false }
-            let area = WindowSizer.visibleArea(around: target.frame).flatMap { $0.intersects(target.frame) ? $0 : nil } ?? target.frame
-            let p = WindowSizer.Placement(windowID: id, pid: pid, element: element, originalFrame: w.window.frame, appName: app, title: "")
-            var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: 0)
-            switch DesktopBring.bring(id, p, to: target.frame, area: area, screens: screens, fill: fill, keepsHome: target.virtual,
-                                      on: &access, homes: &desktopHomes) {
+            switch told.brought {
             case .moved(let from, let to):
-                forward(pid: pid, element: element)
+                // The Virtual Desktop's home, unless it went while the app answered (macOS moved the window then).
+                if target.virtual, virtualDesktopBounds() != nil { desktopHomes.brought(id, from: from) }
                 print(DesktopBring.movedLine(app: app, to: target.name, from: from, now: to, filled: fill,
                                              fitted: VirtualDesktopApps.fitted(from, to: area), device: device))
             case .stayed:
-                forward(pid: pid, element: element)
                 print(DesktopBring.thereLine(app: app, on: target.name, filled: fill, device: device))
             case .refused:
                 print(DesktopBring.byItselfLine(app: app, why: .refused, device: device))
                 await handlePick(.window(id))
-            case .gone:
+            case .gone, nil:
                 break
             }
         case .fullScreen(let id):

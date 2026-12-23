@@ -113,7 +113,7 @@ final class WindowSizer {
 
     /// An Accessibility write's answer as WindowRestore takes it: cannotComplete is what a messaging
     /// timeout returns (a busy app, which may still apply the write).
-    private static func write(_ e: AXError) -> WindowRestore.Write {
+    nonisolated static func write(_ e: AXError) -> WindowRestore.Write {
         switch e {
         case .success: return .done
         case .cannotComplete: return .timedOut
@@ -226,7 +226,7 @@ final class WindowSizer {
     }
 
     /// Whether the window is in a full-screen Space (the AXFullScreen attribute AppKit windows expose).
-    static func isFullScreen(_ element: AXUIElement) -> Bool {
+    nonisolated static func isFullScreen(_ element: AXUIElement) -> Bool {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, "AXFullScreen" as CFString, &value) == .success else { return false }
         return (value as? Bool) ?? false
@@ -234,7 +234,7 @@ final class WindowSizer {
 
     /// Makes an app window its app's main and key window (Accessibility), so a click into it acts
     /// instead of merely focusing it. Cheap: two attribute writes on an element already matched.
-    static func makeKey(_ element: AXUIElement) {
+    nonisolated static func makeKey(_ element: AXUIElement) {
         AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
         AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
     }
@@ -243,7 +243,7 @@ final class WindowSizer {
     /// is the coordinator's job). Regular path only: when a pick brings the window forward, and
     /// when another window covers the spot the device clicked or scrolled (otherwise the event
     /// lands on the cover, and a covered window stops repainting anyway).
-    static func raise(_ element: AXUIElement) -> Bool {
+    nonisolated static func raise(_ element: AXUIElement) -> Bool {
         AXUIElementPerformAction(element, kAXRaiseAction as CFString) == .success
     }
 
@@ -286,12 +286,15 @@ final class WindowSizer {
     /// destination is off the real displays by design. Position, size, position: an app that
     /// clamps the size may shift the origin (the probe's order). Returns the first AX error.
     @discardableResult
-    func move(_ p: Placement, to frame: CGRect) -> AXError {
+    func move(_ p: Placement, to frame: CGRect) -> AXError { Self.move(p.element, to: frame) }
+
+    /// `move`'s writes, from any thread (AppReach).
+    nonisolated static func move(_ element: AXUIElement, to frame: CGRect) -> AXError {
         var first = AXError.success
         func note(_ e: AXError) { if first == .success, e != .success { first = e } }
-        note(Self.set(p.element, position: frame.origin))
-        note(Self.set(p.element, size: frame.size))
-        note(Self.set(p.element, position: frame.origin))
+        note(set(element, position: frame.origin))
+        note(set(element, size: frame.size))
+        note(set(element, position: frame.origin))
         return first
     }
 
@@ -378,7 +381,7 @@ final class WindowSizer {
     }
 
     /// The window server's current bounds (CG global, top-left origin — the same space AX uses).
-    static func liveBounds(of id: CGWindowID) -> CGRect? {
+    nonisolated static func liveBounds(of id: CGWindowID) -> CGRect? {
         guard let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]],
               let bounds = list.first?[kCGWindowBounds as String] as? NSDictionary else { return nil }
         return CGRect(dictionaryRepresentation: bounds as CFDictionary)
@@ -399,12 +402,19 @@ final class WindowSizer {
     /// The visible frame (menu bar and Dock excluded) of the display holding most of `rect`, in
     /// CG global coordinates. NSScreen is bottom-left based on the primary display; flip it. Also
     /// the area a moved window's way back is kept in (StreamCoordinator.restoreFits).
-    static func visibleArea(around rect: CGRect) -> CGRect? {
-        guard let primaryHeight = NSScreen.screens.first?.frame.height else { return nil }
-        let areas = NSScreen.screens.map { screen -> CGRect in
+    static func visibleArea(around rect: CGRect) -> CGRect? { area(around: rect, in: visibleAreas()) }
+
+    /// Every display's visible frame, in CG global coordinates.
+    static func visibleAreas() -> [CGRect] {
+        guard let primaryHeight = NSScreen.screens.first?.frame.height else { return [] }
+        return NSScreen.screens.map { screen -> CGRect in
             let v = screen.visibleFrame
             return CGRect(x: v.minX, y: primaryHeight - v.maxY, width: v.width, height: v.height)
         }
+    }
+
+    /// The one of `areas` holding most of `rect`.
+    nonisolated static func area(around rect: CGRect, in areas: [CGRect]) -> CGRect? {
         let overlap = { (area: CGRect) -> CGFloat in
             let i = area.intersection(rect)
             return i.isNull ? 0 : i.width * i.height
@@ -420,14 +430,14 @@ final class WindowSizer {
         return value as? String
     }
 
-    private static func position(of element: AXUIElement) -> CGPoint? {
+    nonisolated private static func position(of element: AXUIElement) -> CGPoint? {
         var point = CGPoint.zero
         guard let value = axValue(of: element, kAXPositionAttribute),
               AXValueGetValue(value, .cgPoint, &point) else { return nil }
         return point
     }
 
-    private static func size(of element: AXUIElement) -> CGSize? {
+    nonisolated private static func size(of element: AXUIElement) -> CGSize? {
         var size = CGSize.zero
         guard let value = axValue(of: element, kAXSizeAttribute),
               AXValueGetValue(value, .cgSize, &size) else { return nil }
@@ -436,25 +446,25 @@ final class WindowSizer {
 
     /// The window's AX frame (CG global points). It reads a move as soon as the app accepted it,
     /// before the window list shows it (VirtualStage's settle loop and eviction scan rely on that).
-    static func frame(of element: AXUIElement) -> CGRect? {
+    nonisolated static func frame(of element: AXUIElement) -> CGRect? {
         guard let origin = position(of: element), let size = size(of: element) else { return nil }
         return CGRect(origin: origin, size: size)
     }
 
-    private static func axValue(of element: AXUIElement, _ attribute: String) -> AXValue? {
+    nonisolated private static func axValue(of element: AXUIElement, _ attribute: String) -> AXValue? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         return (value as! AXValue)
     }
 
-    private static func set(_ element: AXUIElement, position: CGPoint) -> AXError {
+    nonisolated static func set(_ element: AXUIElement, position: CGPoint) -> AXError {
         var point = position
         guard let value = AXValueCreate(.cgPoint, &point) else { return .failure }
         return AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, value)
     }
 
-    private static func set(_ element: AXUIElement, size: CGSize) -> AXError {
+    nonisolated static func set(_ element: AXUIElement, size: CGSize) -> AXError {
         var s = size
         guard let value = AXValueCreate(.cgSize, &s) else { return .failure }
         return AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, value)

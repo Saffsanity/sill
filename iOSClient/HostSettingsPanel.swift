@@ -659,7 +659,8 @@ struct HostSettingsPanel: View {
                 if let note = state.virtualDisplayNote {
                     Footnote(text: note, warning: true)
                 } else {
-                    Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                    Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered."
+                         + (client.bringsToDesktop ? " \(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead." : ""))
                 }
                 // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
                 // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule
@@ -1237,7 +1238,7 @@ struct HostSettingsPanel: View {
                 }
                 .rowFrame()
             }
-            Footnote(text: Self.largerPictureFooter)
+            Footnote(text: Self.largerPictureFooter(brings: client.bringsToDesktop))
         }
         // Hide Thumbnails While Typing (PhoneKeyboardLift), beside Larger Picture: both are about the thumbnails'
         // row of an iPhone held upright. On every iPhone, the iPhone Duo too (its cover), never on an iPad.
@@ -1576,8 +1577,13 @@ struct HostSettingsPanel: View {
     /// resizes, keeps the thumbnails: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`), what
     /// it gives up, where windows come from instead, that the Mac fits a window to the taller picture
     /// once Aa sets its text size (or on the virtual display), and that a change applies as the panel
-    /// closes (StreamScreen's `largerPictureHeld`).
-    static let largerPictureFooter = "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings."
+    /// closes (StreamScreen's `largerPictureHeld`). With Bring Windows to the Desktop on (`brings`) every pick comes to
+    /// the Desktop, so no window streams by itself and the switch does nothing: it says so.
+    static func largerPictureFooter(brings: Bool) -> String {
+        "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. "
+            + (brings ? "\(DesktopPick.row) is on, so windows come to the Desktop and this changes nothing."
+                      : "Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings.")
+    }
 
     /// This iPad's switches for the Apple Pencil, under the gestures' footnote and in the same group (an
     /// iPhone has no Pencil, so none there; they move into the whole-screen Settings pane with the rest

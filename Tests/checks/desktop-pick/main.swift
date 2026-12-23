@@ -246,8 +246,7 @@ check(!DB.looksAgain(fill: nil, waited: true, elapsed: 1, wait: 30), "no more on
 check(!DB.looksAgain(fill: true, waited: false, elapsed: 1, wait: 30), "no more once no longer waited for")
 check(!DB.looksAgain(fill: true, waited: true, elapsed: 30, wait: 30) && !DB.looksAgain(fill: true, waited: true, elapsed: -1, wait: 30),
       "no more past the wait, nor on a clock gone back")
-// Those looks run on the thread every device's input runs on (review-071-host, 1): an app still launching may not answer
-// Accessibility for seconds, and each look held that thread for its whole second, app window or not.
+// An app without a window on screen is not asked: nothing it says could add one.
 func listed(_ pid: Int32, layer: Int = 0, alpha: Double? = 1) -> [String: Any] {
     var w: [String: Any] = [kCGWindowOwnerPID as String: NSNumber(value: pid), kCGWindowLayer as String: NSNumber(value: layer)]
     if let alpha { w[kCGWindowAlpha as String] = NSNumber(value: alpha) }
@@ -257,35 +256,66 @@ check(!DB.onScreen(7, in: []) && !DB.onScreen(7, in: [listed(8), listed(9)]), "n
 check(DB.onScreen(7, in: [listed(8), listed(7)]), "a window of its own: it is")
 check(DB.onScreen(7, in: [listed(7, alpha: nil)]), "one whose alpha the list leaves out counts, as the look takes it")
 check(!DB.onScreen(7, in: [listed(7, layer: 25), listed(7, alpha: 0)]), "a menu bar item or a window not seen: nothing a look would take")
-check(DB.lookTimeout >= 0.1 && DB.lookTimeout <= 0.25, "a look holds the thread a quarter of a second at the most")
-check(DB.pause(afterLook: 0) == DB.lookEvery && DB.pause(afterLook: 0.01) == DB.lookEvery, "an app that answers is looked at as often as before")
-check(abs(DB.pause(afterLook: 0.2) - 0.8) < 1e-9 && DB.pause(afterLook: 3) == 1, "one that does not, less often: four times what the look took, a second at the most")
+// A look waits a second for an app busy launching, so it never runs on the main thread, where every device's input runs
+// (review-071-host, 1): in the coordinator, each ask of an app's windows goes through AppReach, which refuses the main thread.
+check(DB.lookTimeout >= 0.5 && DB.lookTimeout <= 1, "an app slow to answer has up to a second")
 do {
-    /// A launch as the looks meet it: its window on the window server's list from `window` on, Accessibility answered from
-    /// `answers` on. What the main thread sees: the longest hold, the share of the wait held, and when the window is taken.
-    func launch(window: Double, answers: Double, before: Bool) -> (longest: Double, share: Double, taken: Double) {
-        var t = 0.0, held = 0.0, longest = 0.0, pause = DB.lookEvery
-        while DB.looksAgain(fill: true, waited: true, elapsed: t, wait: 30) {
-            t += pause
-            let there = DB.onScreen(7, in: t >= window ? [listed(8), listed(7)] : [listed(8)])
-            let took: Double
-            if before { took = t >= answers ? 0.002 : min(1.0, answers - t) }
-            else if !there { took = 0 }
-            else { took = t >= answers ? 0.002 : min(DB.lookTimeout, answers - t) }
-            t += took; held += took; longest = max(longest, took)
-            if there, t >= answers { break }
-            if !before { pause = DB.pause(afterLook: took) }
-        }
-        return (longest, held / t, t)
+    let args = CommandLine.arguments
+    func lines(_ i: Int, _ path: String) -> [String] {
+        ((try? String(contentsOfFile: args.count > i ? args[i] : path, encoding: .utf8)) ?? "").components(separatedBy: "\n")
     }
-    let old = launch(window: 8, answers: 8, before: true), new = launch(window: 8, answers: 8, before: false)
-    check(old.longest > 0.99 && old.share > 0.85, "the rule before, eight seconds of launch: held a second at a time, most of the time (\(old))")
-    check(new.longest < 0.01 && new.share < 0.01, "now not held at all before its window is there (\(new))")
-    check(new.taken <= 8 + 2 * DB.lookEvery + 0.01, "and its window is taken as soon as before")
-    let splash = launch(window: 1, answers: 8, before: false)
-    check(splash.longest <= DB.lookTimeout + 1e-9 && splash.share < 0.21, "a splash up and still busy: short holds, a fifth of the time (\(splash))")
-    check(splash.taken <= 9.01, "and its window is taken within a second of its first answer")
+    let coordinator = lines(1, "Sources/SillHost/StreamCoordinator.swift"), reach = lines(2, "Sources/SillHost/AppWindows.swift")
+    let asks = coordinator.filter { l in ["WindowSizer.appWindows(", "WindowSizer.unminimize(", "AppReach.bring("].contains { l.contains($0) } && !l.contains("///") }
+    check(asks.count == 3 && asks.allSatisfy { $0.contains("await AppReach.run(on: ") }, "the coordinator asks an app for its windows off the main thread only (\(asks.count) places)")
+    check(reach.contains { $0.contains("dispatchPrecondition(condition: .notOnQueue(.main))") }, "and AppReach never runs on it")
 }
+// An app that was not running is opened hidden, and shown once its window is where it goes.
+do {
+    typealias H = DB.Hidden
+    var h = H(opened: 100)
+    check(h.look(at: 100.1, hidden: false, launched: false, knowsWindow: false) == .wait, "listed before it is marked hidden: not taken as shown")
+    check(h.look(at: 100.5, hidden: true, launched: false, knowsWindow: false) == .wait, "still launching: waited for")
+    check(h.look(at: 101, hidden: true, launched: true, knowsWindow: false) == .wait, "launched, no window yet: waited for")
+    check(h.look(at: 103.9, hidden: true, launched: true, knowsWindow: false) == .wait, "and for three seconds from then")
+    check(h.look(at: 104, hidden: true, launched: true, knowsWindow: false) == .showAndAsk, "then shown and asked for a window")
+    var own = H(opened: 100)
+    check(own.look(at: 100.6, hidden: false, launched: true, knowsWindow: false) == .shown && own.look(at: 100.7, hidden: false, launched: true, knowsWindow: true) == .shown,
+          "one that came forward by itself is nobody's to show")
+    var panel = H(opened: 100)
+    check(panel.look(at: 101, hidden: true, launched: true, knowsWindow: true) == .wait, "an Open panel or a splash: a moment for the window after it")
+    check(panel.look(at: 101.9, hidden: true, launched: true, knowsWindow: true) == .wait && panel.look(at: 102, hidden: true, launched: true, knowsWindow: true) == .show,
+          "then shown, a second after it came, with nothing more asked")
+    var splash = H(opened: 100)
+    _ = splash.look(at: 101, hidden: true, launched: false, knowsWindow: true)
+    check(splash.look(at: 101.5, hidden: true, launched: true, knowsWindow: false) == .wait
+            && splash.look(at: 102.2, hidden: true, launched: true, knowsWindow: true) == .wait
+            && splash.look(at: 103.1, hidden: true, launched: true, knowsWindow: true) == .wait
+            && splash.look(at: 103.2, hidden: true, launched: true, knowsWindow: true) == .show, "a splash gone: the next window's second starts anew")
+    var bare = H(opened: 100)
+    _ = bare.look(at: 101, hidden: true, launched: true, knowsWindow: false)
+    _ = bare.look(at: 101.5, hidden: true, launched: true, knowsWindow: true)
+    check(bare.look(at: 102, hidden: true, launched: true, knowsWindow: false) == .wait && bare.look(at: 104.5, hidden: true, launched: true, knowsWindow: false) == .wait
+            && bare.look(at: 105, hidden: true, launched: true, knowsWindow: false) == .showAndAsk, "a window gone again: three seconds without one start anew")
+    var slow = H(opened: 100)
+    check(slow.look(at: 109.9, hidden: true, launched: false, knowsWindow: false) == .wait && slow.look(at: 110, hidden: true, launched: false, knowsWindow: false) == .show,
+          "never hidden past ten seconds, launched or not")
+    var clock = H(opened: 100)
+    check(clock.look(at: 99, hidden: true, launched: false, knowsWindow: false) == .show, "nor on a clock gone back")
+    // Any app at all, 20,000 launches: hidden no longer than the ten seconds and one look.
+    var g = SystemRandomNumberGenerator(), longest = 0.0, ways: [String: Int] = [:]
+    for _ in 0..<20_000 {
+        let launched = Double.random(in: 0...15, using: &g), window = Double.random(in: 0...20, using: &g), itself = Double.random(in: 0...40, using: &g)
+        var h = H(opened: 0), t = 0.0
+        while true {
+            t += Double.random(in: 0.1...1.1, using: &g)      // a look, its answer waited for up to a second
+            let step = h.look(at: t, hidden: t < itself, launched: t >= launched, knowsWindow: t >= window)
+            if step != .wait { ways["\(step)", default: 0] += 1; if step != .shown { longest = max(longest, t) }; break }
+            if t > 60 { break }
+        }
+    }
+    check(longest <= H.most + 1.11 && ["show", "showAndAsk", "shown"].allSatisfy { (ways[$0] ?? 0) > 500 }, "20,000 launches, each ended in time (\(longest) s at the most, \(ways))")
+}
+check(DB.shownLine(app: "Preview", device: "iPad mini") == "Desktop: Preview made no window to bring while hidden; shown as macOS opens it for iPad mini.", "the line of one shown as it is")
 check(DB.openingLine(app: "Notes", to: "the main display", device: "iPhone") == "Desktop: opening Notes for iPhone; its first window comes to the main display when it appears.",
       "the opening line")
 check(DB.unminimizedLine(app: "Notes", device: "iPhone").hasPrefix("Desktop: Notes's window back from the Dock for iPhone"), "the Dock's line")

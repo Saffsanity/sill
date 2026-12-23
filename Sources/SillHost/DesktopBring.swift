@@ -185,9 +185,9 @@ enum DesktopBring {
         "Desktop: \(app)'s window stays where it is (\(why.words)); it streams by itself for \(device)."
     }
 
-    /// How often an app opened or brought back for a device is looked at until its first window comes (`looksAgain`): the
-    /// window shows on its own screen until a look finds it, so no longer than this after Accessibility knows it (the
-    /// catalog's 2 s poll alone left it there up to 2 s).
+    /// How often an app opened or brought back for a device is looked at until its first window comes (`looksAgain`): a
+    /// window that shows on its own screen first (an app running already, or one that does not stay hidden) shows there no
+    /// longer than this after Accessibility knows it (the catalog's 2 s poll alone left it there up to 2 s).
     static let lookEvery = 0.1
 
     /// Whether a waited app is looked at once more: still waited for (`waited`, its `fill` still kept) and within the wait.
@@ -195,15 +195,54 @@ enum DesktopBring {
         fill != nil && waited && elapsed >= 0 && elapsed < wait
     }
 
-    /// How long a look at a waited app may hold Sill's main thread for the app's answer: an app still launching, its splash up,
-    /// may not answer Accessibility for seconds, and every device's input waits for the main thread. No answer: no window
-    /// yet, and it is looked at again.
-    static let lookTimeout = 0.2
+    /// How long a look waits for the app's answer: an app still launching may not answer Accessibility for seconds. The looks
+    /// run on AppReach's queues, never on the main thread, so no device's input waits with them. No answer: no window yet,
+    /// and it is looked at again.
+    static let lookTimeout = 1.0
 
-    /// The pause before the next look at a waited app, by how long the last one held the main thread (`took`): `lookEvery`,
-    /// or, after an app slow to answer, four times what it took, up to a second, so the looks never take more than about a
-    /// fifth of the time every device's input has.
-    static func pause(afterLook took: Double) -> Double { min(1, max(lookEvery, 4 * took)) }
+    /// An app that was not running is opened hidden, its first window put where it goes, and only then shown, so it never
+    /// shows on its own screen first. What a look at it comes to while no window of its could be brought. Some apps make no
+    /// window while hidden, or only one Sill cannot move (an Open panel, a splash): those are shown as macOS opens them, and
+    /// brought as any app is, soon enough that nobody waits for them. One that shows itself is no longer Sill's to show.
+    struct Hidden: Equatable {
+        /// How long an app that has launched may show no window at all; one it cannot move alone; and an app at most, launched or not.
+        static let noWindow = 3.0, otherWindow = 1.0, most = 10.0
+
+        enum Step: Equatable {
+            /// Still hidden, looked at again.
+            case wait
+            /// Shown as it is.
+            case show
+            /// Shown, and asked for a window as a click on its Dock icon would: it made none while hidden.
+            case showAndAsk
+            /// It shows already (it came forward by itself, or the person on the Mac clicked it).
+            case shown
+        }
+
+        /// When it was opened; when it was first seen launched with no window; when first with a window, none to bring.
+        var opened: Double
+        private(set) var launched: Double?
+        private(set) var other: Double?
+
+        init(opened: Double) { self.opened = opened }
+
+        /// A look at `now` that brought nothing: the app `hidden` or not, `launched` (NSRunningApplication's
+        /// `isFinishedLaunching`) and `knowsWindow` by Accessibility. Not hidden counts only once launched: macOS may list an
+        /// app before it is marked hidden.
+        mutating func look(at now: Double, hidden: Bool, launched done: Bool, knowsWindow: Bool) -> Step {
+            if !hidden, done { return .shown }
+            if now - opened >= Self.most || now < opened { return .show }
+            if knowsWindow {
+                launched = nil
+                if other == nil { other = now }
+                return now - (other ?? now) >= Self.otherWindow ? .show : .wait
+            }
+            other = nil
+            guard done else { return .wait }
+            if launched == nil { launched = now }
+            return now - (launched ?? now) >= Self.noWindow ? .showAndAsk : .wait
+        }
+    }
 
     /// Whether the window server's list (CGWindowListCopyWindowInfo's, on screen) holds a window of the app `pid` that a look
     /// could take: of the normal layer, not see-through. Without one there is nothing to ask the app for.
@@ -215,6 +254,11 @@ enum DesktopBring {
     /// "Desktop: opening Notes for iPad mini; its first window comes to the main display when it appears."
     static func openingLine(app: String, to target: String, device: String) -> String {
         "Desktop: opening \(app) for \(device); its first window comes to \(target) when it appears."
+    }
+
+    /// "Desktop: Preview made no window to bring while hidden; shown as macOS opens it for iPad mini."
+    static func shownLine(app: String, device: String) -> String {
+        "Desktop: \(app) made no window to bring while hidden; shown as macOS opens it for \(device)."
     }
 
     /// "Desktop: Notes's window back from the Dock for iPad mini; it comes to the Desktop when it appears."
