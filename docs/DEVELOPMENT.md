@@ -270,6 +270,21 @@ turns it off for the run.
 since 2026-10-27) moves the picked window onto a virtual HiDPI display created
 with a private CoreGraphics API and captures that display, so the window keeps
 repainting whatever covers its old spot on the Mac.
+It captures the window's app on that display, so the app's menus, popovers and
+sheets (windows of their own) show too. With another copy of the same app
+running (the same bundle identifier: `open -n`, a second profile or data
+folder), ScreenCaptureKit's app filter, which by every sign goes by the bundle
+identifier, left that copy's windows out and its window streamed blank (issue
+#331, a user's two copies of Claude), so a window of an app with two copies is
+captured with Sill's whole display but Sill's own windows and macOS's own
+interface (the wallpaper, the Dock, Control Center, the menu bar's extras,
+notifications, Stage Manager, the screenshot tools), cropped to the window:
+whatever the copy opens shows the moment macOS draws it, with no restart
+("Virtual display N: another copy of ‹app› is running, so window W is captured
+with the whole display but Sill's and macOS's own windows (K apps left out), not
+by its app"; `StageCaptureWindows`, checked in `Tests/checks/stage-capture-windows`).
+One copy is captured by its app as before, with no look of its own; a second
+copy starting or quitting restarts the stream once.
 It needs Screen Recording and Accessibility for the terminal that runs it. Every
 failure (API missing, display never listed, Accessibility refused, window would
 not move) falls back to today's real-window capture with a line in the log, and
@@ -3130,6 +3145,8 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   address only a tenth of a failure while the door has a place for everyone,
   so a device whose dials stall is not backed off for 5 minutes; while every
   shared waiting place is held it pays its hold, as since finding 9.
+- A device that never sees the Mac on a home network (people have asked): the
+  router's AP isolation (client or wireless isolation) keeps them apart; off, or a cable.
 
 ### What to try if it's slow
 
@@ -3178,6 +3195,8 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   pointer on the trackpad, or press ⌘ on a keyboard attached to the device (not
   Shift, which sends nothing by itself). The log's "Woke the display for …"
   says it was asleep and is on again.
+- A picture that stops until Sill for Mac is reopened: 0.6.2 and earlier; from 0.7.0 the
+  capture starts again by itself (`CaptureRestart`, docs/steps/2026-11-29-capture-restart.md).
 - The Mac has one hardware video encoder, shared by every app. When it keeps
   a frame for 1.5 s the log says "switching to the software encoder" and the
   stream restarts on the CPU at 1x (Standard: half the resolution each way on
@@ -3430,6 +3449,13 @@ paired with the other. `swift Scripts/asc.swift groups --key-file … --key-id �
   (a brief black frame on the device).
 - A window Sill sized for a device goes back when it stops streaming, but not
   after a crash or `kill -9`: the frames are kept in memory only.
+- On the virtual display, a window of an app with a second copy running is
+  captured with Sill's whole display but Sill's own and macOS's own windows
+  (issue #331): another app's window that lands on Sill's display shows in its
+  stream until the stage sends it home (at the next pick or a click it covers),
+  and a system process missing from the list would show if it drew there. The
+  sound of a window streams through its app's filter on the main display,
+  unchanged (by every sign by process, so the right copy's: unmeasured).
 - Single window at a time. Every connection runs over TLS 1.3 to paired
   devices only (with Require pairing off, to any device at home, still
   encrypted); only the command-line host without `--pairing` keeps a plain,

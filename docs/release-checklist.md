@@ -508,6 +508,15 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       number; and Sill.app's update check compares only release tags with the version it runs,
       so a build of main saying 0.7.0 is offered nothing until a release newer than 0.7.0 exists.
       The release's tag then names a commit of main that already says its number.
+- [ ] The thanks list, in the release's pull request, before either app is built (both apps carry it
+      built in, never fetched, issue #154): refresh `Sources/SillMenuBar/Thanks.swift` and
+      `site/contribute.html`'s Sponsors and Contributors together. Its `asOf` and the page's "As of"
+      the month; the sponsors the public ones on github.com/sponsors/Saffsanity as a visitor sees them,
+      by the name and account shown there, in the page's order (by name); the private ones only as
+      their count (`privateSponsors`, the page's "N more who sponsor privately" in words); the
+      contributors, merged pull requests by others, each with what it brought and its number.
+      `Tests/checks/run-all.sh thanks` fails while the file and the page differ, naming the first
+      difference.
 - [ ] A Mac release and a device build that need each other (a change to the home door or the wire
       that older builds on the other side can't follow): the release notes say which versions go
       together, the device build is uploaded first (App Store Connect takes 5 to 30 minutes to
@@ -661,10 +670,8 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       2026-11-16, the privacy page dated November 16, 2026; 0.7.0's from its release, the privacy page
       dated the day the site goes out);
       words marked for a release not out yet stay out of them (part 1 §3).
-- [ ] `site/contribute.html` with it: refresh its "As of" month, its sponsors (the public ones on
-      github.com/sponsors/Saffsanity as a visitor sees them, by the name shown there; the private
-      ones only as "N more who sponsor privately") and its contributors (merged pull requests by
-      others, each with what it brought).
+- [ ] `site/contribute.html` with it: its Sponsors and Contributors were refreshed in the release's pull
+      request with the apps' list (the thanks item above), so they go out as the apps have them.
 
 ### The pairing release: Sill for Mac 0.4.0 with Sill for iPhone and iPad 0.5 (2)
 

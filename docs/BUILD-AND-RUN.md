@@ -96,11 +96,12 @@ DOOR=Home python3 Scripts/pacing/run.py NAME new 45 --home -- --rate-mbps 6 -- -
 Scripts/headless-check/live.py OUT all  # Sill's own display for a Mac with no screen (PR #200) on loopback test hosts, SILL_TEST_HEADLESS, nothing made (~8 min)
 Scripts/desktop-check/live.py OUT       # the Desktop's stops and (phase 2b) the Virtual Desktop on loopback test hosts, SILL_TEST_DISPLAYS and SILL_TEST_VIRTUAL_DESKTOP (its wait without SILL_TEST_VD_GRACE: Settings' 5 s, a step back within it, the spacing after it, the dark held while it goes with --darken=any, --virtual-desktop-wait=30; its follow in place on the said display as the probes measured one; SILL_TEST_VD_STEPS for a refused switch and a way back that never lands; rule A: the space with the controls showing, Full Screen on and off, a turn, two changes close together, the iPhone upright after the iPad; an iPhone pixel for pixel with Full Screen and grown to P4's 1297×540 and 866×540 with its controls, the latter at 1x first and then the switch, and short-1x's fall back to the size that works), nothing made (~6 min)
 Scripts/desktop-check/apps.py OUT     # Open Apps on the Virtual Desktop on three loopback test hosts with SILL_TEST_VD_APPS (launches on the Virtual Desktop opened there or moved over, picked as before where they cannot go, nothing picked, back where they were as it goes; the CLI word; the switch from a paired and an unpaired device), nothing opened or moved (~1.5 min)
+Scripts/desktop-check/rate.py OUT     # the Virtual Desktop's rate followed in place (Noah, 2026-12-20) on two loopback test hosts: a device asking 30 → 60 → 120 fps and its Frame Rate limit 60 while it shows, the limit 120 while none shows it, 30 again, each in place, and SILL_TEST_VD_STEPS=rate-refused removing it and making it again at the rate; nothing made (~1 min)
 python3 Scripts/sillclient.py PORT 12 desktop --panel=1117x618 --room=1133x744 --next-display@2 --next-display@4 --view-after=1133x744@6 --view-after=728x535,744x1133@8 --expect=desktopVirtual=3   # a device's panel (the space its picture has: an iPad mini's with its controls showing) and room (Viewport.room), then Full Screen on (the panel alone) and a turn (both); --room-after=WxH@T changes the room alone; lists print desktopVirtual=, states vdesk=…; --set=virtualDesktop=1 (a paired session), --expect=virtualDesktop=1,virtualDesktopShown=1,virtualDesktopSize=1446x800@2; --set=virtualDesktopApps=0 and --expect=virtualDesktopApps=… for Open Apps on the Virtual Desktop (states vdesk=1,apps:1); --raw7='{"bundleID":"me.saffer.sill.test.notes"}@T' a launch from the Apps list; --screen=1179x2556@3:phone sends the screen in every viewport (Viewport.screen: an iPhone 15 Pro's), so the Mac makes its Virtual Desktop pixel for pixel
 SILL_TEST_HEADLESS=$T/displays SILL_TEST_MAKE_GUARD=$T/guard SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic   # TEST ONLY: the host's displays are the file's lines (real, real asleep, standin, standin asleep, lid closed, screens asleep), read at each change, Sill's display only said to be made and removed; the guard for #380 (DisplayMakeGuard) in a folder of its own, never Sill.app's
 SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_VD_GRACE=3 SILL_TEST_DISPLAYS='Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560x1440@1:60:1512,0' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Virtual Desktop (phase 2b) available on a test host and only said to be made, one more stop after SILL_TEST_DISPLAYS' (whose stops are its screens; without them the hook is ignored), its grace 3 s in place of Settings' (5 s, or 30 with --virtual-desktop-wait=30; 1 to 120); its rules, lines, stop and kind 16 state as on a Mac, nothing made; its follow in place runs VirtualDesktopSize.InPlace against TestDisplay, the display as Noah's probes P2b and P2c measured one (a size of its orientation at 2x 0.32 s after applySettings:, a turn at 1x first and then the switch, nothing past the backing), its steps said in a TEST ONLY line
 SILL_TEST_ENCODER=widest=4096,fps=31 SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop=5120x2880@1:60   # TEST ONLY: what a test host's encoder is said to carry (the widest picture its hardware takes, the rate it carries the chosen size at), never measured: the Virtual Desktop's note at start, and the stream held to the widest as #295 holds a Mac's (EncoderLimit); ignored, with a line, anywhere but a --synthetic host
-SILL_TEST_VD_STEPS=switch-refused[,stuck][,late][,short-1x] SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: the said display's steps fail: every switch refused (complete 1001, as P2b's), once refused no applySettings: lands any more, or none lands at all, or (short-1x) nothing is kept at 2x with a shorter side under 744 points in place of the 540 that probes P3 and P4 measured (a Mac where macOS draws its line elsewhere: every iPhone's size then falls back to the size that works; a size not kept comes up as P3 and P4 saw one, made at its pixels or points at 1x, in place at its pixels at 1x with its 2x mode never listed); ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
+SILL_TEST_VD_STEPS=switch-refused[,stuck][,late][,short-1x][,rate-refused] SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: the said display's steps fail: every switch refused (complete 1001, as P2b's), once refused no applySettings: lands any more, or none lands at all, or (short-1x) nothing is kept at 2x with a shorter side under 744 points in place of the 540 that probes P3 and P4 measured (a Mac where macOS draws its line elsewhere: every iPhone's size then falls back to the size that works; a size not kept comes up as P3 and P4 saw one, made at its pixels or points at 1x, in place at its pixels at 1x with its 2x mode never listed), or (rate-refused) applySettings: at another rate answered NO (a Mac that will not change a live display's rate: it is removed and made again at the rate); ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
 SILL_TEST_VD_APPS='Notes:closed:1100x700@200,150:1.5;Mail:open:1600x1000@40,60;Pages:closed:never;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3' SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: Open Apps on the Virtual Desktop's said apps (VirtualDesktopApps.TestApps: bundle IDs me.saffer.sill.test.<name>, which no app has): a launch (sillclient.py --raw7) runs the rules for real against said windows, one not running whose first window appears AFTER s later, one that never shows one, one open, refusing its moves or in full screen, and the wait (1 to 120 s, in place of 30); every line ends "(TEST ONLY: said; …)"; nothing is opened, moved, picked or activated; ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_ORIGIN=vpn SILL_TEST_PATTERN=noise .build/release/SillHost --synthetic --remote   # an away session whose stream follows its quality
 Scripts/make-app.sh                     # .build/Sill.app, signed with the Apple Development identity (~2 s unchanged)
@@ -144,8 +145,8 @@ menu click; the CLI keeps a device's change until SillHost quits. Test arguments
 defaults domain `SillMenuBar`; delete it after): `--synthetic` (test pattern,
 off Bonjour; the port is in the "Status: Test Pattern Mode" line),
 `-SillLogFile <path>`, `-SillSetAfter '<s> key=value[,key=value][; <s> …]'`,
-`-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs,
-menu.txt; no permission needed), and for the Settings window's height
+`-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs, the thank-you sheet as
+`thanks-light.png` and `thanks-dark.png`, menu.txt; no permission needed), and for the Settings window's height
 `-SillSettingsAfter '<s> <tab>|close|report|end|height=<points>[; …]'` (opens it,
 then prints its frame, the pane's whole height and how much shows),
 `-SillTestScreenHeight <points>` and `-SillSettingsShot <dir>`
@@ -166,6 +167,11 @@ step), and the bare binary draws the pre-26 look. `--encoder-selftest` and
 `--virtual-display-selftest` work in the app too.
 iOS side: open `iOSClient/Sill.xcodeproj`, set your team, run on a real
 device on the same Wi-Fi (or with the Mac's Direct Wireless Connection on).
+The app's main thread has a 16 MB stack (the Sill target's `OTHER_LDFLAGS` `-Wl,-stack_size,0x1000000`
+in Debug and Release, and `ENABLE_DEBUG_DYLIB = NO` in Debug so the flag reaches the app's own binary;
+`otool -l` shows `LC_MAIN` `stacksize 16777216`; never on an extension): on an iPhone Duo on iOS 27.3
+opening Settings overflowed the 1 MB one inside the Swift runtime's type decoder (thisDevice, then
+filesRows; docs/steps/2026-12-22-settings-stack.md).
 AWDL, headless and without touching a running Sill.app: the synthetic hosts do
 not advertise, but `SILL_TEST_SERVICE_TYPE=_silltest._tcp` registers them as
 "Sill test ‹pid›" under that test type (never `_sill._tcp`, so no device sees
@@ -429,8 +435,10 @@ second into the remote session at a door that speaks TLS, so the move home
 runs against a synthetic `--remote --pairing` host with SILL_TEST_REMOTE_ORIGIN
 and SILL_TEST_REMOTE_DIR, dialed pinned to the saved Mac's key), `-SillDialSaved
 remotely` (as Connect Remotely: never moves home),
-`-SillConnectCase looking|hint|nearby|methods|denied|update|notice` (the connect screen in a discovery
-state; `methods` has a row ending in each word, none, and long names; `update` a
+`-SillConnectCase looking|hint|nearby|methods|versions|denied|update|notice` (the connect screen in a discovery
+state; `methods` has a row ending in each word, none, and long names; `versions` each Mac's version of Sill
+beside its word, #496: 0.7.1, a nightly's build, an older Mac's none, none beside Not paired, a long name, a
+Remote row; `update` a
 Mac's refusal with "Update Sill in the App Store" when `-SillAppStoreURL
 https://apps.apple.com/app/id000000000` gives it an address, `notice` a goodbye
 reason the device does not know; the mock never browses) and remote access's `remote|addmac|addcode|addcodeerror|
@@ -539,6 +547,9 @@ chip over the stream and the line under the Settings panel's Files rows, or a fi
 Sill asking to be sent; `-SillFiles incoming|picking|receiving|received|received3|photosSaved|
 receiveStopped`: a transfer from the Mac, the mock Mac then giving files, so Get Files and the
 receiving switches show; `-SillSettingsScroll files` starts the panel at the Files rows),
+`-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
+`-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only; `-SillThanks 2` the same scrolled to
+the Contributors, Sill's maker first),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in

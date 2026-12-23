@@ -1816,7 +1816,8 @@ struct ConnectScreen: View {
     }
 
     private func rowLabel(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "\(mac.name), Remote" : mac.homeWord.label(name: mac.name)
+        mac.route == .remote ? "\(mac.name), Remote"
+            : mac.homeWord.label(name: mac.name) + VersionTXT.spoken(version: mac.version, saysRoute: mac.homeWord.saysRoute)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {

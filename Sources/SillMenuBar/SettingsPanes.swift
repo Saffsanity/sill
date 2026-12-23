@@ -98,6 +98,8 @@ private struct GeneralPane: View {
     var previewFirewall: FirewallRule.Verdict?
 
     private static let runsFromApplications = Bundle.main.bundlePath.hasPrefix("/Applications/")
+    /// Sponsors and Contributors' sheet (ThanksView).
+    @State private var thanksShown = false
 
     var body: some View {
         Form {
@@ -191,12 +193,22 @@ private struct GeneralPane: View {
                     .disabled(HostLog.shared.fileURL == nil)
                 }
             }
+            // Sponsors and Contributors (issue #154): the thank-you page, its list built in (Thanks, ThanksView).
+            Section {
+                Button(Thanks.Copy.rowTitle + "…") { thanksShown = true }
+            } footer: {
+                Footnote(Thanks.Copy.rowFootnote)
+            }
             Section {
                 // A way out when the status item is hidden (a crowded menu bar, the notch).
                 Button("Quit Sill") { NSApp.terminate(nil) }
             } footer: {
                 Footnote("Sill \(AppModel.version) (\(AppModel.build)). Free and open source.")
             }
+        }
+        .sheet(isPresented: $thanksShown) {
+            ThanksView(done: { thanksShown = false })
+                .frame(width: 520, height: 600)
         }
     }
 
