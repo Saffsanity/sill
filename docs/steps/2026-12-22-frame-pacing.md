@@ -19,4 +19,16 @@ app typechecks (simulator and device, Debug and Release). Not verified: anything
 The first run on Noah's Duo (2026-12-22, 23:00): with the cushion 103 to 116 shown over Wi-Fi and 106 to 120 on the cable, without it 117 to
 121. The two are not one count: iOS counts a frame that never showed only where it has a time. Supposed, not proved: 4 ms is too short a
 lead, so the cushion did nothing. `-SillFrameTest even` now settles both on the device, and `-SillEvenLead` tries a lead in a session.
-The cushion stays off.
+The cushion stayed off until the next run, below.
+
+**Even Motion, later the same night.** Noah ran the frame test on his Duo (the table in the plan): without times iOS said 482 of 482
+where 437 were seen; with times 436; leads of 4, 8, 12 and 16 ms lost 34, 29, 7 and 0; decoding 11.3 to 11.5 ms. Then a session at 16:
+"The microstutter is so close to gone." His decisions: "Delay doesn't bother me right now. Build it as a switch that is on by default",
+and the row's words. Built:
+- The switch, Settings, Picture and Display, under Picture Smoothing, only on a screen faster than 60 Hz; `-SillEvenPicture` is gone.
+- The lead is measured: the decoding time and half a refresh, up to the next half refresh (`FramePace.Lead`): 16.7 ms on that Duo.
+- Every frame carries a time, so "shown" is true with the switch off too, and never over the screen's refreshes.
+- Found on the way: Sill's renderer with two drawables showed exactly half of 120, with three exactly three quarters. Three now on a
+  fast screen, and a frame waits decoded, not in a drawable. Not yet run on a device.
+- The cushion no longer lets go by itself while the picture moves: that was a frame lost each time.
+Not in the tour: it lists no row of this kind (Picture Smoothing and Stats for Nerds are not in it either).

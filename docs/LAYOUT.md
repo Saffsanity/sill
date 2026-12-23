@@ -1828,8 +1828,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
   `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj
   A1000001000000120120A001/F001), `FrameCushion` (docs/frame-pacing-plan.md: `Grid`, the screen's refreshes; `Evenness`, those
-  that repeated a frame and which of them the Mac skipped; `Cushion`, a refresh of its own for each frame, one held at most, off
-  but for `-SillEvenPicture 1`; pure, the same check; A004/F004), `FrameClock` (the display link beside the picture on the main run loop: the ask for 120
+  that repeated a frame and which of them the Mac skipped; Even Motion: `Cushion`, a refresh of its own for each frame, one held
+  at most, `Lead`, how long before it a frame must have come, from this device's decoding time, and `EvenMotion`, the switch and its
+  words; what times the decoding for iOS's layer is `DecodeTimer`, beside `MetalStreamRenderer`; pure, the same check; A004/F004), `FrameClock` (the display link beside the picture on the main run loop: the ask for 120
   while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;
   A002/F002), `FrameTest` (DEBUG, `-SillFrameTest`: what this device's own screen shows of 120 frames a second, no Mac and
   no network in it; A003/F003),
