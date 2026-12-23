@@ -268,6 +268,9 @@ final class MetalStreamRenderer {
             else if status != noErr { sayDecodeFailure(status) }
             return
         }
+        #if DEBUG
+        LatencyTest.shared?.decoded(image, arrived: arrived)        // -SillLatency
+        #endif
         lock.lock()
         guard gen == generation else { lock.unlock(); return }
         let now = CACurrentMediaTime()

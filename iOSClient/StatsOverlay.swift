@@ -14,6 +14,7 @@ extension StreamClient {
     static var statsOn: Bool {
         #if DEBUG
         if let raw = UserDefaults.standard.string(forKey: "SillStats"), !raw.isEmpty { return raw != "off" }
+        if LatencyTest.shared != nil { return true }        // -SillLatency: the Mac's own figures, for its part
         #endif
         return UserDefaults.standard.object(forKey: StatsForNerds.key) as? Bool ?? StatsForNerds.defaultOn
     }

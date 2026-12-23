@@ -5471,6 +5471,9 @@ final class StreamClient: ObservableObject {
             #endif
             return
         }
+        #if DEBUG
+        LatencyTest.shared?.heard(header, bytes: data.count)       // -SillLatency: the Mac's clock beside this one
+        #endif
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -5740,6 +5743,9 @@ final class StreamClient: ObservableObject {
             let sent = Double(bitPattern: data.readBigEndianUInt64())
             let rtt = (CACurrentMediaTime() - sent) * 1000
             if rtt.isFinite, rtt >= 0 { rttSamples.append(min(rtt, Self.sampleCeilingMs)) }
+            #if DEBUG
+            LatencyTest.shared?.wentRound(rtt / 1000)
+            #endif
             // For DiscoveryPolicy.pongSilence: over a cable the browser no longer lists, no pong means
             // no path.
             let at = ProcessInfo.processInfo.systemUptime

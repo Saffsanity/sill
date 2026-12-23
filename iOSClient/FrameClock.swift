@@ -246,6 +246,9 @@ final class FrameClock {
     func decoded(arrived: Double, at t: Double) { lock.lock(); counts.decoded(arrived: arrived, at: t); lock.unlock() }
     func replaced() { lock.lock(); counts.replaced(); lock.unlock() }
     func presented(arrived: Double, at: Double) {
+        #if DEBUG
+        LatencyTest.shared?.presented(arrived: arrived, at: at)     // -SillLatency
+        #endif
         lock.lock(); defer { lock.unlock() }
         counts.presented(arrived: arrived, at: at)
         guard let n = underway.firstIndex(where: { $0.arrived == arrived }) else { return }

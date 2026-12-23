@@ -592,6 +592,7 @@ final class HEVCDisplayView: UIView {
             timing.presentationTimeStamp = CMTime(seconds: lastTime, preferredTimescale: 1_000_000_000)
         }
         #if DEBUG
+        LatencyTest.shared?.came(stamp: stamp, arrived: arrived, at: time)      // -SillLatency
         if stampsFrames, time == nil { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
         #endif
         var size = count

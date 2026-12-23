@@ -1524,7 +1524,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   moving picture at 60 or 120 frames a second, encoded once beforehand on the software encoder and played from memory (a
   synthetic host encodes live, 60 at most); `build.sh` builds it with the wire and the device's own CameraEncoder;
   `run.py OUT [case …]` runs the frame test and sessions with the feed in the agents' Duo simulator, inside slot A of the
-  heavy lock, and sums each up. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  heavy lock, and sums each up. `Scripts/latency/` (docs/latency-plan.md): `codewindow.swift`, the window with the Mac's clock as a code, started
+  by hand on Sill's own display; TEST ONLY `survive.swift` (the code through the software encoder and back) and `feed.swift` (a stand-in Mac on
+  127.0.0.1 that draws the code live, its delays and clock known); `build.sh` builds them, `run.py OUT [case …]` holds the app's test against that
+  Mac in the agents' Duo simulator, inside slot A. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
@@ -2081,6 +2084,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;
   A002/F002), `FrameTest` (DEBUG, `-SillFrameTest`: what this device's own screen shows of 120 frames a second, no Mac and
   no network in it; A003/F003),
+  `LatencyCode` (docs/latency-plan.md: the Mac's time as black and white squares in the picture, drawn and read back; pure, DEBUG,
+  `Tests/checks/latency`, also in the Mac's tools; A005/F005), `LatencyMath` (the two clocks, a run's pictures and taps as figures and words; pure,
+  DEBUG, the same check; A006/F006), `LatencyTest` (DEBUG, `-SillLatency`: the test in a session, its hooks and its panel; A007/F007),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
