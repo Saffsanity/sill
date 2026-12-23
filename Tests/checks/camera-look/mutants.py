@@ -7,7 +7,7 @@ L = "Sources/CameraFeed/CameraFeedLook.swift"
 P = "Sources/CameraFeed/CameraFeedPass.swift"
 M = [
     # The code that runs, asked by its token.
-    ("the file at its path taken for the code that runs", L, "        s.process = running(token.bytes, wanted)\n",
+    ("the file at its path taken for the code that runs", L, "        s.process = running(bytes, wanted)\n",
      "        s.process = s.path.flatMap(CameraFeedPolicy.bundlePath(of:)).map { file($0, wanted) }\n"),
     ("asked by its pid alone", L, "[kSecGuestAttributeAudit: token as CFData]", "[kSecGuestAttributePid: NSNumber(value: pid(of: token) ?? 0)]"),
     ("any code that runs will do", L, "        return SecCodeCheckValidity(code, [], wanted)\n", "        return SecCodeCheckValidity(code, [], nil)\n"),
