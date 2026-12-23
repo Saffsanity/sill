@@ -52,6 +52,7 @@ CODE = [
     ("an older time ending it sooner", P, "{ drawnAt = max(drawnAt, now) }", "{ drawnAt = now }"),
     ("another curve", A, "Animation.timingCurve(.easeOut, duration: duration)", "Animation.timingCurve(.easeIn, duration: duration)"),
     ("another spring", A, "Spring(duration: duration, bounce: bounce)", "Spring(duration: duration, bounce: 0)"),
+    ("another snappy one", A, ".snappy(duration: duration, extraBounce: extraBounce)", ".bouncy(duration: duration, extraBounce: extraBounce)"),
     ("a withAnimation that wakes nothing", A, "    let animation = animation?.watched\n    Moves.begins(animation)\n    return try SwiftUI.withAnimation(animation, body)",
      "    let animation = animation?.watched\n    return try SwiftUI.withAnimation(animation, body)"),
     ("the default curve not watched", A, "    let animation = animation?.watched\n    Moves.begins(animation)\n    return try SwiftUI.withAnimation(animation, body)",

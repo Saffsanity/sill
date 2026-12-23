@@ -21,6 +21,8 @@ extension Animation {
         Animation.spring(Spring(duration: duration, bounce: bounce), blendDuration: blendDuration).watched
     }
 
+    static func snappy(duration: TimeInterval = 0.5, extraBounce: Double = 0) -> Animation { Animation.spring(.snappy(duration: duration, extraBounce: extraBounce)).watched }
+
     /// This animation, saying at each frame that it moves.
     var watched: Animation { base is Watched ? self : Animation(Watched(self)) }
 }

@@ -8,10 +8,10 @@ cover-before   -SillLayout device -SillMoveFrames 1 -SillFullRate 0 -SillSetting
 cover-now      -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1.5 open keyboard; 3 back; 4.5 roll 2' --pose=closed-upright --log --wait=15
 cover-beat     -SillLayout device -SillMoveFrames 1 -SillFullRateBeat 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1.5 open keyboard; 3 back; 4.5 roll 2' --pose=closed-upright --log --wait=15
 # Moves that say nothing where they are written: the Apps list, the tour's card.
-cover-drawer   -SillLayout device -SillMoveFrames 1 -SillFullRateBeat 120 -SillDrawer 1 --pose=closed-upright --log --wait=6
+cover-drawer   -SillLayout device -SillMoveFrames 1 -SillFullRateBeat 120 -SillDrawerOpenAt 2 --pose=closed-upright --log --wait=6
 # The styles round the camera: 30 a second alone; with the Apps list opening beside them 120, then 30 again 1.5 s after
 # ("camera corner: N animations of … at …"). The style must stand where it was as the rate changes.
-corner-ripples -SillLayout device -SillCameraCorner ripples -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawer 1 --pose=closed-upright --log --then=1.2:photo --then=0.6:photo --then=0.6:photo --wait=6
-corner-dots    -SillLayout device -SillCameraCorner dots -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawer 1 --pose=closed-upright --log --then=1.2:photo --then=0.6:photo --then=0.6:photo --wait=6
-corner-rays    -SillLayout device -SillCameraCorner sunRays -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawer 1 --pose=closed-side --log --then=1.2:photo --then=0.6:photo --then=0.6:photo --wait=6
+corner-ripples -SillLayout device -SillCameraCorner ripples -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawerOpenAt 2 --pose=closed-upright --log --then=1.6:photo --then=0.6:photo --then=2:photo --wait=6
+corner-dots    -SillLayout device -SillCameraCorner dots -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawerOpenAt 2 --pose=closed-upright --log --then=1.6:photo --then=0.6:photo --then=2:photo --wait=6
+corner-rays    -SillLayout device -SillCameraCorner sunRays -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawerOpenAt 2 --pose=closed-side --log --then=1.6:photo --then=0.6:photo --then=2:photo --wait=6
 flat-now       -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1.5 open touch; 3 back; 4.5 open touch; 6 roll 2' --pose=flat-portrait --log --wait=15

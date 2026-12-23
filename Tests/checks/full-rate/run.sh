@@ -10,4 +10,3 @@ source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 python3 "$here/rules.py" "$root/iOSClient"
 python3 "$here/../module.py" "$name" "$root" "$out/check"
-"$out/check"

@@ -14,8 +14,8 @@ stream's clock happened to ask (docs/frame-pace-plan.md). The styles round the i
 One, in three small parts, and nothing written where an animation is used:
 
 1. **The curves say when they move** (iOSClient/FullRateAnimation.swift). SwiftUI asks a `CustomAnimation` for its place at every
-   frame. Sill declares `.easeOut(duration:)`, `.easeIn`, `.easeInOut`, `.linear` and `.spring(duration:bounce:)` under SwiftUI's
-   own names; a name declared in the app is the one the app's code gets, so each is SwiftUI's own curve inside a `Watched`, which
+   frame. Sill declares `.easeOut(duration:)`, `.easeIn`, `.easeInOut`, `.linear`, `.spring(duration:bounce:)` and `.snappy` under
+   SwiftUI's own names; a name declared in the app is the one the app's code gets, so each is SwiftUI's own curve inside a `Watched`, which
    tells `Moves` each time it is asked. `withAnimation` is declared the same way, to ask a frame sooner.
 2. **The screen is asked while something moves** (`FullRate`, one a window, `runsAtFullRate()` in SillApp; `FullRatePolicy`): a
    display link that asks for the screen's fastest while an animation gives its place, a finger is down, rows a finger landed on
@@ -76,7 +76,7 @@ CameraCorner.swift makes it the full rate always; Noah's to choose. Still with R
 
 ## Adding one
 
-Write it as ever, with one of the five curves. `Tests/checks/full-rate` fails, and says what is needed, for: another of
+Write it as ever, with one of the six curves. `Tests/checks/full-rate` fails, and says what is needed, for: another of
 SwiftUI's curves (a line in FullRateAnimation.swift), an animation by UIKit, a layer animated without `ScreenPace.range()`, a
 display link, a timeline, a keyframe animator, a sheet or hosting controller (`runsAtFullRate()` round its content if anything in
 it is animated: each is a SwiftUI graph of its own, which the window's beat does not draw).

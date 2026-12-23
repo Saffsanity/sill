@@ -72,7 +72,8 @@ check("linear", inside(.linear(duration: 0.35)) == .linear)
 check("each for as long as it says", inside(.easeOut(duration: 0.2)) != .easeOut && inside(.easeIn(duration: 0.2)) != .easeIn
       && inside(.easeInOut(duration: 0.2)) != .easeInOut && inside(.linear(duration: 0.2)) != .linear)
 check("the spring", inside(.spring()) == .spring && inside(.spring(duration: 0.35, bounce: 0)) == .smooth(duration: 0.35)
-      && inside(.spring(duration: 0.4, bounce: 0.15)) == .snappy(duration: 0.4) && inside(.spring(duration: 0.4, bounce: 0.5)) == .bouncy(duration: 0.4, extraBounce: 0.2))
+      && inside(.spring(duration: 0.4, bounce: 0.15)) == .smooth(duration: 0.4, extraBounce: 0.15) && inside(.spring(duration: 0.4, bounce: 0.5)) == .bouncy(duration: 0.4, extraBounce: 0.2))
+check("the snappy one", inside(.snappy(duration: 0.5)) == .snappy && inside(.snappy(duration: 0.4)) == .smooth(duration: 0.4, extraBounce: 0.15))
 check("watched once", inside(Animation.easeOut(duration: 0.2).watched) == inside(.easeOut(duration: 0.2)))
 check("two of the same are the same", Animation.easeOut(duration: 0.2) == .easeOut(duration: 0.2) && Animation.easeOut(duration: 0.2) != .easeOut(duration: 0.3))
 

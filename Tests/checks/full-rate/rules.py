@@ -62,7 +62,7 @@ def only(pattern, allowed, what, needs):
 rule(len(files) > 90 and OURS in files, f"iOSClient's {len(files)} files read", folder)
 
 # 1. SwiftUI's animations: every curve is one declared, and so watched, in FullRateAnimation.swift.
-declared = {"linear", "easeIn", "easeOut", "easeInOut", "spring"}
+declared = {"linear", "easeIn", "easeOut", "easeInOut", "spring", "snappy"}
 for name in sorted(declared):
     body = re.search(rf"static func {name}\(duration: TimeInterval[^\n]*-> Animation \{{(.*?)\}}\n", files.get(OURS, ""), re.S)
     rule(body and body.group(1).strip().endswith(".watched"), f".{name}(duration:) is declared and watched",
@@ -70,7 +70,7 @@ for name in sorted(declared):
 rule(files.get(OURS, "").count("\nfunc withAnimation<Result>(") == 2 and files.get(OURS, "").count("Moves.begins(animation)") == 2,
      "withAnimation, with a completion and without, is Sill's own", f"{OURS} must declare both")
 LEAD = r"(?:(?<=\bAnimation)|(?<![\w)\]!?]))"       # a member of its own: `.easeOut`, `Animation.easeOut`, not `pen.smooth`
-others = found(LEAD + r"\.(?:smooth|snappy|bouncy|interactiveSpring|interpolatingSpring|timingCurve)\b", skip=(OURS,))
+others = found(LEAD + r"\.(?:smooth|bouncy|interactiveSpring|interpolatingSpring|timingCurve)\b", skip=(OURS,))
 for name, lines in found(LEAD + r"\.(?:" + "|".join(sorted(declared)) + r")\b(?!\(duration:)", skip=(OURS,)).items():
     text = files[name].split("\n")
     lines = [l for l in lines if "CAMediaTimingFunction(name:" not in text[l - 1]]
