@@ -410,18 +410,23 @@ final class VirtualStage {
         if explicitPick || !p.positionOnly { p.positionOnly = sizer.stageSizeWritable(p) == false }
 
         // (4) The display.
+        let homeBefore = p.originalFrame
         try await ensureDisplay(atLeast: envelope)
         guard let d = display else { throw Failure.neverOnline }
 
         // (4b) A home on the virtual display is no home (a window left there by an earlier run
         // would be "restored" right back): give it one on the main display instead. When Sill's display
         // is the Mac's only one (no monitor: macOS's stand-in went as it came, #426), the frame was on
-        // that stand-in, which comes back at the same origin: it stays the home.
-        if p.originalFrame.intersects(CGDisplayBounds(d.displayID)),
-           let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(), online: WindowCatalog.onlineDisplayIDs()) {
-            let home = WindowSizer.homeFrame(size: p.originalFrame.size, on: target)
+        // that stand-in, which comes back at the same origin: it stays the home. Judged by the screen the
+        // window was on, not by its points: Sill's display may be the main one now, and every other
+        // display's points shifted (StageRelease.home).
+        if case .onto = p.home {
+            let home = p.originalFrame
             print("\(p.appName) — \(p.title) was found on the virtual display; its home is now \(Self.fmt(home))")
             p = p.homed(at: home)
+        } else if p.originalFrame != homeBefore {
+            print("macOS moved the Mac's displays as Sill's came\(CGMainDisplayID() == d.displayID ? ", which is the main one now" : ""): "
+                  + "\(p.appName) — \(p.title)'s home, \(Self.fmt(homeBefore)), is at \(Self.fmt(p.originalFrame)) while it is up.")
         }
 
         // (4c) Nothing else may sit on the display: a stranger there covers the staged window and
@@ -964,7 +969,7 @@ final class VirtualStage {
         let p = w.placement
         let stageBounds = CGDisplayBounds(d.displayID)
         let t0 = Date()
-        var settled: CGRect?
+        var settled: WindowSizer.Placement?      // where it came to rest, on its screen: the points may shift as the display goes
         var left = false
         while true {
             let listed = WindowSizer.liveBounds(of: p.windowID, owner: p.pid)
@@ -972,7 +977,7 @@ final class VirtualStage {
                                                home: w.placement.originalFrame, stage: stageBounds)
             if case .remove(let off) = decision {
                 left = off
-                if off { settled = listed }
+                if off { settled = listed.map { w.placement.homed(at: $0, off: d.displayID) } }
                 break
             }
             try? await Task.sleep(for: .milliseconds(Int(StageRelease.pollInterval * 1000)))
@@ -981,9 +986,21 @@ final class VirtualStage {
                   !Task.isCancelled else { return }
         }
         let keep = keepingDisplay && left
+        let displays = WindowSizer.displaysNow(), gone = d.displayID
         if !keep {
             destroyDisplay(note: left ? "\(p.appName) left after \(Self.ms(since: t0)) ms"
                                       : "\(p.appName) was still on it after \(Self.ms(since: t0)) ms")
+            // Sill's display may have been the main one: macOS then moves the others back as it goes, and the home is read
+            // once they are at rest (at once when it was not).
+            var last = displays
+            let t1 = Date()
+            while Date().timeIntervalSince(t1) < StageRelease.commitDeadline {
+                let now = WindowSizer.displaysNow()
+                if StageRelease.atRest(last: last, now: now, gone: gone) { break }
+                last = now
+                try? await Task.sleep(for: .milliseconds(Int(StageRelease.afterPoll * 1000)))
+            }
+            guard returnGeneration == generation, placement == nil, !Task.isCancelled else { return }
         }
         let home = p.originalFrame
         func readHome() -> CGRect? {
@@ -1000,27 +1017,33 @@ final class VirtualStage {
             size: { sizer.stageSize(p, to: $0) }, position: { sizer.stagePosition(p, to: $0) })
         guard returnGeneration == generation, placement == nil, !Task.isCancelled else { return }
         if let restored {
-            settled = restored
+            settled = p.homed(at: restored, off: gone)
             print("Stage home for \(p.appName): asked \(Self.fmt(home)), read \(Self.fmt(restored))")
         }
         homeward = nil
         if !keep {
-            let frame = settled
-            homeCorrection = (p.windowID, Task { @MainActor [weak self] in await self?.lookAfterRemoval(p, settled: frame) })
+            let rested = settled, seen = WindowSizer.displaysNow()
+            homeCorrection = (p.windowID, Task { @MainActor [weak self] in await self?.lookAfterRemoval(p, settled: rested, displays: seen, gone: gone) })
         }
     }
 
     /// After its display was removed, the window that left it is watched for `StageRelease.afterLook` and put back once if
     /// macOS moved it (or it never left in time). Not once it streams again (staged, or picked in regular mode, which may
-    /// size it for a device) or is closed; another window staged meanwhile does not stop it.
-    private func lookAfterRemoval(_ p: WindowSizer.Placement, settled: CGRect?) async {
+    /// size it for a device) or is closed; another window staged meanwhile does not stop it. `displays`, as they were
+    /// just before the display (`gone`) went: nothing is judged while macOS moves them (StageRelease.atRest).
+    private func lookAfterRemoval(_ p: WindowSizer.Placement, settled: WindowSizer.Placement?, displays: [StageRelease.Display],
+                                  gone: CGDirectDisplayID) async {
         let t0 = Date()
+        var last = displays
         while Date().timeIntervalSince(t0) < StageRelease.afterLook {
             try? await Task.sleep(for: .milliseconds(Int(StageRelease.afterPoll * 1000)))
             if Task.isCancelled || placement?.windowID == p.windowID || catalog.stagedWindowID == p.windowID
                 || catalog.activeWindowID == p.windowID || WindowSizer.isFullScreen(p.element) { return }
+            let now = WindowSizer.displaysNow()
+            defer { last = now }
+            guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }
             let listed = WindowSizer.liveBounds(of: p.windowID, owner: p.pid)
-            switch StageRelease.afterRemoval(listed: listed, settled: settled, home: p.originalFrame) {
+            switch StageRelease.afterRemoval(listed: listed, settled: settled?.originalFrame, home: p.originalFrame) {
             case .stay: continue
             case .gone: return
             case .putBack:

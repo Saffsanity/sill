@@ -1,7 +1,9 @@
 """Mutants of StageRelease.swift (Sources/SillHost) and of the way out's wiring (VirtualStage.swift, StreamCoordinator.swift):
 each changes one file in one place, is compiled with the check (main.swift) and must make it fail. A mutant that does not
 compile is not counted as caught. The wiring's mutants change the source the check reads as text, and are put back after.
-usage: mutants.py"""
+The check unmutated must pass first: with it failing, every mutant would count as caught (2026-12-22: 54 of 54, 17 of them
+caught by a case that failed without them).
+usage: mutants.py [NAME...]   (H1 W14 ...: those alone)"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -10,11 +12,36 @@ os.makedirs(OUT, exist_ok=True)
 RULE = "Sources/SillHost/StageRelease.swift"
 STAGE = "Sources/SillHost/VirtualStage.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
+SIZER = "Sources/SillHost/WindowSizer.swift"      # its wiring too
+HELD = "        if let held, !held.stage, let screen = again(held, then: then, now: now) {\n"
+MOVED = "            return .at(read.offsetBy(dx: screen.frame.minX - held.frame.minX, dy: screen.frame.minY - held.frame.minY))\n"
+LOST = "              held?.stage == true || stage.frame.origin == .zero || read.intersects(stage.frame),\n"
+TWINS = "        return twins.count == 1 && then.filter({ $0.uuid == d.uuid }).count == 1 ? twins[0] : nil\n"
+REST = "        return rest == others(last, than: gone) && rest.contains { $0.frame.origin == .zero }\n"
 LEFT_NIL = "        guard let listed else { return true }\n        if same(listed, home) { return true }\n"
 OVERLAP = "        return overlap.isNull || overlap.width <= 0 || overlap.height <= 0\n"
 DECIDE = "        if leftStage(listed: listed, home: home, stage: stage) { return .remove(left: true) }\n        return elapsed >= commitDeadline ? .remove(left: false) : .wait\n"
 AFTER = "        guard let listed else { return .gone }\n        return same(listed, settled ?? home) ? .stay : .putBack\n"
 MUTANTS = [
+    # The home follows its screen (Sill's display the main one)
+    (RULE, "H1 the home kept as bare points", MOVED, "            return .at(read)\n"),
+    (RULE, "H2 the screen that holds least of it", "        let held = then.filter { share($0) > 0 }.max { share($0) < share($1) }\n",
+     "        let held = then.filter { share($0) > 0 }.min { share($0) < share($1) }\n"),
+    (RULE, "H3 Sill's display a screen like another", HELD, "        if let held, let screen = again(held, then: then, now: now) {\n"),
+    (RULE, "H4 moved sideways only", MOVED, "            return .at(read.offsetBy(dx: screen.frame.minX - held.frame.minX, dy: 0))\n"),
+    (RULE, "H5 a screen known by its ID alone", "        if let same = now.first(where: { $0.id == d.id && $0.uuid == d.uuid }) { return same }\n",
+     "        if let same = now.first(where: { $0.id == d.id }) { return same }\n"),
+    (RULE, "H6 a screen plugged in again not known", TWINS, "        return nil\n"),
+    (RULE, "H7 a twin guessed", TWINS, "        return twins.first\n"),
+    (RULE, "H8 found on a display of Sill's since made again, left there", LOST,
+     "              stage.frame.origin == .zero || read.intersects(stage.frame),\n"),
+    (RULE, "H9 the place on Sill's display kept once its monitor went", LOST, "              held?.stage == true || stage.frame.origin == .zero,\n"),
+    (RULE, "H14 its monitor gone, shifted points kept", LOST, "              held?.stage == true || read.intersects(stage.frame),\n"),
+    (RULE, "H10 the displays believed at once", REST, "        return true\n"),
+    (RULE, "H11 believed with no main display among them", REST, "        return rest == others(last, than: gone)\n"),
+    (RULE, "H12 believed as they change", REST, "        return rest.contains { $0.frame.origin == .zero }\n"),
+    (RULE, "H13 Sill's display's going taken for a change", REST, "        return rest == last && rest.contains { $0.frame.origin == .zero }\n"),
+    (RULE, "H15 its resting place noted with Sill's display among them", "{ displays.filter { $0.id != gone } }\n", "{ displays }\n"),
     # The rule
     (RULE, "S1 the display removed at once (the order before 2026-11-12)", "    static let commitDeadline: Double = 1.0\n", "    static let commitDeadline: Double = 0\n"),
     (RULE, "S2 a 5 s deadline", "    static let commitDeadline: Double = 1.0\n", "    static let commitDeadline: Double = 5\n"),
@@ -58,11 +85,24 @@ MUTANTS = [
      "WindowSizer.homeFrame(size: (known?.frame ?? rect).size)"),
     (STAGE, "W7 nowhere to go, moved all the same", "            if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }\n            return\n",
      "            if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }\n            break\n"),
-    (STAGE, "W8 the picked window's home moved onto the stage", "            let home = WindowSizer.homeFrame(size: p.originalFrame.size, on: target)",
-     "            let home = WindowSizer.homeFrame(size: p.originalFrame.size)"),
+    (SIZER, "W8 the picked window's home moved onto the stage", "WindowSizer.homeFrame(size: readFrame.size, on: display)", "WindowSizer.homeFrame(size: readFrame.size)"),
     (COORD, "W9 a cover on the stage not lifted over", "                if covered, WindowSizer.raise(element) { Stats.shared.bump(\"win.raised\") }\n            } else if",
      "            } else if"),
+    (SIZER, "W10 the frame as it was read, wherever the displays are", "            case .at(let frame): return frame\n", "            case .at: return readFrame\n"),
+    (SIZER, "W11 the displays not read with the window's frame", ",\n                         displays: Self.displaysNow())", ")"),
+    (SIZER, "W12 another home without its displays", ",\n                      displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
+    (STAGE, "W13 a picked window found on Sill's display goes back to it", "            p = p.homed(at: home)\n", ""),
+    (STAGE, "W14 where it came to rest kept as bare points", "settled = listed.map { w.placement.homed(at: $0, off: d.displayID) }", "settled = w.placement"),
+    (STAGE, "W17 where it came to rest noted with Sill's display", "w.placement.homed(at: $0, off: d.displayID)", "w.placement.homed(at: $0)"),
+    (STAGE, "W15 the look after judges as the displays move", "            guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n", ""),
+    (STAGE, "W16 the displays read once Sill's has gone", "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n", "        let gone = d.displayID\n"),
 ]
+if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[1].split()[0] in sys.argv[1:]]
+plain = os.path.join(OUT, "unmutated")
+subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(SP, "main.swift"), "-o", plain], check=True)
+r = subprocess.run([plain], capture_output=True, text=True, timeout=600)
+if r.returncode != 0:
+    print("the check fails without a mutant, so none is judged:\n" + "\n".join(r.stdout.splitlines()[-5:])); sys.exit(1)
 caught = 0
 originals = {}
 for path, name, old, new in MUTANTS:

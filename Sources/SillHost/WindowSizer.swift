@@ -132,18 +132,50 @@ final class WindowSizer {
         let windowID: CGWindowID
         let pid: pid_t
         let element: AXUIElement
-        /// Where the window was before the host touched it (CG global points).
-        let originalFrame: CGRect
+        /// Where the window was before the host touched it, in CG global points as they were read.
+        private let readFrame: CGRect
+        /// The displays as they were then (`displaysNow`); empty: the frame stands as it was read.
+        private let displays: [StageRelease.Display]
         let appName: String
         let title: String
         var positionOnly = false
         var restoresSize = true
 
-        /// The same window with `frame` as its way home: the virtual display staging a window Sill
-        /// had fitted, and a fitted window going back (WindowRestore).
-        func homed(at frame: CGRect) -> Placement {
-            Placement(windowID: windowID, pid: pid, element: element, originalFrame: frame, appName: appName, title: title,
-                      positionOnly: positionOnly, restoresSize: restoresSize)
+        init(windowID: CGWindowID, pid: pid_t, element: AXUIElement, originalFrame: CGRect, appName: String, title: String,
+             displays: [StageRelease.Display] = []) {
+            self.windowID = windowID
+            self.pid = pid
+            self.element = element
+            self.readFrame = originalFrame
+            self.displays = displays
+            self.appName = appName
+            self.title = title
+        }
+
+        /// Where the window was before the host touched it, in the global points of now: macOS moves every display when
+        /// Sill's becomes the main one, and again as it goes (StageRelease.home).
+        var originalFrame: CGRect {
+            switch home {
+            case .at(let frame): return frame
+            case .onto(let display): return WindowSizer.homeFrame(size: readFrame.size, on: display)
+            }
+        }
+
+        /// `originalFrame`, and whether that place is still there.
+        var home: StageRelease.Home {
+            guard !displays.isEmpty else { return .at(readFrame) }
+            return StageRelease.home(readFrame, then: displays, now: WindowSizer.displaysNow(), main: CGMainDisplayID())
+        }
+
+        /// The same window with `frame`, in the global points of now, as its way home: the virtual display staging
+        /// a window Sill had fitted, and a fitted window going back (WindowRestore). `gone`: Sill's display, when the
+        /// window has just left it (StageRelease.others).
+        func homed(at frame: CGRect, off gone: CGDirectDisplayID? = nil) -> Placement {
+            var other = Placement(windowID: windowID, pid: pid, element: element, originalFrame: frame, appName: appName, title: title,
+                                  displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))
+            other.positionOnly = positionOnly
+            other.restoresSize = restoresSize
+            return other
         }
     }
 
@@ -168,7 +200,7 @@ final class WindowSizer {
 
     /// A frame of `size` centred below the menu bar of `display` (the main one unless said): home for a window
     /// whose real home is unknown or was itself on a virtual display.
-    static func homeFrame(size: CGSize, on display: CGDirectDisplayID = CGMainDisplayID()) -> CGRect {
+    nonisolated static func homeFrame(size: CGSize, on display: CGDirectDisplayID = CGMainDisplayID()) -> CGRect {
         let main = CGDisplayBounds(display)
         let menuBar: CGFloat = 33
         let w = min(size.width, main.width), h = min(size.height, main.height - menuBar)
@@ -284,7 +316,8 @@ final class WindowSizer {
         // The AX frame is live; the SCWindow's can be two seconds stale (the catalog's poll).
         let original = Self.frame(of: ax) ?? Self.liveBounds(of: window.windowID) ?? window.frame
         return Placement(windowID: window.windowID, pid: pid, element: ax, originalFrame: original,
-                         appName: window.owningApplication?.applicationName ?? "?", title: window.title ?? "")
+                         appName: window.owningApplication?.applicationName ?? "?", title: window.title ?? "",
+                         displays: Self.displaysNow())
     }
 
     /// Moves and resizes the window to `frame`, wherever that is: no on-screen clamping here, the
@@ -426,6 +459,15 @@ final class WindowSizer {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
         guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
         return ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+    }
+
+    /// The displays online now, in the order of their IDs, for a window's way home (StageRelease.home).
+    nonisolated static func displaysNow() -> [StageRelease.Display] {
+        WindowCatalog.onlineDisplayIDs().sorted().map { id in
+            let uuid = CGDisplayCreateUUIDFromDisplayID(id).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+            return StageRelease.Display(id: id, uuid: uuid ?? "display \(id)", frame: CGDisplayBounds(id),
+                                        stage: WindowCatalog.role(of: id, madeByStage: false) == .stage)
+        }
     }
 
     /// The visible frame (menu bar and Dock excluded) of the display holding most of `rect`, in

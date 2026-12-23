@@ -119,4 +119,73 @@ enum StageRelease {
 
     /// The line the stage says once a display when there is nowhere to send the other windows (`homeDisplay` nil).
     static let nowhereToEvictLine = "Sill's display is this Mac's only display, so the windows on it stay where they are; the picked one is raised over them."
+
+    // MARK: The window's home while macOS moves the displays
+
+    /// A display, as it was when a window's frame was read, or now. `stage`: Sill's, for a picked window.
+    struct Display: Equatable {
+        var id: UInt32
+        /// The same screen's after a sleep or a replug, where its ID may have changed.
+        var uuid: String
+        /// Global points (CGDisplayBounds).
+        var frame: CGRect
+        var stage = false
+    }
+
+    /// Where a window's home is now.
+    enum Home: Equatable {
+        case at(CGRect)
+        /// It has no place of its own any more: centred on this display.
+        case onto(UInt32)
+    }
+
+    /// A window's home (`read`, global points, while the displays were as `then`) with the displays as they are `now`: at
+    /// the same place on the screen that held most of it, wherever macOS has that screen now.
+    ///
+    /// Global points are counted from the main display's corner, and macOS can make Sill's display for the picked window
+    /// the main one, as it did the Virtual Desktop's (#576; MainDisplay): every screen of the Mac's then moves aside, its
+    /// windows with it, and moves back as Sill's display goes. A home kept as bare points was wrong on both sides of that
+    /// (2026-12-22, a stand-in Mac: a window at (200, 120) read as being on Sill's display, was given another home in the
+    /// shifted points, and was put there once they were no longer shifted, mostly off its monitor).
+    ///
+    /// With that screen gone, or the window on a display of Sill's for a picked window when it was read: another display
+    /// (`homeDisplay`) if Sill's display is the main one (the points as read mean another place now) or the frame would be
+    /// on it, else the frame as it was read (`WindowSizer.restore` keeps it on a screen; with Sill's display the Mac's only
+    /// one it is the stand-in's, #426).
+    static func home(_ read: CGRect, then: [Display], now: [Display], main: UInt32) -> Home {
+        func share(_ d: Display) -> CGFloat {
+            let i = d.frame.intersection(read)
+            return i.isNull ? 0 : i.width * i.height
+        }
+        let held = then.filter { share($0) > 0 }.max { share($0) < share($1) }
+        if let held, !held.stage, let screen = again(held, then: then, now: now) {
+            return .at(read.offsetBy(dx: screen.frame.minX - held.frame.minX, dy: screen.frame.minY - held.frame.minY))
+        }
+        guard let stage = now.first(where: { $0.stage }),
+              held?.stage == true || stage.frame.origin == .zero || read.intersects(stage.frame),
+              let other = homeDisplay(stage: stage.id, main: main, online: now.map(\.id)) else { return .at(read) }
+        return .onto(other)
+    }
+
+    /// `d` of `then` among the displays now: by its ID while that is still the same screen; by its UUID after a replug,
+    /// unless two screens share one.
+    private static func again(_ d: Display, then: [Display], now: [Display]) -> Display? {
+        if let same = now.first(where: { $0.id == d.id && $0.uuid == d.uuid }) { return same }
+        let twins = now.filter { $0.uuid == d.uuid }
+        return twins.count == 1 && then.filter({ $0.uuid == d.uuid }).count == 1 ? twins[0] : nil
+    }
+
+    /// Whether the displays can be believed after Sill's (`gone`) was removed, at two looks in a row: the others are where
+    /// they were at the last look, and one of them is the main one (its corner at the origin). The displays and the window
+    /// list do not change in the same instant: a window read against displays still shifted looks moved, and putting it
+    /// "back" then is what moves it. When Sill's display was not the main one the others never moved: true at once.
+    static func atRest(last: [Display], now: [Display], gone: UInt32) -> Bool {
+        let rest = others(now, than: gone)
+        return rest == others(last, than: gone) && rest.contains { $0.frame.origin == .zero }
+    }
+
+    /// The displays a window that has left Sill's (`gone`) can be resting on. Its place is noted among these: one hanging
+    /// past its monitor's edge, where Sill's display stands beside it, can have most of its points on Sill's and is home all
+    /// the same (`leftStage`); noted with Sill's display it read as on that, and was put back though nothing had moved it.
+    static func others(_ displays: [Display], than gone: UInt32) -> [Display] { displays.filter { $0.id != gone } }
 }
