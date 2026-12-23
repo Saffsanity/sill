@@ -96,7 +96,10 @@ extension StreamClient {
 
     /// Asks the Mac for a date of its apps (kind 63), while the Apps list is open and sorted by it (`AppSort.asks`).
     func askForAppDates(_ of: String?) {
-        guard let of, AppDates.hostTakes(hostAppDates), !mockDiscovery else { return }
+        guard let of, AppDates.hostTakes(hostAppDates) else { return }
+        #if DEBUG
+        if mockDiscovery { return }     // the harness's Mac: nobody to ask
+        #endif
         send(.appDates, payload: Wire.encode(AppDatesAsk(of: of)))
         #if DEBUG
         print("apps list: asked the Mac when its apps were last \(of)")
