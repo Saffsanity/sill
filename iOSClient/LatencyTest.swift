@@ -42,7 +42,7 @@ final class LatencyTest: NSObject {
     private var stretch: LatencyMath.Stretch?
     /// Sill's renderer's frames not on the screen yet, by when they arrived.
     private var underway: [Double: (stamp: Double, decoded: Double?, code: LatencyCode.Reading?)] = [:]
-    /// How long after a frame's arriving the layer was told to show it (the cushion's time).
+    /// How long after a frame's arriving the layer was told to show it: at once, or at Even Motion's time.
     private var held: [Double] = []
     private var lastTime: Int?
     private var lastTaps: Int?
@@ -69,7 +69,7 @@ final class LatencyTest: NSObject {
     /// A ping came back after `took`.
     func wentRound(_ took: Double) { let at = CACurrentMediaTime(); locked { clock.wentRound(took, at: at) } }
 
-    /// A frame handed on to be shown (HEVCDisplayView.enqueue): the Mac's stamp, when it arrived, and the time the cushion gave it.
+    /// A frame handed on to be shown (HEVCDisplayView.enqueue): the Mac's stamp, when it arrived, and the time it carries, if any.
     func came(stamp: Double, arrived: Double, at: Double?) {
         locked {
             guard stretch != nil || taps else { return }
@@ -149,12 +149,13 @@ final class LatencyTest: NSObject {
 
     @MainActor private func run() async {
         guard let client, let view = live, let window = view.window else { try? await Task.sleep(for: .milliseconds(500)); return }
-        let smoothing = client.smoothing, offered = client.pictureInPictureOffered, even = view.clock.evens
-        func settings(_ s: PictureSmoothing, even: Bool) {
+        let smoothing = client.smoothing, offered = client.pictureInPictureOffered
+        // Even Motion on or off for the test alone; nil: as its switch in Settings says.
+        func settings(_ s: PictureSmoothing, even: Bool?) {
             client.setSmoothing(s)
             view.renderQueue?.async { view.clock.evens = even }
         }
-        defer { settings(smoothing, even: even); client.pictureInPictureOffered = offered }
+        defer { settings(smoothing, even: nil); client.pictureInPictureOffered = offered }
         locked { place = nil; misses = 0; lastTime = nil; lastTaps = nil; answers = []; clock = .init() }
 
         panel.show("Latency test: put the Mac’s code window on the desktop shown here.", in: window)
@@ -176,21 +177,22 @@ final class LatencyTest: NSObject {
             panel.show("Found. Measuring for \(seconds * 3 + 8) seconds: leave this screen alone.", in: window)
             try? await Task.sleep(for: .seconds(2.5))
             panel.hide()
-            let lead = LatencyMath.Spread.tenth(view.clock.lead)
-            let ways: [(String, PictureSmoothing, Bool)] = [("Sill’s renderer", .none, false), ("iOS’s layer", .automatic, false), ("iOS’s layer, Even Motion (\(lead) ms)", .automatic, true)]
+            let ways: [(String, PictureSmoothing, Bool)] = [("Sill’s renderer", .none, false), ("iOS’s layer", .automatic, false), ("iOS’s layer, Even Motion", .automatic, true)]
             for (title, way, even) in ways {
                 client.pictureInPictureOffered = way == .automatic && offered
                 settings(way, even: even)
                 try? await Task.sleep(for: .seconds(1.5))
                 guard live === view else { panel.hide(); return }
-                stretches.append(await measure(title, own: way == .none, client: client, view: view))
+                var done = await measure(title, own: way == .none, client: client, view: view)
+                if even, let lead = client.linkStats?.pace?.lead { done.title += " (\(lead) ms ahead)" }
+                stretches.append(done)
             }
             if looker.silent { notes.append("iOS did not say what its layer showed: only Sill’s renderer could be measured.") }
         }
         var touches: [LatencyMath.Touch] = []
         if taps {
             client.pictureInPictureOffered = offered
-            settings(smoothing, even: even)
+            settings(smoothing, even: nil)
             try? await Task.sleep(for: .seconds(1))
             touches = await tapping(client: client, window: window)
         }
@@ -233,7 +235,7 @@ final class LatencyTest: NSObject {
         }
         var (done, waits) = locked { () -> (LatencyMath.Stretch, [Double]) in defer { stretch = nil }; return (stretch ?? .init(title: title, own: own), held) }
         done.macAge = ages
-        // iOS counts how long after its time each frame was shown, for frames that have one: the cushion's.
+        // iOS counts how long after its time each frame was shown, for frames that carry one.
         if !own, !waits.isEmpty, waits.count > done.frames.count / 2, let before, let after = await FrameTestRun.LayerCount.read(view) {
             let shown = (after.frames - before.frames) - (after.dropped - before.dropped)
             if shown > 0 { done.iosSays = LatencyMath.Spread.tenth(waits.reduce(0, +) / Double(waits.count) + (after.delay - before.delay) / Double(shown)) }

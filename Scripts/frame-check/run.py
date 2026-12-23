@@ -32,13 +32,14 @@ CASES = {
     # The app's own test: iOS's layer and Sill's renderer at 120 and 60 on this 60 Hz screen.
     "test-duo": ("test", "duo", SCREEN),
     "test-count": ("test", "1734x1080@60,1734x1080@120,1734x1080@120/stamped,1734x1080@60/stamped,1734x1080@60/own,1734x1080@60/own/3,1734x1080@120/own/3", SCREEN),
-    # The cushion (docs/frame-pacing-plan.md) without and with it: frames that come unevenly at this screen's own rate. And 120 on
+    # Even Motion (docs/frame-pacing-plan.md) without and with it: frames that come unevenly at this screen's own rate. And 120 on
     # this screen of 60, without times and with them: half can never show, which iOS's count says of the second alone.
-    "test-even": ("test", ",".join("1734x1080@" + c for c in ("60/wifi", "60/wifi/timed", "60/wifi/even", "60/wifi/even/lead12", "60/own/wifi", "60/own/wifi/even", "60/wifi/look",
-                                               "60/wifi/even/lead12/look", "120", "120/timed", "60", "60/even")), SCREEN),
+    "test-even": ("test", ",".join("1734x1080@" + c for c in ("60/wifi/bare", "60/wifi", "60/wifi/even", "60/wifi/even/lead12", "60/own/wifi", "60/own/wifi/even", "60/wifi/look",
+                                               "60/wifi/even/look", "120/bare", "120", "60", "60/even")), SCREEN),
     # A session with the stand-in Mac.
     "feed-60": ("feed", "2804x1700 60 20", []),
-    "feed-60-even": ("feed", "2804x1700 60 20", ["-SillEvenPicture", "1"]),
+    # Even Motion is on by default: off, for the difference. (feed-60: a stream of 60, where it holds nothing.)
+    "feed-120-uneven": ("feed", "2804x1700 120 20", SCREEN + ["-Sill.evenMotion", "0"]),
     "feed-120": ("feed", "2804x1700 120 20", SCREEN),
     "feed-120-notasked": ("feed", "2804x1700 120 20", SCREEN + ["-SillScreenAsk", "0"]),
     "feed-120-smoothing": ("feed", "2804x1700 120 20", SCREEN + ["-Sill.pictureSmoothing", "low"]),

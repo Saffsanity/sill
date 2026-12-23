@@ -492,9 +492,12 @@ the device encodes a moving picture itself and plays it at 120 frames a second t
 asked for its full rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
 handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
-session too), `-SillEvenPicture 1` (docs/frame-pacing-plan.md, in every build: a frame that comes for a refresh already taken is
-held for the next, one at most; `-SillEvenLead <ms>`, how long a frame takes to be ready, 4 unless said; `-SillFrameTest even` plays uneven
-frames without it, with it at four leads, and by Sill's renderer; its cases' words `timed`, `leadN` and `look` are in FrameTest.swift), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
+session too), `-Sill.evenMotion 0|1` (Even Motion's switch for the run, docs/frame-pacing-plan.md; on unless turned off; in every build,
+with `-SillEvenLead <ms>`, a fixed lead in place of the one from this device's decoding; `-SillFrameTest motion` plays uneven frames
+without it and with it, by iOS's layer and Sill's renderer, `even` with each of four leads; its cases' words `bare`, `leadN` and `look` are
+in FrameTest.swift; `-SillSettingsScroll evenmotion`, its row, which needs `-SillScreenFPS 120` on a simulator), `-SillLatency 1` (docs/latency-plan.md, DEBUG: in a session, how long after the Mac draws something this screen shows it, and a tap there and
+back, with `Scripts/latency/build.sh codewindow`'s window on the desktop shown; `picture` or `taps`: one of the two; `-SillLatencySeconds N` a
+stretch, 8; `-SillLatencyTaps N`, the test clicks by itself, for the simulator), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
 recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` (the note after

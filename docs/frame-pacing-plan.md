@@ -31,17 +31,42 @@ Only while the frames come at the screen's rate: a film of 30, a blinking caret 
 Stats for Nerds ("3 repeated (1 the Mac skipped) · longest 16.7 ms", and the minute's), in the console (`-SillFrameLog 1`), and in
 kind 12 for the Mac's log (`repeats`, `macSkips`, `longestMs`, `held`).
 
-With iOS's layer it is worked out from when each frame arrived, taking 4 ms to decode it (`FramePace.ready`, taken, not measured);
-with Picture Smoothing it is the screen's own word (`MTLDrawable.presentedTime`).
+With iOS's layer it is worked out from when each frame arrived and how long decoding takes (measured with Even Motion on, else 4 ms
+taken); with Picture Smoothing it is the screen's own word (`MTLDrawable.presentedTime`).
 
-## The cushion (`FramePace.Cushion`, off; `-SillEvenPicture 1`)
+## Even Motion (`FramePace.Cushion`, on by default)
+
+Noah, 2026-12-22, after trying it at 16 ms on his Duo: "The microstutter is so close to gone"; "Delay doesn't bother me right now. Build
+it as a switch that is on by default". Settings, Picture and Display, under Picture Smoothing, only on a screen faster than 60 Hz;
+each device its own, never sent (`EvenMotion`, key `Sill.evenMotion`). The words are his: "Even Motion", "Better paced frametimes at
+120 fps. Slightly more delay. Recommended on."
 
 Each frame gets a refresh of its own, in order: the first it can be ready for, or the one after where the frame before has that
-one. So one refresh at most is added (8.3 ms at 120), and one frame held at most. It starts empty; the first two frames that come
-for one refresh fill it, and from then on a late frame finds its refresh covered. A refresh nothing came for empties it: a still
-picture, a stall, 60 a second or a key pressed now and then is never held. Two seconds held without need let it go again.
-iOS's layer decodes at once and shows the frame at its time (`presentationTimeStamp` in place of "display immediately"); Sill's
-renderer presents it at that time, with three drawables instead of two.
+one. So one frame is held at most, one refresh at most (8.3 ms at 120). It starts empty; the first two frames that come for one
+refresh fill it, and from then on a late frame finds its refresh covered. A refresh nothing came for empties it: a still
+picture, a stall, 60 a second or a key pressed now and then is never held. It acts only while the screen is asked for more than 60
+(a stream of more than 60). Until this evening it also let go after two seconds held without need; no more: that cost a frame never
+shown each time, and in the model without it 0.03 a second are never shown over his Wi-Fi in place of 0.08, for 0.75 ms.
+
+iOS's layer decodes at once and shows the frame at its time (`presentationTimeStamp` in place of "display immediately"). Sill's
+renderer (Picture Smoothing) keeps the decoded frame and draws it when its time comes.
+
+### The lead: how long before its refresh a frame must have come (`FramePace.Lead`)
+
+**This device's own time to decode a frame of this stream, and half a refresh more, up to the next half refresh**; three refreshes at
+most, two before anything is measured. On the Duo at 2804×1700, decoding in 11.3 to 11.5 ms, that is 16.7 ms: 16 lost none of 482, 12 lost 7.
+Why half a refresh: a frame's time is set half a refresh before the one it is for, so that a clock a little off still takes the
+right one; by then it must be decoded. The rounding up is room for a frame that takes longer.
+
+- With Picture Smoothing each second's frames say how long decoding took.
+- iOS's layer says nothing of it, so at a keyframe of a new size a second decoder, made as Picture Smoothing's is, decodes the next
+  24 frames too (a fifth of a second), shows none, and goes (`DecodeTimer`). The quicker quarter of its times counts, as it shares
+  the hardware with the layer. Again at the next keyframe once the device got warmer or cooler, or after half a minute.
+- Between two of those iOS's count stands in: 6 frames lost in 4 seconds that had a refresh of their own raise it by half a refresh,
+  twice at most, until the size or the warmth changes.
+- A longer time counts at once, a shorter one only 1 ms under and for three readings, as each change costs a refresh.
+
+`-SillEvenLead <ms>` takes a fixed one instead, in every build.
 
 ## What it gains and costs, in a model
 
@@ -50,14 +75,14 @@ that gives the 6 ms measured above, decoding in 4 ms. **A model, not a measureme
 
 | | repeated, as now | repeated, even | never shown, as now | even | added |
 |---|---|---|---|---|---|
-| USB (0.2 ms of delay), nothing skipped | 1.40 | 0.02 | 1.39 | 0.01 | 1.1 ms |
-| tonight's Wi-Fi, nothing skipped | 9.36 | 0.11 | 9.36 | 0.08 | 6.0 ms |
-| tonight's Wi-Fi, the Mac skips 0.18 | 9.40 | 0.29 | 9.21 | 0.07 | 5.7 ms |
-| the same, the clocks 50 millionths apart | 9.46 | 0.29 | 9.27 | 0.07 | 5.7 ms |
+| USB (0.2 ms of delay), nothing skipped | 1.40 | 0.01 | 1.39 | 0.00 | 1.4 ms |
+| tonight's Wi-Fi, nothing skipped | 9.36 | 0.08 | 9.36 | 0.03 | 6.8 ms |
+| tonight's Wi-Fi, the Mac skips 0.18 | 9.40 | 0.26 | 9.21 | 0.04 | 6.0 ms |
+| the same, the clocks 50 millionths apart | 9.46 | 0.26 | 9.27 | 0.03 | 6.0 ms |
 | rougher Wi-Fi, 0.4 skipped | 17.97 | 1.58 | 17.55 | 1.12 | 6.0 ms |
 
-So mending the Mac's skips alone would leave 9.36 of 9.40; the cushion alone leaves 0.29, of which the Mac's skips are 0.19; both
-together 0.11. As now, the worst phase repeats about 30 a second and the best none.
+So mending the Mac's skips alone would leave 9.36 of 9.40; the cushion alone leaves 0.26, of which the Mac's skips are 0.19; both
+together 0.08. As now, the worst phase repeats about 30 a second and the best none.
 
 ## The first run on the Duo (2026-12-22, 23:00 to 23:09)
 
@@ -86,8 +111,7 @@ as without it. The model with that in it (Tests/checks/frame-pace), frames never
 | 12.5 to 14.5 ms | Wi-Fi | 10.7 | 10.7 | 0.06 |
 | 12.5 to 14.5 ms | USB | 5.1 | 5.1 | 0.01 |
 
-The 4 to 17 lost over Wi-Fi fit the fourth line; that is a fit, not a proof. In the model the cushion is never worse than none; on
-the Duo that is not known either: iOS's layer may treat a late frame in a way the model does not have.
+The 4 to 17 lost over Wi-Fi fit the fourth line; that is a fit, not a proof. The frame test below settled it: 4 ms is too short.
 
 **Arriving is the Mac's side.** The cushion acts after a frame has arrived. From the Mac's log, seconds with 110 captured or more:
 
@@ -99,26 +123,58 @@ the Duo that is not known either: iOS's layer may treat a late frame in a way th
 
 The capture itself was less even in the last stretch, which is what he saw arriving.
 
+## The frame test on the Duo (2026-12-22, his iPhone19,4, iOS 27.3.1, 120 Hz, thermal nominal, Low Power Mode off)
+
+`-SillFrameTest even`: the same uneven frames eleven ways, 2804×1700 at 120, four seconds each, over every moment of a refresh.
+
+| | | displayed (iOS's count, or the screen's) | dropped | |
+|---|---|---|---|---|
+| A | iOS's layer, no times (as it was) | 482 of 482 | 0 | |
+| B | the same with times | 436 of 482 | 46 | |
+| C | a lead of 4 ms | 448 of 482 | 34 | |
+| D | 8 ms | 453 of 482 | 29 | |
+| E | 12 ms | 475 of 482 | 7 | |
+| F | 16 ms | 482 of 482 | 0 | |
+| G | Sill's renderer, two drawables | 240 of 480 | 240 | decoded in 11.3 ms |
+| H | with 4 ms, three | 321 of 480 | 159 | 30 repeated, 11.5 ms |
+| I | with 12 ms, three | 361 of 480 | 120 | 121 repeated, 11.5 ms |
+| J | A looked at, each refresh | 482 of 482 | 0 | 437 new pictures in 483 refreshes |
+| K | E's lead, looked at | 479 of 482 | 3 | 477 new pictures in 483 |
+
+What it says:
+
+- **A count without times is not a count.** A says nothing was lost, a look at each refresh (J) finds 437 pictures, and B, the same
+  frames with times, 436. So about one in eleven of these frames was never seen, and iOS says so only where a frame has a time.
+  **Every frame has one now**, Even Motion on or off, while the screen's refreshes are known; it shows as soon as before (B and J have
+  the same number of pictures). Stats for Nerds' "shown" and "dropped" are then true in both, and "shown" is never more than the
+  screen's refreshes: 121 on a screen of 120 was two readings a little more than a second apart.
+- **iOS's layer keeps its times** on this screen: F lost none.
+- **The lead** follows (above). In the model of the check, which plays these same frames, each ready 11.5 to 14.5 ms after it came: 43.4,
+  43.4, 37.9, 3.2 and 0.0 lost where the Duo lost 46, 34, 29, 7 and 0; by the rule none, whatever the phase. From arriving to the
+  screen 24.1 ms on average there, 17.2 without.
+- **Sill's renderer showed half the frames, and three quarters with three drawables**, exactly, whatever the lead. A drawable is out
+  about four refreshes (drawn, waiting, shown, given back), so two of them carry 60 a second and three 90. That is reasoned from the two
+  numbers. So the renderer has three on a fast screen now, not two, and a frame waits for its time decoded, before it takes a
+  drawable, not in one. Whether that makes 120 only the Duo can say (E and F of the next run).
+
+In a session after it (2804×1700 at 120, a lead of 16): "The microstutter is so close to gone. The only thing is the framerate is
+varying from 119-121 same with shown", and "I can see it hitch for a frame though", while the Mac's log had a refresh the Mac itself
+skipped about every 4 s. Those no device can fill.
+
 ## The next run on the Duo
 
-`-SillFrameTest even` (a Debug build, no Mac, a minute and a quarter): eleven cases of the same uneven frames, over every moment of
-a refresh. For each, on the screen: frames given to the layer, displayed, dropped, and how long after its time a frame showed; the
-console has the rest. iOS gives no reason for a drop, only that lateness; for a frame on time it should be about half a refresh, 4.2 ms.
+`-SillFrameTest motion` (a Debug build, no Mac, under a minute): A without Even Motion, B with it, C with it and looked at, by iOS's
+layer; D, E and F Sill's renderer without it with two drawables and with three, and with it; G and H the cover's size without and
+with it. B, C and H say the lead they came to and the decoding time measured.
 
-- A as now, B the same with times, so that iOS counts what never showed. **B drops many: the losses are there without the cushion.
-  B drops none: the cushion makes them.**
-  B drops nearly all: the layer throws away whatever comes late, and a lead too short costs frames that would have shown.
-- C, D, E, F the cushion with a lead of 4, 8, 12 and 16 ms. The least that drops none is the right one, and `ready` becomes it.
-  None does: the layer does not keep its times, and the cushion is for Sill's renderer alone or for nothing.
-- G, H, I Sill's renderer without it, with 4 and with 12: the screen itself says when each was shown, and the decoding time is measured.
-- J, K a look at each refresh at what iOS's layer has on the screen, as now and with a lead of 12: a count of its own. Apple's header says
-  the layer may not answer; then the line says so.
-
-In a session: `-SillEvenPicture 1 -SillEvenLead 12`. The Mac's log line then has the device's figures once the Mac's side prints `paceWords`.
+- Right: B, C and H drop none, B's lead about 16.7 ms from about 11.4. Wrong: B's lead is 20.8 or more (the second decoder slows
+  itself down, and the rule must allow for it), or B drops some.
+- E and F near 480 of 480: the renderer keeps up. F at 361 again: a drawable is out longer than thought, and Picture Smoothing is a
+  picture of 90 at most.
 
 ## Open
 
-- Whether iOS's layer keeps a frame's time on a real 120 Hz screen, what it does with one decoded too late, and the right lead
-  (`FramePace.ready`): the run above.
-- Stats for Nerds' "shown" without the cushion counts frames that never showed. Which count to put there, the same run says.
-- The switch in Settings: a mockup for Noah first. Until then the launch argument alone.
+- The run above: the rule on a real device (the numbers it is made from are the device's, the measuring itself has run only in a
+  simulator, if there), and whether the second decoder costs the picture anything in its fifth of a second.
+- Sill's renderer at 120.
+- The refreshes the Mac skips: the Mac's side.

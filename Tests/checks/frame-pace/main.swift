@@ -233,6 +233,12 @@ ios.layer(frames: 140, dropped: 20, at: 57.6)
 check(ios.closedAlone.shown == nil, "more dropped than came: not a count")
 ios.layer(frames: 150, dropped: 21, at: 57.6)
 check(ios.closedAlone.shown == nil, "two readings at one time say nothing")
+// Beside the screen's refreshes: never more shown than those, however far apart the two readings were.
+var capped = FramePace.Counts()
+capped.layer(frames: 100, dropped: 0, at: 10); capped.layer(frames: 222, dropped: 1, at: 11)
+capped.refreshed(at: 11, next: 11 + hz120, asked: true)
+let cap = capped.close(elapsed: 1)
+check(cap.shown == 120 && cap.dropped == 1, "121 shown on a screen of 120 is 120: \(cap)")
 ios.layerSilent()
 ios.layer(frames: 200, dropped: 21, at: 58.6)
 check(ios.closedAlone.shown == nil, "after silence the next reading starts afresh")
@@ -351,6 +357,9 @@ check(plain.closedAlone.overtaken == 1 && plain.closedAlone.even?.unseen == 1, "
 var saidEven = at120
 saidEven.even = Even(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 40)
 check(saidEven.line == "120 to iOS's layer, 0 overtaken, 3 repeated (1 the Mac skipped), longest 16.7 ms, 40 held, screen 120 Hz (asked)", saidEven.line)
+saidEven.lead = 16.7
+check(saidEven.line == "120 to iOS's layer, 0 overtaken, 3 repeated (1 the Mac skipped), longest 16.7 ms, 40 held, Even Motion 16.7 ms, screen 120 Hz (asked)", saidEven.line)
+saidEven.lead = nil
 saidEven.even = Even()
 check(saidEven.line == "120 to iOS's layer, 0 overtaken, 0 repeated, screen 120 Hz (asked)", saidEven.line)
 
@@ -363,8 +372,8 @@ let zero = FramePace.Grid(tick: 0, interval: hz120)
 func turns(_ ready: [Double]) -> String {
     var c = FramePace.Cushion()
     return ready.map { r -> String in
-        let t = c.turn(arrived: r * hz120 - FramePace.ready, grid: zero)
-        return "\(Int((t.refresh / hz120).rounded()))" + (t.at == nil ? "!" : "") + (t.held ? "+" : "")
+        let t = c.turn(arrived: r * hz120 - 0.004, grid: zero, lead: 0.004)
+        return "\(Int((t.refresh / hz120).rounded()))" + (t.once ? "!" : "") + (t.held ? "+" : "")
     }.joined(separator: " ")
 }
 check(turns([0.5, 1.5, 2.5, 3.5]) == "1! 2 3 4", "even frames: none held: \(turns([0.5, 1.5, 2.5, 3.5]))")
@@ -380,25 +389,125 @@ var longer = FramePace.Cushion()
 let shortLead = longer.turn(arrived: 0.4 * hz120, grid: zero, lead: 0.5 * hz120), longLead = longer.turn(arrived: 1.4 * hz120, grid: zero, lead: 1.5 * hz120)
 check(near(shortLead.refresh, hz120) && near(longLead.refresh, 3 * hz120), "the lead asked for is the one used: \(shortLead) \(longLead)")
 
-// Held and never needed: let go after two seconds, in order.
-var needless = FramePace.Cushion()
-_ = needless.turn(arrived: 0.5 * hz120 - FramePace.ready, grid: zero)
-var given: [Turn] = []
-for n in 0..<400 { given.append(needless.turn(arrived: (Double(n) + 0.6) * hz120 - FramePace.ready, grid: zero)) }
-let letGo = max(1, given.firstIndex { !$0.held } ?? 300)
-check(letGo == FramePace.Cushion.needless && !given[letGo + 1].held && !given[399].held, "let go after \(letGo) frames that never needed it, for good")
-check(near(given[letGo].refresh, given[letGo - 1].refresh), "for one frame never shown")
-check(zip(given, given.dropFirst()).allSatisfy { $0.refresh <= $1.refresh + 1e-9 && ($0.at ?? 0) < ($1.at ?? 1e9) }, "in order, each time after the last")
+// One that goes at once goes when it came, but never before the time of the one before it, which may not have shown yet.
+var order = FramePace.Cushion()
+let firstOne = order.turn(arrived: 0.1 * hz120, grid: zero, lead: 2 * hz120), secondOne = order.turn(arrived: 0.2 * hz120, grid: zero, lead: 2 * hz120)
+let afterGap = order.turn(arrived: 2.3 * hz120, grid: zero, lead: 2 * hz120)
+check(firstOne.once && near(firstOne.at, 0.1 * hz120) && !secondOne.once && near(secondOne.at, 3.5 * hz120), "at once, then at its own time: \(firstOne) \(secondOne)")
+check(afterGap.once == false && afterGap.at > secondOne.at, "in order: \(afterGap)")
+var gapped = FramePace.Cushion()
+_ = gapped.turn(arrived: 0.1 * hz120, grid: zero, lead: 2 * hz120)
+let evenOne = gapped.turn(arrived: 0.9 * hz120, grid: zero, lead: 2 * hz120)       // held: refresh 4, its time 3.5
+let gapOne = gapped.turn(arrived: 3.3 * hz120, grid: zero, lead: 2 * hz120)          // for 6, two after: at once, but not before 3.5
+check(evenOne.held && gapOne.once && gapOne.at > evenOne.at && gapOne.at < evenOne.at + 1e-4, "at once, but not before the one waiting: \(evenOne) \(gapOne)")
 
-// One that comes late enough to need it every fortieth frame: never let go, however many are held in all.
-var needed = FramePace.Cushion()
-var free = 0
-for n in 0..<1200 {
-    let r = Double(n) + (n % 40 == 39 ? 1.05 : n % 40 == 0 ? 0.2 : 0.6)     // late, past its refresh; the next right behind it
-    let t = needed.turn(arrived: r * hz120 - FramePace.ready, grid: zero)
-    if n > 40, n % 40 != 39, n % 40 != 0, !t.held { free += 1 }
+// Held for as long as the picture moves, needed or not: letting go would cost a frame never shown.
+var moving = FramePace.Cushion()
+_ = moving.turn(arrived: 0.5 * hz120, grid: zero, lead: 0)
+let given = (0..<1200).map { moving.turn(arrived: (Double($0) + 0.6) * hz120, grid: zero, lead: 0) }
+check(given.allSatisfy(\.held), "held all the while")
+check(zip(given, given.dropFirst()).allSatisfy { near($0.refresh + hz120, $1.refresh) && $0.at < $1.at }, "each a refresh of its own, in order")
+
+// MARK: How long before its refresh (Lead)
+
+typealias Lead = FramePace.Lead
+func lead(_ decodeMs: Double?, _ interval: Double = hz120) -> Double {
+    var l = Lead()
+    if let decodeMs { l.measured(decodeMs / 1000) }
+    return (l.value(interval: interval) * 10_000).rounded() / 10
 }
-check(free == 0, "kept while it is needed: \(free) frames not held")
+check(lead(nil) == 16.7, "nothing measured: two refreshes: \(lead(nil))")
+check(lead(11.3) == 16.7 && lead(11.5) == 16.7, "the Duo's at 2804×1700: 16.7 ms, where 16 lost none: \(lead(11.3)) \(lead(11.5))")
+check([lead(0.5), lead(4.1), lead(4.2), lead(8.3), lead(8.4), lead(12.4), lead(12.6)] == [8.3, 8.3, 12.5, 12.5, 16.7, 16.7, 20.8],
+      "the decoding and half a refresh, up to the next half: \([lead(0.5), lead(4.1), lead(4.2), lead(8.3), lead(8.4), lead(12.4), lead(12.6)])")
+check(lead(20) == 25 && lead(200) == 25, "three refreshes at most")
+check(lead(11.4, 1 / 60) == 25 && lead(11.4, 1 / 80) == 18.8, "in the screen's own refreshes: \(lead(11.4, 1 / 60)) \(lead(11.4, 1 / 80))")
+for ms in stride(from: 0.5, through: 16.6, by: 0.1) {
+    check(lead(ms) >= ms + 4.1 && lead(ms) < ms + 8.5, "\(ms) ms: decoded by the frame's time, half a refresh before its refresh, and no refresh more than it needs: \(lead(ms))")
+}
+var speed = Lead()
+func says(_ ms: Double...) -> Double { ms.forEach { speed.measured($0 / 1000) }; return (speed.value(interval: hz120) * 10_000).rounded() / 10 }
+check(says(11.4) == 16.7 && says(13) == 20.8, "slower: at once")
+check(says(12.4, 12.4, 12.4, 12.4) == 20.8, "a little quicker: kept, so that it does not go back and forth")
+check(says(11.4, 11.4) == 20.8 && says(11.4) == 16.7, "quicker for three readings: down")
+check(says(8, 8, 11.4, 8, 8) == 16.7 && says(8.2) == 12.5, "three running, not three in all; the slowest of them")
+check(says(0, -1, .nan, .infinity) == 12.5, "no time is no reading")
+
+// What iOS says it never showed, second by second: (lost, of them without a refresh of their own).
+func after(_ seconds: [(Int, Int)], decode: Double = 11.4) -> Double {
+    var l = Lead(); l.measured(decode / 1000)
+    for (lost, shared) in seconds { l.second(lost: lost, shared: shared) }
+    return (l.value(interval: hz120) * 10_000).rounded() / 10
+}
+check(after([(2, 0), (2, 0), (1, 0), (2, 0)]) == 20.8, "seven in four seconds, as with 12 ms on the Duo: half a refresh more")
+check(after([(0, 0), (1, 0), (0, 0), (1, 0), (1, 0), (0, 0), (1, 0), (1, 0), (1, 0), (1, 0)]) == 16.7, "one now and then: nothing")
+check(after([(20, 20), (0, 0), (0, 0), (0, 0)]) == 16.7 && after([(0, 20), (20, 0), (0, 0), (0, 0)]) == 16.7, "a burst after a stall is none of it, in its second or the next")
+check(after([(30, 0)]) == 20.8 && after([(30, 0), (30, 0)]) == 25 && after([(30, 0), (30, 0), (30, 0)]) == 25, "again, and no more than twice")
+check(after(Array(repeating: (30, 0), count: 9), decode: 1) == 16.7, "twice at most, where three refreshes are far")
+var again = Lead(); again.measured(0.0114); again.second(lost: 30, shared: 0)
+var warmer = again; warmer.afresh(sameSize: true)
+check(near(warmer.value(interval: hz120), 2 * hz120) && warmer.decode == 0.0114, "the device's warmth changed: from the measured time again")
+var resized = again; resized.measured(0.003); resized.afresh(sameSize: false)
+check(resized == Lead() && near(resized.value(interval: hz120), 2 * hz120), "another size: nothing known")
+
+check(Lead.typical([]) == nil && Lead.typical([1, 1, 1, 1]) == nil, "a decoder starting says nothing")
+check(Lead.typical([90, 90, 90, 90, 5, 1, 4, 2, 3, 8, 7, 6]) == 3, "the quicker quarter's slowest: \(String(describing: Lead.typical([90, 90, 90, 90, 5, 1, 4, 2, 3, 8, 7, 6])))")
+
+// The frame test as Noah's Duo ran it (2026-12-22), in a model: the same uneven frames (FrameTest.Feeder's numbers), each ready
+// 11.5 to 14.5 ms after it came, which fits his five lines best. Frames never shown of the last 480, over 50 phases.
+struct Same: RandomNumberGenerator {
+    var state: UInt64 = 20_261_222
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+func duoLoses(_ lead: Double?) -> (mean: Double, most: Int, wait: Double) {
+    var waited = 0.0
+    let all = (0..<50).map { phase -> Int in
+        var r = Same(), own = LCG(s: 5), c = FramePace.Cushion(), due = 0.0, slots: [Int] = []
+        let every = hz120 * (1 + 1 / 480.0)
+        for n in 0..<598 {
+            let sent = 1 + Double(phase) / 50 * hz120 + Double(n) * every
+            due = max(due + 1e-5, sent + min(0.875, -log(Double.random(in: 1e-9...1, using: &r)) / 8) * every)
+            var at = zero.refresh(from: due + 0.0115 + own.next() * 0.003)
+            if let lead { let t = c.turn(arrived: due, grid: zero, lead: lead); if !t.once { at = max(at, t.refresh) } }
+            waited += at - due
+            slots.append(Int((at / hz120).rounded()))
+        }
+        var lost = 0, next = Int.max
+        for (n, s) in slots.enumerated().reversed() { if s >= next { lost += n >= 118 ? 1 : 0 } else { next = s } }
+        return lost
+    }
+    return (Double(all.reduce(0, +)) / 50, all.max()!, waited / 50 / 598 * 1000)
+}
+var known = Lead(); known.measured(0.0114)
+let ruled = duoLoses(known.value(interval: hz120))
+print("the Duo's frame test in a model, frames never shown of 480 (measured): " + [(nil, 46), (4, 34), (8, 29), (12, 7), (16, 0)].map { (ms: Double?, was: Int) in
+    let m = duoLoses(ms.map { $0 / 1000 })
+    return "\(ms.map { "\(Int($0)) ms" } ?? "not even") " + String(format: "%.1f", m.mean) + " (\(was))"
+}.joined(separator: ", ") + "; by the rule, " + String(format: "%.1f", ruled.mean) + ", \(ruled.most) at most")
+print(String(format: "  from arriving to the screen, on average: %.1f ms without, %.1f with", duoLoses(nil).wait, ruled.wait))
+check(ruled.most == 0, "the rule's lead loses none at any phase: \(ruled)")
+check(duoLoses(nil).mean > 30 && duoLoses(0.012).mean > 1 && duoLoses(0.016).most == 0, "the model loses where the Duo did, and none where it did not")
+
+// MARK: The switch
+
+check(EvenMotion.title == "Even Motion" && EvenMotion.footnote == "Better paced frametimes at 120 fps. Slightly more delay. Recommended on.", "Noah's words")
+check(!EvenMotion.footnoteSpoken.contains("fps") && EvenMotion.footnoteSpoken.contains("120 frames per second"), "and as VoiceOver says them")
+check(EvenMotion.offered(screen: 120) && EvenMotion.offered(screen: 80) && !EvenMotion.offered(screen: 60) && !EvenMotion.offered(screen: 30), "only on a screen faster than 60 Hz")
+let suite = "sill.frame-pace.check"
+let kept = UserDefaults(suiteName: suite)!
+kept.removePersistentDomain(forName: suite)
+check(EvenMotion.stored(kept), "on unless turned off")
+kept.set(false, forKey: EvenMotion.key)
+check(!EvenMotion.stored(kept) && EvenMotion.key == "Sill.evenMotion", "off when turned off")
+kept.set(true, forKey: EvenMotion.key)
+check(EvenMotion.stored(kept), "and on again")
+kept.removePersistentDomain(forName: suite)
 
 // MARK: Two clocks, a link that delivers unevenly, and a Mac that skips a refresh now and then: with the cushion and without
 
@@ -420,13 +529,13 @@ func show(_ link: Link, seconds: Double, phase: Double, cushion: Bool, seed: UIn
         let stamp = (Double(n) + phase) * made
         arrived = max(arrived + 1e-5, stamp + 0.002 - log(max(1e-9, rng.next())) * link.late)
         let own = zero.refresh(from: arrived + FramePace.ready)
-        let turn = c.turn(arrived: arrived, grid: zero)
+        let turn = c.turn(arrived: arrived, grid: zero, lead: FramePace.ready)
         let refresh = cushion ? turn.refresh : own
         let slot = Int((refresh / hz120).rounded())
         taken[slot, default: 0] += 1
         least = min(least, slot); most = max(most, slot)
         out.added += refresh - own; out.mostAdded = max(out.mostAdded, refresh - own); out.frames += 1
-        if let at = turn.at { check(at > refresh - 0.51 * hz120 && (at < refresh || !cushion), "shown at its own refresh, \(at) for \(refresh)") }
+        if !turn.once { check(turn.at > refresh - 0.51 * hz120 && (turn.at < refresh || !cushion), "shown at its own refresh, \(turn.at) for \(refresh)") }
         e.placed(at: refresh, stamp: stamp, interval: hz120, held: cushion && turn.held)
     }
     out.refreshes = most - least + 1
@@ -479,7 +588,7 @@ func lost(_ link: Link, seconds: Double, phase: Double, cushion: Bool, assumed: 
         arrived = max(arrived + 1e-5, (Double(n) + phase) * hz120 + 0.002 - log(max(1e-9, rng.next())) * link.late)
         let turn = c.turn(arrived: arrived, grid: zero, lead: assumed)
         var at = zero.refresh(from: arrived + lead + rng.next() * spread)
-        if cushion, turn.at != nil { at = max(at, turn.refresh) }
+        if cushion, !turn.once { at = max(at, turn.refresh) }
         slots.append(Int((at / hz120).rounded()))
     }
     var unseen = 0, next = Int.max

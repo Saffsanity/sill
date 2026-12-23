@@ -98,7 +98,8 @@ MUTANTS = [
     ("N9 the graph a row later", "graphAfter: f.history.count >= 2 ? 2 : nil))", "graphAfter: f.history.count >= 2 ? 3 : nil))"),
     ("N10 the repeats of a picture that did not run", "if let e = f.even, let longest = e.longest {", "if let e = f.even { let longest = e.longest ?? 0"),
     ("N11 the Mac's part never said", "e.macs > 0 ? \" (", "e.macs > 1000 ? \" ("),
-    ("N12 none held said", "e.held > 0 ? \"", "e.held >= 0 ? \""),
+    ("N14 Even Motion's lead not said", '            let lead = f.lead.map { "\\(EvenMotion.title) \\(number($0))" }\n', "            let lead: String? = nil\n"),
+    ("N12 none held said", "e.held > 0 ? [", "e.held >= 0 ? ["),
     ("N13 the minute's repeats never said", "        if let r = f.repeatedMinute { minute.append(\"\\(r) repeated\") }\n", ""),
     # The link and the Mac's frames
     ("K1 the cable's speed never said", "route == \"Wired\" ? route + speed : route", "route"),

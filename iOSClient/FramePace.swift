@@ -132,6 +132,8 @@ enum FramePace {
         /// How evenly the frames filled the screen's refreshes, and what the cushion held (FrameCushion.swift). Nil while the
         /// refreshes are not counted.
         var even: Even?
+        /// Even Motion's lead (FramePace.Lead) in milliseconds to a tenth, in a second it gave frames their refreshes.
+        var lead: Double?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them.
         var screen: Int?
         /// Sill asked the screen for its full rate in this second.
@@ -151,6 +153,7 @@ enum FramePace {
                 if let longest = even.longest { parts.append("longest \(longest) ms") }
                 if even.held > 0 { parts.append("\(even.held) held") }
             }
+            if let lead { parts.append("Even Motion \(lead) ms") }
             parts.append(screen.map { "screen \($0) Hz" + (asked ? " (asked)" : "") } ?? "screen not counted")
             return parts.joined(separator: ", ")
         }
@@ -254,7 +257,8 @@ enum FramePace {
                 s.dropped = lost
                 s.toShown = Spread(shownMs)
             } else if let layer = layerGrew {
-                s.shown = layer.shown
+                // Never more than the screen's refreshes: the two readings are a little more or less than a second apart.
+                s.shown = min(layer.shown, FramePace.rate(intervals) ?? .max)
                 s.dropped = layer.dropped
             }
             let even = evenness.close()
