@@ -44,6 +44,10 @@ must not be raised under running apps.
   Nth refresh, 60 or 30 in every second, no drift on a display at 120.3 Hz called 120; missed and late refreshes; the last change of a
   movement sent within its slot and half a refresh; about 3,000 random lives.
 - `Tests/checks/stream-rate` (68, 30 mutants), `virtual-desktop` (135,126).
+- `CappedFrames` itself on a real queue and timer (a stand-alone program, 2026-12-23 00:18, this Mac at a load of 15), a 120 Hz source stamped
+  as a display's, 6 s each: 60 fps: every second refresh, sent 16.67 ms apart at the median, 16.61 to 16.72 from the 1st to the 99th
+  hundredth, 16.74 at most; 30 fps: every fourth, 33.33, 33.26 to 33.41, 35.18 at most; a movement that ends between two slots: its last
+  picture sent 12.6 ms after it was shown at 60 (12.7 to 29.3 at 30).
 - Queued at this writing (next/vd-full-rate/job.zsh): the build, `Scripts/desktop-check/even.py`, `rate.py`, `full-rate.py`, `live.py`, `apps.py`,
   `main_display.py`, `start.py`, `Scripts/away-rate-check/live.py`, `Scripts/headless-check/live.py`, run-all and the mutants of `virtual-desktop`.
 
