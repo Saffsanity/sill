@@ -245,10 +245,10 @@ check(bar(594, .known(nil), regular: false) == DuoPosture.BookBar(buttonWidth: 6
 // MARK: - Spotlight on its side (issue #549)
 
 /// The place in a bar `w` wide with the regular (the inner display, an iPad) or the compact metrics (the cover).
-func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = true, menus: Bool = true) -> DuoPosture.SpotlightPlace {
-    regular ? DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: w, fold: fold, padding: 22, gap: 12,
+func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = true, menus: Bool = true, aa: Bool = true) -> DuoPosture.SpotlightPlace {
+    regular ? DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 22, gap: 12,
                                         buttonWidth: 66, compactButtonWidth: 64, thumbWidth: 104)
-            : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: w, fold: fold, padding: 14, gap: 12,
+            : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 14, gap: 12,
                                         buttonWidth: 64, compactButtonWidth: 64, thumbWidth: 92)
 }
 // The bar's room for its buttons and a thumbnail: MacMenuButton.fits's own sum, at its edge.
@@ -286,6 +286,19 @@ check(spot(592, .known(nil), regular: false, menus: false) == .bar && spot(591, 
       "no menus: the sixth button's edge")
 // A fold across (the laptop pose's) is not the book pose's: the bar where the row holds it.
 check(spot(951, .known(laptopFold)) == .bar, "a fold across: the row's room alone")
+// Without Aa (Hide Aa When It Can’t Be Used, AaButton): its room is Spotlight's, on the cover with menus too, and at 867 in
+// the book pose, where the group stays five; the edges a button further in; still only over the Desktop.
+check(spot(594, .known(nil), regular: false, aa: false) == .bar && spot(867, .known(bookFold), aa: false) == .bar, "no Aa: the bar where it was the pull-down")
+check(spot(592, .known(nil), regular: false, aa: false) == .bar && spot(591, .known(nil), regular: false, aa: false) == .menus
+      && spot(516, .known(nil), regular: false, aa: false) == .menus && spot(515, .known(nil), regular: false, aa: false) == .none
+      && spot(516, .known(nil), regular: false, menus: false, aa: false) == .bar && spot(515, .known(nil), regular: false, menus: false, aa: false) == .none,
+      "no Aa: the edges, one button further in")
+check(spot(951, .known(nil), desktop: false, aa: false) == .none, "no Aa, a window in the Mac's full screen: no Spotlight")
+for w in stride(from: CGFloat(300), through: 1400, by: 0.5) { for regular in [true, false] { for fold in [FoldInfo.known(nil), .known(bookFold)] { for menus in [true, false] {
+    let with = spot(w, fold, regular: regular, menus: menus), without = spot(w, fold, regular: regular, menus: menus, aa: false)
+    if with == .bar && without != .bar || with == .menus && without == .none { check(false, "\(w): Spotlight worse off without Aa") }
+    checks += 1
+} } } }
 // Every width and pose: the bar only where the row holds every button with it and a thumbnail, and the book pose's group
 // keeps its size; Menus' item only where Menus shows (the Mac sends menus and the row holds Menus).
 for w in stride(from: CGFloat(300), through: 1400, by: 0.5) {

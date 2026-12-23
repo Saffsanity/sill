@@ -214,15 +214,15 @@ app's own, then "settings looks good go for it".
   | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
-  | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22) |
+  | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
   it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
   device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Stats for Nerds is last on Picture and
   Display, right after Picture in Picture (placed when the test build brought it in, 2026-12-21).
-- **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Look where iOS cannot change the
-  icon, off the Duo; Files and Photos with none of its rows); a menu with the Mac's rows shows while they load,
+- **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Files and Photos with
+  none of its rows; Look shows everywhere since 2026-12-23, for the Aa button's row); a menu with the Mac's rows shows while they load,
   its page saying why. A summary names only what its page holds here (`SettingsMenus.summary`).
 - **Moving about** (since 2026-12-22, "After his try on the cover" below): a page opens inside the pane (no sheet, no
   presentation), sliding over the first screen from the trailing edge as iOS's own navigation does (a fade under Reduce

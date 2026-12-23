@@ -15,8 +15,8 @@ MUTANTS = {
     "M4 the margin under the picture dropped": ("y: picture.maxY + Self.margin + Self.underPicture", "y: picture.maxY + Self.underPicture"),
     "M5 the strip above row 1": ("strip = CGRect(x: Self.side - Self.stripInset, y: row1.maxY + Self.band + Self.rowGap,",
                                  "strip = CGRect(x: Self.side - Self.stripInset, y: row1.minY - Self.rowGap - Self.stripHeight,"),
-    "M6 row 1's width without its gaps": ("buttons = Self.split(row1, count: Button.allCases.count, gap: Self.gap)",
-                                          "buttons = Self.split(row1, count: Button.allCases.count, gap: 0)"),
+    "M6 row 1's width without its gaps": ("buttons = Self.inOrder(Self.split(row1, count: shown, gap: Self.gap), textSize: textSize)",
+                                          "buttons = Self.inOrder(Self.split(row1, count: shown, gap: 0), textSize: textSize)"),
     "M7 one gap too many in a row": ("(row.width - CGFloat(count - 1) * gap)", "(row.width - CGFloat(count) * gap)"),
     "M8 the caps' gap 10": ("caps = Self.split(keys, count: Self.capCount, gap: Self.gap)", "caps = Self.split(keys, count: Self.capCount, gap: 10)"),
     "M9 seven caps": ("static let capCount = 6", "static let capCount = 7"),
@@ -52,7 +52,7 @@ MUTANTS = {
     "L5 the thumbnails' row kept": ("size: CGSize(width: max(0, width - 2 * (Self.side - Self.stripInset)), height: 0))",
                                     "size: CGSize(width: max(0, width - 2 * (Self.side - Self.stripInset)), height: Self.stripHeight))"),
     "L6 Menus at row 1's end": ("menus = six[1]", "menus = six[5]"),
-    "L7 row 1 beside the menus as without them": ("buttonsBesideMenus = [six[0]] + six.dropFirst(2)", "buttonsBesideMenus = buttons"),
+    "L7 row 1 beside the menus as without them": ("buttonsBesideMenus = Self.inOrder([six[0]] + six.dropFirst(2), textSize: textSize)", "buttonsBesideMenus = buttons"),
     "L8 the trackpad not from the keyboard's exact top": ("if let footprint { padTop = max(keys.maxY + Self.keyboardClearance, height - footprint) }",
                                                           "if let footprint { padTop = keys.maxY + Self.keyboardClearance + 0 * footprint }"),
     "L9 the frame the whole room": ("let tall = picture.width * h / w", "let tall = picture.height"),
@@ -130,7 +130,15 @@ MUTANTS = {
     "C15 the trackpad never reaching": ("height: max(0, height - Self.bottom - padTop)).reaching(column)", "height: max(0, height - Self.bottom - padTop))"),
     "C16 the key row never reaching": ("width: rowWidth, height: Self.capHeight).reaching(column)", "width: rowWidth, height: Self.capHeight)"),
     "C17 the strip never reaching": ("height: Self.stripHeight).reaching(column)", "height: Self.stripHeight)"),
-    "C18 narrowed keeps the column's reading": ("column: column.map { Column(width: $0.width, takenTo: nil) })", "column: column)"),
+    "C18 narrowed keeps the column's reading": ("column: column.map { Column(width: $0.width, takenTo: nil) }, textSize: textSize)", "column: column, textSize: textSize)"),
+    # Row 1 without Aa (AaButton, 2026-12-23).
+    "A1 without Aa its room kept": ("let shown = Button.allCases.count - (textSize ? 0 : 1)", "let shown = Button.allCases.count"),
+    "A2 with Aa four": ("let shown = Button.allCases.count - (textSize ? 0 : 1)", "let shown = Button.allCases.count - 1"),
+    "A3 Larger Picture's row without Aa six": ("let six = Self.split(row1, count: shown + 1, gap: Self.gap)", "let six = Self.split(row1, count: 6, gap: Self.gap)"),
+    "A4 beside Menus Aa's place given to Keyboard": ("buttonsBesideMenus = Self.inOrder([six[0]] + six.dropFirst(2), textSize: textSize)", "buttonsBesideMenus = Self.inOrder([six[0]] + six.dropFirst(2), textSize: true)"),
+    "A5 narrowed forgets Aa": ("takenTo: nil) }, textSize: textSize)", "takenTo: nil) })"),
+    "A6 Aa's empty rect a button wide": ("y: next.minY, width: 0, height: next.height)", "y: next.minY, width: next.width, height: next.height)"),
+    "A7 no Aa by default": ("column: Column? = nil, textSize: Bool = true)", "column: Column? = nil, textSize: Bool = false)"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

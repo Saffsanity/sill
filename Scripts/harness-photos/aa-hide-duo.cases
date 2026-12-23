@@ -1,0 +1,31 @@
+# Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23) on the agents' Duo (iOS 27.1): each bar over the Desktop with the
+# switch off (Aa dimmed, as before) and on (no Aa, its room the others'), over a window with it on (Aa as ever), a window in the
+# Mac's full screen, the change caught halfway, and its row in Settings.
+#   Scripts/harness-photos.sh Scripts/harness-photos/aa-hide-duo.cases
+flat-off          -SillLayout 951x669 -SillHinge flat -SillActive desktop
+flat-on           -SillLayout 951x669 -SillHinge flat -SillActive desktop -Sill.hideAaUnusable 1
+flat-on-window    -SillLayout 951x669 -SillHinge flat -Sill.hideAaUnusable 1
+flat-off-window   -SillLayout 951x669 -SillHinge flat
+flat-on-full      -SillLayout 951x669 -SillHinge flat -Sill.hideAaUnusable 1 -SillActive 101 -SillWindowFullScreen 1
+book-off          -SillLayout 951x669 -SillHinge half -SillActive desktop
+book-on           -SillLayout 951x669 -SillHinge half -SillActive desktop -Sill.hideAaUnusable 1
+upright-off       -SillLayout 669x951 -SillHinge flat -SillActive desktop
+upright-on        -SillLayout 669x951 -SillHinge flat -SillActive desktop -Sill.hideAaUnusable 1
+cover-off         -SillLayout 466x678 -SillHinge closed -SillActive desktop --pose=closed-upright
+cover-on          -SillLayout 466x678 -SillHinge closed -SillActive desktop -Sill.hideAaUnusable 1 --pose=closed-upright
+cover-side-off    -SillLayout 678x466 -SillHinge closed -SillActive desktop --pose=closed-side
+cover-side-on     -SillLayout 678x466 -SillHinge closed -SillActive desktop -Sill.hideAaUnusable 1 --pose=closed-side
+phone-off         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillActive desktop
+phone-on          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillActive desktop -Sill.hideAaUnusable 1
+phone-side-on     -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillActive desktop -Sill.hideAaUnusable 1
+zoom-on           -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillActive desktop -Sill.hideAaUnusable 1
+pad-compact-on    -SillLayout 500x710 -SillIdiom pad -SillActive desktop -Sill.hideAaUnusable 1
+# The change, twelve times slower: to the Desktop and back to a window, and a window off the list for a moment (Aa stays) and for good.
+flat-going        -SillLayout 951x669 -SillHinge flat -Sill.hideAaUnusable 1 -SillActiveAt '3 desktop' -SillSlowMotion 12 --wait=5
+phone-going       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.hideAaUnusable 1 -SillActiveAt '3 desktop' -SillSlowMotion 12 --wait=5
+phone-coming      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.hideAaUnusable 1 -SillActive desktop -SillActiveAt '3 102' -SillSlowMotion 12 --wait=5
+phone-back        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.hideAaUnusable 1 -SillActiveAt '3 none; 3.5 102' --wait=7 --log
+phone-closed      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.hideAaUnusable 1 -SillActiveAt '3 none' --wait=7 --log
+settings-phone    -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll aa -Sill.hideAaUnusable 1 --wait=5
+settings-cover    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll aa --pose=closed-upright --wait=5
+settings-first    -SillLayout 669x951 -SillHinge flat -SillSettings 1 --wait=5

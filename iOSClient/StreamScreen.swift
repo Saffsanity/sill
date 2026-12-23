@@ -226,6 +226,12 @@ struct StreamScreen: View {
     @State private var textScale: Double? = nil
     /// The Aa slider is unfolded (finger down): the bars fade their other buttons meanwhile.
     @State private var scaleOpen = false
+    /// Hide Aa When It Can’t Be Used (AaButton; Settings, Look): off unless turned on, this device's own.
+    @AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn
+    /// Aa worked until a moment ago (AaFollows): it stays while nothing streams for less than AaButton.hold.
+    @State private var aaHeld = false
+    /// Whether every bar has Aa now.
+    private var aaInBar: Bool { AaButton.inBar(hides: hidesAa, use: client.aaUse, held: aaHeld, rulerOpen: scaleOpen) }
     /// The thumbnail whose traffic-light submenu is open (held for ThumbnailHold's length, 0.5 s unless
     /// changed in Settings; issue #113). The bars clip their content, so the submenu is drawn by this
     /// root, anchored to the thumbnail's frame.
@@ -876,6 +882,7 @@ struct StreamScreen: View {
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .modifier(SettingsCovers(client: client, open: settingsOpen))
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
+        .modifier(AaFollows(client: client, held: $aaHeld))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
         .onChange(of: textScale) { _, _ in client.noteAction() }
@@ -1310,6 +1317,18 @@ struct StreamScreen: View {
                 print("harness: Aa set to " + (off ? "Off" : TextScale.title(at: scale!)) + " at " + Self.points(CGFloat(time)) + " s")
                 textScale = off ? nil : scale
             }
+        }
+        // `-SillActiveAt '<s> <desktop|none|window ID>[; …]'`: what the mock streams changes at those seconds, as the Mac's
+        // window list would say (Hide Aa When It Can’t Be Used, AaButton: the bar as the button goes and comes).
+        for step in (defaults.string(forKey: "SillActiveAt") ?? "").split(separator: ";") {
+            let parts = step.split(separator: " ")
+            let source: StreamSource? = parts.count != 2 ? nil : parts[1] == "desktop" ? .desktop : parts[1] == "none" ? StreamSource.none
+                : UInt32(parts[1]).map { .window($0) }
+            guard parts.count == 2, let at = Double(parts[0]), let source, defaults.string(forKey: "SillLayout") != nil, !defaults.bool(forKey: "SillLive") else {
+                print("harness: -SillActiveAt: “\(step.trimmingCharacters(in: .whitespaces))” is not “<s> <desktop|none|window ID>” in the mock; skipped")
+                continue
+            }
+            after(at) { print("harness: \(parts[1]) streams"); client.active = source }
         }
         // `-SillSmoothingAt '<s> <level>[; <s> <level>…]'`: Picture Smoothing set at those seconds (automatic,
         // none, low, medium, high), as its row in Settings sets it (PictureSmoothing.store).
@@ -2502,14 +2521,15 @@ struct StreamScreen: View {
                            room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
         // Spotlight on its side (issue #549): a button after Keyboard where the bar holds it at no cost, else the Menus
         // pull-down's first item (DuoPosture.spotlightPlace; DEBUG `-SillSpotlightPlace bar|menus` puts it there anyway).
-        let spotlight = Self.spotlightPlace(desktop: client.active == .desktop, menus: client.menus.hasMenus, width: width,
+        let aa = aaInBar
+        let spotlight = Self.spotlightPlace(desktop: client.active == .desktop, menus: client.menus.hasMenus, textSize: aa, width: width,
                                             fold: fold, bar: plain)
         // The book pose (docs/iphone-duo-plan.md, (a)): nothing on the fold's band; elsewhere as before.
         // Around iOS's pill at the inner display's front camera the bar parts instead (BarParting), with the buttons it has at rest.
         let parting = barParting(plain, screen: screen, fold: fold, barShows: !hidden,
-                                 before: 2 + (client.menus.hasMenus ? 1 : 0) + (spotlight == .bar ? 1 : 0))
+                                 before: 1 + (aa ? 1 : 0) + (client.menus.hasMenus ? 1 : 0) + (spotlight == .bar ? 1 : 0))
         let (bar, stripWidth) = parting != nil ? (plain, nil)
-            : plain.clearing(fold, width: width, spotlightBeside: spotlight == .bar && client.menus.hasMenus)
+            : plain.clearing(fold, width: width, spotlightBeside: spotlight == .bar && client.menus.hasMenus && aa)
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
         // the column above the picture's panel (the box's last points under the bar) left out of its black and the
@@ -2524,11 +2544,11 @@ struct StreamScreen: View {
                 TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting, drawerOpen: $drawerOpen,
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
-                       settingsOpen: settingsOpen,
-                       // Apps, Menus, Aa, Keyboard, Desktop, Settings, and the strip (and Spotlight, where it is in the
-                       // bar). The Mac's sound has no button: Send Audio and Mute are the Settings panel's switches (Noah,
+                       settingsOpen: settingsOpen, aaInBar: aa,
+                       // Apps, Menus, Aa (where the bar has it), Keyboard, Desktop, Settings, and the strip (and Spotlight,
+                       // where it is in the bar). The Mac's sound has no button: Send Audio and Mute are the Settings panel's switches (Noah,
                        // 2026-10-27).
-                       menusFit: parting != nil || MacMenuButton.fits(width: width - 2 * bar.padding, buttons: spotlight == .bar ? 7 : 6,
+                       menusFit: parting != nil || MacMenuButton.fits(width: width - 2 * bar.padding, buttons: (spotlight == .bar ? 7 : 6) - (aa ? 0 : 1),
                                                                        buttonWidth: bar.buttonWidth, gap: bar.gap, thumbWidth: bar.thumbWidth),
                        spotlight: spotlight,
                        toggleKeyboard: { overlay.toggleKeyboard() },
@@ -2552,13 +2572,13 @@ struct StreamScreen: View {
     /// Spotlight's place in a landscape bar `width` wide with these metrics (DuoPosture.spotlightPlace); DEBUG
     /// `-SillSpotlightPlace bar|menus` (ContentView's contract) puts it there whatever the room, while the Desktop streams,
     /// so the harness can photograph each placement in each pose.
-    static func spotlightPlace(desktop: Bool, menus: Bool, width: CGFloat, fold: FoldInfo, bar: BarMetrics) -> DuoPosture.SpotlightPlace {
+    static func spotlightPlace(desktop: Bool, menus: Bool, textSize: Bool, width: CGFloat, fold: FoldInfo, bar: BarMetrics) -> DuoPosture.SpotlightPlace {
         #if DEBUG
         if desktop, let forced = UserDefaults.standard.string(forKey: "SillSpotlightPlace").flatMap(DuoPosture.SpotlightPlace.init(rawValue:)) {
             return forced
         }
         #endif
-        return DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: width, fold: fold, padding: bar.padding, gap: bar.gap,
+        return DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: textSize, width: width, fold: fold, padding: bar.padding, gap: bar.gap,
                                          buttonWidth: bar.buttonWidth, compactButtonWidth: BarMetrics.compact.buttonWidth,
                                          thumbWidth: bar.thumbWidth)
     }
@@ -2581,7 +2601,7 @@ struct StreamScreen: View {
                              largerKeyboard: largerKeyboard,
                              cover: cover?.0, coverScreen: cover?.1 ?? 0,
                              zoom: zoom,
-                             hidden: hidden, room: room, preview: preview,
+                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview,
                              chromeTransition: chromeTransition,
                              showChrome: { showChrome(by: "an assistive technology") },
                              openSettingsAt: { openSettings(at: $0) })
@@ -2921,6 +2941,8 @@ private struct TopBar: View {
     @Binding var scaleOpen: Bool
     @Binding var windowMenu: UInt32?
     let settingsOpen: Bool
+    /// Whether the bar has Aa (AaButton.inBar): with it hidden, the thumbnails take its room, or Spotlight does.
+    let aaInBar: Bool
     /// Whether the bar holds the Menus button and still a whole thumbnail (`MacMenuButton.fits`).
     let menusFit: Bool
     /// Where Spotlight is (DuoPosture.spotlightPlace): a button after Keyboard, Menus' first item, or nowhere.
@@ -2966,7 +2988,7 @@ private struct TopBar: View {
                 MacMenuButton(client: client, width: metrics.buttonWidth, height: metrics.buttonHeight,
                               spacing: metrics.buttonSpacing, onOpen: menusOpened, onClose: menusClosed,
                               spotlight: spotlight == .menus ? { Spotlight.press(send: { client.sendInput($0) }) } : nil)
-                    .padding(.leading, foldGap(beside + 3))
+                    .padding(.leading, foldGap(beside + (aaInBar ? 3 : 2)))
                     .opacity(scaleOpen ? 0 : 1)    // under the Aa ruler, as the buttons after Aa
                     .allowsHitTesting(!scaleOpen)
                     .transition(.opacity)
@@ -2975,13 +2997,17 @@ private struct TopBar: View {
             // Text size: the host sizes the Mac window to the panel divided by this scale, so a
             // bigger number means a smaller Mac window and bigger text here. The slider unfolds to
             // the right, over the two buttons after it, which fade while it is open.
-            TextScaleControl(scale: $textScale, open: $scaleOpen,
-                             width: metrics.buttonWidth, height: metrics.buttonHeight,
-                             pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
-                             offered: client.textScaleOffersOff, available: client.textScaleSelectable,
-                             unavailableHint: client.textScaleUnavailableHint)
-                .padding(.leading, foldGap(beside + 2))
-                .zIndex(scaleOpen ? 1 : 0)      // the ruler over its neighbours, as TextScaleControl has it
+            // With Hide Aa When It Can’t Be Used on, only while it can be (AaButton).
+            if aaInBar {
+                TextScaleControl(scale: $textScale, open: $scaleOpen,
+                                 width: metrics.buttonWidth, height: metrics.buttonHeight,
+                                 pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
+                                 offered: client.textScaleOffersOff, available: client.textScaleSelectable,
+                                 unavailableHint: client.textScaleUnavailableHint)
+                    .padding(.leading, foldGap(beside + 2))
+                    .zIndex(scaleOpen ? 1 : 0)      // the ruler over its neighbours, as TextScaleControl has it
+                    .transition(.opacity)
+            }
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
                    accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
@@ -3025,6 +3051,7 @@ private struct TopBar: View {
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: client.menus.hasMenus)
         .animation(.easeOut(duration: 0.18), value: spotlight)
+        .animation(.easeOut(duration: 0.18), value: aaInBar)
         .frame(height: metrics.height)
         .padding(.horizontal, metrics.padding)
         // The bar's colour runs to the screen edge; its contents stay inside the safe area.
@@ -3143,6 +3170,21 @@ struct DesktopStopDots: View {
 }
 
 // MARK: - Text size control
+
+/// Keeps `held` (AaButton.held) with what streams, and lets it go `AaButton.hold` after nothing does.
+struct AaFollows: ViewModifier {
+    @ObservedObject var client: StreamClient
+    @Binding var held: Bool
+
+    func body(content: Content) -> some View {
+        content.task(id: client.aaUse) {
+            held = AaButton.held(after: client.aaUse, was: held)
+            guard client.aaUse == .nothing, held else { return }
+            try? await Task.sleep(for: .seconds(AaButton.hold))
+            if !Task.isCancelled { held = false }
+        }
+    }
+}
 
 /// The Aa control: a bar button that opens into a ruler while the finger is down, the way the
 /// camera's zoom button opens into its dial and the Dynamic Island timer scrubs. The thumb stays

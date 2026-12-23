@@ -112,8 +112,9 @@ enum SettingsMenus {
         /// This device's name.
         case name, keepInBackground, unlock
         // Look.
-        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's.
-        case appIcon, cameraCorner, hingeDown
+        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
+        /// Be Used (AaButton; Noah, 2026-12-23), every device's.
+        case appIcon, cameraCorner, hingeDown, hideAa
         // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
         case tour, thanks
 
@@ -162,7 +163,7 @@ enum SettingsMenus {
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
         case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
-        case .look: return [.appIcon, .cameraCorner, .hingeDown]
+        case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]
         case .about: return [.tour, .thanks]
         }
     }
@@ -236,7 +237,7 @@ enum SettingsMenus {
         case .menus, .version, .deviceHeading: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
              .pinch, .textFields, .keys, .gameController, .recording,
-             .name, .keepInBackground, .tour, .thanks, .statsForNerds:
+             .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
             return true
         case .evenMotion: return h.fastScreen
         case .largerPicture: return h.largerPicture
@@ -257,8 +258,7 @@ enum SettingsMenus {
         }
     }
 
-    /// The menus that show here, in order: a page with no row here does not (Apple Pencil on an iPhone; Look where iOS
-    /// cannot change the icon, off the Duo). A page with the Mac's rows shows while they load, or for a Mac that
+    /// The menus that show here, in order: a page with no row here does not (Apple Pencil on an iPhone). A page with the Mac's rows shows while they load, or for a Mac that
     /// cannot send them, where its first line says so.
     static func menus(_ h: Here) -> [Page] {
         Page.allCases.filter { page in
@@ -377,6 +377,7 @@ enum SettingsMenus {
             add("App Icon", h.appIcon)
             add("Around the Camera", h.duo)
             add("turning sideways", h.duo)
+            add("the Aa button")
         case .about:
             add("the tour")
             add("What’s New")
@@ -421,6 +422,7 @@ enum SettingsMenus {
         case "camera": return .camera
         case "cameracorner": return .cameraCorner
         case "hinge": return .hingeDown
+        case "aa": return .hideAa
         case "appicon": return .appIcon
         case "recording": return .recording
         case "pencil": return .pencil
@@ -447,7 +449,7 @@ enum SettingsMenus {
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "start", "bring", "keys",
-                             "camera", "cameracorner", "hinge", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
+                             "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "stats"]
 

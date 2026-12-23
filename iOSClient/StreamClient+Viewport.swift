@@ -78,6 +78,9 @@ extension StreamClient {
     /// 2026-10-29). Every bar's Aa asks here, and the harness's `-SillScaleOpen`.
     var textScaleSelectable: Bool { TextScale.selectable(streaming: active, fullScreen: watchesFullScreen) && !lockView }
 
+    /// The same for Aa's place in the bar with Hide Aa When It Can’t Be Used on (`AaButton`).
+    var aaUse: AaButton.Use { AaButton.Use(selectable: textScaleSelectable, streaming: active) }
+
     /// The window that streams is in the Mac's own full screen (`WindowInfo.fullScreen`), where nothing sizes it.
     private var watchesFullScreen: Bool {
         guard case .window(let id) = active else { return false }
