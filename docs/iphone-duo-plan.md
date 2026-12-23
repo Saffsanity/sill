@@ -106,7 +106,7 @@ The camera's green dot, from his twelve further screenshots of that night (the b
 - The cover, any camera or the microphone: the camera's cut-out grown downwards, 35 pt wide, from the lens to 87.4 pt, both ways
   up. iOS does not report it (the lens's region stays 37×37). In Full Screen, and sideways under the bar, it hangs over the picture;
   upright with the controls it lies in the camera's column, beside the picture.
-What makes way: the bar sideways for the pill (`BarParting`), the cover's picture for the disc (`CameraCorner.disc`), nothing else
+What makes way: the bar sideways for the pill (`BarParting`: 12 pt, the bar's own gap, on each side of it), the cover's picture for the disc (`CameraCorner.disc`), nothing else
 (`SystemDots`).
 
 ### The fold (reserved regions)

@@ -47,8 +47,10 @@ show sideways."
 - **The bar parts around iOS's pill** (`SystemDots.partsBar`, `BarParting`): only while the front camera runs on the inner display held
   sideways, open flat or half folded, and the bar shows. Noah, of the first cut (48695a95c): "The icons moved for the camera (good) but
   this should only happen when the camera is on the inside screen in landscape (and it is happening when the rear camera is in
-  use, bad)". Spotlight ends 8 pt before the pill and all before it moves 122 pt left with it, the thumbnails' room 361 to 239
-  pt; Desktop and Settings already stand at the bar's end with the status bar hidden, 64 pt after the pill. "Front" is iOS's virtual
+  use, bad)". The pill stands in the row as one more button: the bar's own gap, 12 pt, between it and Spotlight, and between it and the
+  Desktop button; Settings 12 after that. Everything before it moves 126 pt left, the thumbnails' room 361 to 235 pt; Desktop and
+  Settings move 52 pt left, and that room is after Settings, at the bar's end. (Until bab4e72a7 those two stayed at the bar's end, 64 pt after the
+  pill and Spotlight 8 before it. Noah, on his Duo: "moves the desktop and settings too far to the right (too much white space)".) "Front" is iOS's virtual
   front camera: the inner display's while the Duo is open, the cover's while it is closed, where no bar parts.
 - **The cover's picture keeps clear of iOS's disc** (`SystemDots.disc`, `CameraCorner.disc`, `discInset`): while the microphone or a camera runs
   and the Duo is closed. Noah: "The outer screen you should avoid it when it is shown. Make the picture smaller so that it doesn't
@@ -73,7 +75,7 @@ show sideways."
 
 Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 162 lines (19,884 of the halves' rows, 20,000 random rows
 and slides) and the 41 mutants of what changed last (two survived first: a group's own count and order, now checked); Mirror Camera's rule in `camera`, on a stand-in for the capture connection
-written from Apple's headers. `system-dots` 377 checks, all 34 mutants
+written from Apple's headers. `system-dots` 379 checks, all 38 mutants
 caught (one per case in which the bar must stand still); `camera-corner` 1,223, the disc's 14 mutants caught. Queued as this was written: `run-all`, all the mutants, the photos (`row-toggles-duo.cases`).
 
 Not verified: any of it on the Duo since the parting's condition and the disc's rule were written. How long iOS keeps its dot after

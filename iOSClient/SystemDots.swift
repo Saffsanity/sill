@@ -57,13 +57,14 @@ enum SystemDots {
 
 /// The landscape bar parted around the inner display's camera, while iOS draws its pill over it (Noah, 2026-12-23: "Spotlight and
 /// all the stuff to the left of it shift left (making the app switcher space less wide) and the desktop button and settings move
-/// to the right. Try to nail the spacing here."). Everything keeps its size, its distance from the next and its order:
+/// to the right. Try to nail the spacing here."; and of those two left at the bar's end, 64 pt after the pill: "too far to the
+/// right (too much white space)"). The pill stands in the row as one more button would, the bar's own `gap` on each side of it,
+/// and everything keeps its size, its distance from the next and its order:
 ///
-/// - Before the pill, from it leftwards: Spotlight (where the bar has it), Keyboard, Aa, Menus, one `gap` apart, the first
-///   ending `clear` before the pill, never on the book pose's fold: the first that would lie on it, and all before it, stand
-///   before the fold. The thumbnails end a gap before the first of them, and take what is left.
-/// - After it: the Desktop button and Settings, at the bar's end, as far right as they go. On the Duo they stand there at rest,
-///   64 pt after the pill; nearer to it only where the bar's end leaves less.
+/// - Before the pill, from it leftwards: Spotlight (where the bar has it), Keyboard, Aa, Menus, one `gap` apart, never on the
+///   book pose's fold: the first that would lie on it, and all before it, stand before the fold. The thumbnails end a gap before
+///   the first of them, and take what is left.
+/// - After it: the Desktop button, then Settings. What is left of the bar is at its end, after Settings (`endGap`).
 ///
 /// The camera's place is iOS's own (SystemDots.innerCamera), never written down here. Where it is not known, or is not beside
 /// the bar (the display the other way round, upright), or the room does not hold this, there is no parting.
@@ -74,10 +75,11 @@ struct BarParting: Equatable {
     var pastFold: Int?
     /// Between that button and the one before the fold, over the bar's own gap.
     var foldGap: CGFloat
+    /// The room left after Settings, over the bar's own padding.
+    var endGap: CGFloat
 
-    /// Between the pill and the button on each side of it, the 8 pt Sill keeps from the cover's camera too (CameraCorner.lensMargin).
-    static let clear: CGFloat = 8
-    /// The least it may be, where a wider pill leaves the buttons after it no more.
+    /// The least there is between the pill and the button on each side of it, where a wider pill leaves the two after it less
+    /// than the bar's gap.
     static let leastClear: CGFloat = 4
 
     /// `width`, `height`: the bar's, from the screen's top leading corner. `before`: the buttons between the thumbnails and the
@@ -85,11 +87,12 @@ struct BarParting: Equatable {
     static func place(width: CGFloat, height: CGFloat, camera: CGRect?, padding: CGFloat, gap: CGFloat, buttonWidth: CGFloat,
                       thumbWidth: CGFloat, before: Int, after: Int = 2, fold: CGRect?) -> BarParting? {
         guard let camera, camera.minY < height, camera.minX > 0, camera.maxX < width, before > 0, after > 0 else { return nil }
-        // After the pill: at the bar's end.
+        // After the pill, never past the bar's end.
         let group = CGFloat(after) * buttonWidth + CGFloat(after - 1) * gap
-        let start = width - padding - group
-        let clear = min(Self.clear, start - camera.maxX)      // a wider pill: the same on both sides, closer
+        let last = width - padding - group
+        let clear = min(gap, last - camera.maxX)      // a wider pill: the same on both sides, closer
         guard clear >= leastClear else { return nil }
+        let start = camera.maxX + clear
         if let fold, start < fold.maxX, start + group > fold.minX { return nil }
         // Before it, from the pill leftwards.
         var edge = camera.minX - clear, past: Int?, foldGap: CGFloat = 0
@@ -104,6 +107,6 @@ struct BarParting: Equatable {
         }
         // The thumbnails, after Apps, hold one whole at the least (they are padded 8 pt at each end: DuoPosture.barHolds).
         guard edge - (padding + buttonWidth + gap) >= thumbWidth + 16 else { return nil }
-        return BarParting(pillGap: start - (camera.minX - clear) - gap, pastFold: past, foldGap: foldGap)
+        return BarParting(pillGap: start - (camera.minX - clear) - gap, pastFold: past, foldGap: foldGap, endGap: last - start)
     }
 }
