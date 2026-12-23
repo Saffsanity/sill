@@ -335,7 +335,7 @@ def virtual(out):
         link = next((re.search(r"(sill://pair\S+)", l).group(1) for _, l in h2.lines if re.search(r"sill://pair\S+", l)), None)
         idp, idu = os.path.join(out, "vdp.idP"), os.path.join(out, "vdp.idU")
         if link:
-            pair = subprocess.run([sys.executable, "-I", CLIENT, h2.port, "2", "none", f"--pair-url={link}", f"--identity={idp}"],
+            pair = subprocess.run([sys.executable, "-I", CLIENT, h2.port, "2", "none", f"--pair-url={link}", f"--identity={idp}", "--device=Paired iPad"],
                                   capture_output=True, text=True, timeout=30, env={**os.environ, **BASE_ENV})
             open(os.path.join(out, "vdp-pair.client.log"), "w").write(pair.stdout + pair.stderr)
         # U (from 3.2 s, after the pairing above, for 2 s) leaves before P turns it on (at 6 s): the switch is the Mac's, so
