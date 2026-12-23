@@ -1686,6 +1686,16 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// The Name field committed: the cleaned name stored, or the key removed for an empty one (the default); the
+    /// next stats report carries it to a paired Mac within a second.
+    private func commitName() {
+        guard let draft = nameDraft else { return }
+        nameDraft = nil
+        if let name = CustomDeviceName.committed(draft) { customDeviceName = name } else {
+            UserDefaults.standard.removeObject(forKey: CustomDeviceName.key)
+        }
+    }
+
     /// This device's own group, after the Mac's: recording the stream first (#284, `recordingRows`), then Picture
     /// in Picture where iOS has it (#291) and High Frame Rate Away on faster screens. Full Screen and Shake to
     /// Show Controls while the Mac's settings do not show; on an iPhone Larger Picture and Hide Thumbnails While
@@ -1702,16 +1712,6 @@ struct HostSettingsPanel: View {
     /// High Frame Rate Away sets this device's viewport request. A gesture row, activated by VoiceOver, Voice Control or Switch
     /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
     /// `gestures`, the Desktop first while a window streams).
-    /// The Name field committed: the cleaned name stored, or the key removed for an empty one (the default); the
-    /// next stats report carries it to a paired Mac within a second.
-    private func commitName() {
-        guard let draft = nameDraft else { return }
-        nameDraft = nil
-        if let name = CustomDeviceName.committed(draft) { customDeviceName = name } else {
-            UserDefaults.standard.removeObject(forKey: CustomDeviceName.key)
-        }
-    }
-
     /// This ‹device›'s rows, each group its own getter, drawn behind an `AnyView` of its own (`rowView`): with every row
     /// in one builder the type was deep enough that making it overflowed the main thread's stack when Settings opened
     /// (an iPhone Duo on iOS 27.3, 2026-12-20: SIGSEGV in the Swift runtime's type decoder under `thisDevice.getter`).
