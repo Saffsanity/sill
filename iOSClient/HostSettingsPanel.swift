@@ -2008,7 +2008,7 @@ struct HostSettingsPanel: View {
                  + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
     }
 
-    /// Game Controller (GamepadPolicy): the switch, then what the Mac said or each controller with its player.
+    /// Game Controller (GamepadPolicy): the switch, then each controller with its player and what the Mac said.
     @ViewBuilder private var gameController: some View {
         Rows {
             Toggle(isOn: $gameControllerOn) {
@@ -2017,7 +2017,7 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
-        GameControllerNote(client: client, readings: client.padReadings, on: gameControllerOn || touchControllerOn,
+        GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
                            device: device, mac: mac)
         // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
@@ -2028,7 +2028,8 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
-        Footnote(text: GamepadPolicy.touchFootnote(mac: mac))
+        // Why no game has it yet, while it is on, then what it does.
+        TouchControllerNote(client: client, on: touchControllerOn, mac: mac)
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -2953,17 +2954,29 @@ private struct PendingSpinner: View {
 
 /// A group's footer: small, muted, from the leading edge; orange with a warning sign for a problem.
 /// `top` 0 continues the footer above it.
-/// Game Controller's footnote: what the Mac said, or each controller with its player and, live, what it reads
-/// (PadReadings, ten times a second while Settings shows).
+/// Game Controller's footnote: each controller with its player and, live, what it reads (PadReadings, ten times a second
+/// while Settings shows), then why no game has them (GamepadPolicy.footnote).
 private struct GameControllerNote: View {
     @ObservedObject var client: StreamClient
     @ObservedObject var readings: PadReadings
-    let on: Bool
+    let pads: Bool
+    let touch: Bool
     let device: String
     let mac: String
     var body: some View {
-        Footnote(text: GamepadPolicy.footnote(on: on, device: device, mac: mac, hostGamepads: client.hostGamepads,
-                                              status: client.padStatus?.why, controllers: client.gamepadLines(readings: readings.lines)))
+        Footnote(text: GamepadPolicy.footnote(on: GamepadPolicy.noteOn(pads: pads, touch: touch, waiting: client.controllersWaiting),
+                                              device: device, mac: mac, waiting: client.controllersWaiting,
+                                              controllers: client.gamepadLines(pads: pads, readings: readings.lines)))
+    }
+}
+
+/// Touch Controller's footnote (GamepadPolicy.touchFootnote).
+private struct TouchControllerNote: View {
+    @ObservedObject var client: StreamClient
+    let on: Bool
+    let mac: String
+    var body: some View {
+        Footnote(text: GamepadPolicy.touchFootnote(on: on, mac: mac, waiting: client.controllersWaiting))
     }
 }
 

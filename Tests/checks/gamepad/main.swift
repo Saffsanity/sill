@@ -294,22 +294,54 @@ check(G.kind(category: "Xbox One") == "xbox" && G.kind(category: "DualSense") ==
 // MARK: Words
 
 let mac = "Noah’s Mac", what = "Play games on Noah’s Mac with a controller connected to this iPad by Bluetooth or a cable."
+let none = "No controller found. Pair one in Settings › Bluetooth, or plug one in."
 check(G.title == "Game Controller", "the row's title")
-check(G.footnote(on: false, device: "iPad", mac: mac, hostGamepads: 1, status: .on, controllers: ["X"]) == what, "off: what it does")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: nil, controllers: []) == what + " Update Sill on Noah’s Mac to use it there.", "an older Mac")
+/// Game Controller's footnote as Settings makes it (GameControllerNote).
+func note(_ on: Bool, _ gamepads: Int?, _ status: PadStatus.State?, _ controllers: [String]) -> String {
+    G.footnote(on: on, device: "iPad", mac: mac, waiting: G.waiting(device: "iPad", mac: mac, hostGamepads: gamepads, status: status), controllers: controllers)
+}
+check(note(false, 1, .on, ["X"]) == what && note(false, 0, .notReady, []) == what, "off: what it does")
+// What this device sees comes first and always, whatever the Mac says of it (Noah, 2026-12-22, a paired Xbox controller that
+// worked in other apps "didn't work at all": his Mac can't make one yet, and that word stood in place of the controller).
+for (gamepads, status) in [(nil, nil), (0, nil), (0, .off), (0, .notReady), (1, .unpaired), (1, .full), (nil, .locked), (nil, .offConsole), (nil, .off), (1, .on), (1, nil)]
+    as [(Int?, PadStatus.State?)] {
+    let why = G.waiting(device: "iPad", mac: mac, hostGamepads: gamepads, status: status), said = "\(gamepads.map(String.init) ?? "nil"), \(status?.rawValue ?? "nil")"
+    let lines = note(true, gamepads, status, ["Xbox Wireless Controller\nA · L 0.00 0.00"]).split(separator: "\n").map(String.init)
+    check(lines == ["Xbox Wireless Controller", "A · L 0.00 0.00"] + [why].compactMap { $0 }, "the controller and what it reads, then the Mac's reason (\(said)): \(lines)")
+    check(note(true, gamepads, status, []) == ([none] + [why].compactMap { $0 }).joined(separator: "\n"), "none found, and where to pair one, then the Mac's reason (\(said))")
+}
+check(note(true, nil, nil, []) == none + "\nUpdate Sill on Noah’s Mac to use it there.", "an older Mac")
 // A locked Mac's list says nothing of controllers, as an older Mac's: its own word says which (review-071-ios-input, 9).
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: .locked, controllers: ["X"]) == what + " It waits while Noah’s Mac is locked.", "a locked Mac: it waits, never Update Sill")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: .offConsole, controllers: []).hasSuffix("It waits while Noah’s Mac is locked."), "another user's: it waits")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: nil, status: .off, controllers: []).hasSuffix("in Sill’s Settings on Noah’s Mac."), "locked with its switch off: turn it on there")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 0, status: nil, controllers: []) == what + " Turn on Use iPhone and iPad controllers in Sill’s Settings on Noah’s Mac.", "the Mac's switch off, no status yet")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 0, status: .off, controllers: []).hasSuffix("in Sill’s Settings on Noah’s Mac."), "the Mac's switch off")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 0, status: .notReady, controllers: []) == what + " This version of Sill on Noah’s Mac can’t make game controllers yet.", "a Mac that can't")
-check(G.footnote(on: true, device: "iPhone", mac: mac, hostGamepads: 1, status: .unpaired, controllers: []).hasSuffix("Pair this iPhone with Noah’s Mac to use it."), "unpaired")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .full, controllers: []).hasSuffix("Noah’s Mac has four controllers already."), "full")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .locked, controllers: []).hasSuffix("It waits while Noah’s Mac is locked."), "locked")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .offConsole, controllers: []).hasSuffix("It waits while Noah’s Mac is locked."), "off console")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .on, controllers: []) == "No controller is connected. Pair one in Settings › Bluetooth, or plug one in.", "none connected")
-check(G.footnote(on: true, device: "iPad", mac: mac, hostGamepads: 1, status: .on, controllers: ["A · Player 1", "B"]) == "A · Player 1\nB", "each controller on a line")
+check(note(true, nil, .locked, ["X"]) == "X\nIt waits while Noah’s Mac is locked.", "a locked Mac: it waits, never Update Sill")
+check(note(true, nil, .off, []).hasSuffix("in Sill’s Settings on Noah’s Mac."), "locked with its switch off: turn it on there")
+check(note(true, 1, .on, ["A · Player 1", "B"]) == "A · Player 1\nB", "each controller on a line")
+// Which controllers iOS hands over Sill reads: every extended gamepad, and one with an A button and something to steer by.
+for (extended, a, stick, dpad, want) in [(true, false, false, false, true), (true, true, true, true, true), (false, true, true, false, true), (false, true, false, true, true),
+                                         (false, true, false, false, false), (false, false, true, true, false), (false, false, false, false, false)] {
+    check(G.reads(extended: extended, a: a, stick: stick, dpad: dpad) == want, "read: extended \(extended), A \(a), a stick \(stick), a D-pad \(dpad)")
+}
+do {
+    // The lines: by slot, with the player and the reading; the real ones only while Game Controller is on; the unread last.
+    let seen = G.Seen(names: [2: "DualSense", 0: "Xbox Wireless Controller", 1: "Touch Controller"], touch: 1, unread: ["Remote"])
+    check(G.lines(seen, pads: true, players: [0: 1, 1: 2], readings: [0: "A", 2: "B"])
+            == ["Xbox Wireless Controller · Player 1\nA", "Touch Controller · Player 2", "DualSense\nB", "Remote: Sill can’t read this controller."], "every controller's line")
+    check(G.lines(seen, pads: false, players: [0: 1, 1: 2], readings: [:]) == ["Touch Controller · Player 2"], "Game Controller off: the touch controller alone")
+    check(G.lines(G.Seen(), pads: true, players: [:], readings: [:]).isEmpty, "none seen, no line")
+}
+// Why no game has them, alone (on the touch controller) and in both footnotes, once: nil only where they reach games.
+for (gamepads, status, why) in [(nil, nil, "Update Sill on M to use it there."), (0, nil, "Turn on Use iPhone and iPad controllers in Sill’s Settings on M."),
+                                (0, .off, "Turn on Use iPhone and iPad controllers in Sill’s Settings on M."), (0, .notReady, "This version of Sill on M can’t make game controllers yet."),
+                                (1, .unpaired, "Pair this iPhone with M to use it."), (1, .full, "M has four controllers already."),
+                                (nil, .locked, "It waits while M is locked."), (nil, .offConsole, "It waits while M is locked."), (1, .on, nil), (1, nil, nil)]
+    as [(Int?, PadStatus.State?, String?)] {
+    let said = G.waiting(device: "iPhone", mac: "M", hostGamepads: gamepads, status: status)
+    check(said == why, "why no game has them (\(gamepads.map(String.init) ?? "nil"), \(status?.rawValue ?? "nil")): \(said ?? "nil")")
+    let off = G.touchFootnote(on: false, mac: "M", waiting: said), on = G.touchFootnote(on: true, mac: "M", waiting: said)
+    check(on == (why.map { $0 + " " } ?? "") + off, "Touch Controller on: why first, then what it does; off: what it does")
+    for pads in [false, true] { for touch in [false, true] {
+        check(G.noteOn(pads: pads, touch: touch, waiting: said) == (pads || (touch && why == nil)), "Game Controller's footnote speaks of the Mac (\(pads), \(touch))")
+    }}
+}
 check(G.controllerLine(name: "Xbox Wireless Controller", player: 2) == "Xbox Wireless Controller · Player 2" && G.controllerLine(name: "DualSense", player: nil) == "DualSense", "a controller's line")
 check(G.controllerLine(name: "DualSense", player: 9) == "DualSense" && G.controllerLine(name: "DualSense", player: .min) == "DualSense", "no player for a number that is none's")
 check(G.spacing == 0.001 && G.heartbeat == 0.25, "1 ms between states, 250 ms heartbeat")
@@ -324,7 +356,7 @@ for on in [false, true] { for connected in [false, true] { for active in [false,
           "touchShown(on \(on), connected \(connected), active \(active), covered \(covered))")
 }}}}
 check(G.touchTitle == "Touch Controller" && G.touchName == "Touch Controller", "the touch controller's titles")
-check(G.touchFootnote(mac: mac) == "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on Noah’s Mac without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again.",
+check(G.touchFootnote(on: false, mac: mac, waiting: nil) == "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on Noah’s Mac without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again.",
       "the touch controller's footnote")
 
 // MARK: Paddles and extra buttons
@@ -394,15 +426,16 @@ typealias L = TouchPadLayout
 typealias P = TouchPadLayout.Placement
 let want: [L.Kind] = [.stick(right: false), .dpad, .stick(right: true), .button(.south), .button(.east), .button(.west), .button(.north),
                       .trigger(right: false), .button(.leftShoulder), .trigger(right: true), .button(.rightShoulder), .button(.view), .button(.menu)]
-/// Every rule of arrangement A for the controls `cs` of an area of `size` clear of `insets` and `fold`; `what` names it.
-func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold: CGRect? = nil, _ what: String) {
+/// What holds for the controls `cs` of an area of `size` clear of `insets` and `fold` however they are arranged; `what` names
+/// it. The area less its safe area and the tight margin, nil when a control is missing.
+func checkPlaced(_ cs: [L.Control], size: CGSize, insets: L.Insets, fold: CGRect?, margins: [L.Margin], _ what: String) -> CGRect? {
+    let least = margins.last!.edge
     check(cs.map(\.kind) == want, "\(what): every control once: \(cs.map(\.label))")
-    guard cs.count == 13 else { return }
-    func at(_ k: L.Kind) -> L.Control { cs.first { $0.kind == k }! }
+    guard cs.count == 13 else { return nil }
     // Inside the area less its safe area and at least the tight margin; never on the fold.
-    let inner = CGRect(x: insets.left + L.tightMargin - 0.5, y: insets.top + L.tightMargin - 0.5,
-                       width: size.width - insets.left - insets.right - 2 * L.tightMargin + 1,
-                       height: size.height - insets.top - insets.bottom - 2 * L.tightMargin + 1)
+    let inner = CGRect(x: insets.left + least - 0.5, y: insets.top + least - 0.5,
+                       width: size.width - insets.left - insets.right - 2 * least + 1,
+                       height: size.height - insets.top - insets.bottom - 2 * least + 1)
     for c in cs {
         check(inner.contains(c.frame), "\(what): \(c.label) inside the area and clear of its safe area: \(c.frame) in \(inner)")
         check(c.hit.width >= L.minHit && c.hit.height >= L.minHit && c.hit.contains(c.frame), "\(what): \(c.label) 44 points to the touch: \(c.hit)")
@@ -420,6 +453,29 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
             check(L.control(at: p, in: cs) == i, "\(what): a touch on \(c.label) at \(p) takes it (\(L.control(at: p, in: cs).map { cs[$0].label } ?? "none"))")
         }}
     }
+    return inner
+}
+/// The line that says why no game has it (TouchPadRoom.note), where it has room: inside, off every control and the fold, in the
+/// middle.
+func checkNote(_ note: CGRect?, _ cs: [L.Control], inner: CGRect, fold: CGRect?, _ what: String) {
+    guard let note else { return }
+    let view = cs.first { $0.kind == .button(.view) }!, menu = cs.first { $0.kind == .button(.menu) }!
+    check(inner.contains(note) && note.width >= 96 && note.width <= 280 && note.height >= 44, "\(what): the line inside, of a size to read (\(note))")
+    for c in cs {
+        let dx = max(0, max(note.minX, c.frame.minX) - min(note.maxX, c.frame.maxX)), dy = max(0, max(note.minY, c.frame.minY) - min(note.maxY, c.frame.maxY))
+        check(hypot(dx, dy) >= L.tightGap - 0.5, "\(what): the line off \(c.label) (\(hypot(dx, dy)))")
+    }
+    if let fold { check(!note.intersects(fold), "\(what): the line off the fold") }
+    // In the middle; or, with the face buttons too near it for the line, halfway between them and the D-pad.
+    else {
+        let middle = (view.center.x + menu.center.x) / 2, dpad = cs.first { $0.kind == .dpad }!.frame, west = cs.first { $0.kind == .button(.west) }!.frame
+        check(abs(note.midX - middle) < 0.5 || (west.minX - L.tightGap - middle < 48 && abs(note.midX - (dpad.maxX + west.minX) / 2) < 0.5), "\(what): the line in the middle (\(note))")
+    }
+}
+/// Every rule of arrangement A upright for the controls `cs` of an area of `size` clear of `insets` and `fold`; `what` names it.
+func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold: CGRect? = nil, margins: [L.Margin] = L.usualMargins, _ what: String) {
+    guard let inner = checkPlaced(cs, size: size, insets: insets, fold: fold, margins: margins, what) else { return }
+    func at(_ k: L.Kind) -> L.Control { cs.first { $0.kind == k }! }
     let dpad = at(.dpad), ls = at(.stick(right: false)), rs = at(.stick(right: true))
     let faces = [at(.button(.south)), at(.button(.east)), at(.button(.west)), at(.button(.north))]
     let faceCentre = CGPoint(x: (faces[1].center.x + faces[2].center.x) / 2, y: (faces[0].center.y + faces[3].center.y) / 2)
@@ -437,7 +493,7 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
     check(ls.frame.maxX <= mid && rs.frame.minX >= mid, "\(what): each stick on its side of the middle")
     check(ls.frame.maxY >= size.height - insets.bottom - L.margin - 6, "\(what): the sticks at the bottom")
     // Two thumbs' room: no more than a third of the way in wherever the D-pad and the face buttons leave room for that.
-    if let roomy = L.controls(size: size, insets: insets, fold: fold, roomyOnly: true) {
+    if let roomy = L.controls(size: size, insets: insets, fold: fold, margins: margins, roomyOnly: true) {
         check(roomy == cs, "\(what): the roomy arrangement where there is one")
         check(ls.center.x - left <= (right - left) / 3 + L.margin / 3 + 0.5, "\(what): the sticks a third of the way in at most (\(ls.center.x - left))")
     }
@@ -458,17 +514,17 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
               "\(what): View and Menu at the top")
         check(view.frame.maxX >= lb.frame.maxX && menu.frame.minX <= rb.frame.minX, "\(what): View and Menu between the shoulders")
     }
+    checkNote(TouchPadRoom.note(controls: cs, fold: fold), cs, inner: inner, fold: fold, what)
 }
-// The areas, from the real panes and the phone's own layout: sideways the picture's pane, upright the trackpad's place (the
-// halves) or the trackpad's and the key row's (a phone), full screen the lower half or below the fold.
+// The areas, from the real panes and the phone's own layout: upright the trackpad's place (the halves) or the trackpad's and
+// the key row's (a phone); the panes on their side too, though they are arranged low now (below).
 var areas: [(String, CGSize)] = [("Duo open sideways, its pane", CGSize(width: 935, height: 545)), ("Duo cover sideways", CGSize(width: 662, height: 390)),
                                  ("Duo cover sideways, the sketch", CGSize(width: 678, height: 466)), ("Duo cover sideways, its pane", CGSize(width: 575, height: 369)),
                                  ("Duo laptop, the trackpad", CGSize(width: 641, height: 300)), ("Duo laptop, the trackpad short", CGSize(width: 641, height: 230)),
-                                 ("Duo open upright, the trackpad", CGSize(width: 641, height: 330)), ("Duo laptop full screen, below the fold", CGSize(width: 669, height: 455)),
+                                 ("Duo open upright, the trackpad", CGSize(width: 641, height: 330)),
                                  ("iPhone sideways, its pane", CGSize(width: 836, height: 377)), ("iPhone SE sideways, its pane", CGSize(width: 600, height: 300)),
                                  ("iPad sideways", CGSize(width: 1350, height: 900)), ("iPad upright, the trackpad", CGSize(width: 1000, height: 420)),
-                                 ("iPad mini upright, the trackpad", CGSize(width: 716, height: 380)), ("an iPad's narrow window, the trackpad", CGSize(width: 472, height: 300)), ("an iPad's Slide Over, the trackpad", CGSize(width: 292, height: 300)),
-                                 ("iPhone full screen upright, the lower half", CGSize(width: 393, height: 426))]
+                                 ("iPad mini upright, the trackpad", CGSize(width: 716, height: 380)), ("an iPad's narrow window, the trackpad", CGSize(width: 472, height: 300)), ("an iPad's Slide Over, the trackpad", CGSize(width: 292, height: 300))]
 // A phone held upright: the trackpad's and the key row's place, from PhonePortraitLayout at each phone's stream screen (its
 // screen less the top inset), and the Duo's cover upright.
 for (name, size) in [("iPhone SE", CGSize(width: 375, height: 647)), ("iPhone 13 mini", CGSize(width: 375, height: 762)),
@@ -512,6 +568,241 @@ for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 
     if failures > before + 20 { break }
 }}
 print("gamepad: arrangement A checked in \(swept) sizes")
+// MARK: On its side (TouchPadLayout.Style.side): the same parts low, by the bottom corners (Noah, 2026-12-22)
+
+/// Every rule of the arrangement on its side for the controls `cs` of an area of `size`; `what` names it.
+func checkSide(_ cs: [L.Control], _ side: L.Side, size: CGSize, insets: L.Insets = L.Insets(), fold: CGRect? = nil,
+               margins: [L.Margin] = L.usualMargins, _ what: String) {
+    guard let inner = checkPlaced(cs, size: size, insets: insets, fold: fold, margins: margins, what) else { return }
+    func at(_ k: L.Kind) -> L.Control { cs.first { $0.kind == k }! }
+    let dpad = at(.dpad), ls = at(.stick(right: false)), rs = at(.stick(right: true))
+    let faces = [at(.button(.south)), at(.button(.east)), at(.button(.west)), at(.button(.north))]
+    let faceCentre = CGPoint(x: (faces[1].center.x + faces[2].center.x) / 2, y: (faces[0].center.y + faces[3].center.y) / 2)
+    let left = insets.left, right = size.width - insets.right, foot = size.height - insets.bottom, edge = margins[0].edge
+    let mid = fold?.midX ?? (left + right) / 2
+    check(dpad.frame.minX - left <= edge + 4.5 && right - faces[1].frame.maxX <= edge + 4.5, "\(what): the D-pad and the face buttons at the outer edges")
+    check(abs(dpad.center.y - faceCentre.y) < 0.5, "\(what): the D-pad and the face buttons level")
+    // His earlier rule: the sticks inset and lower than both, mirrored, each on its own side of the middle (or the fold).
+    check(ls.center.y - dpad.center.y >= ls.radius * 0.33 && abs(ls.center.y - rs.center.y) < 0.5, "\(what): the sticks lower than the D-pad and the face buttons (\(ls.center.y - dpad.center.y))")
+    check(ls.center.x > dpad.center.x + ls.radius * 0.5 && rs.center.x < faceCentre.x - rs.radius * 0.5, "\(what): the sticks inset")
+    check(abs((ls.center.x - left) - (right - rs.center.x)) < 0.5, "\(what): the sticks mirrored")
+    check(ls.frame.maxX <= (fold?.minX ?? mid) && rs.frame.minX >= (fold?.maxX ?? mid), "\(what): each stick on its side of the middle")
+    if let roomy = L.controls(size: size, insets: insets, fold: fold, margins: margins, style: .side(side), roomyOnly: true) {
+        check(roomy == cs && ls.center.x - left <= (right - left) / 3 + L.margin / 3 + 0.5, "\(what): the sticks a third of the way in at most (\(ls.center.x - left))")
+    }
+    // Low and by the corners, however large the area: the sticks at its foot, everything within 353 points of that, and no
+    // stick more than a thumb's reach in.
+    let top = cs.map(\.frame.minY).min()!
+    check(foot - ls.frame.maxY <= edge + 4.5 && ls.frame.maxY - top <= 353, "\(what): low (\(top) to \(ls.frame.maxY) of \(foot))")
+    check(ls.center.x - left <= 287, "\(what): the sticks by the corners (\(ls.center.x - left))")
+    // The triggers and shoulders right over the face buttons and as high over the D-pad, mirrored, the triggers at the edges.
+    let lt = at(.trigger(right: false)), lb = at(.button(.leftShoulder)), rt = at(.trigger(right: true)), rb = at(.button(.rightShoulder))
+    let over = faces[3].frame.minY - lb.frame.maxY
+    check(over >= L.tightGap - 0.5 && over <= L.gap + 0.5, "\(what): the shoulders right over the face buttons (\(over))")
+    check(lt.frame.minX - left <= edge + 0.5 && right - rt.frame.maxX <= edge + 0.5, "\(what): the triggers at the outer edges")
+    let view = at(.button(.view)), menu = at(.button(.menu)), stacked = lt.frame.maxY < lb.frame.minY
+    for (a, b) in [(lt, rt), (lb, rb)] + (fold == nil || !stacked ? [(view, menu)] : []) {
+        check(abs(a.frame.minY - b.frame.minY) < 0.5 && abs((a.center.x - left) - (right - b.center.x)) < 0.5, "\(what): \(a.label) and \(b.label) mirrored")
+    }
+    if stacked {
+        check(side == .stacked && abs(lt.frame.minX - lb.frame.minX) < 0.5, "\(what): LT above LB in the stacked arrangement alone")
+        check(abs(view.center.y - ls.center.y) < 0.5 && view.frame.minX > ls.frame.maxX && menu.frame.maxX < rs.frame.minX
+              && view.frame.maxX <= (fold?.minX ?? mid) && menu.frame.minX >= (fold?.maxX ?? mid), "\(what): View and Menu between the sticks")
+    } else {
+        check(abs(lt.frame.minY - lb.frame.minY) < 0.5 && lt.frame.maxX < lb.frame.minX, "\(what): LT beside LB, LT at the edge")
+        let after = view.frame.minX - lb.frame.maxX
+        check(abs(view.center.y - lb.center.y) < 0.5 && after >= L.tightGap - 0.5 && after <= L.gap + 0.5, "\(what): View and Menu at the ends of the row (\(after))")
+    }
+    checkNote(R.note(controls: cs, fold: fold, style: .side(side)), cs, inner: inner, fold: fold, what)
+}
+// Every size: each of the three, from 375 by 220 points (325 by 240) up.
+var sideSwept = 0
+for side in L.Side.allCases {
+    for w in stride(from: 325.0, through: 1400, by: 25) { for h in stride(from: w < 375 ? 240.0 : 220.0, through: 1000, by: 60) {
+        let size = CGSize(width: w, height: h), before = failures
+        checkSide(L.controls(size: size, style: .side(side)), side, size: size, "\(side.rawValue), \(Int(w))×\(Int(h))")
+        sideSwept += 1
+        if failures > before + 20 { break }
+    }}
+}
+print("gamepad: on its side checked in \(sideSwept) sizes")
+
+// MARK: Where it stands (TouchPadRoom.standing): one place, in and out of Full Screen, on every screen and in every pose
+
+typealias R = TouchPadRoom
+/// A device held one way: its window and what iOS says of it there, in the window's space, and its layout with the controls
+/// shown. `place`: where the controller belongs, in the window.
+struct Held {
+    var name: String, window: CGSize, safe: L.Insets, layout: R.Layout
+    var hinge = DuoPosture.Hinge.unknown, fold: CGRect?, camera: CGRect?
+    var place: CGRect
+    /// What the stream screen hands over: with the controls shown its reader is inside the safe area but for the foot, hidden
+    /// (Full Screen) it is the whole window, and iOS reports everything in the reader's own space.
+    func screen(hidden: Bool) -> R.Screen {
+        let x = hidden ? 0 : -safe.left, y = hidden ? 0 : -safe.top
+        return R.Screen(size: hidden ? window : CGSize(width: window.width - safe.left - safe.right, height: window.height - safe.top), hidden: hidden,
+                        safe: safe, posture: DuoPosture(hinge: hinge, fold: fold?.offsetBy(dx: x, dy: y)), camera: camera.map { [$0.offsetBy(dx: x, dy: y)] })
+    }
+    /// The controller there, its place in the window.
+    func stands(hidden: Bool, _ side: L.Side) -> R.Standing {
+        var s = R.standing(screen(hidden: hidden), layout, side: side)
+        if !hidden { s.rect = s.rect.offsetBy(dx: safe.left, dy: safe.top) }
+        return s
+    }
+}
+func near(_ a: CGRect, _ b: CGRect) -> Bool {
+    abs(a.minX - b.minX) < 0.01 && abs(a.minY - b.minY) < 0.01 && abs(a.width - b.width) < 0.01 && abs(a.height - b.height) < 0.01
+}
+func insets(_ t: CGFloat, _ l: CGFloat, _ b: CGFloat, _ r: CGFloat) -> L.Insets { L.Insets(top: t, left: l, bottom: b, right: r) }
+/// An iPhone upright: its rows' own places (PhonePortraitLayout), in the window.
+func phonePlace(_ window: CGSize, top: CGFloat, keyboard: CGFloat? = nil, keyRow: Bool = false) -> CGRect {
+    let rows = PhonePortraitLayout(size: CGSize(width: window.width, height: window.height - top), keyboard: keyboard)
+    return P.phoneArea(trackpad: rows.trackpad, keys: rows.keys, keyRowShown: keyRow).offsetBy(dx: 0, dy: top)
+}
+// The bars and the halves as Sill lays them out: 86 points and 78 on its side (BarMetrics); 180 for the halves' controls but
+// for the trackpad, 14 in and 22 over the foot, 204, 14 and 16 in a narrow window (PortraitMetrics).
+let wideBar = R.Layout.side(bar: 86), narrowBar = R.Layout.side(bar: 78)
+let halves = R.Layout.halves(controls: 180, side: 14, foot: 22, aspect: 1.6), narrowHalves = R.Layout.halves(controls: 204, side: 14, foot: 16, aspect: 1.6)
+let upright = R.Layout.phone(keyboard: nil, keyRowShown: false)
+let duoSide = CGSize(width: 951, height: 669), duoUp = CGSize(width: 669, height: 951)
+let coverUp = CGSize(width: 466, height: 678), coverSide = CGSize(width: 678, height: 466)
+// What is kept of the cover's camera (CameraCorner.kept): upright the box and the pill, on its side the lens and 8 points
+// round it, at the top left or, turned the other way, the bottom right.
+let box = CGRect(x: 384, y: 0, width: 82, height: 170.4), lens = CGRect(x: 21.3, y: 21.3, width: 53, height: 53), otherLens = CGRect(x: 603.7, y: 391.7, width: 53, height: 53)
+let flatFold = CGRect(x: 455.5, y: 0, width: 40, height: 669), acrossFold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
+let held: [Held] = [
+    Held(name: "the Duo open flat, sideways", window: duoSide, safe: insets(0, 0, 34, 0), layout: wideBar, hinge: .fullyOpen, fold: flatFold,
+         place: CGRect(x: 8, y: 94, width: 935, height: 567)),
+    Held(name: "the Duo's book pose", window: duoSide, safe: insets(0, 0, 34, 0), layout: wideBar, hinge: .partiallyOpen, fold: flatFold,
+         place: CGRect(x: 8, y: 94, width: 935, height: 567)),
+    Held(name: "the Duo open flat, upright", window: duoUp, safe: insets(0, 0, 34, 0), layout: halves, hinge: .fullyOpen, fold: acrossFold,
+         place: CGRect(x: 14, y: 582, width: 641, height: 347)),
+    Held(name: "the Duo's laptop pose", window: duoUp, safe: insets(0, 0, 34, 0), layout: halves, hinge: .partiallyOpen, fold: acrossFold,
+         place: CGRect(x: 14, y: 654, width: 641, height: 275)),
+    Held(name: "the cover upright", window: coverUp, safe: insets(0, 0, 34, 84), layout: upright, hinge: .closed, camera: box,
+         place: CGRect(x: 14, y: 398, width: 438, height: 264)),
+    Held(name: "the cover upright, the keyboard up", window: coverUp, safe: insets(0, 0, 34, 84), layout: .phone(keyboard: nil, keyRowShown: true), hinge: .closed,
+         camera: box, place: CGRect(x: 14, y: 452, width: 438, height: 210)),
+    Held(name: "the cover upright, nothing read", window: coverUp, safe: insets(0, 0, 34, 84), layout: upright, hinge: .closed, place: CGRect(x: 14, y: 398, width: 354, height: 264)),
+    Held(name: "the cover sideways", window: coverSide, safe: insets(0, 84, 34, 0), layout: narrowBar, hinge: .closed, camera: lens,
+         place: CGRect(x: 0, y: 78, width: 678, height: 388)),
+    Held(name: "the cover turned the other way", window: coverSide, safe: insets(0, 0, 34, 84), layout: narrowBar, hinge: .closed, camera: otherLens,
+         place: CGRect(x: 8, y: 86, width: 578, height: 372)),
+    Held(name: "the cover sideways, nothing read", window: coverSide, safe: insets(0, 84, 34, 0), layout: narrowBar, hinge: .closed, place: CGRect(x: 92, y: 86, width: 578, height: 372)),
+    Held(name: "an iPhone upright", window: CGSize(width: 393, height: 852), safe: insets(59, 0, 34, 0), layout: upright, place: phonePlace(CGSize(width: 393, height: 852), top: 59)),
+    Held(name: "an iPhone upright, the keyboard up", window: CGSize(width: 393, height: 852), safe: insets(59, 0, 34, 0), layout: .phone(keyboard: nil, keyRowShown: true),
+         place: phonePlace(CGSize(width: 393, height: 852), top: 59, keyRow: true)),
+    Held(name: "a large iPhone upright, Larger Picture", window: CGSize(width: 440, height: 956), safe: insets(62, 0, 34, 0), layout: .phone(keyboard: 320, keyRowShown: false),
+         place: phonePlace(CGSize(width: 440, height: 956), top: 62, keyboard: 320)),
+    Held(name: "an iPhone SE upright", window: CGSize(width: 375, height: 667), safe: insets(20, 0, 0, 0), layout: upright, place: phonePlace(CGSize(width: 375, height: 667), top: 20)),
+    Held(name: "an iPhone sideways", window: CGSize(width: 852, height: 393), safe: insets(0, 59, 21, 59), layout: narrowBar, place: CGRect(x: 67, y: 86, width: 718, height: 299)),
+    Held(name: "an iPhone SE sideways", window: CGSize(width: 667, height: 375), safe: insets(0, 0, 0, 0), layout: narrowBar, place: CGRect(x: 8, y: 86, width: 651, height: 281)),
+    Held(name: "an iPad sideways", window: CGSize(width: 1366, height: 1024), safe: insets(32, 0, 20, 0), layout: wideBar, place: CGRect(x: 8, y: 126, width: 1350, height: 890)),
+    Held(name: "an iPad upright", window: CGSize(width: 1024, height: 1366), safe: insets(32, 0, 20, 0), layout: halves, place: CGRect(x: 14, y: 857, width: 996, height: 487)),
+    Held(name: "an iPad's narrow window", window: CGSize(width: 507, height: 1024), safe: insets(32, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 716, width: 479, height: 292))]
+for h in held { for side in L.Side.allCases {
+    let shown = h.stands(hidden: false, side), full = h.stands(hidden: true, side), cs = shown.controls
+    let sideways: Bool
+    if case .side = h.layout { sideways = true } else { sideways = false }
+    if !sideways, side != .row { continue }
+    let what = h.name + (sideways ? ", \(side.rawValue)" : "")
+    check(near(shown.rect, h.place), "\(what): its place (\(shown.rect), not \(h.place))")
+    // Noah, 2026-12-22: "I wouldn't move the buttons up when you fullscreen … Use the same locations as when not in full screen."
+    check(near(full.rect, shown.rect), "\(what): the same place in Full Screen (\(full.rect), outside it \(shown.rect))")
+    check(full.controls == cs && full.style == shown.style, "\(what): every control where it is outside Full Screen")
+    check(shown.style == (sideways ? .side(side) : .upright), "\(what): low on its side alone")
+    if sideways {
+        checkSide(cs, side, size: shown.rect.size, insets: shown.insets, fold: shown.fold, margins: shown.margins, what)
+    } else {
+        checkA(cs, size: shown.rect.size, insets: shown.insets, fold: shown.fold, margins: shown.margins, what)
+    }
+    // Off the fold that is in the way, off the camera, over the home indicator, inside the safe area but for the cover's column.
+    let folded = h.hinge == .partiallyOpen ? h.fold : nil
+    check((shown.fold != nil) == (sideways && folded != nil), "\(what): the fold told where it runs down the picture")
+    if let fold = shown.fold, let folded {
+        check(near(fold.offsetBy(dx: shown.rect.minX, dy: 0), CGRect(x: folded.minX, y: fold.minY, width: folded.width, height: folded.height)), "\(what): the fold where it is (\(fold))")
+    }
+    for c in cs {
+        let frame = c.frame.offsetBy(dx: shown.rect.minX, dy: shown.rect.minY), hit = c.hit.offsetBy(dx: shown.rect.minX, dy: shown.rect.minY)
+        if let folded { check(!frame.intersects(folded), "\(what): \(c.label) off the fold (\(frame))") }
+        if let camera = h.camera { check(!hit.intersects(camera), "\(what): \(c.label) off the camera") }
+        check(frame.maxY <= h.window.height - h.safe.bottom && frame.minY >= h.safe.top, "\(what): \(c.label) over the home indicator (\(frame.maxY))")
+        check(shown.wide || (frame.minX >= h.safe.left && frame.maxX <= h.window.width - h.safe.right), "\(what): \(c.label) inside the safe area's sides")
+    }
+    // On the cover with its camera read clear of the place, the whole width of the screen, as the rows have it.
+    let wide = h.name == "the cover sideways" || h.name.hasPrefix("the cover upright") && h.camera != nil
+    check(shown.wide == wide && (wide ? shown.margins == R.coverMargins : shown.margins == L.usualMargins), "\(what): \(wide ? "from edge to edge" : "the usual margins")")
+    if wide {
+        let xs = cs.map { ($0.frame.minX + shown.rect.minX, $0.frame.maxX + shown.rect.minX) }
+        let left = xs.map(\.0).min()!, right = h.window.width - xs.map(\.1).max()!
+        check(abs(left - 14) < 0.5 && abs(right - 14) < 0.5, "\(what): 14 points from both edges, as the rows (\(left), \(right))")
+        check(abs(xs[1].0 - 18) < 0.5 && abs(h.window.width - xs[4].1 - 18) < 0.5, "\(what): the D-pad and B at the edges")
+        for (a, b) in [(0, 2), (7, 9), (8, 10), (11, 12)] {
+            check(abs(xs[a].0 + xs[b].1 - h.window.width) < 0.5, "\(what): \(cs[a].label) and \(cs[b].label) mirrored about the screen's middle")
+        }
+    }
+}}
+do {
+    func stands(_ name: String) -> (Held, R.Standing) { let h = held.first { $0.name == name }!; return (h, h.stands(hidden: false, .row)) }
+    // What Noah saw on the cover: the column kept clear all the way down, nothing past it and small sticks. And now.
+    let (up, now) = stands("the cover upright"), (side, sideNow) = stands("the cover sideways")
+    var kept = now
+    (kept.insets, kept.margins) = (insets(0, 2, 18, 70), L.usualMargins)
+    check(kept.controls.map { $0.frame.maxX + kept.rect.minX }.max()! <= 382 && kept.controls[0].radius <= 38, "before, upright: nothing past the column's edge, small sticks")
+    check(now.controls[0].radius >= 44 && sideNow.controls[0].radius == L.Sizes.full.stick, "the cover: sticks of 45 upright (\(now.controls[0].radius)), full size sideways")
+    // What is kept of the camera ending at the place's top, reaching into it, or beside it all: from edge to edge only in the
+    // first, and never over it.
+    for (why, camera, wide) in [("down to its top", CGRect(x: 384, y: 0, width: 82, height: 398), true), ("into its top", CGRect(x: 384, y: 0, width: 82, height: 420), false),
+                                ("beside it", CGRect(x: 384, y: 300, width: 82, height: 170), false)] {
+        var h = up
+        h.camera = camera
+        let s = h.stands(hidden: false, .row)
+        check(s.wide == wide, "the cover upright, the camera \(why): \(wide ? "from edge to edge" : "the column kept clear")")
+        for c in s.controls { check(!c.frame.offsetBy(dx: s.rect.minX, dy: s.rect.minY).intersects(camera), "the cover upright, the camera \(why): \(c.label) off it") }
+    }
+    check(R.overlaps(CGRect(x: 0, y: 0, width: 50, height: 50), CGRect(x: 0, y: 49, width: 50, height: 50)) && !R.overlaps(CGRect(x: 0, y: 0, width: 50, height: 50), CGRect(x: 0, y: 49.6, width: 50, height: 50))
+          && !R.overlaps(CGRect(x: 0, y: 0, width: 50, height: 50), CGRect(x: 60, y: 0, width: 50, height: 50)), "a point shared is an overlap, a sliver or nothing none")
+    var other = side
+    other.camera = CGRect(x: 21.3, y: 60, width: 53, height: 53)
+    check(!other.stands(hidden: false, .row).wide && other.stands(hidden: false, .row).rect.minX == 92, "the cover sideways, the camera beside the picture: the column kept clear")
+    // Upright on the inner screen it stays as Noah has it ("looks good!"): these insets, the usual margins.
+    for (name, foot) in [("the Duo open flat, upright", 12.0), ("the Duo's laptop pose", 12.0)] {
+        let s = stands(name).1
+        check(s.insets == insets(0, 2, foot, 0) && s.style == .upright, "\(name): as it was (\(s.insets))")
+    }
+    // Low: on the Duo's inner screen on its side everything in the lower half of the screen, but for the triggers' row.
+    let (inner, low) = stands("the Duo open flat, sideways")
+    let tops = low.controls.map { $0.frame.minY + low.rect.minY }
+    check(tops.min()! >= 325 && low.controls[1].center.y + low.rect.minY >= inner.window.height * 0.69, "the Duo open flat, sideways: low (\(tops.min()!), the D-pad at \(low.controls[1].center.y + low.rect.minY))")
+    check(low.controls[0].radius == L.Sizes.full.stick, "the Duo open flat, sideways: full size")
+    // The three drawn for him, each lower than the one before.
+    let heights = [L.Side.stacked, .row, .lowest].map { inner.stands(hidden: false, $0).controls.map(\.frame.minY).min()! }
+    check(heights[0] + 40 < heights[1] && heights[1] + 40 < heights[2], "stacked, in a row, the lowest: each lower (\(heights))")
+    // The picture's shape while Full Screen gives the Desktop another: the place follows it only through `aspect`, which
+    // StreamScreen holds as it was (a taller picture pushes the trackpad down).
+    var tall = stands("the Duo open flat, upright").0
+    tall.layout = .halves(controls: 180, side: 14, foot: 22, aspect: 0.7)
+    check(tall.stands(hidden: false, .row).rect.minY > 700, "a tall picture's trackpad begins lower")
+    // The line that says why no game has it has room in every pose of the Duo and on an iPad.
+    for name in ["the Duo open flat, sideways", "the Duo's book pose", "the Duo open flat, upright", "the Duo's laptop pose", "the cover upright", "the cover sideways", "an iPad sideways", "an iPad upright"] {
+        let s = stands(name).1
+        check(R.note(controls: s.controls, fold: s.fold, style: s.style) != nil, "\(name): room for the line")
+    }
+}
+// Upright the line is under View and Menu, or, where those took the middle, between the shoulders on the wider iPhones; else
+// Settings alone says it.
+for (name, size, room) in [("Duo laptop", CGSize(width: 641, height: 300), true), ("iPhone 15 Pro upright", CGSize(width: 365, height: 345), true),
+                           ("iPhone SE upright", CGSize(width: 347, height: 237), false)] {
+    check((R.note(controls: L.controls(size: size)) != nil) == room, "\(name): \(room ? "room" : "no room") for the line")
+}
+do {
+    // Between the shoulders, over View and Menu where those are between the D-pad and the face buttons.
+    let size = CGSize(width: 355, height: 240), cs = L.controls(size: size), note = R.note(controls: cs)
+    check(note != nil && cs.first { $0.kind == .button(.view) }!.frame.minY > note!.maxY, "355×240: the line between the shoulders")
+    checkNote(note, cs, inner: CGRect(origin: .zero, size: size), fold: nil, "355×240")
+}
+check(R.note(controls: []) == nil, "no controls, no line")
+
 // The largest that fits: a sideways phone's pane gets full-size controls; a roomier one never smaller ones.
 check(L.controls(size: CGSize(width: 836, height: 377))[0].radius >= 48, "an iPhone sideways: large sticks (\(L.controls(size: CGSize(width: 836, height: 377))[0].radius))")
 for (name, size) in [("the cover sideways", CGSize(width: 575, height: 369)), ("the laptop pose's trackpad", CGSize(width: 641, height: 300)),
@@ -543,9 +834,6 @@ check(!P.phoneKeyRowShown(controllerOn: true, keyboardUp: false) && P.phoneKeyRo
       "a phone's key row: gone into the controller's place while it is on and the keyboard is down, back with the keyboard")
 check(P.phoneArea(trackpad: CGRect(x: 14, y: 500, width: 365, height: 277), keys: CGRect(x: 14, y: 446, width: 365, height: 44), keyRowShown: true)
         == CGRect(x: 14, y: 500, width: 365, height: 277), "with the key row shown, the trackpad's place alone")
-check(P.fullScreenArea(screen: CGSize(width: 669, height: 951), foldBand: CGRect(x: 0, y: 455.5, width: 669, height: 40))
-        == CGRect(x: 0, y: 495.5, width: 669, height: 455.5), "full screen in the laptop pose: below the fold")
-check(P.fullScreenArea(screen: CGSize(width: 393, height: 800), foldBand: nil) == CGRect(x: 0, y: 400, width: 393, height: 400), "full screen upright: the lower half")
 
 do {
     // Two touch areas over one point: the control whose centre is nearer takes it.

@@ -104,17 +104,41 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   sideways: no tap, drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over
   the picture's input view and its Trackpad mode's view; `TouchPadLayout.Placement.pictureTakesTouches`). Only the
   controller's controls answer. The bar and its buttons keep working (Settings is where it is turned off), and in Full
-  Screen so do the ways back to the bar (the swipe in from the left edge, on the window, and the shake); the controls
-  keep clear of the swipe in's band. A hardware keyboard still types (the input view keeps first responder). Off gives
+  Screen so do the ways back to the bar (the swipe in from the left edge, on the window, and the shake); a finger that
+  lands on a control is the control's, never the swipe's (`EdgeBandControl`), and the edge beside the controls is the
+  swipe's. A hardware keyboard still types (the input view keeps first responder). Off gives
   every touch back at once, no reconnect.
 - **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: everything off the fold, View and
   Menu either side of it). Upright, **in the trackpad's place**: no trackpad drawn or reachable (`Placement.trackpadShown`).
   The halves (an iPad, the Duo open flat or in the laptop pose, below the fold) keep their key row, which holds their
   Keyboard key; a phone (an iPhone, the Duo's cover) gives the controller the key row's place too while the keyboard is
   down (`Placement.phoneArea`): row 1 keeps the Keyboard button, and with the keyboard up the rows lift above it as
-  ever (the controller then lies under the keyboard). Full screen upright: below the fold in the laptop pose, else the
-  lower half. Never over the picture upright, never under the camera's pill or column on the cover: the controls keep
+  ever (the controller then lies under the keyboard). Never under the camera on the cover: the controls keep
   clear of the window's safe area wherever it reaches into their area.
+- **Full Screen moves nothing** (2026-12-22; Noah: "I wouldn't move the buttons up when you fullscreen, otherwise muscle
+  memory is lost when everything shifts. Use the same locations as when not in full screen"): one view over the layouts
+  (`TouchPadLayer` in StreamScreen), at the place the layout with the controls shown gives it (`TouchPadRoom.standing`),
+  whether they are shown or not, on every screen and in every pose. Until then Full Screen gave it the whole screen, or
+  the lower half upright, and every control jumped.
+- **Low on its side** (2026-12-22; Noah: "Ideally, the landscape mode could get more compact towards the bottom of the
+  screen, portrait on inner screen looks good!"): on its side the parts stand as near one another as upright and at the
+  foot: the D-pad and the face buttons just over the sticks, trigger and shoulder side by side right over those, View and
+  Menu at that row's inner ends (`TouchPadLayout.Side.row`). Two more were drawn beside it for him and stay behind the
+  DEBUG argument `-SillTouchPadSide` until he has chosen: `stacked` (the trigger above the shoulder as before, all of it
+  moved down, View and Menu between the sticks) and `lowest` (the D-pad and the face buttons down beside the sticks).
+  Upright: unchanged.
+- **From edge to edge on the Duo's cover** (2026-12-22, `TouchPadRoom`; Noah, his Duo upright: "Doesn't use whole width").
+  There the safe area is the camera's whole column, 84 points from top to bottom, though only its camera end holds
+  anything. Where the camera is not in the controller's place, the column is room like the rest, as for the rows and the
+  picture: 14 points from both edges (the rows' own inset), the two sides mirrored about the screen's middle, over the
+  home indicator. Upright its place already stands in from everything round it, so it takes no further margin: the sticks
+  go from 37 to 45 points, sideways to full size. A place with the camera in it, and a device that says nothing of the
+  camera, keep the whole column clear, as before.
+- **It says why no game has it** (2026-12-22; Noah: "Can it even be used on a game?"): while the Mac's word is that it
+  makes no controller of it (`GamepadPolicy.waiting`: this version can't, the Mac's switch is off, not paired, locked, four
+  players already, an older Sill), one line stands in its middle (`TouchPadRoom.note`; none where there is no room, an
+  iPhone SE upright) and under Touch Controller's row in Settings. It goes as soon as games have it. A Mac that cannot make
+  one says so whatever its switch, so nobody is sent to turn on a switch that would do nothing.
 - **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off, as a real controller
   does from its connecting. Settings, the Apps list, Control Center or a turn of the device takes its view away: everything
   on it is let go, and the list still has it, so the game keeps its player. Until then each of them unplugged it, and the
@@ -125,7 +149,7 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
 - **Arrangement A (Noah, 2026-12-20: "arrangement A"; B, everything on one low row, not built):** the D-pad at the outer
   left edge and the face buttons at the outer right edge at mid height; the two sticks below them and **inset** (nearer
   the middle, left and right mirrored, about a quarter of the area in where there is room); the triggers and shoulders
-  in the top corners (the trigger above the shoulder, or at the edge beside it where the area is short); View and Menu
+  in the top corners upright (the trigger above the shoulder, or at the edge beside it where the area is short); View and Menu
   at the top either side of the middle or the fold. `TouchPadLayout.controls` takes the largest scale at which nothing
   overlaps, from full size (sticks of 62 points, a sideways phone's pane and larger) down to the least that keeps every
   control 44 points to the touch (sticks of 34, face buttons 42 across with a 52-point circle each), the margin 16 then

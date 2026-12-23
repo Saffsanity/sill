@@ -345,6 +345,9 @@ struct StreamScreen: View {
     /// The window's safe area while the controls last showed (its status bar's room included): where the swipe
     /// in's preview lays them out, so they land where the shown layout puts them; nil before any was read.
     @State private var shownInsets: FullScreenPolicy.Insets? = nil
+    /// The picture's shape as the halves last took it with the controls shown (StreamClient.duoPaneAspect): the touch
+    /// controller's place upright (`touchPad`).
+    @State private var shownAspect: CGFloat? = nil
     /// The window's safe area as UIKit has it now (FullScreenEdges): full screen's room is measured by it, since
     /// this screen's reader, which ignores the safe area while hidden, then reports none (`deviceInsets`).
     @State private var windowInsets: FullScreenPolicy.Insets? = nil
@@ -531,6 +534,9 @@ struct StreamScreen: View {
                 if hidden, let progress = reveal {
                     revealPreview(progress, size: geo.size, posture: read, insets: insets, cover: cover)
                 }
+                // The touch controller (TouchPadLayer; off unless turned on): over the layouts and the swipe in's preview,
+                // so it stands still while the controls come and go around it.
+                touchPad(geo, posture: read, insets: insets, hidden: hidden, sideways: layout == .landscape)
                 // Settings › Full Screen hid nothing: why, on the hint's card in the middle of the picture (`refuseHide`).
                 if !hidden, let refusedLine {
                     let panel = tourTargets[.stream] ?? room
@@ -1972,12 +1978,8 @@ struct StreamScreen: View {
     /// controls until they land. It takes no touch, says nothing to VoiceOver and reports no tour target.
     private func revealPreview(_ progress: CGFloat, size: CGSize, posture: DuoPosture, insets now: FullScreenPolicy.Insets,
                                cover: PhonePortraitLayout.Column?) -> some View {
-        // Where the shown layout will be: the safe area now, down to the bottom edge; on an iPad with the status
-        // bar's room it had while shown (hidden now, the status bar comes back as the controls land). An iPhone's
-        // top inset is its sensor housing's, the same either way, and a turn while hidden changes it.
-        let pad = !DuoLayout.phoneArrangement      // an iPad's idiom (DEBUG `-SillIdiom` changes it, as for the layouts)
-        let insets = FullScreenPolicy.Insets(top: pad ? (shownInsets?.top ?? now.top) : now.top, left: now.left,
-                                             bottom: now.bottom, right: now.right)
+        // Where the shown layout will be: the safe area it will have, down to the bottom edge.
+        let insets = insetsWhenShown(now)
         let shown = CGRect(x: insets.left, y: insets.top, width: max(0, size.width - insets.left - insets.right),
                            height: max(0, size.height - insets.top))
         let duo = DuoLayout.of(shown.size)
@@ -1998,6 +2000,61 @@ struct StreamScreen: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .transition(.identity)
+    }
+
+    /// The safe area with the controls shown, now `now`: on an iPad with the status bar's room it had while shown (hidden
+    /// now, the status bar comes back as the controls land). An iPhone's top inset is its sensor housing's, the same either
+    /// way, and a turn while hidden changes it.
+    private func insetsWhenShown(_ now: FullScreenPolicy.Insets) -> FullScreenPolicy.Insets {
+        let pad = !DuoLayout.phoneArrangement      // an iPad's idiom (DEBUG `-SillIdiom` changes it, as for the layouts)
+        return FullScreenPolicy.Insets(top: pad ? (shownInsets?.top ?? now.top) : now.top, left: now.left, bottom: now.bottom, right: now.right)
+    }
+
+    // MARK: The touch controller
+
+    /// The touch controller where TouchPadRoom.standing puts it: the place the layout with the controls shown gives it, in
+    /// Full Screen too, so hiding them moves none of it (Noah, 2026-12-22). `posture`: as read, not as Full Screen's
+    /// layouts take it. A locked Mac's cover hides it where it lies over the picture, as it hides the picture.
+    @ViewBuilder private func touchPad(_ geo: GeometryProxy, posture: DuoPosture, insets now: FullScreenPolicy.Insets, hidden: Bool,
+                                       sideways: Bool) -> some View {
+        let aspect = client.duoPaneAspect(textScale: textScale)
+        Group {
+            if TouchPadDebug.shows(client.touchPadShown), !drawerOpen, client.lockShade == nil || !(sideways || hidden) {
+                let insets = insetsWhenShown(now)
+                let safe = TouchPadLayout.Insets(top: insets.top, left: insets.left, bottom: insets.bottom, right: insets.right)
+                let read = DuoPosture.occlusions(geo, duoEnvironment), whole = DuoPosture.screen(geo, duoEnvironment)
+                let closed = posture.hinge == .closed && CameraCorner.camera(read, screen: whole) != nil
+                let screen = TouchPadRoom.Screen(size: geo.size, hidden: hidden, safe: safe, posture: posture,
+                                                 camera: closed ? CameraCorner.kept(read, screen: whole) : nil)
+                TouchPadLayer(shown: client.touchPadShown,
+                              standing: TouchPadRoom.standing(screen, touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect),
+                                                              side: TouchPadDebug.side),
+                              waiting: client.controllersWaiting, onState: { [client] in client.gamepads.touch($0) })
+                    .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
+                    .modifier(HiddenUnderSettings(hidden: settingsOpen))
+            }
+        }
+        // The Duo open flat, upright: the trackpad begins under the picture's own shape, and a Virtual Desktop takes
+        // another in Full Screen. The controller keeps the place it had.
+        .onChange(of: hidden ? shownAspect : aspect, initial: true) { _, now in if !hidden { shownAspect = now } }
+    }
+
+    /// The layout with the controls shown, as the touch controller's place needs it: the numbers `layouts` draws it by.
+    private func touchPadLayout(_ screen: TouchPadRoom.Screen, aspect: CGFloat) -> TouchPadRoom.Layout {
+        func halves(_ m: PortraitMetrics) -> TouchPadRoom.Layout {
+            .halves(controls: m.controlsHeight, side: m.padSide, foot: m.padBottom, aspect: aspect)
+        }
+        let size = screen.shown.size
+        switch DuoLayout.of(size) {
+        case .innerLandscape: return .side(bar: BarMetrics.regular.height)
+        case .outerLandscape: return .side(bar: BarMetrics.compact.height)
+        case .innerPortrait: return halves(.regular)
+        case .outerPortrait where !DuoLayout.phoneArrangement: return halves(.compact)
+        case .outerPortrait:
+            return .phone(keyboard: PhonePortraitLayout.keyboard(for: size, largerPicture: largerPictureHeld ?? largerPictureNow,
+                                                                 foldable: screen.posture.hinge != .unknown),
+                          keyRowShown: TouchPadLayout.Placement.phoneKeyRowShown(controllerOn: true, keyboardUp: keyboardShown))
+        }
     }
 
     // MARK: The tour
@@ -2532,13 +2589,12 @@ struct StreamScreen: View {
                                  // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
                                  fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
                 }
-                // The touch controller (TouchPadLayer; off unless turned on): over the picture held sideways, which takes
-                // no touch while it shows (PictureTouchSink, over the input view and the trackpad); only its controls
-                // answer. The bar, Settings, full screen's swipe in and the shake are not the picture's.
+                // While the touch controller is on (`touchPad`, over the layouts) the picture under it takes no touch: this
+                // lies over the input view and the trackpad, and only the controller's controls answer. The bar, Settings,
+                // full screen's swipe in and the shake are not the picture's.
                 if !TouchPadLayout.Placement.pictureTakesTouches(controllerOn: TouchPadDebug.shows(client.touchPadShown)) {
                     PictureTouchSink()
                 }
-                TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
             }
             // Keyboard for Text Fields: on its side, a field tapped low on the picture comes into view over the keyboard.
             .modifier(TextFieldInView(overlay.textFields))
