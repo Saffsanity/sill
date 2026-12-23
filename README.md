@@ -200,6 +200,11 @@ Sill has layouts of its own.
   a relay or tunnel running on the Mac itself, such as a userspace Tailscale
   node or an SSH tunnel, counts as away too. When your device comes home and your
   network lists your Mac, the session moves to your network by itself.
+  Away from home your device asks for up to 60 fps. On an iPhone or iPad with
+  ProMotion, **High Frame Rate Away** in Sill's Settings, under **Connection and
+  Security**, asks for up to 120. That uses up to twice the data, and on a slow or
+  unsteady connection the picture can stutter or lag more. The Mac's Frame Rate and
+  Low Power Mode still hold it.
 - **When the link can't keep up**, Sill for Mac notices that it is holding
   frames back and tells your device, which says so over the picture and, in
   its Settings, offers a quality the link can carry.

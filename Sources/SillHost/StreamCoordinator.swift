@@ -27,7 +27,7 @@ package final class StreamCoordinator {
     /// highest, so a ProMotion device is not held to a 60 Hz one beside it; a re-sent viewport
     /// from either is then a no-op instead of a restart. Cleared when the client leaves.
     private var clientFPS: [ObjectIdentifier: Int] = [:]
-    private var wantedFPS: Int { min(maxFPS, max(24, clientFPS.values.max() ?? 60)) }
+    private var wantedFPS: Int { StreamRate.stream(asked: clientFPS.values, limit: maxFPS) }
     /// What the next pipeline will run at: the software encoder is not asked for more than 60.
     private var effectiveFPS: Int { useSoftwareEncoder ? min(wantedFPS, 60) : wantedFPS }
     /// The rate the next pipeline for `source` runs at: the devices' (`wanted`, `effectiveFPS` unless
@@ -53,7 +53,7 @@ package final class StreamCoordinator {
     }
     /// The bitrate knob is per 60 fps; a faster stream gets proportionally more so each frame
     /// keeps its share of bits.
-    private var streamBitrate: Int { bitrate * fps / 60 }
+    private var streamBitrate: Int { StreamRate.bitrate(per60: bitrate, fps: fps) }
     /// The quality the pipeline runs: the away pair while it runs the away quality (`awayRunning`),
     /// else the home pair (HostConfig.effective).
     private var scale: CGFloat { config.effective(away: awayRunning).captureScale }
@@ -1804,7 +1804,7 @@ package final class StreamCoordinator {
     /// low-latency rate control follow a live change.
     private func restartNeeded(for new: HostConfig, away: Bool) -> Bool {
         guard active != .none else { return false }
-        let wanted = min(new.maxFPS, max(24, clientFPS.values.max() ?? 60))
+        let wanted = StreamRate.stream(asked: clientFPS.values, limit: new.maxFPS)
         let newFPS = streamRate(for: active, wanted: useSoftwareEncoder ? min(wanted, 60) : wanted)
         let pair = new.effective(away: away)
         let newScale = useSoftwareEncoder ? min(pair.captureScale, 1.0) : pair.captureScale

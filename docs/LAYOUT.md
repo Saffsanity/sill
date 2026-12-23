@@ -59,7 +59,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostSettingsChange`, `VirtualDesktopState` (phase 2b: the Virtual Desktop as one
   connection sees it, `HostSettingsState.virtualDesktopState`, beside the settings'
   `virtualDesktop` switch; its size's words "1218x800@2"), `SettingsChoices` (the Mac menu's values) and
-  `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). Remote access:
+  `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
+  streams at from every device's request and its own Frame Rate (`stream`), and the bits a rate costs (`bitrate`),
+  which the coordinator runs by and a device words its warning from; pure, `Tests/checks/away-rate`. Remote access:
   `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
   `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons
@@ -1426,6 +1428,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   once and kept while a device shows it, the main place given back once or refused, gone as it steps away, the monitor
   going and coming back under it (SILL_TEST_HEADLESS), the main display at a follow in place; it imports live.py's host
   and client.
+  `Scripts/away-rate-check/live.py OUT` (TEST ONLY; High Frame Rate Away, #561) shows the rate a device asks for on a
+  session that counts as away and what holds it: `main.swift` there prints the device's own rule (the app's
+  `StreamFrameRate`), and one loopback host with a remote door says what it heard by its said Virtual Desktop's rate.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
@@ -1941,7 +1946,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   packets' rate; pure; A943/F943), `MicrophoneMeter` (one capture's levels and packet counts for the overlay, measured
   only while a meter is on screen; Foundation only; A944/F944; both `Tests/checks/stats-for-nerds`) and `MicrophoneMeterView`
   (the meter's layers in the strip and the panel; A945/F945),
-  `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
+  `StreamClient+Viewport`, `StreamFrameRate` (the viewport's requested fps from the screen, Low Power Mode,
+  the route and High Frame Rate Away, `Sill.highFrameRateAway`, #561; its words, the warning's gigabytes an hour
+  among them; when the switch is why a stream is fast, `rateFromSwitch`; pure, `Tests/checks/away-rate`; pbxproj
+  A091/F091) and `RemoteRoute` (a remote session's way in: a VPN, the internet, by address; pbxproj A092/F092),
+  `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
   to the download, support and the privacy policy, which open in Safari (one
@@ -2000,7 +2009,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
   each scroll view (`systemEdgeEffectHidden`, `Edges`); and `Close`, what each way of closing it
   brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
-  string of away from home and the link on the device, which callout shows,
+  string of away from home and the link on the device, which callout shows (60 fps first where High Frame Rate
+  Away made the stream fast),
   and `LinkLine`, the stream screen's line over time; pure,
   `Tests/checks/away-copy`; pbxproj A801/F801). Remote access: `DeviceIdentity`
   (the device key in the Keychain, carrying out `DeviceKeyPolicy`),

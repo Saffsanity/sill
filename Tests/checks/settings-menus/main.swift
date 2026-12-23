@@ -39,7 +39,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-one settings in all", settings.count == 41)
+check("forty-two settings in all", settings.count == 42)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -55,7 +55,7 @@ let expected: [Page: [Row]] = [
     .pencil: [.pencil],
     .files: [.sendFiles, .getFiles, .syncFolder, .camera],
     .recording: [.recording],
-    .connection: [.directWireless, .sillHostNote, .awayFromHome, .name, .keepInBackground, .unlock],
+    .connection: [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock],
     .look: [.appIcon, .cameraCorner],
     .about: [.tour, .thanks],
 ]
@@ -95,7 +95,7 @@ all.macSettings = true; all.virtualDesktop = true; all.directWireless = true; al
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true
+all.appIcon = true; all.duo = true; all.fastScreen = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
@@ -149,8 +149,10 @@ check("Touch and Trackpad: this device's alone, no heading", M.content(.touch, a
 var noMic = all; noMic.microphone = false
 check("Sound with no microphone row: no heading over nothing", M.content(.sound, noMic).device.isEmpty
       && M.content(.sound, noMic).mac == [.problem, .sendAudio])
-check("Connection: the Mac's, This iPad, the name, the background, Unlock", M.content(.connection, all).mac
-      == [.problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .name, .keepInBackground, .unlock])
+check("Connection: the Mac's, This iPad, High Frame Rate Away, the name, the background, Unlock", M.content(.connection, all).mac
+      == [.problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .unlock])
+check("High Frame Rate Away: only where the screen shows more than 60 fps", !M.shows(.highFrameRateAway, phone)
+      && !M.content(.connection, phone).device.contains(.highFrameRateAway) && M.shows(.highFrameRateAway, all))
 var noVD = all; noVD.virtualDesktop = false
 check("a row that does not show is left out", !M.content(.picture, noVD).mac.contains(.virtualDesktop))
 check("around a fold: the Mac's leading, this device's trailing", picture.aroundFold.leading == picture.mac

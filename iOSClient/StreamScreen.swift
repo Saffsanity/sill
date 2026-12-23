@@ -314,6 +314,7 @@ struct StreamScreen: View {
     /// This device's Larger Picture switch (the Settings panel's This iPhone; docs/larger-picture-plan.md).
     /// It acts only while a window streams (`largerPictureNow`).
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
@@ -800,10 +801,11 @@ struct StreamScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.modeDidChangeNotification).receive(on: RunLoop.main)) { _ in
             sendViewport(after: 0.25)
         }
-        // Away from home the stream rate follows the route (60 fps through a VPN or the internet): a
-        // session that stops being away (the move home) asks for its full rate whatever path it took
-        // (docs/remote-bundle-plan.md §7.3).
+        // The move home uses the screen's rate, while VPN and internet routes also follow the local preference.
         .onChange(of: client.remoteRoute) { _, _ in sendViewport() }
+        .onChange(of: highFrameRateAway) { _, _ in
+            if client.remoteRoute?.capsFrameRateByDefault == true { sendViewport() }
+        }
         // The link's line over the stream (§6.7): a report arriving or clearing, or the panel, the
         // drawer or the pairing overlay opening or closing over it.
         .onChange(of: linkReportLine, initial: true) { _, _ in updateLinkLine() }
@@ -844,7 +846,8 @@ struct StreamScreen: View {
     /// What the Mac's report says for the line now: nil while the link keeps up.
     private var linkReportLine: String? {
         let host = client.settings.host
-        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? "the Mac" : client.macName)
+        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? "the Mac" : client.macName,
+                                   rateFromSwitch: client.rateFromSwitch)
     }
 
     /// Nothing open over the stream: the Settings panel (which has the callout), the drawer, the
@@ -975,7 +978,7 @@ struct StreamScreen: View {
             }
             let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace : panelSize
             guard client.connected, panel.width > 0, panel.height > 0 else { return }
-            let fps = StreamClient.wantedFPS(remote: client.awayCapsFrameRate)
+            let fps = StreamClient.wantedFPS(route: client.remoteRoute, highFrameRateAway: highFrameRateAway)
             // The room with the controls hidden (phase 2b): none before the screen has measured one.
             let room = hiddenRoomSize.width > 0 && hiddenRoomSize.height > 0
                 ? ViewportRoom(width: Double(hiddenRoomSize.width), height: Double(hiddenRoomSize.height)) : nil

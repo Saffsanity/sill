@@ -603,7 +603,9 @@ struct ContentView: View {
 ///   `-Sill.savedMacs '<JSON>'` seeds the saved Macs for one run (never written; `'[]'` empties);
 ///   `-SillRemoteRoute vpn|internet` makes a remote session to a test host on loopback count as
 ///   one through Tailscale or over the internet (the 60 fps request, the slow-link callout), and
-///   `-SillScreenFPS 120` makes the simulator's screen count as a 120 Hz one (also in the mock).
+///   `-SillScreenFPS 120` makes the simulator's screen count as a 120 Hz one (also in the mock: High
+///   Frame Rate Away's row shows, and with `-Sill.highFrameRateAway 1`, this device's own switch, not a
+///   harness argument, the mock's away and link cases stream at 120).
 /// * `-Sill.directWirelessMacs '("Mac mini")'` — not a harness argument either: the device's saved
 ///   memory of Macs seen with Direct Wireless on, which a launch argument sets for one run (`'()'`
 ///   empties it), in the normal app and under `-SillLive 1`. Unlike `-Sill.savedMacs`, what the
@@ -1315,12 +1317,13 @@ enum SettingsScript {
         switch words[0] {
         case "suggestion":
             let host = client.settings.host
-            guard let callout = AwayCopy.callout(link: host?.link, away: host?.away, mac: client.macName), let button = callout.button else {
+            guard let callout = AwayCopy.callout(link: host?.link, away: host?.away, mac: client.macName, rateFromSwitch: client.rateFromSwitch),
+                  let button = callout.button else {
                 print(when + "suggestion: the panel offers none now")
                 return
             }
             print(when + "suggestion: the callout's button, “\(button.title)”")
-            client.changeSettings(button.change)
+            if let change = button.change { client.changeSettings(change) } else { UserDefaults.standard.set(false, forKey: StreamFrameRate.highFrameRateAwayKey) }
         case "disconnect":
             // The panel's Disconnect, as its button calls it: with tiles on, the fresh keyframe first
             // (ConnectionList.freshPicture), then the session's end and the tile's picture.
