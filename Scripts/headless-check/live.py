@@ -33,8 +33,10 @@ the Desktop, and prints one verdict per rule:
   counts; no Headless display line at all.
 Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution and refresh of client device"):
 - size: a screenless Mac, locked (#298); an iPad mini's viewport (1133×744 at 30 Hz, a rate the software encoder can
-  show held) asks for the Desktop: made at 1218×800 for it, at 120 Hz as for every device (2026-12-23); the Desktop at the
+  show held) asks for the Desktop: made at 1218×800 for it, at 120 Hz as for every device that does not say its screen's rate (2026-12-23); the Desktop at the
   iPad's 30, and at 60 while an iPhone at 60 is there, the display left alone.
+- screen60: the same Mac, an iPad mini that says its 60 Hz screen (Noah, 2026-12-23): made at 60 Hz; an iPhone in Low Power Mode with
+  a 120 Hz screen, asking 60, joins and leaves: it stays at 60 (nothing wants more; it is raised in place when a stream does).
 - nosize: a client that sends no viewport: #200's 1920×1080, at 120 Hz, and the line says no device's screen is known.
 - software120: a late 120 fps viewport leaves the software stream and its headless display alone.
 - raise (#561, on #568's machine): a display macOS brought up at 30 Hz (SILL_TEST_VD_STEPS=made-30) goes up to 60 in place when an iPhone at 60 joins,
@@ -66,7 +68,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|software120|raise|raiseno|guard|guardok|guardkill|hang|offconsole|kept|
+                                        lidclose|tapwake|ownlid|ownlidawake|size|screen60|nosize|software120|raise|raiseno|guard|guardok|guardkill|hang|offconsole|kept|
                                         switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -488,6 +490,20 @@ def run_size(out):
     verdict(len(h.all(CREATED)) == 1, f"one display for both: {h.all(CREATED)}")
 
 
+def run_screen60(out):
+    print("== screen60: a screenless Mac; an iPad mini that says its 60 Hz screen, then a 120 Hz iPhone in Low Power Mode", flush=True)
+    d, l = files(out, "screen60", STANDIN, "0")
+    h = Host(out, "screen60", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    ipad = '{"width":1133,"height":744,"fps":60,"screen":{"pixelWidth":1488,"pixelHeight":2266,"scale":2,"phone":false,"hz":60}}'
+    iphone = '{"width":852,"height":393,"fps":60,"screen":{"pixelWidth":1179,"pixelHeight":2556,"scale":3,"phone":true,"hz":120}}'
+    c1 = client(h, out, "screen60-c1", 14, ["desktop", "--hello=0.8.0", "--device=iPad mini", f"--raw9={ipad}@0.2"], start=1.0)
+    c2 = client(h, out, "screen60-c2", 5, ["desktop", "--hello=0.8.0", "--device=iPhone", f"--raw9={iphone}@0.2"], start=8.0)
+    c1.join(); c2.join(); h.at(16.0); h.stop()
+    created = h.first(CREATED)[1]
+    verdict(created is not None and created.startswith("Headless display: created 1218×800 pt @2× at 60 Hz "), f"made at its screen's 60 Hz: {created!r}")
+    verdict(len(h.all(CREATED)) == 1 and not h.all(RAISED), "one display, its rate never changed")
+
+
 def run_nosize(out):
     print("== nosize: a screenless Mac; a client that sends no viewport", flush=True)
     d, l = files(out, "nosize", STANDIN, "0")
@@ -703,19 +719,19 @@ def run_switchoff(out):
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
-    which = sys.argv[2] if len(sys.argv) > 2 else "all"
+    which = sys.argv[2:] or ["all"]          # one gate or several
     if not os.path.exists(HOST): sys.exit(f"live.py: no {HOST} (swift build -c release)")
     for name, run in (("switch", run_switch), ("view", run_view), ("screenless", run_screenless), ("flicker", run_flicker),
                       ("waiting", run_waiting), ("sleep", run_sleep), ("goneasleep", run_goneasleep), ("dropoff", run_dropoff),
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
-                      ("size", run_size), ("nosize", run_nosize), ("software120", run_software120),
+                      ("size", run_size), ("screen60", run_screen60), ("nosize", run_nosize), ("software120", run_software120),
                       ("raise", run_raise), ("raiseno", run_raiseno), ("guard", run_guard), ("guardok", run_guardok),
                       ("guardkill", run_guardkill), ("hang", run_hang),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
                       ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),
                       ("lidalone", run_lidalone)):
-        if which in (name, "all"): run(out)
+        if name in which or "all" in which: run(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")
     sys.exit(1 if bad else 0)

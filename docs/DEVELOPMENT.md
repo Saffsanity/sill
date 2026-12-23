@@ -518,12 +518,13 @@ once off console or when its switch is turned off, and at Quit
 device's (Noah, 2026-11-18): the panel of the device that asked for the Desktop,
 in its points at Retina, grown evenly to 800 points on its shorter side and held
 to 4096 (an iPad mini's 1133×744 is 1218×800); 1920×1080 when no device has sent its size
-(`VirtualDesktopSize`); it is never resized. It refreshes at 120 Hz whatever that
-device asks and whatever Frame Rate's limit is (since 2026-12-23,
+(`VirtualDesktopSize`); it is never resized. It refreshes as fast as the fastest
+connected device's own screen (`ViewportScreen.hz`: 120 Hz or 60; 120 for a device that
+does not say) whatever that device asks and whatever Frame Rate's limit is (since 2026-12-23,
 `VirtualDesktopSize.rate`, as the Virtual Desktop: an app on a display made at 30 Hz
-and raised goes on drawing at 30); the stream alone is held (`EvenCap`). Should
-macOS bring it up slower than a stream wants, it goes up in place while the Mac is
-unlocked (`raiseHeadlessRate`, `VirtualDesktopSize.RateInPlace`); it never goes down. One
+and raised goes on drawing at 30); the stream alone is held (`EvenCap`). Should a
+120 Hz device come to one made for a 60 Hz one, or macOS bring it up slower than a stream
+wants, it goes up in place while the Mac is unlocked (`raiseHeadlessRate`, `VirtualDesktopSize.RateInPlace`); it never goes down. One
 that will not take the rate stays as it is and is asked again once a device
 connects after the last one left. Sill.log: "Headless display: 120 Hz now (was 60
 Hz), in place in 318 ms: 1218×800 pt @2×."
@@ -558,7 +559,7 @@ Headless, on test hosts only (`--synthetic`, never Sill.app's own executable):
 `real asleep`, `standin`, `standin asleep`, `lid closed`, `screens asleep`), read
 at each change, with Sill's display only said to be made and removed; and
 `SILL_TEST_MAKE_GUARD=<folder>` gives it the guard in a folder of its own.
-`Scripts/headless-check/live.py OUT all` runs 28 scenarios on loopback test hosts
+`Scripts/headless-check/live.py OUT all` runs 29 scenarios on loopback test hosts
 (about 8 minutes; `swift build -c release` first), and
 `Tests/checks/virtual-display-api` and `virtual-desktop` check the rules. No agent
 or test makes a real display on a Mac someone uses: the steps that need one are
@@ -582,9 +583,11 @@ own pixels, made as a 2x desktop of that many, grown to at least 540 points
 a side and 800 on the longer, the least macOS keeps sharp, as Noah's probes
 P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
 540 on its side and 866 × 540 upright, the picture scaled; the size that works
-if macOS does not keep it), refreshing at 120 Hz for every device and every Frame
-Rate limit unless another Refresh Rate was chosen (lowered in place, made again to be
-higher; the limit holds what is sent: of 120 refreshes every second or every fourth
+if macOS does not keep it), refreshing as fast as the fastest connected
+device's own screen (120 Hz, or 60 with only 60 Hz screens; 120 for a device that does
+not say) at every Frame Rate limit, unless another Refresh Rate was chosen (lowered in
+place, for a faster device that left once it has been away as long as the display itself
+waits; made again to be higher, about 3 seconds of the main display; the limit holds what is sent: of 120 refreshes every second or every fourth
 is taken, exactly, `EvenCap`), or the main display's mode,
 a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
 Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,

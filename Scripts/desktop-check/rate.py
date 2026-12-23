@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TEST ONLY: the Virtual Desktop's own refresh rate (Noah, 2026-12-22: an app on a display made at 30 Hz and raised to 120
-goes on drawing at 30): 120 Hz whatever the devices ask and the Frame Rate limit says, lowered in place, made again to be
-higher. Loopback test hosts (the software encoder, which streams 60 at most, no router, no screen), SILL_TEST_DISPLAYS' two
+goes on drawing at 30): the fastest connected device's screen's own (Noah, 2026-12-23), 120 Hz for a device that does not say
+it, whatever the devices ask and the Frame Rate limit says, lowered in place, made again to be higher. Loopback test hosts (the software encoder, which streams 60 at most, no router, no screen), SILL_TEST_DISPLAYS' two
 stops and the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP, its grace SILL_TEST_VD_GRACE=5 s); nothing made, moved or
 captured.
 
@@ -12,6 +12,8 @@ captured.
 - An iPad on an external screen of 100 Hz, which does not divide 120: made at 100. That screen at 75: 75 Hz in place (about
   320 ms, the said display as the probes measured one). Back on its own, 120: never raised in place: removed, said, and the
   Desktop that still shows its stop makes it again at 120 Hz once the spacing's 3 s allow.
+- An iPad mini that says its 60 Hz screen: made at 60, untouched by a limit of 30 and 120. An iPhone Duo in Low Power Mode, asking 60
+  and saying its 120 Hz screen, joins: removed and made again at 120. It leaves: nothing for the grace's 5 s, then 60 in place.
 - A host whose said display refuses a rate (SILL_TEST_VD_STEPS=rate-refused): 100 to 75 the same way, made again at 75.
 
     Scripts/desktop-check/rate.py OUT
@@ -96,6 +98,31 @@ def main(out):
             f"external: made again at 120 Hz by the Desktop that shows its stop, the spacing kept: {again or said(h2, 12, 21)}")
     after = on_vd(h2, 15, 21)
     verdict(bool(after) and after[-1][3] == 60, f"external: the Desktop on it again: {after}")
+
+    h4 = Host(out, "vdrate-screens", ENV, args=["--virtual-desktop"])
+    try:
+        # The iPad on it at 2 and 3; the limit 30 at 6, 120 at 7; the iPhone from 8 to 17 (it only watches); gone at 28.
+        d, rd = client(h4, out, "vdrate-d", 27, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--screen=1488x2266@2:60Hz",
+                                                 "--device=iPad mini", "--next-display@1", "--next-display@2", "--set=maxFPS=30@5",
+                                                 "--set=maxFPS=120@6"], 1)
+        e, re_ = client(h4, out, "vdrate-e", 9, ["none", "--no-select", "--fps=60", "--panel=935x567", "--room=935x567",
+                                                 "--screen=2007x2853@3:phone:120Hz", "--device=iPhone Duo"], 8)
+        d.join(); e.join()
+        h4.at(29)
+    finally:
+        h4.stop()
+    made = [x for x in vd_lines(h4, 2, 7.9) if x[1] == "made"]
+    verdict(len(made) == 1 and "1218×800 pt @2× at 60 Hz" in made[0][2], f"screens: an iPad mini's 60 Hz screen: made at 60: {made or said(h4, 2, 7)}")
+    verdict(not touched(h4, 0, 7.9), f"screens: the limit 30, then 120: the display never touched: {touched(h4, 0, 7.9)}")
+    gone = [x for x in vd_lines(h4, 8, 12) if x[1] == "removed"]
+    verdict(len(gone) == 1 and gone[0][2].startswith("Virtual Desktop: 120 Hz from now on (it is at 60 Hz, which its apps would keep drawing at); "),
+            f"screens: a 120 Hz iPhone in Low Power Mode joins: removed, said: {gone or said(h4, 8, 12)}")
+    again = [x for x in vd_lines(h4, 8, 17) if x[1] == "made"]
+    verdict(len(again) == 1 and bool(gone) and again[0][0] - gone[0][0] >= 2.9 and " at 120 Hz" in again[0][2],
+            f"screens: made again at 120 Hz, the spacing kept: {again or said(h4, 8, 17)}")
+    early = touched(h4, 13, 21); down = rate_lines(h4, 21, 25)
+    verdict(not early, f"screens: the iPhone gone: nothing within the wait: {early}")
+    verdict(len(down) == 1 and "60 Hz now (was 120 Hz)" in down[0], f"screens: then 60 Hz in place: {down or said(h4, 21, 27)}")
 
     env = dict(ENV); env["SILL_TEST_VD_STEPS"] = "rate-refused"
     h3 = Host(out, "vdrate-refused", env, args=["--virtual-desktop"])

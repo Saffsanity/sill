@@ -27,7 +27,7 @@ Host, client, verdict, streams, vd_lines, said = live.Host, live.client, live.ve
 
 STOPS = "Built-in Retina Display:480x300@1:120:0,0;DELL U2723QE:480x300@1:60:480,0"
 ENV = {"SILL_TEST_DISPLAYS": STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "5", "SILL_TEST_SOFTWARE_ENCODER": "120"}
-DUO = ["desktop", "--fps=120", "--panel=935x567", "--room=935x567", "--screen=2007x2853@3:phone", "--device=iPhone Duo", "--nerd-stats"]
+DUO = ["desktop", "--fps=120", "--panel=935x567", "--room=935x567", "--screen=2007x2853@3:phone:120Hz", "--device=iPhone Duo", "--nerd-stats"]
 
 
 def per_second(h, key, after, before):

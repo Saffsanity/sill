@@ -4,8 +4,8 @@ import Foundation
 /// (or a device that asks for less than the display shows) kept by the display's own refreshes, never by a clock beside them.
 ///
 /// Noah, 2026-12-22: "Knowing how hard proper frame capping is, make sure that this results in rock solid frametimes,
-/// framerates and consistency with lowest latency reasonable!" The Virtual Desktop refreshes at 120 Hz whatever the limit
-/// (VirtualDesktopSize.rate), the capture is asked for every refresh (StreamRate.captureInterval), and of those this takes one
+/// framerates and consistency with lowest latency reasonable!" The Virtual Desktop refreshes as fast as its devices' screens whatever
+/// the limit (VirtualDesktopSize.rate), the capture is asked for every refresh (StreamRate.captureInterval), and of those this takes one
 /// in `every` (StreamRate.every: 2 for 60 on 120 Hz, 4 for 30).
 ///
 /// The rule, for a frame shown at `pts` (its presentation time, the display's):

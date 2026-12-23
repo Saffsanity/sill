@@ -17,8 +17,8 @@ import CoreGraphics
 ///
 /// With no viewport from any device when the display is made (a test client that sends none; a device sends one as its
 /// stream screen appears, and the display waits at least a second for the displays to settle): `fallback`, #200's
-/// 1920 × 1080. The rate: the device's (the viewport's `fps`: 120 on ProMotion, 60 otherwise and in Low Power Mode),
-/// held to 24…the Mac's Frame Rate limit; 60 with no viewport.
+/// 1920 × 1080. The rate: the fastest connected device's screen's own (`rate`: 120 on ProMotion, 60 otherwise), whatever it
+/// asks and the Mac's Frame Rate limit is; 120 for a device that does not say, and with no viewport.
 ///
 /// Rule A (Noah, 2026-11-24, after his first try on a real display: "size the window to be as large as the available
 /// space, the same way Virtual Display works", at the start, "when the device is rotated" and "when full screen is enabled

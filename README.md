@@ -145,7 +145,8 @@ Sill has layouts of its own.
   Displays on your Mac (off unless you turn it on), or Virtual Desktop in
   Settings on a device you paired, then tap Desktop to step to it, or turn on
   Start on the Virtual Desktop there to connect straight to it. It takes
-  your device's size, refreshes at 120 Hz, follows it as it turns, and goes 5
+  your device's size and refreshes as fast as its screen (120 Hz or 60), follows
+  it as it turns, and goes 5
   seconds after no device shows it. An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
   A Mac with no working screen, such as a MacBook with its lid closed or a Mac

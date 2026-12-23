@@ -20,9 +20,11 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      Mac fits a window and its Virtual Desktop to), 1117x642 when left out
   --view-after=PANEL[,ROOM]@T  from T seconds in the panel PANEL (WxH), and the room ROOM when given: one viewport
                      carrying them, as a device's when Full Screen goes on or off (the panel alone) or it turns (both)
-  --screen=WxH@S[:phone]  every viewport carries the screen its picture is on (Viewport.screen, 2026-11-25): W×H
+  --screen=WxH@S[:phone][:NHz]  every viewport carries the screen its picture is on (Viewport.screen, 2026-11-25): W×H
                      pixels held upright at S pixels a point, an iPhone's with ":phone" (an iPhone 15 Pro:
-                     1179x2556@3:phone), else an iPad's; a Mac makes an iPhone's Virtual Desktop pixel for pixel
+                     1179x2556@3:phone), else an iPad's; a Mac makes an iPhone's Virtual Desktop pixel for pixel;
+                     ":60Hz" the fastest that screen itself refreshes (Viewport.screen.hz, 2026-12-23), which the
+                     Virtual Desktop is made at; left out, as by an older device
   --raw17=JSON@T     send this literal kind 17 payload T seconds in (split on the last @)
   --raw9=JSON@T      send this literal kind 9 payload (a viewport) T seconds in (split on the last @);
                      a host refuses one outside 1 to 16384 points a side or 0.25 to 4 for its scale,
@@ -425,10 +427,12 @@ def room_size(text, flag):
     return (float(m.group(1)), float(m.group(2)))
 
 def screen_of(text):
-    """--screen's WxH@S[:phone]: Viewport.screen's JSON object."""
-    m = re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(:phone)?", text)
-    if not m: raise ValueError(f"--screen: WxH@S[:phone] in pixels, got {text!r}")
-    return {"pixelWidth": int(m.group(1)), "pixelHeight": int(m.group(2)), "scale": float(m.group(3)), "phone": m.group(4) is not None}
+    """--screen's WxH@S[:phone][:NHz]: Viewport.screen's JSON object."""
+    m = re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(:phone)?(?::(\d+)Hz)?", text)
+    if not m: raise ValueError(f"--screen: WxH@S[:phone][:NHz] in pixels, got {text!r}")
+    screen = {"pixelWidth": int(m.group(1)), "pixelHeight": int(m.group(2)), "scale": float(m.group(3)), "phone": m.group(4) is not None}
+    if m.group(5) is not None: screen["hz"] = int(m.group(5))
+    return screen
 
 def view_sizes(text):
     """--view-after's PANEL[,ROOM]: the panel, and the room or None."""
