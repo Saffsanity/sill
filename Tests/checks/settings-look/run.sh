@@ -10,4 +10,4 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsPlace.swift iOSClient/SettingsLook.swift "$here/main.swift" -o "$out/check"
-"$out/check" iOSClient/SettingsPager.swift iOSClient/HostSettingsPanel.swift
+"$out/check" iOSClient/SettingsPager.swift iOSClient/HostSettingsPanel.swift iOSClient/StreamScreen.swift

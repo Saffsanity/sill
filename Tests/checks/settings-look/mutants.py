@@ -7,8 +7,9 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "settings-look")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"place": "iOSClient/SettingsPlace.swift", "look": "iOSClient/SettingsLook.swift", "pager": "iOSClient/SettingsPager.swift",
-         "panel": "iOSClient/HostSettingsPanel.swift", "menus": "iOSClient/SettingsMenus.swift"}
-S, L, G, P = "place", "look", "pager", "panel"
+         "panel": "iOSClient/HostSettingsPanel.swift", "menus": "iOSClient/SettingsMenus.swift",
+         "stream": "iOSClient/StreamScreen.swift"}
+S, L, G, P, W = "place", "look", "pager", "panel", "stream"
 MUTANTS = [
     # The motion.
     ("A1 the first screen left where it is under a page", S, "open ? -under * width * (1 - share(pull)) : 0", "0"),
@@ -79,6 +80,14 @@ MUTANTS = [
     ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),
     ("E13 the title's gap by hand", G, "private var gap = SettingsPane.titleGap", "private var gap: CGFloat = 2"),
     ("E14 the title cut to one line", G, ".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)", ".lineLimit(1)"),
+    # A move is drawn, not laid out: the rows and their ground as one (2026-12-23).
+    ("G1 a page moved by its layout", G, "content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())", "content.padding(.leading, x).padding(.trailing, -x)"),
+    ("G2 a page coming in by its layout", G, "insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),", "insertion: .move(edge: .trailing),"),
+    ("G3 a page from the wrong side, right to left", G, "layoutDirection == .rightToLeft ? -x : x", "x"),
+    ("G4 a move with no frames between its ends", G, "        set { x = newValue.first; y = newValue.second }", "        set { }"),
+    ("G5 the pane laid out again at each frame", G, "MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout()", "MovedWhole(x: 0, y: travel), identity: MovedWhole(x: 0, y: 0)"),
+    ("G6 Settings opened by its layout, its ground after its rows", W, "reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))", "reduceMotion ? .opacity : .move(edge: .bottom)"),
+    ("G7 Settings sliding under Reduce Motion", W, "reduceMotion ? .opacity : MovedWhole.rising(", "MovedWhole.rising("),
     # The panel.
     ("F1 a scroll view finding its width where it is", P, "            .frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)\n",
      "            .ignoresSafeArea(edges: .horizontal)\n"),
@@ -122,7 +131,7 @@ for name, which, old, new in MUTANTS:
         os.remove(exe)
         subprocess.run(["swiftc", "-O", paths["menus"], paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe], check=True)
         built_from_sources = True
-    r = subprocess.run([exe, paths[G], paths[P]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[G], paths[P], paths[W]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

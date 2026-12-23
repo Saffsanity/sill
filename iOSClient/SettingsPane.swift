@@ -232,6 +232,10 @@ enum SettingsPane {
     static let openSeconds: Double = 0.35
     static let closeSeconds: Double = 0.25
 
+    /// How far the pane comes up and goes down: its own height, and the ground it has over that, under the status bar
+    /// (`topInset`), so before it comes and once it has gone none of it is on the screen.
+    static func travel(height: CGFloat, topInset: CGFloat) -> CGFloat { max(0, height) + max(0, topInset) }
+
     /// The ways the pane closes, by what comes after it (StreamScreen's `closeSettings`).
     enum Close: String, CaseIterable {
         /// Done, Esc, ⌘. or VoiceOver's escape gesture: the person is done with it.

@@ -2141,7 +2141,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MenuRow` a menu's row), `SettingsPager` (since 2026-12-22 what draws Settings' first screen with a menu's page over
   it: the first screen stays, the page slides over it whole, nothing in either animated or measured by where it is, and
   comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
-  turn, a fold and a closing; `SettingsPageHeader`, a page's header;
+  turn, a fold and a closing; `SettingsPageHeader`, a page's header; `MovedWhole`, since 2026-12-23, how Settings, a page and the first screen under it
+  are moved: as they are drawn, rows and ground as one, never as they are laid out;
   `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsPlace` (its rules, pure: `SettingsMotion`,
   how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
   by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
@@ -2615,7 +2616,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the

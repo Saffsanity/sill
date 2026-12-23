@@ -613,7 +613,7 @@ struct StreamScreen: View {
                 if settingsOpen {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
                                       takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom)
-                        .transition(settingsTransition)
+                        .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
                         .zIndex(1)
                 }
                 // The tour: a sibling above the layouts, as the pairing overlay is, and under it: an
@@ -2430,8 +2430,11 @@ struct StreamScreen: View {
     }
 
     /// Settings comes up from the bottom edge and goes back down, as a whole-screen page does
-    /// (SettingsPane.openSeconds, closeSeconds); a plain fade under Reduce Motion.
-    private var settingsTransition: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom) }
+    /// (SettingsPane.openSeconds, closeSeconds); a plain fade under Reduce Motion. Its rows and its ground move as one
+    /// (MovedWhole; `.move(edge:)` left the rows standing in place while the ground came).
+    private func settingsTransition(height: CGFloat, topInset: CGFloat) -> AnyTransition {
+        reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))
+    }
 
     /// `hidden`: full screen (docs/full-screen-plan.md): no bar, and the stream panel at `room` with no
     /// margin, corner or rim, its letterbox black; the panel is the same view either way (its input view stays

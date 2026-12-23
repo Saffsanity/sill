@@ -413,6 +413,9 @@ check("the tour and full screen wait for the pane's motion; nothing else does",
       Close.allCases.filter(\.waitsForClose) == [.tour, .fullScreen])
 check("six ways", Close.allCases.count == 6)
 check("the motion: 0.35 s up, 0.25 s down", SettingsPane.openSeconds == 0.35 && SettingsPane.closeSeconds == 0.25)
+check("it comes from below the screen, the ground it has under the status bar too",
+      SettingsPane.travel(height: 793, topInset: 59) == 852 && SettingsPane.travel(height: 669, topInset: 0) == 669
+      && SettingsPane.travel(height: -1, topInset: -1) == 0)
 
 print(fails == 0 ? "settings-pane: all \(passes) checks pass" : "settings-pane: \(fails) of \(fails + passes) checks FAILED")
 exit(fails == 0 ? 0 : 1)
