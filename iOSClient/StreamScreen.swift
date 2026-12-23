@@ -294,6 +294,8 @@ struct StreamScreen: View {
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// The bar's Keys button on the Duo's inner display sideways (DuoPosture.sidewaysKeysKey, #371).
+    @AppStorage(DuoPosture.sidewaysKeysKey) private var sidewaysKeys = false
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
     /// the arrangement keeps until the panel closes; nil while it is closed. The panel hangs under row
     /// 1, which the arrangement moves by the picture's growth (157 pt on an 18 Pro Max), so a change
@@ -1514,7 +1516,8 @@ struct StreamScreen: View {
                          room: CGRect, preview: Bool = false) -> some View {
         switch duo {
         case .innerLandscape:
-            landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
+            landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size,
+                      offersKeys: DuoPosture.offersSidewaysKeys(posture.pose(size)), hidden: hidden,
                       room: room, preview: preview)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
@@ -1923,27 +1926,31 @@ struct StreamScreen: View {
     /// margin, corner or rim, its letterbox black; the panel is the same view either way (its input view stays
     /// first responder, a composition and a coast go on), so its frame animates. `screen`: this layout's size.
     /// `preview`: the swipe in's picture of the shown layout: the bar alone, which carries its own background;
-    /// nothing under it, the picture's place (RevealCut.landscape), is drawn.
-    private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
+    /// nothing under it, the picture's place (RevealCut.landscape), is drawn. `offersKeys`: the Duo's inner
+    /// display (DuoPosture.offersSidewaysKeys): the bar has the Keys button, and the key row shows while it is on.
+    private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize,
+                           offersKeys: Bool = false, hidden: Bool = false,
                            room: CGRect = .zero, preview: Bool = false) -> some View {
         // The book pose (docs/iphone-duo-plan.md, (a)): nothing on the fold's band; elsewhere as before.
-        let (bar, stripWidth) = plain.clearing(fold, width: width)
+        let (bar, stripWidth) = plain.clearing(fold, width: width, keysButton: offersKeys)
         return VStack(spacing: 0) {
             if !hidden {
                 TopBar(client: client, metrics: bar, stripWidth: stripWidth, drawerOpen: $drawerOpen,
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                        settingsOpen: settingsOpen,
-                       // Apps, Menus, Aa, Keyboard, Desktop, Settings, and the strip. The Mac's sound has no
+                       keys: offersKeys ? $sidewaysKeys : nil,
+                       // Apps, Menus, Aa, Keyboard, Desktop, Settings (the Duo's Keys too), and the strip. The Mac's sound has no
                        // button: Send Audio and Mute are the Settings panel's switches (Noah, 2026-10-27).
-                       menusFit: MacMenuButton.fits(width: width - 2 * bar.padding, buttons: 6, buttonWidth: bar.buttonWidth,
+                       menusFit: MacMenuButton.fits(width: width - 2 * bar.padding, buttons: offersKeys ? 7 : 6, buttonWidth: bar.buttonWidth,
                                                     gap: bar.gap, thumbWidth: bar.thumbWidth),
                        toggleKeyboard: { overlay.toggleKeyboard() },
                        setSettings: { setSettings($0, restoreKeyboard: $1) },
                        menusOpened: menusOpened, menusClosed: menusClosed)
                     .transition(chromeTransition)
             }
-            contentArea(screen: screen, hidden: hidden, room: room, preview: preview)
+            contentArea(screen: screen, hidden: hidden, room: room, preview: preview,
+                        keys: offersKeys && sidewaysKeys && !hidden ? (fold, bar.padding) : nil)
         }
     }
 
@@ -1977,18 +1984,20 @@ struct StreamScreen: View {
     /// the bar, by construction (Noah, 2026-11-12: "no bezel gets rendered above or below the controls until
     /// they are fully summoned").
     @ViewBuilder
-    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool) -> some View {
+    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool,
+                             keys: (fold: FoldInfo, sides: CGFloat)?) -> some View {
         if preview {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            liveContentArea(screen: screen, hidden: hidden, room: room)
+            liveContentArea(screen: screen, hidden: hidden, room: room, keyRow: keys)
         }
     }
 
-    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect) -> some View {
-        // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
-        // row latched or locked (ModifierLock.carried, #268).
-        let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
+    /// `keyRow`: the key row under the picture (the Duo's Keys button on), its fold and its sides; nil without it.
+    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect, keyRow: (fold: FoldInfo, sides: CGFloat)?) -> some View {
+        // A layout on its side has no key row but the Duo's Keys', so without that nothing typed or clicked in it
+        // carries what the portrait row latched or locked (ModifierLock.carried, #268).
+        let keys = ModifierLock.keyRowOnScreen(upright: false, sideways: keyRow != nil, controlsHidden: hidden, rowDisplaced: false)
         return ZStack(alignment: .topLeading) {
             Color.black
 
@@ -2049,7 +2058,16 @@ struct StreamScreen: View {
             // 8 pt all round; full screen, the room (the panel's frame is the room, in this area's space).
             .padding(hidden ? EdgeInsets(top: room.minY, leading: room.minX, bottom: max(0, screen.height - room.maxY),
                                          trailing: max(0, screen.width - room.maxX))
-                            : EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                            : EdgeInsets(top: 8, leading: 8, bottom: keyRow == nil ? 8 : DuoPosture.sidewaysKeysRoom, trailing: 8))
+
+            // The key row on demand (#371), over the picture only while the software keyboard is up.
+            if let keyRow {
+                SidewaysKeyRow(client: client, fold: keyRow.fold, sides: keyRow.sides, latched: $latched, locked: $locked,
+                               keyboardShown: keyboardShown, toggleKeyboard: { overlay.toggleKeyboard() })
+                    // Under the drawer's dim, as the phone's row: VoiceOver would still reach it.
+                    .accessibilityHidden(drawerOpen)
+                    .transition(.opacity)
+            }
 
             // The dim comes after the overlay on purpose: with the drawer open a tap on the dim
             // closes the drawer instead of clicking the Mac.
@@ -2071,6 +2089,47 @@ struct StreamScreen: View {
 
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - The key row on demand
+
+/// The key row on the Duo's inner display held sideways (#371), where DuoPosture.sidewaysKeys puts it in the area
+/// under the bar: at its foot, or above the person's software keyboard, whose frame UIKit reports as itself there.
+/// Black behind it, as the halves', so a touch between two caps over the picture never clicks the Mac.
+private struct SidewaysKeyRow: View {
+    let client: StreamClient
+    let fold: FoldInfo
+    let sides: CGFloat
+    @Binding var latched: KeyModifiers
+    @Binding var locked: KeyModifiers
+    let keyboardShown: Bool
+    let toggleKeyboard: () -> Void
+    @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
+
+    var body: some View {
+        GeometryReader { geo in
+            let glass = keyboardShown ? keyboardFrame.frame.map { $0.minY - geo.frame(in: .global).minY } : nil
+            let place = DuoPosture.sidewaysKeys(area: geo.size, fold: fold, glassTop: glass, sides: sides)
+            KeyRow(metrics: .regular, keys: .sideways, latched: $latched, locked: $locked,
+                   keyboardShown: keyboardShown,
+                   send: { client.sendFromKeyRow($0) },
+                   toggleKeyboard: toggleKeyboard,
+                   showSpotlight: client.active == .desktop, split: place.split)
+                .frame(width: place.row.width, height: place.row.height)
+                // Padding, not a background drawn past the row: touches outside a view's own frame go through it.
+                .padding(DuoPosture.keyboardRowGlassGap)
+                .background(Color.black)
+                .contentShape(Rectangle())
+                .offset(x: place.row.minX - DuoPosture.keyboardRowGlassGap,
+                        y: place.row.minY - DuoPosture.keyboardRowGlassGap)
+                .animation(.easeOut(duration: 0.25), value: place)
+                #if DEBUG
+                .onChange(of: place, initial: true) { _, now in
+                    print("keys: sideways, the row \(now.row) under a glass at \(glass.map { "\($0)" } ?? "none"), split \(now.split.map { "\($0.leading) + \($0.gap)" } ?? "none")")
+                }
+                #endif
+        }
     }
 }
 
@@ -2236,6 +2295,8 @@ private struct TopBar: View {
     @Binding var scaleOpen: Bool
     @Binding var windowMenu: UInt32?
     let settingsOpen: Bool
+    /// The Keys button, on the Duo's inner display (DuoPosture.offersSidewaysKeys); nil: none, as before.
+    var keys: Binding<Bool>? = nil
     /// Whether the bar holds the Menus button and still a whole thumbnail (`MacMenuButton.fits`).
     let menusFit: Bool
     let toggleKeyboard: () -> Void
@@ -2290,6 +2351,15 @@ private struct TopBar: View {
                    action: { setSettings(false, false); toggleKeyboard() })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
+
+            // The key row under the picture, and with it the trackpad's cap (#371).
+            if let keys {
+                button(open: keys.wrappedValue, symbol: "command", label: "Keys",
+                       accessibilityLabel: keys.wrappedValue ? "Hide the modifier and arrow keys" : "Show the modifier and arrow keys",
+                       action: { withAnimation(.easeOut(duration: 0.18)) { keys.wrappedValue.toggle() } })
+                    .opacity(scaleOpen ? 0 : 1)
+                    .allowsHitTesting(!scaleOpen)
+            }
 
             // The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
             // (DesktopDisplays): "Desktop 2", a dot per stop while the Desktop streams.

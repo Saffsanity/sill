@@ -3166,6 +3166,10 @@ do {
                 let shown = ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced)
                 check(shown == (upright && !hidden && !displaced),
                       "upright \(upright), the controls hidden \(hidden), the row displaced \(displaced): a key row on screen \(shown)")
+                // The Duo's Keys button on, sideways (#371): a key row there too, by the same rule.
+                let sideways = ModifierLock.keyRowOnScreen(upright: upright, sideways: true, controlsHidden: hidden, rowDisplaced: displaced)
+                check(sideways == (!hidden && !displaced),
+                      "Keys on, the controls hidden \(hidden), the row displaced \(displaced): a key row on screen \(sideways)")
             }
         }
     }

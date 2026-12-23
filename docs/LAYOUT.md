@@ -1219,8 +1219,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   split at the real fold and open flat's at the picture's shape, the book
   pose's bar, one page for a card (on its targets' page), the connect column
   and the room above the laptop pose's fold, the pairing overlay and the
-  window lights; the stream screen's status bar (hidden on the inner display
-  in every pose); the hinge from the fold before its first report; the
+  window lights; the key row on demand sideways (`sidewaysKeys`, #371: the bar's
+  Keys button, StreamScreen's `SidewaysKeyRow`); the stream screen's status bar
+  (hidden on the inner display in every pose); the hinge from the fold before its first report; the
   harness's stand-in and the displays' safe areas; pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
