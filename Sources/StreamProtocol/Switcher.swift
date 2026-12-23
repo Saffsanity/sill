@@ -87,6 +87,16 @@ public struct WindowList: Codable {
     /// pull request #66's `Bool` (never released) does not decode here and becomes an Int as it
     /// rebases.
     public var clipboard: Int?
+    /// Whether this host's input source follows a device's hardware keyboard (`InputEvent.inputSource`, issue #482): 1
+    /// (`InputSource.generation`) takes the case. Nil from every host before it, which could not decode it, so a device
+    /// sends it none. Left out while the Mac is locked or another user is on its screen (LockPolicy.list): the login
+    /// window has input sources of its own. Set after the initializer, as `keyRepeat`.
+    public var inputSource: Int?
+    /// True while this Mac's own Caps Lock switches its input source ("Use the Caps Lock key to switch to and from
+    /// ABC"), so a device with one keyboard sends its Caps Lock as that (`InputEvent.inputSource` with no language)
+    /// and types no capitals with it, as at the Mac. Left out otherwise, by every host before, and while locked, where
+    /// Caps Lock types a password's capitals. Set after the initializer, as `keyRepeat`.
+    public var capsLockSwitches: Bool?
     /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
     /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then

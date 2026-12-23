@@ -974,6 +974,8 @@ package final class StreamCoordinator {
         injector.watch = pointer
         injector.dryRun = synthetic
         injector.testLog = synthetic && inputLog.on
+        // The input sources a device's keyboard switches (issue #482): this Mac's, or a test host's own.
+        if let line = injector.inputSources.start(synthetic: synthetic, environment: env) { print(line) }
         injector.penClockArrival = penClock.arrival
         // A held key repeats (KeyRepeat) only while its device is heard from: a network can hold the
         // key's up back for seconds before the device is given up.
@@ -4481,7 +4483,8 @@ package final class StreamCoordinator {
         case .scrollGesture(let phase, _, _): guard phase == .began else { return }; needsFocus = false
         case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .key(_, let down, _): guard down else { return }; needsFocus = true
-        case .text: needsFocus = true
+        // A switch of the input source is a key too: with macOS's per-window sources it belongs to the app in front.
+        case .text, .inputSource: needsFocus = true
         }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - lastRaiseCheck > 0.5 else { return }     // a burst of keys or scroll ticks is one check
@@ -7842,6 +7845,8 @@ package final class StreamCoordinator {
         case .scroll, .scrollGesture, .magnify, .rotate: return .scroll
         case .key(_, let down, _): return down ? .keyDown : .keyUp
         case .text: return .text
+        // A switch of the input source closes none of them, as Caps Lock at the Mac does not.
+        case .inputSource: return .keyUp
         }
     }
 
@@ -7886,6 +7891,10 @@ package final class StreamCoordinator {
                               hostVersion: hostVersion, protocol: SillProtocol.current,
                               gestures: TrackpadGesture.generation, clipboard: clipboard.advertised,
                               pencil: PenInput.generation)
+        // This host's input source follows a device's keyboard (InputSourceSwitch, issue #482), and whether its own
+        // Caps Lock switches it, so that a device's does too.
+        list.inputSource = InputSource.generation
+        list.capsLockSwitches = injector.inputSources.capsLockSwitches ? true : nil
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation

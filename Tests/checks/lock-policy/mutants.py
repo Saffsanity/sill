@@ -162,6 +162,8 @@ M = [
     # The list.
     ("list: unlocked lists change too", F, "        guard r.locked else { return list }\n        var l = list", "        var l = list"),
     ("list: windows kept while locked", F, "        l.windows = []\n", ""),
+    ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
+    ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
     ("list: clipboard kept while locked", F, "        l.clipboard = nil\n", ""),
     ("list: no `locked` while locked", F, "        l.locked = true\n", ""),
     ("list: no `offConsole` off console", F, "        l.offConsole = r == .offConsole ? true : nil\n", ""),

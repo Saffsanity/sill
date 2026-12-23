@@ -327,3 +327,32 @@ struct PointerScroll {
         total = CGPoint(x: total.x + reading.x, y: total.y + reading.y)
     }
 }
+
+/// Keyboard When Apps Opens (Noah, 2026-12-21: "can we make the keyboard envoke on app button press a toggle?", and
+/// 2026-12-22: off by default): on, the Apps button opens its list ready to search, with the keyboard up (issue #447,
+/// PR #454); off, the list opens without it, whole, and the search box brings it up when tapped. With a hardware
+/// keyboard attached none is drawn, so nothing is covered: its keys search at once either way (#454's wish). This
+/// device's own, read as the list opens, never sent.
+///
+/// Pure, checked in Tests/checks/hardware-keyboard.
+enum AppsKeyboard {
+    static let key = "Sill.appsKeyboard"
+    static let defaultOn = false
+
+    /// The switch as UserDefaults holds it: the panel's Bool, or a launch argument's string.
+    static func on(stored: Any?) -> Bool {
+        stored as? Bool ?? (stored as? String).map { NSString(string: $0).boolValue } ?? defaultOn
+    }
+
+    /// Whether the search box of a list that opens now takes the keyboard. `up`: the person's own is, which they raised to
+    /// type to the Mac and the list leaves as it is; `attached`: a hardware keyboard is; `searches`: the list has a search
+    /// box (a locked Mac's has none).
+    static func opensReady(switchOn: Bool, up: Bool, attached: Bool, searches: Bool) -> Bool {
+        searches && !up && (switchOn || attached)
+    }
+
+    enum Copy {
+        static let title = "Keyboard When Apps Opens"
+        static let footnote = "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box."
+    }
+}

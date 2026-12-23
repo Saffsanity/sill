@@ -696,5 +696,32 @@ do {
             && note.contains("⌘Q still quits Sill.") && note.contains("US keyboard layout") && note.hasSuffix("so turn this off."))
 }
 
+// MARK: - Keyboard When Apps Opens (AppsKeyboard; issue #447, Noah 2026-12-22: off by default)
+//
+// The Apps list opens ready to search, with the keyboard up, only with the switch on; or with a hardware keyboard, whose keys
+// search at once with none drawn. The person's own keyboard is left as it is, and a locked Mac's list has no search box.
+do {
+    let A = AppsKeyboard.self
+    check("AppsKeyboard: its key, and off unless turned on", A.key == "Sill.appsKeyboard" && A.defaultOn == false)
+    let stored: [(Any?, Bool, String)] = [(nil, false, "never set"), (true, true, "true"), (false, false, "false"), ("1", true, "\"1\""), ("0", false, "\"0\""),
+                                         ("YES", true, "\"YES\""), ("NO", false, "\"NO\""), (Date(timeIntervalSince1970: 0), false, "a date (anything else): the default")]
+    let misread = stored.filter { A.on(stored: $0.0) != $0.1 }.map(\.2)
+    check("AppsKeyboard.on(stored:): the Bool, a launch argument's string as UserDefaults reads it, else off" + (misread.isEmpty ? "" : ": " + misread.joined(separator: ", ")), misread.isEmpty)
+    check("AppsKeyboard: off, no hardware keyboard: the list opens without the keyboard", !A.opensReady(switchOn: false, up: false, attached: false, searches: true))
+    check("AppsKeyboard: on: ready to search, with the keyboard up", A.opensReady(switchOn: true, up: false, attached: false, searches: true))
+    check("AppsKeyboard: a hardware keyboard's keys search at once, whatever the switch says",
+          A.opensReady(switchOn: false, up: false, attached: true, searches: true) && A.opensReady(switchOn: true, up: false, attached: true, searches: true))
+    var wrong: [String] = []
+    for switchOn in [false, true] { for up in [false, true] { for attached in [false, true] { for searches in [false, true] {
+        let want = up || !searches ? false : (switchOn || attached)
+        if A.opensReady(switchOn: switchOn, up: up, attached: attached, searches: searches) != want {
+            wrong.append("switch \(switchOn), their keyboard up \(up), hardware \(attached), search box \(searches)")
+        }
+    } } } }
+    check("AppsKeyboard.opensReady, all 16 cases: never over the person's own keyboard nor without a search box" + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")), wrong.isEmpty)
+    check("AppsKeyboard.Copy: its title", A.Copy.title == "Keyboard When Apps Opens")
+    check("AppsKeyboard.Copy: its footnote", A.Copy.footnote == "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.")
+}
+
 print(fails == 0 ? "ok: \(passes) checks" : "FAILED: \(fails) of \(passes + fails) checks")
 exit(fails == 0 ? 0 : 1)

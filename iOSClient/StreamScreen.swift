@@ -819,7 +819,7 @@ struct StreamScreen: View {
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, open in
             client.noteAction()
-            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, client: client)
+            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
@@ -1170,6 +1170,14 @@ struct StreamScreen: View {
                 print("harness: a shake at " + Self.points(CGFloat(time)) + " s")
                 let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
                 NotificationCenter.default.post(name: .sillDeviceShaken, object: window)
+            }
+        }
+        // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it (the mock too; `-SillDrawer
+        // 1` opens it from the start there), so a photo shows whether the keyboard comes with it (Keyboard When Apps Opens).
+        if case let at = defaults.double(forKey: "SillDrawerOpenAt"), at > 0 {
+            after(at) {
+                print("harness: the Apps button tapped at " + Self.points(CGFloat(at)) + " s")
+                withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true }
             }
         }
         if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
@@ -2469,6 +2477,7 @@ struct StreamScreen: View {
                              macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                              macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
+                             macSwitching: { client.macSwitching },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
@@ -3586,18 +3595,19 @@ struct AppDrawer: View {
     /// or DEBUG `-SillDrawerSearch` (ContentView's contract).
     @FocusState private var searchFocused: Bool
 
-    /// Whether a drawer opening now takes the keyboard for its search field. Not while the person's own
-    /// keyboard is up, which they raised to type to the Mac and the drawer leaves up (a tap on the box
-    /// still takes it); a hardware keyboard's hold is no one's, so its keys type to search and go back to the
-    /// Mac as the drawer closes (HardwareKeyboardPolicy's takers). Not for a locked Mac's drawer, which has
-    /// no search field (it would take the keyboard later, as the Mac unlocks). Never for the DEBUG harness's
-    /// `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it with a keyboard).
-    static func searchesOnOpen(personsKeyboardUp: Bool, client: StreamClient) -> Bool {
+    /// Whether a drawer opening now takes the keyboard for its search field (AppsKeyboard, Keyboard When Apps Opens): with
+    /// the switch on, or a hardware keyboard, which draws none. Not while the person's own keyboard is up, which they
+    /// raised to type to the Mac and the drawer leaves up (a tap on the box still takes it); a hardware keyboard's hold is
+    /// no one's, so its keys type to search and go back to the Mac as the drawer closes (HardwareKeyboardPolicy's takers).
+    /// Not for a locked Mac's drawer, which has no search field (it would take the keyboard later, as the Mac unlocks).
+    /// Never for the DEBUG harness's `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it
+    /// with a keyboard, `-SillDrawerOpenAt` as the Apps button opens it).
+    static func searchesOnOpen(personsKeyboardUp: Bool, hardwareKeyboard: Bool, client: StreamClient) -> Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "SillDrawer") { return false }
         #endif
-        let locked = client.lockWhy != nil && !client.lockView
-        return !personsKeyboardUp && !locked
+        return AppsKeyboard.opensReady(switchOn: AppsKeyboard.on(stored: UserDefaults.standard.object(forKey: AppsKeyboard.key)),
+                                       up: personsKeyboardUp, attached: hardwareKeyboard, searches: client.lockWhy == nil || client.lockView)
     }
 
     var body: some View {

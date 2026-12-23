@@ -148,6 +148,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `keyRepeat` 3 or more, #480): they go to it as keys only then, while it types the characters
     /// (ForwardedKeys.goesAsKey). Asked as each key goes down.
     var macHasLanguageKeys: () -> Bool = { false }
+    /// What the session's Mac says of its input source (`StreamClient.macSwitching`, issue #482): whether it takes a
+    /// switch, and whether its own Caps Lock makes one. Asked as Caps Lock goes down and as the keyboard changes.
+    var macSwitching: () -> HardwareKeyMap.Mac = { HardwareKeyMap.Mac() }
     /// A three- or four-finger gesture this view decided, for the Mac (`StreamClient.sendGesture`,
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went.
@@ -1254,6 +1257,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         Self.textinput((dictated ? "insertDictationResult " : "insertText ") + text.debugDescription + (composition.isComposing ? " over the composition" : "")
                        + (composition.retype.isEmpty ? "" : ", after a deletion that left \(composition.retype.debugDescription) before the fence"))
         setOwnPointer(nil, .none)
+        if typedInSwitch(text) { return }
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers), text.count == 1,
            let character = text.first, let usage = HIDKey.usage(for: character) {
             sendLatched(usage)
@@ -1337,6 +1341,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func deleteBackward() {
         note("deleteBackward")
         Self.textinput("deleteBackward" + (composition.isComposing ? " in the composition" : ""))
+        switchWait.dealt(composes: false)
         setOwnPointer(nil, .none)
         refreshGate()
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers) {
@@ -1432,6 +1437,29 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         Self.textinput("forgot the \(composition.sent.count) characters typed: the Mac's caret may have moved")
         changeUnaskedActions { softNewlinesGate.forget(in: &$0) }
+    }
+
+    /// Text typed while a keyboard switch was waited for, or by a key given to the text system then (KeyboardSwitchWait):
+    /// a letter typed as it is says that the switch went to a Latin keyboard, and while its key is still down it goes to
+    /// the Mac as that key in place of its text, so a held one repeats there from its first repeat on. True when that is all
+    /// there is to send of it. The text system has typed it all the same: it is forgotten here, with the text system told,
+    /// as at every key that goes to the Mac, which also leaves iPadOS no letter before the caret to show accents for.
+    private func typedInSwitch(_ text: String) -> Bool {
+        guard !composition.isComposing, composition.selection == nil, composition.retype.isEmpty, latchedModifiers.isEmpty else { return false }
+        let now = ProcessInfo.processInfo.systemUptime, known = switchWait.latin
+        let what = switchWait.typed(text, at: now)
+        if switchWait.latin, !known, (textInputMode?.primaryLanguage).map(KeyTyping.typesOnMac) != true {
+            // From another script's keyboard: the Mac's input source follows ahead of the first key, before iPadOS says so.
+            followSwitch(to: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).first(where: KeyTyping.typesOnMac), at: now)
+        }
+        if what == .text { return false }
+        _ = composition.insert(text)
+        forgetTyped()
+        if case .key(let usage) = what, case .send(let event) = forwarded.pressed(usage, modifiers: 0, at: now, typing: .keys) {
+            send(event)
+            Self.hwkey(usage, down: true, via: "insertText", to: "to the Mac, in place of its text", note: typingNote(.keys))
+        }
+        return true
     }
 
     /// A change to the document the text system did not ask for (a forget, a trim), with it told before
@@ -1542,6 +1570,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                                + "; a hardware keyboard's characters: " + self.typingNote(self.keyTyping))
             }
             #endif
+            follow.took(textInputMode?.primaryLanguage, at: ProcessInfo.processInfo.systemUptime)
             keyboardProxy?.became(self, automatic: askedAutomatic)
             KeyboardFrameMonitor.shared.holds(self, true)
             #if DEBUG
@@ -1570,6 +1599,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let resigned = super.resignFirstResponder()
         if resigned {
             releaseForwardedKeys()
+            follow.letGo()
             commitComposition("resigned")
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
@@ -1738,6 +1768,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A key command's key to the Mac, down and up at once; `via`, the channel the `hwkey:` line names.
     private func sendKeyCommand(usage: UInt16, modifiers: UInt64, via channel: String = "keyCommand") {
         guard takesEscape else { return }
+        let modifiers = keyMap.flags(modifiers, option: Self.optionAsCommand, role: { capsLockRole(keyTyping) })
         let events = forwarded.commanded(usage, modifiers: modifiers, at: ProcessInfo.processInfo.systemUptime)
         Self.hwkey(usage, down: true, via: channel, modifiers: modifiers,
                    to: events.isEmpty ? "already down through pressesBegan" : "to the Mac")
@@ -1803,7 +1834,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     iPadOS's text system types them (`KeyTyping.text`: a Mac from before key repeat, a keyboard in
     //     another script, an input method's, while the key row has a modifier latched), with or without
     //     shift, and return and tab without it, and the few character keys no Sill for Mac has (the
-    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types, and ⌥ with those ISO keys for
+    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types (but where Settings › Caps Lock
+    //     makes it the Mac's switch or the Hyper key: HardwareKeyMap), and ⌥ with those ISO keys for
     //     a Mac that has not said it has them (`macHasISOKeys`: a Spanish keyboard's ⌥º, the backslash,
     //     which a Mac before them dropped as a key). Those arrive already
     //     composed — shifted, dead-keyed, chosen from an input method's candidates, dictated — which is
@@ -1820,19 +1852,69 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The hardware keys down on the Mac, so each one's up follows its down.
     private var forwarded = ForwardedKeys()
 
-    /// A keyboard switch (⌃Space, Caps Lock) gone down that iPadOS has not yet said arrived: until it does,
-    /// `textInputMode` may be the keyboard before, so the text system types (KeyboardSwitchWait).
+    /// A keyboard switch (⌃Space, Caps Lock) gone down that iPadOS has not yet said arrived: until something tells what it
+    /// did, `textInputMode` may be the keyboard before, so the text system types (KeyboardSwitchWait).
     private var switchWait = KeyboardSwitchWait()
+
+    /// What the keyboard's ⌥ and Caps Lock are to the Mac (HardwareKeyMap, issues #549 and #482), and whether a change
+    /// of the iPad's keyboard is the Mac's to follow (`inputModeChanged`).
+    private var keyMap = HardwareKeyMap()
+    private var follow = InputSourceFollow()
+
+    /// Use Option as ⌘ and Caps Lock (Settings › This iPad › Keys), read as each key goes down.
+    private static var optionAsCommand: OptionAsCommand { .stored(UserDefaults.standard.string(forKey: OptionAsCommand.key)) }
+    private static var capsLockUse: CapsLockUse {
+        .acting(.stored(UserDefaults.standard.string(forKey: CapsLockUse.key)), isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
+    }
+
+    /// What Caps Lock is now (HardwareKeyMap.role), with who types the characters.
+    private func capsLockRole(_ typing: KeyTyping) -> HardwareKeyMap.Role {
+        HardwareKeyMap.role(Self.capsLockUse, mac: macSwitching(), macTypes: typing == .keys,
+                            deviceSwitches: KeyboardSwitchWait.maySwitch(usage: HardwareKeyMap.capsLock, modifiers: 0,
+                                                                         keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)))
+    }
+
+    /// The Mac types all the hardware keyboard does (CapsLockUse.mac): the iPad's own keyboards are left out.
+    private var macTypesAll: Bool { HardwareKeyMap.macTypesAll(Self.capsLockUse, mac: macSwitching()) }
+
+    /// A hardware key as the Mac is to have it (HardwareKeyMap), sending first what goes before it: the Mac's input
+    /// source switched, the Hyper key's four. Nil when nothing more comes of it: Caps Lock where it is one of those,
+    /// which iPadOS's text system is not given either, so it switches no keyboard of the iPad's.
+    private func macKey(for usage: UInt16, modifiers: UInt64, down: Bool, at time: Double, via channel: String, typing: KeyTyping,
+                        cancelled: Bool) -> HardwareKeyMap.Change.Key? {
+        let change = down ? keyMap.pressed(usage, modifiers: modifiers, at: time, option: Self.optionAsCommand, role: { capsLockRole(typing) })
+                          : keyMap.released(usage, at: time, cancelled: cancelled)
+        if change.switchesMac {
+            send(.inputSource(language: nil))
+            Self.hwkey(HardwareKeyMap.capsLock, down: down, via: channel, to: "the Mac's input source switches")
+        }
+        if let hyper = change.hyper {
+            if hyper { forgetTyped() }
+            forwarded.hyper(HardwareKeyMap.hyper, down: hyper).forEach(send)
+            Self.hwkey(usage, down: down, via: channel, to: "to the Mac as the Hyper key, ⌃⇧⌥⌘")
+        } else if change.key == nil {
+            Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "Caps Lock, kept from iPadOS's keyboards")
+        } else if let key = change.key, key.usage != usage {
+            Self.hwkey(usage, down: down, via: channel, to: "to the Mac as usage \(key.usage): Use Option as ⌘")
+        }
+        return change.key
+    }
 
     /// Each press to the Mac as a key (`send`) or back to the text system (returned, for super), by
     /// ForwardedKeys: a key going down by `typing` (who types the characters now), a key coming up the way
     /// its down went.
-    private func forward(_ presses: Set<UIPress>, down: Bool, via channel: String, typing: KeyTyping = .text) -> Set<UIPress> {
+    private func forward(_ presses: Set<UIPress>, down: Bool, via channel: String, typing: KeyTyping = .text,
+                         cancelled: Bool = false) -> Set<UIPress> {
         var unhandled: Set<UIPress> = []
+        let macTypesAll = down && self.macTypesAll
         for press in presses {
             guard let key = press.key else { unhandled.insert(press); continue }
-            let usage = UInt16(key.keyCode.rawValue)
-            let modifiers = UInt64(key.modifierFlags.rawValue)
+            // ⌥ as ⌘, and Caps Lock where it is the Mac's or Hyper (HardwareKeyMap): what follows goes by the key the
+            // Mac is to have.
+            guard let mapped = macKey(for: UInt16(key.keyCode.rawValue), modifiers: UInt64(key.modifierFlags.rawValue), down: down,
+                                      at: press.timestamp, via: channel, typing: typing, cancelled: cancelled) else { continue }
+            let usage = mapped.usage
+            let modifiers = mapped.modifiers
             #if DEBUG
             // `-SillEscViaCommand 1`: this view leaves Esc to the text system, as a device that keeps it
             // from pressesBegan does, so the simulator's Esc fires the key command instead.
@@ -1849,9 +1931,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             // down, which on a Mac stops the key repeating before it: the keys held down on the Mac but
             // the modifiers come up now (ForwardedKeys.keyboardSwitch), or a letter held across the switch
             // went on repeating there, as ⌃P while ⌃ was down.
-            if down, TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers,
+            // Not while the Mac types all the keyboard does (`macTypesAll`): its own shortcut then, as from its keyboard.
+            if down, !macTypesAll, TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers,
                                                      keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)) {
-                switchWait.pressed(at: press.timestamp)
+                switchWait.pressed(at: press.timestamp, capsLock: false)
                 let ups = forwarded.keyboardSwitch()
                 ups.forEach(send)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "iPadOS's keyboard switch",
@@ -1861,11 +1944,14 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 continue
             }
             // A press that may switch keyboards (Caps Lock too, which stays the text system's): the keys
-            // after it go to the text system until iPadOS says which keyboard it switched to.
-            if down, KeyboardSwitchWait.maySwitch(usage: usage, modifiers: modifiers,
+            // after it go to the text system until something says what it did (KeyboardSwitchWait).
+            if down, !macTypesAll, KeyboardSwitchWait.maySwitch(usage: usage, modifiers: modifiers,
                                                   keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)) {
-                switchWait.pressed(at: press.timestamp)
+                switchWait.pressed(at: press.timestamp, capsLock: usage == KeyboardSwitchWait.capsLock)
             }
+            // A letter typed right after a switch, which the text system had first and the Mac has as a key now
+            // (`typedInSwitch`): both hear it come up.
+            let shared = !down && switchWait.released(usage, at: press.timestamp)
             let isoKeys = down && macHasISOKeys()
             let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys,
                                                    macHasLanguageKeys: macHasLanguageKeys())
@@ -1874,9 +1960,16 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             case .send(let event):
                 if down { forgetTyped() }
                 send(event)
-                Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "to the Mac",
+                if shared { unhandled.insert(press) }
+                Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "to the Mac" + (shared ? " and the text system" : ""),
                            note: down ? typingNote(typing) : nil)
             case .text:
+                // Only the switch waited for keeps this key from the Mac: what the text system types of it may say more.
+                let now = ProcessInfo.processInfo.systemUptime
+                if down, macRepeatsKeys(), latchedModifiers.isEmpty, switchWait.waiting(at: now) {
+                    switchWait.gave(usage, characters: key.characters, modifiers: modifiers, at: now,
+                                    keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage))
+                }
                 unhandled.insert(press)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "the text system's",
                            note: !down ? nil : ForwardedKeys.isoTyped(usage, modifiers: modifiers, macHasISOKeys: isoKeys)
@@ -1895,6 +1988,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         // A hardware key hides this device's pointer, as typing does (`setOwnPointer`).
         if presses.contains(where: { $0.key != nil }) { setOwnPointer(nil, .none) }
+        // Capitals turned since the key before Caps Lock: that press switched no keyboard, and none is waited for.
+        for press in presses {
+            guard let key = press.key else { continue }
+            switchWait.key(UInt16(key.keyCode.rawValue), modifiers: UInt64(key.modifierFlags.rawValue), at: press.timestamp)
+        }
         // Who types the characters, as these keys go down (KeyTyping). While an input method composes,
         // every key is its own: the arrows move through its candidates, Return chooses, Esc does what that
         // input method does with it. None reaches the Mac until the composition is chosen.
@@ -1924,10 +2022,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// nothing is composed or latched on the key row; else iPadOS's text system, or the input method
     /// composing.
     private var keyTyping: KeyTyping {
-        KeyTyping.of(inputMode: textInputMode?.primaryLanguage,
-                     keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage),
-                     composing: composition.isComposing, latched: !latchedModifiers.isEmpty, macRepeats: macRepeatsKeys(),
-                     switching: switchWait.waiting(at: ProcessInfo.processInfo.systemUptime))
+        // As a Latin keyboard's, whichever is selected, while the Mac types all the keyboard does, and from the first letter
+        // that says a switch went to one (KeyboardSwitchWait.typed) until iPadOS says so.
+        let all = macTypesAll, now = ProcessInfo.processInfo.systemUptime
+        return KeyTyping.of(inputMode: all || switchWait.inLatin(at: now) ? "en" : textInputMode?.primaryLanguage,
+                            keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage),
+                            composing: composition.isComposing, latched: !latchedModifiers.isEmpty, macRepeats: macRepeatsKeys(),
+                            switching: !all && switchWait.waiting(at: now))
     }
 
     #if DEBUG
@@ -1935,7 +2036,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private func typingNote(_ typing: KeyTyping) -> String {
         let keyboard = textInputMode?.primaryLanguage ?? "no keyboard selected"
         switch typing {
-        case .keys: return "the Mac types: " + keyboard
+        case .keys: return "the Mac types: " + (macTypesAll ? "all of it, whatever keyboard is selected (Caps Lock switches the Mac only)"
+                                                : switchWait.inLatin(at: ProcessInfo.processInfo.systemUptime) ? "a letter said the switch went to a Latin keyboard (was \(keyboard))" : keyboard)
         case .text:
             if !macRepeatsKeys() { return "iPadOS types: the Mac repeats no key (a Sill for Mac before key repeat)" }
             if !latchedModifiers.isEmpty { return "iPadOS types: a modifier latched on the key row" }
@@ -1956,7 +2058,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A press cancelled (the app going to the background, the keyboard disconnected): its key comes
     /// up on the Mac as if released, so neither it nor a modifier stays down there.
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let unhandled = forward(presses, down: false, via: "pressesCancelled")
+        let unhandled = forward(presses, down: false, via: "pressesCancelled", cancelled: true)
         if !unhandled.isEmpty { super.pressesCancelled(unhandled, with: event) }
     }
 
@@ -1965,6 +2067,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// release for them.
     private func releaseForwardedKeys() {
         for up in forwarded.releaseAll() { send(up) }
+        keyMap.letGo()
+        switchWait.letGo()
     }
 }
 
@@ -2055,6 +2159,7 @@ extension InputOverlayView {
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
         note("setMarkedText", text: markedText ?? "")
         Self.textinput("setMarkedText \(markedText?.debugDescription ?? "nil") (\(selectedRange.location),\(selectedRange.length))")
+        switchWait.dealt(composes: true)
         setOwnPointer(nil, .none)
         refreshGate()
         let now = ProcessInfo.processInfo.systemUptime
@@ -2129,9 +2234,19 @@ extension InputOverlayView {
         return CGRect(x: area.midX, y: area.minY + 16, width: 0, height: 0)
     }
 
+    /// A switch made with the hardware keyboard, now to `selected`: the Mac's input source follows it (issue #482), before
+    /// anything typed with the new keyboard, whose keys wait for this too (KeyboardSwitchWait).
+    private func followSwitch(to selected: String?, at now: Double) {
+        guard let language = follow.changed(to: selected, at: now, pressed: switchWait.recent(at: now), hardware: holdsForHardwareKeyboard),
+              isFirstResponder, Self.capsLockUse.macFollows, macSwitching().takesInputSource else { return }
+        send(.inputSource(language: language))
+        Self.textinput("the Mac's input source follows: \(language)")
+    }
+
     /// The keyboard just switched (⌃Space, the Globe key): its name, for a second. Not Emoji's or
     /// dictation's, which are no keyboard typed with (TextInputRules.isKeyboard).
     @objc func inputModeChanged() {
+        followSwitch(to: textInputMode?.primaryLanguage, at: ProcessInfo.processInfo.systemUptime)
         // The switch arrived: `textInputMode` is the new keyboard, which decides again who types.
         switchWait.changed()
         // A switch while the keyboard is up, the emoji key's too (its input mode unchanged): the keyboard is
@@ -3168,6 +3283,9 @@ struct InputOverlay: UIViewRepresentable {
     /// Whether the session's Mac has Kana and Eisu (LanguageKeys.macHasThem of `StreamClient.hostKeyRepeat`);
     /// see `InputOverlayView.macHasLanguageKeys`.
     var macHasLanguageKeys: () -> Bool = { false }
+    /// What the session's Mac says of its input source (`StreamClient.macSwitching`); see
+    /// `InputOverlayView.macSwitching`.
+    var macSwitching: () -> HardwareKeyMap.Mac = { HardwareKeyMap.Mac() }
     /// The picture's zoom, kept by the stream screen (its StreamZoomModel, which ZoomedStreamView draws):
     /// read for every touch, written while two fingers pinch or move the picture. Nil keeps it in the
     /// view.
@@ -3193,6 +3311,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.macRepeatsKeys = macRepeatsKeys
         uiView.macHasISOKeys = macHasISOKeys
         uiView.macHasLanguageKeys = macHasLanguageKeys
+        uiView.macSwitching = macSwitching
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch
