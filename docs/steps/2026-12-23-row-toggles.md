@@ -1,0 +1,39 @@
+**Mic and Camera in the key row, and iOS's own dots in place of Sill's signs (2026-12-23, branch `row-toggles` from `test-build-071-fixes` at f0c379db0, with #594 merged; PR #618 into `test-build-071`).**
+
+Noah, 2026-12-23, after the fixes build on his iPhone Duo: "I do want to get rid of the Microphone icon on the bottom, seems
+like clutter to me … add a mic toggle to the command row (not the menu row) if Microphone is turned on, same with Sill Camera.
+Scrollable and snappable the same way the arrow keys and f1-f12 work." After the mockups: "Put the icons right after shift. On
+the Duo's cover both are then in view without sliding. I dont want a symbol as iOS will already have a symbol. The dots should
+show sideways."
+
+- **The two keys** (`PhoneKeyRow.Toggle`, `ShareKeys`): this device's Share Microphone and Share Camera, a symbol over its word,
+  lit like a latched modifier while on. Each is in the row only while the Mac takes it: its own switch on, set up there, this
+  device paired (`MicrophonePolicy.offersKey`, `CameraPolicy.offersKey`), whether shared now or not. A tap turns the switch as
+  Settings does, sends no key and spends no latched modifier; where iOS refuses the microphone or the camera, Settings opens at
+  that row, where Open Settings is. No colour for "in use": that is iOS's dot.
+- **Where**: a phone's row, right after shift, before the arrows. The Duo's cover holds all eight whole; seven fit most iPhones,
+  so Camera comes in with the arrows, one slide on; six on an SE, both one slide on. The halves' one line (the inner display
+  upright, an iPad, the laptop pose's row): after its last cap, since its twelve fill it and Keyboard has to stay in reach. An
+  iPad window narrower than 600 pt has two lines: right after shift, in the first.
+- **For the order and widths Noah wants later**: a row is one ordered list of groups; its caps, its rests and VoiceOver's
+  actions all follow from the list, and no index is written down. Another order is another list; widths would go in `Strip`.
+- **The signs are gone**: the orange Microphone, the Camera strip with Stop, Full Screen's camera symbol, "Camera Paused".
+  `LiveSigns` is `ChipCorner` now (only how far a chip keeps from the recording's light). Stopping the camera with no key row
+  on screen is Settings › Share Camera.
+- **iOS's dots** (`SystemDots`). What Sill did: it asked iOS to hide the status bar on the Duo's inner display in every pose
+  (`DuoPosture.hidesStatusBar`) and in Full Screen on every device; no window of Sill's lies over the system's. While the
+  microphone or the camera runs for the Mac it asks for neither now; on the Duo it asks for the bar outright, since iOS leaves
+  it out by itself sideways. On the inner display the bar lies over the picture instead of taking its strip (84 pt sideways, 82
+  upright), so nothing resizes as an app on the Mac starts or stops listening, a Virtual Desktop included; the buttons sideways and
+  Settings keep clear of it. The cost: iOS's clock and Wi-Fi over the picture's top trailing corner while either runs.
+- **App Review 2.5.14** (a clear sign while recording) rests on iOS's dot now.
+- Merging #594: conflicts in PortraitStreamScreen, HostSettingsPanel, SettingsMenus, the settings-menus check and LAYOUT.md, both
+  sides kept (Function Keys right after Arrow Keys, then Keyboard When Apps Opens).
+
+Verified: the whole iOS app type-checks, Debug and Release; `phone-key-row` 137 lines, `system-dots` 74, `chip-corner`, `repo-rules`
+13 of 13; 3 of 3 new mutants of `duo`. Queued as this was written: `run-all`, the mutants of `phone-key-row`, `system-dots` and
+`chip-corner` and the new ones of `microphone` and `camera`, the photos (`row-toggles-duo.cases`).
+
+Not verified: iOS's dot itself. No simulator draws it, and that iOS leaves it out with the status bar hidden was only a comment in
+the code (nobody wrote down having seen it). The console's `dots:` lines say what Sill asked and what iOS has; `-SillDots none` runs
+the old way for a comparison, and if the dot shows there too, the bar can stay hidden and the clock goes.

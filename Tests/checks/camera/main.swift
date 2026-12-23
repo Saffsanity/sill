@@ -3,7 +3,7 @@ import Foundation
 // The device's rules for Share Camera (CameraPolicy, CameraPacing; docs/camera-plan.md §6.1, §6.2 with §0's
 // settlement), compiled with Sources/StreamProtocol as one module (module.txt): the row, offering and
 // capturing over every combination of their inputs, the pause's order, the format, the heat, the bitrate and
-// its steps, the keyframes, the chip, every word; then the send budget on a virtual clock: a link of 1, 2, 5,
+// its steps, the keyframes, the key row's Camera, every word; then the send budget on a virtual clock: a link of 1, 2, 5,
 // 20 and 100 Mbit/s carrying the camera and a person's taps, against the budget's promises.
 var failures = 0
 var checks = 0
@@ -294,15 +294,17 @@ do {
     } } }
 }
 
-// MARK: - The chip
+// MARK: - Camera in the key row
 
-check(P.chip(offering: true, state: inUse, capturing: true) == .on(app: "FaceTime"), "frames going: Camera, FaceTime")
-check(P.chip(offering: true, state: st("inUse"), capturing: true) == .on(app: nil), "an app Sill Camera cannot name")
-check(P.chip(offering: true, state: inUse, capturing: false) == .paused, "wanted but paused: Camera Paused")
-for s in states where s?.state != "inUse" {
-    check(P.chip(offering: true, state: s, capturing: false) == .none, "\(String(describing: s?.state)): no chip")
+for state in [nil, "idle", "inUse", "another", "later"] as [String?] {
+    check(P.offersKey(row: .enabled, state: state), "the key while the Mac takes the camera: \(state ?? "nothing said yet")")
 }
-check(P.chip(offering: false, state: inUse, capturing: false) == .none, "not offering: no chip")
+for state in ["off", "notReady", "unpaired"] {
+    check(!P.offersKey(row: .enabled, state: state), "none while the Mac says \(state)")
+}
+for row in [P.Row.hidden, .updateMac, .disabled] {
+    check(!P.offersKey(row: row, state: nil) && !P.offersKey(row: row, state: "idle"), "none where Settings has no switch to turn: \(row)")
+}
 
 // MARK: - The words
 
@@ -318,7 +320,7 @@ check(note(st("notReady")) == "Sill Camera isn’t ready on Mac mini. In Sill’
 check(note(st("notReady"), row: .disabled) == note(st("notReady")),
       "not ready with the list's 0, which disables the row: kind 16's words, never the switch's")
 check(note(st("unpaired")) == "Pair this iPad with Mac mini to share its camera.", "unpaired")
-check(note(on: false) == "Lets apps on Mac mini, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and Sill shows when it’s on.",
+check(note(on: false) == "Lets apps on Mac mini, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on.",
       "the switch off: what it does")
 check(note(st("idle")) == "Apps on Mac mini can choose “Sill Camera”. The camera turns on only while one of them uses it.", "on, nothing using it")
 check(note(inUse) == "FaceTime on Mac mini is using this iPad’s camera." && note(st("inUse")) == "An app on Mac mini is using this iPad’s camera.", "in use, named or not")
@@ -335,11 +337,10 @@ check(note(inUse, pause: "busy") == "Another app is using the camera. Sill’s c
 check(note(inUse, pause: "background") == note(inUse) && note(inUse, pause: "scanner") == note(inUse), "Sill away or its scanner up: the Mac's word stands")
 check(note(st("later")) == note(st("idle")), "a later state never captures, and its words are the switch's own")
 check(C.row == "Share Camera" && C.beta == "Beta" && C.position == "Camera" && C.front == "Front" && C.back == "Back", "the row's words")
-check(C.chipTitle == "Camera" && C.chipPaused == "Camera Paused" && C.chipStop == "Stop" && C.chipStopLabel == "Stop sharing the camera"
-      && C.chipFullScreenLabel == "Camera on" && C.chipPausedLabel == "Camera paused.", "the chip's words")
-check(C.chipDetail(app: "FaceTime", mac: mac) == "FaceTime on Mac mini" && C.chipDetail(app: nil, mac: mac) == "On", "the chip's second line")
-check(C.chipLabel(app: "FaceTime", mac: mac) == "Camera on. FaceTime on Mac mini is using it."
-      && C.chipLabel(app: nil, mac: mac) == "Camera on. An app on Mac mini is using it.", "VoiceOver's")
+check(C.keySpoken(on: false, capturing: false, app: nil, mac: mac) == "Off" && C.keySpoken(on: true, capturing: false, app: "FaceTime", mac: mac) == "On",
+      "Camera in the key row, its state spoken")
+check(C.keySpoken(on: true, capturing: true, app: "FaceTime", mac: mac) == "On. FaceTime on Mac mini is using this camera."
+      && C.keySpoken(on: true, capturing: true, app: nil, mac: mac) == "On. An app on Mac mini is using this camera.", "and who uses it while it runs")
 
 // MARK: - The send budget
 

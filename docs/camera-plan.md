@@ -232,6 +232,8 @@ layouts and caps, `CameraFormat`'s and `CameraDemand`'s fields and the reasons a
    Since 2026-12-21 (`LiveSigns`) in one column with the microphone's sign and the chips, nearest the corner, so none of
    them can cover it; whatever is open but Settings, whose rows say it, over the tour and the pairing overlay included; a
    dot over an open panel too; and Stats for Nerds keeps off it.
+   **Gone since 2026-12-23** (Noah: "I dont want a symbol as iOS will already have a symbol"): iOS's green dot is the sign,
+   kept in sight in every pose and in Full Screen (`SystemDots`); Camera in the key row, or Settings, stops it.
 10. **Auto-lock** (`countsAsUse`): each second the camera captures counts as the person's use for DeviceIdlePolicy, as
     a call keeps a phone awake (§18 Q13).
 11. **The words** (`Copy`): every device sentence of §11.
@@ -392,7 +394,7 @@ From the activation request's outcome, its properties and the CMIO device's pres
   `camera` (`hostCameraChanged`); type 3 read on the network queue; offers, epochs, frames; `cameraMoved()` from
   `finishMove`; `resetCamera()` from `tearDown`; the pacing through `SessionLink`; ClientStats' fields; DeviceIdle's
   use; DEBUG console lines `camera: …`.
-- `CameraChip.swift` (new; A467/F467): the indicator and its Stop.
+- `CameraChip.swift` (the indicator and its Stop): gone since 2026-12-23; `SystemDots.swift` has its place (A467/F467).
 - `SessionLink.swift`: `sendCamera(_:budget:) -> Bool`, which refuses under a fence or a hold (never appends to
   `waiting`) and over the budget, and counts the camera's bytes sent and taken under its lock.
 - `StreamClient.swift` (the hooks above), `HostSettingsPanel.swift` (the rows), `StreamScreen.swift` and
@@ -433,7 +435,7 @@ drawn once per state.
 | Remove Sill Camera… | the same section | none | | deactivates the extension (macOS may ask for an administrator) |
 
 DEBUG only: `-SillCameraCase off|idle|inuse|another|notready|unpaired|denied|paused|thermal|nocamera`,
-`-SillCameraChip on|paused|fullscreen`, `-SillCameraSource pattern`, `-Sill.shareCamera 1`. TEST ONLY on a test host:
+`-SillCameraSource pattern`, `-Sill.shareCamera 1`. TEST ONLY on a test host:
 the three `SILL_TEST_CAMERA*` variables (§7).
 
 ## 11. Every sentence shown to a person
@@ -441,7 +443,7 @@ the three `SILL_TEST_CAMERA*` variables (§7).
 **The device** (`CameraPolicy.Copy`; "iPad" is the device's word, ‹Mac› the Mac's name):
 - Row: "Share Camera", with a "Beta" tag as Send Audio has. Under it while on: "Camera", Front | Back.
 - Footnotes:
-  - off: "Lets apps on ‹Mac›, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and Sill shows when it’s on."
+  - off: "Lets apps on ‹Mac›, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on."
   - on, waiting: "Apps on ‹Mac› can choose “Sill Camera”. The camera turns on only while one of them uses it."
   - on, in use: "‹FaceTime› on ‹Mac› is using this iPad’s camera." (no name known: "An app on ‹Mac› is using this iPad’s camera.")
   - another: "‹iPhone› is ‹Mac›’s camera now. Turn Share Camera off and on to use this iPad instead."
@@ -585,7 +587,7 @@ each type 3 printed on a line. The fixture: three seconds of a 640×360 test pat
 - G1: the Settings row in each `-SillCameraCase` (mock only, through `Scripts/harness-photos.sh` on the agents' pair):
   the Duo's 951×669, 669×951, 466×678 and 678×466, the iPad's 1133×744 and 744×1133, an iPhone's 393×852, at the
   default text size and accessibility extra large, with `-SillSettingsScroll camera`.
-- G2: the chip (`-SillCameraChip on|paused|fullscreen`) in landscape, the portrait halves, a phone upright and the
+- G2 (until 2026-12-23): the chip in landscape, the portrait halves, a phone upright and the
   Duo's laptop pose, clear of the clipboard's chip and the link's line.
 - G3: `-SillRenderPreviews` from the bare `SillMenuBar` binary: the Devices pane's Camera section in every
   `CameraExtensionState`, macOS 14's and 15's approval words; the card's camera line. Nothing is activated.

@@ -278,7 +278,8 @@ Each one a default the approval left open, reversible in a line or two (where is
 3, 6 and 8 were revised at the finish, after the review (below); 9 is the finish's.
 
 1. **The status bar (Noah's pick, 2026-10-09):** the stream screen hides it on the inner display in
-   every pose (`DuoPosture.hidesStatusBar(pose)`, applied by `duoStatusBar` in StreamScreen): option
+   every pose (`DuoPosture.hidesStatusBar(pose)`, applied by `SystemDotsBar` in StreamScreen; since 2026-12-23 not while
+   the microphone or the camera runs for the Mac, `SystemDots`): option
    1 of the three the mock canvas drew side by side (hidden in every pose; hidden upright and shown
    sideways, as the finish had built it; shown in every pose). Shown, it takes 82 pt at the top off
    the picture above the fold upright (373.5 pt there instead of 455.5) and an 84 pt strip at the
@@ -290,7 +291,7 @@ Each one a default the approval left open, reversible in a line or two (where is
    inner-display screen while the hinge was open; the review found that past the approved book board
    and took the clock and the Wi-Fi off the connect screen, so the finish kept it sideways until Noah
    chose. To keep it sideways again: `pose == .laptop || pose == .flatPortrait` in
-   `DuoPosture.hidesStatusBar`; to keep it everywhere, drop the `.duoStatusBar` line in StreamScreen.
+   `DuoPosture.hidesStatusBar`; to keep it everywhere, drop it from `SystemDotsBar`.
 2. **Where the fold is, from the region; whether it is in the way, from the hinge.** Each screen
    reads the `.division` region with `.includeInactive` from its own GeometryReader (in that screen's
    space, clipped to it); the region is in the way exactly while the hinge is partly open, which is

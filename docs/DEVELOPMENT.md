@@ -3001,7 +3001,7 @@ simulator:
 - Arrow Keys and Function Keys: `-Sill.arrowKeys 1` turns an iPhone's switch on
   for one run (in the normal app too), `-Sill.functionKeys 1` any device's, so the
   key row upright slides, with the arrows and F1 to F12 after shift;
-  `-SillKeyScroll arrows|functions|end` starts it at rest there,
+  `-SillKeyScroll toggles|arrows|functions|end` starts it at rest there,
   `-SillSpecialKeys 0` is a Mac from before the icons, and `-SillSettings 1
   -SillSettingsScroll keys` shows the switches in their Keys group. The pure
   rules, `PhoneKeyRow` and `FunctionKey`, are checked by

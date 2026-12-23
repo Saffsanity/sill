@@ -694,8 +694,10 @@ draws as a dim rectangle; `-SillPencilPointer 1` is Q2's flip),
 `-SillCameraCase off|update|notready|unpaired|idle|inuse|another|denied|multitasking|busy|thermal|nocamera`
 (what the mock Mac says of this device's camera and what the camera does, for Share Camera's rows; with
 `-Sill.shareCamera 1` the switch on, which otherwise starts off at every launch; `-SillSettingsScroll camera`
-scrolls the panel to the rows), `-SillCameraChip on|paused` (Share Camera's indicator over the mock's stream;
-with `-SillFullScreen 1` the symbol alone; nothing captures in the harness), `-SillCameraSource pattern` (a
+scrolls the panel to the rows; the key row's Camera with it; nothing captures in the harness),
+`-SillDots none|overlays` (SystemDots, to compare on a device: `none` hides iOS's status bar as if neither the
+microphone nor the camera ran, `overlays` leaves Full Screen's home indicator alone too; the console's `dots:`
+lines say what Sill asked of iOS and, a second later, what iOS has), `-SillCameraSource pattern` (a
 live session only, never a photo: CameraPattern's moving pattern instead of the camera, on VideoToolbox's
 software encoder in the simulator), `-Sill.cameraPosition back` (the back camera for one run),
 `-SillClipboardChip 1` and `-SillClipboardNote sent|long|notsent|pasted|sending|unreadable` (the clipboard's
@@ -928,7 +930,7 @@ simulator photographs it (`phone` the other way round; the normal app too).
 `-Sill.arrowKeys 1` turns an iPhone's Arrow Keys on for one run and `-Sill.functionKeys 1`
 any device's Function Keys (in the normal app too; #287, #297, PhoneKeyRow): the phone's key
 row upright adds ← ↓ ↑ →, then F1 to F12, after shift and slides sideways, resting with whole
-caps alone; the halves' row gets F1 to F12 as a second page. `-SillKeyScroll arrows|functions|end`
+caps alone; the halves' row gets F1 to F12 as a second page. `-SillKeyScroll toggles|arrows|functions|end`
 starts it at rest there, `-Sill.standardFunctionKeys 1` makes the F keys the tap,
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys

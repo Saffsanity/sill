@@ -1791,7 +1791,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   camera, for the rows and the picture past its column; DEBUG's `duo: cover:` line,
   `coverReport`, `duoCoverLog`); StreamScreen hands it to
   its layouts as `\.duoFold` (and where the fold lies, in the way or not, as `\.duoFoldBand`, for the keyboard's
-  rule alone) and hides the status bar with `duoStatusBar`;
+  rule alone) and asks for the status bar with `SystemDotsBar` (hidden on the inner display and in Full
+  Screen, but while the microphone or the camera runs: `SystemDots`);
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
   around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
@@ -1945,11 +1946,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   camera and type 3's demand; `updateCamera`, the one decision, with CameraPolicy; the capture's short stop
   delay; `DeviceCamera`, the stream on `sill.camera.media` from the source through CameraStream and the
   encoder to SessionLink; ClientStats' camera fields and DeviceIdlePolicy's camera; A466/F466) and
-  `CameraChip` (the indicator in the chip corner: "Camera" over "‹app› on ‹Mac›" with Stop, "Camera Paused",
-  the symbol alone in Full Screen and over an open panel; A467/F467) and `LiveSigns` (where that sign and the
-  microphone's stand among the chips: one column in the chips' corner, the signs nearest it, so nothing there covers them,
-  whatever is open but Settings; the symbol alone; a row at the top over the tour and the pairing overlay; past the recording's light where the two do not fit side by side; pure,
-  `Tests/checks/live-signs`; pbxproj A911/F911); StreamScreen places the column, the Settings panel's This iPad
+  `SystemDots` (iOS's own dots for a live microphone or camera, which are the sign while either runs: the status bar never
+  hidden meanwhile, over the picture on the Duo's inner display, and the strip the bar and Settings keep out of; pure,
+  `Tests/checks/system-dots`; pbxproj A467/F467; `SystemDotsBar` in DuoPostureReader.swift asks iOS) and `ChipCorner` (how far
+  the one chip over the picture begins from its edge, past the recording's light; pure, `Tests/checks/chip-corner`; pbxproj
+  A911/F911); the key row's Mic and Camera are `ShareKeys` in StreamClient+Trust.swift; the Settings panel's This iPad
   group has Share Camera (a beta) and Camera: Front | Back,
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
@@ -2027,7 +2028,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
   (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
   while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
-  `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
+  Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device) right after
+  shift, and after the last cap in the halves' one line (`halves`); a row is one ordered list of `Group`s, from which all else
+  follows; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
   panel's `keys` group has the switches), `VersionLabel` (this app's version and build as its bundle says
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
@@ -2402,8 +2405,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac, `Tests/checks/mic-send`) and `StreamClient+Microphone` (A192/F192: `MicrophoneSwitch`, Share
   Microphone, the app's one switch, off at every launch, and the permission, asked only as it is turned
   on; `MicrophoneHub`, the window the microphone goes from; the glue that steps MicrophonePolicy's
-  DeviceLink on every change and starts or stops the recording; an interruption's pause; and `MicrophoneLight`,
-  the sign while the Mac hears this window's microphone, placed by `LiveSigns`) and `DeviceMicrophone` (the device's own
+  DeviceLink on every change and starts or stops the recording; an interruption's pause; and `microphoneHeard`,
+  whether the Mac hears this window's microphone now) and `DeviceMicrophone` (the device's own
   rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
   need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; `Starts`, the
   recording started at the Mac's word as often at most, then a minute's rest (2026-12-22); the auto-lock

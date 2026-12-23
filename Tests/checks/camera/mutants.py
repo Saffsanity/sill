@@ -74,11 +74,14 @@ M = [
     ("the last second said for good", F, "        (capturing, offering && state?.wanted == true ? pause : nil)", "        (true, offering && state?.wanted == true ? pause : nil)"),
     ("a pause nobody waits for", F, "        (capturing, offering && state?.wanted == true ? pause : nil)", "        (capturing, pause)"),
     ("no pause", F, "        (capturing, offering && state?.wanted == true ? pause : nil)", "        (capturing, nil)"),
-    # Keyframes, the chip.
+    # Keyframes, the key row's Camera.
     ("a demand's keyframe every time", F, "        return now - (lastDemandedAt ?? -.infinity) >= 1", "        return true"),
     ("a periodic keyframe", F, "        guard demanded else { return false }", "        guard demanded else { return true }"),
-    ("the chip while only offering", F, "        guard offering, state?.wanted == true else { return .none }", "        guard offering else { return .none }"),
-    ("the chip on while paused", F, "        return capturing ? .on(app: state?.app) : .paused", "        return .on(app: state?.app)"),
+    ("Camera at a Mac whose switch is off", F, "        row == .enabled && state != CameraState.off", "        row != .hidden && state != CameraState.off"),
+    ("Camera on an unpaired device", F, " && state != CameraState.unpaired", ""),
+    ("Camera before Sill Camera is ready", F, " && state != CameraState.notReady && state", " && state"),
+    ("in use said while it is not", F, "on ? (capturing ? ", "on ? (app != nil ? "),
+    ("a sign of Sill's own promised", F, "and a green dot shows when it’s on.", "and Sill shows when it’s on."),
     # The words.
     ("not ready said as the switch off while the list says 0", F, "            if state?.state == CameraState.notReady {",
      "            if state?.state == CameraState.notReady, row != .disabled {"),

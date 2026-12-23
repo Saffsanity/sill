@@ -294,9 +294,7 @@ struct ContentView: View {
 ///   Share Camera rows (with `-Sill.shareCamera 1` for the switch on; it starts off at every launch):
 ///   `off`, `update`, `notready`, `unpaired`, `idle`, `inuse`, `another`, and while FaceTime wants it the
 ///   device's pauses `denied` (Open Settings), `multitasking`, `busy`, `thermal`, `nocamera`
-///   (MockCatalog.seedCamera). `-SillCameraChip on|paused` shows Share Camera's indicator over the stream
-///   (FaceTime using it, or paused), in the clipboard chip's corner; with `-SillFullScreen 1`, the camera
-///   symbol alone. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
+///   (MockCatalog.seedCamera), and the key row's Camera with it. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
 ///   photo) sends CameraPattern's moving pattern instead of the camera, on VideoToolbox's software encoder in
 ///   the simulator.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
