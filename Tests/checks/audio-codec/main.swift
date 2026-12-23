@@ -1,3 +1,4 @@
+import AudioToolbox
 import Foundation
 
 // H4 of docs/audio-plan.md: the host's encoder and the device's decoder in memory (both SillAudio's),
@@ -189,12 +190,71 @@ do {
     check(enc.bitrate == 128_000, "the encoder reads back 128 kbps (\(enc.bitrate))")
 }
 
+// MARK: - Opus, which a host that is not a Mac may send: whole packets, the priming handed out
+
+do {
+    /// 480-frame Opus packets from AudioToolbox's own encoder (Sill's hosts on a Mac make none).
+    func opusPackets(_ blocks: [[Float]]) -> (packets: [Data], priming: Int) {
+        var input = AudioStreamBasicDescription(mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
+                                                mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+                                                mBytesPerPacket: 8, mFramesPerPacket: 1, mBytesPerFrame: 8,
+                                                mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)
+        var out = AudioStreamBasicDescription()
+        out.mSampleRate = rate; out.mFormatID = kAudioFormatOpus; out.mFramesPerPacket = 480; out.mChannelsPerFrame = 2
+        var made: AudioConverterRef?
+        guard AudioConverterNew(&input, &out, &made) == noErr, let converter = made else { return ([], 0) }
+        defer { AudioConverterDispose(converter) }
+        var prime = AudioConverterPrimeInfo()
+        var size = UInt32(MemoryLayout<AudioConverterPrimeInfo>.size)
+        AudioConverterGetProperty(converter, kAudioConverterPrimeInfo, &size, &prime)
+        final class Feed { var block: UnsafeMutableBufferPointer<Float>?; }
+        let feed = Feed()
+        var packets: [Data] = []
+        for block in blocks {
+            let memory = UnsafeMutableBufferPointer<Float>.allocate(capacity: block.count)
+            defer { memory.deallocate() }
+            _ = memory.initialize(from: block)
+            feed.block = memory
+            var bytes = [UInt8](repeating: 0, count: 4000)
+            let made = bytes.withUnsafeMutableBytes { raw -> Int in
+                var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: 4000, mData: raw.baseAddress))
+                var count: UInt32 = 1
+                var description = AudioStreamPacketDescription()
+                _ = AudioConverterFillComplexBuffer(converter, { _, count, data, _, context in
+                    let feed = Unmanaged<Feed>.fromOpaque(context!).takeUnretainedValue()
+                    guard let block = feed.block else { count.pointee = 0; return 1 }
+                    feed.block = nil
+                    count.pointee = UInt32(block.count / 2)
+                    data.pointee.mBuffers = AudioBuffer(mNumberChannels: 2, mDataByteSize: UInt32(block.count * 4), mData: block.baseAddress)
+                    return noErr
+                }, Unmanaged.passUnretained(feed).toOpaque(), &count, &list, &description)
+                return count == 1 ? Int(list.mBuffers.mDataByteSize) : 0
+            }
+            if made > 0 { packets.append(Data(bytes[0..<made])) }
+        }
+        return (packets, Int(prime.leadingFrames))
+    }
+    let tone = TestTone(sampleRate: rate, wallAtFrame0: 0)
+    let (packets, priming) = opusPackets((0..<250).map { tone.samples(from: $0 * 480, frames: 480) })
+    check(packets.count == 250 && priming > 0, "AudioToolbox made 250 Opus packets (\(packets.count), priming \(priming))")
+    if let dec = try? AudioDecoder(codec: "opus", framesPerPacket: 480, cookie: Data()) {
+        for pass in ["fresh", "reset"] {
+            let decoded = packets.map { dec.decode($0)?.left ?? [] }
+            check(decoded.allSatisfy { $0.count == 480 }, "Opus, a \(pass) decoder: every packet decodes whole, the first too (\(decoded.first?.count ?? 0))")
+            let clicks = clickOffsets(samples: decoded.flatMap { $0 }, firstFrameWall: -Double(priming) / rate, seconds: 1...2)
+            check(clicks.count == 2 && clicks.values.allSatisfy { abs($0) <= 2 }, "Opus, a \(pass) decoder: clicks at their seconds once the priming is dropped: \(clicks)")
+            dec.reset()
+        }
+    } else { check(false, "a decoder for Opus, without a cookie") }
+}
+
 // MARK: - What the encoder and decoder refuse
 
 check(AudioEncoder.sampleRate == 48_000 && AudioEncoder.channels == 2 && AudioEncoder.bitrate == 128_000, "48 kHz stereo at 128 kbps")
 check((try? AudioEncoder(framesPerPacket: 480))?.encode([Float](repeating: 0, count: 959)) == nil, "a block of the wrong size makes no packet")
 check((try? AudioDecoder(framesPerPacket: 0, cookie: Data())) == nil, "a decoder for 0-frame packets is refused")
-check(AudioDecoder.codecs == ["aac-eld"], "the decoder plays aac-eld")
+check(AudioDecoder.codecs == ["aac-eld", "opus"], "the decoder plays aac-eld and opus")
+check((try? AudioDecoder(codec: "mp3", framesPerPacket: 480, cookie: Data())) == nil, "a codec it does not play is refused")
 check((try? AudioDecoder(framesPerPacket: 480, cookie: a.cookie))?.decode(Data()) == nil, "an empty packet decodes to nothing")
 
 print("\(checks) checks, \(failures) failed")
