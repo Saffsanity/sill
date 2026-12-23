@@ -5,28 +5,43 @@ import ScreenCaptureKit
 import StreamProtocol
 import VideoToolbox
 
-/// HDR on the Virtual Desktop, the Mac's side (a trial, branch hdr-trial; HostConfig.hdr, off by default): when this Mac can,
-/// when it runs, when the Virtual Desktop is made anew for it, how it is captured and encoded, and when the encoder can't
-/// hold the rate. Pure but for the constants it names; Tests/checks/hdr.
+/// HDR, the Mac's side (a trial, branch hdr-trial; HostConfig.hdr, off by default): when this Mac can, when it runs, when a
+/// display of Sill's is made anew for it, how it is captured and encoded, and when the encoder can't hold the rate. Pure but
+/// for the constants it names; Tests/checks/hdr.
 ///
+/// - **Like for like** (Noah, 2026-12-23: "if a display is HDR in real life, the Duo matches it"): the choice says how HDR is
+///   sent, and what shows on the Mac whether it is (`Shown`). A screen of the Mac's that goes over white now, and a window on
+///   it, stream in HDR; an ordinary screen and its windows as ever; the Virtual Desktop is an HDR display while HLG or PQ is
+///   chosen. A window Sill puts on its own display (Virtual Display) keeps what its screen gave it: that display is an HDR one
+///   when the screen the window came from is (`stageHDR`).
 /// - **One encoder serves every device** (Noah, 2026-12-22: "all get today's picture"): HDR runs only while every connected
 ///   device's hello said its screen shows it. One that has said nothing yet is waited for (`helloWait`), and is sent no
 ///   10-bit frame meanwhile (StreamServer).
 /// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): a display made
 ///   with transfer function 1 tells its apps there is room for 5 times white; one switched to it later goes on telling them
 ///   1.00, and an app at 8 times white draws plain white. So a change between off and on makes the Virtual Desktop anew
-///   (`VirtualDesktopLife.Why.hdr`); between HLG and PQ only the stream starts again.
+///   (`VirtualDesktopLife.Why.hdr`); between HLG and PQ only the stream starts again. A window's display follows the same
+///   rule, made anew by the switch that starts its stream again.
 /// - **White.** macOS captures an ordinary app's white at 100 nits in PQ, which is where Apple's video convention has it
 ///   (CAEDRMetadata.h, AVFoundation), so Sill scales nothing: PQ's code for white is 0.508. In HLG Sill also takes macOS's
-///   own place for it, 0.7489 measured; the standard's is 0.75.
+///   own place for it, 0.7489 measured; the standard's is 0.75. Measured on Sill's own HDR display alone: where macOS puts
+///   the white of a real HDR screen, whose own white may be 200 nits or 500, Scripts/hdr-screen.swift says on a Mac with one.
 enum HDRPolicy {
     // MARK: Whether this Mac can
 
-    /// macOS 15 has ScreenCaptureKit's HDR capture, on Apple silicon alone (SCStream.h); `displayTakesIt`: the private mode
-    /// initializer with a transfer function is there (VirtualDisplay.hdrProblem).
-    static func macCan(macOS major: Int, appleSilicon: Bool, displayTakesIt: Bool) -> Bool {
-        major >= 15 && appleSilicon && displayTakesIt
-    }
+    /// macOS 15 has ScreenCaptureKit's HDR capture, on Apple silicon alone (SCStream.h). Whether Sill can also make an HDR
+    /// display is another matter (`Seen.canMake`, VirtualDisplay.hdrProblem): without that the Mac's own screens still can.
+    static func macCan(macOS major: Int, appleSilicon: Bool) -> Bool { major >= 15 && appleSilicon }
+
+    /// The least that makes a screen of the Mac's an HDR one now: how many times ordinary white macOS says it goes to at most
+    /// (`maximumPotentialExtendedDynamicRangeColorComponentValue`). An ordinary monitor says 1.00 (Noah's two, 2026-12-23), and
+    /// so does one whose High Dynamic Range is off; a MacBook Air's screen says about 2, since macOS shows HDR on it too, and a
+    /// MacBook Pro's XDR 16 (Apple's figures, not measured by Sill). Never what it goes to at this moment
+    /// (`maximumExtended…`), which is 1.00 until something bright shows and moves with the brightness.
+    static let leastRoom = 1.2
+    static func isHDR(room: Double) -> Bool { room.isFinite && room >= leastRoom }
+    /// What the apps on an HDR display of Sill's are told (macOS 27.3.1, whatever the device's own screen).
+    static let sillsRoom = 5.0
 
     // MARK: When it runs
 
@@ -41,16 +56,38 @@ enum HDRPolicy {
         return connectedFor < helloWait ? .waiting : .no
     }
 
+    /// The display that streams: the Desktop's, or the one its window is on.
+    enum Shown: Equatable {
+        /// None to judge: the test pattern, nothing streams, a display macOS lists no screen for.
+        case none
+        /// A display of Sill's, made as an HDR one or not.
+        case sills(hdr: Bool)
+        /// One of the Mac's own, and how many times white it goes to (`leastRoom`).
+        case screen(room: Double)
+
+        var isHDR: Bool {
+            switch self {
+            case .none: return false
+            case .sills(let hdr): return hdr
+            case .screen(let room): return HDRPolicy.isHDR(room: room)
+            }
+        }
+        /// How many times white what it shows can be.
+        var room: Double { if case .screen(let room) = self { return room } else { return sillsRoom } }
+    }
+
     struct Seen: Equatable {
         var choice = HDRChoice.off
         var macCan = false
-        /// HDR failed this run (its display was not made, its capture did not start): off until the choice changes.
+        /// A stream in HDR did not start where the same one in SDR did: off until the choice changes.
         var refused = false
+        /// Sill can make an HDR display, and none failed since the choice changed.
+        var canMake = true
         /// The software encoder runs, which has no time for 10 bits.
         var software = false
-        /// The Desktop streams on Sill's own display.
-        var onSills = false
-        /// Sill's display was made as an HDR one; nil while there is none.
+        /// The display that streams.
+        var shown = Shown.none
+        /// Sill's display (the Virtual Desktop's, or the one a window is put on) was made as an HDR one; nil while there is none.
         var displayHDR: Bool?
         var devices: [Takes] = []
 
@@ -60,12 +97,16 @@ enum HDRPolicy {
 
     /// The picture the stream has now: the choice, or off.
     static func runs(_ s: Seen) -> HDRChoice {
-        s.wanted && !s.software && s.onSills && s.displayHDR == true && s.everyDevice ? s.choice : .off
+        s.wanted && !s.software && s.shown.isHDR && s.everyDevice ? s.choice : .off
     }
 
     /// Whether the Virtual Desktop is to be an HDR display. One that is stays one while a device that can't show HDR is
     /// connected, since it only streams the ordinary way then: a device that comes and goes never churns the Mac's displays.
-    static func displayHDR(_ s: Seen) -> Bool { s.wanted && (s.displayHDR == true || s.everyDevice) }
+    static func displayHDR(_ s: Seen) -> Bool { s.wanted && s.canMake && (s.displayHDR == true || s.everyDevice) }
+
+    /// Whether the display Sill puts a window on (Virtual Display) is to be an HDR one: as the Virtual Desktop, and only for a
+    /// window whose own screen is (`home`: the one it came from).
+    static func stageHDR(_ s: Seen, home: Shown) -> Bool { home.isHDR && displayHDR(s) }
 
     /// Whether the Virtual Desktop there is has to be made anew.
     static func remakes(_ s: Seen) -> Bool { s.displayHDR.map { $0 != displayHDR(s) } ?? false }
@@ -133,7 +174,8 @@ enum HDRPolicy {
     /// Pro, 2804×1700; with two inside 118 to 119 in every form), and which has the screen treat each frame differently,
     /// wrong for a desktop.
     /// `must`: without it the picture would be wrong, so an encoder that refuses it is not used; the others are only hints.
-    static func encoderProperties(_ c: HDRChoice) -> [(key: CFString, value: CFTypeRef, must: Bool)] {
+    /// `room`: how many times white what streams can be (Shown.room), which PQ's light fields say.
+    static func encoderProperties(_ c: HDRChoice, room: Double = sillsRoom) -> [(key: CFString, value: CFTypeRef, must: Bool)] {
         guard c.isOn else { return [] }
         var p: [(key: CFString, value: CFTypeRef, must: Bool)] = [
             (kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main10_AutoLevel, true),
@@ -144,24 +186,31 @@ enum HDRPolicy {
         if c == .hlg {
             p.append((kVTCompressionPropertyKey_HDRMetadataInsertionMode, kVTHDRMetadataInsertionMode_None, false))
         } else {
-            p.append((kVTCompressionPropertyKey_MasteringDisplayColorVolume, masteringDisplay as CFData, false))
-            p.append((kVTCompressionPropertyKey_ContentLightLevelInfo, lightLevels as CFData, false))
+            p.append((kVTCompressionPropertyKey_MasteringDisplayColorVolume, masteringDisplay(peakNits(room: room)) as CFData, false))
+            p.append((kVTCompressionPropertyKey_ContentLightLevelInfo, lightLevels(peakNits(room: room)) as CFData, false))
         }
         return p
     }
 
     private static func bigEndian(_ v: [Int], bytes: Int) -> Data { Data(v.flatMap { n in (0 ..< bytes).reversed().map { UInt8((n >> ($0 * 8)) & 255) } }) }
-    /// The brightest an app on the Virtual Desktop is told it can be, in nits: 5 times ordinary white (macOS 27.3.1, whatever
-    /// the device's own screen; there is no way to tell macOS another number, docs/steps/2026-12-23-hdr-trial.md), white at 100.
-    /// Said as it is, not as 1000: Apple's tone mapping takes this number for the stream's brightest and makes room for it, so
-    /// on a screen with less room than that ordinary white itself went darker (Core Image, 2026-12-23: with twice white's
-    /// room, white came out at 90 in 100 with 1000 said and whole with 500; on a screen without HDR, 53 and 74). What an app
-    /// draws past it all the same is cut off on the device. The device reads both from each keyframe, with no field of the wire.
-    static let peakNits = 500
+    /// The brightest the stream can be, in nits, white at 100: what the apps on its display are told. 500 on a display of
+    /// Sill's, 5 times white (macOS 27.3.1, whatever the device's own screen; there is no way to tell macOS another number,
+    /// docs/steps/2026-12-23-hdr-trial.md); a real screen's own room, but never over `mostRoom`.
+    /// Said as it is, not as HDR10's usual 1000: Apple's tone mapping takes this number for the stream's brightest and makes
+    /// room for it, so on a screen with less room than that ordinary white itself goes darker (Core Image, 2026-12-23, `mostRoom`
+    /// has the numbers; on a screen with only twice white's room, 53 in 100 with 1000 said and 74 with 500). What an app draws
+    /// past it all the same is cut off on the device. The device reads both from each keyframe, with no field of the wire.
+    static func peakNits(room: Double) -> Int { Int((min(max(room.isFinite ? room : 1, 1), mostRoom) * 100).rounded()) }
+    /// 8 times white: the most an iPhone's screen says it goes to. A MacBook Pro's 16 said as it is would darken white itself
+    /// where the device has less room (Core Image, 2026-12-23, on a screen with four times white's room: white at 77 in 100
+    /// with 1600 nits said, 90 with 1000, 96 with 800, whole with 500).
+    static let mostRoom = 8.0
     /// P3 with D65's white, in green, blue, red order, 0.00002 a step; 0.005 nits to the peak.
-    static let masteringDisplay = bigEndian([13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450], bytes: 2) + bigEndian([peakNits * 10_000, 50], bytes: 4)
+    static func masteringDisplay(_ nits: Int) -> Data {
+        bigEndian([13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450], bytes: 2) + bigEndian([nits * 10_000, 50], bytes: 4)
+    }
     /// The brightest pixel and the brightest frame's average, in nits.
-    static let lightLevels = bigEndian([peakNits, 200], bytes: 2)
+    static func lightLevels(_ nits: Int) -> Data { bigEndian([nits, min(200, nits)], bytes: 2) }
 
     // MARK: Whether the encoder holds the rate (the notice)
 
@@ -204,24 +253,39 @@ enum HDRPolicy {
 
     static func words(_ c: HDRChoice) -> String { c.isOn ? "HDR (\(HDRWords.name(c)), 10-bit)" : "the 8-bit picture" }
     static func refusedLine(_ what: String) -> String { "HDR: \(what); the picture stays SDR until HLG or PQ is chosen again." }
+    static func displayRefusedLine(_ what: String) -> String { "HDR: \(what); Sill's displays stay SDR until HLG or PQ is chosen again." }
+    /// As a stream of one of the Mac's own screens, or of a window on it, starts while HLG or PQ is chosen: what macOS says of
+    /// that screen, and what it streams in; nil for a display of Sill's, whose own line says it.
+    static func screenLine(_ shown: Shown, runs: HDRChoice) -> String? {
+        guard case .screen(let room) = shown else { return nil }
+        let says = String(format: "HDR: macOS says this screen goes to %.2f times white", room)
+        if runs.isOn { return says + ": sent in \(HDRWords.name(runs))." }
+        return says + (isHDR(room: room) ? ", and it is sent in SDR (a device, the encoder or an earlier failure stands in the way)." : ": sent in SDR, as it shows.")
+    }
 
     static let testVariable = "SILL_TEST_HDR"
     /// TEST ONLY: `SILL_TEST_HDR=1` on a test host: this Mac is said to be able to, its said Virtual Desktop to be HDR, and its
     /// software encoder encodes the test pattern in 10 bits. Nothing is made or captured. `SILL_TEST_HDR=hlg@6,pq@12,off@18`:
-    /// that, and the choice changed at those seconds after the start, as a person's in Settings.
-    static func testHook(environment: [String: String], testHost: Bool) -> (on: Bool, steps: [(choice: HDRChoice, at: Double)], line: String?) {
-        guard let raw = environment[testVariable], !raw.isEmpty, raw != "0" else { return (false, [], nil) }
-        guard testHost else { return (false, [], "\(testVariable) ignored: only a --synthetic test host takes it, never Sill.app.") }
-        var steps: [(choice: HDRChoice, at: Double)] = []
+    /// that, and the choice changed at those seconds after the start, as a person's in Settings. `screen1=5@0,screen1=1@9`: the
+    /// first of its said screens (SILL_TEST_DISPLAYS) goes to 5 times white from the start, and to plain white at 9 s, as High
+    /// Dynamic Range turned on and off in System Settings; a screen not named goes to plain white.
+    static func testHook(environment: [String: String], testHost: Bool)
+        -> (on: Bool, steps: [(choice: HDRChoice, at: Double)], rooms: [(screen: Int, room: Double, at: Double)], line: String?) {
+        guard let raw = environment[testVariable], !raw.isEmpty, raw != "0" else { return (false, [], [], nil) }
+        guard testHost else { return (false, [], [], "\(testVariable) ignored: only a --synthetic test host takes it, never Sill.app.") }
+        var steps: [(choice: HDRChoice, at: Double)] = [], rooms: [(screen: Int, room: Double, at: Double)] = []
         if raw != "1" {
             for part in raw.split(separator: ",") {
                 let two = part.split(separator: "@")
-                guard two.count == 2, let c = HDRChoice(rawValue: String(two[0])), let t = Double(two[1]), t.isFinite, t >= 0, t < 3600 else {
-                    return (false, [], "\(testVariable)=\(raw) ignored: 1, or off, hlg and pq each with @seconds.")
+                if two.count == 2, let t = Double(two[1]), t.isFinite, t >= 0, t < 3600 {
+                    if let c = HDRChoice(rawValue: String(two[0])) { steps.append((c, t)); continue }
+                    let said = two[0].split(separator: "=")
+                    if said.count == 2, said[0].hasPrefix("screen"), let n = Int(said[0].dropFirst("screen".count)), n > 0,
+                       let room = Double(said[1]), room.isFinite, room >= 1 { rooms.append((n, room, t)); continue }
                 }
-                steps.append((c, t))
+                return (false, [], [], "\(testVariable)=\(raw) ignored: 1, or off, hlg, pq and screen1=5 each with @seconds.")
             }
         }
-        return (true, steps, "Test HDR: this host says it can, and encodes its test pattern in 10 bits (\(testVariable)).")
+        return (true, steps, rooms, "Test HDR: this host says it can, and encodes its test pattern in 10 bits (\(testVariable)).")
     }
 }

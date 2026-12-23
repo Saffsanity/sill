@@ -439,7 +439,7 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
-// HDR on the Virtual Desktop (a trial; HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
+// HDR (a trial; HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
 // device; set from a paired session alone, home or away, as the Virtual Desktop, on only where this Mac can, off always,
 // and to one of its three words alone; moving no other knob.
 do {

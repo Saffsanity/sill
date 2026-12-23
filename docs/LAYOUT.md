@@ -577,8 +577,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   next, so it fills the picture in its shape instead of coming with black bars; `Hold`, an app that does not keep the
   size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
-  words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR on the Virtual Desktop, a trial, 2026-12-23: which Macs can,
-  when it runs, when the Virtual Desktop is made anew for it, the capture's and the encoder's settings, where white is, when
+  words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR, a trial, 2026-12-23: which Macs can,
+  which of its screens are HDR now, when it runs, when a display of Sill's is made anew for it, the capture's and the encoder's settings, where white is, when
   the encoder can't hold the rate; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`,
   and which devices show HDR, the list of the LCD ones and the net for a newer model, its `HDRDevices.swift`; pure,
   `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
@@ -1479,9 +1479,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
-  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR on the Virtual Desktop, a trial, 2026-12-23) runs it on four test hosts
-  with `SILL_TEST_HDR`, their test pattern in 10 bits: the choice changed, a device without HDR joining and leaving, one
-  alone, a Mac that can't.
+  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, a trial, 2026-12-23) runs it on five test hosts
+  with `SILL_TEST_HDR`, their test pattern in 10 bits: the choice changed, an HDR screen beside an ordinary one, a device without HDR joining and leaving, one
+  alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
+  where a capture of it puts white.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
@@ -2056,6 +2057,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HDRPicture` (the HDR trial: the curve a stream's format says, and an ordinary picture of an HDR frame for a tile),
   `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
   device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
+  `HDRTest` (DEBUG, `-SillHDRTest` and `-SillHDRLog`: whether the screen goes over white for Sill, with no Mac in it), its steps, picture and
+  verdict in `HDRTestPlan` (pure, `Tests/checks/hdr`), its frames in `HDRTestFrames` (written by `Scripts/hdr-check/run.sh --write`),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each

@@ -25,6 +25,8 @@ struct ContentView: View {
         #if DEBUG
         if let cases = FrameTest.asked {
             FrameTestView(cases: cases)     // -SillFrameTest: what this device's screen shows of 120 fps, with no Mac
+        } else if HDRTest.asked {
+            HDRTestView(client: client)     // -SillHDRTest: whether this device's screen goes over white for Sill, with no Mac
         } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.
@@ -701,7 +703,7 @@ struct ContentView: View {
 ///   plays (how far it trails the picture, the need, late packets, the error, frames added and
 ///   dropped, jumps, duplicates), and in manual rendering where each click of a synthetic host's test
 ///   tone was heard, against where it was placed and when it was due.
-/// * HDR on the Virtual Desktop (a trial): `-SillHDRScreen 1` says this screen shows HDR for one run (the simulator's shows
+/// * HDR (a trial): `-SillHDRScreen 1` says this screen shows HDR for one run (the simulator's shows
 ///   none; the hello then says so too), and `-SillSettingsCase hdroff|hdrhlg|hdrpq|hdrother|hdrnovd|hdrbehind` the Mac's
 ///   settings with it (MockCatalog); `hdrbehind` without `-SillSettings 1` shows the notice over the stream.
 /// * The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): `-SillSettingsCase

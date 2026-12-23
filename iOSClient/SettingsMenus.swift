@@ -73,7 +73,7 @@ enum SettingsMenus {
         case deviceHeading
         // Picture and Display.
         case virtualDisplay, virtualDesktop
-        /// Color, HDR on the Virtual Desktop (a trial; HDRWords), right under it.
+        /// Color, HDR (a trial; HDRWords), right under the Virtual Desktop.
         case hdr
         case prioritizeSpeed
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
@@ -234,7 +234,7 @@ enum SettingsMenus {
         case .macStatus: return !h.macSettings
         case .stream, .virtualDisplay, .prioritizeSpeed, .bringWindows, .sendAudio: return h.macSettings
         case .virtualDesktop, .startOnVirtual: return h.macSettings && h.virtualDesktop
-        case .hdr: return h.macSettings && h.virtualDesktop && h.hdr
+        case .hdr: return h.macSettings && h.hdr
         case .directWireless: return h.macSettings && h.directWireless
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen

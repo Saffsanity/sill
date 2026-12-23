@@ -18,6 +18,40 @@ enum HDRPicture {
         return .off
     }
 
+    /// All that a stream's format says of its light, in a line for the console: what iOS has to go by to show it as HDR.
+    static func told(_ format: CMFormatDescription) -> String {
+        func said(_ key: CFString) -> String {
+            guard let v = CMFormatDescriptionGetExtension(format, extensionKey: key) else { return "none" }
+            return (v as? Data).map { $0.map { String(format: "%02x", $0) }.joined() } ?? "\(v)"
+        }
+        let d = CMVideoFormatDescriptionGetDimensions(format)
+        return "\(d.width)×\(d.height), \(said(kCMFormatDescriptionExtension_BitsPerComponent)) bits, primaries \(said(kCMFormatDescriptionExtension_ColorPrimaries)), "
+            + "curve \(said(kCMFormatDescriptionExtension_TransferFunction)), matrix \(said(kCMFormatDescriptionExtension_YCbCrMatrix)), "
+            + "full range \(said(kCMFormatDescriptionExtension_FullRangeVideo)), light levels \(said(kCMFormatDescriptionExtension_ContentLightLevelInfo)), "
+            + "mastering display \(said(kCMFormatDescriptionExtension_MasteringDisplayColorVolume))"
+    }
+
+    /// How many times ordinary white the brightest of a decoded HDR frame is (`decodedFormat`), by its strongest colour, one pixel in
+    /// sixteen; -1 for a frame it can't read. For the HDR test (HDRTest) and Scripts/hdr-check.
+    static func brightest(_ buffer: CVPixelBuffer, curve: HDRChoice) -> Double {
+        guard curve.isOn, CVPixelBufferGetPixelFormatType(buffer) == decodedFormat,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return -1 }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let luma = CVPixelBufferGetBaseAddressOfPlane(buffer, 0), let chroma = CVPixelBufferGetBaseAddressOfPlane(buffer, 1) else { return -1 }
+        let lumaRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0), chromaRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)
+        var top: Float = 0
+        for y in stride(from: 0, to: CVPixelBufferGetHeight(buffer), by: 4) {
+            let ys = (luma + y * lumaRow).assumingMemoryBound(to: UInt16.self)
+            let cs = (chroma + y / 2 * chromaRow).assumingMemoryBound(to: UInt16.self)
+            for x in stride(from: 0, to: CVPixelBufferGetWidth(buffer), by: 4) {
+                let l = (Float(ys[x] >> 6) - 64) / 876
+                let cb = (Float(cs[x / 2 * 2] >> 6) - 512) / 896, cr = (Float(cs[x / 2 * 2 + 1] >> 6) - 512) / 896
+                top = max(top, l + 1.4746 * cr, l - 0.16455 * cb - 0.57135 * cr, l + 1.8814 * cb)
+            }
+        }
+        return timesWhite(Double(min(1, top)), in: curve)
+    }
+
     /// 10-bit 4:2:0, for a decoder asked for its own picture: asked for BGRA it would give the curve's codes as though they
     /// were today's, a grey and washed-out picture.
     static let decodedFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange

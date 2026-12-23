@@ -729,7 +729,19 @@ final class VirtualStage {
     /// The refresh rate the next display is made at; see `prepare`.
     private var refreshHz = 60
 
-    /// Reuses the current display if `env` fits below its menu bar, its refresh rate matches and no other
+    /// Whether the next display is made as an HDR one (HDRPolicy.stageHDR), set by the coordinator before `prepare`: a display
+    /// is one from its first settings or never, so one made the other way is made anew.
+    var hdr = false
+    /// An HDR display was not made, or never came up: said, and an ordinary one is made at once in its place.
+    var onHDRRefused: (@MainActor () -> Void)?
+
+    private func withoutHDR(_ why: String) {
+        print(HDRPolicy.displayRefusedLine("a window's display could not be made as an HDR one (\(why))"))
+        hdr = false
+        onHDRRefused?()
+    }
+
+    /// Reuses the current display if `env` fits below its menu bar, its refresh rate and HDR match and no other
     /// display has its number (DisplayNumbers), else (re)creates it, waits for it to come online at 2× with
     /// a number of its own, measures the menu bar once, and
     /// waits for ScreenCaptureKit to list it. A recreate never shrinks below the current display,
@@ -738,7 +750,7 @@ final class VirtualStage {
     private func ensureDisplay(atLeast env: CGSize) async throws {
         var env = VirtualDisplaySize.clamp(env)
         env.height = min(env.height, VirtualDisplaySize.maxSide - menuInset)   // the menu bar counts toward the 8192 px ceiling
-        if let d = display, d.isAlive, scDisplay != nil, Int(d.refreshHz) == refreshHz, displays.sharing(.stage) == nil,
+        if let d = display, d.isAlive, scDisplay != nil, Int(d.refreshHz) == refreshHz, displays.sharing(.stage) == nil, d.hdr == hdr,
            CGFloat(d.widthPt) >= env.width, CGFloat(d.heightPt) - menuInset >= env.height {
             Stats.shared.bump("vd.reused")
             return
@@ -768,8 +780,9 @@ final class VirtualStage {
             // Made where every display of Sill's is (SillDisplays): the stage's identity, its lost callback (`displayLost`),
             // its ID among the catalog's stage displays, never one of the Desktop's stops even once gone.
             made = try displays.make(.stage, widthPt: Int(env.width), heightPt: Int(env.height + menuInset), scale: 2,
-                                     refreshHz: Double(refreshHz))
+                                     refreshHz: Double(refreshHz), hdr: hdr)
         } catch {
+            if hdr { withoutHDR("\(error)"); return try await ensureDisplay(atLeast: env) }
             creationFailures += 1
             if creationFailures >= 2 { disabledReason = "creating the display failed \(creationFailures) times (\(error))" }
             throw Failure.displayCreate(error)
@@ -790,6 +803,7 @@ final class VirtualStage {
         if !up.online {
             if d.bounds.width == 0 {
                 destroyDisplay()
+                if hdr { withoutHDR("it never came up"); return try await ensureDisplay(atLeast: env) }
                 throw Failure.neverOnline
             }
             // Up, but not at the requested mode: occlusion-free beats crisp. "Capture started …

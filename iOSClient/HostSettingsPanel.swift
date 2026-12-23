@@ -970,24 +970,24 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Color, HDR on the Virtual Desktop (a trial; HDRWords has every sentence), right under it: SDR, HLG or PQ, for every device,
-    /// from a paired one alone (the ledger's rule 11). Dimmed while the Virtual Desktop is off, its footnote saying it needs
-    /// it. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
+    /// Color, HDR (a trial; HDRWords has every sentence), right under the Virtual Desktop: SDR, HLG or PQ, for every device,
+    /// from a paired one alone (the ledger's rule 11), whether the Virtual Desktop is on or not, since the Mac's own HDR screens
+    /// follow it too. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
     /// connected device's can't, a line says so and the choice is kept.
     @ViewBuilder private var hdrRow: some View {
-        if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr, let vdesk = shown.virtualDesktop {
+        if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr {
             let paired = state.takesVirtualDesktop
             let choice = HDRChoice.read(word)
             Rows {
                 AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
                     ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) })
                 }
-                .disabled(!paired || !vdesk)
+                .disabled(!paired)
             }
-            if vdesk, choice.isOn, let other = state.hdr?.without {
+            if choice.isOn, let other = state.hdr?.without {
                 Footnote(text: HDRWords.without(SafeText.label(other)), warning: true)
             }
-            Footnote(text: HDRWords.footnote(virtualDesktopOn: vdesk, mac: mac))
+            Footnote(text: HDRWords.footnote(mac: mac))
         }
     }
 

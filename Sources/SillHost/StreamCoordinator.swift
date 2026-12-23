@@ -448,17 +448,21 @@ package final class StreamCoordinator {
     // moved nowhere by it later.
     private var virtualStarters = Set<ObjectIdentifier>()
 
-    // HDR on the Virtual Desktop (a trial; HDRPolicy, HostConfig.hdr): what each connected device's hello said of it (nil:
-    // none yet, since `at`), the curve that streams now, whether it failed this run, how the encoder holds the rate, and a
-    // test host's hook with what its said display is.
+    // HDR (a trial; HDRPolicy, HostConfig.hdr): what each connected device's hello said of it (nil: none yet, since `at`),
+    // the curve that streams now, whether a stream or a display failed in it this run, whether the last second's look found
+    // it owed another way (`hdrLook`), how the encoder holds the rate, and a test host's hook with what its said displays are.
     private var hdrDevices: [ObjectIdentifier: (said: Int??, at: Double)] = [:]
     private var hdrRuns = HDRChoice.off
     private var hdrRefused = false
+    private var hdrDisplayRefused = false
+    private var hdrOwed = false
     private var hdrPace: HDRPolicy.Pace?
     private var testHDR = false
     private var testHDRSteps: [(choice: HDRChoice, at: Double)] = []
+    private var testHDRRooms: [(screen: Int, room: Double, at: Double)] = []
+    private var testRooms: [UInt32: Double] = [:]
     private var testDisplayHDR: Bool?
-    /// Whether this Mac can stream HDR at all (HDRPolicy.macCan): looked up once, by a host that could make a display.
+    /// Whether this Mac can stream HDR at all (HDRPolicy.macCan): looked up once, by a host that could capture one.
     private lazy var hdrMacCan: Bool = {
         if testHDR { return testVirtualDesktop }
         guard appKitLoop, !synthetic else { return false }
@@ -467,9 +471,10 @@ package final class StreamCoordinator {
         #else
         let silicon = false
         #endif
-        return HDRPolicy.macCan(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion, appleSilicon: silicon,
-                                displayTakesIt: VirtualDisplay.hdrProblem() == nil)
+        return HDRPolicy.macCan(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion, appleSilicon: silicon)
     }()
+    /// Whether it can make an HDR display of its own.
+    private lazy var hdrCanMake: Bool = testHDR || VirtualDisplay.hdrProblem() == nil
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -888,6 +893,7 @@ package final class StreamCoordinator {
         let hdrHook = HDRPolicy.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks))
         testHDR = hdrHook.on
         testHDRSteps = hdrHook.steps
+        testHDRRooms = hdrHook.rooms
         if let line = hdrHook.line { print(line) }
         testVirtualDesktopGrace = vdHook.grace
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
@@ -1059,6 +1065,7 @@ package final class StreamCoordinator {
         injector.lockReading = { gate.reading }
         stage.mayWarp = { gate.reading != .offConsole }       // the cursor is the console's then, never moved from here
         stage.mayMakeDisplay = { !gate.locked }
+        stage.onHDRRefused = { [weak self] in self?.hdrDisplayRefused = true }
         displays.makeGuard = self.displayGuard
         catalog.remembersBuiltIn = displayGuard        // Sill.app's preference alone (#200's defect 10)
         SessionLock.shared.onChange = { [weak self] in Task { @MainActor in await self?.lockChanged() } }
@@ -1547,6 +1554,7 @@ package final class StreamCoordinator {
             Task { @MainActor in
                 self?.status.update { $0.encodedFPS = encoded }
                 self?.hdrSecond(encoded: encoded, skipped: counts["enc.mailboxDrop"] ?? 0)
+                self?.hdrLook()
                 if self?.status.snapshot.hdr.without == "" { self?.publishHDR() }      // its name came with its stats
                 self?.sendMacStats(counts)
             }
@@ -1733,6 +1741,16 @@ package final class StreamCoordinator {
                 var next = self.target
                 next.hdr = step.choice
                 self.setTarget(next)
+            }
+        }
+        // And a said screen's High Dynamic Range, as turned on or off in System Settings: the look once a second finds it.
+        for step in testHDRRooms {
+            let id = UInt32(100 + step.screen)      // DesktopDisplaysHook numbers its stops from 101
+            if step.at == 0 { testRooms[id] = step.room; continue }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(step.at))
+                self.testRooms[id] = step.room
+                print("Test HDR: screen \(step.screen) goes to \(step.room) times white now (TEST ONLY).")
             }
         }
         // The Virtual Desktop's chosen size: what this Mac's encoder carries of it (part B), once the launch probe is done.
@@ -1993,7 +2011,7 @@ package final class StreamCoordinator {
         // HDR: the Virtual Desktop made anew for off to on and back, the stream alone started again between HLG and PQ. A
         // choice made again is tried again.
         if old.hdr != next.hdr {
-            hdrRefused = false
+            hdrRefused = false; hdrDisplayRefused = false
             lookAtHDR()
         }
         if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
@@ -2391,12 +2409,16 @@ package final class StreamCoordinator {
 
     /// The refresh rate of the display that holds most of window `id`, read now from the window server.
     private static func displayHz(under id: CGWindowID) -> Double? {
-        guard let frame = liveBounds(of: id) else { return nil }
+        display(under: id).flatMap { CGDisplayCopyDisplayMode($0) }.flatMap { StreamRate.usable($0.refreshRate) }
+    }
+
+    /// The display that holds most of window `id`, or of a `frame` said; nil for one on none.
+    private static func display(under id: CGWindowID) -> CGDirectDisplayID? { liveBounds(of: id).flatMap { display(under: $0) } }
+    private static func display(under frame: CGRect) -> CGDirectDisplayID? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
         guard CGGetDisplaysWithRect(frame, 16, &ids, &n) == .success else { return nil }
         func share(_ d: CGDirectDisplayID) -> CGFloat { let r = CGDisplayBounds(d).intersection(frame); return r.isNull ? 0 : r.width * r.height }
-        return ids.prefix(Int(n)).max { share($0) < share($1) }.flatMap { CGDisplayCopyDisplayMode($0) }
-            .flatMap { StreamRate.usable($0.refreshRate) }
+        return ids.prefix(Int(n)).max { share($0) < share($1) }
     }
 
     /// Try Again, from Settings › Virtual Display while the guard for #380 holds: Sill makes its displays again, and a
@@ -3868,6 +3890,7 @@ package final class StreamCoordinator {
             broadcastList()
             return
         case .window(let id):
+            await hdrHellos()
             // The off-console view (docs/off-console-plan.md): never Sill's virtual display; a window staged there
             // goes home first (Sill's own staging undone) and streams where it is.
             if virtualDisplay, lockAllowed.windows, !lockAllowed.virtualDisplay, stage.isStaged {
@@ -3930,6 +3953,8 @@ package final class StreamCoordinator {
                 // A window Sill sized in regular mode (the virtual display turned on while it
                 // streamed): the stage keeps the frame it would have gone back to as its way home.
                 let home = stageHome(for: id)
+                // On an HDR display where the screen the window came from is one (HDRPolicy.stageHDR).
+                stage.hdr = stageHDR(for: id, cameFrom: home ?? w.frame)
                 do {
                     // Sill's own display is 2x: the knob, as before (CaptureScale.virtualDisplay).
                     let stageScale = CaptureScale.effective(knob: captureScale, displayScale: CaptureScale.virtualDisplay)
@@ -4389,10 +4414,33 @@ package final class StreamCoordinator {
     /// the server's gate (LockPolicy.withheld), which drops a window's and the display's from the moment
     /// the Mac reads locked; the placeholder's (a locked Mac's black still, `StillCapture`) always go.
     /// `asItIs`: a window streamed from the Mac's own full screen, and what of it is shown (FullScreenPick).
+    ///
+    /// In 10 bits where what shows is HDR and every device can show it (HDRPolicy); never a locked Mac's still. One that does
+    /// not start that way is tried once more in SDR: started so, HDR was the trouble, and is off until it is chosen again;
+    /// failing too, it was the source's own, which the caller deals with as ever, and HDR stays.
     private func startPipeline(source: StreamSource, filter: SCContentFilter?, sourceRect: CGRect?, displayScale: CGFloat?,
                                width: Int, height: Int, describe: String,
                                title: String, kind: HostStatusSnapshot.Stream.Kind, picture: LockPolicy.Picture,
                                asItIs: AsItIs? = nil) async throws {
+        let hdr = picture == .placeholder ? .off : HDRPolicy.runs(hdrSeen(of: source))
+        do {
+            try await startPipeline(source: source, filter: filter, sourceRect: sourceRect, displayScale: displayScale, width: width,
+                                    height: height, describe: describe, title: title, kind: kind, picture: picture, asItIs: asItIs, hdr: hdr)
+        } catch {
+            // Locked meanwhile, or quitting: nothing of the Mac's again; the caller's.
+            guard hdr.isOn, !shuttingDown, source == .desktop ? lockAllowed.display : lockAllowed.windows else { throw error }
+            try await startPipeline(source: source, filter: filter, sourceRect: sourceRect, displayScale: displayScale, width: width,
+                                    height: height, describe: describe, title: title, kind: kind, picture: picture, asItIs: asItIs, hdr: .off)
+            hdrRefused = true
+            print(HDRPolicy.refusedLine("the stream did not start in \(HDRPolicy.words(hdr)) (\(error)) and did in SDR"))
+            publishHDR()
+        }
+    }
+
+    private func startPipeline(source: StreamSource, filter: SCContentFilter?, sourceRect: CGRect?, displayScale: CGFloat?,
+                               width: Int, height: Int, describe: String,
+                               title: String, kind: HostStatusSnapshot.Stream.Kind, picture: LockPolicy.Picture,
+                               asItIs: AsItIs?, hdr: HDRChoice) async throws {
         let asked = (width: width, height: height)
         var width = width, height = height
         if !useSoftwareEncoder {
@@ -4409,13 +4457,9 @@ package final class StreamCoordinator {
             (width, height) = held
         }
         let displayHz = shownHz(source, picture: picture, staged: sourceRect != nil)
-        // 10-bit only for the Desktop on Sill's own HDR display, with every device able to show it (HDRPolicy).
-        let hdr = source == .desktop && picture == .display ? HDRPolicy.runs(hdrSeen()) : .off
-        let enc: HEVCEncoder
-        do {
-            enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
-                                  software: useSoftwareEncoder, hdr: hdr)
-        } catch { throw hdrFailed(hdr, "the encoder refused it (\(error))", error) }
+        let shown = hdrShown(source) ?? HDRPolicy.Shown.none
+        let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
+                                  software: useSoftwareEncoder, hdr: hdr, room: shown.room)
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
                 guard let enc else { return }
@@ -4450,11 +4494,9 @@ package final class StreamCoordinator {
             stillCapture.start(width: width, height: height)
         } else if let filter {
             capture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
-            do {
-                try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz,
-                                        showsCursor: false, sourceRect: sourceRect,
-                                        scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
-            } catch { throw hdrFailed(hdr, "its capture did not start (\(error))", error) }
+            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz,
+                                    showsCursor: false, sourceRect: sourceRect,
+                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
         } else {
             syntheticCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
             syntheticCapture.start(width: width, height: height, fps: fps, hdr: hdr)
@@ -4473,6 +4515,7 @@ package final class StreamCoordinator {
         streamDisplayHz = displayHz
         injector.displayScale = displayScale
         print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps" + (hdr.isOn ? ", \(HDRPolicy.words(hdr))" : ""))
+        if config.hdr.isOn, hdrMacCan, picture != .placeholder, let line = HDRPolicy.screenLine(shown, runs: hdr) { print(line) }
         // The card names Sill's own display when the Desktop shows it (a Mac with no working screen).
         let onSills = kind == .desktop && picture == .display && headlessDisplay != nil && desktopOnSills(desktopStreamDisplay)
         status.update {
@@ -6302,22 +6345,62 @@ package final class StreamCoordinator {
         bringVirtualDesktopWindowsBack(to: newDisplay.bounds)
     }
 
-    // MARK: HDR on the Virtual Desktop (a trial; HDRPolicy)
+    // MARK: HDR (a trial; HDRPolicy)
 
-    /// What HDRPolicy's rules see now. `making`: the Virtual Desktop is about to be made, so there is no display yet.
-    private func hdrSeen(making: Bool = false) -> HDRPolicy.Seen {
+    /// What HDRPolicy's rules see now, of the stream of `source` (what streams, unless said). `making`: the Virtual Desktop is
+    /// about to be made, so there is no display yet.
+    private func hdrSeen(of source: StreamSource? = nil, making: Bool = false) -> HDRPolicy.Seen {
         let now = CFAbsoluteTimeGetCurrent()
         var s = HDRPolicy.Seen()
         s.choice = config.hdr
         s.macCan = hdrMacCan
         s.refused = hdrRefused
+        s.canMake = hdrCanMake && !hdrDisplayRefused
         s.software = useSoftwareEncoder && !testHDR
-        s.onSills = testVirtualDesktop ? desktopStreamDisplay == Self.testVirtualDesktopID : desktopOnSills(desktopStreamDisplay)
+        s.shown = hdrShown(source ?? active) ?? .none
         s.displayHDR = making ? nil : testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr
         s.devices = connections.keys.map { id in
             hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) } ?? .no
         }
         return s
+    }
+
+    /// The display that `source` shows; nil while that is not known (a window on no display, a display macOS lists no screen
+    /// for yet), when nothing is changed for it.
+    private func hdrShown(_ source: StreamSource) -> HDRPolicy.Shown? {
+        switch source {
+        case .none: return HDRPolicy.Shown.none
+        case .desktop:
+            guard !synthetic || testHDR, let id = desktopStreamDisplay else { return HDRPolicy.Shown.none }
+            return hdrShown(on: id)
+        case .window(let id):
+            guard !synthetic else { return HDRPolicy.Shown.none }
+            if let staged = stagedDisplay(of: id) { return .sills(hdr: staged.hdr) }
+            return Self.display(under: id).flatMap { hdrShown(on: $0) }
+        }
+    }
+
+    /// What display `id` is to HDR: Sill's as it was made, one of the Mac's own by what macOS says of it now.
+    private func hdrShown(on id: CGDirectDisplayID) -> HDRPolicy.Shown? {
+        if desktopOnSills(id) { return .sills(hdr: (testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr) == true) }
+        if testHDR { return .screen(room: testRooms[id] ?? 1) }
+        return VirtualStage.screen(for: id).map { .screen(room: Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue)) }
+    }
+
+    /// The display window `id` is staged on now.
+    private func stagedDisplay(of id: CGWindowID) -> VirtualDisplay? {
+        virtualDisplay && stage.isStaged && stage.placement?.windowID == id ? stage.display : nil
+    }
+
+    /// Whether the display window `id` is put on is to be an HDR one: where the screen it came from is (`cameFrom`: its frame
+    /// before Sill moved it, for one not staged yet). A screen not known now leaves the display as it is.
+    private func stageHDR(for id: CGWindowID, cameFrom frame: CGRect? = nil) -> Bool {
+        let made = stage.display.map(\.hdr)
+        let from = stage.placement.flatMap { $0.windowID == id ? $0.originalFrame : nil } ?? frame
+        guard let home = from.flatMap({ Self.display(under: $0) }).flatMap({ hdrShown(on: $0) }) else { return made ?? false }
+        var seen = hdrSeen(of: .window(id))
+        seen.displayHDR = made
+        return HDRPolicy.stageHDR(seen, home: home)
     }
 
     /// A device connected: its hello is waited for, and looked at again once it is late.
@@ -6330,42 +6413,56 @@ package final class StreamCoordinator {
         }
     }
 
-    /// While HDR is chosen, the hellos still on their way, a second at most: a Virtual Desktop made before them would be an
-    /// ordinary one, and made anew a moment later.
+    /// While HDR is chosen and something here is HDR (the Virtual Desktop about to show, or a screen), the hellos still on
+    /// their way, a second at most: a Virtual Desktop made before them would be an ordinary one, and made anew a moment later,
+    /// and a screen's stream would start twice.
     private func hdrHellos() async {
-        guard hdrSeen().wanted, catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice else { return }
+        guard hdrSeen().wanted, catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice || hdrScreens() else { return }
         let end = CFAbsoluteTimeGetCurrent() + HDRPolicy.helloWait
         while hdrSeen().devices.contains(.waiting), CFAbsoluteTimeGetCurrent() < end, !shuttingDown {
             try? await Task.sleep(for: .milliseconds(20))
         }
     }
 
-    /// The choice, a device or the display changed: the Virtual Desktop made anew when it has to be (its own rule, spaced as
+    /// Whether any screen of the Mac's own is an HDR one now.
+    private func hdrScreens() -> Bool {
+        if testHDR { return testRooms.values.contains { HDRPolicy.isHDR(room: $0) } }
+        guard !synthetic else { return false }
+        return NSScreen.screens.contains { HDRPolicy.isHDR(room: Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue)) }
+    }
+
+    /// Once a second while a device is connected: whether what shows went to HDR or back under the stream (High Dynamic Range
+    /// turned on or off in System Settings, the window dragged to another screen, a monitor whose modes changed). macOS says none
+    /// of it for a window, and its display callback can come before its screens say the new room. The same answer in two looks
+    /// running, so that a window on its way across starts nothing.
+    private func hdrLook() {
+        guard config.hdr.isOn, hdrMacCan, !switching, hdrOwes() else { hdrOwed = false; return }
+        guard hdrOwed else { hdrOwed = true; return }
+        hdrOwed = false
+        lookAtHDR()
+    }
+
+    /// The stream runs another way than it should, or its window's display is to be made the other way.
+    private func hdrOwes() -> Bool {
+        guard active != .none, !placeholderStreams, hdrShown(active) != nil else { return false }
+        if case .window(let id) = active, let staged = stagedDisplay(of: id), staged.hdr != stageHDR(for: id) { return true }
+        return HDRPolicy.runs(hdrSeen()) != hdrRuns
+    }
+
+    /// The choice, a device or a display changed: the Virtual Desktop made anew when it has to be (its own rule, spaced as
     /// every change of it), else the stream started again when it should run the other way. Nothing during a switch, whose end
     /// looks again.
     private func lookAtHDR() {
         guard !shuttingDown else { return }
         publishHDR()
         guard !switching, !virtualDesktopChanging else { return }
-        let seen = hdrSeen()
-        if HDRPolicy.remakes(seen), desktopLife.role == .virtualDesktop { lookAtVirtualDesktop(); return }
+        if HDRPolicy.remakes(hdrSeen()), desktopLife.role == .virtualDesktop { lookAtVirtualDesktop(); if active == .desktop { return } }
         // The last device leaving ends the stream anyway: never started again for that.
-        guard active == .desktop, !connections.isEmpty, !placeholderStreams, HDRPolicy.runs(seen) != hdrRuns else { return }
+        guard !connections.isEmpty, hdrOwes() else { return }
         Task { @MainActor in
-            guard self.active == .desktop, !self.connections.isEmpty, !self.switching, !self.virtualDesktopChanging, !self.placeholderStreams,
-                  HDRPolicy.runs(self.hdrSeen()) != self.hdrRuns else { return }
-            await self.select(.desktop)
+            guard !self.connections.isEmpty, !self.switching, !self.virtualDesktopChanging, !self.shuttingDown, self.hdrOwes() else { return }
+            await self.select(self.active)      // a restart: nothing comes forward on the Mac
         }
-    }
-
-    /// The pipeline could not start in HDR: one line, HDR off until it is chosen again, and the Desktop's one more try
-    /// (`startDesktopAgain`) starts it with today's picture. `error` as it came, for the caller to throw on.
-    private func hdrFailed(_ hdr: HDRChoice, _ what: String, _ error: Error) -> Error {
-        if hdr.isOn {
-            print(HDRPolicy.refusedLine(what))
-            hdrRefused = true
-        }
-        return error
     }
 
     /// The second the stats line just closed, while HDR streams: whether the encoder holds the rate, told to every device.
@@ -6495,11 +6592,11 @@ package final class StreamCoordinator {
         return true
     }
 
-    /// The HDR display was not made or never came up (`why`): one line, HDR off until it is chosen again, and the Virtual
+    /// The HDR display was not made or never came up (`why`): one line, no HDR display until it is chosen again, and the Virtual
     /// Desktop made at once as the ordinary one it always was, so the Desktop never goes without it.
     private func makeWithoutHDR(_ why: String) async {
-        print(HDRPolicy.refusedLine("the Virtual Desktop could not be made as an HDR display (\(why))"))
-        hdrRefused = true
+        print(HDRPolicy.displayRefusedLine("the Virtual Desktop could not be made as an HDR display (\(why))"))
+        hdrDisplayRefused = true
         await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
     }
 
