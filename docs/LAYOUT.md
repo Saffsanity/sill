@@ -57,7 +57,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
   `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
-  0.7.1"; pure, `Tests/checks/version-txt`), `AddressParser.swift`, `SafeText.swift`, `NameRules.swift` (every name's cleaning, NFC, the
+  0.7.1"; pure, `Tests/checks/version-txt`), `AddressParser.swift`, `SafeText.swift` (one clean line of what a peer says; an emoji
+  of joined parts kept whole, `EmojiJoins`), `NameRules.swift` (every name's cleaning, NFC, the
   Mac's own name at most 63 bytes, a device's own name; docs/names-plan.md, Tests/checks/names).
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,

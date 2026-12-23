@@ -154,7 +154,7 @@ def from_a_device(out):
         link = next((re.search(r"(sill://pair\S+)", l).group(1) for _, l in h.lines if re.search(r"sill://pair\S+", l)), None)
         idp, idu = os.path.join(out, "apps.idP"), os.path.join(out, "apps.idU")
         if link:
-            pair = subprocess.run([sys.executable, "-I", live.CLIENT, h.port, "2", "none", f"--pair-url={link}", f"--identity={idp}"],
+            pair = subprocess.run([sys.executable, "-I", live.CLIENT, h.port, "2", "none", f"--pair-url={link}", f"--identity={idp}", "--device=Paired iPad"],
                                   capture_output=True, text=True, timeout=30, env={**os.environ, **live.BASE_ENV})
             open(os.path.join(out, "apps-pair.client.log"), "w").write(pair.stdout + pair.stderr)
         u, ru = client(h, out, "apps-u", 2, ["none", "--tls", f"--identity={idu}", "--pin=none", "--device=Unpaired iPad",

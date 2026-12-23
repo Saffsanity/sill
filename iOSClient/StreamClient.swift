@@ -1971,7 +1971,27 @@ final class StreamClient: ObservableObject {
 
     /// What the status line calls the Mac we are connected to (or were, if it dropped): its Bonjour
     /// name, its saved name, or the address dialed.
-    var hostName = "Mac"
+    var hostName = "Mac" { didSet { followedRow = nil } }
+
+    /// The name the network lists this session's Mac under now, once that is no longer `hostName` (SessionRow: the Mac got a
+    /// new name while this device streams); nil until then, and again with each session.
+    private var followedRow: String?
+    /// The network row the session's moves look for.
+    private var sessionRowName: String { followedRow ?? hostName }
+
+    /// The session's Mac may be listed under another name than before (`sessionRowName`). A reconnect goes by it too, where
+    /// the row is proven to be the saved Mac's. Main thread.
+    private func followSessionRow() {
+        guard connected, sessionListed else { return }
+        let rows = macs.filter { $0.route == .network }.map { (name: $0.name, macID: $0.macID) }
+        guard let row = SessionRow.find(rows, pinned: sessionPinnedMacID, known: sessionRowName, said: listedMacName),
+              row.name != sessionRowName else { return }
+        #if DEBUG
+        print("path: the network lists this session's Mac as \(row.name) now, no longer \(sessionRowName)\(row.proven ? "" : " (by the name it gives itself)")")
+        #endif
+        followedRow = row.name
+        if row.proven { session?.bonjourName = row.name }
+    }
 
     static func serviceName(of result: NWBrowser.Result) -> String {
         if case .service(let name, _, _, _) = result.endpoint { return name }
@@ -2453,8 +2473,9 @@ final class StreamClient: ObservableObject {
     private func moveToNetworkIfListed() {
         moveCheck?.cancel()
         moveCheck = nil
+        followSessionRow()
         guard connected, connectedDirectly, sessionListed, moving == nil, connection != nil,
-              let mac = macs.first(where: { $0.name == hostName && $0.route == .network }) else { return }
+              let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }) else { return }
         // A transfer of files belongs to this connection: the move waits for its end (`filesMovesResume`).
         guard !DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn) else { return }
         let now = ProcessInfo.processInfo.systemUptime
@@ -2897,7 +2918,7 @@ final class StreamClient: ObservableObject {
                 // Another Mac of this name, on the network while this one is reached over AWDL: the
                 // two share no link, so mDNS renamed neither. Not tried again while that listing lasts.
                 print("move to the network refused: \(hostName) on the network is another Mac")
-                refusedListing = sightings.since[hostName]
+                refusedListing = sightings.since[sessionRowName]
             } else {
                 // Sill relaunched on the Mac, most likely: the session's own connection is to the
                 // launch that went, and the reconnect joins the new one when that connection ends.
@@ -2934,7 +2955,7 @@ final class StreamClient: ObservableObject {
             if let row = homeMoveRow { homeMoveRows.refused.insert(row.id) }
         case .fromDirect:
             print("move to the network refused: \(hostName) on the network said goodbye (\(reason))")
-            refusedListing = sightings.since[hostName]
+            refusedListing = sightings.since[sessionRowName]
         case .toCable:
             print("path: move refused: \(hostName) on the cable said goodbye (\(reason))")
             refusedCable = upListing
@@ -3175,6 +3196,7 @@ final class StreamClient: ObservableObject {
     private func followBestPath() {
         pathCheck?.cancel()
         pathCheck = nil
+        followSessionRow()
         guard connected, connection != nil, sessionListed else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let input = pathInput(now: now)
@@ -3205,14 +3227,14 @@ final class StreamClient: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, at - now), execute: work)
             }
         case .moveTo(.wired, let interface):
-            guard let mac = macs.first(where: { $0.name == hostName && $0.route == .network }), let wired = wiredDial(for: mac) else { return }
+            guard let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }), let wired = wiredDial(for: mac) else { return }
             // A move up while a transfer of files runs waits for its end; a path gone never waits.
             guard !DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn) else { return }
             #if DEBUG
             lastKept = nil
             print(input.upFailures > 0 ? "path: the cable is still listed: moving the session to \(interface) again (\(input.upFailures) did not complete)"
                   : "path: the cable appeared: moving the session to \(interface)")
-            print("path: dialing \(hostName) on \(wired.via)")
+            print("path: dialing \(sessionRowName) on \(wired.via)")
             #endif
             lastMoveUp = now
             upListing = input.wiredSince
@@ -3236,11 +3258,11 @@ final class StreamClient: ObservableObject {
 
     /// The session as DiscoveryPolicy.pathPlan reads it. Main thread.
     private func pathInput(now: Double) -> DiscoveryPolicy.PathInput {
-        let listing = paths.wiredSince[hostName]
+        let listing = paths.wiredSince[sessionRowName]
         return DiscoveryPolicy.PathInput(now: now, route: connectedDirectly ? .direct : route, dead: sessionDead,
                                          pathReported: pathSignals.reported, pathHinted: pathSignals.hinted, lastPong: lastPongAt,
-                                         wired: paths.wired[hostName], wiredSince: listing,
-                                         wifi: DiscoveryPolicy.freshWifi(paths, name: hostName, now: now),
+                                         wired: paths.wired[sessionRowName], wiredSince: listing,
+                                         wifi: DiscoveryPolicy.freshWifi(paths, name: sessionRowName, now: now),
                                          lastUp: lastMoveUp, lastDown: lastMoveDown, refusedCable: refusedCable,
                                          upFailures: failedUps.map { $0.listing == listing ? $0.count : 0 } ?? 0,
                                          remote: session?.route.isRemote ?? false)
@@ -3251,12 +3273,12 @@ final class StreamClient: ObservableObject {
     /// its Wi-Fi interface (`wifiDial`). From now on what this device sends waits (`holdSends`) and
     /// goes out on the new connection first. False when there is no row to dial. Main thread.
     private func moveToWifi(_ interface: String, now: Double, why: String) -> Bool {
-        let listed = macs.first { $0.name == hostName && $0.route == .network && paths.wifi[hostName] != nil }
-        guard let mac = listed ?? lastWifiRow[hostName], let old = connection, let dial = wifiDial(for: mac) else { return false }
+        let listed = macs.first { $0.name == sessionRowName && $0.route == .network && paths.wifi[sessionRowName] != nil }
+        guard let mac = listed ?? lastWifiRow[sessionRowName], let old = connection, let dial = wifiDial(for: mac) else { return false }
         #if DEBUG
         lastKept = nil
         print("path: \(why)")
-        print("path: dialing \(hostName) on \(dial.via)")
+        print("path: dialing \(sessionRowName) on \(dial.via)")
         #endif
         lastMoveDown = now
         holdSends(old)
@@ -3276,12 +3298,12 @@ final class StreamClient: ObservableObject {
         case .wifi:
             return moveToWifi(interface, now: now, why: "the cable went away with the connection: reconnecting over Wi\u{2011}Fi on \(interface) now")
         case .wired:
-            guard let mac = macs.first(where: { $0.name == hostName && $0.route == .network }), let wired = wiredDial(for: mac),
+            guard let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }), let wired = wiredDial(for: mac),
                   let fallback = mac.endpoint, let old = connection else { return false }
             #if DEBUG
             lastKept = nil
             print("path: the connection went away, the cable did not: reconnecting over it on \(interface) now")
-            print("path: dialing \(hostName) on \(wired.via), then the row as listed")
+            print("path: dialing \(sessionRowName) on \(wired.via), then the row as listed")
             #endif
             lastMoveUp = now
             holdSends(old)
@@ -3313,6 +3335,7 @@ final class StreamClient: ObservableObject {
     /// words that goodbye deserves rather than after a dial to a Mac that is going). Main thread.
     private func rescue(from c: NWConnection) -> Bool {
         guard connected, sessionListed, goodbye == nil else { return false }
+        followSessionRow()
         // The remote connection went while the move home is under way (the hotspot dropped as the
         // home Wi-Fi joined): the move carries the session, without a fence (nothing sent on a dead
         // connection comes back). What the device sends waits from this moment: unlike a move to
@@ -4842,7 +4865,12 @@ final class StreamClient: ObservableObject {
                     let loads = WindowOrderKeys.loads(was: self.listedMacName, now: list.macName)
                     self.listedMacName = list.macName
                     // The Mac renamed while connected keeps its order (WindowOrderKeys); a new session loads it.
-                    if loads { self.loadWindowOrder() } else { self.persistWindowOrder() }
+                    if loads { self.loadWindowOrder() } else {
+                        self.persistWindowOrder()
+                        // Its row may have been listed under the new name before this list said it.
+                        self.moveToNetworkIfListed()
+                        self.followBestPath()
+                    }
                 }
                 self.retitleSession()
                 let previous = self.active

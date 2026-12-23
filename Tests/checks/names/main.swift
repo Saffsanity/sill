@@ -24,8 +24,27 @@ check("clean: NFC, so one name typed two ways is one, scalar for scalar",
 check("clean: at most 64 characters, an emoji or an accented letter kept whole",
       N.clean(String(repeating: "🇫🇷", count: 70)) == String(repeating: "🇫🇷", count: 64)
       && N.clean(String(repeating: "e\u{0301}", count: 70)) == String(repeating: "\u{00E9}", count: 64))
-// SafeText removes the zero-width joiner (a format character), so a joined emoji shows as its parts: as before names.
-check("clean: a joined emoji shows as its parts (SafeText's rule, unchanged)", N.clean("👩‍💻") == "👩💻")
+// An emoji made of joined parts stays one (SafeText.EmojiJoins): scalar for scalar, and one character.
+for (what, e) in [("a technologist", "👩‍💻"), ("with a skin tone", "👩🏽‍🚀"), ("a family of four", "👨‍👩‍👧‍👦"), ("the rainbow flag", "🏳️‍🌈"),
+                  ("a kiss with two skin tones", "👩🏻‍❤️‍💋‍👨🏿"), ("a pirate flag", "🏴‍☠️"), ("a runner facing right", "🏃🏾‍♀️‍➡️"),
+                  ("Scotland's flag", "🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}")] {
+    let name = "Noah \(e) Mac"
+    check("clean: \(what) stays whole", Array(N.clean(name).unicodeScalars) == Array(name.unicodeScalars) && N.clean(e).count == 1)
+}
+check("clean: two joined emoji beside each other stay two", N.clean("👨‍👩‍👧‍👦👨‍👩‍👧‍👦") == "👨‍👩‍👧‍👦👨‍👩‍👧‍👦" && N.clean("👨‍👩‍👧‍👦👨‍👩‍👧‍👦").count == 2)
+// Anywhere else the joiner and the tags are hidden characters, and go.
+let j = "\u{200D}"
+check("clean: a joiner between letters, digits or at an end goes",
+      N.clean("Stu\(j)dio") == "Studio" && N.clean("1\(j)2") == "12" && N.clean("\(j)👩\(j)") == "👩" && N.clean("👩\(j) 💻") == "👩 💻"
+      && N.clean("👩\(j)a") == "👩a" && N.clean("a\(j)👩") == "a👩" && N.clean("👩\(j)\(j)💻") == "👩💻" && N.clean("©\(j)®") == "©®")
+check("clean: a joiner that joins only a skin tone goes", Array(N.clean("👩\(j)🏽").unicodeScalars).count == 2)
+check("clean: other hidden characters inside an emoji go still", N.clean("👩\u{200B}💻") == "👩💻" && N.clean("👩\u{202E}\(j)💻") == "👩💻")
+check("clean: at most three joins in a row, so one character holds no endless name",
+      N.clean(Array(repeating: "👩", count: 500).joined(separator: j)).unicodeScalars.filter { $0.value == 0x200D }.count == 3)
+check("clean: tags that make no flag there is go", N.clean("🏴\u{E0068}\u{E0069}\u{E007F}") == "🏴" && N.clean("Mac\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}") == "Mac"
+      && N.clean("🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}") == "🏴")
+check("macName: a joined emoji never cut in its parts", N.macName(String(repeating: "a", count: 55) + "👩‍💻") == String(repeating: "a", count: 55)
+      && N.macName(String(repeating: "a", count: 52) + "👩‍💻").count == 53)
 check("clean: nothing printable is empty", N.clean("\u{202E}\u{200B}\n ") == "")
 check("macName: at most 63 bytes of UTF-8", N.macName(String(repeating: "a", count: 70)).utf8.count == 63)
 check("macName: cut by whole characters (emoji, accents, CJK)",
@@ -244,6 +263,27 @@ for _ in 0..<20_000 {
 check("20,000 random histories hold every invariant", violations == 0)
 
 // The window order: under the saved Mac's ID, so the Mac's new name keeps it; a nickname never moves it.
+// The Mac renamed while a device streams: the session's moves look for its row under the new name.
+do {
+    typealias R = SessionRow
+    func found(_ r: (name: String, proven: Bool)?) -> String { r.map { "\($0.name)\($0.proven ? "!" : "")" } ?? "none" }
+    check("row: not renamed, the same row", found(R.find([("Mac mini", "M1"), ("Den", "M2")], pinned: "M1", known: "Mac mini", said: "Mac mini")) == "Mac mini!")
+    check("row: renamed, the row its tag proves, whatever the list says yet",
+          found(R.find([("Den", "M2"), ("Studio", "M1")], pinned: "M1", known: "Mac mini", said: "Mac mini")) == "Studio!")
+    check("row: both names listed for a moment: the one it goes by", found(R.find([("Studio", "M1"), ("Mac mini", "M1")], pinned: "M1", known: "Mac mini", said: "Studio")) == "Mac mini!")
+    check("row: two new rows of it: the one it calls itself", found(R.find([("Old", "M1"), ("Studio", "M1")], pinned: "M1", known: "Mac mini", said: "Studio")) == "Studio!")
+    check("row: its new name taken by another Mac, itself listed with a number",
+          found(R.find([("Studio", "M2"), ("Studio (2)", "M1")], pinned: "M1", known: "Mac mini", said: "Studio")) == "Studio (2)!")
+    check("row: a known name another Mac's now: the proven row", found(R.find([("Mac mini", "M2"), ("Studio", "M1")], pinned: "M1", known: "Mac mini", said: "Studio")) == "Studio!")
+    check("row: pinned, its tag not read yet: by the name it gives itself", found(R.find([("Studio", nil)], pinned: "M1", known: "Mac mini", said: "Studio")) == "Studio")
+    check("row: pinned, never a row proven another's", found(R.find([("Studio", "M2"), ("Mac mini", "M2")], pinned: "M1", known: "Mac mini", said: "Studio")) == "none")
+    check("row: a Mac not saved: its name while listed", found(R.find([("Mac mini", nil), ("Studio", nil)], pinned: nil, known: "Mac mini", said: "Studio")) == "Mac mini")
+    check("row: a Mac not saved, renamed: the name it gives itself", found(R.find([("Studio", nil), ("Den", "M2")], pinned: nil, known: "Mac mini", said: "Studio")) == "Studio")
+    check("row: a Mac not saved, that name a saved Mac's: none", found(R.find([("Studio", "M2")], pinned: nil, known: "Mac mini", said: "Studio")) == "none")
+    check("row: a session with no saved key keeps its row, whoever's tag it has", found(R.find([("Mac mini", "M2")], pinned: nil, known: "Mac mini", said: "")) == "Mac mini")
+    check("row: gone from the network, or a list that says no name", found(R.find([("Den", nil), ("", nil)], pinned: nil, known: "Mac mini", said: "")) == "none"
+          && found(R.find([], pinned: "M1", known: "Mac mini", said: "Studio")) == "none")
+}
 check("the order of a pinned session: by its Mac ID", WindowOrderKeys.key(macID: "M1", listed: "Studio") == WindowOrderKeys.key(macID: "M1", listed: "Mac mini"))
 check("…read from its ID, then the name builds before kept it under",
       WindowOrderKeys.reads(macID: "M1", listed: "Studio") == ["Sill.windowOrder.id.M1", "Sill.windowOrder.Studio"])

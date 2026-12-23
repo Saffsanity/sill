@@ -9,12 +9,36 @@ I = "iOSClient/Names.swift"
 W = "Sources/StreamProtocol/Compatibility.swift"
 V = "Sources/StreamProtocol/Viewport.swift"
 P = "Sources/SillHost/HostIdentity.swift"
+T = "Sources/StreamProtocol/SafeText.swift"
 M = [
     # The window order's key
     ("the order by name though pinned", I, '        if let macID, !macID.isEmpty { return "Sill.windowOrder.id." + macID }\n', ''),
     ("the order before names never read", I, '        return own == byName ? [own] : [own, byName]', '        return [own]'),
     ("the Mac renamed: its order loaded afresh", I, '    static func loads(was: String, now: String) -> Bool { was.isEmpty && !now.isEmpty }',
      '    static func loads(was: String, now: String) -> Bool { !now.isEmpty }'),
+    # The row of a Mac renamed while a device streams
+    ("row: by its name alone, as before", I, '            if let row = its.first(where: { $0.name == known }) ?? its.first(where: { $0.name == said }) ?? its.first { return (row.name, true) }\n', ''),
+    ("row: moved off a name still listed", I, 'its.first(where: { $0.name == known }) ?? its.first', 'its.first'),
+    ("row: any new row before the one it calls itself", I, ' ?? its.first(where: { $0.name == said }) ?? its.first {', ' ?? its.first {'),
+    ("row: only under the names it is known by", I, ' ?? its.first(where: { $0.name == said }) ?? its.first {', ' ?? its.first(where: { $0.name == said }) {'),
+    ("row: another saved Mac's taken", I, '        let open = rows.filter { $0.macID == nil }', '        let open = rows'),
+    ("row: a session with no saved key loses its row", I, '        if pinned == nil, rows.contains(where: { $0.name == known }) { return (known, false) }\n', ''),
+    ("row: a pinned session on another's row", I, '        if pinned == nil, rows.contains', '        if rows.contains'),
+    ("row: the name it gives itself not looked for", I, '        if !said.isEmpty, open.contains(where: { $0.name == said }) { return (said, false) }\n', ''),
+    ("row: a list with no name", I, '        if !said.isEmpty, open', '        if open'),
+    # An emoji of joined parts
+    ("joins: none kept, as before", T, "            inRow += 1\n            return true\n", "            return false\n"),
+    ("joins: every joiner kept", T, "guard before >= 0, Self.part(all[before]), i + 1 < all.count, Self.part(all[i + 1]), inRow < Self.most else { return false }", "guard before >= 0 else { return false }"),
+    ("joins: before anything", T, "i + 1 < all.count, Self.part(all[i + 1]), inRow", "inRow"),
+    ("joins: after anything", T, "guard before >= 0, Self.part(all[before]), i + 1", "guard before >= 0, i + 1"),
+    ("joins: no end to them", T, ", inRow < Self.most else", " else"),
+    ("joins: two at most", T, "static let most = 3", "static let most = 2"),
+    ("joins: counted over the whole name", T, "                else if Self.part(s), i > 0, all[i - 1].value != Self.joiner { inRow = 0 }   // the next emoji begins\n", ""),
+    ("joins: not after a skin tone or a picture mark", T, "            while before >= 0, Self.modifies(all[before]) { before -= 1 }\n", ""),
+    ("joins: digits and (c) count as emoji", T, "s.value >= 0x203C && s.properties.isEmoji", "s.properties.isEmoji"),
+    ("joins: a skin tone counts as an emoji", T, " && !s.properties.isEmojiModifier }", " }"),
+    ("joins: Scotland's flag black", T, "                tagsUntil = i + 1 + tags.count\n", ""),
+    ("joins: tags without their end", T, " + [0xE007F] }", " }"),
     # NameRules
     ("clean: no NFC", S, "let composed = label.precomposedStringWithCanonicalMapping", "let composed = label"),
     ("macName: no 63-byte cut", S, "        while name.utf8.count > bonjourBytes { name.removeLast() }\n", ""),
