@@ -428,7 +428,7 @@ let unlock = body(coord, "        if !now.locked {\n            lookAtDisplays()
 check(unlock.contains("releaseHeadlessDisplayIfDone()") && unlock.contains("arrangeMain()"),
       "A: an unlock looks again and releases Sill's display when a real screen works")
 check(body(coord, "    private func lockChanged() async {", 6000).contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
-let polled = body(coord, "    private func catalogPolled() {", 400)
+let polled = body(coord, "    private func catalogPolled() {", 800)
 check(polled.contains("WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }"), "A: the 2 s poll catches a lid the notification missed")
 let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 1000)
 if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: "self.lookAtVirtualDesktop()") {
