@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TEST ONLY: HDR on the Virtual Desktop (a trial, branch hdr-trial; the host's HDRPolicy) on five loopback test hosts, under
+"""TEST ONLY: HDR (a trial, branch hdr-trial; the host's HDRPolicy) on six loopback test hosts, under
 half a minute each, nothing made or captured. Each is a synthetic CLI host (the software encoder, no router, no screen) with
 SILL_TEST_DISPLAYS' two stops, the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP) and SILL_TEST_HDR: it says it can, and
 encodes its test pattern in 10 bits. A device whose screen shows HDR is a client whose hello says hdr 1 (--hdr); each client
@@ -14,6 +14,9 @@ reads the profile (main, main10) from the parameter sets it was sent.
 - capped: with the Virtual Desktop at the device's screen's own rate (vd-full-rate): PQ chosen, for a device whose screen says 60
   Hz: the HDR display is made at 60; its pattern drawn at 60 (SILL_TEST_PATTERN_HZ) with the Frame Rate limit 30: 30 taken a
   second of the 10-bit frames, evenly, the others left out.
+- screens: like for like, the Virtual Desktop off and PQ chosen. The first said screen is an HDR one: 10-bit from its first
+  stream. A step to the second, an ordinary one: today's picture; back: 10-bit. Its High Dynamic Range turned off: today's
+  picture within three seconds, the device having done nothing; on again: 10-bit.
 - cannot: a host that can't (no SILL_TEST_HDR), PQ chosen: nothing said of HDR in its settings, today's picture.
 
     Scripts/desktop-check/hdr.py OUT
@@ -112,6 +115,28 @@ def capped(out):
     verdict(len(rows) >= 5 and all(abs(a - 33.3) <= 0.3 and b - a <= 1 for *_, a, b in rows), "capped: 33.3 ms apart, the longest as the average")
 
 
+def screens(out):
+    h = Host(out, "hdr-screens", {**ENV, "SILL_TEST_HDR": "screen1=16@0,screen1=1@13,screen1=16@18"}, args=["--hdr=pq"])
+    try:
+        a, ra = client(h, out, "hdr-screens-a", 23, ["desktop", "--fps=30", "--device=iPhone Duo", "--hdr", "--next-display@5", "--next-display@9",
+                                                     "--expect=hdr=pq,hdrRunning=pq,hdrWithout=none,profile=main10"], 1); a.join()
+    finally:
+        h.stop()
+    one, two = "Built-in Retina Display", "DELL U2723QE"
+    first = streamed(h, 0, 5.5)
+    verdict([x[1:] for x in first] == [(one, "PQ")], f"screens: an HDR screen: 10-bit, from its first stream: {first}")
+    # The device's own clock starts at 1 s, so its steps come at about 6 and 10.
+    ways = [x[1:] for x in streamed(h, 5.5, 13)]
+    verdict(ways == [(two, "8-bit"), (one, "PQ")], f"screens: a step to an ordinary one, and back: {streamed(h, 5.5, 13)}")
+    off, on = streamed(h, 13, 18), streamed(h, 18)
+    verdict([x[1:] for x in off] == [(one, "8-bit")] and off[0][0] <= 16.5, f"screens: its High Dynamic Range off: {off}")
+    verdict([x[1:] for x in on] == [(one, "PQ")] and on[0][0] <= 21.5, f"screens: and on: {on}")
+    verdict(changes(h) == [], f"screens: no display made: {changes(h)}")
+    verdict(bool(h.all(r"^HDR: macOS says this screen goes to 16\.00 times white: sent in PQ\.")) and bool(h.all(r"^HDR: macOS says this screen goes to 1\.00 times white: sent in SDR, as it shows\.")),
+            "screens: a line for each")
+    verdict(profiles(ra) == ["main10", "main", "main10", "main", "main10"] and "EXPECT ok" in ra.get("out", ""), f"screens: what the device was sent: {profiles(ra)}")
+
+
 def cannot(out):
     h = Host(out, "hdr-cannot", ENV, args=["--virtual-desktop", "--hdr=pq"])
     try:
@@ -124,7 +149,7 @@ def cannot(out):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for run in (toggles, mixed, without, capped, cannot): run(out)
+    for run in (toggles, mixed, without, capped, screens, cannot): run(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1

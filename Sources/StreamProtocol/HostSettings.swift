@@ -104,7 +104,7 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// default. Any device sets it for every device, home or away (`HostSettingsChange.fillPicture`). Optional because it
     /// came tenth: nil is a host without it (the device shows no row and never sends it). Set after the initializer.
     public var fillPicture: Bool?
-    /// HDR on the Virtual Desktop (HDR.swift, a trial): `HDRChoice`'s word, "off", "hlg" or "pq"; off by default. A paired
+    /// HDR (HDR.swift, a trial): `HDRChoice`'s word, "off", "hlg" or "pq"; off by default. A paired
     /// device sets it for every device, as the Virtual Desktop's own switch (`HostSettingsChange.hdr`). Nil from a host
     /// without it and from a Mac that can't make an HDR display (HDRPolicy.macCan): the device shows no row and never sends
     /// it. Set after the initializer.

@@ -3,3 +3,4 @@ Sources/StreamProtocol/HostSettings.swift
 Sources/StreamProtocol/HDR.swift
 Sources/StreamProtocol/HDRDevices.swift
 Sources/SillHost/HDRPolicy.swift
+iOSClient/HDRTestPlan.swift

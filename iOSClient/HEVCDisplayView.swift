@@ -173,6 +173,9 @@ final class HEVCDisplayView: UIView {
         clock.register(in: window)
         clock.follow(window?.windowScene, stream: streamRate, counting: countsRefreshes)
         shownRenderer?.refreshes(fast: clock.asksFast)
+        #if DEBUG
+        if HDRTest.logs { HDRTest.look(self) }      // -SillHDRLog
+        #endif
     }
 
     override func layoutSubviews() {
@@ -338,13 +341,8 @@ final class HEVCDisplayView: UIView {
         return shape
     }
 
-    /// Thread-safe: AVSampleBufferDisplayLayer's enqueue/flush are documented as safe off main.
-    func apply(_ ps: ParameterSets) {
-        // The host repeats the parameter sets with every keyframe. Only a real change (a new source,
-        // a resize) needs a new format description and a blank layer; a repeat must not flicker.
-        let encoded = ps.encoded()
-        if encoded == lastParameterSets, formatDescription != nil { return }
-        lastParameterSets = encoded
+    /// The format of a stream's frames, made from its parameter sets alone, which say its colours and its curve too.
+    static func format(_ ps: ParameterSets) -> CMVideoFormatDescription? {
         let buffers = ps.sets.map { set -> UnsafeMutablePointer<UInt8> in
             let p = UnsafeMutablePointer<UInt8>.allocate(capacity: set.count)
             set.copyBytes(to: p, count: set.count)
@@ -352,16 +350,28 @@ final class HEVCDisplayView: UIView {
         }
         defer { buffers.forEach { $0.deallocate() } }
         let pointers = buffers.map { UnsafePointer($0) }
-        let sizes = ps.sets.map(\.count)
-
         var desc: CMVideoFormatDescription?
         let status = CMVideoFormatDescriptionCreateFromHEVCParameterSets(
             allocator: nil, parameterSetCount: pointers.count, parameterSetPointers: pointers,
-            parameterSetSizes: sizes, nalUnitHeaderLength: Int32(ps.nalUnitHeaderLength),
+            parameterSetSizes: ps.sets.map(\.count), nalUnitHeaderLength: Int32(ps.nalUnitHeaderLength),
             extensions: nil, formatDescriptionOut: &desc)
-        guard status == noErr, let desc else { print("format description failed: \(status)"); return }
+        if desc == nil { print("format description failed: \(status)") }
+        return desc
+    }
+
+    /// Thread-safe: AVSampleBufferDisplayLayer's enqueue/flush are documented as safe off main.
+    func apply(_ ps: ParameterSets) {
+        // The host repeats the parameter sets with every keyframe. Only a real change (a new source,
+        // a resize) needs a new format description and a blank layer; a repeat must not flicker.
+        let encoded = ps.encoded()
+        if encoded == lastParameterSets, formatDescription != nil { return }
+        lastParameterSets = encoded
+        guard let desc = Self.format(ps) else { return }
         formatDescription = desc
         waitingForKeyframe = true
+        #if DEBUG
+        print("display: the frames' format: \(HDRPicture.told(desc))")
+        #endif
         let curve = HDRPicture.curve(desc)
         let curveChanged = curve != hdr
         hdr = curve
@@ -385,13 +395,20 @@ final class HEVCDisplayView: UIView {
     }
 
     /// An HDR picture may be brighter than white; today's leaves the layer as it always was. Main thread.
+    /// Both of iOS's switches, on iOS 26 too. CALayer.h says that the newer one, `preferredDynamicRange`, gives a screen room over
+    /// white only for a layer whose own `contents` say how far over it they go, and that it asks for no layer but its own. This
+    /// layer has no contents: the picture is in a layer of iOS's inside it, which says 0, "untagged" (looked at on a Mac,
+    /// 2026-12-23). The older switch has no such condition. With the newer alone Noah's iPhone Duo stayed at 1 times white, 8 to be
+    /// had; whether this is why is for `-SillHDRTest 1` to say on that iPhone (HDRTest).
     private func showRange(_ curve: HDRChoice) {
-        if #available(iOS 26.0, *) {
-            displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard
-        } else {
-            displayLayer.wantsExtendedDynamicRangeContent = curve.isOn
-        }
+        var older = curve.isOn
         #if DEBUG
+        if asksOnlyTheNewerWay { older = false }
+        #endif
+        displayLayer.wantsExtendedDynamicRangeContent = older
+        if #available(iOS 26.0, *) { displayLayer.preferredDynamicRange = curve.isOn ? .high : .standard }
+        #if DEBUG
+        showsHDR = curve.isOn
         print("display: \(HDRWords.codec(curve))")
         #endif
         onHDR?(curve)
@@ -588,6 +605,9 @@ final class HEVCDisplayView: UIView {
             guard isKeyframe else { waitedCount += 1; return }
             waitingForKeyframe = false
         }
+        #if DEBUG
+        if HDRTest.logs, isKeyframe, hdr.isOn { measure(data, desc) }
+        #endif
 
         let count = data.count
         var block: CMBlockBuffer?
@@ -723,6 +743,20 @@ final class HEVCDisplayView: UIView {
     var stampsFrames = false
     /// The frame test (FrameTest, `bare`): no frame carries a time but Even Motion's, as before 2026-12-22.
     var bareFrames = false
+    /// The HDR test (HDRTest): the room over white asked for as before 2026-12-23. Before `apply`.
+    var asksOnlyTheNewerWay = false
+    /// An HDR picture shows (HDRTest.look). Main thread.
+    private(set) var showsHDR = false
+    /// `-SillHDRLog 1`: how many times white the last keyframe's brightest is (HDRTest.brightest). Main thread.
+    private(set) var brightest: Double?
+
+    /// On `renderQueue`: that keyframe measured, off it.
+    private func measure(_ frame: Data, _ format: CMVideoFormatDescription) {
+        HDRTest.measures.async { [weak self] in
+            let top = HDRTest.brightest(frame, format)
+            DispatchQueue.main.async { self?.brightest = top < 0 ? nil : top }
+        }
+    }
     /// When the picture was first interrupted, for the console's "back, N ms after" line.
     private var interruptedAt: CFTimeInterval?
     /// `-SillKeyframeLost <n>` (ContentView's harness contract): the first n keyframes that end a wait

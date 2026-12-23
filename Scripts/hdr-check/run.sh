@@ -2,8 +2,9 @@
 # HDR's picture from end to end without a display, a capture or the hardware encoder (the HDR trial): Sill's own encoder
 # (HEVCEncoder, its SOFTWARE session) on the 10-bit test pattern in 8 bits, HLG and PQ, and Sill's own device code on what
 # comes out (HDRPicture, KeyframePicture): the profile and the colours in the parameter sets, no data for each frame in HLG,
-# and an ordinary picture's white and grey back where they were. Local only, not in run-all: CI's Macs may have no 10-bit
-# software encoder. usage: Scripts/hdr-check/run.sh
+# an ordinary picture's white and grey back where they were, and 4 times white
+# still 4 times white after the encoder and the decoder. Local only, not in run-all: CI's Macs may have no 10-bit
+# software encoder. usage: Scripts/hdr-check/run.sh [--write]   (--write: iOSClient/HDRTestFrames.swift, the HDR test's picture, made anew)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 out="$root/.build/hdr-check"
@@ -11,9 +12,9 @@ rm -rf "$out/src"; mkdir -p "$out/src"
 cd "$root"
 for f in Sources/StreamProtocol/*.swift \
     Sources/SillHost/{HEVCEncoder,EncoderMailbox,EncoderSlowState,EncoderSecondPlace,Stats,SyntheticCapture,HDRPolicy}.swift \
-    iOSClient/{HDRPicture,KeyframePicture,KeyframeRecovery,ConnectionList}.swift; do
+    iOSClient/{HDRPicture,HDRTestPlan,KeyframePicture,KeyframeRecovery,ConnectionList}.swift; do
     sed -e '/^import StreamProtocol$/d' "$f" > "$out/src/$(basename "$f")"
 done
 cp Scripts/hdr-check/main.swift "$out/src/main.swift"
 swiftc -O -package-name sill "$out"/src/*.swift -o "$out/hdr-check"
-"$out/hdr-check"
+if [ "${1:-}" = "--write" ]; then "$out/hdr-check" --write iOSClient/HDRTestFrames.swift; else "$out/hdr-check"; fi

@@ -1,8 +1,9 @@
 import Foundation
 
-// HDR on the Virtual Desktop, a trial (branch hdr-trial; Noah, 2026-12-22: "Can we have a switch to toggle between the
+// HDR, a trial (branch hdr-trial; Noah, 2026-12-22: "Can we have a switch to toggle between the
 // three? I want to think more about HLG vs PQ"): the three-way choice, what the two sides say of it, the notice's three
 // ways out, and every sentence a person reads. The setting is called Color and its values SDR, HLG and PQ (Noah, 2026-12-23);
+// what is HDR on the Mac is HDR on the device, and nothing else (Noah, 2026-12-23: "like for like");
 // the wire, the saved key and the command line keep `hdr` and "off". The Mac's rules are HDRPolicy's; which
 // devices show it, HDRDevices'.
 //
@@ -103,10 +104,8 @@ public enum HDRWords {
 
     // MARK: A device's Settings, Picture and Display, under Virtual Desktop
 
-    public static func footnote(virtualDesktopOn: Bool, mac: String) -> String {
-        virtualDesktopOn
-            ? "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games on the Virtual Desktop. Try both. SDR is the standard picture; windows and \(mac)’s own screens always use it."
-            : "Turn on Virtual Desktop to choose HLG or PQ."
+    public static func footnote(mac: String) -> String {
+        "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
     }
 
     /// Another connected device's screen can't show HDR (`HDRState.without`).
@@ -137,7 +136,7 @@ public enum HDRWords {
 
     // MARK: Sill for Mac's Settings › Displays, Virtual Desktop
 
-    public static let macFootnote = "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. They need an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
+    public static let macFootnote = "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. They work on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. They need an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
     /// After the Virtual Desktop's size and rate while HDR streams: "Showing 1402 × 850 at 120 Hz, HDR".
     public static let macStatus = ", HDR"
 

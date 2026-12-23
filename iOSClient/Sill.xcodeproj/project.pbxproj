@@ -128,6 +128,9 @@
 		A1000001000000000000A7E1 /* MacTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7E1 /* MacTrust.swift */; };
 		A1000001000000000000AD51 /* HDRPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD51 /* HDRPicture.swift */; };
 		A1000001000000000000AD52 /* HDRNoticeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD52 /* HDRNoticeCard.swift */; };
+		A1000001000000000000AD54 /* HDRTestPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD54 /* HDRTestPlan.swift */; };
+		A1000001000000000000AD55 /* HDRTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD55 /* HDRTest.swift */; };
+		A1000001000000000000AD56 /* HDRTestFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD56 /* HDRTestFrames.swift */; };
 		A1000001000000000000A7E2 /* StreamClient+Trust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7E2 /* StreamClient+Trust.swift */; };
 		A1000001000000000000A015 /* SessionLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F015 /* SessionLink.swift */; };
 		A1000001000000000000A190 /* MicrophoneSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F190 /* MicrophoneSender.swift */; };
@@ -294,6 +297,9 @@
 		A1000001000000000000F7E1 /* MacTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTrust.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD51 /* HDRPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRPicture.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD52 /* HDRNoticeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRNoticeCard.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD54 /* HDRTestPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestPlan.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD55 /* HDRTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTest.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD56 /* HDRTestFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestFrames.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7E2 /* StreamClient+Trust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Trust.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F015 /* SessionLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionLink.swift; sourceTree = "<group>"; };
 		A1000001000000000000F190 /* MicrophoneSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneSender.swift; sourceTree = "<group>"; };
@@ -455,6 +461,9 @@
 				A1000001000000000000F7E1 /* MacTrust.swift */,
 				A1000001000000000000FD51 /* HDRPicture.swift */,
 				A1000001000000000000FD52 /* HDRNoticeCard.swift */,
+				A1000001000000000000FD54 /* HDRTestPlan.swift */,
+				A1000001000000000000FD55 /* HDRTest.swift */,
+				A1000001000000000000FD56 /* HDRTestFrames.swift */,
 				A1000001000000000000F7E2 /* StreamClient+Trust.swift */,
 				A1000001000000000000F015 /* SessionLink.swift */,
 				A1000001000000000000F190 /* MicrophoneSender.swift */,
@@ -725,6 +734,9 @@
 				A1000001000000000000A7E1 /* MacTrust.swift in Sources */,
 				A1000001000000000000AD51 /* HDRPicture.swift in Sources */,
 				A1000001000000000000AD52 /* HDRNoticeCard.swift in Sources */,
+				A1000001000000000000AD54 /* HDRTestPlan.swift in Sources */,
+				A1000001000000000000AD55 /* HDRTest.swift in Sources */,
+				A1000001000000000000AD56 /* HDRTestFrames.swift in Sources */,
 				A1000001000000000000A7E2 /* StreamClient+Trust.swift in Sources */,
 				A1000001000000000000A015 /* SessionLink.swift in Sources */,
 				A1000001000000000000A190 /* MicrophoneSender.swift in Sources */,

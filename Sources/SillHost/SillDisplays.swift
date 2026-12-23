@@ -93,7 +93,7 @@ final class SillDisplays {
     /// of the role's old one, which its owner removed first; `otherModes`: more sizes listed beside it (none: macOS lists
     /// such a mode as not usable, probes P2 and P2b); `backing`: pixels each way its backing holds at least, so the live
     /// display can take another size in place (the Virtual Desktop's: VirtualDesktopSize.backing; none: its own);
-    /// `hdr`: an HDR display from its first settings (HDRPolicy: the Virtual Desktop's alone);
+    /// `hdr`: an HDR display from its first settings (HDRPolicy: the Virtual Desktop's, and a window's that came from an HDR screen);
     /// `beside`: how many of the role's are kept beside it (`waitUntilUp`'s alone). A
     /// throw is VirtualDisplay's (a missing private method, a size out of bounds, a mode refused), with the guard's marker
     /// taken back as a make that failed. The display is online a moment later (`waitUntilUp`).

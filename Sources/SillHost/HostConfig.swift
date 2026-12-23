@@ -299,7 +299,7 @@ package struct HostConfig: Equatable, Sendable {
     /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
     package var fillPicture = true
 
-    /// HDR on the Virtual Desktop (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in HLG or
+    /// HDR (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in HLG or
     /// PQ, while every connected device's screen shows HDR. Off in both `standard` and `app` until Noah has compared the
     /// two. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=hlg|pq`) and from a paired device's
     /// Settings, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`). A change makes the Virtual
