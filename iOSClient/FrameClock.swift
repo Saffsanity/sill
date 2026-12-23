@@ -60,6 +60,13 @@ final class FrameClock {
     static let even = UserDefaults.standard.bool(forKey: "SillEvenPicture")
     /// This clock's own (the frame test sets it for a case, before the first frame).
     var evens = FrameClock.even
+    /// `-SillEvenLead <ms>`: how long before a refresh a frame must have come to be given it, in place of FramePace.ready: which
+    /// is right on a device is what the frame test finds out. In every build, as the cushion.
+    static let lead: Double = {
+        let ms = UserDefaults.standard.double(forKey: "SillEvenLead")
+        return ms > 0 && ms <= 40 ? ms / 1000 : FramePace.ready
+    }()
+    var lead = FrameClock.lead
 
     // MARK: From main
 
@@ -132,13 +139,13 @@ final class FrameClock {
         let starts = hasLink && !ticking && motion.moves(at: t)
         if starts { ticking = true; tickedAt = t }
         // Counted against the refresh it can be ready for, as the cushion counts.
-        counts.came(at: t + FramePace.ready, own: own, clocked: ticking && turn == nil)
+        counts.came(at: t + lead, own: own, clocked: ticking && turn == nil)
         if let grid = running(at: t) {
             if own, Self.saysShown {
                 underway.append((t, stamp, turn?.held ?? false))      // placed when the screen says when it was shown
                 if underway.count > 16 { underway.removeFirst() }
             } else {
-                counts.placed(at: turn?.refresh ?? grid.refresh(from: t + FramePace.ready), stamp: stamp, interval: grid.interval,
+                counts.placed(at: turn?.refresh ?? grid.refresh(from: t + lead), stamp: stamp, interval: grid.interval,
                               held: turn?.held ?? false, cushioned: turn != nil)
             }
         }
@@ -151,7 +158,7 @@ final class FrameClock {
     func turn(at t: Double) -> FramePace.Cushion.Turn? {
         guard evens else { return nil }
         lock.lock(); defer { lock.unlock() }
-        return running(at: t).map { cushion.turn(arrived: t, grid: $0) }
+        return running(at: t).map { cushion.turn(arrived: t, grid: $0, lead: lead) }
     }
 
     /// The refreshes, while they are known: a tick in the last quarter of a second. Under `lock`.

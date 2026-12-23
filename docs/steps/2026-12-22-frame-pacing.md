@@ -15,3 +15,8 @@ Decisions:
 
 Verified: `frame-pace` with its mutants of the new file and the lines changed, `stats-for-nerds`, `compatibility`, `repo-rules`; the
 app typechecks (simulator and device, Debug and Release). Not verified: anything on a real 120 Hz screen.
+
+The first run on Noah's Duo (2026-12-22, 23:00): with the cushion 103 to 116 shown over Wi-Fi and 106 to 120 on the cable, without it 117 to
+121. The two are not one count: iOS counts a frame that never showed only where it has a time. Supposed, not proved: 4 ms is too short a
+lead, so the cushion did nothing. `-SillFrameTest even` now settles both on the device, and `-SillEvenLead` tries a lead in a session.
+The cushion stays off.

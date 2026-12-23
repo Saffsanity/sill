@@ -20,8 +20,11 @@ extension FramePace {
         func refresh(from t: Double) -> Double { tick + ((t - tick - 1e-6) / interval).rounded(.up) * interval }
     }
 
-    /// From a frame's arriving to its being ready for the screen: iOS's layer decodes inside itself and does not say when, so
-    /// this is taken, not measured. Too short and a frame given a refresh misses it; too long and it waits for nothing.
+    /// From a frame's arriving to the last moment the screen can still take it for a refresh: the decoding, and what iOS needs
+    /// ahead of a refresh to put a picture on it. iOS's layer decodes inside itself and says neither, so this is taken, not
+    /// measured. Too short and frames miss the refresh they were given, and two meet on the next as without a cushion; too
+    /// long and they wait for nothing. On Noah's iPhone Duo, 2026-12-22, 4 ms looks too short (docs/frame-pacing-plan.md, "The
+    /// first run on the Duo"): `-SillEvenLead` and the frame test's `lead` words try others.
     static let ready = 0.004
 
     // MARK: How evenly the frames filled the refreshes
@@ -113,9 +116,10 @@ extension FramePace {
 
         init() {}
 
-        mutating func turn(arrived: Double, grid: Grid) -> Turn {
+        /// `lead`: how long the frame takes to be ready for the screen (`FramePace.ready`).
+        mutating func turn(arrived: Double, grid: Grid, lead: Double = FramePace.ready) -> Turn {
             let half = grid.interval / 2
-            let own = grid.refresh(from: arrived + FramePace.ready)
+            let own = grid.refresh(from: arrived + lead)
             var refresh = own, held = false
             if let last, last > own - half {        // the frame before has this refresh, or the next
                 inRow += 1

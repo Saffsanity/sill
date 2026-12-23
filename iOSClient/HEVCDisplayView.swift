@@ -572,7 +572,7 @@ final class HEVCDisplayView: UIView {
         let turn = clock.turn(at: arrived)
         if let at = turn?.at { timing.presentationTimeStamp = CMTime(seconds: at, preferredTimescale: 1_000_000_000) }
         #if DEBUG
-        if stampsFrames, turn?.at == nil { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
+        if stampsFrames || timesFrames, turn?.at == nil { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
         #endif
         var size = count
         var sample: CMSampleBuffer?
@@ -582,7 +582,12 @@ final class HEVCDisplayView: UIView {
                                         sampleBufferOut: &sample) == noErr, let sample else { return }
 
         // Show each frame as soon as it decodes instead of scheduling by timestamp, but for one the cushion gave a time.
-        if turn?.at == nil, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
+        #if DEBUG
+        let timed = turn?.at != nil || timesFrames
+        #else
+        let timed = turn?.at != nil
+        #endif
+        if !timed, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
            let first = attachments.firstObject as? NSMutableDictionary {
             first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
         }
@@ -660,6 +665,10 @@ final class HEVCDisplayView: UIView {
     /// The frame test (FrameTest, `stamped`): each frame carries when it arrived, on the host's clock, beside being shown
     /// at once. Before the first frame.
     var stampsFrames = false
+    /// The frame test (FrameTest, `timed`): each frame's time is when it arrived and it is not marked to be shown at once. It
+    /// shows as soon, being late already, but iOS then counts one that never showed as dropped, which it does not for a frame
+    /// without a time.
+    var timesFrames = false
     /// When the picture was first interrupted, for the console's "back, N ms after" line.
     private var interruptedAt: CFTimeInterval?
     /// `-SillKeyframeLost <n>` (ContentView's harness contract): the first n keyframes that end a wait

@@ -13,7 +13,11 @@ import UIKit
 ///
 /// A case is SIZE@FPS and words after slashes: `ios` (iOS's layer, the default) or `own` (Picture Smoothing's renderer,
 /// None); `even` (the cushion on, FramePace.Cushion) and `wifi` (each frame comes a little late, as over Wi-Fi: an eighth of
-/// a frame's time on average, seven eighths now and then, always in order); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
+/// a frame's time on average, seven eighths now and then, always in order, the same in every case; and the frames leave a
+/// hair slower than the screen refreshes, so that over the case they meet it at every moment of a refresh, whatever moment
+/// the case began at: one refresh repeats for that alone); `leadN` (a frame counts as ready N ms after it came, FramePace.ready);
+/// `timed` (shown as soon as without a word, but by its time, so that iOS counts those that never showed); `look` (at each
+/// refresh, the picture iOS's layer says is on the screen: how many were different); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
 /// for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
 /// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
 /// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`), `touches` the finger's alone.
@@ -21,14 +25,23 @@ import UIKit
 enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
-        var own = false, asks = true, stamped = false, even = false, wifi = false
+        var own = false, asks = true, stamped = false, even = false, wifi = false, timed = false, look = false
+        /// Milliseconds, 0: FramePace.ready.
+        var lead = 0
         var drawables = 2
         var touch: Bool { width == 0 }
+
+        /// What tells it from the others of its set, for the screen.
+        var short: String {
+            ([own ? "Sill's" : "iOS's"] + (timed ? ["timed"] : []) + (even ? ["EVEN \(lead > 0 ? lead : Int(FramePace.ready * 1000))"] : ["as now"])
+             + (look ? ["looked at"] : [])).joined(separator: ", ")
+        }
 
         var name: String {
             if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
             return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
-                + (stamped ? ", stamped" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (asks ? ", screen asked" : ", not asked")
+                + (stamped ? ", stamped" : "") + (timed ? ", timed" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (lead > 0 ? ", lead \(lead)" : "")
+                + (look ? ", looked at" : "") + (asks ? ", screen asked" : ", not asked")
         }
     }
 
@@ -38,8 +51,10 @@ enum FrameTest {
         "duo": "2804x1700@120/none,2804x1700@120,2804x1700@120/own/none,2804x1700@120/own,2804x1700@120/own/3,"
             + "2804x1700@60/own/none,2804x1700@60/own,1734x1080@120,1734x1080@120/own,touch/none,touch",
         "pad": "2732x2048@120/none,2732x2048@120,2732x2048@120/own/none,2732x2048@120/own,2732x2048@120/own/3,2732x2048@60/own,touch/none,touch",
-        // The cushion (docs/frame-pacing-plan.md): each way without it and with it.
-        "even": "2804x1700@120/wifi,2804x1700@120/wifi/even,2804x1700@120/own/wifi,2804x1700@120/own/wifi/even,2804x1700@120,2804x1700@120/even",
+        // The cushion (docs/frame-pacing-plan.md, "The next run on the Duo"): as now, the same with iOS counting what never showed,
+        // the cushion with four leads, then Sill's renderer, whose frames the screen itself speaks for, and a look at each refresh.
+        "even": ["wifi", "wifi/timed", "wifi/even", "wifi/even/lead8", "wifi/even/lead12", "wifi/even/lead16", "own/wifi", "own/wifi/even", "own/wifi/even/lead12",
+                 "wifi/look", "wifi/even/lead12/look"].map { "2804x1700@120/" + $0 }.joined(separator: ","),
         "touches": "touch/none,touch",
     ]
 
@@ -65,6 +80,9 @@ enum FrameTest {
                 case "stamped": c.stamped = true
                 case "even": c.even = true; c.drawables = 3
                 case "wifi": c.wifi = true
+                case "timed": c.timed = true
+                case "look": c.look = true
+                case _ where w.hasPrefix("lead") && (1...40).contains(Int(w.dropFirst(4)) ?? 0): c.lead = Int(w.dropFirst(4)) ?? 0
                 default: print("frametest: no word \(w)")
                 }
             }
@@ -164,7 +182,8 @@ final class FrameTestRun: ObservableObject {
                 }
                 guard let loop = made[size] else { continue }
                 let result = await play(c, loop, on: stage)
-                say("\(letter)  \(c.name): \(result)")
+                say("\(letter)  \(c.name): \(result.full)", onScreen: result.brief == nil)
+                if let brief = result.brief { lines.append("\(letter)  \(c.short): \(brief)") }
                 try? await Task.sleep(for: .seconds(1))
             }
             say("Done. \(Self.thermal).")
@@ -202,7 +221,8 @@ final class FrameTestRun: ObservableObject {
 
     /// One case: a display view of its own, fed at the case's rate on a queue of its own as the network queue feeds the
     /// stream's, each second closed as the client closes it. The first second (the screen waking up) is not counted.
-    private func play(_ c: FrameTest.Case, _ loop: Loop, on stage: UIView) async -> String {
+    /// `brief`: the uneven cases' line on the screen, where eleven full ones have no room.
+    private func play(_ c: FrameTest.Case, _ loop: Loop, on stage: UIView) async -> (full: String, brief: String?) {
         let queue = DispatchQueue(label: "sill.frametest", qos: .userInteractive)
         let view = HEVCDisplayView(frame: stage.bounds)
         view.renderQueue = queue
@@ -211,11 +231,13 @@ final class FrameTestRun: ObservableObject {
         // Asked: as for a stream at 120, whatever the case's own rate (a 60 fps stream on a 120 Hz screen).
         view.clock.follow(view.window?.windowScene, stream: 120, counting: true, asks: c.asks)
         view.stampsFrames = c.stamped
+        view.timesFrames = c.timed
         view.clock.evens = c.even
+        if c.lead > 0 { view.clock.lead = Double(c.lead) / 1000 }
         var renderer: MetalStreamRenderer?
         if c.own {
             renderer = MetalStreamRenderer(filter: .nearest)
-            guard let renderer else { return "no Metal" }
+            guard let renderer else { return ("no Metal", nil) }
             renderer.layer.maximumDrawableCount = c.drawables
             view.showRenderer(renderer)
         }
@@ -230,21 +252,28 @@ final class FrameTestRun: ObservableObject {
         let feeder = Feeder(view: view, loop: loop, fps: c.fps, wifi: c.wifi, queue: queue)
         feeder.start()
         var seconds: [FramePace.Second] = [], before: LayerCount?, first: LayerCount?
+        let looker = c.look && !c.own ? Looker(view) : nil
+        defer { looker?.stop() }
         for n in 0...FrameTest.seconds {
             let opened = CACurrentMediaTime()
             try? await Task.sleep(for: .seconds(1))
             let second = queue.sync { view.clock.close(elapsed: CACurrentMediaTime() - opened) }
             var layer: LayerCount?
             if !c.own { layer = await LayerCount.read(view) }
-            if n == 0 { first = layer } else { seconds.append(second) }
+            if n == 0 { first = layer; looker?.start() } else { seconds.append(second) }
             before = layer
             print("frametest:   \(n == 0 ? "(warming up) " : "")\(second.line)")
         }
         let late = feeder.stop()
         var text = Self.summary(seconds, fps: c.fps)
-        if let first, let last = before, last.at > first.at { text += last.since(first) }
+        var brief: String? = c.wifi ? Self.brief(seconds) : nil
+        if let first, let last = before, last.at > first.at {
+            text += last.since(first)
+            brief? += last.brief(first)
+        }
+        if let looked = looker?.said { text += looked; brief? += looked }
         if late.worst > 2 { text += ", fed up to \(FramePace.Spread.tenth(late.worst)) ms late" }
-        return text
+        return (text, brief)
     }
 
     /// The case's seconds as one: means of the counts, the median of the typical times, the worst of the worst.
@@ -269,6 +298,61 @@ final class FrameTestRun: ObservableObject {
         return parts.joined(separator: ", ")
     }
 
+    /// What the screen itself said of Sill's renderer's frames; nothing for iOS's layer, which has a count of its own.
+    static func brief(_ s: [FramePace.Second]) -> String {
+        guard s.contains(where: \.own) else { return "" }
+        let handed = s.map(\.handed).reduce(0, +), shown = s.compactMap(\.shown).reduce(0, +)
+        let decode = s.compactMap(\.decode?.typical).sorted()
+        return "\(shown) of \(handed) shown, \(s.compactMap(\.dropped).reduce(0, +)) dropped, \(s.compactMap(\.even).map(\.repeats).reduce(0, +)) repeated"
+            + (decode.isEmpty ? "" : ", decoded in \(decode[decode.count / 2]) ms")
+    }
+
+    /// Looks at each refresh which picture iOS's layer says is on the screen (`look`): the count neither iOS's dropped nor
+    /// Sill's own reckoning has a part in. Two pictures one after the other are never in the same surface. Apple says the
+    /// layer answers nothing while its clock runs, so it may have nothing to say, and then says that. Main thread.
+    @MainActor final class Looker: NSObject {
+        private weak var view: HEVCDisplayView?
+        private var link: CADisplayLink?
+        private var last: (id: UInt32, seed: UInt32)?
+        private var refreshes = 0, looks = 0, none = 0, changes = 0, took = 0.0, before = 0.0
+
+        init(_ view: HEVCDisplayView) { self.view = view }
+
+        func start() {
+            guard #available(iOS 17.4, *), let screen = view?.window?.windowScene?.screen else { return }
+            let l = screen.displayLink(withTarget: self, selector: #selector(look(_:)))
+            let hz = Float(screen.maximumFramesPerSecond)
+            l?.preferredFrameRateRange = CAFrameRateRange(minimum: min(80, hz), maximum: hz, preferred: hz)
+            l?.add(to: .main, forMode: .common)
+            link = l
+        }
+
+        func stop() { link?.invalidate(); link = nil }
+
+        @available(iOS 17.4, *)
+        @objc private func look(_ link: CADisplayLink) {
+            guard let view else { return }
+            let interval = link.targetTimestamp - link.timestamp
+            if before > 0, interval > 0 { refreshes += Int(((link.timestamp - before) / interval).rounded()) } else { refreshes += 1 }
+            before = link.timestamp
+            looks += 1
+            let began = CACurrentMediaTime()
+            let image = view.sampleBufferLayer.sampleBufferRenderer.displayedPixelBuffer()
+            took += CACurrentMediaTime() - began
+            guard let image, let surface = CVPixelBufferGetIOSurface(image)?.takeUnretainedValue() else { none += 1; return }
+            let now = (id: IOSurfaceGetID(surface), seed: IOSurfaceGetSeed(surface))
+            if let last, last != now { changes += 1 }
+            last = now
+        }
+
+        var said: String {
+            guard looks > 0 else { return ", never looked at" }
+            guard none < looks else { return ", looked at \(looks) times: iOS does not say what is on the screen" }
+            return ", LOOKED AT \(looks) of \(refreshes) refreshes: \(changes) new pictures"
+                + (none > 0 ? ", nothing said \(none) times" : "") + " (\(FramePace.Spread.tenth(took / Double(looks) * 1000)) ms a look)"
+        }
+    }
+
     /// iOS's own running figures for its video layer.
     struct LayerCount {
         var frames: Int, dropped: Int, optimized: Int, delay: Double, at: Double
@@ -291,7 +375,15 @@ final class FrameTestRun: ObservableObject {
             let shown = Double(f - d) / t
             let wait = f > d ? FramePace.Spread.tenth((delay - first.delay) / Double(f - d) * 1000) : 0
             return ", \(Int(shown.rounded())) SHOWN and \(Int((Double(d) / t).rounded())) dropped a second by iOS's count "
-                + "(\(optimized - first.optimized) straight to the screen; \(wait) ms late each)"
+                + "(\(f) given, \(f - d) displayed, \(d) dropped in all; \(optimized - first.optimized) straight to the screen; \(wait) ms after its time each)"
+        }
+
+        /// "452 of 480 displayed, 28 dropped, 12.6 ms after its time": iOS gives no reason for a frame it dropped, only how
+        /// long after their time the others showed. With the cushion that is half a refresh when all is well (4.2 ms at 120).
+        func brief(_ first: LayerCount) -> String {
+            let f = frames - first.frames, d = dropped - first.dropped
+            let wait = f > d ? FramePace.Spread.tenth((delay - first.delay) / Double(f - d) * 1000) : 0
+            return "\(f - d) of \(f) displayed, \(d) dropped, \(wait) ms after its time"
         }
     }
 
@@ -302,11 +394,25 @@ final class FrameTestRun: ObservableObject {
         private var n = 0, started = 0.0, worst = 0.0
         private let wifi: Bool
         private var due = 0.0
-        private var random = SystemRandomNumberGenerator()
+        private var random = Same()
 
         init(view: HEVCDisplayView, loop: Loop, fps: Int, wifi: Bool, queue: DispatchQueue) {
             self.wifi = wifi
-            self.view = view; self.loop = loop; self.queue = queue; every = 1 / Double(fps)
+            self.view = view; self.loop = loop; self.queue = queue
+            // Uneven frames: one refresh in all behind the screen by the case's end (the summary at the top).
+            every = 1 / Double(fps) * (wifi ? 1 + 1 / Double(fps * FrameTest.seconds) : 1)
+        }
+
+        /// The same numbers in every case, so that the cases differ in nothing else (SplitMix64).
+        private struct Same: RandomNumberGenerator {
+            private var state: UInt64 = 20_261_222
+            mutating func next() -> UInt64 {
+                state &+= 0x9E37_79B9_7F4A_7C15
+                var z = state
+                z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+                z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+                return z ^ (z >> 31)
+            }
         }
 
         func start() {

@@ -141,7 +141,8 @@ CUSHION = [
     ("K9 a time before the last one's", "lastAt = max(refresh - half, lastAt + 1e-5)", "lastAt = refresh - half"),
     ("K10 on the refresh before", "lastAt = max(refresh - half,", "lastAt = max(refresh - 1.5 * grid.interval,"),
     ("K11 the held one not said", "Turn(refresh: refresh, at: lastAt, held: held)", "Turn(refresh: refresh, at: lastAt)"),
-    ("K12 decoding takes no time", "refresh(from: arrived + FramePace.ready)", "refresh(from: arrived)"),
+    ("K12 decoding takes no time", "refresh(from: arrived + lead)", "refresh(from: arrived)"),
+    ("K13 the lead asked for ignored", "refresh(from: arrived + lead)", "refresh(from: arrived + FramePace.ready)"),
 ]
 only = sys.argv[1:]
 caught = ran = 0

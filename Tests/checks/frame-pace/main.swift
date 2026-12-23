@@ -375,6 +375,11 @@ check(turns([0.5, 0.7, 1.5, 2.5, 4.5, 5.5]) == "1! 2+ 3+ 4+ 5 6", "a refresh not
 check(turns([0.5, 0.7, 40.5, 41.5]) == "1! 2+ 41! 42", "after a still picture the first goes at once: \(turns([0.5, 0.7, 40.5, 41.5]))")
 check(turns([0.5, 2.5, 4.5, 6.5]) == "1! 3! 5! 7!", "60 a second on 120: all at once")
 
+// Another lead: a frame is given the first refresh it can be ready for by that.
+var longer = FramePace.Cushion()
+let shortLead = longer.turn(arrived: 0.4 * hz120, grid: zero, lead: 0.5 * hz120), longLead = longer.turn(arrived: 1.4 * hz120, grid: zero, lead: 1.5 * hz120)
+check(near(shortLead.refresh, hz120) && near(longLead.refresh, 3 * hz120), "the lead asked for is the one used: \(shortLead) \(longLead)")
+
 // Held and never needed: let go after two seconds, in order.
 var needless = FramePace.Cushion()
 _ = needless.turn(arrived: 0.5 * hz120 - FramePace.ready, grid: zero)
@@ -461,6 +466,38 @@ for link in links {
     let now = results[false]!, evened = results[true]!
     check(evened.repeats <= now.repeats + 0.05 && evened.unseen <= now.unseen + 0.05, "\(link.name): never worse: \(now) \(evened)")
     if link.late >= 0.001 { check(evened.unseen < now.unseen / 4, "\(link.name): the unseen gone: \(now) \(evened)") }
+}
+
+// MARK: Decoding that takes longer than the cushion thinks (Noah's Duo, 2026-12-22, 23:00: with the cushion 4 to 17 frames a second dropped)
+
+/// Frames never shown a second, when each is really ready `lead` after it came (and up to `spread` more, evenly spread) while
+/// the cushion takes `assumed` for it. The screen shows, at each refresh, the newest frame ready whose time has come.
+func lost(_ link: Link, seconds: Double, phase: Double, cushion: Bool, assumed: Double, lead: Double, spread: Double, seed: UInt64) -> Double {
+    var rng = LCG(s: seed), c = FramePace.Cushion(), arrived = 0.0, slots: [Int] = []
+    for n in 0..<Int(seconds * 120) {
+        if rng.next() < link.skips / 120 { continue }
+        arrived = max(arrived + 1e-5, (Double(n) + phase) * hz120 + 0.002 - log(max(1e-9, rng.next())) * link.late)
+        let turn = c.turn(arrived: arrived, grid: zero, lead: assumed)
+        var at = zero.refresh(from: arrived + lead + rng.next() * spread)
+        if cushion, turn.at != nil { at = max(at, turn.refresh) }
+        slots.append(Int((at / hz120).rounded()))
+    }
+    var unseen = 0, next = Int.max
+    for s in slots.reversed() { if s >= next { unseen += 1 } else { next = s } }
+    return Double(unseen) / seconds
+}
+print("never shown a second, over 100 phases of 20 s, by how long a frame really takes to be ready:   as now   cushion, 4 ms taken   cushion, the right lead")
+for link in [links[0], links[2]] {
+    for (lead, spread) in [(0.004, 0.0), (0.006, 0.002), (0.008, 0.002), (0.0125, 0.002), (0.0125, 0.004)] {
+        func mean(_ on: Bool, _ assumed: Double) -> Double {
+            (0..<100).map { lost(link, seconds: 20, phase: Double($0) / 100, cushion: on, assumed: assumed, lead: lead, spread: spread, seed: UInt64(7 + $0)) }.reduce(0, +) / 100
+        }
+        let now = mean(false, FramePace.ready), short = mean(true, FramePace.ready), right = mean(true, lead + spread)
+        print("  " + link.name.padding(toLength: 40, withPad: " ", startingAt: 0) + String(format: "%5.1f to %4.1f ms  %8.2f %18.2f %22.2f", lead * 1000, (lead + spread) * 1000, now, short, right))
+        check(short <= now * 1.05 + 0.1, "\(link.name), \(lead): a lead too short is as without a cushion, not worse: \(now) \(short)")
+        check(right < 0.15, "\(link.name), \(lead): with the right lead none is lost: \(right)")
+        if lead > FramePace.ready + hz120 { check(short > now * 0.9, "\(link.name), \(lead): and a refresh too short it does nothing: \(now) \(short)") }
+    }
 }
 
 print("frame-pace: \(passed) checks passed, \(failed) failed")
