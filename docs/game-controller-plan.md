@@ -44,7 +44,7 @@ Mac: StreamServer's network queue → PadHub on `sill.pad` (user-interactive; ne
   one message of the feature's own, per connection, with no change to the settings' broadcast.
 - **Generation 1 is the controller alone:** no Keys and Mouse layouts, no rumble (type 3 is kept for it), no pointer
   lock. Noah's sentence scopes passthrough.
-- **The identity is a plain HID game pad under pid.codes' test IDs** (1209:0001, "Sill Controller"), written from the
+- **The identity was a plain HID game pad under pid.codes' test IDs** (1209:0001; since 2026-12-23 an Xbox one: §3b), written from the
   HID Usage Tables. No other company's IDs until E2 (§4) shows what the most apps read and Noah decides.
 - **Taken only from paired sessions**, whatever Require pairing says; never while locked; removed off console.
 
@@ -69,20 +69,70 @@ number. The running game itself was not traced.
 So `PadReports` now has every button and axis in the place those readers take it from (`buttonOrder`, `axisOrder`), the
 triggers rest in the middle of their axes, and the hat's 0–315 degrees no longer stand over the sticks. That makes it right
 for engines that go by place. It cannot make the framework, or a launcher or browser that goes by its own list, take it:
-that needs an identity they know (**decision 4, Noah's**), or their makers adding Sill's.
+that needs an identity they know (decision 4: §3b), or their makers adding Sill's.
 
 **A page in a browser** that takes an unknown controller by a browser's own order wants LB fifth and Menu tenth: there
 LB and Menu are now in each other's place. One order cannot serve both; the game engines' was taken, since that is where
 he met it, and a browser's page can see that the controller has no map (`mapping` is empty) where a game cannot be told.
+
+## 3b. An Xbox controller, called Sill controller (2026-12-23)
+
+Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)". So the Mac makes an **Xbox Wireless
+Controller of the Series X|S as it is over Bluetooth**, vendor 045E, product 0B13 (`PadIdentity.xbox`), with that
+controller's own version, descriptor (283 bytes, as published) and 17-byte report (`XboxReports`), and the name "Sill
+controller". The one before it stays for comparison: `defaults write me.saffer.sill.mac SillControllerIdentity plain`, read as
+a controller is made (turn the device's switch off and on).
+
+**Why this one.** Read from macOS 27.3's own files on this Mac, statically (nothing run, nothing made):
+
+- **macOS lets a virtual device be it.** Its Game Controller driver (AppleGameControllerPersonality.kext) refuses a virtual HID
+  device unless the product's entry says `GCIOMatchVirtual`. The wireless Xbox products' do (02E0, 02FD, 0B20; 0B13, 0B23,
+  0B4F; the Elite's 0B02, 0B05, 0B22, 0B3C); the wired ones' (028E, 02EA, 0B00, 0B12) do not. That, beside the
+  unknown vendor, is what kept the plain one out.
+- **macOS reads its bytes, not its descriptor.** The reader for these products (XboxOneHIDServicePlugin) takes each button from a
+  fixed bit, and looks in the descriptor only for Brake or Accelerator (which of two layouts), AC Back (where View is) and
+  Record (whether there is Share). So the report has to be that product's own. An older product (02E0) has the other layout, and
+  02FD and 0B20 had more than one over their firmwares; 0B13 has had this one alone, and Share.
+- **The transport has to be Bluetooth's**, "Bluetooth Low Energy" as macOS names it for a real one. The reader turns "USB"
+  away; and the game library most games and launchers use reads this report only from a controller whose transport begins with
+  "Bluetooth": anything else ("Virtual") it takes for the cable's protocol, and would find no button at all.
+
+**Who calls it what, and what each reads** (the four readers of the `gamepad-host` check, written out from what each does):
+
+| Reader | Its name for it | How it reads it |
+|---|---|---|
+| macOS's Game Controller framework, and games on it | "Sill controller"; its kind is "Xbox One", in detail "Xbox Series X" | by the product |
+| System Settings › Game Controllers | "Sill controller" | the framework's list |
+| Safari | "Sill controller Extended Gamepad" | through the framework, standard order |
+| Chrome | "Sill controller (… Vendor: 045e Product: 0b13)" | its own map for the product, standard order |
+| A launcher or a game on the common game library | "Xbox Series X Controller", the library's own name for the product | its driver for the product |
+
+So **one order now serves all of them**: LB is LB and Menu is Menu to a game and to a browser's page alike, and the question
+of §3a (whose order to follow) is only the plain one's.
+
+**What it changes besides:**
+
+- **Paddles, a touchpad and Mute** are not on that controller, so games no longer get them (the plain one had places for them).
+- **Home** is that controller's Xbox button, which macOS may take for itself (System Settings › Game Controllers › Home Button).
+- **macOS's own dead zone.** For an Xbox controller the framework drops the first 24 % of the left stick's way and 27 % of the
+  right one's, then starts from nothing there, as with a real one. Games on the framework and Safari have it; the
+  common library and Chrome get the whole way.
+- **Rumble** a game sends is taken and dropped (this generation has none).
+
+**Not known until a build runs it:** that macOS takes it as its files say, which is Noah's next try (§4).
+
+**Every button on the Mac without a game:** `Scripts/pad-check/see.html`, opened in Safari: each button, trigger and stick
+lights as it arrives, and a line says which are still to press. System Settings › Game Controllers lists the controller
+and its settings; nothing in it that lights as a button is pressed was found. Beside it `SillControllerLog` (docs/BUILD-AND-RUN.md)
+says what Sill handed macOS.
 
 ## 4. What only Noah can do
 
 1. **Ask Apple** for HID Virtual Device for `me.saffer.sill.mac` (Certificates, Identifiers & Profiles › Identifiers
    › the App ID › Capability Requests). Then the profile made again, `Packaging/embedded.provisionprofile` and the
    secret `SILL_PROVISION_PROFILE` replaced, and the entitlement added to the release entitlements.
-2. **E2, once a build carries it:** which apps see the controller (System Settings › Game Controllers, a game launcher's controller tester,
-   a browser's Gamepad page, a game). If Apple's Game Controller framework does not read the plain game pad, the
-   identity is decision 4 of the scoping (an Xbox identity first).
+2. **E2, with the Xbox identity (§3b):** System Settings › Game Controllers lists "Sill controller"; `see.html` in Safari shows
+   every button; then a game launcher's controller tester and a game. (The plain one: §3a.)
 3. **Latency:** film a button and the screen at 240 fps (the scoping's E4).
 
 ## 5. Open (V list of the scoping, still open)

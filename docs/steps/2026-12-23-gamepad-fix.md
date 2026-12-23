@@ -42,18 +42,37 @@ it as an unknown joystick, and the game took its buttons and axes by place. docs
 - Settings › Permissions: unchanged. macOS asked for nothing when the controller was made, so there is no approval to show;
   the row reads "Allowed" on a build with the entitlement, and the switch's warning in Streaming is gone there.
 
-## The open question: decision 4, now with its answer from a Mac
+## The second round, the same night: an Xbox controller, and LT, RB, RT and Start told apart
 
-Under Sill's own identity, games on macOS's framework do not see the controller and launchers want it set up by hand. An identity
-they know would make it work everywhere at once; it would be another company's vendor and product numbers. The plan keeps
-that for Noah, and nothing of it is built.
+Noah, asked whether the Mac's controller should identify as one that games know: "Yes, identify as an Xbox controller (called
+Sill controller)". And, after his first try: "Also I cant seem to tell if LT and RB and RT and start work".
+
+- **What those four did in that build** (its report's places against the same reader): LT moved the right stick sideways, RB came
+  as Home, Start (Menu) as the right stick's click, and RT was right. So three of the four did something else.
+- **The identity:** `PadIdentity`, `XboxReports`: 045E:0B13, the Series X|S controller over Bluetooth, with its own descriptor and
+  report. Why that one, what each reader calls it, what it changes besides: docs/game-controller-plan.md §3b. The two findings
+  that settled it: macOS refuses a virtual device unless its list says that product may be one, and only the wireless Xbox
+  products may; and game libraries read that product's reports only where the transport is Bluetooth's.
+- **The plain controller** stays behind `SillControllerIdentity plain`.
+- **One order for all:** the question whether to follow a game's or a browser's order is gone; both know this product.
+- **The log** (`SillControllerLog`) names LT and RT as presses of their own with how far each went, and every button by its
+  Xbox name ("Menu (Start)", "View (Back)") and place.
+- **`Scripts/pad-check/see.html`:** every button seen in Safari without a game.
+- L3 and R3 stand as built in the first round: "as separate buttons", his words, is what they are.
 
 ## Verified (2026-12-23, this Mac; no controller made, nothing posted, no built app run)
 
-- `gamepad-host`, 1,380 checks: every button, direction, stick and trigger through the wire, the rules and the report, read back
-  by place under its own name; a hold of 20 s as one report; the log's lines. `gamepad`, 1,186,036 checks: L3 and R3 in every
-  real area and size, no stick smaller than before; the D-pad round and held; the sticks' steps. permission-rows, repo-rules.
-- The iOS app (but for `Thanks`, which its build generates) and SillHostCore type-check. Every mutant's pattern is found once.
+- `gamepad-host`, 6,403 checks: every button, direction, stick and trigger through the wire, the rules and the report: the Xbox
+  one read by four readers written out from what macOS, the common game library, a browser and a published map really do,
+  all four under the same names; the plain one by place; a hold of 20 s as one report; the log's lines.
+- `gamepad`, 1,186,036 checks (first round, unchanged since): L3 and R3 in every real area and size, no stick smaller than
+  before; the D-pad round and held; the sticks' steps. repo-rules.
+- SillHostCore type-checks with all of it; the iOS app did in the first round (the "missing" `Thanks` was that type-check's own
+  miss: the app compiles `Sources/SillMenuBar/Thanks.swift` from the Mac's folder, #154, and nothing is missing from the tree).
+  Every mutant's pattern is found once.
+- The descriptor equals the published one, all 283 bytes. What macOS takes and reads was read from its files, not run.
+- `see.html` with a made-up controller in a browser: all eighteen buttons one at a time, a trigger's value, a stick, the line of
+  what is still to press.
 - How an engine reads a controller it has no map for: its public source and its joystick library's.
 
 Queued then, results to be added here: the release build, `Scripts/pad-check/live.py` (its own copy of the report's layout changed
@@ -61,6 +80,6 @@ with it), the mutants of both checks that this touches, the photos (touch-contro
 
 ## Not verified
 
-- The new report as a controller macOS made: Noah's to try, with `SillControllerLog` on. Whether a held stick and D-pad repeat in
-  his game, above all: the cause given for that is the likely one, not a proven one.
+- The Xbox controller as macOS makes it, and its name in System Settings, Safari and a launcher: Noah's to try, with
+  `SillControllerLog` on. Whether a held stick and D-pad repeat in his game, above all: the cause given for that is the likely one, not a proven one.
 - Real thumbs on the D-pad, L3 and R3, and the slide from L3 onto the stick.
