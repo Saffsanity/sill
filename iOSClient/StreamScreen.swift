@@ -2606,8 +2606,7 @@ struct StreamScreen: View {
                              largerKeyboard: largerKeyboard,
                              cover: cover?.0, coverScreen: cover?.1 ?? 0,
                              zoom: zoom,
-                             aaInBar: aaInBar,
-                             hidden: hidden, room: room, preview: preview,
+                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview,
                              chromeTransition: chromeTransition,
                              showChrome: { showChrome(by: "an assistive technology") },
                              openSettingsAt: { openSettings(at: $0) })
