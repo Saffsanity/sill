@@ -98,6 +98,12 @@ MUTANTS = [
      "refreshHz: Double(hz))"),
     (COORD, "W30c its size changed in place twice", "                    answered = (try? d.applyModes([mode(s)], refreshHz: Double(rate))) ?? false\n",
      "                    _ = try? d.applyModes([mode(s)], refreshHz: Double(rate))\n                    answered = (try? d.applyModes([mode(s)], refreshHz: Double(rate))) ?? false\n"),
+    (COORD, "W30d its rate changed in place twice",
+     "                    answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))) ?? false\n",
+     "                    _ = try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))\n"
+     "                    answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))) ?? false\n"),
+    (COORD, "W30e its rate changed at the size turned", "d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))",
+     "d.applyModes([VirtualDisplay.ModeSize(width: s.heightPt, height: s.widthPt)], refreshHz: Double(rate))"),
     (COORD, "W31 a test host makes the Virtual Desktop", "            displays.say(.desktop)\n            desktopLife.made(.virtualDesktop, at: now)\n",
      "            displays.willMake(.desktop)\n            desktopLife.made(.virtualDesktop, at: now)\n"),
     (COORD, "W32 its windows moved after it went",

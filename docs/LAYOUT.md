@@ -55,7 +55,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `RemoteIdentity.swift` (SPKI fingerprints, the Mac ID, the hand-built
   certificate, keys), `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
-  `p`), `AddressParser.swift`, `SafeText.swift`.
+  `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
+  #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
+  0.7.1"; pure, `Tests/checks/version-txt`), `AddressParser.swift`, `SafeText.swift`.
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,
   the device's first message); `Goodbye` (Remote.swift) carries `message`,
@@ -401,10 +403,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (in place, by Noah's probes P2b and P2c of 2026-11-23), the `backing` it is made with (4096 px square for
   This device: every iPhone's and iPad's space both ways), `InPlace` (a
   follow's steps: applySettings: with the size alone, the switch for a turn, each read back with a
-  bounded wait, a fall back to the size it had at 2x, else its removal) and, TEST ONLY, `TestDisplay`
+  bounded wait, a fall back to the size it had at 2x, else its removal), following the rate (Noah, 2026-12-20:
+  `rateDevice`, whose rate it has; `rateStep`, in place whenever the rate it should have is not the one last asked,
+  shown or not, later while locked or busy; `RateInPlace`, applySettings: with its size alone at the new rate, read
+  back, else removed and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
   (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
-  `oneXFirst`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a Mac where macOS draws it
-  elsewhere); `DisplayMakeGuard`, #380's
+  `oneXFirst`; its rate, `applyRate`, `readHz`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a
+  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO); `DisplayMakeGuard`, #380's
   guard, TEST ONLY SILL_TEST_MAKE_GUARD;
   `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
   `VirtualDesktopBudget` (part B, 2026-11-25: a size the person types, up to a device's budget, twice its screen each
@@ -714,6 +719,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   paired devices, Remove and rename), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
   code; the window a device's ask opens, and the cable notice),
+  `Thanks` (issue #154: the people both apps thank, sponsors by the name they show on GitHub and their account,
+  the private sponsors' count, the month, contributors with what each brought and its pull request, as
+  `site/contribute.html` shows them, and the rules and words both pages use; Foundation only, compiled into the iOS
+  app too; pure, `Tests/checks/thanks`, which fails while it and the page differ; refreshed at each release),
+  `ThanksView` (Settings › General's Sponsors and Contributors… sheet, drawn from `Thanks`),
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
   unless Settings › Devices' switch is on, whoever opened it, and the
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
@@ -1019,6 +1029,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
   unpaired one; it imports live.py's host and client.
+  `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
+  on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
+  and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
+  display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
@@ -1296,7 +1310,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after 12, back at 200), the preview's cut, `RevealCut` (each layout's picture's place, from its own
   geometry with DuoPosture's split and PhonePortraitLayout), the pointer's dwell at the edge, when it is
   offered, when the controls come back by themselves, the shake (`Sill.shakeToShowControls`), the Settings
-  rows' place, the hint, the room (and `hiddenRoom`, the same room measured while the controls show: the
+  rows' place, the hint, Start in Full Screen (`Start`: once, at a session's start, after the tour; `SessionClock`, when a
+  session and its connection began, a move keeping the first), the room (and `hiddenRoom`, the same room measured while the controls show: the
   viewport's `room`, by which the Mac's Virtual Desktop tells a turn from a tap, phase 2b), the words; pure,
   `Tests/checks/full-screen`;
   pbxproj A279/F279),
@@ -1365,6 +1380,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
+  `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
+  the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
+  opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon

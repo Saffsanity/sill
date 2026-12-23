@@ -221,6 +221,9 @@ final class AppModel {
         let store = makeIdentityStore()
         let remote = RemoteAccess(store: store)
         if let problem = remote.identityProblem { print("Remote access unavailable: \(problem)") }
+        // The version the connect screen shows beside the Mac's row (#496): a nightly's build too; none for "dev".
+        let nightly = Bundle.main.object(forInfoDictionaryKey: "SillChannel") as? String == UpdateManifest.nightlyTag
+        remote.advertisedVersion = VersionTXT.value(version: Self.version, build: Self.build, nightly: nightly)
         remote.restoreSeen(settings.remoteDevicesSeen())
         remote.onSeen = { [weak self, weak remote] prefix, at, route in
             let keep = Set(remote?.pairedPrefixes ?? [])
