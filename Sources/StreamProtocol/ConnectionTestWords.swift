@@ -60,7 +60,7 @@ public extension ConnectionTest {
 
         /// Under Start Test.
         public static func startNote(away: Bool, older: Bool, mac: String) -> String {
-            if older { return "Takes about 5 seconds. \(mac) has an older Sill, so only this side is tested. Nothing leaves your network." }
+            if older { return "Takes about 5 seconds. \(mac) has an older Sill, so only this side is tested." }
             let mb = Limits.most(away: away) / 1_000_000
             return away ? "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to \(mb) MB of data."
                         : "Takes about 20 seconds; the picture pauses meanwhile. It sends up to \(mb) MB over your own network, nothing over the internet."

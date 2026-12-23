@@ -131,12 +131,13 @@ import UIKit
         let transfer = c.startDataTransferReport()
         async let mine = DeviceSide.read(c, route: route, remote: remote)
         var mac: ConnectionTestWire.Answer?
-        for _ in 0..<Test.Limits.trips {
+        for i in 0..<Test.Limits.trips {
             guard !Task.isCancelled, client.connection === c else { return nil }
             client.sendTestPing(on: c, probe)
             try? await Task.sleep(for: .seconds(Test.Limits.tripGap))
             if takes, mac == nil { mac = probe.answer(to: .start) }
-            if takes, mac != nil, live?.step == .links { said(.links, "Done"); next(.trips) }
+            // The links are read in about a second and a half, the Mac's when its answer is here.
+            if live?.step == .links, takes ? mac != nil : i == 15 { next(.trips) }
         }
         try? await Task.sleep(for: .milliseconds(300))
         report.device = await mine

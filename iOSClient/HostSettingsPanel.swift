@@ -435,6 +435,14 @@ struct HostSettingsPanel: View {
                 if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
             }
         }
+        // The same for Connection Test's pages.
+        .onChange(of: deep) { old, new in
+            guard page != nil, old != new else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
+                headerFocus = .page
+            }
+        }
         // A refused change: the control has already gone back to the Mac's value, and the reason
         // is in the footer or the note. The haptic is a no-op on an iPad.
         .sensoryFeedback(.warning, trigger: client.settingsRefusals)
