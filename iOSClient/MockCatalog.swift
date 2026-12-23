@@ -71,6 +71,10 @@ enum MockCatalog {
         // `-SillWindowFullScreen N`: the Nth of them is in the Mac's own full screen (`WindowInfo.fullScreen`), 1 the first.
         let inFullScreen = UserDefaults.standard.integer(forKey: "SillWindowFullScreen")
         if inFullScreen > 0, inFullScreen <= client.windows.count { client.windows[inFullScreen - 1].fullScreen = true }
+        // `-SillWindowMinimized N`: the Nth is minimized to the Mac's Dock (`WindowInfo.minimized`), with the last picture of
+        // it; and `-SillWindowNoPicture 1`: the Mac has none, so its app's icon shows.
+        let inDock = UserDefaults.standard.integer(forKey: "SillWindowMinimized")
+        if inDock > 0, inDock <= client.windows.count { client.windows[inDock - 1].minimized = true }
         client.active = active
         client.apps = mockApps
         client.videoSize = CGSize(width: 2800, height: 1800)
@@ -94,7 +98,7 @@ enum MockCatalog {
         client.icons = icons
 
         var thumbnails: [UInt32: UIImage] = [:]
-        for (index, window) in mockWindows.enumerated() {
+        for (index, window) in mockWindows.enumerated() where !(index == inDock - 1 && UserDefaults.standard.bool(forKey: "SillWindowNoPicture")) {
             thumbnails[window.id] = thumbnail(seed: index)
         }
         client.thumbnails = thumbnails

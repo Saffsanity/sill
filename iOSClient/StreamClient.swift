@@ -1145,6 +1145,8 @@ final class StreamClient: ObservableObject {
     /// `rectangle.dashed` over "Virtual" on it, and VoiceOver "Virtual Desktop, 3 of 3". Nil from a Mac before it, with its
     /// switch off, or one stop. Cleared with the session.
     @Published var hostDesktopVirtual: Int?
+    /// Whether the Desktop button takes the Mac back from an app in its full screen now (`WindowList.desktopReturns`).
+    @Published var hostDesktopReturns = false
     /// This device's own step (kind 47) waits for the Mac's list that shows where it landed, which VoiceOver
     /// then says ("Display 2 of 3, DELL U2723QE"): the stop shown when the tap went out, and when. Another
     /// device's step moves this button unannounced.
@@ -4602,6 +4604,7 @@ final class StreamClient: ObservableObject {
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
         hostDesktopVirtual = nil
+        hostDesktopReturns = false
         desktopStepSentFrom = nil
         keepDesktopStep(nil)
         remoteRoute = nil
@@ -4727,6 +4730,15 @@ final class StreamClient: ObservableObject {
     /// Only the button: this device's own Desktop requests and a gesture's go through `select`, so nothing
     /// steps by itself. VoiceOver says where a step lands once the Mac's list shows it.
     func tapDesktop() {
+        // Back from an app in the Mac's full screen, which streams or shows on the Desktop: only the button says so, never a
+        // pick of the Desktop (one before a swipe must leave the Mac where it is). No step, so nothing is kept on the button.
+        if hostDesktopReturns {
+            noteAction()
+            choicesSent += 1
+            onCaretMayMove?()
+            sendAfterInput(.nextDisplay, Data())
+            return
+        }
         // From what the button shows, a step still kept included: a second tap goes on from the first.
         let shown = desktopStops
         guard let hold = DesktopDisplays.stepHold(desktopStreams: active == .desktop, displays: shown.displays, current: shown.current,
@@ -4769,7 +4781,7 @@ final class StreamClient: ObservableObject {
         let shown = desktopStops
         return DesktopDisplays.button(displays: shown.displays, current: shown.current, names: shown.names,
                                       desktopStreams: active == .desktop, virtual: shown.virtual,
-                                      virtualFirst: virtualDesktopFirst(shown.virtual))
+                                      virtualFirst: virtualDesktopFirst(shown.virtual), returns: hostDesktopReturns)
     }
 
     /// Start on the Virtual Desktop, this device's own switch (its Settings, Picture and Display), off unless turned on.
@@ -4796,6 +4808,7 @@ final class StreamClient: ObservableObject {
         if hostDesktopDisplay != list.desktopDisplay { hostDesktopDisplay = list.desktopDisplay }
         if hostDesktopDisplayNames != list.desktopDisplayNames { hostDesktopDisplayNames = list.desktopDisplayNames }
         if hostDesktopVirtual != list.desktopVirtual { hostDesktopVirtual = list.desktopVirtual }
+        if hostDesktopReturns != (list.desktopReturns == true) { hostDesktopReturns = list.desktopReturns == true }
         // This device's own step, kept on the button: let go once the Mac shows it; until then nothing is said either
         // (a list from while the Virtual Desktop is made names another stop).
         if let hold = desktopStepHold {
@@ -4863,8 +4876,10 @@ final class StreamClient: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 
-    /// The bar's long-press menu: close, minimize or full-screen a window on the Mac.
+    /// The bar's long-press menu: close, minimize or full-screen a window on the Mac. The yellow light of one in the Dock
+    /// brings it back (MinimizedWindow.light): the pick that a tap on its thumbnail is, which every Mac that lists it takes.
     func command(_ action: WindowCommand.Action, window id: UInt32) {
+        if action == .minimize, windows.first(where: { $0.id == id })?.minimized == true { pick(window: id); return }
         noteAction()
         onCaretMayMove?()
         sendAfterInput(.windowCommand, Wire.encode(WindowCommand(id: id, action: action)))
@@ -5626,7 +5641,7 @@ final class StreamClient: ObservableObject {
                     self.resumeSource = nil
                     if list.active == .none {
                         var pick = resume
-                        if case .window(let id) = resume, !list.windows.contains(where: { $0.id == id }) { pick = .desktop }
+                        if case .window(let id) = resume, !list.windows.contains(where: { $0.id == id && $0.minimized != true }) { pick = .desktop }
                         #if DEBUG
                         print("path: nothing streams on the new connection: picking \(pick) again")
                         #endif
@@ -5646,7 +5661,7 @@ final class StreamClient: ObservableObject {
                     switch previous {
                     case .none: watched = .nothing
                     case .desktop: watched = .desktop
-                    case .window(let id): watched = .window(listed: list.windows.contains { $0.id == id })
+                    case .window(let id): watched = .window(listed: list.windows.contains { $0.id == id && $0.minimized != true })
                     }
                     switch DiscoveryPolicy.autoDesktop(watched: watched, sinceLastAuto: Date().timeIntervalSince(self.lastAutoDesktop),
                                                        choseSinceLastAuto: self.choicesSent != self.choicesAtLastAuto) {
@@ -5669,7 +5684,7 @@ final class StreamClient: ObservableObject {
                         let wait = 2 + Double(self.lastRttMaxMs ?? 0) / 1000
                         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
                             guard let self, self.connected, self.active == .none, self.choicesSent == choices,
-                                  !self.windows.contains(where: { $0.id == id }) else { return }
+                                  !self.windows.contains(where: { $0.id == id && $0.minimized != true }) else { return }
                             self.askForDesktopByItself()
                         }
                     case .leave:

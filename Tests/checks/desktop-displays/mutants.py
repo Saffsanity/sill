@@ -27,7 +27,7 @@ RATE = "        return min(wanted, max(24, Int(hz.rounded())))\n"
 RATE_GUARD = "        guard let hz = refreshHz, hz > 0, hz < 1000 else { return wanted }    // NaN is not > 0\n"
 DOTS = "        let dots = desktopStreams && count <= maxDots ? count : 0\n"
 COUNTER = "                      counter: desktopStreams && count > maxDots ? \"\\(at)/\\(count)\" : nil,\n"
-HINT = "                      accessibilityHint: desktopStreams ? \"Shows the next display.\" : \"Shows the Mac’s desktop.\",\n"
+HINT = '                      accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",\n'
 VALUE = "        return name.isEmpty ? \"Display \\(n) of \\(count)\" : \"Display \\(n) of \\(count), \\(name)\"\n"
 NAME = "        let name = names.flatMap { $0.count == count && (1...count).contains(n) ? $0[n - 1] : nil }?\n"
 SHOWN = "        guard let displays, displays > 1, let current, (1...displays).contains(current) else { return nil }\n"
@@ -133,7 +133,7 @@ MUTANTS = [
     ("D48 3/7 while a window streams", COUNTER, "                      counter: count > maxDots ? \"\\(at)/\\(count)\" : nil,\n"),
     ("D49 the counter without the count", COUNTER, "                      counter: desktopStreams && count > maxDots ? \"\\(at)\" : nil,\n"),
     ("D50 the hint always the next display", HINT, "                      accessibilityHint: \"Shows the next display.\",\n"),
-    ("D51 a tap steps while a window streams", "                      steps: desktopStreams)\n", "                      steps: true)\n"),
+    ("D51 a tap steps while a window streams", "                      steps: desktopStreams || returns)\n", "                      steps: true)\n"),
     ("D52 today's VoiceOver label with two stops", "                      accessibilityLabel: \"Desktop\",\n",
      "                      accessibilityLabel: todaysLabel,\n"),
     ("D53 VoiceOver's value without the name", VALUE, "        return \"Display \\(n) of \\(count)\"\n"),
@@ -190,6 +190,10 @@ MUTANTS = [
     ("the kept step: past the last, not around to the first", HOLD_NEXT, HOLD_NEXT.replace("current % displays + 1", "current + 1")),
     ("the kept step: its names dropped", HOLD_NEXT, HOLD_NEXT.replace("names: names", "names: nil")),
     ("the kept step: the Virtual Desktop's stop dropped", HOLD_NEXT, HOLD_NEXT.replace("virtual: virtual", "virtual: nil")),
+    ("back from full screen: one stop's tap picks the Desktop", "accessibilityHint: returns ? returnsHint : nil, steps: returns)", "accessibilityHint: returns ? returnsHint : nil, steps: false)"),
+    ("back from full screen: one stop's hint missing", "accessibilityHint: returns ? returnsHint : nil, steps: returns)", "accessibilityHint: nil, steps: returns)"),
+    ("back from full screen: the hint of a step", 'accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows', 'accessibilityHint: desktopStreams ? "Shows'),
+    ("back from full screen: a window streams, the tap picks the Desktop", "steps: desktopStreams || returns)", "steps: desktopStreams)"),
     ("the kept step: never let go by time", HOLD_TIME, "        if elapsed < 0 { return false }\n"),
     ("the kept step: kept at the very second the time is up", HOLD_TIME, HOLD_TIME.replace(">=", ">")),
     ("the kept step: a clock set back keeps it", HOLD_TIME, "        if elapsed >= stepHoldSeconds { return false }\n"),

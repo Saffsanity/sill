@@ -41,6 +41,13 @@ struct MacSpaces: Equatable {
     }
 
     var screens: [Screen]
+    /// The windows minimized to the Dock, whichever desktop they come back to: open in none of the Spaces above.
+    var minimized: Set<UInt32> = []
+
+    /// The display with `window` in full screen.
+    func screen(fullScreen window: UInt32) -> Screen? {
+        screens.first { $0.spaces.contains { $0.fullScreen && $0.open.contains(window) } }
+    }
 
     // MARK: What the list asks
 

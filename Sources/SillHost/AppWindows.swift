@@ -64,13 +64,18 @@ extension WindowSizer {
     static func unminimize(pid: pid_t) -> Bool {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1.0)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let candidates = value as? [AXUIElement] else { return false }
-        for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
-        let minimized = candidates.filter { flag($0, kAXMinimizedAttribute) && text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
+        let minimized = minimizedWindows(of: app).filter { text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
         guard let w = minimized.first(where: { flag($0, kAXMainAttribute) }) ?? minimized.first else { return false }
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
+    }
+
+    /// The app's windows in the Dock, as Accessibility lists them.
+    static func minimizedWindows(of app: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let candidates = value as? [AXUIElement] else { return [] }
+        for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
+        return candidates.filter { flag($0, kAXMinimizedAttribute) }
     }
 
     private static func flag(_ element: AXUIElement, _ attribute: String) -> Bool {

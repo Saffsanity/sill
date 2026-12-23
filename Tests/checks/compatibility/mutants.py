@@ -152,6 +152,16 @@ MUTANTS = [
      'window.fullScreen != true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"'),
     ("VoiceOver's action always goes in", "Switcher.swift", 'window.fullScreen == true ? "Exit full screen" : "Full screen"', '"Full screen"'),
     ("VoiceOver not told of full screen", "Switcher.swift", '(window.fullScreen == true ? ", in full screen" : "")', '""'),
+    # A window in the Dock, and the Desktop button back from full screen (Noah, 2026-12-23): the fields and the device's words.
+    ("minimized not on the wire", "Switcher.swift", "    public var minimized: Bool?\n", "    public var minimized: Bool? { get { nil } set {} }\n"),
+    ("desktopReturns not on the wire", "Switcher.swift", "    public var desktopReturns: Bool?\n", "    public var desktopReturns: Bool? { get { nil } set {} }\n"),
+    ("VoiceOver not told of the Dock", "Switcher.swift", '(window.minimized == true ? ", minimized" : "")', '""'),
+    ("the yellow light always minimizes", "Switcher.swift", 'window.minimized == true ? ("Bring Back", "plus", "Bring back from the Dock") : ("Minimize", "minus", "Minimize window")', '("Minimize", "minus", "Minimize window")'),
+    ("one in the Dock counted as open", "Switcher.swift", 'if inDock, n > 0 { return n == 1 ? "Minimized" : "\\(n) minimized" }', ""),
+    ("one of an app's windows in the Dock: all said to be", "Switcher.swift", "inDock = windows.allSatisfy {", "inDock = windows.contains {"),
+    ("an app's row brings one out of the Dock by the way", "Switcher.swift", "its = open.isEmpty ? windows : open", "its = windows"),
+    ("an app with all in the Dock shows none", "Switcher.swift", "its = open.isEmpty ? windows : open", "its = open"),
+    ("an app's row stays on the window that streams", "Switcher.swift", "return its[(at + 1) % its.count]", "return its[at]"),
     # The picture between arriving and the device's screen (docs/frame-pace-plan.md): ClientStats' five and their words.
     ("the frames shown not on the wire", "Viewport.swift", "    public var shown: Int?\n", "    public var shown: Int? { get { nil } set {} }\n"),
     ("the screen's rate not on the wire", "Viewport.swift", "    public var screenHz: Int?\n", "    public var screenHz: Int? { get { nil } set {} }\n"),

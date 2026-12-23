@@ -347,15 +347,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   screen marked with their part of their display (`filling`; `covering` where the
   Spaces cannot be read), and what is listed though no screen shows it: a window
   in full screen (#422), the desktop such an app covers, the window a device
-  watches while it is open (#346); `Tests/checks/full-screen-windows`),
+  watches while it is open (#346); and since 2026-12-23 the windows minimized to
+  the Dock, `minimized`, listed and marked; `Tests/checks/full-screen-windows`),
   `MacSpaces` (the Mac's Spaces as the window server answers, read, and which
   desktop an app in full screen covers; pure, the same check), `SpaceReader`
   (SkyLight's three readings of them by `dlsym`, 0.15 ms and 0.07 ms a Space, no
-  permission; and `bringForward`, a window of a Space no screen shows brought
+  permission, the minimized windows by the window server's own mark; and
+  `bringForward`, a window of a Space no screen shows brought
   forward as a click would), `FullScreenPick` (Noah's option A of 2026-12-21, on
   trial, in ONE place, `way`: a picked window in the Mac's full screen streams as
   it is, where it is; its picture, when that is made again, how a window's Space
-  is brought back, `Coming`; pure, the same check), `WindowsReport`
+  is brought back, `Coming`; pure, the same check), `DesktopReturn` (the Desktop
+  button back from an app in the Mac's full screen, Noah 2026-12-23: which
+  displays a press goes back on, to the desktop each showed last, by a window
+  there or the Mac's shortcut for the Space beside it, `Going`; pure,
+  `Tests/checks/desktop-return`), `WindowsReport`
   (`--print-windows`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
   at any depth (#135's), never inside a bundle, another package or a

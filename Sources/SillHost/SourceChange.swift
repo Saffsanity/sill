@@ -25,6 +25,8 @@ enum SourceChange {
         case windowClosed
         /// The window left the Mac's window list but is still open (#346's suspect): off the list for three looks.
         case leftList
+        /// The window was minimized to the Dock: it is listed still, and the Desktop shows in its place.
+        case minimized
         /// The window's tab moved to another window, which streams now.
         case tabMoved
         /// The capture stopped and Sill gave up restarting it.
@@ -70,6 +72,7 @@ enum SourceChange {
         case .launched: "an app opened from a device showed its window"
         case .windowClosed: "the window closed"
         case .leftList: "the window left the Mac's window list, though it is still open"
+        case .minimized: "the window was minimized"
         case .tabMoved: "the window's tab moved to another window"
         case .captureStopped: "the capture stopped and could not be restarted"
         case .captureBack: "the capture came back"

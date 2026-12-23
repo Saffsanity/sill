@@ -324,6 +324,19 @@ enum CatalogWindows {
         }
     }
 
+    // MARK: Windows minimized to the Dock (Noah, 2026-12-23: "If an app is minimized it should still show in the menu launcher")
+
+    /// Of the windows the window server calls minimized (`marked`, MacSpaces.minimized), the ones a device's list has, marked
+    /// so (`WindowInfo.minimized`): an app's window (`lists`) that no screen shows, one on its way into the Dock or out of it
+    /// being the screen's still. `all`: every window there is.
+    static func minimized(_ marked: Set<UInt32>, onScreen: Set<UInt32>, all: [Placed]) -> Set<UInt32> {
+        Set(all.filter { $0.listable && marked.contains($0.id) && !onScreen.contains($0.id) }.map(\.id))
+    }
+
+    /// Whether a look needs every window there is for them (one more ScreenCaptureKit call): one was minimized that no look
+    /// has asked for yet (`asked`), so a window left in the Dock costs that call once, not at every look.
+    static func asksForAll(minimized marked: Set<UInt32>, asked: Set<UInt32>) -> Bool { !marked.isSubset(of: asked) }
+
     /// The line for an app's strip left out: once per app for as long as the host runs (`named`), so Sill.log says what a
     /// device no longer sees, and where it was.
     static func stripLines(_ look: Look, _ windows: [Placed], names: [UInt32: String], named: inout Set<String>) -> [String] {

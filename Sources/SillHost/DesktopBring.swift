@@ -217,6 +217,15 @@ enum DesktopBring {
         "Desktop: opening \(app) for \(device); its first window comes to \(target) when it appears."
     }
 
+    /// How long a window a device picked in the Dock may take to show on a screen (macOS draws it out for half a second).
+    static let dockWait = 1.5
+
+    static func outOfDockLine(app: String, ms: Int) -> String { "Dock: \(app)'s minimized window came out for a pick, after \(ms) ms." }
+
+    static func staysInDockLine(app: String) -> String {
+        "Dock: \(app)'s minimized window was picked and did not come out (Accessibility is off, or the app said no); nothing changed."
+    }
+
     /// "Desktop: Notes's window back from the Dock for iPad mini; it comes to the Desktop when it appears."
     static func unminimizedLine(app: String, device: String) -> String {
         "Desktop: \(app)'s window back from the Dock for \(device); it comes to the Desktop when it appears."

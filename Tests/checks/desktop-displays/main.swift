@@ -359,6 +359,18 @@ check(today.symbol == "desktopcomputer", "today's button: a screen")
 check(D.virtualSymbol == "rectangle.dashed" && D.desktopSymbol == "desktopcomputer" && D.virtualLabel == "Virtual"
       && D.virtualDesktopName == "Virtual Desktop" && D.virtualDesktopChoice == "sill-virtual-desktop", "the words and the symbols")
 
+// MARK: Back from an app in the Mac's full screen (Noah, 2026-12-23)
+
+let backFrom = D.button(displays: 3, current: 2, names: ["A", "DELL U2723QE", "C"], desktopStreams: false, returns: true)
+check(backFrom.label == "Desktop 2" && backFrom.dots == 0 && backFrom.steps && backFrom.accessibilityHint == "Goes back from the full-screen app to the desktop."
+      && backFrom.accessibilityValue == "Display 2 of 3, DELL U2723QE" && backFrom.symbol == "desktopcomputer", "the app streams: the stop the button brings back, and what a tap does")
+let backOn = D.button(displays: 3, current: 2, names: nil, desktopStreams: true, returns: true)
+check(backOn.label == "Desktop 2" && backOn.dots == 3 && backOn.lit == 2 && backOn.steps && backOn.accessibilityHint == D.returnsHint, "the Desktop shows the app: its place as ever, and the hint is not the next display's")
+let backOne = D.button(displays: nil, current: nil, names: nil, desktopStreams: true, returns: true)
+check(backOne.label == "Desktop" && backOne.dots == 0 && backOne.steps && backOne.accessibilityHint == D.returnsHint && backOne.accessibilityLabel == D.todaysLabel && backOne.accessibilityValue == nil,
+      "one stop: today's button, whose tap goes back")
+check(D.stepHold(desktopStreams: false, displays: 3, current: 2, names: nil, virtual: nil) == nil, "and nothing is kept on the button for it while a window streams")
+
 // MARK: Start on the Virtual Desktop (Noah, 2026-12-22): which stop first, and the order the button counts in
 
 check(D.startKey == "startOnVirtualDesktop" && !D.startDefaultOn && D.startGeneration == 1, "the device's switch: its key, off by default, generation 1")

@@ -123,7 +123,9 @@ public enum StreamMessageKind: UInt8 {
     case nextDisplay = 47    // device → host, empty payload: the Desktop button tapped while the Desktop
                              // streams, so the Desktop moves to the Mac's next stop (DesktopDisplays: the
                              // main display first, then each display to its right, wrapping). Only to a host
-                             // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
+                             // whose window list says `desktopDisplays` 2 or more, or `desktopReturns`: then, a window
+                             // streaming or not, the Mac goes back from an app in its full screen to the desktop it
+                             // was picked from, and the Desktop shows (the host's DesktopReturn); else ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
     // A hovering Pencil's pointer over an app's own cursor (Viewport.swift's CursorKind). 50, not the 46 it was

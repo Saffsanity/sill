@@ -76,6 +76,17 @@ M = [
     ("S12 a half answer believed", S, "                if windows == nil, type == fullScreenType { return nil }\n", ""),
     ("S13 no answer at all believed", S, "return screens.isEmpty ? nil : MacSpaces(screens: screens)", "return MacSpaces(screens: screens)"),
     ("S14 a desktop's silence taken for none at all", S, "                if windows == nil, type == fullScreenType { return nil }\n", "                if windows == nil { return nil }\n"),
+    # Windows in the Dock.
+    ("K1 any window on no screen", C, "$0.listable && marked.contains($0.id) && !onScreen.contains($0.id)", "$0.listable && !onScreen.contains($0.id)"),
+    ("K2 a helper's too", C, "$0.listable && marked.contains($0.id) && !onScreen.contains($0.id)", "marked.contains($0.id) && !onScreen.contains($0.id)"),
+    ("K3 one a screen shows", C, "$0.listable && marked.contains($0.id) && !onScreen.contains($0.id)", "$0.listable && marked.contains($0.id)"),
+    ("K4 asked for at every look", C, "!marked.isSubset(of: asked)", "!marked.isEmpty"),
+    ("K5 asked for once in all", C, "!marked.isSubset(of: asked)", "!marked.isEmpty && asked.isEmpty"),
+    ("K6 no mark in the list", W, "            if inDock.contains(w.windowID) { info.minimized = true }\n", ""),
+    ("K7 one in the Dock streams as any", W, "infos = newListed.filter { $0.minimized != true }", "infos = newListed"),
+    ("K8 the devices' list without them", H, "windows: catalog.listed,", "windows: catalog.infos,"),
+    ("K9 minimized while it streams: nothing", H, "if catalog.minimized[id] != nil { missingPolls = 0; await select(.desktop, why: .minimized); return }", ""),
+    ("K10 a later pick loses", H, "guard await bringOutOfDock(id), picks == mine else { return }", "guard await bringOutOfDock(id) else { return }"),
     # The way (Noah's option A).
     ("N1 taken onto Sill's display (what was)", P, "        if fullScreen, !onSills { return .asItIs }\n", ""),
     ("N2 as it is only with Virtual Display on", P, "if fullScreen, !onSills { return .asItIs }", "if fullScreen, !onSills, stages { return .asItIs }"),

@@ -32,17 +32,25 @@ enum SpaceReader {
     /// macOS 27.3: exactly the ones on the screen for the Spaces that show, and the others with those bits).
     private static let openOnly: UInt32 = 2
 
-    /// The Spaces now, with the windows open in each; nil when the window server does not say.
+    /// The windows minimized to the Dock among `spaces`: the same call with every window (these options add the closed, the
+    /// minimized and the hidden ones) that has the window server's mark of a minimized one. Read on macOS 27.3, 0.07 ms for
+    /// every Space at once: of 11 app windows on no screen, the one that Accessibility called minimized, and no other.
+    private static let everyWindow: UInt32 = 7, minimizedMark: UInt64 = 1 << 60
+
+    /// The Spaces now, with the windows open in each and the minimized ones; nil when the window server does not say.
     static func read() -> MacSpaces? {
         guard let readers else { return nil }
         let connection = readers.connection()
         guard connection != 0, let raw = readers.spaces(connection)?.takeRetainedValue() as? [[String: Any]] else { return nil }
-        return MacSpaces.read(raw) { ids in
-            var set: UInt64 = 0, clear: UInt64 = 0
+        func windows(_ ids: [UInt64], _ options: UInt32, marked mark: UInt64 = 0) -> Set<UInt32>? {
+            var set = mark, clear: UInt64 = 0
             let spaces = ids.map { NSNumber(value: $0) } as CFArray
-            guard let found = readers.windows(connection, 0, spaces, openOnly, &set, &clear)?.takeRetainedValue() as? [NSNumber] else { return nil }
+            guard let found = readers.windows(connection, 0, spaces, options, &set, &clear)?.takeRetainedValue() as? [NSNumber] else { return nil }
             return Set(found.map(\.uint32Value))
         }
+        guard var spaces = MacSpaces.read(raw, open: { windows($0, openOnly) }) else { return nil }
+        spaces.minimized = windows(spaces.screens.flatMap { $0.spaces.map(\.id) }, everyWindow, marked: minimizedMark) ?? []
+        return spaces
     }
 
     // MARK: Bringing one forward

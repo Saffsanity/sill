@@ -522,6 +522,7 @@ full.desktopDisplays = 2
 full.desktopDisplay = 1
 full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
 full.desktopVirtual = 2          // phase 2b: the second stop the Virtual Desktop
+full.desktopReturns = true       // an app in the Mac's full screen, which the Desktop button goes back from
 full.camera = 1
 full.files = 1
 full.sync = 1
@@ -544,6 +545,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
     check(l.desktopVirtual == nil && !json(l).contains("desktopVirtual"), "\(rd): no Virtual Desktop's stop either (phase 2b)")
+    check(l.desktopReturns == nil && !json(l).contains("desktopReturns"), "\(rd): nor anything to go back from")
     check(l.locked == true && json(l).contains(#""locked":true"#), "\(rd): `locked` true")
     check(rd == .offConsole ? (l.offConsole == true && json(l).contains(#""offConsole":true"#)) : (l.offConsole == nil && !json(l).contains("offConsole")),
           "\(rd): `offConsole` \(rd == .offConsole ? "true" : "left out")")
@@ -862,6 +864,9 @@ check(P.stricter(.take, .letGo) == .letGo && P.stricter(.letGo, .refuse(.input))
 let viewList = P.list(full, reading: .offConsole, offConsoleView: true)
 check(viewList.windows == full.windows && viewList.locked == true && viewList.offConsole == true && viewList.offConsoleView == true
       && viewList.clipboard == nil && json(viewList).contains(#""offConsoleView":true"#), "the view's list: the windows, `locked`, `offConsole` and `offConsoleView`, no clipboard")
+var withDock = full; withDock.windows[0].minimized = true
+check(P.list(withDock, reading: .offConsole, offConsoleView: true).windows == Array(full.windows.dropFirst()) && P.list(withDock, reading: .unlocked).windows == withDock.windows,
+      "the view's list: none of the windows in the Dock (nothing could bring one out); unlocked, with them")
 check(viewList.camera == nil && !json(viewList).contains("camera"), "the view's list: no camera")
 check(viewList.files == nil, "the view's list: no files (nothing a device sends acts in the view)")
 check(viewList.desktopDisplays == nil && viewList.desktopDisplay == nil && viewList.desktopDisplayNames == nil && !json(viewList).contains("desktopDisplay")

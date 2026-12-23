@@ -20,6 +20,11 @@ public struct WindowInfo: Codable, Hashable, Identifiable {
     /// before 2026-12-22, whose list has such a window only while its Space shows; an older device skips it. Set after the
     /// initializer, as `WindowList.keyRepeat`.
     public var fullScreen: Bool?
+    /// True while the window is minimized to the Mac's Dock (Noah, 2026-12-23): no screen shows it, its thumbnail is the last
+    /// picture the Mac took of it, if any, and a pick brings it out of the Dock first. Left out otherwise, and by every host
+    /// before, whose list has no such window; an older device skips it, shows the window as any other, and its tap brings
+    /// the window back all the same. Set after the initializer, as `fullScreen`.
+    public var minimized: Bool?
 
     public init(id: UInt32, title: String, appName: String, bundleID: String, width: Int, height: Int) {
         self.id = id; self.title = title; self.appName = appName; self.bundleID = bundleID
@@ -36,9 +41,37 @@ public enum FullScreenLight {
     }
     /// VoiceOver's action on the thumbnail.
     public static func action(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit full screen" : "Full screen" }
-    /// VoiceOver's words for the thumbnail: its app and title, that it is in full screen, that it shows now.
+    /// VoiceOver's words for the thumbnail: its app and title, that it is in full screen or minimized, that it shows now.
     public static func spoken(_ window: WindowInfo, active: Bool) -> String {
-        "\(window.appName) window: \(window.title)" + (window.fullScreen == true ? ", in full screen" : "") + (active ? ", showing now" : "")
+        "\(window.appName) window: \(window.title)" + (window.fullScreen == true ? ", in full screen" : "")
+            + (window.minimized == true ? ", minimized" : "") + (active ? ", showing now" : "")
+    }
+}
+
+/// A window minimized to the Mac's Dock, on a device (`WindowInfo.minimized`): its mark, its yellow light, which brings it
+/// back, and its app's row in the Apps list. Pure; `Tests/checks/compatibility`, with the field it goes by.
+public enum MinimizedWindow {
+    /// Over its thumbnail.
+    public static let symbol = "dock.arrow.down.rectangle"
+
+    /// The yellow light's words and picture: a window in the Dock comes back, as a tap on its thumbnail brings it.
+    public static func light(_ window: WindowInfo) -> (label: String, symbol: String, action: String) {
+        window.minimized == true ? ("Bring Back", "plus", "Bring back from the Dock") : ("Minimize", "minus", "Minimize window")
+    }
+
+    /// The Apps list's words beside an open app: how many windows it has; with none but minimized ones, that they are.
+    public static func count(_ windows: [WindowInfo]) -> String {
+        let n = windows.count, inDock = windows.allSatisfy { $0.minimized == true }
+        if inDock, n > 0 { return n == 1 ? "Minimized" : "\(n) minimized" }
+        return n == 1 ? "1 window" : "\(n) windows"
+    }
+
+    /// The window an app's row in the Apps list shows: its first, or the one after the one that streams; never one in the
+    /// Dock while another is not, so going through an app's windows brings nothing out of the Dock by the way.
+    public static func next(of windows: [WindowInfo], streaming: UInt32?) -> WindowInfo? {
+        let open = windows.filter { $0.minimized != true }, its = open.isEmpty ? windows : open
+        guard let at = its.firstIndex(where: { $0.id == streaming }) else { return its.first }
+        return its[(at + 1) % its.count]
     }
 }
 
@@ -139,6 +172,13 @@ public struct WindowList: Codable {
     /// locked or another user is on its screen; left out by every host before 2b, and an older device skips it (it shows
     /// "Desktop 3", with its name from `desktopDisplayNames`). Set after the initializer, as `keyRepeat`.
     public var desktopVirtual: Int?
+    /// True while the Desktop button's press takes this Mac back from an app in its full screen, to the desktop it was
+    /// picked from (the host's DesktopReturn; Noah, 2026-12-23): the app streams, or the Desktop shows it. A device then
+    /// sends kind 47 for its button, with one stop too and while a window streams, and the host goes back and shows the
+    /// Desktop; its own picks of the Desktop (kind 6), and those before a gesture, go back nowhere. Left out otherwise, while
+    /// locked, and by every host before; an older device skips it and picks the Desktop, which leaves the Mac where it is, as
+    /// it did. Set after the initializer, as `keyRepeat`.
+    public var desktopReturns: Bool?
     /// This Mac shows nothing of itself to devices (the host's LockPolicy, docs/locked-mac-plan.md): its
     /// screen is locked, or another user, the login window or nobody is on its console. True, with no
     /// windows and no `clipboard` in the list, while the host streams a placeholder (a black frame) and

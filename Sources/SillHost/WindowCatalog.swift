@@ -21,6 +21,18 @@ import StreamProtocol
 final class WindowCatalog {
     private(set) var windows: [SCWindow] = []
     private(set) var infos: [WindowInfo] = []
+    /// `infos` with the windows minimized to the Dock among them, each in the place it had (Noah, 2026-12-23): what a device's
+    /// list has. Nothing here that streams, launches or restores a window goes by these: a minimized one is on no screen and
+    /// has to come out of the Dock first (`minimized`, the coordinator's `bringOutOfDock`).
+    private(set) var listed: [WindowInfo] = []
+    /// The minimized windows of `listed`, as ScreenCaptureKit gave them when they were first seen so.
+    private(set) var minimized: [CGWindowID: SCWindow] = [:]
+    /// The minimized windows a look asked ScreenCaptureKit for, listed or not (CatalogWindows.asksForAll).
+    private var minimizedAsked: Set<CGWindowID> = []
+    /// The Mac's Spaces at the last look (nil where the window server does not say), and which displays' full screen a device
+    /// picked: what the Desktop button goes back from (DesktopReturn).
+    private(set) var spaces: MacSpaces?
+    var desktopReturn = DesktopReturn()
     private(set) var display: SCDisplay?
     /// The successful raw look, before the thumbnail policy drops menus, sheets and small windows: what a
     /// window staged on the virtual display is judged by (StageCaptureWindows, issue #331).
@@ -248,11 +260,22 @@ final class WindowCatalog {
     private(set) var fullScreen: [CGWindowID: CGRect] = [:]
     private(set) var away: Set<CGWindowID> = []
     /// The desktop each display showed last (MacSpaces.desktops): the one an app's full screen covers.
-    private var lastDesktops: [String: UInt64] = [:]
+    private(set) var lastDesktops: [String: UInt64] = [:]
     /// Every display of the last look, Sill's own too: where a window in full screen is.
     private var everyDisplay: [SCDisplay] = []
     /// The last thumbnail taken of each window: sent again for one no screen shows, which draws nothing new meanwhile.
     private var pictures: [CGWindowID: Data] = [:]
+
+    /// A device picked `window`, in the Mac's full screen (the coordinator's `select`), its Space not brought yet: read now, as
+    /// the last look can be two seconds old, which desktop its display shows and its windows there, front to back.
+    func openingFullScreen(_ window: CGWindowID) {
+        guard !Self.screenless, let now = SpaceReader.read() else { return }
+        spaces = now
+        lastDesktops = now.desktops(after: lastDesktops)
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let front = list.filter { $0[kCGWindowLayer as String] as? Int == 0 }.compactMap { $0[kCGWindowNumber as String] as? CGWindowID }
+        desktopReturn.picked(window, in: now, front: front)
+    }
 
     /// The windows of `window`'s app on `display`, menus, sheets and its toolbar in full screen included, and no other
     /// app's: how the stage shows a staged window on Sill's display (VirtualStage.captureFilter), for one in the Mac's own
@@ -578,7 +601,9 @@ final class WindowCatalog {
         var visible = zip(content.windows, shown).filter { $1.listable && !strips.contains($1.id) }.map(\.0)
         let currentTabs = visible.map(Self.tab)
         let onScreen = Set(currentTabs.map(\.id))
-        let swaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).subtracting(shownIDs))
+        // One minimized is still its own window, none another took the place of.
+        let marked = spaces?.minimized ?? []
+        let swaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
         // The staged window, if the on-screen list dropped it without another tab of its window taking its
         // place, in this look or one the coordinator has not followed yet (#366): one extra
         // SCShareableContent call per poll, and only then. Fetched before the sequence check so its await
@@ -593,10 +618,13 @@ final class WindowCatalog {
         // is in full screen or the window a device watches is in a Space that does not show.
         let asksForAll = spaces.map { CatalogWindows.asksForAll(onScreen: shownIDs, spaces: $0, covered: covered, streaming: activeWindowID) }
             ?? CatalogWindows.asksForAll(onScreen: shownIDs, all: Self.everyWindow(), displays: displays)
+        let asksForMinimized = CatalogWindows.asksForAll(minimized: marked, asked: minimizedAsked)
         var every: [SCWindow] = []
-        if staged != nil || asksForAll {
+        var sawEvery = false
+        if staged != nil || asksForAll || asksForMinimized {
             if let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3) {
                 every = all.windows
+                sawEvery = true
                 if let id = staged {
                     captureContent = all
                     if stagedWindowID == id { pinned = all.windows.first { $0.windowID == id && !Self.isOwn($0) } }
@@ -613,6 +641,8 @@ final class WindowCatalog {
         let look = CatalogWindows.look(onScreen: shown, all: every.map(Self.placed), spaces: spaces, displays: displays,
                                        covered: covered, streaming: activeWindowID)
         lastDesktops = desktops
+        self.spaces = spaces
+        if let spaces { desktopReturn.looked(spaces) }
         everyDisplay = content.displays
         if captureReadSucceeded {
             captureSnapshot = CaptureSnapshot(windows: captureContent.windows, startedAt: startedAt)
@@ -641,24 +671,32 @@ final class WindowCatalog {
         // The system's order is not front-to-back and shuffles between polls. The brief wants a
         // fixed order in the bar, so keep first-seen order (a native tab taking its previous tab's
         // slot, #366) and append newcomers.
-        let byID = WindowsByID.first(visible, id: \.windowID)
-        seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID), swaps: swaps)
-        let ordered = seenOrder.compactMap { byID[$0] }
-        let newInfos = ordered.map { w in
+        // The windows in the Dock keep the slot they had too. Known from the look that first saw them so, for as long as
+        // the window server calls them minimized.
+        if sawEvery { minimizedAsked = marked } else { minimizedAsked.formIntersection(marked) }
+        let inDock = CatalogWindows.minimized(marked, onScreen: Set(visible.map(\.windowID)), all: (sawEvery ? every : Array(minimized.values)).map(Self.placed))
+        minimized = WindowsByID.first((sawEvery ? every : Array(minimized.values)).filter { inDock.contains($0.windowID) }, id: \.windowID)
+        let byID = WindowsByID.first(visible + minimized.values, id: \.windowID)
+        // One new to the list and in the Dock already goes after the ones a screen shows, in the order they were opened.
+        seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID) + inDock.sorted(), swaps: swaps)
+        let everyListed = seenOrder.compactMap { byID[$0] }
+        let newListed = everyListed.map { w in
             var info = WindowInfo(id: w.windowID,
                                   title: w.title ?? "",
                                   appName: w.owningApplication?.applicationName ?? "",
                                   bundleID: w.owningApplication?.bundleIdentifier ?? "",
                                   width: Int(w.frame.width), height: Int(w.frame.height))
             if look.fullScreen[w.windowID] != nil { info.fullScreen = true }
+            if inDock.contains(w.windowID) { info.minimized = true }
             return info
         }
-        windows = ordered
-        Stats.shared.windowCount = ordered.count
-        for w in ordered { announceIconIfNeeded(for: w.owningApplication) }
-        if newInfos != infos {
-            infos = newInfos
-            onWindowsChanged?(newInfos)
+        windows = everyListed.filter { !inDock.contains($0.windowID) }
+        Stats.shared.windowCount = windows.count
+        for w in everyListed { announceIconIfNeeded(for: w.owningApplication) }
+        if newListed != self.listed {
+            self.listed = newListed
+            infos = newListed.filter { $0.minimized != true }
+            onWindowsChanged?(infos)
         }
     }
 
@@ -770,9 +808,16 @@ final class WindowCatalog {
         // 2× the 104×66 pt tile in the client's bar. Fit each window's aspect inside that box.
         let box = CGSize(width: 208, height: 132)
         let now = ContinuousClock.now
-        let infoByID = WindowsByID.first(infos, id: \.id)
+        let infoByID = WindowsByID.first(listed, id: \.id)
         thumbStamps = thumbStamps.filter { infoByID[$0.key] != nil }      // forget closed windows
         pictures = pictures.filter { infoByID[$0.key] != nil }
+        // In the Dock a window draws nothing: its last picture, to whoever has not had it; one never seen on a screen has none,
+        // and a device shows its app's icon.
+        for id in minimized.keys where thumbStamps[id] == nil {
+            guard let info = infoByID[id], let last = pictures[id] else { continue }
+            thumbStamps[id] = (info, now)
+            onThumbnail?(id, last)
+        }
         for w in windows {
             if Task.isCancelled || withholding { return }   // locked meanwhile: no more captures
             guard let info = infoByID[w.windowID] else { continue }
