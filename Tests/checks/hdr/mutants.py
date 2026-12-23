@@ -7,11 +7,22 @@ import module
 
 P = "Sources/SillHost/HDRPolicy.swift"
 W = "Sources/StreamProtocol/HDR.swift"
+D = "Sources/StreamProtocol/HDRDevices.swift"
 M = [
     ("C1 macOS 14 too", P, "major >= 15", "major >= 14"),
     ("C2 an Intel Mac too", P, "major >= 15 && appleSilicon && displayTakesIt", "major >= 15 && displayTakesIt"),
     ("C3 without the private method", P, "appleSilicon && displayTakesIt", "appleSilicon"),
-    ("C4 a screen of twice white counts", W, "leastHeadroom = 3.0", "leastHeadroom = 2.0"),
+    ("C4 a new model of twice white counts", D, "leastRoom = 3.0", "leastRoom = 2.0"),
+    ("C5 an LCD iPhone gets the row", D, '        "iPhone12,1": "iPhone 11",\n', ""),
+    ("C6 an LCD iPad gets it if its screen says so", D, '"iPad16,8": "iPad Air 11-inch (M4)", ', ""),
+    ("C7 the list asked after the screen", D, "if lcd[model] != nil { return false }", "if lcd[model] != nil { return room >= leastRoom }"),
+    ("C8 the newest iPad Pro on the LCD list", D, '        "iPad16,8": "iPad Air 11-inch (M4)"', '        "iPad17,1": "iPad Pro 11-inch (M5)", "iPad16,8": "iPad Air 11-inch (M4)"'),
+    ("C9 a Mini-LED iPad asked its screen", D, '"iPad13,8", ', ""),
+    ("C10 a new iPhone asked its screen", D, 'model.hasPrefix("iPhone") || ', ""),
+    ("C11 no net for a new iPad", D, 'model.hasPrefix("iPhone") || otherIPads', 'model.hasPrefix("iP") || otherIPads'),
+    ("E7 the light fields say 1000 nits", P, "peakNits = 500", "peakNits = 1000"),
+    ("E8 a mastering display of its own", P, "bigEndian([peakNits * 10_000, 50], bytes: 4)", "bigEndian([10_000_000, 50], bytes: 4)"),
+    ("V6 the screen's most said as now", W, "\\(times(most))× at most", "\\(times(now))× at most"),
     ("T1 no hello never late", P, "return connectedFor < helloWait ? .waiting : .no", "return .waiting"),
     ("T2 no hello taken for yes", P, "return connectedFor < helloWait ? .waiting : .no", "return connectedFor < helloWait ? .waiting : .yes"),
     ("R1 beside a device that can't", P, "devices.allSatisfy { $0 == .yes }", "devices.contains(.yes)"),

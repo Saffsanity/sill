@@ -3,10 +3,11 @@ import Foundation
 // HDR on the Virtual Desktop, a trial (branch hdr-trial; Noah, 2026-12-22: "Can we have a switch to toggle between the
 // three? I want to think more about HLG vs PQ"): the three-way choice, what the two sides say of it, the notice's three
 // ways out, and every sentence a person reads. The setting is called Color and its values SDR, HLG and PQ (Noah, 2026-12-23);
-// the wire, the saved key and the command line keep `hdr` and "off". The Mac's rules are HDRPolicy's, the device's HDRScreen's.
+// the wire, the saved key and the command line keep `hdr` and "off". The Mac's rules are HDRPolicy's; which
+// devices show it, HDRDevices'.
 //
 // The wire (docs/COMPATIBILITY.md), all optional and skipped by an older peer:
-// - the hello's `hdr` (1) from a device whose screen shows HDR: a Mac sends 10-bit pictures to no other;
+// - the hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices): a Mac sends 10-bit pictures to no other;
 // - kind 16's `settings.hdr`, the choice, only from a Mac that can: a device without it shows no row and never sends it;
 // - kind 17's `hdr`, from a paired device alone, as the Virtual Desktop's own switch;
 // - kind 16's `hdr`, what runs now (`HDRState`).
@@ -30,12 +31,6 @@ public enum HDRWire {
     public static let generation = 1
     /// Whether a device takes a 10-bit picture, by its hello's `hdr`.
     public static func deviceTakes(_ said: Int?) -> Bool { (said ?? 0) >= generation }
-
-    /// How many times brighter than white a screen must go to count as one that shows HDR (UIScreen.potentialEDRHeadroom). By
-    /// Apple's figures (WWDC 2021 and 2022) an iPhone's XDR screen goes to 8 and an iPad Pro's to 16; most other iPads reach
-    /// about 2, where little shows and one of them would keep HDR from every other device.
-    public static let leastHeadroom = 3.0
-    public static func screenShows(potentialHeadroom: Double) -> Bool { potentialHeadroom >= leastHeadroom }
 }
 
 extension HDRState {
@@ -153,6 +148,15 @@ public enum HDRWords {
 
     /// The codec as Stats for Nerds names it: "HEVC", or "HEVC 10-bit, HDR (PQ)".
     public static func codec(_ c: HDRChoice) -> String { c.isOn ? "HEVC 10-bit, HDR (\(name(c)))" : "HEVC" }
+
+    /// How bright the device's screen goes while HDR shows: "Screen up to 2.4× white now, 8× at most".
+    public static func room(now: Double, most: Double) -> String { "Screen up to \(times(now))× white now, \(times(most))× at most" }
+    /// One decimal, none for a whole number; a point, as Stats for Nerds' other numbers.
+    private static func times(_ v: Double) -> String {
+        guard v.isFinite else { return "?" }
+        let tenths = Int((min(max(v, 0), 999) * 10).rounded())
+        return tenths % 10 == 0 ? "\(tenths / 10)" : "\(tenths / 10).\(tenths % 10)"
+    }
 }
 
 /// How the row draws HLG and PQ while chosen (Noah, 2026-12-23: "Have HLG and PQ be colorful when selected"; ColorSegments,

@@ -60,6 +60,8 @@ for hdr in HDRChoice.allCases {
                                                         nalUnitHeaderLength: Int32(again.nalUnitHeaderLength), extensions: nil, formatDescriptionOut: &desc)
     check(desc.map(HDRPicture.curve) == hdr, "\(name): the device reads its curve from them (\(desc.map(HDRPicture.curve)?.rawValue ?? "none"))")
     check(!units(data).contains(62), "\(name): no data of Dolby Vision's in the frame (units \(units(data)))")
+    // HDR10's light level message (SEI 144, 4 bytes) as the device's decoder reads it from the keyframe itself.
+    check((data.range(of: Data([0x90, 0x04]) + HDRPolicy.lightLevels) != nil) == (hdr == .pq), "\(name): \(hdr == .pq ? "says how bright it gets, 500 nits" : "says no light levels")")
     switch KeyframePicture.picture(frame: data, parameterSets: again) {
     case .failure(let e): check(false, "\(name): the tile's picture (\(e))")
     case .success(let image):

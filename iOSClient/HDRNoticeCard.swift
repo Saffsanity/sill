@@ -11,17 +11,32 @@ enum HDRScreen {
     /// As last looked. Any thread.
     static var shows: Bool { lock.withLock { known } }
 
-    /// Looks at the screen the person is using. Main thread.
+    /// Looks at the device: its model, and for one this build does not know its own screen (`UIScreen.main`), never a display
+    /// plugged into it, on which Sill's window may be. Main thread.
     static func look() {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let screen = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen ?? UIScreen.main
-        var now = HDRWire.screenShows(potentialHeadroom: Double(screen.potentialEDRHeadroom))
+        var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))
         #if DEBUG
         // `-SillHDRScreen 1|0` (docs/BUILD-AND-RUN.md): the simulator's screen shows none, so a photo of the row and a session
         // with a test host say it for one run.
         if let raw = UserDefaults.standard.string(forKey: "SillHDRScreen") { now = raw == "1" }
         #endif
         lock.withLock { known = now }
+    }
+
+    /// "iPhone19,4". None in the simulator, whose screen shows no HDR whatever it stands for.
+    private static var model: String {
+        #if targetEnvironment(simulator)
+        return ""
+        #else
+        return ClientStatsReporter.hardwareIdentifier
+        #endif
+    }
+
+    /// How many times ordinary white `screen` goes to now, and at most, as iOS says it, for Stats for Nerds: the first falls as
+    /// the brightness slider goes up. nil for a screen that says none.
+    static func room(of screen: UIScreen?) -> (now: Double, most: Double)? {
+        guard let screen, screen.potentialEDRHeadroom > 1 else { return nil }
+        return (Double(screen.currentEDRHeadroom), Double(screen.potentialEDRHeadroom))
     }
 }
 

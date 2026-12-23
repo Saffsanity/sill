@@ -18,7 +18,7 @@ import VideoToolbox
 ///   (`VirtualDesktopLife.Why.hdr`); between HLG and PQ only the stream starts again.
 /// - **White.** macOS captures an ordinary app's white at 100 nits in PQ, which is where Apple's video convention has it
 ///   (CAEDRMetadata.h, AVFoundation), so Sill scales nothing: PQ's code for white is 0.508. In HLG Sill also takes macOS's
-///   own place for it; the standard's is 0.75, and the measurement is still to come.
+///   own place for it, 0.7489 measured; the standard's is 0.75.
 enum HDRPolicy {
     // MARK: Whether this Mac can
 
@@ -151,10 +151,17 @@ enum HDRPolicy {
     }
 
     private static func bigEndian(_ v: [Int], bytes: Int) -> Data { Data(v.flatMap { n in (0 ..< bytes).reversed().map { UInt8((n >> ($0 * 8)) & 255) } }) }
-    /// P3 with D65's white, in green, blue, red order, 0.00002 a step; 0.005 to 1000 nits.
-    static let masteringDisplay = bigEndian([13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450], bytes: 2) + bigEndian([10_000_000, 50], bytes: 4)
-    /// The brightest pixel and the brightest frame's average, in nits: the Virtual Desktop's room is 5 times white at 100.
-    static let lightLevels = bigEndian([1000, 200], bytes: 2)
+    /// The brightest an app on the Virtual Desktop is told it can be, in nits: 5 times ordinary white (macOS 27.3.1, whatever
+    /// the device's own screen; there is no way to tell macOS another number, docs/steps/2026-12-23-hdr-trial.md), white at 100.
+    /// Said as it is, not as 1000: Apple's tone mapping takes this number for the stream's brightest and makes room for it, so
+    /// on a screen with less room than that ordinary white itself went darker (Core Image, 2026-12-23: with twice white's
+    /// room, white came out at 90 in 100 with 1000 said and whole with 500; on a screen without HDR, 53 and 74). What an app
+    /// draws past it all the same is cut off on the device. The device reads both from each keyframe, with no field of the wire.
+    static let peakNits = 500
+    /// P3 with D65's white, in green, blue, red order, 0.00002 a step; 0.005 nits to the peak.
+    static let masteringDisplay = bigEndian([13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450], bytes: 2) + bigEndian([peakNits * 10_000, 50], bytes: 4)
+    /// The brightest pixel and the brightest frame's average, in nits.
+    static let lightLevels = bigEndian([peakNits, 200], bytes: 2)
 
     // MARK: Whether the encoder holds the rate (the notice)
 

@@ -23,8 +23,27 @@ for major in 14...27 { for silicon in [false, true] { for method in [false, true
     check(P.macCan(macOS: major, appleSilicon: silicon, displayTakesIt: method) == (major >= 15 && silicon && method),
           "macOS \(major), \(silicon ? "Apple silicon" : "Intel"), the private method \(method ? "there" : "missing")")
 } } }
-check([8.0, 16, 5, 3].allSatisfy(HDRWire.screenShows) && ![1.0, 2, 2.99, 0, -.infinity, .nan].contains(where: HDRWire.screenShows),
-      "a screen counts from 3 times white: an iPhone's and an iPad Pro's, not one of about 2, nor a number that is none")
+
+// MARK: Which devices show it (Noah, 2026-12-23: an exclusion list of the LCD devices that are not Mini-LED; the net for a new model)
+
+typealias D = HDRDevices
+let rooms = [0.0, 1, 2, 2.99, 3, 8, 16, -.infinity, .infinity, .nan]
+/// Every model Xcode 27.1 knows that runs iOS 17, by its number after the family's name, and whether its screen is a plain LCD.
+let iPhones: [(String, Bool)] = ["11,2", "11,4", "11,6", "12,3", "12,5", "13,1", "13,2", "13,3", "13,4", "14,2", "14,3", "14,4", "14,5", "14,7", "14,8", "15,2", "15,3", "15,4", "15,5",
+    "16,1", "16,2", "17,1", "17,2", "17,3", "17,4", "17,5", "18,1", "18,2", "18,3", "18,4", "18,5", "19,2", "19,3", "19,4", "19,7"].map { ("iPhone" + $0, false) }
+    + ["11,8", "12,1", "12,8", "14,6"].map { ("iPhone" + $0, true) }
+let bright = [13: 8 ... 11, 14: 5 ... 6, 16: 3 ... 6, 17: 1 ... 4]
+let iPads: [(String, Bool)] = [(7, [1, 2, 3, 4, 5, 6, 11, 12]), (8, Array(1 ... 12)), (11, [1, 2, 3, 4, 6, 7]), (12, [1, 2]), (13, [1, 2] + Array(4 ... 11) + Array(16 ... 19)),
+    (14, Array(1 ... 6) + Array(8 ... 11)), (15, Array(3 ... 8)), (16, Array(1 ... 6) + Array(8 ... 11)), (17, Array(1 ... 4))].flatMap { family, numbers in
+    numbers.map { ("iPad\(family),\($0)", !(bright[family]?.contains($0) ?? false)) } }
+check(iPhones.count == 39 && iPads.count == 72, "every model there is: \(iPhones.count) iPhones, \(iPads.count) iPads")
+for (model, lcd) in iPhones + iPads where rooms.contains(where: { D.shows(model: model, room: $0) != !lcd }) || (D.lcd[model] != nil) != lcd { check(false, "\(model), \(lcd ? "an LCD: no row" : "not an LCD: the row"), whatever its screen says") }
+check(D.lcd.count == (iPhones + iPads).filter(\.1).count, "the list has those and no other: \(D.lcd.count)")
+check(D.lcd.allSatisfy { !$0.value.isEmpty && ($0.value.hasPrefix("iPhone") == $0.key.hasPrefix("iPhone")) }, "each with its name")
+check(D.shows(model: "iPhone20,1", room: 1), "an iPhone newer than this build: the row, since every new one is OLED")
+for new in ["iPad16,12", "iPad18,1", "iPad13,99", "Mac16,1", ""] {
+    check(rooms.allSatisfy { D.shows(model: new, room: $0) == ($0 >= 3) }, "\(new.isEmpty ? "a model that says none" : new), unknown: only if its screen goes to 3 times white")
+}
 
 // MARK: Which devices take it
 
@@ -91,7 +110,9 @@ check(value(kVTCompressionPropertyKey_TransferFunction, .hlg) == kCVImageBufferT
 check(value(kVTCompressionPropertyKey_HDRMetadataInsertionMode, .hlg) == kVTHDRMetadataInsertionMode_None as String, "HLG without data for each frame, which made it slow")
 check([HDRChoice.hlg, .pq].allSatisfy { P.encoderProperties($0).filter(\.must).count == 4 && P.encoderProperties($0).prefix(4).allSatisfy(\.must) }, "the profile and the three colours are musts, the rest hints")
 check(value(kVTCompressionPropertyKey_HDRMetadataInsertionMode, .pq) == nil && value(kVTCompressionPropertyKey_MasteringDisplayColorVolume, .hlg) == nil
-      && P.masteringDisplay.count == 24 && P.lightLevels == Data([0x03, 0xE8, 0, 200]), "PQ with HDR10's two, 24 and 4 bytes")
+      && P.masteringDisplay.count == 24 && P.lightLevels.count == 4, "PQ with HDR10's two, 24 and 4 bytes")
+check(P.lightLevels == Data([0x01, 0xF4, 0, 200]) && P.masteringDisplay[16 ..< 20] == Data([0x00, 0x4C, 0x4B, 0x40]),
+      "both say 500 nits, the 5 times white (100) that the Virtual Desktop's apps are told, not the 1000 that has a device darken white to make room")
 check(P.colorSpaceName(.hlg) == CGColorSpace.itur_2100_HLG && P.colorSpaceName(.pq) == CGColorSpace.itur_2100_PQ
       && P.pixelFormat == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, "the capture asks for the same curve, in 10 bits as the encoder takes them")
 
@@ -173,6 +194,8 @@ check(HDRLever.allCases.map { W.lever($0, .pq, rate: 120) } == ["PQ at 60 fps", 
       && HDRLever.allCases.map { W.lever($0, .hlg, rate: 90) } == ["HLG at 60 fps", "HLG at 90 fps, Standard Resolution", "SDR at 90 fps"], "its three buttons, in the row's names")
 check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } == [.off, .off, .hlg, .pq, nil, nil, nil] && W.typed == "--hdr takes sdr, hlg or pq.", "the command line's words")
 check(W.codec(.off) == "HEVC" && W.codec(.hlg) == "HEVC 10-bit, HDR (HLG)" && W.codec(.pq) == "HEVC 10-bit, HDR (PQ)", "Stats for Nerds")
+check(W.room(now: 2.437, most: 8) == "Screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04) == "Screen up to 1× white now, 16× at most"
+      && W.room(now: .nan, most: .infinity) == "Screen up to ?× white now, ?× at most", "and how bright the screen goes")
 let everyWord = [W.row, W.footnote(virtualDesktopOn: true, mac: "M"), W.footnote(virtualDesktopOn: false, mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(.pq, rate: 1),
                  W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed] + HDRLever.allCases.map { W.lever($0, .hlg, rate: 1) }
 check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly apostrophes, no dashes")
@@ -232,6 +255,7 @@ check(host.contains("if hdrMacCan { state.hdr = s.hdr } else { state.settings.hd
 check(host.contains("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))") && host.contains("s.remakes = HDRPolicy.remakes(hdrSeen())"), "the Virtual Desktop is made by the rule, and made anew by it")
 check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRPolicy.captureConfiguration(hdr)"), "the capture is set up there alone")
 check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), "a device says it only for a screen that shows it")
+check(source("iOSClient/HDRNoticeCard.swift").contains("var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))"), "by its model and its own screen, never a display plugged into it")
 check(view.contains("if let ownRenderer, !hdr.isOn {"), "Picture Smoothing's 8-bit renderer is given no HDR frame")
 
 print("\(passes) passed, \(fails) failed")

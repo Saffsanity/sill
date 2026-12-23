@@ -579,7 +579,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
   words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR on the Virtual Desktop, a trial, 2026-12-23: which Macs can,
   when it runs, when the Virtual Desktop is made anew for it, the capture's and the encoder's settings, where white is, when
-  the encoder can't hold the rate; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`; pure,
+  the encoder can't hold the rate; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`,
+  and which devices show HDR, the list of the LCD ones and the net for a newer model, its `HDRDevices.swift`; pure,
   `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
@@ -2051,7 +2052,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
   `HDRPicture` (the HDR trial: the curve a stream's format says, and an ordinary picture of an HDR frame for a tile),
   `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
-  screen shows HDR),
+  device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each
