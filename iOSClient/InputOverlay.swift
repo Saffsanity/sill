@@ -3127,8 +3127,7 @@ enum KeyboardShowPath {
 /// process can draw its letters over the picture for a few frames: such a report is marked `FROM THE TOP`. One that
 /// begins at the screen's bottom, as a swap of a held view's input views does, is not. DEBUG only; at most 400 KB.
 enum KeyboardRecorder {
-    private static let url: URL? = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
-        .appendingPathComponent("keyboard-flash.log")
+    private static let url: URL? = SillDocuments.keyboardLog
     private static let queue = DispatchQueue(label: "me.saffer.sill.keyboard-recorder")
     private static let stamp: DateFormatter = {
         let f = DateFormatter()

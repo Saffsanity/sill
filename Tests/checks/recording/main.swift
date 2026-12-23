@@ -951,6 +951,21 @@ check(namesDocuments([("A.swift", "let u = URL.documentsDirectory"), ("B.swift",
       "the rule finds each way of naming Documents")
 let namers = namesDocuments(iosFiles.map { ($0, source("iOSClient/" + $0)) })
 check(namers == ["SillDocuments.swift"], "only SillDocuments names the Documents directory: \(namers)")
+/// The lines of `text` that hold `word` outside `#if DEBUG` … `#endif` (its `#else` counts as outside).
+func released(_ word: String, in text: String) -> [String] {
+    var open: [Bool] = [], out: [String] = []
+    for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        let l = line.trimmingCharacters(in: .whitespaces)
+        if l.hasPrefix("#if") { open.append(l == "#if DEBUG") }
+        else if l.hasPrefix("#else"), !open.isEmpty { open[open.count - 1] = false }
+        else if l.hasPrefix("#endif"), !open.isEmpty { open.removeLast() }
+        else if !l.hasPrefix("//"), l.contains(word), !open.contains(true) { out.append(l) }
+    }
+    return out
+}
+check(released("x", in: "x1\n#if DEBUG\nx2\n#if os(iOS)\nx3\n#endif\n#else\nx4\n#endif\n// x5\nx6") == ["x1", "x4", "x6"], "the rule finds what a released build has")
+check(source("iOSClient/SillDocuments.swift").contains("static var keyboardLog")
+        && iosFiles.allSatisfy { released("keyboardLog", in: source("iOSClient/" + $0)).isEmpty }, "the keyboard's record is a development build's alone")
 for f in ["RecordingPolicy.swift", "RecordingClock.swift", "RecordedSound.swift", "SillDocuments.swift"] {
     let imports = source("iOSClient/" + f).split(separator: "\n").filter { $0.hasPrefix("import ") }.map(String.init)
     check(imports == ["import Foundation"], "\(f) imports Foundation alone: \(imports)")
