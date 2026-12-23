@@ -617,6 +617,17 @@ runs its scenarios; `Tests/checks/virtual-desktop` checks its rules. The real
 trials (it makes a display) are Noah's, in the step file of 2026-11-18
 (`docs/steps/2026-11-18-virtual-desktop-2b.md`).
 
+Start on the Virtual Desktop (2026-12-22; `DesktopDisplays`): a device's own switch (its Settings › Picture and Display,
+under the Virtual Desktop's), off by default. With it on, a device that connects while nothing streams is shown the
+Virtual Desktop at once, never the main screen first, and its Desktop button counts from it: the first dot, then the
+Mac's screens in their order. The Mac waits up to a second for the device's size and, just after the Virtual Desktop went,
+the rest of the 3 s between two changes of its display. Its switch off, a Mac that cannot make it or an older Sill for
+Mac: the main screen, as before. Locked: the lock screen, then the Virtual Desktop at the unlock. A device back within the
+30 s in which the Mac keeps the last screen a device stepped to returns to that screen, and one that joins another
+device's stream sees that. Sill.log: "Desktop: starting on the Virtual Desktop, as iPad mini asks.", and when its capture
+does not start "Desktop: the Virtual Desktop did not stream; starting on the main display.".
+`Scripts/desktop-check/start.py OUT` runs its scenarios on test hosts; `Tests/checks/desktop-displays` checks its rules.
+
 Open Apps on the Virtual Desktop (2026-11-29; `VirtualDesktopApps`): while a device shows the Virtual Desktop, an app it
 picks from its Apps list opens there, and the device stays on it: nothing is picked. An app that was not running is opened
 as before (without taking focus) and its first standard window, within 30 s, is moved onto it; one open already has its

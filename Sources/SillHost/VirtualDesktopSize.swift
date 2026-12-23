@@ -959,22 +959,26 @@ package enum VirtualDesktopSize {
     /// keeping no size at 2x whose shorter side is under `TestDisplay.shortOneXLeast` (744) points, in place of P4's 540:
     /// a Mac where the line runs elsewhere, which the fall back is for (every iPhone's size is under it; a size not kept
     /// then does what P3 and P4 saw one do, made or followed in place); `rateRefused`, `applySettings:` with the size it
-    /// has at another rate answers NO (a Mac that will not change a live display's rate: it is made again at the rate).
+    /// has at another rate answers NO (a Mac that will not change a live display's rate: it is made again at the rate);
+    /// `makeRefused`, no size comes up at all (a Mac that cannot make it: the Desktop stays on the main display).
     struct TestKnobs: Equatable {
         var switchRefused = false
         var stuck = false
         var late = false
         var shortOneX = false
         var rateRefused = false
-        init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false) {
+        var makeRefused = false
+        init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false,
+             makeRefused: Bool = false) {
             self.switchRefused = switchRefused; self.stuck = stuck; self.late = late; self.shortOneX = shortOneX
             self.rateRefused = rateRefused
+            self.makeRefused = makeRefused
         }
     }
 
     static let testStepsVariable = "SILL_TEST_VD_STEPS"
 
-    /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, separated by commas) on a test host whose
+    /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, `make-refused`, separated by commas) on a test host whose
     /// Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP took): its knobs and the line it prints at start; a
     /// word it does not know, or the variable without the hook, is a line and no knob.
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
@@ -990,11 +994,12 @@ package enum VirtualDesktopSize {
             case "late": k.late = true
             case "short-1x": k.shortOneX = true
             case "rate-refused": k.rateRefused = true
+            case "make-refused": k.makeRefused = true
             default: unknown.append(word)
             }
         }
         guard unknown.isEmpty else {
-            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x and rate-refused, separated by commas.")
+            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused and make-refused, separated by commas.")
         }
         return (k, "Test Virtual Desktop: its said display's steps: \(raw) (\(testStepsVariable)), not as the probes measured them.")
     }
@@ -1055,6 +1060,7 @@ package enum VirtualDesktopSize {
         /// its longer side is over `keptLong` (1077 × 448 at 2154 × 896 @1×, at 120 and 60 Hz), at its points at 1x when it
         /// is `keptLong` (800 × 499 at 800 × 499 @1×, at 120 and 60 Hz), and at no mode at all (nil) under it (565 × 352).
         static func madeAt(_ size: Size, knobs: TestKnobs) -> Size? {
+            if knobs.makeRefused { return nil }
             if keeps(size, knobs: knobs) { return size }
             let long = max(size.widthPt, size.heightPt)
             if long < keptLong { return nil }

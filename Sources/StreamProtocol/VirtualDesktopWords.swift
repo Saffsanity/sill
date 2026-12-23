@@ -64,6 +64,17 @@ public enum VirtualDesktopWords {
     /// The switch on a session the Mac does not say is paired: disabled, and why.
     public static func unpaired(mac: String) -> String { "Only a device paired with \(mac) can change this." }
 
+    // MARK: Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22), a device's own switch, off by default
+
+    /// The switch, after "Applies to every device…" and above Bring Windows to the Desktop (Title Case, as the panel's rows).
+    public static let startRow = "Start on the \(name)"
+    /// Its footnote: what it does with the Virtual Desktop's switch on (`virtualDesktopOn`); dimmed while that is off, what
+    /// it needs.
+    public static func startFootnote(virtualDesktopOn on: Bool, mac: String) -> String {
+        on ? "Connecting goes straight to the \(name) instead of \(mac)’s main screen. If it can’t be made, the main screen shows."
+           : "With \(name) on, connecting can go straight to it instead of \(mac)’s main screen."
+    }
+
     // MARK: Sill for Mac (Settings › Displays, the status menu, the card)
 
     /// Settings › Displays' switch.

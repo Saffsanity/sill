@@ -106,6 +106,9 @@ struct HostSettingsPanel: View {
     /// turned off; StreamClient reads them at each pick.
     @AppStorage(DesktopPick.switchKey) private var bringWindows = DesktopPick.defaultOn
     @AppStorage(DesktopPick.fillKey) private var bringFill = DesktopPick.fillDefaultOn
+    /// Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22): this device's own, off unless turned on; its hello
+    /// asks the Mac for it as it connects, and its Desktop button counts from the Virtual Desktop.
+    @AppStorage(DesktopDisplays.startKey) private var startOnVirtual = DesktopDisplays.startDefaultOn
     /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
     /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
     @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
@@ -969,6 +972,28 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22), after the note that closes the Mac's rows and right
+    /// above Bring Windows to the Desktop: this device's own, off unless turned on. Dimmed while the Virtual Desktop is off,
+    /// its footnote saying it needs it, and for a Mac that does not take it (`hostDesktopStart` nil), with one line. No row
+    /// for a Mac without the Virtual Desktop.
+    @ViewBuilder private var startOnVirtualRow: some View {
+        if let vdesk = client.settings.displayed?.virtualDesktop {
+            let offered = DesktopDisplays.startOffered(host: client.hostDesktopStart)
+            let footnote = VirtualDesktopWords.startFootnote(virtualDesktopOn: vdesk, mac: mac)
+            Rows {
+                Toggle(isOn: Binding(get: { startOnVirtual }, set: { client.setStartsOnVirtualDesktop($0) })) {
+                    Text(VirtualDesktopWords.startRow).foregroundStyle(Palette.text)
+                }
+                .disabled(!offered || !vdesk)
+                .accessibilityHint(!offered ? DesktopPick.needsNewerMac(mac: mac) : vdesk ? "" : footnote)
+                .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+                .rowFrame()
+            }
+            if !offered { Footnote(text: DesktopPick.needsNewerMac(mac: mac), warning: true) }
+            Footnote(text: footnote, top: offered ? 6 : 0)
+        }
+    }
+
     /// Bring Windows to the Desktop, and under it while it is on, Fill the Desktop (DesktopPick): this device's own, both on
     /// unless turned off. Dimmed, with one line, for a Mac that does not take kind 54 (`hostDesktopPick` nil). Turning the
     /// first one either way marks it as the person's, so a Mac's old Open Apps on the Virtual Desktop no longer sets it.
@@ -1058,6 +1083,7 @@ struct HostSettingsPanel: View {
         case .virtualDesktop: return AnyView(virtualDesktop)
         case .prioritizeSpeed: return AnyView(prioritizeSpeed)
         case .appliesNote: return AnyView(appliesNote)
+        case .startOnVirtual: return AnyView(startOnVirtualRow)
         case .bringWindows: return AnyView(bringWindowsRows)
         case .smoothing: return AnyView(smoothingRow)
         case .largerPicture: return AnyView(largerPictureRow)

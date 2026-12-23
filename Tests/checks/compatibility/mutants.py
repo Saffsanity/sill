@@ -150,6 +150,11 @@ MUTANTS = [
     ("desktopPick not on the wire", "Switcher.swift", "    public var desktopPick: Int?\n", "    public var desktopPick: Int? { get { nil } set {} }\n"),
     ("the hello's desktopPick not on the wire", "Compatibility.swift", "    public var desktopPick: Int?\n",
      "    public var desktopPick: Int? { get { nil } set {} }\n"),
+    # Start on the Virtual Desktop (DesktopDisplays): the list's and the hello's desktopStart.
+    ("desktopStart not on the wire", "Switcher.swift", "    public var desktopStart: Int?\n", "    public var desktopStart: Int? { get { nil } set {} }\n"),
+    ("the hello's desktopStart not on the wire", "Compatibility.swift", "    public var desktopStart: Int?\n",
+     "    public var desktopStart: Int? { get { nil } set {} }\n"),
+    ("desktopStart's generation 2", "DesktopDisplays.swift", "    public static let startGeneration = 1\n", "    public static let startGeneration = 2\n"),
     ("desktopPick's generation 2", "DesktopPick.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
     ("kind 54 with both taken", "DesktopPick.swift", "        case (.some, nil): return self\n", "        case (.some, _): return self\n"),
     ("kind 54 with an empty app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where a.count <= 255: return self"),

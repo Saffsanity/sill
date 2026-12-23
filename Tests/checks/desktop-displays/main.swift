@@ -359,6 +359,72 @@ check(today.symbol == "desktopcomputer", "today's button: a screen")
 check(D.virtualSymbol == "rectangle.dashed" && D.desktopSymbol == "desktopcomputer" && D.virtualLabel == "Virtual"
       && D.virtualDesktopName == "Virtual Desktop" && D.virtualDesktopChoice == "sill-virtual-desktop", "the words and the symbols")
 
+// MARK: Start on the Virtual Desktop (Noah, 2026-12-22): which stop first, and the order the button counts in
+
+check(D.startKey == "startOnVirtualDesktop" && !D.startDefaultOn && D.startGeneration == 1, "the device's switch: its key, off by default, generation 1")
+check(!D.startOffered(host: nil) && !D.startOffered(host: 0) && D.startOffered(host: 1) && D.startOffered(host: 2), "offered by a Mac that says 1 or more")
+// Which stop first.
+for stops in [withVD, madeVD] {
+    let made = stops.last?.id != 0 ? "made" : "not made yet"
+    check(D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: stops), "asked, nothing streaming, nothing chosen: the Virtual Desktop first (\(made))")
+    check(D.startsOnVirtual(asked: true, idle: true, chosen: D.virtualDesktopChoice, among: stops), "…the Virtual Desktop the last chosen: a start on it too (\(made))")
+    check(!D.startsOnVirtual(asked: false, idle: true, chosen: nil, among: stops), "not asked: the main display, as before (\(made))")
+    check(!D.startsOnVirtual(asked: true, idle: false, chosen: nil, among: stops), "something streams (another device's): joined, moved nowhere (\(made))")
+    check(!D.startsOnVirtual(asked: true, idle: true, chosen: stops[1].uuid, among: stops), "another screen chosen, its 30 s not over: that screen (\(made))")
+    check(!D.startsOnVirtual(asked: true, idle: true, chosen: stops[0].uuid, among: stops), "the main display chosen by a step: that too (\(made))")
+}
+check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: c), "its switch off, or a Mac that cannot make it: the main display")
+check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: D.candidates([vd], main: 66, virtualDesktop: true)),
+      "a Mac with no screen: one stop, nothing to start on")
+check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: []), "no stop at all: none")
+eq(D.resolve(chosen: D.virtualDesktopChoice, among: withVD, mainOnly: true)?.id, 1, "locked: started on it, the main display shows until the unlock")
+// The stop the list names: while nothing streams, the one the Desktop starts on.
+eq(D.listed(streaming: 1, idle: true, chosen: D.virtualDesktopChoice, among: withVD, mainOnly: false), withVD.count, "starting on it, not made yet: the list says it already")
+eq(D.listed(streaming: 1, idle: false, chosen: D.virtualDesktopChoice, among: withVD, mainOnly: false), 1, "the main display streams meanwhile (a step): the main display")
+eq(D.listed(streaming: 66, idle: false, chosen: D.virtualDesktopChoice, among: madeVD, mainOnly: false), 4, "made and streaming: the Virtual Desktop")
+eq(D.listed(streaming: 1, idle: true, chosen: nil, among: withVD, mainOnly: false), 1, "nothing chosen: the main display")
+eq(D.listed(streaming: 1, idle: true, chosen: D.virtualDesktopChoice, among: withVD, mainOnly: true), 1, "locked: the main display")
+eq(D.listed(streaming: 1, idle: true, chosen: D.virtualDesktopChoice, among: c, mainOnly: false), 1, "it cannot be made: the main display")
+check(D.listed(streaming: nil, idle: true, chosen: nil, among: [], mainOnly: false) == nil, "no stop: none")
+// The order of the button's stops.
+check(D.virtualFirst(on: true, host: 1, virtual: 3) && !D.virtualFirst(on: false, host: 1, virtual: 3)
+      && !D.virtualFirst(on: true, host: nil, virtual: 3) && !D.virtualFirst(on: true, host: 1, virtual: nil),
+      "counted from it: the switch on, a Mac that takes it, and the Virtual Desktop among the stops")
+check((1...4).map { D.place($0, of: 4, virtual: 4, virtualFirst: true) } == [2, 3, 4, 1], "on: it first, then the Mac's displays in their order")
+check((1...4).map { D.place($0, of: 4, virtual: 4, virtualFirst: false) } == [1, 2, 3, 4], "off: the order as before")
+check((1...3).map { D.place($0, of: 3, virtual: nil, virtualFirst: true) } == [1, 2, 3], "no Virtual Desktop: as before")
+check(D.place(5, of: 4, virtual: 4, virtualFirst: true) == 5 && D.place(1, of: 4, virtual: 9, virtualFirst: true) == 1
+      && D.place(1, of: 0, virtual: 1, virtualFirst: true) == 1, "numbers past the count: as they are, no trap")
+let vdNames = ["Built-in Retina Display", "DELL U2723QE", "Virtual Desktop"]
+func first(_ n: Int, streams: Bool = true, names: [String]? = vdNames) -> D.Button {
+    D.button(displays: 3, current: n, names: names, desktopStreams: streams, virtual: 3, virtualFirst: true)
+}
+check(first(3).dots == 3 && first(3).lit == 1 && first(3).label == "Virtual" && first(3).symbol == "rectangle.dashed"
+      && first(3).accessibilityValue == "Virtual Desktop, 1 of 3", "on it: the first dot, VoiceOver's 1 of 3")
+check(first(1).lit == 2 && first(1).label == "Desktop 1" && first(1).symbol == "desktopcomputer"
+      && first(1).accessibilityValue == "Display 1, Built-in Retina Display, 2 of 3", "a tap on: Desktop 1, the second dot")
+check(first(2).lit == 3 && first(2).label == "Desktop 2" && first(2).accessibilityValue == "Display 2, DELL U2723QE, 3 of 3", "and Desktop 2, the last dot")
+eq(first(1, names: nil).accessibilityValue, "Display 1, 2 of 3", "without names: its number and its place")
+check(first(3, streams: false).dots == 0 && first(3, streams: false).lit == 0, "a window streaming: no dots, as before")
+let sevenFirst = (1...7).map { D.button(displays: 7, current: $0, names: nil, desktopStreams: true, virtual: 7, virtualFirst: true).counter }
+check(sevenFirst == ["2/7", "3/7", "4/7", "5/7", "6/7", "7/7", "1/7"], "seven stops: 1/7 on it: \(sevenFirst)")
+eq(D.button(displays: 3, current: 2, names: vdNames, desktopStreams: true, virtual: 3, virtualFirst: false),
+   D.button(displays: 3, current: 2, names: vdNames, desktopStreams: true, virtual: 3), "off: today's button")
+// A tap steps to the next place on the button, whatever the switch: the Mac's cycle (kind 47) is the same circle.
+for count in 2...9 {
+    for on in [false, true] {
+        for n in 1...count {
+            guard let hold = D.stepHold(desktopStreams: true, displays: count, current: n, names: nil, virtual: count) else {
+                check(false, "a tap steps with \(count) stops"); continue
+            }
+            let here = D.place(n, of: count, virtual: count, virtualFirst: on), next = D.place(hold.expected, of: count, virtual: count, virtualFirst: on)
+            if next != here % count + 1 { check(false, "\(count) stops, first \(on): a tap from place \(here) goes to \(next)") }
+        }
+        let places = (1...count).map { D.place($0, of: count, virtual: count, virtualFirst: on) }
+        if Set(places) != Set(1...count) { check(false, "\(count) stops: every place once: \(places)") }
+    }
+}
+
 // MARK: The pointer after a step
 
 eq(D.pointerTarget(pointer: CGPoint(x: 100, y: 100), on: right.frame), CGPoint(x: 1920, y: -1080),

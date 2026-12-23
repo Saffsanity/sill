@@ -205,7 +205,7 @@ app's own, then "settings looks good go for it".
 
   | Menu | Its rows, in order |
   |---|---|
-  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
+  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Start on the Virtual Desktop; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
   | Sound and Microphone | Send Audio with Mute; This iPad: Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
   | Keyboard and Dictation | Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |

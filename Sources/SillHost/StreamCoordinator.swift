@@ -410,6 +410,10 @@ package final class StreamCoordinator {
     // Desktop's).
     private var desktopPickers = Set<ObjectIdentifier>()
     private var bringFills: [String: Bool] = [:]
+    // Start on the Virtual Desktop (DesktopDisplays.startsOnVirtual): the devices whose hello asked to start there, from
+    // their hello until a stream starts (`select`'s end): a device that joins a stream, or whose first one has started, is
+    // moved nowhere by it later.
+    private var virtualStarters = Set<ObjectIdentifier>()
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -1102,6 +1106,7 @@ package final class StreamCoordinator {
                 self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
                 self.filesTakers.remove(id)
                 self.desktopPickers.remove(id)
+                self.virtualStarters.remove(id)
                 self.syncTakers.remove(id)
                 self.padTakers.remove(id)
                 self.syncFolderTakers.remove(id)
@@ -1322,6 +1327,13 @@ package final class StreamCoordinator {
             // Bring Windows to the Desktop: this device's launches are plain picks from now on (DesktopBring.launchRoute).
             if (hello.desktopPick ?? 0) >= DesktopPick.generation {
                 Task { @MainActor in self?.desktopPickers.insert(id) }
+            }
+            // Start on the Virtual Desktop: asked for as it connects, for when nothing streams yet (startOnVirtualDesktop).
+            if (hello.desktopStart ?? 0) >= DesktopDisplays.startGeneration {
+                Task { @MainActor in
+                    guard let self, self.connections[id] != nil, self.active == .none || self.switching else { return }
+                    self.virtualStarters.insert(id)
+                }
             }
             // Files from the Mac go only to a device whose hello takes them (FileHub, docs/files-plan.md §5.1).
             if (hello.files ?? 0) >= FilePolicy.deviceTakes {
@@ -2261,7 +2273,11 @@ package final class StreamCoordinator {
             // Desktop picked (as a device does before a gesture made over a window) leaves it.
             if case .window = source { gestureChords.forget() }
             // The Desktop asked by this device: Sill's own display, if one is made for it, is this device's size.
-            if source == .desktop { desktopAsker = ObjectIdentifier(connection) }
+            if source == .desktop {
+                desktopAsker = ObjectIdentifier(connection)
+                // Its Start on the Virtual Desktop: straight there, nothing streaming yet.
+                if await startOnVirtualDesktop(ObjectIdentifier(connection)) { return }
+            }
             // A pick from the device's switcher, or the device's own request (StreamClient's window
             // list: the Desktop at a connection's start or once the Mac stopped it, and after a move
             // what it watched, the Desktop or a window).
@@ -3164,6 +3180,8 @@ package final class StreamCoordinator {
             // A stream that did not start (its window gone, capture refused): nothing streams, so
             // the links have nothing to be judged at, and a window sized for it goes back.
             if active == .none { judgeLinks(nil); restoreFits(keeping: nil) }
+            // A stream runs: every device connected has begun, and Start on the Virtual Desktop is for a beginning.
+            if active != .none { virtualStarters.removeAll() }
             // Locked while this switch was under way, and what started is a picture of the Mac (a window,
             // the display): the placeholder now (LockPolicy). The gate withheld its frames meanwhile.
             // The off-console view: the placeholder that started meanwhile gives way to this session's picture.
@@ -3561,7 +3579,13 @@ package final class StreamCoordinator {
             await select(.desktop)
             return
         }
-        // A step onto the Virtual Desktop: it is for the device that stepped (plan §5), which it follows in place.
+        arrived(onStop: next.uuid)
+    }
+
+    /// The Desktop streams on the stop a device stepped to, or started on (`uuid`): the Virtual Desktop is that device's
+    /// now, and the Mac's pointer goes to the stop's centre, so the device's arrow shows at once.
+    private func arrived(onStop uuid: String) {
+        // Onto the Virtual Desktop: it is for the device that stepped (plan §5), which it follows in place.
         if catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice, let asker = desktopAsker {
             adoptVirtualDesktopDevice(stepper: asker)
             lookAtVirtualDesktop()
@@ -3569,10 +3593,65 @@ package final class StreamCoordinator {
         // Never a test host's pointer (it posts nothing: the test pattern is not the screen), nor while
         // locked or off console (the console's pointer: the stage's `mayWarp`). The stop as the Desktop shows it now: the
         // Virtual Desktop's has its display (and its frame) only once the step made it.
-        guard !synthetic, let shown = catalog.desktopStop, shown.uuid == next.uuid, !lockReading.locked,
+        guard !synthetic, let shown = catalog.desktopStop, shown.uuid == uuid, !lockReading.locked,
               let to = DesktopDisplays.pointerTarget(pointer: CGEvent(source: nil)?.location, on: shown.frame) else { return }
         pointer.sillMoved()
         CGWarpMouseCursorPosition(to)
+    }
+
+    /// Start on the Virtual Desktop (Noah, 2026-12-22; DesktopDisplays.startsOnVirtual): the device's first ask for the
+    /// Desktop, whose hello said its switch is on, shows the Virtual Desktop and never the main display on the way. The
+    /// choice is taken and listed first (`listed`: its button says "Virtual" from then on), then, nothing streaming yet:
+    /// up to a second for the device's own viewport, which can come just after its ask, so the display is made once, at its
+    /// size; and the rest of the spacing after a change of the Desktop's display a moment ago (VirtualDesktopLife.startWait:
+    /// a device back just after it went), so the main display does not show meanwhile. The Desktop's select then makes it
+    /// (`ensureVirtualDesktop`). One that cannot be made, or does not stream, leaves the device on the main display, as
+    /// without the switch. Locked: the lock screen's main display now, the Virtual Desktop at the unlock, as for a stop
+    /// chosen before a lock. False, and nothing done: the ask goes on as any device's.
+    private func startOnVirtualDesktop(_ id: ObjectIdentifier) async -> Bool {
+        guard virtualStarters.contains(id), !switching, !shuttingDown else { return false }
+        refreshVirtualDesktop()
+        guard DesktopDisplays.startsOnVirtual(asked: true, idle: active == .none, chosen: catalog.desktopDisplayUUID,
+                                              among: catalog.desktopCandidates) else { return false }
+        let who = deviceName(id: id)
+        print("Desktop: starting on the \(VirtualDesktopWords.name), as \(who) asks.")
+        Stats.shared.bump("desk.start")
+        catalog.chooseDesktopDisplay(DesktopDisplays.virtualDesktopChoice)
+        broadcastList()
+        await readyToStartOnVirtualDesktop(id)
+        // Something else began meanwhile (another device's ask, a window picked), or the device left.
+        guard connections[id] != nil, active == .none, !switching, !shuttingDown else { return true }
+        // Darken this Mac's screen, as after a step (nextDesktopDisplay): the pointer's hide made again once this is done.
+        defer { darken.stepped() }
+        let why = SourceChange.Why.picked(device: who, fromNothing: true)
+        await handlePick(.desktop, why: why)
+        guard !shuttingDown, catalog.clientCount > 0, catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice,
+              !lockReading.locked else { return true }
+        if !catalog.virtualDesktopStop {
+            // It could not be made (its line says why): the main display streams, and is the stop from here on.
+            catalog.chooseDesktopDisplay(nil)
+        } else if active == .none, !switching {
+            print("Desktop: the \(VirtualDesktopWords.name) did not stream; starting on the main display.")
+            catalog.chooseDesktopDisplay(nil)
+            await handlePick(.desktop, why: why)
+        } else if active == .desktop {
+            arrived(onStop: DesktopDisplays.virtualDesktopChoice)
+        }
+        return true
+    }
+
+    /// What a start on the Virtual Desktop waits for, while nothing streams and the Virtual Desktop is not there already:
+    /// the device's viewport (1 s at most), a removal under way, and the spacing (`startWait`, 3 s at most).
+    private func readyToStartOnVirtualDesktop(_ id: ObjectIdentifier) async {
+        func waits() -> Bool {
+            connections[id] != nil && active == .none && !switching && !shuttingDown && !lockReading.locked && !displays.exists(.desktop)
+        }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        while waits(), viewports[id] == nil || virtualDesktopChanging, CFAbsoluteTimeGetCurrent() - t0 < 1 {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let end = CFAbsoluteTimeGetCurrent() + desktopLife.startWait(at: CFAbsoluteTimeGetCurrent())
+        while waits(), CFAbsoluteTimeGetCurrent() < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     /// A stop's name for the log and the devices (NSScreen's, cleaned), else "display 3".
@@ -7180,6 +7259,8 @@ package final class StreamCoordinator {
         // This host brings a window to the Desktop a device shows (kind 54, DesktopBring), in every list (a locked Mac's
         // too: LockPolicy.list keeps it, and kind 54 is refused while locked), so a device's switch is not dimmed by a lock.
         list.desktopPick = DesktopPick.generation
+        // This host starts a device on the Virtual Desktop when its hello asks (startOnVirtualDesktop), in every list too.
+        list.desktopStart = DesktopDisplays.startGeneration
         // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
         // words across a dictated line break in a chat box.
         list.dictatedBreaks = DictatedBreak.generation
@@ -7204,7 +7285,9 @@ package final class StreamCoordinator {
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
-            list.desktopDisplay = DesktopDisplays.number(of: catalog.desktopDisplayID, in: stops)
+            // The stop shown; while nothing streams, the one the Desktop starts on (the Virtual Desktop before it is made).
+            list.desktopDisplay = DesktopDisplays.listed(streaming: catalog.desktopDisplayID, idle: active == .none,
+                                                         chosen: catalog.desktopDisplayUUID, among: stops, mainOnly: catalog.mainOnly)
             list.desktopDisplayNames = stops.map { SafeText.label($0.name ?? "", limit: 64) }
             // The Virtual Desktop's stop, while it is in the cycle (phase 2b): the button's "Virtual" there.
             list.desktopVirtual = DesktopDisplays.virtualNumber(in: stops)

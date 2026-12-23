@@ -357,6 +357,12 @@ MUTANTS = [
     ("the hook on at 0", "life", "map { !$0.isEmpty && $0 != \"0\" } ?? false", "map { !$0.isEmpty } ?? false"),
     ("the hook's grace alone turns it on", "life", "        guard asked || !raw.isEmpty else { return (false, nil, []) }\n",
      "        guard asked else { return (false, nil, []) }\n"),
+    # Start on the Virtual Desktop: the wait for the spacing, and its words
+    ("a start never waits for the spacing", "life", "        return left > 0 && left <= Self.spacing ? left : 0\n", "        return 0\n"),
+    ("a start waits out a full minute", "life", "        return left > 0 && left <= Self.spacing ? left : 0\n", "        return left > 0 ? left : 0\n"),
+    ("a start's wait below 0", "life", "        return left > 0 && left <= Self.spacing ? left : 0\n", "        return left <= Self.spacing ? left : 0\n"),
+    ("the start's row renamed", "words", 'public static let startRow = "Start on the', 'public static let startRow = "Connect to the'),
+    ("the start's footnotes the other way round", "words", "        on ? \"Connecting goes straight", "        !on ? \"Connecting goes straight"),
     # VirtualDesktopWords.note: the first reason that applies, in its order
     ("a test host not said", "words", "        if testHost { return Self.testHost }\n", ""),
     ("the CLI's loop said after the API", "words", "        if !appKitLoop { return needsLoop }\n        if let apiProblem { return apiMissing(apiProblem) }\n",
@@ -618,6 +624,8 @@ MUTANTS = [
     ("R16 the line's old rate the new", "size", "Hz now (was \\(machine.from) Hz), in place", "Hz now (was \\(machine.to) Hz), in place"),
     ("R17 the remake's rate the old", "size", "removed it: the next one is made at \\(machine.to) Hz.", "removed it: the next one is made at \\(machine.from) Hz."),
     ("R18 TEST ONLY: rate-refused not read", "size", "            case \"rate-refused\": k.rateRefused = true\n", ""),
+    ("R20 TEST ONLY: make-refused not read", "size", "            case \"make-refused\": k.makeRefused = true\n", ""),
+    ("R21 TEST ONLY: the said display always comes up", "size", "            if knobs.makeRefused { return nil }\n", ""),
     ("R19 TEST ONLY: the said display never refuses a rate", "size", "            if knobs.rateRefused { return false }\n", ""),
     ("R20 TEST ONLY: a rate lands at once", "size", "            pendingHz = (rate, t + Self.lands)", "            pendingHz = (rate, t)"),
     ("R21 TEST ONLY: a rate lands at any size", "size", "            guard !knobs.late, !(knobs.stuck && refused), size == now else { return true }",

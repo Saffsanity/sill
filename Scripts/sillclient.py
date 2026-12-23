@@ -174,6 +174,9 @@ login window or nobody is on its console; and these send what a locked Mac refus
   --desktop-pick     the hello (sent even without --hello) says desktopPick 1: a device with Bring Windows to
                      the Desktop, whose launches a host that says it too takes as plain picks; lists print
                      desktopPick= when they say it.
+  --start-virtual    the hello (sent even without --hello) says desktopStart 1: a device whose Start on the
+                     Virtual Desktop is on, which a host that can starts there when nothing streams; lists
+                     print desktopStart= when they say it.
   --raw15=JSON@T     this literal kind 15 payload (a window's traffic light, {"id":N,"action":"close"}) T
                      seconds in, only to a --synthetic host on this Mac; one without SILL_TEST_NO_SCREEN lists
                      this Mac's windows and would press the button of the one with that id
@@ -812,7 +815,7 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--sync-until-still", "--sync-flat",
+                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--sync-until-still", "--sync-flat",
                        "--nerd-stats", "--nerd-stats-ask",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
@@ -981,6 +984,9 @@ if "--off-console-view" in flags:
 # --desktop-pick: a device with Bring Windows to the Desktop (the hello says desktopPick 1; DesktopPick).
 if "--desktop-pick" in flags:
     hello = dict(hello if hello is not None else {"device": device}, desktopPick=1)
+# --start-virtual: a device whose Start on the Virtual Desktop is on (the hello says desktopStart 1; DesktopDisplays).
+if "--start-virtual" in flags:
+    hello = dict(hello if hello is not None else {"device": device}, desktopStart=1)
 # --camera: this client sends its camera as generation 1 and reads type 3 (the hello says camera 1).
 if camera_file is not None:
     hello = dict(hello if hello is not None else {"device": device}, camera=1)
@@ -1844,6 +1850,7 @@ while time.time() - t0 < dur:
                   + (f" recordings={d['recordings']}" if "recordings" in d else "")
                   + (f" files={d['files']}" if "files" in d else "")
                   + (f" desktopPick={d['desktopPick']}" if "desktopPick" in d else "")
+                  + (f" desktopStart={d['desktopStart']}" if "desktopStart" in d else "")
                   + (f" sync={d['sync']}" if "sync" in d else "")
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
                   + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")

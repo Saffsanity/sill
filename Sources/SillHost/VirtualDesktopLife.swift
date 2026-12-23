@@ -199,6 +199,14 @@ struct VirtualDesktopLife: Equatable {
         return t
     }
 
+    /// How long a device that starts on the Virtual Desktop waits for the spacing before its make, with nothing streaming
+    /// (DesktopDisplays.startsOnVirtual; it would see the main display meanwhile): what is left of `spacing`, never more;
+    /// 0 when a make may be now, and when a minute's changes are full, whose wait is too long to show nothing.
+    func startWait(at now: Double) -> Double {
+        let left = nextAllowed - now
+        return left > 0 && left <= Self.spacing ? left : 0
+    }
+
     private func spaced(_ c: Change, now: Double) -> Decision {
         let next = nextAllowed
         guard now >= next else { return .spaced(c, until: next) }

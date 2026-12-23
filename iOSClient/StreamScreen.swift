@@ -1937,6 +1937,7 @@ struct StreamScreen: View {
                             holdThenDrag: StreamClient.holdThenDragOn,
                             desktopStops: max(1, stops),
                             virtualDesktopStop: stops > 1 && client.hostDesktopVirtual != nil,
+                            virtualDesktopFirst: stops > 1 && client.virtualDesktopFirst(client.hostDesktopVirtual),
                             virtualDesktop: client.settings.displayed?.virtualDesktop,
                             fullScreen: coversScreen,
                             arrowKeys: PhoneKeyRow.offered(phoneArrangement: phone)
@@ -1965,7 +1966,7 @@ struct StreamScreen: View {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
         func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
         let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
-                    "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
+                    "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the \(f.virtualDesktopFirst ? "first" : "last") the Virtual Desktop" : ""),
                     f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
                     has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
                     offered(f.trackpadMode, "Trackpad mode"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),

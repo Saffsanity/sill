@@ -97,7 +97,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`candidates`' `virtualDesktop`, `virtualStop`, its choice by a fixed key,
   `virtualNumber` for `WindowList.desktopVirtual`), the stop streamed while its display is not made yet
   (`streamed`: the main display meanwhile) and its button (`rectangle.dashed`,
-  "Virtual"); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
+  "Virtual"); Start on the Virtual Desktop (Noah, 2026-12-22): the device's switch and its key, when a host starts a
+  device there (`startsOnVirtual`), the stop the list names while nothing streams (`listed`) and the button's order
+  counted from it (`virtualFirst`, `place`); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
   Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
   Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `DesktopPick.swift` — Bring Windows to
@@ -1322,6 +1324,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window), its
   launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
   where they were as the Virtual Desktop goes.
+  `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
+  (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
+  within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said

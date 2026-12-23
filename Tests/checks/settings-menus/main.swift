@@ -39,15 +39,15 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-one settings in all", settings.count == 41)
+check("forty-two settings in all", settings.count == 42)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
 
 // Which page each is on, as the brief groups them (a row it did not name: where its subject is).
 let expected: [Page: [Row]] = [
-    .picture: [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows, .smoothing, .largerPicture,
-               .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
+    .picture: [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .smoothing,
+               .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
     .sound: [.sendAudio, .microphone],
     .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch],
     .keyboard: [.hideThumbnails, .clipboard, .keys],
@@ -85,8 +85,15 @@ check("the note that says every device after the Mac's shared rows, Bring Window
       M.rows(.picture).firstIndex(of: .appliesNote)! > M.rows(.picture).firstIndex(of: .prioritizeSpeed)!
       && M.rows(.picture).firstIndex(of: .appliesNote)! < M.rows(.picture).firstIndex(of: .bringWindows)!)
 check("the Mac's rows", Row.allCases.filter(\.macs) == [.notices, .stream, .problem, .virtualDisplay, .virtualDesktop,
-      .prioritizeSpeed, .appliesNote, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome])
-check("Bring Windows hangs under the Virtual Desktop, nothing else hangs", M.hangsUnder == [.bringWindows: .virtualDesktop])
+      .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome])
+check("Start on the Virtual Desktop and Bring Windows hang under the Virtual Desktop, nothing else hangs",
+      M.hangsUnder == [.startOnVirtual: .virtualDesktop, .bringWindows: .virtualDesktop])
+check("Start on the Virtual Desktop (this device's) after the note that says every device, right above Bring Windows", {
+    let rows = M.rows(.picture), start = rows.firstIndex(of: .startOnVirtual)!
+    return rows[start - 1] == .appliesNote && rows[start + 1] == .bringWindows
+}())
+check("no Start on the Virtual Desktop beside a Mac without the Virtual Desktop", !M.shows(.startOnVirtual, M.Here())
+      && M.shows(.startOnVirtual, { var h = M.Here(); h.virtualDesktop = true; return h }()))
 
 // MARK: - What shows here
 
@@ -138,7 +145,7 @@ var olderFull = older; olderFull.fullScreen = true
 check("and with Full Screen", M.firstScreen(olderFull).mac == [.macStatus, .fullScreen])
 let picture = M.content(.picture, all)
 check("Picture and Display: a refused change's callout over the Mac's rows, then This iPad over this device's",
-      picture.mac == [.problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows]
+      picture.mac == [.problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows]
       && picture.device == [.deviceHeading, .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds])
 check("Stats for Nerds this device's, under This iPad on its page", !Row.statsForNerds.macs
       && M.content(.picture, all).device.last == .statsForNerds && M.content(.picture, all).device.first == .deviceHeading)

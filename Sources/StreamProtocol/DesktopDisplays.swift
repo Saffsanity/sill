@@ -32,6 +32,13 @@ import Foundation
 ///   made), its choice kept by a fixed key (`virtualDesktopChoice`), not a display's UUID; the window list's
 ///   `desktopVirtual` says which stop it is (`virtualNumber`), and the button shows `rectangle.dashed` and "Virtual"
 ///   on it, VoiceOver "Virtual Desktop, 3 of 3".
+/// - Start on the Virtual Desktop (Noah, 2026-12-22: "when that is enabled, Virtual Desktop should be the first display
+///   shown on the Desktop button"): a device's own switch, off by default. On, a device that connects while nothing
+///   streams is shown the Virtual Desktop at once (`startsOnVirtual`, the host's rule: its hello asks, `Hello.desktopStart`),
+///   and its button counts from the Virtual Desktop (`virtualFirst`, `place`): the dots, "1/7" and VoiceOver's "1 of 3"
+///   begin with it, the Mac's screens follow in their order. The Mac's cycle is the same circle for every device (the
+///   Virtual Desktop comes before the main display as much as after the last screen), so a step (kind 47) and "Desktop 2"
+///   mean what they did, and two devices with the switch set differently agree on every stop.
 ///
 /// Pure (CoreGraphics and Foundation); checked by Tests/checks/desktop-displays.
 public enum DesktopDisplays {
@@ -212,6 +219,49 @@ public enum DesktopDisplays {
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
+    // MARK: Start on the Virtual Desktop
+
+    /// The device's own switch (its Settings, Picture and Display) and its default.
+    public static let startKey = "startOnVirtualDesktop"
+    public static let startDefaultOn = false
+    /// What a host that starts a device on the Virtual Desktop says in its window list (`WindowList.desktopStart`), and a
+    /// device whose switch is on in its hello (`Hello.desktopStart`).
+    public static let startGeneration = 1
+
+    /// The Mac takes the switch: its window list says `desktopStart` 1 or more. Else the row shows dimmed and nothing of it
+    /// acts: the device starts on the main display, and its button counts as before.
+    public static func startOffered(host: Int?) -> Bool { (host ?? 0) >= startGeneration }
+
+    /// Whether a device asking for the Desktop is started on the Virtual Desktop (the host's rule): its hello said so
+    /// (`asked`), nothing streams (`idle`: a device that joins another's stream sees that), the Virtual Desktop is one of
+    /// two stops or more (its switch on, this Mac able to make it), and no other stop was chosen that still stands
+    /// (`chosen`, kept 30 s after the last device left: a device back within them returns to it, as before; the Virtual
+    /// Desktop itself chosen is a start on it too). Locked, the choice is taken and the main display shows until the unlock.
+    public static func startsOnVirtual(asked: Bool, idle: Bool, chosen: String?, among candidates: [Display]) -> Bool {
+        asked && idle && virtualNumber(in: candidates) != nil && (chosen == nil || chosen == virtualDesktopChoice)
+    }
+
+    /// The stop the window list names (`WindowList.desktopDisplay`): the one streaming (`streaming`); while nothing streams
+    /// (`idle`), the one the Desktop starts on, so a device's button says "Virtual" while the Virtual Desktop is made, not
+    /// "Desktop 1" for that second. Nil with none.
+    public static func listed(streaming id: UInt32?, idle: Bool, chosen: String?, among candidates: [Display], mainOnly: Bool) -> Int? {
+        guard idle, let start = resolve(chosen: chosen, among: candidates, mainOnly: mainOnly) else { return number(of: id, in: candidates) }
+        return candidates.firstIndex { $0.uuid == start.uuid }.map { $0 + 1 }
+    }
+
+    /// Whether a device's button counts from the Virtual Desktop: its switch on, a Mac that takes it, and the Virtual
+    /// Desktop among the stops (`virtual`).
+    public static func virtualFirst(on: Bool, host: Int?, virtual: Int?) -> Bool {
+        on && startOffered(host: host) && virtual != nil
+    }
+
+    /// Stop `n`'s place on a device's button, from 1: the Mac's own number, or counted from the Virtual Desktop's stop
+    /// (`virtual`) with `virtualFirst`, in the order the steps go: it, then the main display, then the others.
+    public static func place(_ n: Int, of count: Int, virtual: Int?, virtualFirst: Bool) -> Int {
+        guard virtualFirst, let virtual, count > 0, (1...count).contains(virtual), (1...count).contains(n) else { return n }
+        return (n - virtual + count) % count + 1
+    }
+
     // MARK: The rate
 
     /// The Desktop's rate on a stop: what the devices ask (`wanted`, already held to 24 and to the Mac's
@@ -263,19 +313,23 @@ public enum DesktopDisplays {
     /// whether the Desktop streams now. One stop, which one unknown, or a Mac from before this: today's.
     /// While a window streams the label names the stop a tap brings back, and no dots show: that tap picks
     /// the Desktop, it does not step. `virtual`: the Virtual Desktop's stop (`WindowList.desktopVirtual`,
-    /// phase 2b); on it, `virtualSymbol` over "Virtual", and VoiceOver's "Virtual Desktop, 3 of 3".
-    public static func button(displays: Int?, current: Int?, names: [String]?, desktopStreams: Bool, virtual: Int? = nil) -> Button {
+    /// phase 2b); on it, `virtualSymbol` over "Virtual", and VoiceOver's "Virtual Desktop, 3 of 3". `virtualFirst`: this
+    /// device starts on the Virtual Desktop, so the places count from it (`place`): it is the first dot, and VoiceOver's
+    /// "Virtual Desktop, 1 of 3", then "Display 1, DELL U2723QE, 2 of 3" on "Desktop 1".
+    public static func button(displays: Int?, current: Int?, names: [String]?, desktopStreams: Bool, virtual: Int? = nil,
+                              virtualFirst: Bool = false) -> Button {
         guard let n = shown(displays: displays, current: current), let count = displays else {
             return Button(symbol: desktopSymbol, label: "Desktop", dots: 0, lit: 0, counter: nil, accessibilityLabel: todaysLabel,
                           accessibilityValue: nil, accessibilityHint: nil, steps: false)
         }
         let onVirtual = virtual == n
+        let at = place(n, of: count, virtual: virtual, virtualFirst: virtualFirst)
         let dots = desktopStreams && count <= maxDots ? count : 0
         return Button(symbol: onVirtual ? virtualSymbol : desktopSymbol,
-                      label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? n : 0,
-                      counter: desktopStreams && count > maxDots ? "\(n)/\(count)" : nil,
+                      label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? at : 0,
+                      counter: desktopStreams && count > maxDots ? "\(at)/\(count)" : nil,
                       accessibilityLabel: "Desktop",
-                      accessibilityValue: onVirtual ? "\(virtualDesktopName), \(n) of \(count)" : value(n, of: count, names: names),
+                      accessibilityValue: onVirtual ? "\(virtualDesktopName), \(at) of \(count)" : value(n, of: count, names: names, at: at),
                       accessibilityHint: desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",
                       steps: desktopStreams)
     }
@@ -324,10 +378,12 @@ public enum DesktopDisplays {
     }
 
     /// VoiceOver's value: "Display 2 of 3, DELL U2723QE", with the stop's name only when the Mac named
-    /// every stop; also what a device says after its own step lands.
-    public static func value(_ n: Int, of count: Int, names: [String]?) -> String {
+    /// every stop; also what a device says after its own step lands. `at`: its place on a button that counts from the
+    /// Virtual Desktop, said after the display's own number when they differ ("Display 1, DELL U2723QE, 2 of 3").
+    public static func value(_ n: Int, of count: Int, names: [String]?, at: Int? = nil) -> String {
         let name = names.flatMap { $0.count == count && (1...count).contains(n) ? $0[n - 1] : nil }?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let at, at != n { return "Display \(n), " + (name.isEmpty ? "" : "\(name), ") + "\(at) of \(count)" }
         return name.isEmpty ? "Display \(n) of \(count)" : "Display \(n) of \(count), \(name)"
     }
 
