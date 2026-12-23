@@ -338,13 +338,15 @@ func part(_ text: String, _ from: String, to: String) -> String {
 let pagerBody = part(pager, "struct SettingsPager: View {", to: "/// The shadow a page's leading edge casts")
 check("the first screen is always there, the page over it", pagerBody.contains("ZStack(alignment: .topLeading) {\n            first\n")
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
-check("nothing inside either is animated by the slide", pagerBody.components(separatedBy: ".still()").count == 3
-      && pager.contains("func still() -> some View { transaction { $0.animation = nil } }"))
+check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still()") && pagerBody.contains(".still(!nests)")
+      && pager.contains("func still(_ on: Bool = true) -> some View { transaction { if on { $0.animation = nil } } }")
+      && panel.contains("nests: page == .connection, covered: !deep.isEmpty)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
+check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
 check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
-      && pagerBody.contains(".still()\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
+      && pagerBody.contains(".still(!nests)\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
-      && panel.contains("back: goBack, held: heldPull)\n                .ignoresSafeArea(edges: .horizontal)"))
+      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection, covered: !deep.isEmpty)\n                .ignoresSafeArea(edges: .horizontal)"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",
@@ -380,7 +382,7 @@ check("a menu's line the first that fits here, measured again as the text grows,
 let header = part(pager, "struct SettingsPageHeader<Done: View>: View {", to: "#if DEBUG")
 check("a page's name on a line of its own, its gap SettingsPane's, growing with the text", header.contains("@ScaledMetric(relativeTo: .title3) private var gap = SettingsPane.titleGap")
       && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)"))
-check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: page.title, words: words, focus: $headerFocus, back: goBack) { doneButton }").count == 2
+check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, back: goBack) { doneButton }").count == 2
       && !header.contains("SettingsLook"))
 check("Done on the way back's line, where the first screen has it", header.contains("Text(verbatim: \"\\u{200B}\").font(.title3.weight(.semibold))"))
 

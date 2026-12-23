@@ -141,6 +141,12 @@ public extension ConnectionTest {
             }
         }
 
+        /// While the test runs: "Wi‑Fi 6", "Ethernet"; "4 ms"; "408 Mbps".
+        public static func shortLink(_ s: Side) -> String? { link(s)?.components(separatedBy: ",")[0] }
+        public static func time(_ v: Double) -> String { ms(v) }
+        public static func rate(_ mbps: Double) -> String { "\(number(mbps)) Mbps" }
+        public static func tenth(_ v: Double) -> Double { ConnectionTest.tenth(v) }
+
         /// The link's quality in a word after it: "good link" (iOS's word), "weak signal" (the Mac's own reading).
         private static func strength(_ s: Side) -> String? {
             if s.link == Link.wifi.rawValue, let signal = s.signal {
@@ -396,7 +402,7 @@ public extension ConnectionTest {
                                                      verdict: verdict(.between, r))])
             }
             func leg(_ s: Side, _ p: Part) -> Way.Leg {
-                .init(words: !r.away ? s.router.map { ms($0.middle) } ?? link(s) ?? "–" : link(s)?.components(separatedBy: ",")[0] ?? "–", verdict: verdict(p, r))
+                .init(words: !r.away ? s.router.map { ms($0.middle) } ?? link(s) ?? "–" : shortLink(s) ?? "–", verdict: verdict(p, r))
             }
             return Way(middle: r.away ? .internet : .router, legs: [leg(r.device, .device), leg(mac, .mac)])
         }

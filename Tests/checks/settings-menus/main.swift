@@ -42,7 +42,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-six settings in all", settings.count == 46)
+check("forty-seven settings in all", settings.count == 47)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -58,18 +58,31 @@ let expected: [Page: [Row]] = [
     .pencil: [.pencil],
     .files: [.sendFiles, .getFiles, .syncFolder],
     .recording: [.recording],
-    .connection: [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock],
+    .connection: [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock],
     .look: [.appIcon, .cameraCorner, .hingeDown],
     .about: [.tour, .thanks],
 ]
 for p in Page.allCases { check("\(p.rawValue): its rows in order", M.rows(p) == expected[p]) }
+
+// MARK: - Connection Test (docs/connection-test-plan.md)
+
+check("the test's pages: over Connection and Security, All Figures over it", M.Deep.allCases.map(\.title) == ["Connection Test", "All Figures"]
+      && M.Deep.allCases.map(\.back) == ["Connection", "Test"] && M.Deep.allCases.map(\.backHint) == ["Goes back to Connection and Security.", "Goes back to the test."])
+check("their rows are theirs alone", M.Deep.test.rows == [.testTop, .testParts, .testMore] && M.Deep.figures.rows == [.figuresFirst, .figuresRest]
+      && Page.allCases.allSatisfy { p in !M.rows(p).contains { M.Deep.test.rows.contains($0) || M.Deep.figures.rows.contains($0) } })
+check("around a fold the answer and the parts lead", M.Deep.test.content.aroundFold.leading == [.testTop, .testParts] && M.Deep.test.content.aroundFold.trailing == [.testMore]
+      && M.Deep.figures.content.aroundFold.leading == [.figuresFirst])
+check("its row shows with any Mac, first, over the line while the Mac's settings load", M.shows(.connectionTest, M.Here())
+      && M.content(.connection, { var h = M.Here(); h.macSettings = false; return h }()).mac == [.connectionTest, .macStatus])
+check("its key", M.anchor("test") == .connectionTest)
 
 // MARK: - The order rules
 
 for p in Page.allCases {
     let rows = M.rows(p)
     // The Mac's (every device's) first.
-    if let lastMac = rows.lastIndex(where: { $0.macs }), let firstDevice = rows.firstIndex(where: { !$0.macs }) {
+    // Connection Test, about both, leads its own page.
+    if let lastMac = rows.lastIndex(where: { $0.macs }), let firstDevice = rows.firstIndex(where: { !$0.macs && $0 != .connectionTest }) {
         check("\(p.rawValue): the Mac's rows before this device's", lastMac < firstDevice)
     }
     for (child, parent) in M.hangsUnder where rows.contains(child) {
@@ -77,7 +90,7 @@ for p in Page.allCases {
     }
 }
 let mains: [Page: Row] = [.picture: .virtualDisplay, .sound: .sendAudio, .touch: .touchMode, .controllers: .gameController,
-                          .pencil: .pencil, .files: .sendFiles, .recording: .recording, .connection: .directWireless,
+                          .pencil: .pencil, .files: .sendFiles, .recording: .recording, .connection: .connectionTest,
                           .look: .appIcon, .about: .tour]
 for (p, r) in mains { check("\(p.rawValue): \(r.rawValue), its main row, first", M.rows(p).first == r) }
 check("Stats for Nerds last on Picture and Display, Picture in Picture just before it",
@@ -175,7 +188,7 @@ check("the same with neither: no heading over nothing", M.content(.sound, noMic)
 check("one of them alone, under the heading", M.content(.sound, { var h = noMic; h.camera = true; return h }()).device == [.deviceHeading, .camera]
       && M.content(.sound, { var h = noMic; h.microphone = true; return h }()).device == [.deviceHeading, .microphone])
 check("Connection: the Mac's, This iPad, High Frame Rate Away, the name, the background, Unlock", M.content(.connection, all).mac
-      == [.problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .unlock])
+      == [.connectionTest, .problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .unlock])
 check("High Frame Rate Away: only where the screen shows more than 60 fps", !M.shows(.highFrameRateAway, phone)
       && !M.content(.connection, phone).device.contains(.highFrameRateAway) && M.shows(.highFrameRateAway, all))
 var noVD = all; noVD.virtualDesktop = false
@@ -228,9 +241,9 @@ check("Files: sending alone, getting alone", M.summary(.files, { var h = noFiles
 check("Recording", M.summary(.recording, all, device: "iPad") == "Start Recording, its sound"
       && M.summary(.recording, { var h = all; h.macHasSound = false; return h }(), device: "iPad") == "Start Recording")
 check("Connection and Security", M.summary(.connection, all, device: "iPhone")
-      == "Direct wireless, away from home, this iPhone’s name, the background, Unlock")
+      == "A connection test, direct wireless, away from home, this iPhone’s name, the background, Unlock")
 check("Connection and Security, an older Mac and no Unlock", M.summary(.connection, { var h = older; h.unlock = false; return h }(), device: "iPad")
-      == "This iPad’s name, the background")
+      == "A connection test, this iPad’s name, the background")
 check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the Camera, turning sideways" && M.summary(.look, phone, device: "iPhone") == "App Icon"
       && M.summary(.look, duo, device: "iPhone") == "Around the Camera, turning sideways")
 check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
@@ -293,7 +306,7 @@ for (row, getter) in getters {
 }
 check("the parts of one builder are gone (thisDevice1…8, macPart, devicePart)",
       !panel.contains("thisDevice1") && !panel.contains("var macPart") && !panel.contains("var devicePart") && !panel.contains("var thisDevice:"))
-check("the screen's rows come from SettingsMenus", panel.contains("let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)"))
+check("the screen's rows come from SettingsMenus", panel.contains("let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)"))
 check("Disconnect on the first screen alone", panel.contains("let foot = page == nil") && panel.contains("if foot {\n            withDisconnect("))
 check("around a fold, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 3)
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
@@ -312,9 +325,9 @@ check("Recording's footnote names Send Audio's menu as it is called",
 check("each group of rows one view, known by its Row, for the harness's scroll and its place", panel.contains("VStack(alignment: .leading, spacing: 0) { rowView(row) }")
       && panel.contains("                .id(row)\n"))
 check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
-      panel.contains("back: goBack) { doneButton }") && pager.components(separatedBy: "Button(action: back)").count == 2
+      panel.contains("back: goBack) { doneButton }") && panel.contains("if let top = deep.last {\n            if top == .test { client.connectionTester.stop() }") && pager.components(separatedBy: "Button(action: back)").count == 2
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
-      && pager.contains(".background(SettingsBackSwipe(active: open, moved:") && panel.contains("motion: pageMotion, back: goBack,")
+      && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack,")
       && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
 check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
       && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")

@@ -1071,6 +1071,13 @@ final class StreamClient: ObservableObject {
     /// this connection asked (StatsForNerds.ask), the Mac's last figures (kind 58) with when they came, and the keyframes
     /// this session asked for. Main thread; cleared with the session.
     var hostStats: Int?
+    /// Whether this session's Mac takes part in a Connection Test (`WindowList.connectionTest`, kind 62); nil from a Mac before
+    /// it, with which this device tests its own side. Cleared with the session.
+    @Published var hostConnectionTest: Int?
+    /// Connection Test (docs/connection-test-plan.md), made when its page is first opened.
+    private(set) lazy var connectionTester = ConnectionTester(self)
+    private var testerMade = false
+    func openedConnectionTest() { testerMade = true }
     var statsAsked = false
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
@@ -1441,6 +1448,21 @@ final class StreamClient: ObservableObject {
     private var receivedBytes: Int64 = 0
     private var frameAgeSamples: [Double] = []   // ms, one per frame
     private var rttSamples: [Double] = []        // ms, one per pong
+    /// A running Connection Test's ear on this queue; nil at every other time. On `queue`.
+    private var testProbe: ConnectionProbe?
+    func setTestProbe(_ probe: ConnectionProbe?) { queue.async { self.testProbe = probe } }
+    /// One of a Connection Test's own pings: kind 10 as `sendPing`'s, counted by the test. Any thread.
+    func sendTestPing(on c: NWConnection, _ probe: ConnectionProbe) {
+        queue.async {
+            guard c === self.connection, c.state == .ready else { return }
+            let sent = CACurrentMediaTime().bitPattern
+            var v = sent.bigEndian
+            probe.pinged(sent)
+            let message = StreamMessage(kind: .ping, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                        payload: Swift.withUnsafeBytes(of: &v) { Data($0) })
+            c.send(content: message.serialized(), completion: .contentProcessed { _ in })
+        }
+    }
     private var windowOpenedAt = 0.0             // CACurrentMediaTime
     private var windowTimer: DispatchSourceTimer?
     private var pingTimer: DispatchSourceTimer?
@@ -2879,6 +2901,8 @@ final class StreamClient: ObservableObject {
         // a Mac that takes cameras sends it kind 46's demands; whether the camera ever runs is the switch's.
         hello.camera = CameraCodec.generation
         hello.stats = StatsWire.generation
+        // Connection Test: a Mac that takes part answers its steps with kind 62.
+        hello.connectionTest = ConnectionTestWire.generation
         // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
         hello.textFocus = TextFocus.generation
         return hello
@@ -4584,6 +4608,8 @@ final class StreamClient: ObservableObject {
         hostProtocol = nil
         hostGestures = nil
         hostStats = nil
+        if hostConnectionTest != nil { hostConnectionTest = nil }
+        if testerMade { connectionTester.stop() }
         statsAsked = false
         hostTextFocus = nil
         textFocusStopped = false
@@ -5496,6 +5522,7 @@ final class StreamClient: ObservableObject {
         #if DEBUG
         LatencyTest.shared?.heard(header, bytes: data.count)       // -SillLatency: the Mac's clock beside this one
         #endif
+        testProbe?.heard(header, bytes: data.count)
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -5572,6 +5599,7 @@ final class StreamClient: ObservableObject {
                 self.sessionHost = list.launchID
                 if self.hostVersion != list.hostVersion { self.hostVersion = list.hostVersion }
                 self.hostStats = list.stats
+                if self.hostConnectionTest != list.connectionTest { self.hostConnectionTest = list.connectionTest }
                 self.updateStatsAsk()
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
@@ -5747,6 +5775,9 @@ final class StreamClient: ObservableObject {
                 guard self.connection === from, self.statsAsked else { return }
                 self.macStats = (figures, ProcessInfo.processInfo.systemUptime)
             }
+        case .connectionTest:
+            // Connection Test: the Mac's answers and its padding, to the running test alone.
+            testProbe?.came(data)
         case .hostSettings:
             guard let state = Wire.decode(HostSettingsState.self, from: data) else { return }
             let from = connection
@@ -5766,6 +5797,7 @@ final class StreamClient: ObservableObject {
             let sent = Double(bitPattern: data.readBigEndianUInt64())
             let rtt = (CACurrentMediaTime() - sent) * 1000
             if rtt.isFinite, rtt >= 0 { rttSamples.append(min(rtt, Self.sampleCeilingMs)) }
+            testProbe?.ponged(sent.bitPattern, ms: rtt)
             #if DEBUG
             LatencyTest.shared?.wentRound(rtt / 1000)
             #endif
@@ -5922,6 +5954,7 @@ final class StreamClient: ObservableObject {
             guard self.connection === c else { return }   // torn down meanwhile: stay nil
             self.linkStats = stats
             self.secondClosed(stats)
+            if self.testerMade, self.connectionTester.running { self.connectionTester.second(stats) }
             if let rtt = stats.rtt {
                 self.lastRttMaxMs = rtt.max   // for the settings timeout
                 self.recentRttMedians = Array((self.recentRttMedians + [rtt.median]).suffix(5))

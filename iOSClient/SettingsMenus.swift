@@ -47,6 +47,20 @@ enum SettingsMenus {
     /// VoiceOver's hint on the way back.
     static let backHint = "Goes back to the first page of Settings."
 
+    /// Pages under a menu's (Connection Test, docs/connection-test-plan.md): the test over Connection and Security, and every
+    /// figure over the test. Each slides over the one before it, as a menu's page does over the first screen.
+    enum Deep: String, CaseIterable, Equatable, Hashable {
+        case test, figures
+
+        var title: String { self == .test ? "Connection Test" : "All Figures" }
+        /// The way back, by the page it goes to, and VoiceOver's hint on it.
+        var back: String { self == .test ? "Connection" : "Test" }
+        var backHint: String { self == .test ? "Goes back to Connection and Security." : "Goes back to the test." }
+        /// Its groups of rows, in order.
+        var rows: [Row] { self == .test ? [.testTop, .testParts, .testMore] : [.figuresFirst, .figuresRest] }
+        var content: Content { Content(mac: [], device: rows) }
+    }
+
     // MARK: - The rows
 
     /// Every group of Settings' rows: a row (or a few that hang together, a switch and those under it) with its
@@ -102,6 +116,8 @@ enum SettingsMenus {
         // Recording: Start Recording and Record Sound.
         case recording
         // Connection and Security.
+        /// Connection Test's row (Noah, 2026-12-23), first on the page.
+        case connectionTest
         case directWireless
         /// "SillHost keeps these until it quits.": after Direct Wireless.
         case sillHostNote
@@ -116,13 +132,15 @@ enum SettingsMenus {
         case appIcon, cameraCorner, hingeDown
         // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
         case tour, thanks
+        // Connection Test's own pages (`Deep`).
+        case testTop, testParts, testMore, figuresFirst, figuresRest
 
         enum Kind: Equatable { case setting, notice, structure }
 
         var kind: Kind {
             switch self {
             case .notices, .problem, .appliesNote, .sillHostNote, .macStatus: return .notice
-            case .menus, .version, .deviceHeading: return .structure
+            case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest: return .structure
             default: return .setting
             }
         }
@@ -161,7 +179,7 @@ enum SettingsMenus {
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
-        case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
+        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown]
         case .about: return [.tour, .thanks]
         }
@@ -233,7 +251,7 @@ enum SettingsMenus {
         case .directWireless: return h.macSettings && h.directWireless
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
-        case .menus, .version, .deviceHeading: return true
+        case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
              .pinch, .textFields, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds:
@@ -297,7 +315,9 @@ enum SettingsMenus {
         var mac = all.filter { $0.macs && shows($0, h) }
         let hasMacs = all.contains { $0.macs && $0.kind == .setting }
         if hasMacs { mac = h.macSettings ? [.problem] + mac : [.macStatus] }
-        let device = all.filter { !$0.macs && shows($0, h) }
+        // Connection Test is about both, and leads its page whoever's rows follow.
+        if all.contains(.connectionTest) { mac = [.connectionTest] + mac }
+        let device = all.filter { !$0.macs && $0 != .connectionTest && shows($0, h) }
         return Content(mac: mac, device: mac.isEmpty || device.isEmpty ? device : [.deviceHeading] + device)
     }
 
@@ -368,6 +388,7 @@ enum SettingsMenus {
             add("Start Recording")
             add("its sound", h.macHasSound)
         case .connection:
+            add("a connection test")
             add("direct wireless", h.macSettings && h.directWireless)
             add("away from home", h.macSettings && h.awayFromHome)
             add("this \(device)’s name")
@@ -434,6 +455,7 @@ enum SettingsMenus {
         case "unlock": return .unlock
         case "background": return .keepInBackground
         case "direct": return .directWireless
+        case "test": return .connectionTest
         case "away": return .awayFromHome
         case "awayrate": return .highFrameRateAway
         case "smoothing": return .smoothing
@@ -448,7 +470,7 @@ enum SettingsMenus {
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "start", "bring", "keys",
                              "camera", "cameracorner", "hinge", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
-                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "awayrate", "smoothing", "evenmotion", "tour",
+                             "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the
