@@ -652,6 +652,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Info-Debug.plist";
@@ -667,6 +668,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.7.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-Wl,-stack_size,0x1000000",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -700,6 +705,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.7.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-Wl,-stack_size,0x1000000",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
