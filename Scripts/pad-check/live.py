@@ -12,7 +12,7 @@ verdict per rule; exits 1 on any FAIL.
     SILL_PAD_HOST=PATH runs another build's SillHost (a "before" for `rates`)
 
 intact: 240 states at 120 a second, with taps, from a paired client: every report the host builds is the one this
-script computes from the state (PadReports' layout, written out again here), in order, taps as a down then an up, and
+script computes from the state (XboxReports' layout, written out again here), in order, taps as a down then an up, and
 each within 50 ms of its send (the median and the worst printed); the device hears `on` with its player.
 rules: the watchdog (a held button let go within 1.1 s of silence, one line), an unpaired client (`unpaired`, no
 player), the Mac's switch off (`gamepads=0`, `off`), a build that can't (`gamepads=0`, `notReady`), a locked Mac (no
@@ -97,10 +97,11 @@ def paired(host, out):
     return ident
 
 
-# PadReports' layout (Sources/SillHost/PadReports.swift), written out again: report 1, 22 places for buttons (four kept
-# for a D-pad and never pressed), the D-pad as a hat, six signed axes little endian, y downwards: the left stick, the
-# right, the triggers (0 to 32767).
-ORDER = [0, 1, 2, 3, 9, 10, 8, 6, 7, 4, 5, None, None, None, None, 11, 16, 18, 17, 19, 20, 21]     # the wire's bits, button 1 first
+# XboxReports' layout (Sources/SillHost/PadIdentity.swift: a synthetic host's controller is always the Xbox one), written out
+# again here: report 1; four sticks' axes, 16 bits little endian, 32768 at rest, y downwards; the triggers, 10 bits in two bytes
+# each; the D-pad 1 to 8 clockwise from up, 0 for none; 15 buttons; Share.
+ORDER = [0, 1, None, 2, 3, None, 4, 5, None, None, 9, 8, 10, 6, 7]     # the wire's bits, button 1 first
+SHARE = 1 << 11
 UP, DOWN, LEFT, RIGHT = 1 << 12, 1 << 13, 1 << 14, 1 << 15
 
 
@@ -110,12 +111,16 @@ def report(held, lx, ly, rx, ry, lt, rt):
         if b is not None and held & (1 << b): bits |= 1 << i
     up, down = bool(held & UP) and not held & DOWN, bool(held & DOWN) and not held & UP
     left, right = bool(held & LEFT) and not held & RIGHT, bool(held & RIGHT) and not held & LEFT
-    hat = {(1, 0, 0, 0): 0, (1, 1, 0, 0): 1, (0, 1, 0, 0): 2, (0, 1, 1, 0): 3, (0, 0, 1, 0): 4, (0, 0, 1, 1): 5,
-           (0, 0, 0, 1): 6, (1, 0, 0, 1): 7}.get((int(up), int(right), int(down), int(left)), 8)
-    def s16(v): return (max(-32767, v) & 0xFFFF).to_bytes(2, "little")
-    def f16(v): return ((-max(-32767, v)) & 0xFFFF).to_bytes(2, "little")
-    r = bytes([1, bits & 0xFF, (bits >> 8) & 0xFF, (bits >> 16) & 0x3F, hat]) + s16(lx) + f16(ly) + s16(rx) + f16(ry)
-    return (r + (lt >> 1).to_bytes(2, "little") + (rt >> 1).to_bytes(2, "little")).hex()
+    hat = {(1, 0, 0, 0): 1, (1, 1, 0, 0): 2, (0, 1, 0, 0): 3, (0, 1, 1, 0): 4, (0, 0, 1, 0): 5, (0, 0, 1, 1): 6,
+           (0, 0, 0, 1): 7, (1, 0, 0, 1): 8}.get((int(up), int(right), int(down), int(left)), 0)
+    def x(v): return (0 if v <= -32767 else v + 32768).to_bytes(2, "little")
+    def y(v): return x(-max(-32767, v))
+    return (bytes([1]) + x(lx) + y(ly) + x(rx) + y(ry) + (lt >> 6).to_bytes(2, "little") + (rt >> 6).to_bytes(2, "little")
+            + bytes([hat, bits & 0xFF, bits >> 8, 1 if held & SHARE else 0])).hex()
+
+
+REST = report(0, 0, 0, 0, 0, 0, 0)
+A_HELD = report(1, 0, 0, 0, 0, 0, 0)
 
 
 def intact(out):
@@ -146,7 +151,7 @@ def intact(out):
                             f"--pad-script={script}", identity=ident)
         verdict(code == 0, f"the client ran (exit {code})")
         verdict(re.search(r"windowList: .* gamepads=1", text) is not None, "the list says gamepads=1 (a test host that logs)")
-        verdict(h.all(r"Test pads: player 1 made") != [] and h.all(r"Controllers: sillclient’s Xbox Wireless Controller is player 1\.") != [],
+        verdict(h.all(r"Test pads: player 1 made \(Sill controller, 045e:0b13, 283-byte descriptor\)") != [] and h.all(r"Controllers: sillclient’s Xbox Wireless Controller is player 1\.") != [],
                 "player 1 made, with its line")
         heard = [json.loads(m) for m in re.findall(r"pads: (\{.*\})", text)]
         verdict(any(h.get("state") == "on" and h.get("players") == [{"slot": 0, "player": 1}] for h in heard),
@@ -218,8 +223,8 @@ def rules(out):
         ident = paired(h, out)
         if ident:
             text, code = client(h, "hold", 5, "--tls", "--pads", "--stats", "--pad=0,1,0,0,0,0,0,0,0@1.5", identity=ident)
-            held = [t for t, l in h.lines if re.search(r"Test pads: player 1 report 01010000", l)]
-            neutral = [t for t, l in h.lines if re.search(r"Test pads: player 1 report 0100000008", l) and held and t > held[0]]
+            held = [t for t, l in h.lines if re.search(f"Test pads: player 1 report {A_HELD}", l)]
+            neutral = [t for t, l in h.lines if re.search(f"Test pads: player 1 report {REST}", l) and held and t > held[0]]
             quiet = [t for t, l in h.lines if "heard nothing for 1 s; every button let go." in l]
             ok = bool(held and neutral and quiet) and 0.9 <= neutral[0] - held[0] <= 1.25
             verdict(ok and len(quiet) == 1, f"A held, then silence: let go {neutral[0] - held[0]:.2f} s later, one line" if held and neutral
@@ -278,7 +283,7 @@ def rules(out):
             big = "02" + "7b" * 5000
             text, code = client(h, "j", 5, "--tls", "--pads", "--stats", f"--raw55={big}@1.2", "--raw55=0900@1.3", "--raw55=0100010500@1.4",
                                 "--raw55=03000000@1.5", "--raw55=@1.6", "--pad=0,1,0,0,0,0,0,0,0@2", identity=ident)
-            verdict(code == 0 and h.all(r"Test pads: player 1 report 01010000") != [],
+            verdict(code == 0 and h.all(f"Test pads: player 1 report {A_HELD}") != [],
                     "junk dropped (past the cap, unknown and rumble types, a bad count, empty); the session kept, the next state taken")
     finally:
         h.stop()
