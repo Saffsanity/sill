@@ -6,9 +6,9 @@ import StreamProtocol
 // stream screen puts it over its layouts and under its panels, in the two closed poses only.
 //
 // Efficiency first (Noah: "I want them to run as efficiently as possible"): a moving style is Core Animation layers with
-// repeating animations, which the render server runs at a low frame rate (CameraCorner.frameRate); the app builds them
-// once and touches them again only when the style, the place or whether they move changes. No Canvas, TimelineView,
-// display link or timer. The Mac Battery is drawn once and again only when the Mac's word changes. Animations exist only
+// repeating animations, which the render server runs: at the screen's full rate while that runs at it for something else,
+// else at a slower one (CameraCorner.Pace); the app builds them once and touches them again only when the style, the place,
+// whether they move or their pace changes. No Canvas, TimelineView, display link or repeating timer. The Mac Battery is drawn once and again only when the Mac's word changes. Animations exist only
 // while the stream screen is in front, never with Reduce Motion or in Low Power Mode (then the style is still).
 
 /// The column's style, placed from what iOS reports (DuoPosture.occlusions) over the whole window: nothing at all off
@@ -295,20 +295,76 @@ private struct CornerAnimation: UIViewRepresentable {
 private final class CornerLayersView: UIView {
     private var shown: CornerAnimation.Config?
     private let root = CALayer()
+    /// The animations that run, each with its layer, to ask for another rate in their place (`paced`).
+    private var running: [(layer: CALayer, key: String, animation: CAAnimation)] = []
+    private var pace = CameraCorner.Pace.rest
+    /// When the layers were built: every animation counts from it, so one put in another's place stands where that stood.
+    private var epoch = 0.0
+    private var slowing: DispatchWorkItem?
+    private var changes: NSObjectProtocol?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         // The animations go with the layers whenever the config changes: the app put away (scenePhase), a panel over
         // the stream screen, Reduce Motion or Low Power Mode make them still (removed, never paused).
         layer.addSublayer(root)
+        changes = NotificationCenter.default.addObserver(forName: ScreenPace.changed, object: nil, queue: nil) { [weak self] _ in
+            self?.screenPaced()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    deinit { changes.map(NotificationCenter.default.removeObserver) }
+
+    // MARK: The pace
+
+    /// The screen began to run at its full rate, or came to rest.
+    private func screenPaced() {
+        slowing?.cancel()
+        slowing = nil
+        guard shown?.animates == true else { return }
+        paced(CameraCorner.pace(fast: ScreenPace.fast, since: 0))
+        guard !ScreenPace.fast else { return }
+        let later = DispatchWorkItem { [weak self] in self?.paced(CameraCorner.pace(fast: ScreenPace.fast, since: CameraCorner.paceHolds)) }
+        slowing = later
+        DispatchQueue.main.asyncAfter(deadline: .now() + CameraCorner.paceHolds, execute: later)
+    }
+
+    /// The same animations at another rate, each where it was.
+    private func paced(_ now: CameraCorner.Pace) {
+        guard now != pace else { return }
+        pace = now
+        for i in running.indices {
+            guard let next = running[i].animation.copy() as? CAAnimation else { continue }
+            next.preferredFrameRateRange = Self.range(now)
+            running[i].layer.add(next, forKey: running[i].key)
+            running[i].animation = next
+        }
+        #if DEBUG
+        said()
+        #endif
+    }
+
+    private static func range(_ pace: CameraCorner.Pace) -> CAFrameRateRange {
+        let r = CameraCorner.rest
+        return pace == .full ? ScreenPace.full : CAFrameRateRange(minimum: r.minimum, maximum: r.maximum, preferred: r.preferred)
+    }
+
+    #if DEBUG
+    private func said() {
+        guard let shown else { return }
+        print("camera corner: \(running.count) animations of \(shown.style.rawValue) at \(Int(Self.range(pace).preferred ?? 0)) a second")
+    }
+    #endif
 
     /// Builds the layers for `config` (nil: none), only when it differs from what shows.
     func apply(_ config: CornerAnimation.Config?) {
         guard config != shown else { return }
         shown = config
+        running = []
+        epoch = root.convertTime(CACurrentMediaTime(), from: nil)
+        pace = CameraCorner.pace(fast: ScreenPace.fast, since: CameraCorner.paceHolds)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
@@ -328,6 +384,7 @@ private final class CornerLayersView: UIView {
         CATransaction.commit()
         #if DEBUG
         print("camera corner: layers \(config.map { "\($0.style.rawValue)\($0.animates ? ", moving" : ", still")" } ?? "none")")
+        if !running.isEmpty { said() }
         #endif
     }
 
@@ -338,14 +395,16 @@ private final class CornerLayersView: UIView {
         UIBezierPath(arcCenter: centre, radius: r, startAngle: -.pi / 2, endAngle: 1.5 * .pi, clockwise: true).cgPath
     }
 
-    private static func repeating(_ animation: CAAnimation, duration: Double, offset: Double) -> CAAnimation {
+    /// `animation` run without end on `layer`, `offset` seconds into its `duration` now, at the pace of the moment.
+    private func run(_ animation: CAAnimation, duration: Double, offset: Double, on layer: CALayer, _ key: String) {
+        animation.beginTime = epoch
         animation.duration = duration
         animation.repeatCount = .infinity
         animation.timeOffset = offset
         animation.isRemovedOnCompletion = false
-        let r = CameraCorner.frameRate
-        animation.preferredFrameRateRange = CAFrameRateRange(minimum: r.minimum, maximum: r.maximum, preferred: r.preferred)
-        return animation
+        animation.preferredFrameRateRange = Self.range(pace)
+        layer.add(animation, forKey: key)
+        running.append((layer, key, animation))
     }
 
     /// Ripples: one ring layer each, its path growing and its opacity falling, a period / count apart.
@@ -371,7 +430,7 @@ private final class CornerLayersView: UIView {
                 let group = CAAnimationGroup()
                 group.animations = [grow, fade]
                 group.timingFunction = CAMediaTimingFunction(name: .linear)
-                ring.add(Self.repeating(group, duration: period, offset: period * Double(i) / Double(n)), forKey: "ripple")
+                run(group, duration: period, offset: period * Double(i) / Double(n), on: ring, "ripple")
             }
             root.addSublayer(ring)
         }
@@ -407,7 +466,7 @@ private final class CornerLayersView: UIView {
                 let wave = CAKeyframeAnimation(keyPath: "opacity")
                 wave.values = opacities.map { Float($0) }
                 wave.calculationMode = .cubic
-                layer.add(Self.repeating(wave, duration: period, offset: phase), forKey: "wave")
+                run(wave, duration: period, offset: phase, on: layer, "wave")
             }
             root.addSublayer(layer)
         }
@@ -442,7 +501,7 @@ private final class CornerLayersView: UIView {
                 let swing = CAKeyframeAnimation(keyPath: "transform.scale.x")
                 swing.values = lengths.map { Double($0) }
                 swing.calculationMode = .cubic
-                ray.add(Self.repeating(swing, duration: CameraCorner.rayPeriod, offset: phase), forKey: "swing")
+                run(swing, duration: CameraCorner.rayPeriod, offset: phase, on: ray, "swing")
             }
             holder.addSublayer(ray)
             wheel.addSublayer(holder)
@@ -452,7 +511,7 @@ private final class CornerLayersView: UIView {
             turn.fromValue = 0
             turn.toValue = 2 * Double.pi
             turn.timingFunction = CAMediaTimingFunction(name: .linear)
-            wheel.add(Self.repeating(turn, duration: CameraCorner.rayTurn, offset: 0), forKey: "turn")
+            run(turn, duration: CameraCorner.rayTurn, offset: 0, on: wheel, "turn")
         }
         root.addSublayer(wheel)
     }
@@ -505,7 +564,7 @@ private final class CornerLayersView: UIView {
                 group.animations = [grow, fade]
                 // The distance (and with it the fade) as haloRippleAlong: steady near the pill, faster on the way down.
                 group.timingFunction = CAMediaTimingFunction(controlPoints: t.0, t.1, t.2, t.3)
-                ring.add(Self.repeating(group, duration: period, offset: period * Double(i) / Double(n)), forKey: "ripple")
+                run(group, duration: period, offset: period * Double(i) / Double(n), on: ring, "ripple")
             }
             root.addSublayer(ring)
         }
@@ -541,7 +600,7 @@ private final class CornerLayersView: UIView {
                 let wave = CAKeyframeAnimation(keyPath: "opacity")
                 wave.values = opacities.map { Float($0) }
                 wave.calculationMode = .cubic
-                layer.add(Self.repeating(wave, duration: period, offset: phase), forKey: "wave")
+                run(wave, duration: period, offset: phase, on: layer, "wave")
             }
             root.addSublayer(layer)
         }
@@ -583,7 +642,7 @@ private final class CornerLayersView: UIView {
                 let swing = CAKeyframeAnimation(keyPath: "transform.scale.x")
                 swing.values = lengths.map { Double($0) }
                 swing.calculationMode = .cubic
-                ray.add(Self.repeating(swing, duration: CameraCorner.rayPeriod, offset: phase), forKey: "swing")
+                run(swing, duration: CameraCorner.rayPeriod, offset: phase, on: ray, "swing")
             }
             holder.addSublayer(ray)
             root.addSublayer(holder)

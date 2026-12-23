@@ -104,10 +104,23 @@ enum CameraCorner {
         style.moves && front && !reduceMotion && !lowPower
     }
 
-    /// The frame rate the animations ask the render server for (CAFrameRateRange): as low as still looks smooth for
-    /// motion this slow (7 pt a second at most: half a point a frame at 15), never above 30; what it costs is measured in
-    /// docs/steps/2026-12-20-duo-corner.md.
-    static let frameRate = (minimum: Float(10), maximum: Float(20), preferred: Float(15))
+    /// How fast a moving style is drawn (Noah, 2026-12-23, of every animation at up to 120 a second: "That should include the
+    /// pill effects"; docs/full-rate-plan.md, "The style round the camera"): at the screen's full rate whenever the screen runs
+    /// at it anyway, for the picture, a finger or anything of Sill's that moves (ScreenPace), a change of style among them; else,
+    /// the style alone moving, at `rest`. A style never stops, so at the full rate always it would hold the whole screen there
+    /// for as long as the cover shows, a still picture beside it.
+    enum Pace: Equatable { case full, rest }
+
+    /// `true`: at the full rate always, whatever the rest of the screen does (Noah's to choose; the cost is in the plan).
+    static let alwaysFull = false
+    /// What the animations ask the render server for with nothing else moving (CAFrameRateRange).
+    static let rest = (minimum: Float(20), maximum: Float(30), preferred: Float(30))
+    /// The screen at rest again, the style goes on at the full rate this long: a picture that stops and starts (typing) does not
+    /// change it each time.
+    static let paceHolds = 1.0
+
+    /// The pace now: `fast`, the screen runs at its full rate for something else; `since`, how long it has not.
+    static func pace(fast: Bool, since: Double) -> Pace { alwaysFull || fast || since < paceHolds ? .full : .rest }
 
     // MARK: Where
 

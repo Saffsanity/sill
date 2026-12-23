@@ -26,8 +26,6 @@ struct SettingsPager: View {
     let width: CGFloat
     /// Reduce Motion: a page fades in over the first screen and out again, and nothing slides.
     let fades: Bool
-    /// Told as a page a finger let go begins to go back to its place (SettingsPace).
-    let pace: SettingsPace
     let motion: Animation
     /// Back to the first screen, with `motion`.
     let back: () -> Void
@@ -78,7 +76,6 @@ struct SettingsPager: View {
 
     /// Let go too soon: the page goes back to its place.
     private func settle() {
-        pace.moves(.settle)
         withAnimation(motion) { pull = 0 }
     }
 
@@ -143,10 +140,7 @@ struct MovedWhole: GeometryEffect {
     }
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        #if DEBUG
-        SettingsFrames.shared.drew(x: x, y: y)
-        #endif
-        return ProjectionTransform(CGAffineTransform(translationX: x, y: y))
+        ProjectionTransform(CGAffineTransform(translationX: x, y: y))
     }
 
     /// Up from under the screen's bottom edge, and back down there: `travel` is SettingsPane's.
@@ -219,8 +213,6 @@ struct SettingsPaneKey: Hashable {
 struct SettingsScreen {
     let place: SettingsPlaceKeeper
     let layout: SettingsPaneKey
-    /// Told of each step of a scroll.
-    let pace: SettingsPace
 }
 
 private struct SettingsScreenKey: EnvironmentKey {
@@ -249,7 +241,6 @@ struct SettingsMark: ViewModifier {
         } action: { seen in
             if let mark, let screen {
                 screen.place.stands(mark, seen, in: screen.layout)
-                screen.pace.scrolled()
             }
         }
     }
@@ -349,6 +340,64 @@ struct SettingsRuler: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+#endif
+
+// MARK: - What Settings covers
+
+/// Tells the client that Settings covers the stream screen, from its opening until it has gone: nothing under it is drawn again
+/// while Settings moves or is used (StreamClient.underSettings), which would be a late frame in what is.
+struct SettingsCovers: ViewModifier {
+    let client: StreamClient
+    let open: Bool
+
+    /// Going, Settings has left the screen well within this many of its seconds.
+    static let gone = 2.0
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: open, initial: true) { _, open in covers(open) }
+            .onDisappear { client.underSettings = false }
+    }
+
+    private func covers(_ open: Bool) {
+        #if DEBUG
+        // `-SillFullRate 0` compares with everything published, as before 2026-12-23.
+        let hides = MoveCount.asks, after = SettingsPane.closeSeconds * Self.gone * SlowMotion.factor
+        PublishNoise.shared.watch(client, open: open)
+        #else
+        let hides = true, after = SettingsPane.closeSeconds * Self.gone
+        #endif
+        opening &+= open ? 1 : 0
+        if open {
+            client.underSettings = hides
+        } else if client.underSettings {
+            let left = opening
+            DispatchQueue.main.asyncAfter(deadline: .now() + after) { if opening == left { client.underSettings = false } }
+        }
+    }
+
+    /// How often it opened: opened again before it was gone, the client stays told.
+    @State private var opening = 0
+}
+
+#if DEBUG
+/// `-SillSettingsNoise 1`: while Settings shows, a window's picture comes every quarter second, as while a Mac streams.
+@MainActor private final class PublishNoise {
+    static let shared = PublishNoise()
+    private var timer: Timer?
+
+    func watch(_ client: StreamClient, open: Bool) {
+        timer?.invalidate()
+        timer = nil
+        guard open, UserDefaults.standard.bool(forKey: "SillSettingsNoise") else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak client] _ in
+            MainActor.assumeIsolated {
+                guard let client, let (id, image) = client.thumbnails.first else { return }
+                client.showThumbnail(image, of: id)
+            }
         }
     }
 }

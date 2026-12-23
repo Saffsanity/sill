@@ -289,7 +289,9 @@ final class HEVCDisplayView: UIView {
             return
         }
         let x = min(max(p.x, 0), 1), y = min(max(p.y, 0), 1)
-        cursorLayer.position = CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+        let place = CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+        if place != cursorLayer.position { Moves.moved() }      // the pointer too at the screen's full rate (FullRate)
+        cursorLayer.position = place
         // About the anchor, which is the hotspot: the tip stays on the point.
         let unscale = 1 / max(StreamZoom.minScale, zoom.scale)
         cursorLayer.setAffineTransform(zoom.isZoomed ? CGAffineTransform(scaleX: unscale, y: unscale) : .identity)

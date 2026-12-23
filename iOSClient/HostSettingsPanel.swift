@@ -56,8 +56,6 @@ import StreamProtocol
 /// view grows with the rows (the iOS 27.3 crash, docs/steps/2026-12-20-build-b.md).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
-    /// The screen at its full rate while the pane moves or is used (SettingsPace).
-    let pace: SettingsPace
     /// Share Microphone, the app's one switch (MicrophoneSwitch; docs/microphone-plan.md).
     @ObservedObject private var microphoneSwitch = MicrophoneSwitch.shared
     /// Done, Esc or ⌘., and the VoiceOver escape gesture.
@@ -373,7 +371,7 @@ struct HostSettingsPanel: View {
             // The first screen, and a menu's page over it (SettingsPager), across the whole width, the insets beside the
             // stream screen too: taken here, where nothing moves, so no width inside follows where a page is.
             SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { AnyView(spanned(layout, $0)) },
-                          width: layout.span.width, fades: reduceMotion, pace: pace, motion: pageMotion, back: goBack, held: heldPull)
+                          width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull)
                 .ignoresSafeArea(edges: .horizontal)
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
@@ -419,7 +417,6 @@ struct HostSettingsPanel: View {
             headerFocus = page == nil ? .first : .page
         }
         #if DEBUG
-        .overlay(alignment: .bottom) { SettingsFramesLine() }
         .task { await SettingsHarness.run(harnessStep) }
         #endif
         // VoiceOver goes to the new page's title, and back to the menu it came from.
@@ -476,7 +473,7 @@ struct HostSettingsPanel: View {
         // Disconnect ends the first screen alone; a page ends with its rows.
         let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)
         let foot = page == nil
-        let screen = SettingsScreen(place: page == nil ? firstPlace : pagePlace, layout: SettingsPaneKey(opening: opening, l), pace: pace)
+        let screen = SettingsScreen(place: page == nil ? firstPlace : pagePlace, layout: SettingsPaneKey(opening: opening, l))
         switch l.arrangement {
         case .oneColumn:
             VStack(spacing: 0) {
@@ -753,7 +750,6 @@ struct HostSettingsPanel: View {
         client.noteAction()
         firstPlace.opens(p)
         pagePlace.forget()
-        pace.moves(.page)
         withAnimation(pageMotion) { page = p }
     }
 
@@ -761,7 +757,6 @@ struct HostSettingsPanel: View {
     private func goBack() {
         guard page != nil else { return }
         client.noteAction()
-        pace.moves(.back)
         withAnimation(pageMotion) { page = nil }
     }
 
@@ -775,7 +770,7 @@ struct HostSettingsPanel: View {
         case .scrollToRow(let r): harnessScroll = AnyHashable(r)
         case .swipe(let share): harnessPull = share
         case .lift: harnessPull = nil
-        case .roll(let seconds): pace.roll(seconds)
+        case .roll(let seconds): FullRate.roll(seconds)
         case .turn(let size, let fold): harnessScreen = (size, fold)
         }
     }

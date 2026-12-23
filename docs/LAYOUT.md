@@ -2124,6 +2124,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   among them; when the switch is why a stream is fast, `rateFromSwitch`; pure, `Tests/checks/away-rate`; pbxproj
   A091/F091) and `RemoteRoute` (a remote session's way in: a VPN, the internet, by address; pbxproj A092/F092),
   `ContentView` (connect screen with rows ending in
+  `FullRate` (since 2026-12-23, docs/full-rate-plan.md: every animation and move of Sill's at the screen's full rate; one a window,
+  `runsAtFullRate()`: the display link that asks, the beat SwiftUI draws at, the watch of the fingers and what they scroll;
+  `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, pure; A6B5/F6B5),
+  `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Moves`; A6B6/F6B6),
+  `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot; A6B7/F6B7), all in `Tests/checks/full-rate`,
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
   long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
   `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj
@@ -2193,11 +2198,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
   turn, a fold and a closing; `SettingsPageHeader`, a page's header; `MovedWhole`, since 2026-12-23, how Settings, a page and the first screen under it
   are moved: as they are drawn, rows and ground as one, never as they are laid out;
-  `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsPace` (since 2026-12-23, the screen at its full
-  rate while Settings moves or is used: a display link of its own asks for it, and a beat has SwiftUI draw at each refresh
-  while something moves; tells StreamClient that Settings covers the stream screen, `underSettings`; DEBUG `SettingsFrames`,
-  the frames it draws a second, on the console and at the pane's foot; pbxproj A6B4/F6B4), `SettingsPlace` (its rules, pure:
-  `SettingsMotion`, how far each screen stands aside and how dark, `SettingsRate`, how long the full rate is asked for, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
+  `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsCovers` (in SettingsPager: tells StreamClient that
+  Settings covers the stream screen, `underSettings`), `SettingsPlace` (its rules, pure:
+  `SettingsMotion`, how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
   by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
   `standard` the one Sill has, three offered to Noah on 2026-12-22: its footnotes, its menus' cards and the words under
   their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
@@ -2674,7 +2677,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `settings-frames-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the

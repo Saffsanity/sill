@@ -72,8 +72,8 @@ for s in C.Style.allCases {
               "moves: \(s) front \(front) reduce \(reduce) low power \(low)")
     } } }
 }
-check(C.frameRate.maximum <= 30 && C.frameRate.minimum <= C.frameRate.preferred && C.frameRate.preferred <= C.frameRate.maximum
-      && C.frameRate.minimum >= 10 && C.frameRate.preferred <= 15, "a low frame rate, 30 at most")
+check(C.rest.maximum <= 30 && C.rest.minimum <= C.rest.preferred && C.rest.preferred <= C.rest.maximum && C.rest.minimum >= 10,
+      "alone, at 30 a second at most (its pace beside what else moves: Tests/checks/full-rate)")
 
 // MARK: Where
 func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }

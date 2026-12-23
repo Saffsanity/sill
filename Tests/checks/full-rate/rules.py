@@ -1,0 +1,139 @@
+"""No animation of Sill's on the iPhone and iPad can be added that does not run at the screen's full rate (Noah, 2026-12-23;
+docs/full-rate-plan.md, "Adding one"): reads iOSClient/'s text. The usual one, a `withAnimation` or an `.animation(_:value:)`
+with a curve FullRateAnimation.swift declares, needs nothing. Anything else fails here and says what it needs. Prints `ok` or
+`FAIL` per rule and what it counted; exits 1 on any FAIL. usage: rules.py iOSClient"""
+import glob
+import os
+import re
+import sys
+
+folder = sys.argv[1]
+failed = passed = 0
+
+
+def rule(ok, what, detail=""):
+    global failed, passed
+    if ok:
+        passed += 1
+        print(f"ok   {what}")
+    else:
+        failed += 1
+        print(f"FAIL {what}: {detail}")
+
+
+def code(text):
+    """The text without its comments (strings that hold `//`, an address, keep it)."""
+    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+    return "\n".join(re.sub(r"(^|[^:\"])//.*$", r"\1", line) for line in text.split("\n"))
+
+
+files = {os.path.basename(p): code(open(p, encoding="utf-8").read()) for p in sorted(glob.glob(os.path.join(folder, "*.swift")))}
+OURS = "FullRateAnimation.swift"
+
+
+def found(pattern, skip=()):
+    """Where `pattern` stands: file name to the lines."""
+    out = {}
+    for name, text in files.items():
+        if name in skip:
+            continue
+        lines = [text.count("\n", 0, m.start()) + 1 for m in re.finditer(pattern, text)]
+        if lines:
+            out[name] = lines
+    return out
+
+
+def said(places):
+    return ", ".join(f"{n}:{'/'.join(map(str, l))}" for n, l in places.items())
+
+
+def total(places):
+    return sum(len(l) for l in places.values())
+
+
+def only(pattern, allowed, what, needs):
+    """`pattern` stands in the files `allowed` names, as often as it says there, and nowhere else."""
+    places = found(pattern)
+    bad = {n: l for n, l in places.items() if len(l) != allowed.get(n, 0)}
+    gone = [n for n, k in allowed.items() if n not in places]
+    rule(not bad and not gone, f"{what} ({total(places)})", f"{said(bad)}{'; no longer in ' + ', '.join(gone) if gone else ''}: {needs}")
+
+
+rule(len(files) > 90 and OURS in files, f"iOSClient's {len(files)} files read", folder)
+
+# 1. SwiftUI's animations: every curve is one declared, and so watched, in FullRateAnimation.swift.
+declared = {"linear", "easeIn", "easeOut", "easeInOut", "spring", "snappy"}
+for name in sorted(declared):
+    body = re.search(rf"static func {name}\(duration: TimeInterval[^\n]*-> Animation \{{(.*?)\}}\n", files.get(OURS, ""), re.S)
+    rule(body and body.group(1).strip().endswith(".watched"), f".{name}(duration:) is declared and watched",
+         f"{OURS} must declare it with SwiftUI's own signature and end in .watched")
+rule(files.get(OURS, "").count("\nfunc withAnimation<Result>(") == 2 and files.get(OURS, "").count("Moves.begins(animation)") == 2,
+     "withAnimation, with a completion and without, is Sill's own", f"{OURS} must declare both")
+LEAD = r"(?:(?<=\bAnimation)|(?<![\w)\]!?]))"       # a member of its own: `.easeOut`, `Animation.easeOut`, not `pen.smooth`
+others = found(LEAD + r"\.(?:smooth|bouncy|interactiveSpring|interpolatingSpring|timingCurve)\b", skip=(OURS,))
+for name, lines in found(LEAD + r"\.(?:" + "|".join(sorted(declared)) + r")\b(?!\(duration:)", skip=(OURS,)).items():
+    text = files[name].split("\n")
+    lines = [l for l in lines if "CAMediaTimingFunction(name:" not in text[l - 1]]
+    if lines:
+        others.setdefault(name, []).extend(lines)
+rule(not others, "no animation uses a curve of SwiftUI's that is not declared there",
+     f"{said(others)}: give the curve its line in {OURS} (and its comparison in Tests/checks/full-rate/main.swift)")
+for pattern, what in [(r"SwiftUI(?:Core)?\.withAnimation|SwiftUI(?:Core)?\.Animation\b", "SwiftUI's own withAnimation by its full name"),
+                      (r"\bAnimation\(", "an Animation made of a CustomAnimation"),
+                      (r"\.animation\(\s*\.default|withAnimation\(\s*\.default|animation = \.default", "SwiftUI's default curve by name"),
+                      (r"\.keyframeAnimator\(|\bKeyframeAnimator\(", "a keyframe animator, whose frames nothing hears of")]:
+    places = found(pattern, skip=(OURS,))
+    rule(not places, f"nowhere {what}", f"{said(places)}: use a declared curve, or tell Moves.moved() at each frame")
+
+# 2. Each SwiftUI graph has the beat: the window's, and any other's that animates.
+rule(re.search(r"ContentView\(\)(?:\s*\.\w+\(\))*\s*\.runsAtFullRate\(\)", files.get("SillApp.swift", "")), "the window's whole content runs at the full rate",
+     "SillApp.swift: ContentView() … .runsAtFullRate()")
+only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"HostSettingsPanel.swift": 2},
+     "the sheets and hosting controllers are the ones known, with nothing of Sill's animated in them",
+     "round what it shows with .runsAtFullRate() if anything in it is animated, then count it here")
+rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("ThanksPage.swift", "")), "the Thanks sheet animates nothing",
+     "ThanksPage.swift: .runsAtFullRate() round its content")
+
+# 3. UIKit's own, Core Animation's and display links: each known, and at the full rate by its own hand.
+places = found(r"\bUIView\.(?:animate|transition|perform)\b|\bUIViewPropertyAnimator\b|\bUIDynamicAnimator\b|animated:\s*true")
+rule(not places, "nothing is animated by UIKit's hand", f"{said(places)}: animate it with SwiftUI, or tell Moves.moved() as it moves")
+only(r"\bCA(?:Basic|Keyframe|Spring)Animation\(|\bCATransition\(|\bCAAnimationGroup\(|\bCAEmitterLayer\(|\bCAReplicatorLayer\(",
+     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2},
+     "Core Animation's animations are the camera's styles' and the microphone's level's", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
+corner, meter = files.get("CameraCornerView.swift", ""), files.get("MicrophoneMeterView.swift", "")
+rule(len(re.findall(r"\.add\(", corner)) == 2 and "animation.preferredFrameRateRange = Self.range(pace)\n        layer.add(animation, forKey: key)" in corner
+     and "next.preferredFrameRateRange = Self.range(now)" in corner, "each of the styles' animations runs at the pace, and changes with it",
+     "CameraCornerView.swift: add an animation with run(_:duration:offset:on:_:) alone")
+rule("animation.beginTime = epoch" in corner and "ScreenPace.changed" in corner, "a style stays where it is as its pace changes", "CameraCornerView.swift: beginTime = epoch")
+rule(meter.count("preferredFrameRateRange = ScreenPace.range()") == 2, "the microphone's level goes along with the screen", "MicrophoneMeterView.swift")
+implicit = {}
+for name, text in files.items():
+    begun, still = len(re.findall(r"CATransaction\.begin\(\)", text)), len(re.findall(r"CATransaction\.setDisableActions\((?:true|seconds <= 0)\)", text))
+    if begun > still:
+        implicit[name] = [begun]
+rule(not implicit, "every transaction but the level's moves its layers at once", f"{said(implicit)}: setDisableActions(true), or ScreenPace.range()")
+only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "LatencyTest.swift": 1},
+     "the display links are the full rate's, the picture's, a scroll's coast and three tests'", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
+only(r"\bTimelineView\(", {"CoverTurningKeeper.swift": 1}, "the one timeline is a DEBUG view's", "a timeline draws at its own rhythm: animate with a declared curve")
+
+# 4. What moves that nothing animates says so.
+rule("if place != cursorLayer.position { Moves.moved() }" in files.get("HEVCDisplayView.swift", ""), "the pointer says when it moves", "HEVCDisplayView.placeCursor")
+full = files.get("FullRate.swift", "")
+rule("window.addGestureRecognizer(new)" in full and "if scrolled { Moves.moved() }" in full and "cancelsTouchesInView = false" in full
+     and "func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }" in full and not re.search(r"state = \.(?:began|recognized|ended|changed)", full),
+     "every finger is heard and none taken, and what it scrolled is followed", "FullRate.swift, TouchWatch")
+rule("FramePace.ask(stream: fastest, screen: fastest)" in full and "        if draws { beat.count &+= 1 }\n" in full
+     and "        if !asks { stop() }\n" in full and "Anchor(pace: pace, count: beat.count)" in full,
+     "the screen's fastest is asked for, SwiftUI draws at each refresh, and at rest there is no link", "FullRate.swift")
+clock = files.get("FrameClock.swift", "")
+rule(clock.count("say()") == 5 and "ScreenPace.runs(self, at: link?.isPaused == false ? ask : nil)" in clock,
+     "the picture's clock says when the screen runs for it", "FrameClock.say at each start, stop and new link")
+
+# What there is, for the record.
+curves = found(r"\.(?:" + "|".join(sorted(declared)) + r")\(duration:", skip=(OURS,))
+counts = [("withAnimation", r"\bwithAnimation(?:\(|\s*\{)"), (".animation(_:value:)", r"\.animation\((?!\s*\.default)[^\n]*"), ("transitions", r"\.transition\("),
+          ("phase animators", r"\.phaseAnimator\("), ("scroll views and lists", r"\b(?:ScrollView|List)(?:\(\.|\s*\{)"),
+          ("gestures of Sill's", r"\bDragGesture\(|\b(?:UIPan|UIPinch|UILongPress|UIHover)GestureRecognizer\(target")]
+print(f"counted: {total(curves)} curves in {len(curves)} files; " + ", ".join(f"{total(found(p, skip=(OURS,)))} {n}" for n, p in counts))
+print(f"full-rate rules: {passed} of {passed + failed} hold")
+sys.exit(1 if failed else 0)

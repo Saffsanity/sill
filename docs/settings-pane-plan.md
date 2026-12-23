@@ -299,11 +299,8 @@ grouped please, leaving the other section as Files and Photos".
   `CAFrameRateRangeDefault`. The stream's clock asks only while the picture moves. So the pane, a page and going back moved at
   60, and before `MovedWhole`, when the rows did not move at all, there was less to see it by. `MovedWhole` keeps nothing
   flattened: a geometry effect is a transform, with no drawing group, snapshot or rasterized layer in it, during the move or
-  after. Now `SettingsPace` asks for the screen's fastest rate while Settings moves or is used (`SettingsRate`: a move until it
-  stands still, a touch or a scroll and half a second after it) and at each refresh of a move changes a number a view reads, at
-  which SwiftUI draws; an animation's place is that of the time it is drawn at (`AnimatorState.update` gates only on the
-  interval nobody set). At rest it asks for nothing. Beside the stream's clock, also once that asks for 60 for a stream of 60
-  (`frame-pacing`): of two links the screen runs at the faster.
+  after. Now the screen is asked for its fastest rate while Settings moves or is used, and SwiftUI draws at each refresh of a
+  move; since the same day by the mechanism every animation of Sill's has (docs/full-rate-plan.md).
 - **Nothing drawn anew under it.** Each thing StreamClient publishes draws the whole stream screen and Settings again: the
   second's figures, once a second, and every window's picture as it comes; each can be a late frame in what Settings is
   moving. While Settings covers the screen (`StreamClient.underSettings`) the figures are not published, but from
