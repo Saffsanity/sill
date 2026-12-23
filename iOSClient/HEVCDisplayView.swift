@@ -544,7 +544,8 @@ final class HEVCDisplayView: UIView {
         }
     }
 
-    func enqueue(_ data: Data, isKeyframe: Bool) {
+    /// One frame of the stream; `stamp`: when the Mac made it (the message's header), for what `clock` counts.
+    func enqueue(_ data: Data, isKeyframe: Bool, stamp: Double = .nan) {
         // Picture in Picture paused: nothing decoded, the last picture kept (`setFrozen`).
         guard let desc = formatDescription, !frozen else { return }
         let arrived = CACurrentMediaTime()
@@ -566,8 +567,12 @@ final class HEVCDisplayView: UIView {
         guard replaced == noErr else { return }
 
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)
+        // With the cushion on (FramePace.Cushion), the layer decodes the frame now and shows it at its own refresh: with no
+        // timebase of its own the layer reads a sample's time on the host's clock, which `arrived` is on too.
+        let turn = clock.turn(at: arrived)
+        if let at = turn?.at { timing.presentationTimeStamp = CMTime(seconds: at, preferredTimescale: 1_000_000_000) }
         #if DEBUG
-        if stampsFrames { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
+        if stampsFrames, turn?.at == nil { timing.presentationTimeStamp = CMTime(seconds: arrived, preferredTimescale: 1_000_000) }
         #endif
         var size = count
         var sample: CMSampleBuffer?
@@ -576,8 +581,8 @@ final class HEVCDisplayView: UIView {
                                         sampleSizeEntryCount: 1, sampleSizeArray: &size,
                                         sampleBufferOut: &sample) == noErr, let sample else { return }
 
-        // Show each frame as soon as it decodes instead of scheduling by timestamp.
-        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
+        // Show each frame as soon as it decodes instead of scheduling by timestamp, but for one the cushion gave a time.
+        if turn?.at == nil, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
            let first = attachments.firstObject as? NSMutableDictionary {
             first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
         }
@@ -585,8 +590,8 @@ final class HEVCDisplayView: UIView {
         // Picture Smoothing (`useRoute`): Sill's renderer decodes its own copy; the system's layer is fed only
         // when the route says so (always but with Picture Smoothing).
         if let ownRenderer {
-            clock.came(at: arrived, own: true)
-            ownRenderer.decode(sample, arrived: arrived)
+            clock.came(at: arrived, own: true, stamp: stamp, turn: turn)
+            ownRenderer.decode(sample, arrived: arrived, at: turn?.at)
         }
         guard feedsSystem else {
             if resuming { onPictureBack?() }
@@ -602,7 +607,7 @@ final class HEVCDisplayView: UIView {
         #endif
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
-        if ownRenderer == nil { clock.came(at: arrived, own: false) }
+        if ownRenderer == nil { clock.came(at: arrived, own: false, stamp: stamp, turn: turn) }
         displayLayer.enqueue(sample)
         if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {

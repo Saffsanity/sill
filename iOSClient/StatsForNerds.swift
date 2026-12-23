@@ -69,6 +69,8 @@ enum StatsForNerds {
         var screenRate: Int?
         var toShown: FramePace.Spread?
         var decode: FramePace.Spread?
+        /// How evenly the frames filled the screen's refreshes this second (FramePace.Even).
+        var even: FramePace.Even?
         /// Megabits a second of picture that arrived in the last second.
         var mbps: Double = 0
         /// From the Mac's encoder to here, over the last second's frames.
@@ -78,6 +80,8 @@ enum StatsForNerds {
         /// this device asked for this session.
         var droppedMinute: Int?
         var overtakenMinute: Int?
+        /// Refreshes of the last minute that showed the frame before again.
+        var repeatedMinute: Int?
         var waitedMinute = 0
         var keyframesMinute = 0
         var keyframeAsks = 0
@@ -238,6 +242,13 @@ enum StatsForNerds {
             screen[0] = s.prefix(1).uppercased() + s.dropFirst()
             picture.append(Row(text: screen.joined(separator: " · "), spoken: screenSpoken.joined(separator: ", ")))
         }
+        // Only of a second in which the picture ran at the screen's rate: else there is no rhythm to miss.
+        if let e = f.even, let longest = e.longest {
+            let macs = e.macs > 0 ? " (\(e.macs) the Mac skipped)" : ""
+            let held = e.held > 0 ? "\(e.held) held" : nil
+            picture.append(Row(text: (["\(e.repeats) repeated\(macs)", "longest \(number(longest)) ms"] + [held].compactMap { $0 }).joined(separator: " · "),
+                               spoken: (["\(e.repeats) refreshes repeated\(macs)", "longest \(number(longest)) milliseconds"] + [held].compactMap { $0 }).joined(separator: ", ")))
+        }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"
         if let t = f.targetMbps { data += " · " + targetText(t, asked: f.askedMbps); dataSpoken += ", " + targetText(t, asked: f.askedMbps) }
@@ -249,6 +260,7 @@ enum StatsForNerds {
         var minute: [String] = []
         if let d = f.droppedMinute { minute.append("\(d) dropped") }
         if let o = f.overtakenMinute { minute.append("\(o) overtaken") }
+        if let r = f.repeatedMinute { minute.append("\(r) repeated") }
         minute.append("\(f.waitedMinute) waited for a keyframe")
         minute.append("\(f.keyframesMinute) keyframes")
         picture.append(Row(text: "Last minute: " + minute.joined(separator: " · "), spoken: "In the last minute, " + minute.joined(separator: ", ")))

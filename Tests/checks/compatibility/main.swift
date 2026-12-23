@@ -575,6 +575,19 @@ check(Wire.decode(OldClientStats.self, from: Wire.encode(paceStats))
 check(!["shown", "screenHz", "overtaken", "showMs", "showMaxMs"].contains { json(heard).contains("\"\($0)\"") } && heard.paceWords == "",
       "a device that knows none of them sends none, and the line says nothing")
 check(paceStats.paceWords == ", shown 117, screen 120 Hz, 2 overtaken, on screen in 8/14 ms", "the client line's words: \(paceStats.paceWords)")
+// How evenly they filled its refreshes (docs/frame-pacing-plan.md): four more beside them.
+var evenStats = paceStats
+evenStats.repeats = 3; evenStats.macSkips = 1; evenStats.longestMs = 17; evenStats.held = 40
+check(Wire.decode(ClientStats.self, from: Wire.encode(evenStats)) == evenStats
+      && [#""repeats":3"#, #""macSkips":1"#, #""longestMs":17"#, #""held":40"#].allSatisfy { json(evenStats).contains($0) },
+      "ClientStats carries the evenness's four: \(json(evenStats))")
+check(Wire.decode(OldClientStats.self, from: Wire.encode(evenStats))
+      == OldClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad", frameAgeMaxMs: 20, rttMaxMs: 11),
+      "an older host reads the stats and skips the evenness's")
+check(!["repeats", "macSkips", "longestMs", "held"].contains { json(paceStats).contains("\"\($0)\"") }, "a device that does not know them sends none")
+check(evenStats.paceWords == paceStats.paceWords + ", 3 repeated (1 this Mac skipped), longest 17 ms, 40 held", "the client line's words: \(evenStats.paceWords)")
+evenStats.macSkips = 0; evenStats.held = 0
+check(evenStats.paceWords == paceStats.paceWords + ", 3 repeated, longest 17 ms", "nothing said of none: \(evenStats.paceWords)")
 var paceSome = heard
 paceSome.screenHz = 60; paceSome.showMs = 11
 check(paceSome.paceWords == ", screen 60 Hz, on screen in 11 ms", "only what is known: \(paceSome.paceWords)")

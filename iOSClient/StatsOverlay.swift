@@ -56,7 +56,7 @@ final class StatsSampler: ObservableObject {
     /// The last minute's seconds, oldest first: frames that never reached the screen and those a newer one overtook (nil
     /// where not known: FramePace.Second), frames thrown away waiting for a keyframe, keyframes.
     private var minute: [Second] = []
-    typealias Second = (dropped: Int?, overtaken: Int?, waited: Int, keyframes: Int)
+    typealias Second = (dropped: Int?, overtaken: Int?, repeated: Int?, waited: Int, keyframes: Int)
     private var history: [Int] = []
     /// Battery monitoring as it was before the sampler turned it on, put back when it stops.
     private var batteryMonitoringBefore: Bool?
@@ -93,7 +93,7 @@ final class StatsSampler: ObservableObject {
     private func tick(_ stats: StreamClient.LinkStats?) {
         guard let client else { return }
         if let stats, client.connected {
-            minute = Array((minute + [(stats.pace?.dropped, stats.pace?.overtaken, stats.waited, stats.keyframes)]).suffix(60))
+            minute = Array((minute + [(stats.pace?.dropped, stats.pace?.overtaken, stats.pace?.even.flatMap { $0.longest == nil ? nil : $0.repeats }, stats.waited, stats.keyframes)]).suffix(60))
             history = StatsForNerds.history(history, adding: stats.fps)
         } else {
             minute = []
@@ -114,6 +114,7 @@ final class StatsSampler: ObservableObject {
         f.screenRate = s?.pace?.screen
         f.toShown = s?.pace?.toShown
         f.decode = s?.pace?.decode
+        f.even = s?.pace?.even
         // The Mac's own word on what holds the rate, while it is this second's.
         let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
         f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
@@ -131,6 +132,7 @@ final class StatsSampler: ObservableObject {
         f.frameAge = s?.frameAge.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.droppedMinute = minute.contains { $0.dropped != nil } ? minute.compactMap(\.dropped).reduce(0, +) : nil
         f.overtakenMinute = minute.contains { $0.overtaken != nil } ? minute.compactMap(\.overtaken).reduce(0, +) : nil
+        f.repeatedMinute = minute.contains { $0.repeated != nil } ? minute.compactMap(\.repeated).reduce(0, +) : nil
         f.waitedMinute = minute.reduce(0) { $0 + $1.waited }
         f.keyframesMinute = minute.reduce(0) { $0 + $1.keyframes }
         f.keyframeAsks = client.keyframeAsks
@@ -226,7 +228,8 @@ final class StatsSampler: ObservableObject {
         var f = StatsForNerds.Figures()
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
         f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
-        f.screenRate = 120; f.overtakenMinute = 14
+        f.screenRate = 120; f.overtakenMinute = 14; f.repeatedMinute = 21
+        f.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 0)
         f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }

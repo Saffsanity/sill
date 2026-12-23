@@ -12,7 +12,8 @@ import UIKit
 /// Each case's result goes to the console ("frametest: A …") and stays on the screen, to be read out.
 ///
 /// A case is SIZE@FPS and words after slashes: `ios` (iOS's layer, the default) or `own` (Picture Smoothing's renderer,
-/// None); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
+/// None); `even` (the cushion on, FramePace.Cushion) and `wifi` (each frame comes a little late, as over Wi-Fi: an eighth of
+/// a frame's time on average, seven eighths now and then, always in order); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
 /// for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
 /// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
 /// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`), `touches` the finger's alone.
@@ -20,14 +21,14 @@ import UIKit
 enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
-        var own = false, asks = true, stamped = false
+        var own = false, asks = true, stamped = false, even = false, wifi = false
         var drawables = 2
         var touch: Bool { width == 0 }
 
         var name: String {
             if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
             return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
-                + (stamped ? ", stamped" : "") + (asks ? ", screen asked" : ", not asked")
+                + (stamped ? ", stamped" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (asks ? ", screen asked" : ", not asked")
         }
     }
 
@@ -37,6 +38,8 @@ enum FrameTest {
         "duo": "2804x1700@120/none,2804x1700@120,2804x1700@120/own/none,2804x1700@120/own,2804x1700@120/own/3,"
             + "2804x1700@60/own/none,2804x1700@60/own,1734x1080@120,1734x1080@120/own,touch/none,touch",
         "pad": "2732x2048@120/none,2732x2048@120,2732x2048@120/own/none,2732x2048@120/own,2732x2048@120/own/3,2732x2048@60/own,touch/none,touch",
+        // The cushion (docs/frame-pacing-plan.md): each way without it and with it.
+        "even": "2804x1700@120/wifi,2804x1700@120/wifi/even,2804x1700@120/own/wifi,2804x1700@120/own/wifi/even,2804x1700@120,2804x1700@120/even",
         "touches": "touch/none,touch",
     ]
 
@@ -60,6 +63,8 @@ enum FrameTest {
                 case "ask": c.asks = true
                 case "3": c.drawables = 3
                 case "stamped": c.stamped = true
+                case "even": c.even = true; c.drawables = 3
+                case "wifi": c.wifi = true
                 default: print("frametest: no word \(w)")
                 }
             }
@@ -206,6 +211,7 @@ final class FrameTestRun: ObservableObject {
         // Asked: as for a stream at 120, whatever the case's own rate (a 60 fps stream on a 120 Hz screen).
         view.clock.follow(view.window?.windowScene, stream: 120, counting: true, asks: c.asks)
         view.stampsFrames = c.stamped
+        view.clock.evens = c.even
         var renderer: MetalStreamRenderer?
         if c.own {
             renderer = MetalStreamRenderer(filter: .nearest)
@@ -221,7 +227,7 @@ final class FrameTestRun: ObservableObject {
         try? await Task.sleep(for: .milliseconds(200))        // the picture's size reached the view (`apply`'s hop)
         view.layoutIfNeeded()
 
-        let feeder = Feeder(view: view, loop: loop, fps: c.fps, queue: queue)
+        let feeder = Feeder(view: view, loop: loop, fps: c.fps, wifi: c.wifi, queue: queue)
         feeder.start()
         var seconds: [FramePace.Second] = [], before: LayerCount?, first: LayerCount?
         for n in 0...FrameTest.seconds {
@@ -256,6 +262,10 @@ final class FrameTestRun: ObservableObject {
         if let t = spread(s.map(\.toShown)) { parts.append("arriving to shown \(t)") }
         let hz = s.compactMap(\.screen)
         if !hz.isEmpty { parts.append("screen \(hz.sorted()[hz.count / 2]) Hz, \(mean(s.compactMap(\.overtaken))) overtaken a second") }
+        let even = s.compactMap(\.even)
+        if !even.isEmpty {
+            parts.append("\(mean(even.map(\.repeats))) REPEATED a second (\(even.map(\.repeats).reduce(0, +)) in all), the longest \(even.compactMap(\.longest).max() ?? 0) ms, \(mean(even.map(\.held))) held")
+        }
         return parts.joined(separator: ", ")
     }
 
@@ -290,8 +300,12 @@ final class FrameTestRun: ObservableObject {
         private let view: HEVCDisplayView, loop: Loop, queue: DispatchQueue, every: Double
         private var timer: DispatchSourceTimer?
         private var n = 0, started = 0.0, worst = 0.0
+        private let wifi: Bool
+        private var due = 0.0
+        private var random = SystemRandomNumberGenerator()
 
-        init(view: HEVCDisplayView, loop: Loop, fps: Int, queue: DispatchQueue) {
+        init(view: HEVCDisplayView, loop: Loop, fps: Int, wifi: Bool, queue: DispatchQueue) {
+            self.wifi = wifi
             self.view = view; self.loop = loop; self.queue = queue; every = 1 / Double(fps)
         }
 
@@ -303,8 +317,15 @@ final class FrameTestRun: ObservableObject {
                 if n == 0 { started = now }
                 worst = max(worst, (now - started - Double(n) * every) * 1000)
                 let f = loop.frames[n % loop.frames.count]
-                view.enqueue(f.data, isKeyframe: f.key)
+                let stamp = started + Double(n) * every
                 n += 1
+                guard wifi else { view.enqueue(f.data, isKeyframe: f.key, stamp: stamp); return }
+                // Late by a random time, never before the frame ahead of it (one queue, one deadline after another).
+                let late = min(0.875, -log(Double.random(in: 1e-9...1, using: &random)) / 8) * every
+                due = max(due + 1e-5, now + late)
+                queue.asyncAfter(deadline: .now() + (due - now), qos: .userInteractive, flags: .enforceQoS) { [view] in
+                    view.enqueue(f.data, isKeyframe: f.key, stamp: stamp)
+                }
             }
             t.resume()
             timer = t

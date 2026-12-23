@@ -10,7 +10,8 @@ import UIKit
 /// at up to 120, each frame at the next of twice as many refreshes; and UIKit hands touches over once a refresh, so a
 /// scroll or a drag reaches the Mac 120 times a second instead of 60, and each of its steps sooner.
 ///
-/// It never holds a frame: each goes to its layer the moment it comes, as before, and the clock only hears of it. With
+/// It never holds a frame: each goes to its layer the moment it comes, and the clock only hears of it. With the cushion on
+/// (`even`, off unless asked for) it also says for which refresh the layer keeps it (`turn`, FramePace.Cushion). With
 /// nothing to ask and nothing to count there is no display link at all, and at rest it is paused.
 ///
 /// Threads: the display link and `follow` on main (UIKit's own update cycle, which hands the touches over, runs there);
@@ -26,6 +27,11 @@ final class FrameClock {
     private var ticking = false
     /// When it last ticked, or was last started.
     private var tickedAt = 0.0
+    /// The screen's refreshes by the last tick, and the cushion that gives them out.
+    private var grid: FramePace.Grid?
+    private var cushion = FramePace.Cushion()
+    /// Sill's renderer's frames not on the screen yet: when each arrived, the Mac's stamp, and whether it was held.
+    private var underway: [(arrived: Double, stamp: Double, held: Bool)] = []
     // Main thread:
     private var link: CADisplayLink?
     private var ask: FramePace.Ask?
@@ -48,6 +54,12 @@ final class FrameClock {
     #else
     static let asks = true
     #endif
+
+    /// `-SillEvenPicture 1`: the cushion (FramePace.Cushion). Off, and an argument alone, until Noah has seen the switch it
+    /// would have in Settings (docs/frame-pacing-plan.md). In every build, so that it can be tried on a device.
+    static let even = UserDefaults.standard.bool(forKey: "SillEvenPicture")
+    /// This clock's own (the frame test sets it for a case, before the first frame).
+    var evens = FrameClock.even
 
     // MARK: From main
 
@@ -85,6 +97,7 @@ final class FrameClock {
         hasLink = link != nil
         ticking = hasLink && motion.moves(at: now)
         tickedAt = now
+        grid = nil              // another screen's, or none: known again at its first tick
         let tick = ticking
         lock.unlock()
         link?.isPaused = !tick
@@ -112,21 +125,60 @@ final class FrameClock {
     // MARK: The frames, from any queue
 
     /// A frame handed on, at `t` (CACurrentMediaTime): to Sill's own renderer (`own`), else to iOS's layer.
-    func came(at t: Double, own: Bool) {
+    /// `stamp`: when the Mac made it; `turn`: what `turn` said of it.
+    func came(at t: Double, own: Bool, stamp: Double = .nan, turn: FramePace.Cushion.Turn? = nil) {
         lock.lock()
         motion.frame(at: t)
         let starts = hasLink && !ticking && motion.moves(at: t)
         if starts { ticking = true; tickedAt = t }
-        counts.came(at: t, own: own, clocked: ticking)
+        // Counted against the refresh it can be ready for, as the cushion counts.
+        counts.came(at: t + FramePace.ready, own: own, clocked: ticking && turn == nil)
+        if let grid = running(at: t) {
+            if own, Self.saysShown {
+                underway.append((t, stamp, turn?.held ?? false))      // placed when the screen says when it was shown
+                if underway.count > 16 { underway.removeFirst() }
+            } else {
+                counts.placed(at: turn?.refresh ?? grid.refresh(from: t + FramePace.ready), stamp: stamp, interval: grid.interval,
+                              held: turn?.held ?? false, cushioned: turn != nil)
+            }
+        }
         lock.unlock()
         if starts { DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false } }
     }
+
+    /// With the cushion on, the refresh the frame that arrived at `t` is for and when to show it; nil, at once and as without
+    /// it: the cushion off, the clock not ticking (a stream of 60 or less, a still picture, Sill in the background).
+    func turn(at t: Double) -> FramePace.Cushion.Turn? {
+        guard evens else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        return running(at: t).map { cushion.turn(arrived: t, grid: $0) }
+    }
+
+    /// The refreshes, while they are known: a tick in the last quarter of a second. Under `lock`.
+    private func running(at t: Double) -> FramePace.Grid? {
+        guard ticking, let grid, t - grid.tick < 0.25 else { return nil }
+        return grid
+    }
+
+    #if targetEnvironment(simulator)
+    private static let saysShown = false     // there "presented" is when a frame was drawn (MetalStreamRenderer)
+    #else
+    private static let saysShown = true
+    #endif
 
     /// Sill's renderer: a frame that arrived at `arrived` decoded; replaced by a newer one before it was drawn; on the
     /// screen at `at` (0: never shown).
     func decoded(arrived: Double, at t: Double) { lock.lock(); counts.decoded(arrived: arrived, at: t); lock.unlock() }
     func replaced() { lock.lock(); counts.replaced(); lock.unlock() }
-    func presented(arrived: Double, at: Double) { lock.lock(); counts.presented(arrived: arrived, at: at); lock.unlock() }
+    func presented(arrived: Double, at: Double) {
+        lock.lock(); defer { lock.unlock() }
+        counts.presented(arrived: arrived, at: at)
+        guard let n = underway.firstIndex(where: { $0.arrived == arrived }) else { return }
+        let frame = underway[n]
+        underway.removeSubrange(...n)
+        guard at > 0, let grid else { return }
+        counts.placed(at: at, stamp: frame.stamp, interval: grid.interval, held: frame.held, cushioned: false)
+    }
 
     /// iOS's own running totals for its video layer (HEVCDisplayView.readLayer), nil where it does not say.
     func layer(_ totals: (frames: Int, dropped: Int)?, at t: Double) {
@@ -148,6 +200,7 @@ final class FrameClock {
         let now = CACurrentMediaTime()
         lock.lock()
         tickedAt = now
+        if link.targetTimestamp > link.timestamp { grid = .init(tick: link.timestamp, interval: link.targetTimestamp - link.timestamp) }
         counts.refreshed(at: link.timestamp, next: link.targetTimestamp, asked: ask != nil)
         let moves = motion.moves(at: now)
         if !moves { ticking = false }

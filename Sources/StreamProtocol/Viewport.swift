@@ -221,8 +221,16 @@ public struct ClientStats: Codable, Hashable {
     public var overtaken: Int?
     public var showMs: Int?
     public var showMaxMs: Int?
+    /// How evenly the frames filled the screen's refreshes that second (docs/frame-pacing-plan.md), beside those five and as
+    /// optional: refreshes that showed the frame before again while the stream ran at the screen's rate, those of them for
+    /// which the Mac had made no frame, the longest a frame stayed on the screen, in ms, and the frames the device's cushion
+    /// held one refresh.
+    public var repeats: Int?
+    public var macSkips: Int?
+    public var longestMs: Int?
+    public var held: Int?
 
-    /// What the Mac's client line says of those five, a comma before each: ", shown 117, screen 120 Hz, 2 overtaken, on
+    /// What the Mac's client line says of those nine, a comma before each: ", shown 117, screen 120 Hz, 2 overtaken, on
     /// screen in 8/14 ms"; empty from a device that says none of them.
     public var paceWords: String {
         var words = ""
@@ -230,6 +238,9 @@ public struct ClientStats: Codable, Hashable {
         if let screenHz { words += ", screen \(screenHz) Hz" }
         if let overtaken { words += ", \(overtaken) overtaken" }
         if let showMs { words += ", on screen in \(showMs)" + (showMaxMs.map { "/\($0)" } ?? "") + " ms" }
+        if let repeats { words += ", \(repeats) repeated" + (macSkips.map { $0 > 0 ? " (\($0) this Mac skipped)" : "" } ?? "") }
+        if let longestMs { words += ", longest \(longestMs) ms" }
+        if let held, held > 0 { words += ", \(held) held" }
         return words
     }
 
