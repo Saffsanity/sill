@@ -23,6 +23,9 @@ extension Animation {
 
     static func snappy(duration: TimeInterval = 0.5, extraBounce: Double = 0) -> Animation { Animation.spring(.snappy(duration: duration, extraBounce: extraBounce)).watched }
 
+    /// A spring's move with no bounce that is over when the eye sees it at rest (`Settling`): Settings' pane and its pages.
+    static func settling(duration: TimeInterval) -> Animation { Animation(Settling(duration: duration)).watched }
+
     /// This animation, saying at each frame that it moves.
     var watched: Animation { base is Watched ? self : Animation(Watched(self)) }
 }
@@ -76,6 +79,62 @@ struct Watched: CustomAnimation {
 
     static func == (a: Watched, b: Watched) -> Bool { a.animation == b.animation }
     func hash(into hasher: inout Hasher) { hasher.combine(animation) }
+}
+
+/// The path of a spring that does not bounce, whole in `duration`. SwiftUI's own goes on creeping by less than a pixel, for three
+/// times as long as it says over a screen's height (1.1 s of a "0.35 s" one on Noah's iPhone Duo, 2026-12-24), and until it is
+/// over a view that leaves is still there. This is that spring to where it has 0.3 % of its way left, those spread over all of it:
+/// at 0.45 s the one it took over from (0.35 s), nowhere more than 4 pt off it, and it stops at less than half a point a refresh.
+struct Settling: CustomAnimation {
+    /// The spring's own seconds in `duration` (its frequency times them).
+    static let turns = 8.0
+    let duration: TimeInterval
+
+    /// How much of the way is behind it at `part` of its time, 0…1.
+    static func share(_ part: Double) -> Double {
+        func way(_ t: Double) -> Double { 1 - (1 + t) * exp(-t) }
+        return way(min(max(part, 0), 1) * turns) / way(turns)
+    }
+
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        time < duration ? value.scaled(by: Self.share(time / duration)) : nil
+    }
+}
+
+/// SwiftUI's own clock at the screen's full rate for as long as this `runs`; nothing to see, and nothing at rest.
+///
+/// SwiftUI moves an animation on only at the ticks of a display link of its own, whatever else has it draw, and asks that link for
+/// more than an iPhone's 60 a second for one thing alone: a view on its way to another place in the layout, at 320 pt a second or
+/// more. What is moved as it is drawn (Settings' pane and pages, a fade, a scale) never is one, and ran at 58 beside a screen at
+/// 120 (Noah's iPhone Duo, 2026-12-24; docs/full-rate-plan.md, "Why 58"). So while anything of Sill's is animated a point of colour
+/// off the screen goes along at 1,000 pt a second, and everything animated beside it gets the rate. Not watched, or it would keep
+/// itself going.
+struct FastClock: View {
+    /// What SwiftUI asks 120 for, points a second (80 for half of it); read in SwiftUI itself, iOS 27.1.
+    static let fast = 320.0
+    static let travel = 4_000.0, seconds = 4.0
+    let runs: Bool
+
+    var body: some View {
+        if runs { Runner().transition(.identity) }
+    }
+
+    private struct Runner: View {
+        @State private var there = false
+        var body: some View {
+            Color.black
+                .frame(width: 1, height: 1)
+                // In the layout: an offset or an effect asks for nothing.
+                .padding(.top, there ? FastClock.travel : 0)
+                .frame(width: 0, height: 0, alignment: .top)
+                .padding(.top, -2 * FastClock.travel)      // above the screen all the way
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .onAppear {
+                    SwiftUI.withAnimation(Animation.timingCurve(.linear, duration: FastClock.seconds).repeatForever(autoreverses: false)) { there = true }
+                }
+        }
+    }
 }
 
 /// What of Sill's moves now, told from any thread, and whether the screen is asked for its full rate for it (FullRatePolicy).
@@ -142,11 +201,11 @@ enum Moves {
         }
     }
 
+    /// Something of Sill's is animated now.
+    static var draws: Bool { state.withLock { $0.policy.draws(at: CACurrentMediaTime()) } }
+
     #if DEBUG
     // MARK: For the count (DEBUG)
-
-    /// SwiftUI draws at each refresh now (`-SillFullRateBeat`'s timer).
-    static var draws: Bool { state.withLock { $0.policy.draws(at: CACurrentMediaTime()) } }
 
     /// What was drawn since the count last looked.
     struct Drawn {
@@ -156,15 +215,21 @@ enum Moves {
         var sites: [UInt] = []
         /// The places one animation was asked for (the first drawn since `began`), whoever had SwiftUI draw.
         var places = 0
+        /// Seconds between two of those places by SwiftUI's own time, since the count last looked: 8.3 ms where it runs at 120.
+        var steps: [Double] = []
+        /// Places given on SwiftUI's own thread, not on main.
+        var aside = 0
         private var last = (site: UInt.max, time: -1.0)
 
-        mutating func begins(_ site: UInt) { began = (site, CACurrentMediaTime()); places = 0; last = (.max, -1) }
+        mutating func begins(_ site: UInt) { began = (site, CACurrentMediaTime()); places = 0; aside = 0; steps = []; last = (.max, -1) }
         mutating func drew(_ site: UInt, _ time: Double) {
             if !sites.contains(site) { sites.append(site) }
             if last.site == .max { last.site = site }
             guard last.site == site, last.time != time else { return }
+            if last.time >= 0, time > last.time { steps.append(time - last.time) }
             last.time = time
             places += 1
+            if !Thread.isMainThread { aside += 1 }
         }
     }
 
@@ -174,8 +239,36 @@ enum Moves {
     /// Takes what was drawn since the last time; the places go on counting.
     static func takeDrawn() -> Drawn {
         state.withLock { s in
-            defer { s.drawn.sites = []; s.drawn.began = nil }
+            defer { s.drawn.sites = []; s.drawn.began = nil; s.drawn.steps = [] }
             return s.drawn
+        }
+    }
+
+    /// What SwiftUI last asked of its own display link, frames a second; 0: nothing, an iPhone's 60.
+    static var clock: Int { asked.withLock { $0 } }
+    private static let asked = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Listens to what SwiftUI asks of its display link, which nothing else tells: the setter of CADisplayLink's range, in this
+    /// process, passed on as it came. Once, as the count first shows.
+    static let listens: Void = {
+        let name = #selector(setter: CADisplayLink.preferredFrameRateRange)
+        guard let method = class_getInstanceMethod(CADisplayLink.self, name) else { return }
+        typealias Setter = @convention(c) (CADisplayLink, Selector, CAFrameRateRange) -> Void
+        let was = unsafeBitCast(method_getImplementation(method), to: Setter.self)
+        let heard: @convention(block) (CADisplayLink, CAFrameRateRange) -> Void = { link, range in
+            if fromSwiftUI() { asked.withLock { $0 = Int(range.preferred ?? 0) } }
+            was(link, name, range)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(heard))
+    }()
+
+    private static func fromSwiftUI() -> Bool {
+        var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 8)
+        let n = Int(backtrace(&frames, 8))
+        return frames.prefix(n).contains { frame in
+            var info = Dl_info()
+            guard let frame, dladdr(frame, &info) != 0, let file = info.dli_fname else { return false }
+            return String(cString: file).hasSuffix("/SwiftUICore")
         }
     }
 

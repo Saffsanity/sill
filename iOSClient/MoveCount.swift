@@ -8,14 +8,19 @@ import SwiftUI
 ///
 /// A frame is a refresh of the screen before which an animation of Sill's gave its place, or rows under a finger, or gliding
 /// after it, changed theirs. A move is named by the code that began it, or the view it is in. On a simulator the screen is the
-/// Mac's window at 60: there the numbers that count are Sill's own work for a frame and, with `-SillFullRateBeat 120`, the
-/// `places` a second; the rate itself only a device says. What moves in Core Animation (the style round the camera, the
-/// microphone's level) is not counted here, for no code of Sill's runs at its frames.
+/// Mac's window at 60, and SwiftUI never asks for more there: the numbers that count are Sill's own work for a frame and when a
+/// move ends; the rate only a device says. What moves in Core Animation (the style round the camera, the microphone's level) is
+/// not counted here, for no code of Sill's runs at its frames.
+///
+/// Where a move is short of the screen's rate its line says why: main's work for a refresh, whichever turn of its run loop did it
+/// (8.3 ms is all of one at 120); how many refreshes had nothing new; and the steps SwiftUI's own time went on by, with what
+/// SwiftUI asks of its clock: steps of 16.7 ms and a clock not asked are SwiftUI at 60, whatever the screen does.
 /// * `-SillFullRate 0`: nothing asked and nothing told, as before 2026-12-23, to compare.
+/// * `-SillFullRateClock 0`: the screen asked, and SwiftUI's clock left at 60 (`FastClock`), as before 2026-12-24.
 @MainActor final class MoveCount: ObservableObject {
     static let shared = MoveCount()
     nonisolated static let asks = UserDefaults.standard.object(forKey: "SillFullRate") == nil || UserDefaults.standard.bool(forKey: "SillFullRate")
-    nonisolated static let timed = UserDefaults.standard.integer(forKey: "SillFullRateBeat")
+    nonisolated static let clock = UserDefaults.standard.object(forKey: "SillFullRateClock") == nil || UserDefaults.standard.bool(forKey: "SillFullRateClock")
     nonisolated static let shown = UserDefaults.standard.bool(forKey: "SillMoveFrames")
 
     @Published private(set) var said = ""
@@ -32,6 +37,12 @@ import SwiftUI
         var longest = 0.0
         var work: [Double] = []
         var refreshes = 0
+        /// Refreshes with nothing new, between two frames; `waits`, those since the last frame.
+        var idle = 0
+        var waits = 0
+        var steps: [Double] = []
+        var clock = 0
+        var aside = 0
         var since: Double?
         var until: Double?
         var places = 0
@@ -39,9 +50,36 @@ import SwiftUI
     private var run: Run?
     private var latest: [(name: String, rate: Int)] = []
 
-    private init() { Moves.names = Self.shown }
+    private init() { if Self.shown { names(true) } }
 
-    func names(_ on: Bool) { Moves.names = on || Self.shown }
+    func names(_ on: Bool) {
+        Moves.names = on || Self.shown
+        if Moves.names { _ = Moves.listens }
+    }
+
+    // MARK: Main's work
+
+    /// When main last had something to do, nil while it sleeps, and what it did before that since the last refresh.
+    private var woke: Double?
+    private var worked = 0.0
+    private var loop: CFRunLoopObserver?
+
+    /// Main's work since the last refresh. The first of a move starts the count, and has none.
+    private func work(at now: Double) -> Double? {
+        defer { worked = 0; woke = now }
+        guard loop == nil else { return worked + (woke.map { now - $0 } ?? 0) }
+        // After Core Animation's own observer (2,000,000), whose commit is work too.
+        let made = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.afterWaiting.rawValue, true, 3_000_000) { [weak self] _, activity in
+            let now = CACurrentMediaTime()
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if activity == .afterWaiting { self.woke = now } else if let woke = self.woke { self.worked += now - woke; self.woke = nil }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), made, .commonModes)
+        loop = made
+        return nil
+    }
 
     /// The screen refreshed: what gave a place since the last time is a frame.
     func refreshed(at t: Double, draws: Bool, scrolled: Bool, over: Bool) {
@@ -53,13 +91,23 @@ import SwiftUI
         if run != nil, run!.site != nil, !draws { end() }
         if run?.site == nil, let site = drawn.sites.first { end(); run = Run(site: site, began: t) }
         if run == nil, scrolled { run = Run(site: nil, began: t) }
-        if over { end(); return }
+        if over {
+            end()
+            loop.map { CFRunLoopObserverInvalidate($0) }
+            loop = nil
+            return
+        }
+        let took = work(at: CACurrentMediaTime())
         guard run != nil else { return }
+        if run!.refreshes > 0, let took { run!.work.append(took) }
         run!.refreshes += 1
         if run!.since == nil { run!.since = t }
         run!.until = t
         run!.others = max(run!.others, drawn.sites.filter { $0 != run!.site }.count)
         run!.places = drawn.places
+        run!.steps += drawn.steps
+        run!.aside = drawn.aside
+        run!.clock = max(run!.clock, Moves.clock)
         if run!.site == nil ? scrolled : !drawn.sites.isEmpty {
             if let last = run!.last {
                 // A finger that rests, or the moment between two flicks, is no late frame.
@@ -70,14 +118,11 @@ import SwiftUI
                 run!.first = t
             }
             run!.last = t
+            run!.idle += run!.waits
+            run!.waits = 0
+        } else if run!.first != nil {
+            run!.waits += 1
         }
-        // Sill's own work for this refresh, from its tick to the end of the main thread's turn, Core Animation's commit in it.
-        let began = CACurrentMediaTime()
-        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 3_000_000) { [weak self] _, _ in
-            let took = CACurrentMediaTime() - began
-            MainActor.assumeIsolated { self?.run?.work.append(took) }
-        }
-        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 
     private func end() {
@@ -96,6 +141,12 @@ import SwiftUI
         }
         if r.site != nil {
             line += "; the first \(ms(first - r.began)) ms after it began; \(r.places) places, \(Int((Double(r.places) / max(last - r.began, 0.001)).rounded())) a second"
+            let steps = r.steps.sorted()
+            line += "; \(r.idle) refreshes with nothing new"
+            if !steps.isEmpty { line += ", SwiftUI's steps \(ms(steps[steps.count / 2])) ms" }
+            line += r.clock > 0 ? ", its clock asked for \(r.clock)" : ", its clock not asked"
+            if r.aside > 0 { line += ", \(r.aside) places off main" }
+            line += "; over after \(ms(last - r.began)) ms"
         }
         print(line)
         latest.removeAll { $0.name == name }

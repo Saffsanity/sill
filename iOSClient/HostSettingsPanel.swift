@@ -854,15 +854,14 @@ struct HostSettingsPanel: View {
         case .swipe(let share): harnessPull = share
         case .lift: harnessPull = nil
         case .roll(let seconds): FullRate.roll(seconds)
+        case .touch: SettingsTouch.say()
         case .turn(let size, let fold): harnessScreen = (size, fold)
         }
     }
     #endif
 
-    /// A page's motion: a full page's push (0.35 s), or a fade under Reduce Motion.
-    private var pageMotion: Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: SettingsPane.openSeconds, bounce: 0)
-    }
+    /// A page's motion: the pane's own, or a fade under Reduce Motion.
+    private var pageMotion: Animation { reduceMotion ? .easeOut(duration: 0.2) : .settingsMove }
 
     /// Disconnect, in Leave's old place of honour: the bar's last slot is Settings now.
     private var foot: some View {
@@ -1252,6 +1251,9 @@ struct HostSettingsPanel: View {
     /// were one view's type (the Swift runtime's type decoder overflowed the main thread's stack; the 16 MB stack and
     /// the getters fixed it: docs/steps/2026-12-20-build-b.md); each getter here is a group of rows, never a page.
     private func rowView(_ row: SettingsMenus.Row) -> AnyView {
+        #if DEBUG
+        if SettingsTry.plain { return AnyView(RoundedRectangle(cornerRadius: 12).fill(Palette.control).frame(height: 132).padding(.bottom, 12)) }
+        #endif
         switch row {
         case .notices: return AnyView(notices)
         case .stream: return AnyView(stream)
@@ -3431,7 +3433,15 @@ private extension View {
 /// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
 private struct ScrollEdgeFade: ViewModifier {
     static let height: CGFloat = 12
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        #if DEBUG
+        if SettingsTry.unfaded { content } else { faded(content) }
+        #else
+        faded(content)
+        #endif
+    }
+
+    private func faded(_ content: Content) -> some View {
         content.mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)

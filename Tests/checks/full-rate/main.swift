@@ -74,6 +74,21 @@ check("each for as long as it says", inside(.easeOut(duration: 0.2)) != .easeOut
 check("the spring", inside(.spring()) == .spring && inside(.spring(duration: 0.35, bounce: 0)) == .smooth(duration: 0.35)
       && inside(.spring(duration: 0.4, bounce: 0.15)) == .smooth(duration: 0.4, extraBounce: 0.15) && inside(.spring(duration: 0.4, bounce: 0.5)) == .bouncy(duration: 0.4, extraBounce: 0.2))
 check("the snappy one", inside(.snappy(duration: 0.5)) == .snappy && inside(.snappy(duration: 0.4)) == .smooth(duration: 0.4, extraBounce: 0.15))
+// Settings' own: a spring that is over when it looks it.
+do {
+    let steps = (0...54).map { Settling.share(Double($0) / 54) }       // 0.45 s at 120 a second
+    let widest = 951.0      // the pane's way up the Duo's inner screen, points
+    check("a settling move goes from its start to its end, all the way and never back", steps.first == 0 && steps.last == 1 && zip(steps, steps.dropFirst()).allSatisfy { $0 < $1 })
+    check("and no further, whatever time it is asked for", Settling.share(-1) == 0 && Settling.share(2) == 1)
+    check("it stops with less than half a point a refresh to go", (1 - steps[53]) * widest < 0.5)
+    check("it is the spring it was, to 4 pt", (0...54).allSatisfy { i in
+        let spring = Spring(duration: 0.35, bounce: 0).value(target: 1.0, initialVelocity: 0, time: 0.45 * Double(i) / 54)
+        return abs(steps[i] - spring) * widest < 4
+    })
+    check("watched as the others are, each for as long as it says", inside(.settling(duration: 0.45)) == Animation(Settling(duration: 0.45))
+          && inside(.settling(duration: 0.45)) != inside(.settling(duration: 0.35)))
+}
+check("SwiftUI's clock is kept well over what it asks 120 for", FastClock.travel / FastClock.seconds >= 2 * FastClock.fast && FastClock.fast == 320)
 check("watched once", inside(Animation.easeOut(duration: 0.2).watched) == inside(.easeOut(duration: 0.2)))
 check("two of the same are the same", Animation.easeOut(duration: 0.2) == .easeOut(duration: 0.2) && Animation.easeOut(duration: 0.2) != .easeOut(duration: 0.3))
 
@@ -187,6 +202,12 @@ struct Slide: GeometryEffect {
     before = woken
     withAnimation(.spring(duration: 0.2, bounce: 0.1)) { model.on = false } completion: { ended = true }
     check("with a completion as well", woken == before + 1 && asked(rest()) && ended)
+    // A move of Settings' is over in its time: SwiftUI's spring asked for its place three times as long. Twice its time, for a busy Mac.
+    let began = CACurrentMediaTime()
+    withAnimation(.settling(duration: 0.5)) { model.on = true }
+    looks = run(60) { Moves.refreshed(at: CACurrentMediaTime()).draws }
+    check("a settling move is over when it says", CACurrentMediaTime() - began < 1.1 && seen.last == 200)
+    _ = rest()
     Moves.moved()
     _ = rest()
     before = woken

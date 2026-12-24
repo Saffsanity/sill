@@ -86,11 +86,35 @@ struct SettingsPager: View {
     /// A page comes in from the trailing edge and goes out there; let go by a finger that has `drawn` it part of the way, it
     /// goes the rest and no further, so it leaves as the first screen comes to its place.
     private func turning(_ drawn: CGFloat) -> AnyTransition {
-        if fades { return .opacity }
+        if fades { return .opacity.lettingGo }
         return .asymmetric(insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),
                            removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),
-                                              identity: Standing(x: 0)))
+                                              identity: Standing(x: 0))).lettingGo
     }
+}
+
+extension Animation {
+    /// Settings' pane coming up, a menu's page coming in, and going back.
+    static var settingsMove: Animation {
+        #if DEBUG
+        if SettingsTry.spring { return .spring(duration: 0.35, bounce: 0) }
+        #endif
+        return .settling(duration: SettingsPane.openSeconds)
+    }
+}
+
+extension AnyTransition {
+    /// This transition, and what leaves by it takes no touch from the moment it is told to go. SwiftUI keeps a view that leaves
+    /// until its animation is wholly over, touches and all, and takes them where the view stood (`ignoredByLayout`): a menu's page
+    /// gone back from kept every touch from Settings' first screen for a second (Noah, 2026-12-24, on his iPhone Duo: "touch takes
+    /// a second to start working when switching panels … Only when switching to the main settings"). For everything that can be
+    /// touched and goes; Tests/checks/full-rate looks at each `.transition` in the app.
+    var lettingGo: AnyTransition { combined(with: .modifier(active: TakesTouches(on: false), identity: TakesTouches(on: true))) }
+}
+
+private struct TakesTouches: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { content.allowsHitTesting(on) }
 }
 
 /// The shadow a page's leading edge casts on the first screen under it, just outside the page: both have the bars' colour, so
@@ -111,7 +135,12 @@ private extension View {
     /// Nothing inside is animated by what moves it: the controls are UIKit's, and SwiftUI would otherwise move and grow each
     /// from where it starts to its place with the slide (as in the Apps list, AppDrawer). A control's own motion, a switch's
     /// thumb or a segment's, is its own and stays.
-    func still(_ on: Bool = true) -> some View { transaction { if on { $0.animation = nil } } }
+    func still(_ on: Bool = true) -> some View {
+        #if DEBUG
+        let on = on && !SettingsTry.animated
+        #endif
+        return transaction { if on { $0.animation = nil } }
+    }
 
     func standing(at x: CGFloat) -> some View { modifier(Standing(x: x)) }
 }

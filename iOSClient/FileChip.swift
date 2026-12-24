@@ -38,20 +38,20 @@ struct FileChip: View {
         let which = DeviceFilesCopy.chip(out: client.fileOut, incoming: client.fileIn)
         ZStack(alignment: .trailing) {
             if which == .incoming, let i = client.fileIn, i.phase == .asking || i.phase == .picking {
-                incoming(i).transition(.opacity)
+                incoming(i).transition(.opacity.lettingGo)
             } else if let shared = client.filesShared, client.filesOffering == .yes, !OutgoingFiles.holdsMoves(client.fileOut) {
                 question(shared)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             } else if let shared = client.filesShared, [.older, .off, .notPaired].contains(client.filesOffering),
                       let why = DeviceFilesCopy.footnote(client.filesOffering, mac: mac, device: StreamClient.deviceWord) {
                 blocked(shared, why)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             } else if which == .incoming, let i = client.fileIn {
-                incoming(i).transition(.opacity)
+                incoming(i).transition(.opacity.lettingGo)
             } else if which == .outgoing, let out = client.fileOut {
-                if out.isOver { result(out).transition(.opacity) } else { running(out).transition(.opacity) }
+                if out.isOver { result(out).transition(.opacity.lettingGo) } else { running(out).transition(.opacity.lettingGo) }
             } else if Self.syncShows(client), let n = client.syncNotice {
-                syncNote(n).transition(.opacity)
+                syncNote(n).transition(.opacity.lettingGo)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

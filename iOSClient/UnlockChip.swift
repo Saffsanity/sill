@@ -354,7 +354,7 @@ struct UnlockButton: View {
 
     var body: some View {
         ZStack {
-            if let offer { card(offer).transition(.opacity.combined(with: .scale(scale: 0.96))) }
+            if let offer { card(offer).transition(.opacity.combined(with: .scale(scale: 0.96)).lettingGo) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(.easeOut(duration: 0.2), value: offer)

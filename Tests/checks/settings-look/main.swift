@@ -204,7 +204,7 @@ check("nor what it scrolls while it settles", memory.place == kept)
 fresh.drag(to: 20)
 fresh.tell(&memory, at: 9 + SettingsPlaceMemory.settle + 0.05)
 check("a scroll after that does", memory.place != kept)
-check("the settling covers the pane's motions", SettingsPlaceMemory.settle > 0.35 && SettingsPlaceMemory.settle < 1)
+check("the settling covers the pane's motions", SettingsPlaceMemory.settle > 0.45 && SettingsPlaceMemory.settle < 1)
 
 // A menu's place holds until the rows are scrolled again.
 memory = SettingsPlaceMemory()
@@ -347,7 +347,7 @@ let pagerBody = part(pager, "struct SettingsPager: View {", to: "/// The shadow 
 check("the first screen is always there, the page over it", pagerBody.contains("ZStack(alignment: .topLeading) {\n            first\n")
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
 check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still()") && pagerBody.contains(".still(!nests)")
-      && pager.contains("func still(_ on: Bool = true) -> some View { transaction { if on { $0.animation = nil } } }")
+      && pager.contains("        #endif\n        return transaction { if on { $0.animation = nil } }\n")
       && panel.contains("nests: page == .connection, covered: !deep.isEmpty)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
 check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
 check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
@@ -364,7 +364,7 @@ check("a page comes in from the trailing edge", pagerBody.contains("insertion: .
 check("each frame of a move is drawn", pager.contains("get { AnimatablePair(x, y) }\n        set { x = newValue.first; y = newValue.second }"))
 check("Settings comes up and goes down the same way, ground and rows as one",
       pager.contains(".modifier(active: MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout())")
-      && streamScreen.contains("reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))")
+      && streamScreen.contains("(reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo")
       && streamScreen.contains(".transition(settingsTransition(height: geo.size.height, topInset: insets.top))"))
 // Settings moves at the screen's full rate as everything of Sill's does (Tests/checks/full-rate); a frame of it is late where the
 // screen under it is drawn anew.
@@ -383,11 +383,17 @@ check("a scroll view's width and its rows' are said", scroller.contains(".frame(
       && scroller.contains(".frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)"))
 check("the page's background is whole, so nothing of the first screen shows through", pagerBody.contains(".background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("the first screen under a page takes no touch and is not read", pagerBody.contains(".allowsHitTesting(!open)") && pagerBody.contains(".accessibilityHidden(open)"))
+// SwiftUI keeps a page that leaves, touches and all, until its animation is over (Noah, 2026-12-24: "touch takes a second to start
+// working when switching panels … Only when switching to the main settings").
+check("gone back from, a page leaves the touches to the first screen at once", pagerBody.contains("identity: Standing(x: 0))).lettingGo\n")
+      && pager.contains("combined(with: .modifier(active: TakesTouches(on: false), identity: TakesTouches(on: true)))") && pager.contains("content.allowsHitTesting(on)"))
+check("the pane, a page and going back move alike, over when they look it", pager.contains("        #endif\n        return .settling(duration: SettingsPane.openSeconds)\n")
+      && panel.contains("reduceMotion ? .easeOut(duration: 0.2) : .settingsMove }") && streamScreen.contains("withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) {"))
 check("the page comes with the finger, its rows still", pagerBody.contains("moved: { pull = CGFloat($0) }") && pagerBody.contains(".scrollDisabled(pull > 0)"))
 check("let go, it goes the rest of the way and no further", pagerBody.contains("removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),"))
 check("a page gone while a finger held it leaves the next one in its place", pagerBody.contains(".onChange(of: open) { _, open in if !open { pull = 0 } }"))
 check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeStroke(from: pan, in: view)") && panel.contains("other.isEnabled = false\n                    other.isEnabled = true"))
-check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity }") && pagerBody.contains("let drawn = fades ? 0 : pull")
+check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity.lettingGo }") && pagerBody.contains("let drawn = fades ? 0 : pull")
       && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))
 check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus ? nil : .row(row)))")
       && panel.contains(".modifier(SettingsMark(.menu(p)))"))

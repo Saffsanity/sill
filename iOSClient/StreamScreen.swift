@@ -569,7 +569,7 @@ struct StreamScreen: View {
                         .padding(.horizontal, 18)
                         .frame(width: panel.width)
                         .position(x: panel.midX, y: panel.midY)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
                 // The hint, the first few times the interface hides: how to bring it back, by the left edge.
                 if hidden, hintShown {
@@ -578,7 +578,7 @@ struct StreamScreen: View {
                         .padding(.trailing, 18)
                         .frame(width: geo.size.width, alignment: .leading)
                         .position(x: geo.size.width / 2, y: room.midY)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
                 // The chips' corner (docs/clipboard-plan.md; FileChip, docs/files-plan.md §10;
                 // #284): siblings after the layouts, so their buttons take their touches
@@ -590,7 +590,7 @@ struct StreamScreen: View {
                 // which it shows with the status bar hidden too (docs/steps/2026-12-23-row-toggles.md).
                 if fileChipShows || recordingNoteShows || clipboardChipShows, let panel = tourTargets[.stream] {
                     chipCorner(panel: panel, landscape: layout == .landscape)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
                 // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
                 // kept for this Mac, a paired session over TLS to the saved Mac, its own locked screen, a Mac that types
@@ -609,7 +609,7 @@ struct StreamScreen: View {
                         .padding(.top, UnlockPolicy.buttonTop(pane: panel.size, picture: picture, clear: clear, height: unlockHeight))
                         .frame(width: panel.width, height: panel.height, alignment: .top)
                         .position(x: panel.midX, y: panel.midY)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
@@ -620,7 +620,7 @@ struct StreamScreen: View {
                     StatsOverlay(sampler: statsSampler,
                                  area: panel.intersection(Self.safeRect(size: geo.size, insets: insets, hidden: hidden)),
                                  keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 })
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
                 // Settings (docs/settings-pane-plan.md): a whole-screen pane over everything above, a sibling after
                 // the layouts so it takes every touch over the stream's UIKit input view, as the pairing overlay
@@ -651,7 +651,7 @@ struct StreamScreen: View {
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
                                 screen: geo.size, bottomInset: geo.safeAreaInsets.bottom, cover: cover, side: side,
                                 next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                         #if DEBUG
                         // The console's line for the photo gates: each card's rows and what they looked at.
                         .onChange(of: Self.tourRowsLine(run, copy, features), initial: true) { _, line in print(line) }
@@ -663,6 +663,7 @@ struct StreamScreen: View {
                 if overlayShown {
                     PairingOverlay(client: client, scannerMode: scannerOverride ?? CodeScanner.currentMode,
                                    close: { withAnimation(.easeOut(duration: 0.2)) { pairingOverlay = false } })
+                        .transition(.opacity.lettingGo)
                 }
             }
             .coordinateSpace(.named(TourSpace.name))
@@ -748,6 +749,8 @@ struct StreamScreen: View {
                                  alwaysBelow: DuoLayout.drawsPhone, cover: coverNow)
                     // The Duo's cover upright: over the camera's column too, as the thumbnails are.
                     .ignoresSafeArea(.container, edges: coverNow != nil ? .trailing : [])
+                    // It takes every tap on the screen, to close: not once it is told to go.
+                    .transition(.opacity.lettingGo)
             }
         }
         .animation(.spring(duration: 0.25, bounce: 0.2), value: windowMenu)
@@ -1524,7 +1527,7 @@ struct StreamScreen: View {
         scaleOpen = false
         keyboardBeforeSettings = keyboardShown
         overlay.setKeyboard(shown: false)
-        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: SettingsPane.openSeconds, bounce: 0)) {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) {
             settingsOpen = true
             largerPictureHeld = largerPictureNow
         }
@@ -1859,7 +1862,8 @@ struct StreamScreen: View {
     /// an interactive swipe in lands (its preview brought them in already).
     private var chromeTransition: AnyTransition {
         guard chromeSlides else { return .identity }
-        return reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity)
+        // A bar on its way out lies over the picture until its spring is wholly still.
+        return (reduceMotion ? AnyTransition.opacity : .move(edge: .leading).combined(with: .opacity)).lettingGo
     }
 
     /// Hides the interface: Settings › Full Screen, or the harness. Only while a hide
@@ -2505,9 +2509,10 @@ struct StreamScreen: View {
 
     /// Settings comes up from the bottom edge and goes back down, as a whole-screen page does
     /// (SettingsPane.openSeconds, closeSeconds); a plain fade under Reduce Motion. Its rows and its ground move as one
-    /// (MovedWhole; `.move(edge:)` left the rows standing in place while the ground came).
+    /// (MovedWhole; `.move(edge:)` left the rows standing in place while the ground came). Going, it leaves the touches to the
+    /// stream at once.
     private func settingsTransition(height: CGFloat, topInset: CGFloat) -> AnyTransition {
-        reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))
+        (reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo
     }
 
     /// `hidden`: full screen (docs/full-screen-plan.md): no bar, and the stream panel at `room` with no
@@ -2720,7 +2725,7 @@ struct StreamScreen: View {
                 HoleFill(color: .black.opacity(0.58), hole: hole)
                     .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
                     .accessibilityHidden(true)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
 
                 AppDrawer(client: client, drawerOpen: $drawerOpen, searchPending: $drawerSearchPending)
                     .frame(width: 380)
@@ -2728,7 +2733,7 @@ struct StreamScreen: View {
                     .padding(.leading, 22)
                     .padding(.top, 8)
                     .padding(.bottom, 14)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
         }
@@ -2814,7 +2819,7 @@ struct LinkLineView: View {
                     .background(Capsule(style: .continuous).fill(Palette.bar.opacity(0.92)))
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .statsKeepOff()
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
                     .accessibilityAddTraits(.isStaticText)
             }
         }
@@ -2884,7 +2889,7 @@ struct LockedMacShade: View {
                 .frame(maxWidth: 440)
                 .statsKeepOff()
                 .accessibilityElement(children: .combine)
-                .transition(.opacity)
+                .transition(.opacity.lettingGo)
             }
         }
         .allowsHitTesting(false)
@@ -2991,7 +2996,7 @@ private struct TopBar: View {
                     .padding(.leading, foldGap(beside + (aaInBar ? 3 : 2)))
                     .opacity(scaleOpen ? 0 : 1)    // under the Aa ruler, as the buttons after Aa
                     .allowsHitTesting(!scaleOpen)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             // Text size: the host sizes the Mac window to the panel divided by this scale, so a
@@ -3006,7 +3011,7 @@ private struct TopBar: View {
                                  unavailableHint: client.textScaleUnavailableHint)
                     .padding(.leading, foldGap(beside + 2))
                     .zIndex(scaleOpen ? 1 : 0)      // the ruler over its neighbours, as TextScaleControl has it
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
@@ -3024,7 +3029,7 @@ private struct TopBar: View {
                     .padding(.leading, foldGap(1))
                     .opacity(scaleOpen ? 0 : 1)
                     .allowsHitTesting(!scaleOpen)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             // The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
@@ -3678,7 +3683,7 @@ struct WindowLightsMenu: View {
                         .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
                 )
                 .position(x: x, y: y)
-                .transition(.scale(scale: 0.8, anchor: below ? .top : .bottom).combined(with: .opacity))
+                .transition(.scale(scale: 0.8, anchor: below ? .top : .bottom).combined(with: .opacity).lettingGo)
             }
             .accessibilityLabel("\(window.appName) window actions")
         }

@@ -20,10 +20,10 @@ struct ClipboardChip: View {
         ZStack(alignment: .trailing) {
             if let note = client.clipboardNote {
                 noteView(note)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             } else if client.clipboardChip {
                 chip
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

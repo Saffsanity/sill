@@ -62,7 +62,7 @@ def only(pattern, allowed, what, needs):
 rule(len(files) > 90 and OURS in files, f"iOSClient's {len(files)} files read", folder)
 
 # 1. SwiftUI's animations: every curve is one declared, and so watched, in FullRateAnimation.swift.
-declared = {"linear", "easeIn", "easeOut", "easeInOut", "spring", "snappy"}
+declared = {"linear", "easeIn", "easeOut", "easeInOut", "spring", "snappy", "settling"}
 for name in sorted(declared):
     body = re.search(rf"static func {name}\(duration: TimeInterval[^\n]*-> Animation \{{(.*?)\}}\n", files.get(OURS, ""), re.S)
     rule(body and body.group(1).strip().endswith(".watched"), f".{name}(duration:) is declared and watched",
@@ -85,7 +85,7 @@ for pattern, what in [(r"SwiftUI(?:Core)?\.withAnimation|SwiftUI(?:Core)?\.Anima
     places = found(pattern, skip=(OURS,))
     rule(not places, f"nowhere {what}", f"{said(places)}: use a declared curve, or tell Moves.moved() at each frame")
 
-# 2. Each SwiftUI graph has the beat: the window's, and any other's that animates.
+# 2. Each SwiftUI graph has its clock kept fast: the window's, and any other's that animates.
 rule(re.search(r"ContentView\(\)(?:\s*\.\w+\(\))*\s*\.runsAtFullRate\(\)", files.get("SillApp.swift", "")), "the window's whole content runs at the full rate",
      "SillApp.swift: ContentView() … .runsAtFullRate()")
 only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"HostSettingsPanel.swift": 2},
@@ -122,12 +122,32 @@ full = files.get("FullRate.swift", "")
 rule("window.addGestureRecognizer(new)" in full and "if scrolled { Moves.moved() }" in full and "cancelsTouchesInView = false" in full
      and "func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }" in full and not re.search(r"state = \.(?:began|recognized|ended|changed)", full),
      "every finger is heard and none taken, and what it scrolled is followed", "FullRate.swift, TouchWatch")
-rule("FramePace.ask(stream: fastest, screen: fastest)" in full and "        if draws { beat.count &+= 1 }\n" in full
-     and "        if !asks { stop() }\n" in full and "Anchor(pace: pace, count: beat.count)" in full,
-     "the screen's fastest is asked for, SwiftUI draws at each refresh, and at rest there is no link", "FullRate.swift")
+rule("FramePace.ask(stream: fastest, screen: fastest)" in full and "        if !asks { stop() }\n" in full,
+     "the screen's fastest is asked for, and at rest there is no link", "FullRate.swift")
+rule("        #endif\n        keepFast(draws)\n" in full and "        keepFast(Moves.draws)\n" in full and "        keepFast(false)\n" in full
+     and "FastClock(runs: clock.runs)" in full and "if clock.runs != runs { clock.runs = runs }" in full,
+     "SwiftUI's own clock is kept fast from a move's first frame to its last, and no longer", "FullRate.swift, keepFast")
+ours = files.get(OURS, "")
+runner = ours[ours.find("struct FastClock: View {"):ours.find("enum Moves {")]
+rule("if runs { Runner().transition(.identity) }" in runner and ".padding(.top, there ? FastClock.travel : 0)" in runner and "Color.black" in runner
+     and "SwiftUI.withAnimation(Animation.timingCurve(.linear, duration: FastClock.seconds).repeatForever(autoreverses: false)) { there = true }" in runner
+     and "watched" not in runner and ".offset(" not in runner, "by a point that goes along in the layout, which is what SwiftUI asks 120 for, itself not watched",
+     f"{OURS}, FastClock")
 clock = files.get("FrameClock.swift", "")
 rule(clock.count("say()") == 5 and "ScreenPace.runs(self, at: link?.isPaused == false ? ask : nil)" in clock,
      "the picture's clock says when the screen runs for it", "FrameClock.say at each start, stop and new link")
+
+# 5. What leaves takes no touch from the moment it is told to go (Noah, 2026-12-24: "touch takes a second to start working when
+# switching panels"): SwiftUI keeps it, touches and all, until its animation is wholly over.
+GOES = "end it in .lettingGo (SettingsPager.swift), or count it here if nothing in it can be touched"
+only(r"\.transition\((?![^\n]*\.lettingGo\))(?!(?:turning|settingsTransition)\(|chromeTransition\))",
+     {"CameraCornerView.swift": 2, OURS: 1, "StreamScreen.swift": 1}, "what leaves lets go of the touches, but words and what takes none", GOES)
+pager, stream = files.get("SettingsPager.swift", ""), files.get("StreamScreen.swift", "")
+rule("var lettingGo: AnyTransition { combined(with: .modifier(active: TakesTouches(on: false), identity: TakesTouches(on: true))) }" in pager
+     and "{ content.allowsHitTesting(on) }" in pager, "letting go is taking no touch while it leaves", "SettingsPager.swift")
+rule("if fades { return .opacity.lettingGo }" in pager and "identity: Standing(x: 0))).lettingGo\n" in pager, "a menu's page gone back from, too", f"SettingsPager.turning: {GOES}")
+rule("topInset: topInset))).lettingGo\n" in stream, "and Settings closing over the stream", f"StreamScreen.settingsTransition: {GOES}")
+rule(".move(edge: .leading).combined(with: .opacity)).lettingGo\n" in stream, "and the bars going into Full Screen", f"StreamScreen.chromeTransition: {GOES}")
 
 # What there is, for the record.
 curves = found(r"\.(?:" + "|".join(sorted(declared)) + r")\(duration:", skip=(OURS,))

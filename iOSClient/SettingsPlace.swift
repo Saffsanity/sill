@@ -82,7 +82,7 @@ struct SettingsPlace: Equatable {
 /// `settle` of a new layout is that layout's, not the person's, and changes nothing here. So any number of folds in a row goes
 /// back to the place they began from.
 struct SettingsPlaceMemory {
-    /// A new layout's own scrolling is over by then: the pane's and a turn's motions are 0.35 s at most.
+    /// A new layout's own scrolling is over by then: the pane's and a turn's motions are 0.45 s at most.
     static let settle: Double = 0.6
 
     typealias Mark = SettingsPlace.Mark
