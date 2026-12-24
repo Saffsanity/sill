@@ -22,6 +22,8 @@ struct StatusPresentation: Equatable {
             case allowScreenRecording, allowAccessibility, showRemoteAccess, showDevices
             /// Settings › General, where the macOS firewall's line has the command that unblocks Sill.
             case showGeneral
+            /// Settings › Streaming, where Sill Camera's line says what to do.
+            case showStreaming
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
             /// a window opened on the Mac, asked by that device (its paired-style name).
             case pairingRequest(name: String, showing: Bool)
@@ -91,7 +93,7 @@ enum StatusText {
     /// `virtualDesktopOn`: the Virtual Desktop's switch (HostConfig.virtualDesktop), for its menu item's subtitle.
     static func present(snapshot s: HostStatusSnapshot, permissions: PermissionState,
                         startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false,
-                        pairingWindowShown: Bool = false) -> StatusPresentation {
+                        camera: CameraExtensionState = .off(installed: false), pairingWindowShown: Bool = false) -> StatusPresentation {
         let (header, explanation) = headline(s, permissions, startupError, hasCoordinator)
         // A device recording the stream (#284) is said first, whatever else the headline says (test
         // pattern mode and Screen Recording off included): the one thing #284 asks the Mac to say.
@@ -142,13 +144,18 @@ enum StatusText {
         if let firewallBlocks {
             attention.append(.init(title: "Devices Can’t Connect", subtitle: firewallBlocks, action: .showGeneral))
         }
+        // Sill Camera, which macOS did not start (docs/camera-plan.md §25).
+        let cameraNotice = CameraExtensionPolicy.menuNotice(camera)
+        if let cameraNotice {
+            attention.append(.init(title: cameraNotice.title, subtitle: cameraNotice.subtitle, action: .showStreaming))
+        }
 
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
-        // waiting to pair, a closed home door and a firewall that blocks Sill need the user too; an
+        // waiting to pair, a closed home door, a firewall that blocks Sill and a Sill Camera that didn't start need the user too; an
         // older device is only news.
         let glyph: StatusGlyph.State
         if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
-            || firewallBlocks != nil
+            || firewallBlocks != nil || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
         } else if s.stream != nil {

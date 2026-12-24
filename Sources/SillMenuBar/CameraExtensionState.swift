@@ -9,8 +9,12 @@ import Foundation
 ///
 /// - Off (the default) asks nothing of macOS: no request, no prompt, no extension.
 /// - On asks macOS to activate Sill Camera (an administrator allows it once in System Settings), at once and at every
-///   launch while it stays on, as Apple expects: an active extension answers at once, an older one in its place is
-///   replaced by this Sill's (macOS asks only when the versions differ), one waiting for approval waits on.
+///   launch while it stays on, as Apple expects: an active extension answers at once, another build's in its place is
+///   kept or replaced (macOS asks only when the versions differ), one waiting for approval waits on.
+/// - Another build's Sill Camera is replaced only where it is another Sill Camera (`keeps`, 2026-12-24, docs/camera-plan.md
+///   §25): both carry the stamp of what they were built from (Scripts/camera-stamp.sh), and with the same one the installed
+///   one stays, since macOS sometimes reports a replacement active and never starts it. A Sill Camera kept that does not
+///   start is replaced once after all (`notStarting`).
 /// - Only Sill.app's own code asks for real, and only from the Applications folder with Sill Camera inside and the
 ///   install entitlement in its signature; any other Sill.app says why without asking (`refusal`). The bare binary's
 ///   dry run says what it would ask.
@@ -40,7 +44,7 @@ enum CameraExtensionPolicy {
         var extensionInside: Bool
         /// com.apple.developer.system-extension.install in its signature (a profile with the capability).
         var entitled: Bool
-        /// The build of Sill Camera this Mac's Sill last activated (remembered across launches); nil when none is.
+        /// The build of Sill Camera this Mac's Sill last activated, or kept (remembered across launches); nil when none is.
         var installedBuild: String?
         /// This Sill's Sill Camera build.
         var build: String
@@ -53,6 +57,56 @@ enum CameraExtensionPolicy {
         if !f.extensionInside || !f.entitled { return .unsupportedBuild }
         if !f.inApplications { return .needsApplications }
         return nil
+    }
+
+    // MARK: Kept, or replaced
+
+    /// The Sill Camera macOS found installed when it asks whether this Sill's may take its place (its
+    /// OSSystemExtensionProperties, and the stamp read from its bundle: `stamp(of:...)`).
+    struct Installed: Equatable {
+        var build: String
+        /// What it was built from (SillCameraStamp in its Info.plist); nil when it has none, or none could be read.
+        var stamp: String?
+        /// Its switch in System Settings.
+        var enabled = true
+        var awaitingApproval = false
+        var uninstalling = false
+    }
+
+    /// A stamp as Scripts/camera-stamp.sh writes one: a SHA-256, 64 lowercase hexadecimal digits. Anything else counts as none.
+    static func isStamp(_ s: String?) -> Bool {
+        guard let s, s.utf8.count == 64 else { return false }
+        return s.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    /// Whether the installed Sill Camera stays, rather than this Sill's (`own`, its stamp) taking its place: only when both
+    /// were built from the same. Never one without a stamp (every build before 2026-12-24), one nobody approved yet (its
+    /// approval belongs to a request that ended with an earlier Sill) or one on its way out; nor the one that was kept
+    /// and did not start (`mustReplace`). One switched off in System Settings is kept, off: that is the person's choice.
+    static func keeps(_ installed: Installed, own: String?, mustReplace: Bool) -> Bool {
+        guard isStamp(own), installed.stamp == own else { return false }
+        return !mustReplace && !installed.awaitingApproval && !installed.uninstalling
+    }
+
+    /// A Sill Camera's Info.plist as read from the disk.
+    struct Bundled: Equatable {
+        var path: String
+        var identifier: String?
+        var build: String?
+        var version: String?
+        var stamp: String?
+    }
+
+    /// Where macOS keeps the extensions it runs: its own copies, never the ones inside the apps.
+    static let systemFolder = "/Library/SystemExtensions/"
+
+    /// The stamp of the installed Sill Camera of that build and version, among the copies in `systemFolder`; nil when none is
+    /// there, or two of them were not built from the same. The app's own copy never answers for the installed one: at an
+    /// update the new Sill already stands where the old one's was.
+    static func stamp(of build: String, version: String, among copies: [Bundled]) -> String? {
+        let its = copies.filter { $0.path.hasPrefix(systemFolder) && $0.identifier == identifier && $0.build == build && $0.version == version }
+        guard let first = its.first?.stamp, isStamp(first), its.allSatisfy({ $0.stamp == first }) else { return nil }
+        return first
     }
 
     // MARK: The request, and what came back
@@ -73,6 +127,7 @@ enum CameraExtensionPolicy {
         case activating(Activating)
         /// macOS waits for an administrator to allow it in System Settings (the request stays pending while Sill runs).
         case needsApproval
+        /// macOS says Sill Camera is active: this Sill's, or the installed one that was kept.
         case activated
         /// Active once this Mac restarts.
         case rebootNeeded
@@ -83,7 +138,7 @@ enum CameraExtensionPolicy {
     }
 
     /// What an activation does, by what this Mac's Sill last activated: a first install, a start of the one installed,
-    /// or an update of an older (or other) build to this Sill's.
+    /// or an update of an older (or other) build to this Sill's (known once macOS asks and Sill does not keep it).
     enum Activating: Equatable { case install, start, update }
 
     struct Model: Equatable {
@@ -94,6 +149,16 @@ enum CameraExtensionPolicy {
         var disabledInSettings = false
         /// A removal macOS finishes only at the next restart (it lists the copy as waiting to uninstall until then).
         var removalAwaitsRestart = false
+        /// Sill told macOS to keep the installed Sill Camera, whose answer to the request is still to come.
+        var keeping: Keeping?
+        /// The Sill Camera that is active was kept, not put there by this launch.
+        var kept = false
+        /// A kept one did not start: this launch replaces whatever macOS asks about.
+        var mustReplace = false
+        struct Keeping: Equatable {
+            var build: String
+            var enabled: Bool
+        }
         init(facts: Facts) { self.facts = facts }
     }
 
@@ -106,6 +171,8 @@ enum CameraExtensionPolicy {
         case remove
         /// macOS's answers to an activation.
         case replacing(from: String, to: String)
+        /// macOS asked about replacing `build`, and Sill keeps it (`keeps`): the request then fails as cancelled.
+        case keeping(build: String, enabled: Bool)
         case needsApproval
         case completed
         case completesAfterReboot
@@ -116,6 +183,8 @@ enum CameraExtensionPolicy {
         case removeFailed(Failure)
         /// macOS 15.1 and later: the person turned Sill Camera on or off in System Settings.
         case enabledInSettings(Bool)
+        /// CameraSinkPolicy.Missing.replace: macOS says Sill Camera is active, and no program has listed it for a while.
+        case notStarting
     }
 
     enum Effect: Equatable {
@@ -125,6 +194,10 @@ enum CameraExtensionPolicy {
         case deactivate
         /// Remember the build now installed (nil: none).
         case remember(String?)
+        /// Sill Camera is active: Sill's feed waits for its device from now (CameraSink.activated).
+        case active
+        /// Its switch went on again in System Settings: look for it at once, and every second for a while.
+        case lookAgain
         case line(String)
     }
 
@@ -151,21 +224,29 @@ enum CameraExtensionPolicy {
         case .remove:
             m.switchOn = false
             m.request = .removing
+            m.keeping = nil
             return [.deactivate, .line("Camera extension: Remove Sill Camera…: Sill stops feeding it and asks macOS to remove it\(m.facts.real ? "" : " (dry run: nothing asked of macOS)").")]
         case .replacing(let from, let to):
             guard case .activating = m.request else { return [] }
             m.request = .activating(.update)
+            m.keeping = nil
             return [.line("Camera extension: replacing build \(from) with \(to).")]
+        case .keeping(let build, let enabled):
+            guard case .activating = m.request else { return [] }
+            m.keeping = Model.Keeping(build: build, enabled: enabled)
+            return []
         case .needsApproval:
             guard case .activating = m.request else { return [] }
             m.request = .needsApproval
             return [.line("Camera extension: waits for approval in System Settings.")]
         case .completed:
+            if let k = m.keeping { return kept(k, &m) }
+            m.kept = false
             // Remembered whatever the switch says now: an approval given after it went off still installed it.
             m.request = m.switchOn ? .activated : .none
             m.disabledInSettings = false
             m.facts.installedBuild = m.facts.build
-            return [.remember(m.facts.build), .line("Camera extension: activated (build \(m.facts.build)).")]
+            return [.remember(m.facts.build), .active, .line("Camera extension: activated (build \(m.facts.build)).")]
         case .completesAfterReboot:
             m.request = m.switchOn ? .rebootNeeded : .none
             m.facts.installedBuild = m.facts.build
@@ -173,6 +254,9 @@ enum CameraExtensionPolicy {
         case .failed(let f):
             // A newer request took the place of an earlier one: its own answer follows.
             if f == .systemExtension(12) { return [] }
+            // What keeping the installed one answers, by Apple's words (requestCanceled): no failure.
+            if let k = m.keeping, f == .systemExtension(11) { return kept(k, &m) }
+            m.keeping = nil
             if m.switchOn { m.request = .failed(f) }
             return [.line("Camera extension: failed: \(reason(f)).")]
         case .removeCompleted(let afterRestart):
@@ -192,10 +276,28 @@ enum CameraExtensionPolicy {
             m.request = .removeFailed(f)
             return [.line("Camera extension: removal failed: \(reason(f)).")]
         case .enabledInSettings(let on):
-            guard m.disabledInSettings == on else { return [] }
+            let changed = m.disabledInSettings == on
             m.disabledInSettings = !on
-            return [.line("Camera extension: turned \(on ? "on" : "off") in System Settings.")]
+            // Only once it is active: macOS also says "off" and "on" while it replaces one, before the new one is there.
+            let looks = on && m.switchOn && m.request == .activated
+            return (changed ? [.line("Camera extension: turned \(on ? "on" : "off") in System Settings.")] : []) + (looks ? [.lookAgain] : [])
+        case .notStarting:
+            // Replacing it is what macOS takes as a reason to register it anew, and only another build may be replaced: so
+            // only one that was kept, and once.
+            guard m.switchOn, m.request == .activated, m.kept, !m.mustReplace, !m.disabledInSettings else { return [] }
+            m.mustReplace = true
+            return [.line("Camera extension: the one kept (build \(m.facts.installedBuild ?? "?")) doesn't start; Sill puts its own in its place.")] + ask(&m)
         }
+    }
+
+    /// The installed Sill Camera stays, and is this Sill's to feed: as one that was already there.
+    private static func kept(_ k: Model.Keeping, _ m: inout Model) -> [Effect] {
+        m.keeping = nil
+        m.kept = true
+        m.request = m.switchOn ? .activated : .none
+        m.disabledInSettings = !k.enabled
+        m.facts.installedBuild = k.build
+        return [.remember(k.build), .active, .line("Camera extension: unchanged since build \(k.build), kept\(k.enabled ? "" : " (turned off in System Settings)").")]
     }
 
     /// The switch went on, or Try Again: an activation, unless a real Sill.app may not ask (it says why instead).
@@ -204,8 +306,9 @@ enum CameraExtensionPolicy {
             m.request = .none
             return [.line("Camera extension: not asked: \(words(r, macOS: 15).line ?? "\(r)")")]
         }
-        let kind: Activating = m.facts.installedBuild == nil ? .install : (m.facts.installedBuild == m.facts.build ? .start : .update)
-        m.request = .activating(kind)
+        // An update only once macOS has asked about the installed one and Sill does not keep it (`replacing`).
+        m.request = .activating(m.facts.installedBuild == nil ? .install : .start)
+        m.keeping = nil
         let pending = m.removalAwaitsRestart ? "; the copy removed earlier stays listed by macOS until this Mac restarts" : ""
         return [.activate, .line("Camera extension: activation requested\(m.facts.real ? "" : " (dry run: nothing asked of macOS)")\(pending).")]
     }
@@ -278,7 +381,8 @@ enum CameraExtensionPolicy {
         case unknown
         /// Sill Camera hasn't answered.
         case noAnswer
-        /// Sill Camera hasn't shown up as a camera since macOS activated it.
+        /// Sill Camera hasn't shown up as a camera since macOS activated it: macOS did not start it (seen after updates,
+        /// 2026-12-24; its switch in System Settings, off and on, starts it).
         case notFound
         /// An older Sill Camera is still the one running.
         case old
@@ -433,7 +537,13 @@ enum CameraExtensionPolicy {
             case .busy: line = "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."
             case .unknown: line = "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again."
             case .noAnswer: line = "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."
-            case .notFound: line = "Sill Camera is installed but hasn’t shown up as a camera. Restart this Mac to start it."
+            case .notFound:
+                guard loginItems else {        // macOS 14 has no switch for it
+                    line = "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac."
+                    break
+                }
+                return Words(line: "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac.",
+                             attention: true, button: .openSettings(.loginItems), remove: true)
             case .old: line = "An older Sill Camera is still running. Restart this Mac to finish updating it."
             case .stale: line = "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again."
             }
@@ -457,6 +567,13 @@ enum CameraExtensionPolicy {
         }
     }
 
+    /// The menu's line, with the orange sign, when Sill Camera did not start: nobody looks in Settings for a camera that
+    /// worked until an update. It opens Settings › Streaming, whose line says what to do. Nil in every other state.
+    static func menuNotice(_ s: CameraExtensionState) -> (title: String, subtitle: String)? {
+        guard s == .notFed(.notFound) else { return nil }
+        return ("Sill Camera Didn’t Start", "Settings › Streaming says how to start it.")
+    }
+
     // MARK: Settings › Permissions (AGENT-RULES rule 16)
 
     /// Sill Camera's two rows in Settings › Permissions, in the form of Screen Recording's and Accessibility's (Noah,
@@ -475,10 +592,11 @@ enum CameraExtensionPolicy {
     }
 
     /// Sill Camera's row for the section's state: allowed once macOS runs it (Sill's pictures reach it or not, which
-    /// Settings › Streaming says), the approval's button while macOS waits for it or its switch in System Settings is
-    /// off, and plain words for everything else, which the switch's own line explains.
+    /// Settings › Streaming says), the approval's button while macOS waits for it, its switch in System Settings is
+    /// off or macOS did not start it, and plain words for everything else, which the switch's own line explains.
     static func extensionRow(_ s: CameraExtensionState, macOS: Int) -> Row {
         switch s {
+        case .notFed(.notFound): return macOS >= 15 ? .button(RowCopy.openSettings, warning: true, pane: .loginItems) : .words(RowCopy.notStarted)
         case .ready, .inUse, .noPicture, .notFed, .cameraDenied: return .allowed
         case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: macOS >= 15 ? .loginItems : .privacySecurity)
         case .disabledInSettings: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)
@@ -491,6 +609,13 @@ enum CameraExtensionPolicy {
         case .removing: return .words(RowCopy.removing)
         case .needsApplications, .unsupportedBuild, .failed, .removed: return .words(RowCopy.notInstalled)
         }
+    }
+
+    /// What the row says under its name: what it is for, and first what to do when macOS did not start it (its switch then
+    /// stands on in System Settings, so the button alone would not say).
+    static func extensionExplanation(_ s: CameraExtensionState, macOS: Int) -> String {
+        guard s == .notFed(.notFound), macOS >= 15 else { return RowCopy.extensionExplanation }
+        return RowCopy.extensionNotStarted
     }
 
     /// Sill's own access to cameras, as AVCaptureDevice.authorizationStatus says it (read, never asked).
@@ -509,6 +634,7 @@ enum CameraExtensionPolicy {
     enum RowCopy {
         static let extensionTitle = "Sill Camera"
         static let extensionExplanation = "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming."
+        static let extensionNotStarted = "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again."
         static let cameraTitle = "Camera"
         static let cameraExplanation = "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera."
         static let allowed = "Allowed"
@@ -518,6 +644,7 @@ enum CameraExtensionPolicy {
         static let installed = "Installed"
         static let installing = "Installing…"
         static let starting = "Starting…"
+        static let notStarted = "Didn’t start"
         static let restart = "Restart this Mac to finish"
         static let forbidden = "Not allowed on this Mac"
         static let removing = "Removing…"
@@ -526,7 +653,8 @@ enum CameraExtensionPolicy {
     // MARK: TEST ONLY: the dry run's answers
 
     /// The bare binary's `-SillCameraDryRun '<s> <answer>[; …]'`: what macOS would answer, s seconds after the dry run's
-    /// request (activation or removal), one of `approval`, `complete`, `reboot`, `replace:A>B`, `fail:N`, `disabled`,
+    /// request (activation or removal), one of `approval`, `complete`, `reboot`, `replace:A>B`, `keep:A` (Sill keeps build A;
+    /// macOS then answers `fail:11`), `fail:N`, `disabled`,
     /// `enabled`, `removed`, `removedreboot` (removed once the Mac restarts) and `removefail:N`. Nil when a step does not read (the whole is refused), or there are more
     /// than 16. Without it the dry run answers an activation as macOS answers a build with no Sill Camera inside (code
     /// 4) and a removal as one with nothing to remove (code 4 again: removed).
@@ -546,6 +674,7 @@ enum CameraExtensionPolicy {
             else if w == "removedreboot" { event = .removeCompleted(afterRestart: true) }
             else if w.hasPrefix("fail:"), let n = Int(w.dropFirst(5)), (1...99).contains(n) { event = .failed(.systemExtension(n)) }
             else if w.hasPrefix("removefail:"), let n = Int(w.dropFirst(11)), (1...99).contains(n) { event = .removeFailed(.systemExtension(n)) }
+            else if w.hasPrefix("keep:"), (1...16).contains(w.count - 5) { event = .keeping(build: String(w.dropFirst(5)), enabled: true) }
             else if w.hasPrefix("replace:") {
                 let builds = w.dropFirst(8).split(separator: ">", omittingEmptySubsequences: false).map(String.init)
                 guard builds.count == 2, !builds[0].isEmpty, !builds[1].isEmpty, builds.allSatisfy({ $0.count <= 16 }) else { return nil }
