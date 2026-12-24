@@ -148,10 +148,12 @@ public extension ConnectionTest {
         public static func tenth(_ v: Double) -> Double { ConnectionTest.tenth(v) }
 
         /// The link's quality in a word after it: "good link" (iOS's word), "weak signal" (the Mac's own reading).
-        private static func strength(_ s: Side) -> String? {
+        private static func strength(_ s: Side, _ p: Part, _ r: Report) -> String? {
             if s.link == Link.wifi.rawValue, let signal = s.signal {
                 return signal >= -67 ? "good signal" : signal >= -75 ? "fair signal" : "weak signal"
             }
+            // A lesser word only where it costs something; All Figures has it always.
+            if s.quality != "good", !linkCosts(p, r) { return nil }
             switch s.quality {
             case "good": return "good link"
             case "moderate": return "fair link"
@@ -162,21 +164,20 @@ public extension ConnectionTest {
 
         private static func router(_ s: Side) -> String? {
             guard let t = s.router else { return s.routerSilent == true ? "the router doesn’t answer pings" : nil }
-            let slow = findingsOfRouter(s) > .good
+            let slow = judge(router: t) > .good
             return "router in \(ms(t.middle))" + (slow ? ", worst \(Int(t.worst.rounded()))" : "")
                 + (t.lost > 0 && slow ? ", \(t.lost) of \(t.sent) lost" : "")
         }
-        private static func findingsOfRouter(_ s: Side) -> Verdict { side(s).first { $0.cause == .router }?.verdict ?? .good }
 
         // MARK: A part's line
 
         /// Under a part's name. `skip`'s words where it was not tested.
         public static func line(_ p: Part, _ r: Report, _ v: Viewer) -> String {
             switch p {
-            case .device: return machine(r.device, v) ?? "Not known"
+            case .device: return machine(r.device, .device, r) ?? "Not known"
             case .mac:
                 guard let mac = r.mac else { return "Update Sill on \(v.macInside) to test its side." }
-                return machine(mac, v) ?? "Not known"
+                return machine(mac, .mac, r) ?? "Not known"
             case .between:
                 var parts: [String] = []
                 if let t = r.between.trips {
@@ -195,13 +196,14 @@ public extension ConnectionTest {
                 }
                 var out = "\(whole(shown)) of \(whole(sent)) fps \(r.picture.arrivedOnly == true ? "arrived" : "shown")"
                 if let t = r.picture.toScreen { out += v.onDevice ? " · \(ms(t)) to this screen" : " · \(ms(t)) to its screen" }
+                if let first = slowStart(r.picture) { out += " · \(whole(first)) fps in the first second" }
                 return out
             case .internet: return internet(r, v)
             }
         }
 
-        private static func machine(_ s: Side, _ v: Viewer) -> String? {
-            let first = [link(s), strength(s)].compactMap { $0 }.joined(separator: ", ")
+        private static func machine(_ s: Side, _ p: Part, _ r: Report) -> String? {
+            let first = [link(s), strength(s, p, r)].compactMap { $0 }.joined(separator: ", ")
             var parts = [first.isEmpty ? nil : first, router(s)].compactMap { $0 }
             if s.heat == "serious" || s.heat == "critical" { parts.append("hot") }
             if s.firewall == "blocks" { parts.append("the firewall keeps devices out") }
@@ -235,6 +237,7 @@ public extension ConnectionTest {
             switch s {
             case .streaming: return "The test would interrupt the other device’s picture."
             case .still: return "Nothing is streaming."
+            case .short: return "It ran too briefly to judge."
             default: return because(s, v)
             }
         }
@@ -248,6 +251,7 @@ public extension ConnectionTest {
             case .busy: return "A file, the camera or the microphone is using the connection."
             case .still: return "Nothing is streaming, so there was no picture to test."
             case .older: return "A newer Sill for Mac tests more here."
+            case .short: return "The picture ran too briefly to judge."
             case .stopped: return "The test stopped before it was done."
             case .other: return "\(v.mac) couldn’t test more now."
             }
@@ -256,7 +260,7 @@ public extension ConnectionTest {
         /// What of the test is missing, under the answer; nil for a whole one.
         public static func missing(_ r: Report, _ v: Viewer) -> String? {
             guard r.macAlone != true, let why = Skip.read(r.speedSkip) ?? Skip.read(r.pictureSkip) ?? (r.mac == nil ? .older : nil) else { return nil }
-            if why == .older || why == .still || why == .stopped { return because(why, v) }
+            if why == .older || why == .still || why == .short || why == .stopped { return because(why, v) }
             let what = r.speedSkip != nil && r.pictureSkip != nil ? "the speed and the picture weren’t tested"
                      : r.speedSkip != nil ? "the speed wasn’t tested" : "the picture wasn’t tested"
             return because(why, v).dropLast() + ", so \(what)."
@@ -275,10 +279,9 @@ public extension ConnectionTest {
             guard let o = overall(r) else { return missing(r, v) ?? "No answer came." }
             guard let weak = o.weak else {
                 if let name = quality(r.picture), let share = need(r) {
-                    if r.away, let down = r.between.down, let mbps = r.picture.mbps {
-                        return "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
-                    }
-                    return share < 0.25 ? "Carries \(name) with plenty to spare." : "Carries \(name)."
+                    var out = share < 0.25 ? "Carries \(name) with plenty to spare." : "Carries \(name)."
+                    if r.away, let down = r.between.down, let mbps = r.picture.mbps { out = "\(name) needs \(mbps) Mbps, and \(number(down)) get through." }
+                    return missing(r, v).map { "\(out) \($0)" } ?? out
                 }
                 return missing(r, v) ?? (r.macAlone == true ? "Nothing to change on this Mac." : "Nothing to change.")
             }
@@ -309,6 +312,8 @@ public extension ConnectionTest {
                     return "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
                 }
                 guard let t = r.between.trips else { return "The way between the two is the weak spot." }
+                // Long only now and then.
+                if t.lostShare <= 0.02, judge(t.middle, r.away ? 40 : 10, .infinity) == .good { return "Round trips jump between \(ms(t.middle)) and \(ms(t.worst)), so motion may stutter." }
                 return t.lostShare > 0.02 && judge(t.middle, 40, 90) == .good
                     ? "\(t.lost) of \(t.sent) round trips never came back."
                     : "A round trip takes \(ms(t.middle)), so what you do shows late."
@@ -322,12 +327,14 @@ public extension ConnectionTest {
 
         // MARK: What to do
 
-        /// At most three things a person can do, the one that helps most first; none for a good result.
+        /// At most three things a person can do, the one that helps most first; none for a good result, and none without a
+        /// measured cost behind it (`side`, `wayCosts`, `limit`; docs/connection-test-plan.md, "What each line of advice needs").
         public static func advice(_ r: Report, _ v: Viewer) -> [String] {
             var out: [String] = []
             func add(_ s: String) { if !out.contains(s) { out.append(s) } }
             let mac = verdict(.mac, r) ?? .good, device = verdict(.device, r) ?? .good
-            let between = verdict(.between, r) ?? .good, picture = verdict(.picture, r) ?? .good
+            let picture = verdict(.picture, r) ?? .good
+            let limit = limit(r), cable = r.device.link == Link.cable.rawValue
             if let s = r.mac, mac > .good {
                 switch cause(.mac, r) {
                 case .firewall?: add("Let Sill through the firewall in System Settings on \(v.macInside), under Network.")
@@ -337,38 +344,61 @@ public extension ConnectionTest {
                                                      : "Check \(v.macInside)’s network cable, and restart the router.")
                 }
             }
-            if directWirelessCosts(r), max(mac, between, picture) > .good {
+            if directWirelessCosts(r) {
                 add("Turn off Direct Wireless Connection. It takes \(v.macInside) off its Wi\u{2011}Fi for moments.")
             }
             if device > .good {
                 switch cause(.device, r) {
                 case .heat?: add("Let \(v.deviceInside) cool down.")
+                case .firewall?: break
                 default:
-                    add(r.device.link == Link.cellular.rawValue ? "Move to where \(v.deviceInside) has a better signal."
-                                                                : "Move \(v.deviceInside) closer to the router.")
+                    switch r.device.link {
+                    case Link.cellular.rawValue: add("Move to where \(v.deviceInside) has a better signal.")
+                    case Link.ethernet.rawValue: add("Check \(v.deviceInside)’s network cable, and restart the router.")
+                    default: add("Move \(v.deviceInside) closer to the router.")
+                    }
                 }
             }
-            if between > .good, let share = need(r), share >= 0.5, let name = quality(r.picture), let down = r.between.down, let mbps = r.picture.mbps {
+            // The link carries too little for the Quality: more than its share of it, or some of it with frames lost on the way.
+            let share = need(r) ?? 0
+            if share > LimitsOfFit.most || share >= 0.5 && limit == .way,
+               let name = quality(r.picture), let down = r.between.down, let mbps = r.picture.mbps {
                 let why = "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
                 if let fits = fits(r) {
                     add((out.isEmpty ? "Choose \(fits.name): " : "Until then, choose \(fits.name): ") + why)
                 } else if (r.picture.fps ?? 0) > 60 {
                     add("Choose 60 fps: " + why)
                 } else {
-                    add("Use the USB cable, or a faster network: " + why)
+                    add((cable ? "Try another USB cable: " : "Use the USB cable, or a faster network: ") + why)
                 }
-            } else if between > .good, mac == .good, device == .good {
+            } else if let t = r.between.trips, judge(trips: t, away: r.away) > .good, mac == .good, device == .good {
                 add(r.away ? "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets."
-                           : "Restart the router. If that doesn’t help, use the USB cable.")
+                    : cable ? "Unplug the USB cable and plug it in again."
+                    : r.device.link == Link.direct.rawValue ? "Move \(v.deviceInside) closer to \(v.macInside)."
+                    : "Restart the router. If that doesn’t help, use the USB cable.")
             }
-            if picture > .good {
-                if let e = r.picture.encodeMs, let fps = r.picture.fps, e > 1000 / Double(max(fps, 1)) {
-                    add("Choose Standard resolution, or turn on Prioritize Encoding Speed: \(v.macInside) takes \(ms(e)) for a frame.")
-                } else if between == .good {
-                    add("Choose a lower Quality, or Standard resolution.")
+            if picture > .good, let limit, let sent = r.picture.sent, let encoded = r.picture.encoded, let arrived = r.picture.arrived, let shown = r.picture.shown {
+                let fast = (r.picture.fps ?? 0) > 60
+                switch limit {
+                case .mac:
+                    let why = "\(v.macInside) keeps up with \(whole(encoded)) of \(whole(sent)) frames a second."
+                    if let e = r.picture.encodeMs, let fps = r.picture.fps, e > 1000 / Double(max(fps, 1)) {
+                        let ways = [r.picture.standard == true ? nil : "choose Standard resolution", r.picture.prioritized == true ? nil : "turn on Prioritize Encoding Speed"].compactMap { $0 }
+                        let how = !ways.isEmpty ? ways.joined(separator: ", or ") : fast ? "choose 60 fps" : nil
+                        if let how { add(how.prefix(1).uppercased() + how.dropFirst() + ": " + why) }
+                    } else {
+                        // Its frames are quick, so no setting of the picture is to blame.
+                        add("Test again when \(v.macInside) is less busy: it" + why.dropFirst(v.macInside.count))
+                    }
+                    if r.mac?.lowPower == true { add("Turn off Low Power Mode on \(v.macInside).") }
+                case .way:
+                    if share < 0.5, let bitrate = r.picture.bitrate, QualityPreset.allCases.contains(where: { $0.rawValue < bitrate }) {
+                        add("Choose a lower Quality: \(whole(arrived)) of \(whole(encoded)) frames a second arrive.")
+                    }
+                case .device:
+                    if r.device.lowPower == true { add("Turn off Low Power Mode on \(v.deviceInside).") }
+                    else if fast { add("Choose 60 fps: \(v.deviceInside) shows \(whole(shown)) of the \(whole(arrived)) frames a second that arrive.") }
                 }
-                if r.device.lowPower == true { add("Turn off Low Power Mode on \(v.deviceInside).") }
-                if r.mac?.lowPower == true { add("Turn off Low Power Mode on \(v.macInside).") }
             }
             if verdict(.internet, r) == .poor, r.away || r.macAlone == true {
                 add("Restart the router, and look at the internet connection of \(r.device.online == false ? v.deviceInside : v.macInside).")
@@ -471,8 +501,10 @@ public extension ConnectionTest {
                 add("Sent", "\(w)×\(h)" + (p.fps.map { ", \($0) fps" } ?? "") + (p.mbps.map { ", \($0) Mbps" } ?? ""))
             }
             add("Encoder", p.encodeMs.map { "\($0) ms a frame" + (p.encodeMaxMs.map { ", worst \($0)" } ?? "") + (p.software == true ? ", software" : "") })
-            if let sent = p.sent, let shown = p.shown { add(p.arrivedOnly == true ? "Arrived" : "Shown", "\(tenth(shown)) of \(tenth(sent)) fps") }
+            if let sent = p.sent, let encoded = p.encoded { add("Encoded", "\(tenth(encoded)) of \(tenth(sent)) fps") }
+            if let sent = p.sent, let shown = p.shown { add(p.arrivedOnly == true ? "Arrived" : "Shown", "\(tenth(shown)) of \(tenth(sent)) fps" + (p.slowest.map { $0 < 0.9 * shown ? ", slowest second \(tenth($0))" : "" } ?? "")) }
             add("Mac to screen", p.toScreen.map { "\($0) ms" + (p.give.map { ", give or take \($0)" } ?? "") })
+            add("First second", slowStart(p).map { "\(tenth($0)) fps" + (p.firstMs.map { ", \($0) ms a frame" } ?? "") })
             add("Even Motion’s lead", p.lead.map { "\($0) ms" })
             if r.pictureSkip != nil { add("Picture", skipped) }
             section(.picture, rows)

@@ -148,9 +148,11 @@ public enum ConnectionTest {
         public var mbps: Int?
         public var bitrate: Int?
         public var software: Bool?
-        /// Frames a second: what the Mac put in, and what this screen showed; or, where iOS does not say what it showed,
-        /// what arrived (`arrivedOnly`).
+        /// Frames a second, each over the picture's steady seconds (`pace`): what the Mac put in, what its encoder made of it,
+        /// what arrived, and what this screen showed; or, where iOS does not say what it showed, what arrived (`arrivedOnly`).
         public var sent: Double?
+        public var encoded: Double?
+        public var arrived: Double?
         public var shown: Double?
         public var arrivedOnly: Bool?
         /// The stream's frame rate.
@@ -162,6 +164,14 @@ public enum ConnectionTest {
         public var give: Double?
         /// Even Motion's lead.
         public var lead: Double?
+        /// The slowest of the steady seconds.
+        public var slowest: Double?
+        /// The first whole second, told apart: the frames shown (or arrived) and the encoder's time a frame.
+        public var first: Double?
+        public var firstMs: Double?
+        /// The stream runs at Standard resolution already, and with Prioritize Encoding Speed.
+        public var standard: Bool?
+        public var prioritized: Bool?
 
         /// As `Side.cleaned`.
         public func cleaned() -> Picture {
@@ -170,6 +180,7 @@ public enum ConnectionTest {
             p.mbps = whole(mbps, 1...100_000); p.bitrate = whole(bitrate, 1...1_000_000_000)
             p.sent = real(sent); p.shown = real(shown); p.encodeMs = real(encodeMs); p.encodeMaxMs = real(encodeMaxMs)
             p.toScreen = real(toScreen); p.give = real(give); p.lead = real(lead)
+            p.encoded = real(encoded); p.arrived = real(arrived); p.slowest = real(slowest); p.first = real(first); p.firstMs = real(firstMs)
             return p
         }
     }
@@ -220,6 +231,8 @@ public enum ConnectionTest {
         case still
         /// Sill for Mac is from before the test.
         case older
+        /// The picture ended before it was steady (`Limits.settle`), and what came until then says nothing of what lasts.
+        case short
         /// The person stopped it, the connection went, or no answer came.
         case stopped
         case other
@@ -251,13 +264,11 @@ public enum ConnectionTest {
     /// Everything a part's figures say, each judged; empty: nothing was measured, and the part is not judged.
     public static func findings(_ part: Part, _ r: Report) -> [Finding] {
         switch part {
-        case .device: return side(r.device)
-        case .mac: return r.mac.map(side) ?? []
+        case .device: return side(r.device, .device, r)
+        case .mac: return r.mac.map { side($0, .mac, r) } ?? []
         case .between:
             var out: [Finding] = []
-            if let t = r.between.trips {
-                out.append(Finding(.trips, max(r.away ? judge(t.middle, 40, 90) : judge(t.middle, 10, 30), judge(t.lostShare, 0.02, 0.1))))
-            }
+            if let t = r.between.trips { out.append(Finding(.trips, judge(trips: t, away: r.away))) }
             if let share = need(r) { out.append(Finding(.speed, share < 0.5 ? .good : share <= LimitsOfFit.most ? .fair : .poor)) }
             return out
         case .picture:
@@ -271,27 +282,77 @@ public enum ConnectionTest {
         }
     }
 
-    /// A machine's own findings. The router is judged by the ninth of ten: the middle one can be quick while a radio that leaves
-    /// its channel for moments keeps every tenth waiting (docs/steps/2026-09-22-trackpad-stutter.md). One that never answers
-    /// pings is not judged.
-    static func side(_ s: Side) -> [Finding] {
+    /// The round trips between the two: long, jumpy (the ninth of ten) or lost.
+    static func judge(trips t: Trips, away: Bool) -> Verdict {
+        max(away ? judge(t.middle, 40, 90) : judge(t.middle, 10, 30), away ? judge(t.most, 90, 180) : judge(t.most, 25, 60), judge(t.lostShare, 0.02, 0.1))
+    }
+
+    /// The router's pings. Judged by the ninth of ten too: the middle one can be quick while a radio that leaves its channel for
+    /// moments keeps every tenth waiting (docs/steps/2026-09-22-trackpad-stutter.md).
+    static func judge(router t: Trips) -> Verdict { max(judge(t.middle, 10, 30), judge(t.most, 25, 60), judge(t.lostShare, 0.05, 0.15)) }
+
+    /// The way between the two costs something that was measured: long, jumpy or lost round trips, half or more of what gets
+    /// through needed, or frames lost on it. A word (iOS's "moderate"), a signal's strength and a router slow to answer pings are
+    /// no trouble by themselves (Noah's first run, 2026-12-24: "Move the iPhone closer to the router." at 621 Mbps, 5.9 ms, 0 lost).
+    static func wayCosts(_ r: Report) -> Bool {
+        r.between.trips.map { judge(trips: $0, away: r.away) > .good } == true || (need(r) ?? 0) >= 0.5 || limit(r) == .way
+    }
+
+    /// Whether such a cost may be this machine's own link: its router is slow to it, or the other's is not.
+    static func linkCosts(_ p: Part, _ r: Report) -> Bool {
+        func slow(_ s: Side?) -> Bool { s?.router.map { judge(router: $0) > .good } == true }
+        let own = p == .mac ? r.mac : r.device, other = p == .mac ? r.device : r.mac
+        return wayCosts(r) && (slow(own) || !slow(other))
+    }
+
+    /// A machine's own findings, none that the figures contradict: the router's pings count where the way between the two costs
+    /// something or was not measured, the signal likewise, the system's own word only with a cost, and heat unless the picture
+    /// was measured and this machine did not hold it back. A router that never answers pings is not judged.
+    static func side(_ s: Side, _ p: Part, _ r: Report) -> [Finding] {
         var out: [Finding] = []
+        let unmeasured = r.between.trips == nil && need(r) == nil
         if Link(rawValue: s.link ?? "") != nil { out.append(Finding(.link, .good)) }
-        if let t = s.router { out.append(Finding(.router, max(judge(t.middle, 10, 30), judge(t.most, 25, 60), judge(t.lostShare, 0.05, 0.15)))) }
-        if s.link == Link.wifi.rawValue, let signal = s.signal { out.append(Finding(.signal, judge(Double(-signal), 67, 75))) }
-        switch s.quality {
-        case "good": out.append(Finding(.quality, .good))
-        case "moderate": out.append(Finding(.quality, .fair))
-        case "minimal": out.append(Finding(.quality, .poor))
-        default: break
+        if let t = s.router, unmeasured || wayCosts(r) { out.append(Finding(.router, judge(router: t))) }
+        if s.link == Link.wifi.rawValue, let signal = s.signal, unmeasured || linkCosts(p, r) { out.append(Finding(.signal, judge(Double(-signal), 67, 75))) }
+        if linkCosts(p, r) {
+            switch s.quality {
+            case "good": out.append(Finding(.quality, .good))
+            case "moderate": out.append(Finding(.quality, .fair))
+            case "minimal": out.append(Finding(.quality, .poor))
+            default: break
+            }
         }
-        switch s.heat {
-        case "serious": out.append(Finding(.heat, .fair))
-        case "critical": out.append(Finding(.heat, .poor))
-        default: break
+        if heatCosts(p, r) {
+            switch s.heat {
+            case "serious": out.append(Finding(.heat, .fair))
+            case "critical": out.append(Finding(.heat, .poor))
+            default: break
+            }
         }
         if s.firewall == "blocks" { out.append(Finding(.firewall, .poor)) }
         return out
+    }
+
+    private static func heatCosts(_ p: Part, _ r: Report) -> Bool {
+        guard let picture = verdict(.picture, r) else { return true }
+        guard picture > .good else { return false }
+        switch limit(r) {
+        case .mac?: return p == .mac
+        case .way?, .device?: return p == .device
+        case nil: return true
+        }
+    }
+
+    /// Where the frames a picture lacks went.
+    public enum Limit: Equatable, Sendable { case mac, way, device }
+
+    /// What limits a picture that is not good: whichever loses the most frames of the Mac's encoder, the way and this device's
+    /// screen. Nil for a good picture, and where the figures do not say (an older Sill for Mac).
+    public static func limit(_ r: Report) -> Limit? {
+        guard (verdict(.picture, r) ?? .good) > .good, let sent = r.picture.sent, let encoded = r.picture.encoded,
+              let arrived = r.picture.arrived, let shown = r.picture.shown else { return nil }
+        let lost: [(Limit, Double)] = [(.mac, sent - encoded), (.way, min(encoded, sent) - arrived), (.device, arrived - shown)]
+        return lost.max { $0.1 < $1.1 }?.0
     }
 
     /// Nil: not judged.
@@ -349,9 +410,12 @@ public enum ConnectionTest {
         }.max { $0.rawValue < $1.rawValue }
     }
 
-    /// The Mac's own Wi-Fi carried the test, which Direct Wireless Connection takes off its channel for moments.
+    /// The Mac's own Wi-Fi carried the test, which Direct Wireless Connection takes off its channel for moments, and something
+    /// measured says so: the Mac's router slow to it, long or jumpy round trips, or frames lost on the way.
     public static func directWirelessCosts(_ r: Report) -> Bool {
-        r.mac?.directWireless == true && r.mac?.link == Link.wifi.rawValue
+        guard r.mac?.directWireless == true, r.mac?.link == Link.wifi.rawValue else { return false }
+        return (verdict(.mac, r) ?? .good) > .good && cause(.mac, r) != .heat && cause(.mac, r) != .firewall
+            || r.between.trips.map { judge(trips: $0, away: r.away) > .good } == true || limit(r) == .way
     }
 
     static func tenth(_ v: Double) -> Double { (v * 10).rounded() / 10 }
@@ -367,23 +431,103 @@ public enum ConnectionTest {
         public static let routerGap = 0.05
         public static let burst = 2.0
         public static let picture = 8.0
+        /// The picture's first seconds, told apart and never judged. An encoder that had a still picture takes two to three times
+        /// as long for a frame until motion has lasted 1 to 2.5 s (Noah's Mac, 2026-12-24: 23 ms, then 7; the host gives a slow
+        /// one a new session after 1.4 s at the soonest, EncoderSlowState).
+        public static let settle = 3.0
+        /// The fewest whole seconds after those that say what lasts.
+        public static let steadySeconds = 2
         /// What the test shows it takes, the waits between its steps in it.
         public static let total = 20.0
         /// The Mac ends a test that is not over by then, or whose device has said nothing for `quiet`.
         public static let mostSeconds = 45.0
         public static let quiet = 12.0
         public static func burstBytes(away: Bool, up: Bool) -> Int { away ? (up ? 5_000_000 : 8_000_000) : 100_000_000 }
+        /// At home enough for all its seconds at the highest Quality at 120 frames a second (300 Mbps).
+        public static func pictureBytes(away: Bool) -> Int { away ? 12_000_000 : 300_000_000 }
         /// The picture's seconds at `mbps`: fewer where eight would send more than it may.
         public static func pictureSeconds(mbps: Int, away: Bool) -> Double {
-            let bits = (away ? 12_000_000.0 : 100_000_000.0) * 8
+            let bits = Double(pictureBytes(away: away)) * 8
             return min(picture, max(1, (bits / (Double(max(mbps, 1)) * 1_000_000)).rounded(.down)))
         }
         /// The most a whole test sends either way.
-        public static func most(away: Bool) -> Int { burstBytes(away: away, up: false) + burstBytes(away: away, up: true) + (away ? 12_000_000 : 100_000_000) }
+        public static func most(away: Bool) -> Int { burstBytes(away: away, up: false) + burstBytes(away: away, up: true) + pictureBytes(away: away) }
         /// One piece of padding, and how much of it may wait in a connection: 50 ms of what goes through, so the picture's own
         /// queue rules never see a backlog and Stop is quick.
         public static let piece = 64 * 1024
         public static func waiting(bytesPerSecond: Double) -> Int { min(1 << 20, max(4 * piece, Int(bytesPerSecond * 0.05))) }
+    }
+
+    // MARK: The picture's steady seconds
+
+    /// One second of the test's picture as a machine closed it.
+    public struct Second: Equatable, Sendable {
+        /// When it closed, in seconds since the picture began.
+        public var at: Double
+        public var frames: Double
+        /// A frame's time in the encoder, in milliseconds: the average and the longest.
+        public var ms: Double?
+        public var worstMs: Double?
+        public init(at: Double, frames: Double, ms: Double? = nil, worstMs: Double? = nil) { self.at = at; self.frames = frames; self.ms = ms; self.worstMs = worstMs }
+    }
+
+    /// What some seconds come to: the middle one's frames and time a frame, the slowest one's frames, the longest frame.
+    public struct Pace: Equatable, Sendable {
+        public var frames: Double
+        public var slowest: Double
+        public var ms: Double?
+        public var worstMs: Double?
+
+        /// Nil for no seconds.
+        init?(_ s: [Second]) {
+            guard let least = s.map(\.frames).min() else { return nil }
+            func middle(_ v: [Double]) -> Double {
+                let v = v.sorted()
+                return v.count % 2 == 1 ? v[v.count / 2] : (v[v.count / 2 - 1] + v[v.count / 2]) / 2
+            }
+            let times = s.compactMap(\.ms)
+            frames = tenth(middle(s.map(\.frames))); slowest = tenth(least)
+            ms = times.isEmpty ? nil : tenth(middle(times))
+            worstMs = s.compactMap(\.worstMs).max().map(tenth)
+        }
+    }
+
+    /// A picture of `length` seconds in two: its first whole second, and the steady ones, those that began `settle` or more
+    /// after it did. The steady ones alone are judged; nil: fewer than `steadySeconds` of them.
+    public static func pace(_ seconds: [Second], length: Double) -> (first: Pace?, steady: Pace?) {
+        let whole = seconds.filter { $0.at >= 1 && $0.at <= length + 0.1 }
+        let late = whole.filter { $0.at - 1 >= Limits.settle }
+        return (Pace(Array(whole.prefix(1))), late.count >= Limits.steadySeconds ? Pace(late) : nil)
+    }
+
+    /// The Mac's seconds into its answer: its encoder's steady figures; a picture too short for those says only its first ones.
+    public static func encoder(_ seconds: [Second], length: Double, into p: inout Picture) {
+        let (first, steady) = pace(seconds, length: length)
+        p.encodeMs = steady?.ms; p.encodeMaxMs = steady?.worstMs; p.encoded = steady.map { min($0.frames, p.sent ?? $0.frames) }
+        p.firstMs = first?.ms
+    }
+
+    /// This device's seconds into the picture the Mac described: what arrived and, where iOS says it, what the screen showed.
+    /// A picture too short to be steady counts if it came whole; if not, it says nothing (`Skip.short`, returned).
+    public static func frames(arrived: [Second], shown: [Second]?, length: Double, into p: inout Picture) -> Skip? {
+        let shownOrArrived = (shown ?? arrived).filter { $0.at >= 1 && $0.at <= length + 0.1 }
+        let came = pace(arrived, length: length), seen = shown.map { pace($0, length: length) } ?? came
+        // A second a hair longer than one counts no more than was sent.
+        func held(_ v: Double) -> Double { min(v, p.sent ?? v) }
+        p.arrivedOnly = shown == nil ? true : nil
+        if let steady = seen.steady {
+            p.arrived = came.steady.map { held($0.frames) }; p.shown = held(steady.frames); p.slowest = held(steady.slowest); p.first = seen.first.map { held($0.frames) }
+            return nil
+        }
+        guard let first = Pace(shownOrArrived), let sent = p.sent, sent > 0, first.frames / sent >= 0.97 else { p.sent = nil; p.shown = nil; return .short }
+        p.shown = held(first.frames)
+        return nil
+    }
+
+    /// The first second where it is worth a word: under nine tenths of what lasts.
+    public static func slowStart(_ p: Picture) -> Double? {
+        guard let first = p.first, let shown = p.shown, first < 0.9 * shown else { return nil }
+        return first
     }
 
     /// What came of a burst: its speed once it runs, the first of it left out (TCP begins slowly).

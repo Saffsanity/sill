@@ -98,8 +98,9 @@ package final class StreamCoordinator {
     let stillCapture = StillCapture()
     /// The Connection Test's picture, in the capture's place while a test asks for it (docs/connection-test-plan.md).
     private let testPicture = ConnectionTestPicture()
-    /// The encoder's figures of each second it ran.
-    private var testTimes: [(averageMs: Double, longestMs: Double)] = []
+    /// The encoder's figures of each second it ran, and when it began (ProcessInfo's uptime).
+    private var testSeconds: [ConnectionTest.Second] = []
+    private var testBegan = 0.0
     let injector = InputInjector()
     /// The field that has the Mac's keyboard, read when a device asks after a dictated line break (kind 56,
     /// LineBreakField): its number and whether ⇧Return is a new line there, nothing of its text.
@@ -1548,7 +1549,10 @@ package final class StreamCoordinator {
     /// starts never sees a longer stretch than its first second.
     private func sendMacStats(_ counts: [String: Int]) {
         let times = encoder?.takeEncodeTimes()
-        if testPicture.isRunning, let times { testTimes.append((times.averageMs, times.longestMs)) }
+        if testPicture.isRunning {
+            testSeconds.append(.init(at: ProcessInfo.processInfo.systemUptime - testBegan, frames: Double(counts["enc.out"] ?? 0),
+                                     ms: times?.averageMs, worstMs: times?.longestMs))
+        }
         guard server.statsWanted else { return }
         // What holds the running stream under the rate its devices ask, if it runs at the rate the rule gives now (one
         // about to restart at another says nothing).
@@ -1581,6 +1585,7 @@ package final class StreamCoordinator {
         var p = ConnectionTest.Picture()
         p.width = enc.width; p.height = enc.height; p.fps = fps
         p.mbps = max(1, streamBitrate / 1_000_000); p.bitrate = bitrate; p.software = enc.software
+        p.standard = captureScale < 1.5; p.prioritized = prioritizeSpeed || enc.software
         return p
     }
 
@@ -1609,7 +1614,8 @@ package final class StreamCoordinator {
             }
             let away = routes[id]?.isRemote == true || ask.away == true
             let seconds = ConnectionTest.Limits.pictureSeconds(mbps: streamBitrate / 1_000_000, away: away)
-            testTimes = []
+            testSeconds = []
+            testBegan = ProcessInfo.processInfo.systemUptime
             var stream = testStream(enc)
             let test = ask.test
             let started = testPicture.start(enc, fps: fps, seconds: seconds) { [weak self] fed, took, whole in
@@ -1618,10 +1624,7 @@ package final class StreamCoordinator {
                     var end = ConnectionTestWire.Answer(test: test, to: .picture)
                     if whole, took > 0 {
                         stream.sent = (Double(fed) / took * 10).rounded() / 10
-                        if !self.testTimes.isEmpty {
-                            stream.encodeMs = (self.testTimes.map(\.averageMs).reduce(0, +) / Double(self.testTimes.count) * 10).rounded() / 10
-                            stream.encodeMaxMs = self.testTimes.map(\.longestMs).max().map { ($0 * 10).rounded() / 10 }
-                        }
+                        ConnectionTest.encoder(self.testSeconds, length: seconds, into: &stream)
                         end.picture = stream
                     } else {
                         end.pictureSkip = ConnectionTest.Skip.stopped.rawValue
@@ -1644,7 +1647,7 @@ package final class StreamCoordinator {
     /// This Mac's side: what the host knows, then what macOS says. A synthetic host asks the router and the Wi-Fi nothing.
     private func testSide(link: (interface: String?, link: String?, speed: Int?, away: Bool)?) async -> ConnectionTest.Side {
         await ConnectionTestMac.read(.init(interface: link?.interface, link: link?.link, speed: link?.speed, away: link?.away ?? false,
-                                           directWireless: config.directWireless, firewall: status.snapshot.firewall, app: hostVersion,
+                                           directWireless: config.directWireless, firewall: status.snapshot.firewall, app: ConnectionTestMac.app(hostVersion),
                                            asks: !synthetic))
     }
 
