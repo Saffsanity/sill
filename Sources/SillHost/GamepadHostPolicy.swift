@@ -9,10 +9,16 @@ import StreamProtocol
 ///    build can make a controller, the session is paired now, and the Mac reads unlocked. Otherwise they are
 ///    dropped and counted, and the device's status says why (`status`).
 /// 2. **Players:** up to four on the Mac, each a (paired key, slot), in the order they came; a fifth's device hears
-///    `full`. A player goes when its slot leaves its device's list, its device's pairing goes, the switch goes off,
-///    or another user is on the Mac's screen; and when its session ends and no session of the same key comes back
-///    within `grace` (a move or a quick reconnect keeps the player, and the game sees no disconnect).
-/// 3. **The watchdog:** a player holding anything with no state for `quiet` goes neutral, with one line.
+///    `full`. A player stays for as long as its device is connected (Noah, 2026-12-24, whose game saw its controller come and
+///    go: "First it says in Xbox one controller is connected, and then it says it's disconnected"): one whose slot leaves its
+///    device's list (Touch Controller off, a controller unplugged) is let go and kept `away`, and is the same controller to the
+///    game when a controller comes back to that slot. A player goes when its device's pairing goes, the switch goes off,
+///    or another user is on the Mac's screen; when its session ends and no session of the same key comes back
+///    within `grace` (a move or a quick reconnect keeps the player, and the game sees no disconnect); and an `away` one when
+///    four are there and a fifth controller wants its place.
+/// 3. **The watchdog:** a player holding anything with no state for `quiet` goes neutral, with one line. Only silence this Mac
+///    listened to counts: when the clock itself stood still (`stall`: the Mac busy, Sill not run), the states of that time are
+///    waiting to be read, and a held button stays held.
 /// 4. **Taps:** a `tapped` button makes a down report, then an up, before the state's own report.
 /// 5. **The lock:** a locked screen lets every player go (neutral) and keeps them; off console removes them. The
 ///    next state after the unlock counts.
@@ -74,6 +80,8 @@ package struct GamepadHostPolicy: Sendable {
         package var goneAt: Double?
         /// The watchdog let it go and said so; a state clears it.
         package var quieted = false
+        /// Its controller is not on its device's list now: let go, and kept for when one is again.
+        package var away = false
     }
 
     /// What PadHub does after a decision, in order.
@@ -93,6 +101,8 @@ package struct GamepadHostPolicy: Sendable {
     }
 
     package static let quiet = 1.0
+    /// The clock (`tick`) comes ten times a second; this long without it, nothing was listening.
+    package static let stall = 0.5
     package static let grace = 10.0
     package static let maxStatesPerSecond = 1000
     package static let maxListsPerSecond = 10
@@ -100,6 +110,9 @@ package struct GamepadHostPolicy: Sendable {
     package private(set) var mac = Mac()
     package private(set) var peers: [Session: Peer] = [:]
     package private(set) var players: [Player] = []
+    /// The players a device has a controller for now.
+    package var playing: [Player] { players.filter { !$0.away } }
+    private var tickedAt: Double?
     /// Each session's controllers as its last list gave them: slot → name.
     private var lists: [Session: [UInt8: String]] = [:]
     /// Each session's controllers refused for `full`.
@@ -171,7 +184,7 @@ package struct GamepadHostPolicy: Sendable {
     }
 
     /// A type 2 from `session`: the controllers its device has now. New ones become players while there is room;
-    /// missing ones go.
+    /// missing ones are let go and kept (`away`).
     package mutating func took(_ list: PadList, from session: Session, now: Double) -> [Effect] {
         guard counts(session, list: true, now: now) else { return [.rateDropped] }
         if let why = refusal(session) { return refused(session, why) }
@@ -181,7 +194,7 @@ package struct GamepadHostPolicy: Sendable {
         for pad in list.pads ?? [] { if let s = pad.slot { named[UInt8(s)] = Gamepad.name(pad.name) } }
         lists[session] = named
         var effects: [Effect] = []
-        for p in players where p.key == peer.key && named[p.slot] == nil { effects += remove(p.number) }
+        for p in players where p.key == peer.key && named[p.slot] == nil { effects += putAway(p.number, session) }
         turnedAway[session] = turnedAway[session]?.filter { named[$0] != nil }
         for slot in named.keys.sorted() {
             effects += join(session, peer: peer, slot: slot, now: now)
@@ -225,6 +238,10 @@ package struct GamepadHostPolicy: Sendable {
     /// The clock: the watchdog and the grace.
     package mutating func tick(now: Double) -> [Effect] {
         var effects: [Effect] = []
+        if let last = tickedAt, now - last > Self.stall {
+            for i in players.indices { players[i].heardAt = min(now, players[i].heardAt + (now - last)) }
+        }
+        tickedAt = now
         for p in players {
             if let gone = p.goneAt, now - gone >= Self.grace {
                 effects += remove(p.number)
@@ -241,7 +258,7 @@ package struct GamepadHostPolicy: Sendable {
     package func status(_ session: Session) -> PadStatus? {
         guard let peer = peers[session], peer.takes else { return nil }
         if let why = refusal(session) { return PadStatus(state: why) }
-        let mine = players.filter { $0.session == session }.sorted { $0.slot < $1.slot }
+        let mine = playing.filter { $0.session == session }.sorted { $0.slot < $1.slot }
         let full = !(turnedAway[session] ?? []).isEmpty
         return PadStatus(state: full ? .full : .on, players: mine.map { PadStatus.Player(slot: Int($0.slot), player: $0.number) })
     }
@@ -277,8 +294,12 @@ package struct GamepadHostPolicy: Sendable {
             players[i].session = session
             players[i].goneAt = nil
             players[i].device = peer.name
-            return []
+            guard players[i].away else { return [] }
+            players[i].away = false
+            return [.line(PadCopy.joinedLine(device: peer.name, controller: lists[session]?[slot] ?? players[i].name, player: players[i].number))]
         }
+        var effects: [Effect] = []
+        if players.count >= Gamepad.maxPads, let unused = players.first(where: \.away) { effects += remove(unused.number) }
         guard players.count < Gamepad.maxPads else {
             turnedAway[session, default: []].insert(slot)
             return []
@@ -288,7 +309,17 @@ package struct GamepadHostPolicy: Sendable {
         let name = lists[session]?[slot] ?? Gamepad.name(nil)
         players.append(Player(number: number, key: key, slot: slot, session: session, device: peer.name, name: name,
                               state: .neutral(slot: slot), heardAt: now))
-        return [.make(number), .line(PadCopy.joinedLine(device: peer.name, controller: name, player: number))]
+        return effects + [.make(number), .line(PadCopy.joinedLine(device: peer.name, controller: name, player: number))]
+    }
+
+    /// Player `number`'s controller left its device's list: let go, kept with `session`, which has the device now.
+    private mutating func putAway(_ number: Int, _ session: Session) -> [Effect] {
+        guard let i = index(number) else { return [] }
+        players[i].session = session
+        players[i].goneAt = nil
+        guard !players[i].away else { return [] }
+        players[i].away = true
+        return letGo(number) + [.line(PadCopy.awayLine(player: number, device: players[i].device))]
     }
 
     private mutating func letGo(_ number: Int) -> [Effect] {
@@ -330,6 +361,9 @@ package enum PadCopy {
     }
     package static func leftLine(device: String, players: [Int]) -> String {
         "Controllers: \(device) left; \(list(players)) \(players.count == 1 ? "goes" : "go") in 10 s."
+    }
+    package static func awayLine(player: Int, device: String) -> String {
+        "Controllers: player \(player) (\(device)) has no controller now; let go, and kept while the device is connected."
     }
     package static func removedLine(player: Int, device: String) -> String {
         "Controllers: player \(player) (\(device)) removed."

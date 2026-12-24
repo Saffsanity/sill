@@ -45,6 +45,8 @@ final class VirtualPads {
     /// Which controller each player's is, settled as it is made (PadIdentity: the defaults key, a synthetic host's always
     /// the Xbox one).
     private var identities: [Int: PadIdentity] = [:]
+    /// Each player's last state and when it went, and its packets' counter (PadIdentity.reports).
+    private var sent: [Int: (state: PadState, at: Double, count: UInt8)] = [:]
 
     init(mode: Mode, queue: DispatchQueue) {
         self.mode = mode
@@ -81,7 +83,7 @@ final class VirtualPads {
             return nil
         case .real:
             guard devices[number] == nil else { return nil }
-            let identity = PadIdentity(setting: UserDefaults.standard.string(forKey: PadIdentity.key))
+            let identity = Self.wanted()
             let properties: [String: Any] = [
                 kIOHIDReportDescriptorKey: Data(identity.descriptor),
                 kIOHIDVendorIDKey: identity.vendorID,
@@ -90,22 +92,37 @@ final class VirtualPads {
                 kIOHIDProductKey: PadIdentity.product,
                 kIOHIDManufacturerKey: PadIdentity.manufacturer,
                 kIOHIDTransportKey: identity.transport,
-                kIOHIDSerialNumberKey: "Sill-\(number)",
+                kIOHIDSerialNumberKey: identity.serial(number),
             ]
             guard let device = IOHIDUserDeviceCreateWithProperties(kCFAllocatorDefault, properties as CFDictionary, 0) else {
                 return "IOHIDUserDeviceCreateWithProperties returned nothing"
             }
+            // macOS has the controller from here on, and calls its connection "Virtual"; asked again now, before a reader looks.
+            if identity.asksAgain { _ = IOHIDUserDeviceSetProperty(device, kIOHIDTransportKey as CFString, identity.transport as CFString) }
+            let connection = IOHIDUserDeviceCopyProperty(device, kIOHIDTransportKey as CFString) as? String ?? "not said"
             IOHIDUserDeviceSetDispatchQueue(device, queue)
             // A game that rumbles an Xbox controller sends it reports. Taken and dropped: this generation has no rumble, and a
             // report refused would have some games ask again and again.
             IOHIDUserDeviceRegisterSetReportBlock(device) { _, _, _, _ in kIOReturnSuccess }
+            // What a reader asks the controller for as it opens it (PadIdentity.feature), said once each in the log: Steam opened it.
+            var asked: Set<UInt32> = []
+            IOHIDUserDeviceRegisterGetReportBlock(device) { type, id, buffer, length in
+                let answer = type == kIOHIDReportTypeFeature ? identity.feature(id, number: number) : nil
+                if asked.insert(id).inserted {
+                    print("Controllers: player \(number)’s was asked for report \(String(format: "0x%02x", id)); \(answer == nil ? "it has none" : "answered").")
+                }
+                guard let answer, length.pointee >= answer.count else { return kIOReturnUnsupported }
+                for (i, b) in answer.enumerated() { buffer[i] = b }
+                length.pointee = answer.count
+                return kIOReturnSuccess
+            }
             // The header: release the device only once it is cancelled and its cancel handler has run. The handler
             // holds it until then.
             IOHIDUserDeviceSetCancelHandler(device) { withExtendedLifetime(device) {} }
             IOHIDUserDeviceActivate(device)
             devices[number] = device
             identities[number] = identity
-            print("Controllers: player \(number)’s is \(PadIdentity.product) (\(identity.rawValue), \(String(format: "%04x:%04x", identity.vendorID, identity.productID))).")
+            print("Controllers: player \(number)’s is \(PadIdentity.product) (\(identity.rawValue), \(String(format: "%04x:%04x", identity.vendorID, identity.productID)), connection \(connection)).")
             report(number, .neutral(slot: 0))
             return nil
         }
@@ -113,13 +130,18 @@ final class VirtualPads {
 
     /// What player `number`'s controller reads now.
     func report(_ number: Int, _ state: PadState) {
-        let bytes = identity(number).report(for: state)
-        switch mode {
-        case .unable: return
-        case .log:
-            print(String(format: "Test pads: player %d report %@ at %.3f", number, PadReports.hex(bytes), Date().timeIntervalSince1970))
-        case .real:
-            guard let device = devices[number] else { return }
+        guard mode != .unable else { return }
+        let now = ProcessInfo.processInfo.systemUptime, before = sent[number]
+        var count = before?.count ?? 0
+        let all = identity(number).reports(for: state, last: before?.state ?? .neutral(slot: state.slot),
+                                           quiet: now - (before?.at ?? -.infinity) >= XboxCableReports.quiet, count: &count)
+        sent[number] = (state, now, count)
+        if mode == .log {
+            for bytes in all { print(String(format: "Test pads: player %d report %@ at %.3f", number, PadReports.hex(bytes), Date().timeIntervalSince1970)) }
+            return
+        }
+        guard let device = devices[number] else { return }
+        for bytes in all {
             let result = bytes.withUnsafeBufferPointer { b in
                 IOHIDUserDeviceHandleReportWithTimeStamp(device, mach_absolute_time(), b.baseAddress!, b.count)
             }
@@ -127,14 +149,27 @@ final class VirtualPads {
         }
     }
 
+    /// The identity the defaults key says now.
+    private static func wanted() -> PadIdentity { PadIdentity(setting: UserDefaults.standard.string(forKey: PadIdentity.key)) }
+
+    /// The players whose controller is not the one the defaults key says now: PadHub makes each again.
+    func outdated() -> [Int] {
+        guard mode == .real, !identities.isEmpty else { return [] }
+        let now = Self.wanted()
+        return identities.filter { $0.value != now }.map(\.key).sorted()
+    }
+
     /// Player `number`'s controller removed: games see it disconnect.
     func remove(_ number: Int) {
         switch mode {
         case .unable: return
-        case .log: print("Test pads: player \(number) removed")
+        case .log:
+            sent[number] = nil
+            print("Test pads: player \(number) removed")
         case .real:
             guard let device = devices.removeValue(forKey: number) else { return }
             identities[number] = nil
+            sent[number] = nil
             IOHIDUserDeviceCancel(device)
         }
     }
