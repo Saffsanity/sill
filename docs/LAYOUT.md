@@ -859,7 +859,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   in time for its device; `SubmenuRecord`, the submenus a version has read at
   their places; `PressDecision`, only a leaf whose title now is the one shown;
   `TopLevel`; the refusals' words and log lines; pure; both checked by
-  `Tests/checks/menus`), `MenuReader` (every Accessibility call for menus, on
+  `Tests/checks/menus`, with `AccessibilityPlace`, where System Settings keeps
+  Accessibility on each macOS), `MenuReader` (every Accessibility call for menus, on
   its own queue `sill.menus`: the top level, one menu's items under the title
   shown, walks checked against the version's record, a press; a 1 s timeout
   per element, 1.5 s a menu, and no item begun that would end past the
