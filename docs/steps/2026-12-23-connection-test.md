@@ -32,3 +32,19 @@ was written: each now has its case.
 
 `protocol`'s mutant of kind 62 made it 63, which the Apps list's dates took (#627), so in the third fixes test tree it did not
 compile. It is 254 now, one of the numbers kept for the checks' mutants.
+
+**Noah's first real runs (2026-12-24, his iPhone Duo and a Mac14,9): the test ran and ended each time, and its verdict was wrong.**
+"Poor. Only 95 of 120 frames a second arrive", "Choose Standard resolution", with the same Mac holding 120 in the UFO test half a
+minute later. Sill.log (four runs) says why:
+- The picture ran 2 s, not 8: `Limits.pictureSeconds` held it to 100 MB, and Extreme at 120 fps is 300 Mbps. Of those 2 s one was whole.
+- That one is the encoder's beginning after a still picture: 23 ms a frame at 2804×1700, 12 at 1958×1224; 7 ms from about 1.4 s on,
+  when EncoderSlowState's rule may first give it a new session, which it did at the end of each run. In the UFO test it grew quick by
+  itself, with no new session in the log.
+- "Out of 83 captured" is no rate of the test's picture: the rule's 2 s window had been still for its first 0.6 s
+  (1.4 s × 120 / 2). The picture was drawn 120.0 times a second.
+
+So: 8 s at every Quality at home, the figures from the steady seconds alone, the first second told apart, and no line of advice without
+a measured cost ("Move the iPhone closer to the router." came of iOS's "moderate" alone, at 621 Mbps and 5.9 ms). The rules, and each
+line's: docs/connection-test-plan.md. The Mac says its build too. The four runs are cases of the check.
+
+Not this branch's: in ordinary use too, motion after a still picture has its first 1.4 to 2.5 s at 45 to 100 frames of 120 on this Mac.

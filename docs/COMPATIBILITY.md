@@ -166,7 +166,8 @@ device keeps working with Macs from the first public build on, or each says why
   (`test`, `to` the step it answers, or "end" when the host ends the test; `mac`, `picture`, `speedSkip`, `pictureSkip`, `away`,
   `mbps`, `resent`, `seconds`). 3, both ways: padding whose bytes mean nothing, host → device only after "down" and until its
   answer, device → host only between "up"'s answer and "upEnd". "picture" is answered twice, as it begins (`seconds`) and at its
-  end (`picture`). Every field optional, words as strings: a skip's reason or a link a reader does not know is read as "other" or
+  end (`picture`; since 2026-12-24 with `encoded`, `firstMs`, `standard` and `prioritized`, and in a `report` `arrived`, `slowest` and
+  `first`: a side that says none of them earns no advice about its encoder). Every field optional, words as strings: a skip's reason or a link a reader does not know is read as "other" or
   not known. A JSON past 16 KB is dropped whole. A host takes each step once and in order, one device's test at a time, and ends
   the test at padding it did not ask for or past its limit (100 MB, 5 MB for a device away from home); it never closes the
   connection for it. A later step an older host does not know is ignored, so a later device must not wait for its answer for good.
