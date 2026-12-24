@@ -1188,6 +1188,85 @@ mirroring is set: the same format, size, encoder and epoch, no keyframe; the fir
 frame. `CameraPolicy.turn` is the rule, on the start, on each turn of the device and on the switch; the `camera` check runs it on
 a stand-in for the connection in every posture, with either camera, through every turn between them.
 
+## 25. An update keeps the Sill Camera that is installed, and one macOS did not start is said (2026-12-24)
+
+Noah, 2026-12-24, after an update left Sill Camera out of every app's list until he turned its switch off and on in System
+Settings: "this fixed it but I need it to not happen. Users won't know."
+
+**25.1 What happened** (macOS 27.3.1). Sill 0.7.1 (3197) replaced Sill Camera 3105 at 00:00:29. macOS said "activated",
+`systemextensionsctl list` said "[activated enabled]", and no Sill Camera process ran: no program, however fresh, listed it
+for 16 minutes, and opening Sill again changed nothing. Its switch off and on in System Settings started it. The update
+before it (3058 to 3105) had gone well. Sill Camera's sources were the same in both: it was replaced only because its
+version is the app's build number, and macOS asks about every other version. The same is reported by others since macOS
+14.5 (developer.apple.com/forums/thread/756234: "activated enabled", no process, a restart needed; Apple's answer there
+is to file a report, still open on macOS 26.3.1). The text for Apple is written for Noah to file.
+
+**25.2 Kept unless it changed.** `Scripts/camera-stamp.sh` hashes everything Sill Camera is built from into one stamp,
+and make-app.sh writes it into the extension's Info.plist (`SillCameraStamp`) before signing. When macOS asks whether this
+Sill's Sill Camera may replace the installed one, `CameraExtensionPolicy.keeps` compares the two stamps:
+- **The same: kept** (`.cancel`). Apple's words for it: "the manager aborts the installation and calls
+  request(_:didFailWithError:), with the requestCanceled error code", so nothing of the installed one is touched. Sill reads
+  that error, after its own `.cancel` only, as active: the log says "Camera extension: unchanged since build 3105, kept.",
+  the first look and the feed go on as for one that was already there, and the build remembered is the kept one's.
+  macOS asks again at every launch, since the versions go on differing, and Sill answers the same each time.
+- **Different, or no stamp in either (every build before this one): replaced**, as until now. So the first update to a
+  Sill with stamps still replaces once.
+
+What the stamp covers: every file of Sources/SillCameraExtension and Sources/CameraFeed, the entitlements, the Info.plist
+template before its versions go in, Package.swift's lines for the two targets and the macOS it is built for, make-app.sh's
+lines that compile and sign it, and the slices. Not in it: build numbers, versions, the commit, times, paths, and the version of
+Xcode or its SDK (a build machine's update would replace every camera for nothing). `CameraSinkPolicy`, `CameraFit` and
+`CameraFitPolicy` are left out: they are Sill for Mac's side, which changes often, and Tests/checks/camera-stamp fails if
+anything of Sill Camera names what they declare. To replace Sill Camera on purpose, raise `SillCameraRevision` in
+Packaging/CameraExtension-Info.plist.
+
+It cannot quietly become the build number again: Tests/checks/camera-stamp runs in CI; make-app.sh, which makes every
+release, works the stamp out again after signing and stops where the bundle's differs; Scripts/camera-check/package.sh
+judges it too.
+
+Thought through:
+- **The kept one and a newer Sill.** Sill Camera takes any Sill for Mac by its identifier and team, at any version (§23:
+  the requirement names no version), and looks in /Applications, where the new one stands. The two speak the same feed, since
+  what speaks it on Sill Camera's side is in the stamp.
+- **A downgrade.** To a Sill with the same stamp: kept. To one with another, or from before stamps: replaced, as before.
+- **Turned off in System Settings.** Kept, off, and Settings says it is turned off there. Turning it on is seen (25.3).
+- **Never approved, or removed and waiting for a restart.** Never kept: such a one cannot run, and the approval has to be
+  asked again.
+- **Whose stamp is read.** At the update the new Sill already stands where the old one was, so the installed one's stamp is
+  read only from macOS's own copies (/Library/SystemExtensions, readable by anyone), by build and version. Two copies of
+  one build that differ, or none found: replaced.
+- **The App Sandbox.** Nothing changes for Sill Camera: it never reads its stamp. Sill for Mac, not sandboxed, reads both.
+- **System extension developer mode.** macOS then asks at every launch, for the same build too: kept, where it was replaced.
+
+**25.3 When macOS does not start it all the same** (a first installation, an update that did change it).
+- Ten seconds after "activated" with no program listing it, Settings › Streaming says: "Sill Camera didn’t start. In System
+  Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again.
+  If it still doesn’t start, restart this Mac.", with Open System Settings…. Settings › Permissions' row no longer says
+  Allowed then: the triangle, the button, and what to do. The menu has "Sill Camera Didn’t Start", which opens Settings ›
+  Streaming, and the menu bar icon its dot. macOS 14 has no switch for it: open Sill again, then restart.
+- The device's row needed nothing new: with Sill Camera not ready the list says `camera` 0, and Share Camera says "Sill
+  Camera isn’t ready on ‹Mac›. In Sill’s Settings there, Streaming shows what it needs."
+- Open System Settings… opens the address
+  `x-apple.systempreferences:com.apple.ExtensionsPreferences?extensionPointIdentifier=com.apple.system_extension.cmio.extension-point`,
+  the form Login Items & Extensions itself uses on macOS 27.3 (read in its program), with the extension point macOS names
+  for camera extensions. A macOS that does not read the last part shows
+  that pane, as before.
+- Its switch going on again (`lookAgain`) makes Sill look at once and every second for 15 s, not at the next ten-second look.
+  Not while a replacement runs: macOS says "off" and "on" then too, before the new one is there, and a look would read the
+  cameras too early (§21.1). Where this Sill had read the cameras already, it says within seconds that it must be opened again.
+
+**25.4 What Sill can do alone.** For a Sill Camera just replaced: nothing that Apple documents. A second activation request of
+the same version "will succeed in short order" and does nothing (seen at 00:14:56); a properties request only reads; nothing
+turns the switch on or off; removing it and installing it again asks an administrator and leaves the old copy until a
+restart. For one that was **kept**, replacing it is still open, since the versions differ, and a replacement is what makes
+macOS register it. So a kept one that no program lists for 30 s (`CameraSinkPolicy.notStartingWait`), its switch on and this account on
+the screen, is replaced after all, once in a launch: "Camera extension: the one kept (build 3105) doesn't start; Sill puts its
+own in its place." Not tried on a real Mac.
+
+**25.5 For a real Mac to show.** That `.cancel` leaves the installed one running (Apple's words and §21's lines say so); that
+a kept one is still there after a restart of the Mac, when the Sill that installed it is long gone; where the button lands;
+and 25.4's replacement.
+
 ## Progress
 
 **2026-11-18, the first building run** (branch `camera`, pull request #401; notes in

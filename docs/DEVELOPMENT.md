@@ -1557,7 +1557,10 @@ punctuation, Space, Delete, Return and Tab whenever the Mac types them (below),
 and the portrait key row's esc, tab and arrows, which stay down while a finger is on them (down at the
 touch, up at the release; what is latched goes down with the key and is spent at
 the touch; `HeldCap`), but for a phone's esc and tab at the accessibility text
-sizes, whose long press shows the cap large and stays a tap. An Esc that reaches
+sizes, whose long press shows the cap large and stays a tap. In a row that slides
+the scroll view keeps a touch back until it knows it is no slide, so a quick tap
+is told as its action first and its press after it: the action sends the whole
+press, and the press told late sends nothing (`HeldCap.latePress`). An Esc that reaches
 the Mac through its key command (an iPad that keeps it from `pressesBegan`)
 repeats as iPadOS repeats a key command. What iPadOS's text system types reaches
 the Mac as typed text, never as a key held down, so the Mac never repeats it:

@@ -55,7 +55,7 @@ import StreamProtocol
 ///     -SillQuitAfter <s>                       Quit (NSApp.terminate) s seconds after launch
 ///     -SillCameraDryRun '<s> <answer>[; …]'    TEST ONLY: what macOS would answer the dry run's request for Sill
 ///                                              Camera, s seconds after it (approval, complete, reboot,
-///                                              replace:A>B, fail:N, disabled, enabled, removed, removefail:N;
+///                                              replace:A>B, keep:A, fail:N, disabled, enabled, removed, removefail:N;
 ///                                              CameraExtensionPolicy.dryRunScript). The bare binary never asks
 ///                                              macOS anything: its requests and its feed are dry runs, and without
 ///                                              this it answers as macOS answers a build with no Sill Camera inside
@@ -144,7 +144,7 @@ enum DebugHooks {
     static func cameraDryRunScript() -> [(at: Double, event: CameraExtensionPolicy.Event)]? {
         guard !AppModel.bundled, let raw = UserDefaults.standard.string(forKey: "SillCameraDryRun"), !raw.isEmpty else { return nil }
         guard let script = CameraExtensionPolicy.dryRunScript(raw) else {
-            print("SillCameraDryRun ignored: it takes '<s> approval|complete|reboot|replace:A>B|fail:N|disabled|enabled|removed|removefail:N[; …]'.")
+            print("SillCameraDryRun ignored: it takes '<s> approval|complete|reboot|replace:A>B|keep:A|fail:N|disabled|enabled|removed|removefail:N[; …]'.")
             return nil
         }
         return script
@@ -701,7 +701,7 @@ enum DebugHooks {
         for sample in cameraSectionSamples() {
             for (name, appearance) in appearances {
                 render(Form { CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
-                                                  explanation: CameraExtensionPolicy.RowCopy.extensionExplanation,
+                                                  explanation: CameraExtensionPolicy.extensionExplanation(sample.state, macOS: sample.macOS),
                                                   row: CameraExtensionPolicy.extensionRow(sample.state, macOS: sample.macOS)) { _ in } }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-sillcamera-\(sample.name)-\(name).png"))
@@ -783,7 +783,7 @@ enum DebugHooks {
         for sample in samples() {
             let p = StatusText.present(snapshot: sample.snapshot, permissions: sample.permissions,
                                        startupError: sample.startupError, hasCoordinator: true, now: previewNow,
-                                       virtualDesktopOn: sample.snapshot.sillDisplay?.virtualDesktop == true)
+                                       virtualDesktopOn: sample.snapshot.sillDisplay?.virtualDesktop == true, camera: sample.camera)
             for (name, appearance) in appearances {
                 render(StatusCard(presentation: p).padding(.vertical, 4).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("card-\(sample.name)-\(name).png"))
@@ -914,6 +914,7 @@ enum DebugHooks {
         var snapshot: HostStatusSnapshot
         var permissions = PermissionState(screenRecording: true, accessibility: true)
         var startupError: String?
+        var camera: CameraExtensionState = .off(installed: false)
     }
 
     private static func samples() -> [Sample] {
@@ -985,6 +986,8 @@ enum DebugHooks {
         if var camera = list.first(where: { $0.name == "streaming" })?.snapshot {
             camera.devices[0].camera = "FaceTime"
             list.append(Sample(name: "camera", snapshot: camera))
+            camera.devices[0].camera = nil
+            list.append(Sample(name: "camera-not-started", snapshot: camera, camera: .notFed(.notFound)))
         }
         if var cameraTwo = list.first(where: { $0.name == "two" })?.snapshot, cameraTwo.devices.count == 2 {
             cameraTwo.devices[1].camera = ""
@@ -1060,6 +1063,7 @@ enum DebugHooks {
         list.append(on("not-fed-busy", .notFed(.busy)))
         list.append(on("not-fed-no-answer", .notFed(.noAnswer)))
         list.append(on("not-fed-not-found", .notFed(.notFound)))
+        list.append(on("not-fed-not-found-macos14", .notFed(.notFound), macOS: 14))
         list.append(on("not-fed-old", .notFed(.old)))
         list.append(on("not-fed-stale", .notFed(.stale)))
         list.append(on("ready", .ready))

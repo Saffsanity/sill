@@ -96,6 +96,7 @@ enum MenuBuilder {
             case .showRemoteAccess: .showSettingsTab(.remoteAccess)
             case .showDevices: .showSettingsTab(.devices)
             case .showGeneral: .showSettingsTab(.general)
+            case .showStreaming: .showSettingsTab(.streaming)
             case .pairingRequest(let name, let showing): .showPairingRequest(name: name, showing: showing)
             case .none: .none
             }

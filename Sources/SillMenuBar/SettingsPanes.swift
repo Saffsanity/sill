@@ -1149,7 +1149,7 @@ private struct PermissionsPane: View {
                 // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
                 // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
                 CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
-                                    explanation: CameraExtensionPolicy.RowCopy.extensionExplanation,
+                                    explanation: CameraExtensionPolicy.extensionExplanation(model.cameraState, macOS: CameraExtensionManager.macOS),
                                     row: CameraExtensionPolicy.extensionRow(model.cameraState, macOS: CameraExtensionManager.macOS)) {
                     CameraExtensionManager.open($0)
                 }

@@ -1611,7 +1611,7 @@ struct ConnectScreen: View {
                 RecordingNoteView(note: note)
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
         .alert("New Group", isPresented: Binding(get: { newGroupFor != nil }, set: { if !$0 { newGroupFor = nil } })) {
@@ -1764,26 +1764,28 @@ struct ConnectScreen: View {
                 }, cancel: { client.cancelPendingLink() })
                 .padding(.horizontal, 10)
                 .padding(.top, 4)
+                .transition(.opacity.lettingGo)
             } else if adding {
                 AddMacCard(client: client, layout: layout, typed: $typed, scannerMode: scannerMode, close: fold, editing: $editing)
                     .padding(.horizontal, 10)
                     .padding(.top, 4)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    .transition((reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .move(edge: .top))).lettingGo)
             } else if let id = addressCard, let mac = client.savedMac(id) {
                 // Forgotten while the card was up: the rows come back (the client's problem line
                 // never shows, the record it would name is gone).
                 AddressCard(client: client, layout: layout, mac: mac, close: foldAddress, editing: $editing)
                     .padding(.horizontal, 10)
                     .padding(.top, 4)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    .transition((reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .move(edge: .top))).lettingGo)
             } else if let mac = homeCard {
                 AddMacCard(client: client, layout: layout, typed: $typed, scannerMode: scannerMode, close: fold, editing: $editing,
                            home: mac)
                     .padding(.horizontal, 10)
                     .padding(.top, 4)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    .transition((reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .move(edge: .top))).lettingGo)
             } else {
-                rows(layout)
+                // Over a card that comes in their place until its spring is still, and touched no more.
+                Group { rows(layout) }.transition(.opacity.lettingGo)
             }
         }
     }

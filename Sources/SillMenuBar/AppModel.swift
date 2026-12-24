@@ -105,6 +105,11 @@ final class AppModel {
                                              system: cameraSystem, defaults: .standard)
         // An activation macOS completed: the feed's wait for Sill Camera's device counts from now.
         manager.onActivated = { [sink] in sink.activated() }
+        // Its switch on again in System Settings: looked for at once. And one macOS does not start, said back.
+        manager.onSwitchedOn = { [sink] in sink.switchedOn() }
+        sink.onNotStarting = { [weak manager] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { manager?.notStarting() } }
+        }
         camera = manager
         let updates = UpdateChecker(configuration: DebugHooks.updateConfiguration(testPattern: CommandLine.arguments.contains("--synthetic")),
                                     automatic: settings.updateCheck)
@@ -530,7 +535,7 @@ final class AppModel {
                            permissions: PermissionState(screenRecording: permissions.screenRecording,
                                                         accessibility: permissions.accessibility),
                            startupError: startupError, hasCoordinator: coordinator != nil, now: Date(),
-                           virtualDesktopOn: settings.config.virtualDesktop,
+                           virtualDesktopOn: settings.config.virtualDesktop, camera: cameraState,
                            pairingWindowShown: settings.showPairingWindowToScreenSharing)
     }
 

@@ -47,3 +47,38 @@ tap to the first, and whether SwiftUI draws at each of 120 beats a second.
 
 GitHub's run failed on two checks that came with the base, `mac-ethernet` (it did not compile without FrameCushion.swift) and
 `recording` (the keyboard's development record named Documents itself). Both were already fixed in 7619cda23, cherry-picked here.
+
+Third part, 2026-12-24. Noah, with both parts and every animation's rate (docs/full-rate-plan.md) on his Duo: "The only things that
+really don't [feel like 120] are opening and closing settings and opening and closing menus within settings", and "touch takes a second
+to start working when switching panels … Only when switching to the main settings". The count there: 57 to 59 places a second beside a
+screen at 104 to 113 Hz, 64 frames for a "0.35 s" move, 55 to 98 ms before the first.
+
+- Why 58: SwiftUI's animations go on only at its own display link's ticks, and it asks that link for 120 only for a view moving fast in
+  the layout, never for a geometry effect (disassembled; docs/full-rate-plan.md, "Why 58"). `FastClock` in the beat's place.
+- The touches: `AnyTransition.lettingGo`, on a menu's page and on everything else in the app that can be touched and leaves.
+- The tail: `Settling`, the same spring over at 0.45 s.
+- `MoveCount` says main's work whichever turn of the run loop did it, refreshes with nothing new, SwiftUI's steps, what it asks. New
+  harness step `touch`; one argument for each suspect (docs/BUILD-AND-RUN.md, `-SillFullRateClock`).
+- Checks: full-rate 36 rules and 49 cases (10 new text mutants, 5 compiled), settings-look (E18 to E20), settings-pane.
+
+Learned: a view that leaves by an effect with `ignoredByLayout()` is touched where it stood, all of its transition long.
+
+Verified without a device or a simulator: both configurations typecheck; the three checks; the 39 text mutants of full-rate. The
+builds, the other mutants, the touches on the simulator and the photos at rest: queued, see the handoff's
+next/settings-open/PROGRESS.md. The rate itself: only Noah's Duo says.
+
+Fourth part, 2026-12-24. The third on Noah's Duo (Debug, hdr-on-fixes-4 with c5f9490b4): Settings' first openings, every close but one
+and every page at 99 to 119 a second; every opening after the first visit to a menu's page at 56 to 60 (7 of 7). One close, right after
+a long scroll, 67.
+
+- Cause, by the console: those openings, and only those, scrolled the rows back to their place as the pane appeared
+  (docs/full-rate-plan.md, "Why every opening after a menu's page was slow"). How that slows SwiftUI on iOS is not known; on a Mac bench
+  it does not.
+- `SettingsStarts` (SettingsPlace.swift): opened as it was closed, each scroll view is made where its rows stood. `ClockWatch`
+  (FullRatePolicy.swift): SwiftUI's clock started again where it falls to half the rate. `Moves.begun`: it starts with the move.
+- 520 to 570 ms was the move's 458 to 470 and the wait before its first frame; 0.45 s stays.
+- The wait: rows known to scroll are no longer made twice at each opening. `Moves.step` (DEBUG) names what is left, tap to first frame.
+- `MoveCount` says when SwiftUI is at half the screen's rate, and which of three it is.
+- Checks: settings-look 755, 13 new mutants (C12 to C21, E21 to E23) caught; full-rate 57 cases and 38 rules, its 43 text mutants caught.
+  The app typechecks as Debug and Release. Its builds, photos, all mutants and run-all: the handoff's next/settings-open/PROGRESS.md
+  until they are written here.
