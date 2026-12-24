@@ -30,3 +30,6 @@ looks were the move's (`taskpolicy -b` on the built check failed every time). Th
 what SwiftUI drew, and wait for rest instead of a fixed time; 24 runs at once at background priority pass. Found on the way:
 "the default curve not watched" was a compiled mutant no case caught; `withAnimation` with no curve named must now be asked for
 to its end.
+
+In the third fixes test tree full-rate's mutants stopped after 4 s: three of the text ones were written into CameraChip.swift,
+which `row-toggles` (#618) takes away. They go into UnlockChip.swift now, which both branches have; 29 of 29 caught there and here.
