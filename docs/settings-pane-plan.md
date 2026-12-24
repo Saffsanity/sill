@@ -98,7 +98,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
 
 - Opening (the gear in every bar, as before): the drawer, a thumbnail's lights and the Aa ruler go, the
   person's keyboard goes down (and comes back when they close it), and the pane comes up from the bottom
-  edge, a full-screen page's motion (0.35 s; a fade under Reduce Motion).
+  edge, a full-screen page's motion (0.45 s, 0.35 s until 2026-12-24; a fade under Reduce Motion).
 - Closing (`SettingsPane.Close`): Done, Esc, ⌘. and VoiceOver's escape gesture, as before: back to the stream
   screen, the keyboard back if the pane took it down, and VoiceOver reads the screen afresh. Pair This
   iPad…, an outside sill://pair link, Take the Tour and Full Screen close it on their way to what they open

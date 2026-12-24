@@ -208,8 +208,10 @@ import UIKit
         }
         let began = CACurrentMediaTime()
         paces = []
-        // When the screen shows each picture: iOS's word, while iOS's own layer draws.
-        let luma = PictureLuma(), reader = ScreenTimes(probe)
+        // When the screen shows each picture: iOS's word, while iOS's own layer draws. The first seconds are told apart, where
+        // the picture is long enough to have others (ConnectionTest.pace).
+        let settle = seconds >= Test.Limits.settle + Double(Test.Limits.steadySeconds) ? Test.Limits.settle : 0
+        let luma = PictureLuma(), reader = ScreenTimes(probe, from: began + settle)
         let looker = client.smoothingRoute.systemDraws ? PictureLooker(client.displayView) { image, shown in
             reader.saw(image, luma, shown: shown)
         } : nil
@@ -228,9 +230,13 @@ import UIKit
             return
         }
         report.picture = stream
-        // Whole seconds of the picture alone: the first and the last closed with something else in them.
-        let whole = paces.filter { $0.at > began + 1.2 && $0.at <= ended + 0.1 }.map(\.stats)
-        frames(whole, into: &report.picture)
+        // Whole seconds of the picture alone, the steady ones judged and the first told apart.
+        let whole = paces.filter { $0.at >= began + 1 && $0.at <= ended + 0.1 }
+        let arrived = whole.map { Test.Second(at: $0.at - began, frames: Double($0.stats.fps)) }
+        let shown = whole.compactMap { p in p.stats.pace?.shown.map { Test.Second(at: p.at - began, frames: Double($0)) } }
+        report.pictureSkip = Test.frames(arrived: arrived, shown: !whole.isEmpty && shown.count == whole.count ? shown : nil,
+                                         length: ended - began, into: &report.picture)?.rawValue
+        lead(whole.filter { $0.at - began - 1 >= settle }.map(\.stats), into: &report.picture)
         report.picture.toScreen = reader.middle.map { Test.Words.tenth($0 * 1000) }
         report.picture.give = report.picture.toScreen == nil ? nil : reader.give.map { Test.Words.tenth($0 * 1000) }
     }
@@ -256,9 +262,11 @@ import UIKit
         let shown = seconds.compactMap { $0.pace?.shown }
         let counts = shown.count == seconds.count ? shown : seconds.map(\.fps)
         p.arrivedOnly = shown.count == seconds.count ? nil : true
-        var mean = Double(counts.reduce(0, +)) / Double(counts.count)
-        if let sent = p.sent { mean = min(mean, sent) }         // a second a hair longer than one
-        p.shown = Test.Words.tenth(mean)
+        p.shown = Test.Words.tenth(Double(counts.reduce(0, +)) / Double(counts.count))
+        lead(seconds, into: &p)
+    }
+
+    private func lead(_ seconds: [StreamClient.LinkStats], into p: inout Test.Picture) {
         let leads = seconds.compactMap { $0.pace?.lead }
         p.lead = leads.isEmpty ? nil : Test.Words.tenth(leads.reduce(0, +) / Double(leads.count))
     }
@@ -271,7 +279,9 @@ import UIKit
         private var soughtAt = 0.0
         private var times: [Double] = []
         private(set) var give: Double?
-        init(_ probe: ConnectionProbe) { self.probe = probe }
+        /// Pictures shown before this (CACurrentMediaTime's clock) are not counted.
+        private let from: Double
+        init(_ probe: ConnectionProbe, from: Double) { self.probe = probe; self.from = from }
 
         func saw(_ image: CVPixelBuffer, _ luma: PictureLuma, shown: Double) {
             let seek = place == nil && shown - soughtAt > 0.25
@@ -282,7 +292,7 @@ import UIKit
                 self.place = found.place
                 return found.reading
             }
-            guard let code, code.time != last, let clock = probe.clock(at: shown) else { return }
+            guard shown >= from, let code, code.time != last, let clock = probe.clock(at: shown) else { return }
             last = code.time
             let there = clock.there(shown), took = there - LatencyCode.whole(code.time, near: there)
             give = clock.error
@@ -497,8 +507,9 @@ extension ConnectionTester {
         r.device.lowPower = false; r.device.heat = "normal"; r.device.online = true; r.device.lowData = false
         r.device.model = "iPhone19,4"; r.device.system = "27.1"; r.device.app = "0.8.0 (1)"
         var m = Test.Side()
+        r.picture.encoded = 120; r.picture.arrived = 120
         m.link = "ethernet"; m.speed = 1000; m.router = trips(0.8, 1, 1.4); m.directWireless = false; m.wifiOn = true; m.firewall = "allows"
-        m.lowPower = false; m.heat = "normal"; m.online = true; m.model = "Mac16,10"; m.system = "27.3"; m.app = "0.8.0"
+        m.lowPower = false; m.heat = "normal"; m.online = true; m.model = "Mac16,10"; m.system = "27.3"; m.app = "0.8.0 (41)"
         r.between.trips = trips(4.2, 6, 9.1, 50); r.between.busy = trips(5, 9, 11.7, 40); r.between.away = false
         r.between.down = 412; r.between.up = 365; r.between.resent = 0.1
         r.picture.width = 2804; r.picture.height = 1700; r.picture.fps = 120; r.picture.mbps = 80; r.picture.bitrate = 40_000_000
@@ -515,14 +526,14 @@ extension ConnectionTester {
         case "weak":
             m.link = "wifi"; m.speed = nil; m.band = "5"; m.wifi = 6; m.channel = 36; m.width = 80; m.rate = 72; m.signal = -78; m.noise = -92
             m.router = trips(22, 90, 140); m.directWireless = true; m.wifiOn = nil
-            r.between.trips = trips(26, 90, 148, 50); r.between.down = 61; r.between.up = 48; r.picture.shown = 91; r.picture.toScreen = 58
+            r.between.trips = trips(26, 90, 148, 50); r.between.busy = trips(27, 88, 148, 40); r.between.down = 61; r.between.up = 48; r.picture.shown = 91; r.picture.arrived = 91; r.picture.toScreen = 58
         case "cable":
             r.device.link = "cable"; r.device.speed = 480; r.device.wifi = nil; r.device.quality = nil; r.device.router = nil
             m.link = "cable"; m.speed = 480; m.router = nil; r.between.trips = trips(1, 1.2, 2, 50); r.between.down = 336; r.between.up = 318
         case "away":
             r.between.away = true; r.device.link = "cellular"; r.device.cellular = "5G"; r.device.wifi = nil; r.device.router = nil; r.device.vpn = true
-            r.between.trips = trips(38, 60, 80, 50); r.between.down = 23; r.between.up = 9
-            r.picture.bitrate = 4_000_000; r.picture.fps = 60; r.picture.mbps = 4; r.picture.sent = 60; r.picture.shown = 60; r.picture.toScreen = 71
+            r.between.trips = trips(38, 60, 80, 50); r.between.busy = trips(37, 60, 80, 38); r.between.down = 23; r.between.up = 9
+            r.picture.bitrate = 4_000_000; r.picture.fps = 60; r.picture.mbps = 4; r.picture.sent = 60; r.picture.encoded = 60; r.picture.arrived = 60; r.picture.shown = 60; r.picture.toScreen = 71
         case "streaming":
             r.speedSkip = "streaming"; r.pictureSkip = "streaming"; r.between.down = nil; r.between.up = nil; r.between.resent = nil
             r.between.busy = nil; r.picture = Test.Picture()

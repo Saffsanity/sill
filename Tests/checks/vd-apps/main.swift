@@ -282,12 +282,24 @@ if let t = said.apps {
     check(VA.bring(9002, 9002, virtualDesktop: vdD, area: r(1512, 33, 1218, 767), screens: screens, on: &m.mac, homes: &homes3)
           == .moved(r(1512, 33, 1218, 767)), "test apps: the said window brought over through the same rule, made to fit")
 }
+// One of one size, and one running without a window (Noah's Calculator and Dock cases, 2026-12-24).
+if var t = VA.TestApps.parse("Calculator:closed:230x408@200,150:1:fixed;Maps:open:900x600@40,60:fixed;Safari:bare:1100x700@200,150:2") {
+    check(t.apps.map(\.fixed) == [true, true, false] && t.apps.map(\.bare) == [false, false, true] && t.apps.map(\.open) == [false, true, false]
+          && t.app("me.saffer.sill.test.safari")?.after == 2 && t.mac.fixed == [9002], "test apps: of one size, and running without a window")
+    check(!t.mac.put(9002, at: r(100, 100, 1000, 700)) && t.mac.frames[9002] == r(100, 100, 900, 600)
+          && t.mac.setSize(9002, CGSize(width: 1000, height: 700)) == .refused(-25200) && t.mac.put(9002, at: r(5, 6, 900, 600)) && t.mac.frames[9002] == r(5, 6, 900, 600),
+          "test apps: one of one size takes a place and no other size")
+    check(t.appear("me.saffer.sill.test.safari") && t.mac.frames[9003] == r(200, 150, 1100, 700), "test apps: one without a window shows one when asked")
+} else { check(false, "test apps: of one size, or without a window: parsed") }
+check(VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": "Safari:bare:1100x700@200,150:2"], testHost: true, on: true).line?.hasPrefix("Test apps: Safari (without a window) said") == true,
+      "test apps: one without a window, said so")
 check(VA.TestApps.asBeforeLine(app: "Notes") == "Test apps: Notes picked as before: its first window would stream alone (TEST ONLY: nothing opened or picked).",
       "test apps: picked as before, said")
 for bad in ["Notes", "Notes:open", "Notes:open:1100x700", "Notes:open:0x700@1,1", "Notes:open:1100x700@a,1", "Notes:open:1100x700@1,1:bounce",
             "Notes:closed:never:2", "Notes:closed:1100x700@200,150", "Notes:closed:1100x700@200,150:61", "Notes:closed:1100x700@200,150:-1",
             "No tes:open:1100x700@1,1", "Notes:open:1100x700@1,1;notes:open:1100x700@1,1", "wait=0;Notes:closed:never", "wait=121;Notes:closed:never",
-            "wait=3", "Notes:shut:never", ":open:1100x700@1,1", "Notes:open:1100x700@1,1,2"] {
+            "wait=3", "Notes:shut:never", ":open:1100x700@1,1", "Notes:open:1100x700@1,1,2",
+            "Notes:closed:1100x700@200,150:1:full", "Notes:bare:never", "Notes:bare:1100x700@200,150"] {
     check(VA.TestApps.parse(bad) == nil, "test apps: \(bad) refused whole")
 }
 check(VA.TestApps.read(environment: [:], testHost: true, on: true).apps == nil && VA.TestApps.read(environment: [:], testHost: true, on: true).line == nil,

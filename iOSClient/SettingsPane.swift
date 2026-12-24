@@ -228,8 +228,10 @@ enum SettingsPane {
 
     // MARK: - Closing
 
-    /// The pane's motion: up from the bottom edge as it opens, down as it closes; a fade under Reduce Motion.
-    static let openSeconds: Double = 0.35
+    /// The pane's motion: up from the bottom edge as it opens, down as it closes; a fade under Reduce Motion. A menu's page
+    /// comes and goes in `openSeconds` too. They are over then (`Animation.settling`): the spring of "0.35 s" they were until
+    /// 2026-12-24 looked at rest by then and went on for 1.1 s.
+    static let openSeconds: Double = 0.45
     static let closeSeconds: Double = 0.25
 
     /// How far the pane comes up and goes down: its own height, and the ground it has over that, under the status bar

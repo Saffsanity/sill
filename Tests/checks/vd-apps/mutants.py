@@ -118,18 +118,22 @@ MUTANTS = [
      "                guard f.count >= 3, !f[0].isEmpty,"),
     ("T3 a name twice", "apps", "                      t.app(bundleID(f[0])) == nil else { return nil }", "                      true else { return nil }"),
     ("T4 never with more after it", "apps", "                case (\"closed\", 3) where f[2] == \"never\":", "                case (\"closed\", _) where f[2] == \"never\":"),
-    ("T5 any seconds", "apps", "guard let r = rect(f[2]), let s = Double(f[3]), s.isFinite, s >= 0, s <= 60 else { return nil }",
-     "guard let r = rect(f[2]), let s = Double(f[3]) else { return nil }"),
+    ("T5 any seconds", "apps", "guard let r = rect(f[2]), let s = Double(f[3]), s.isFinite, s >= 0, s <= 60,",
+     "guard let r = rect(f[2]), let s = Double(f[3]),"),
     ("T6 refuses never said", "apps", "                        case \"refuses\": app.refuses = true", "                        case \"refuses\": break"),
-    ("T7 a word not known taken", "apps", "                        case \"full\": app.fullScreen = true\n                        default: return nil",
-     "                        case \"full\": app.fullScreen = true\n                        default: break"),
+    ("T7 a word not known taken", "apps", "                        case \"fixed\": app.fixed = true\n                        default: return nil",
+     "                        case \"fixed\": app.fixed = true\n                        default: break"),
+    ("T16 fixed never said", "apps", "                        case \"fixed\": app.fixed = true", "                        case \"fixed\": break"),
+    ("T17 any word after a closed app's seconds", "apps", ", f.count == 4 || f[4] == \"fixed\" else { return nil }", " else { return nil }"),
+    ("T18 one without a window as one not running", "apps", "; app.bare = f[1] == \"bare\"", ""),
+    ("T19 one of one size sized", "apps", "            frames[w] = fixed.contains(w) ? CGRect(origin: frame.origin, size: old.size) : frame", "            frames[w] = frame"),
     ("T8 no app at all taken", "apps", "            guard !t.apps.isEmpty else { return nil }\n", ""),
     ("T9 the open ones not on screen", "apps", "            for a in t.apps where a.open { t.mac.show(a) }\n", ""),
     ("T10 a frame of no size taken", "apps", "guard wh.count == 2, xy.count == 2, wh[0] > 0, wh[1] > 0,", "guard wh.count == 2, xy.count == 2,"),
     ("T11 taken on any host", "apps", "            guard testHost, on else {", "            guard on else {"),
     ("T12 no menu bar", "apps", "            return CGRect(x: d.minX, y: d.minY + Self.menuBar, width: d.width, height: max(0, d.height - Self.menuBar))",
      "            return d"),
-    ("T13 a refusing window moved", "apps", "            if refuses.contains(w) { return false }\n            frames[w] = frame", "            frames[w] = frame"),
+    ("T13 a refusing window moved", "apps", "            if refuses.contains(w) { return false }\n", ""),
     ("T14 full screen never left", "apps", "            fullScreen.remove(w)\n            return true", "            return true"),
     ("T15 a closed app's window never appears", "apps", "            guard let a = app(bundleID), a.frame != nil else { return false }\n            mac.show(a)",
      "            guard let a = app(bundleID), a.frame != nil else { return false }"),
@@ -139,6 +143,7 @@ MUTANTS = [
     # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
     ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
 ]
+if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[0].split()[0] in sys.argv[1:]]   # only those, by their first word
 caught = 0
 for name, key, old, new in MUTANTS:
     src = open(FILES[key]).read()
