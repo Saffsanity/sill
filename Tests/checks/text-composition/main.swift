@@ -708,6 +708,13 @@ check("a key going down does (an arrow, a shortcut, a modifier)",
 check("a key going up does not", !R.movesCaret(.key(hidUsage: 0x50, down: false, modifiers: 0)))
 check("typed text does not, a backspace among it",
       !R.movesCaret(.text("a")) && !R.movesCaret(.text("\u{8}")) && !R.movesCaret(.text("send the build")) && !R.movesCaret(.text("你好")))
+check("nor does a switch of the Mac's input source (issue #482): what was typed before it is still revised",
+      !R.movesCaret(.inputSource(language: "zh-Hans")) && !R.movesCaret(.inputSource(language: nil)))
+check("a key of the function row as its icon says (issue #297) does where it takes the typing elsewhere: Spotlight, Mission Control, dictation",
+      ["spotlight", "missionControl", "dictation"].allSatisfy { R.movesCaret(.specialKey(name: $0, modifiers: 0)) })
+check("and not where it does not: brightness, Do Not Disturb, the media keys, the volume",
+      ["brightnessDown", "brightnessUp", "doNotDisturb", "rewind", "playPause", "fastForward", "mute", "volumeDown", "volumeUp"]
+          .allSatisfy { !R.movesCaret(.specialKey(name: $0, modifiers: 0)) })
 check("nor does a Return or a Tab typed as text: what was typed is kept, what came before it made final (the fence)",
       !R.movesCaret(.text("\n")) && !R.movesCaret(.text("\t")) && !R.movesCaret(.text("\r"))
       && !R.movesCaret(.text("dear Ann,\nthanks")) && !R.movesCaret(.text("a\r\nb")))
@@ -759,8 +766,9 @@ check("the modifier bits are UIKeyModifierFlags'", R.shift == 1 << 17 && R.contr
 // MARK: - Who types a hardware keyboard's characters (KeyTyping, #162's letters)
 
 typealias T = KeyTyping
-func typing(_ mode: String?, _ keyboards: [String] = [], composing: Bool = false, latched: Bool = false, macRepeats: Bool = true) -> T {
-    T.of(inputMode: mode, keyboards: keyboards, composing: composing, latched: latched, macRepeats: macRepeats)
+func typing(_ mode: String?, _ keyboards: [String] = [], composing: Bool = false, latched: Bool = false, macRepeats: Bool = true,
+            switching: Bool = false) -> T {
+    T.of(inputMode: mode, keyboards: keyboards, composing: composing, latched: latched, macRepeats: macRepeats, switching: switching)
 }
 // The Latin alphabet typed directly: the Mac types (its own layout, dead keys and key repeat).
 let latin = ["en-US", "en", "en-GB", "en-AU", "en_US", "fr-FR", "fr-CA", "de-DE", "de-CH", "es-ES", "es-MX", "pt-BR", "it-IT",
@@ -826,6 +834,198 @@ check("…and are then", setUpAsked == 1)
 check("the Mac repeats held keys from keyRepeat 1 on, a later generation too; nil and 0 never",
       !T.macRepeats(keyRepeat: nil) && !T.macRepeats(keyRepeat: 0) && T.macRepeats(keyRepeat: 1) && T.macRepeats(keyRepeat: 2)
       && T.macRepeats(keyRepeat: 7))
+
+// MARK: - A keyboard switch not yet arrived (KeyboardSwitchWait)
+
+// While a switch waits, iPadOS's text system types whatever the (stale) keyboard says: the letters typed right
+// after ⌃Space or Caps Lock from English to Zhuyin reach its input method, not the Mac as Latin keys.
+check("a switch waiting: iPadOS types, even for a Latin keyboard (the one before the switch)",
+      typing("en-US", switching: true) == .text && typing(nil, ["en-US"], switching: true) == .text
+      && typing("fr-FR", switching: true) == .text)
+check("…marked text still the input method's", typing("en-US", composing: true, switching: true) == .composing)
+check("…and no switch waiting leaves the Latin keyboard's keys to the Mac", typing("en-US", switching: false) == .keys)
+typealias W = KeyboardSwitchWait
+var wait = W()
+check("nothing waited for at first", !wait.waiting(at: 100))
+wait.pressed(at: 100, capsLock: false)
+check("a switch pressed: waited for at once and until just before the limit",
+      wait.waiting(at: 100) && wait.waiting(at: 100.05) && wait.waiting(at: 100 + W.limit - 0.001))
+check("…not past the limit (a press that changed nothing)", !wait.waiting(at: 100 + W.limit) && !wait.waiting(at: 200))
+check("…nor at a time before the press", !wait.waiting(at: 99.9))
+wait.changed()
+check("iPadOS said the keyboard changed: no longer waited for", !wait.waiting(at: 100.05) && wait.since == nil)
+wait.pressed(at: 300, capsLock: false); wait.pressed(at: 300.8, capsLock: false)
+check("a second switch waits from its own press", wait.waiting(at: 300.8 + W.limit - 0.001) && !wait.waiting(at: 300.8 + W.limit))
+check("the limit outlasts the simulator's 0.8 to 1 s, and is two seconds at most", W.limit > 1.0 && W.limit <= 2.0)
+let twoLanguages = ["en-US", "zh-Hant", "emoji"]
+check("⌃Space with keyboards in two languages may switch, with one not",
+      W.maySwitch(usage: R.space, modifiers: R.control, keyboards: twoLanguages)
+      && !W.maySwitch(usage: R.space, modifiers: R.control, keyboards: ["en-US", "emoji"]))
+check("Caps Lock with a Latin keyboard and an input method's or another script's may switch (to/from Latin)",
+      W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: twoLanguages)
+      && W.maySwitch(usage: W.capsLock, modifiers: 1 << 16, keyboards: twoLanguages)
+      && W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["en-US", "ja-JP"])
+      && W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["ru-RU", "en-US"]))
+check("…with Latin keyboards alone, or one keyboard, it only turns capitals on",
+      !W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["en-US", "en-GB", "dictation"])
+      && !W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["en-US", "fr-FR"])
+      && !W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["zh-Hant", "emoji"]))
+check("Caps Lock with ⇧, ⌃, ⌥ or ⌘ held, and other keys, never",
+      [R.shift, R.control, R.option, R.command].allSatisfy { !W.maySwitch(usage: W.capsLock, modifiers: $0, keyboards: twoLanguages) }
+      && !W.maySwitch(usage: 0x04, modifiers: 0, keyboards: twoLanguages) && !W.maySwitch(usage: R.space, modifiers: 0, keyboards: twoLanguages))
+var switchKeyboardsAsked = 0
+func switchKeyboards() -> [String] { switchKeyboardsAsked += 1; return twoLanguages }
+_ = W.maySwitch(usage: 0x04, modifiers: 0, keyboards: switchKeyboards())
+_ = W.maySwitch(usage: W.capsLock, modifiers: R.command, keyboards: switchKeyboards())
+check("the keyboards are asked for only for Caps Lock alone and ⌃Space", switchKeyboardsAsked == 0)
+check("Caps Lock's usage", W.capsLock == 0x39)
+
+// Caps Lock with keyboards in two languages may only make capitals: the next key's caps lock flag says so, and nothing is
+// waited for any more (#534's defect: a key held in those two seconds never repeated on the Mac).
+let on = R.capsLock, uA: UInt16 = 0x04, uMinus: UInt16 = 0x2D, uShift: UInt16 = 0xE1
+check("the flag's bit is UIKeyModifierFlags'", on == 1 << 16)
+/// Caps Lock at 100 s with capitals as the key before it said (nil: none did), then a key `after` seconds later: whether a
+/// switch is still waited for.
+func waits(before: Bool?, now: Bool, after: Double = 0.2, _ usage: UInt16 = 0x04, extra: UInt64 = 0) -> Bool {
+    var w = W()
+    if let before { w.key(uA, modifiers: before ? on : 0, at: 99) }
+    w.pressed(at: 100, capsLock: true)
+    w.key(usage, modifiers: (now ? on : 0) | extra, at: 100 + after)
+    return w.waiting(at: 100 + after)
+}
+check("capitals went on: no switch", !waits(before: false, now: true) && !waits(before: false, now: true, uMinus) && !waits(before: false, now: true, extra: R.shift))
+check("capitals went off: no switch", !waits(before: true, now: false))
+check("capitals on, and no key before to compare with: no switch", !waits(before: nil, now: true))
+check("capitals as they were: it may be a switch", waits(before: false, now: false) && waits(before: true, now: true) && waits(before: nil, now: false))
+check("a key a moment after Caps Lock may still carry its flag for a switch: not judged", waits(before: false, now: true, after: 0.05) && waits(before: false, now: true, after: W.settles - 0.001)
+      && !waits(before: false, now: true, after: W.settles + 0.001))
+check("the text system deals with a press in 20 to 90 ms", W.settles > 0.09 && W.settles <= 0.15)
+check("a modifier's own key says nothing of capitals, nor Caps Lock's", waits(before: false, now: true, uShift) && waits(before: false, now: true, 0xE7) && waits(before: false, now: true, W.capsLock))
+do {
+    var w = W()
+    w.key(uA, modifiers: 0, at: 99); w.pressed(at: 100, capsLock: true); w.key(uA, modifiers: on, at: 100.05); w.key(uA, modifiers: on, at: 100.3)
+    check("a key not judged is not compared with: the next one tells", !w.waiting(at: 100.3))
+    w = W()
+    w.pressed(at: 100, capsLock: false); w.key(uA, modifiers: on, at: 100.2)
+    check("capitals say nothing of ⌃Space", w.waiting(at: 100.2))
+    w = W()
+    w.pressed(at: 100, capsLock: false); w.pressed(at: 100.3, capsLock: true); w.key(uA, modifiers: on, at: 100.6)
+    check("nor when Caps Lock came while ⌃Space was waited for", w.waiting(at: 100.6))
+    w.changed(); w.pressed(at: 101, capsLock: true); w.key(uA, modifiers: 0, at: 101.2)
+    check("but once that is over they do", !w.waiting(at: 101.2))
+    w = W()
+    w.pressed(at: 100, capsLock: true); w.pressed(at: 100.3, capsLock: true); w.key(uA, modifiers: on, at: 100.6)
+    check("Caps Lock again while it is waited for is Caps Lock all the same", !w.waiting(at: 100.6))
+    w = W()
+    w.key(uA, modifiers: on, at: 99); w.letGo(); w.pressed(at: 100, capsLock: true); w.key(uA, modifiers: on, at: 100.2)
+    check("the state before the stream let go of the keyboard is forgotten", !w.waiting(at: 100.2))
+}
+
+// The text system types a letter as it is: the switch went to a Latin keyboard, before iPadOS says so, and that letter, still
+// held, goes to the Mac as the key.
+let uP: UInt16 = 0x13, uT: UInt16 = 0x17, uL: UInt16 = 0x0F
+/// A switch pressed at 100 s, then keys given to the text system from 100.1 s on, a tenth of a second apart.
+func given(_ keys: [(UInt16, String)], modifiers: UInt64 = 0, _ keyboards: [String] = twoLanguages) -> W {
+    var w = W(); w.pressed(at: 100, capsLock: false)
+    for (i, (usage, text)) in keys.enumerated() { w.gave(usage, characters: text, modifiers: modifiers, at: 100.1 + Double(i) / 10, keyboards: keyboards) }
+    return w
+}
+do {
+    var w = given([(uP, "p")])
+    check("nothing said yet", w.waiting(at: 100.11) && !w.inLatin(at: 100.11))
+    check("p typed as it is, its key still down: the key goes", w.typed("p", at: 100.12) == .key(uP))
+    check("…and the Mac types, though iPadOS still says the keyboard before", !w.waiting(at: 100.12) && w.inLatin(at: 100.12) && w.inLatin(at: 101.9) && w.recent(at: 100.12))
+    check("…not past the limit, should iPadOS never say", !w.inLatin(at: 102) && !w.recent(at: 102))
+    check("iPadOS types it again, as it repeats: nothing goes", w.typed("p", at: 100.6) == .again)
+    check("its release is the text system's too, once", w.released(uP, at: 101) && !w.released(uP, at: 101.01))
+    check("a repeat that comes a moment after the release: nothing", w.typed("p", at: 101.05) == .again)
+    check("a p typed later is typed", w.typed("p", at: 101.01 + W.echo) == .text)
+    var said = given([(uP, "p")]); _ = said.typed("p", at: 100.12); said.changed()
+    check("iPadOS says so: its word counts from then on", !said.inLatin(at: 100.2) && !said.waiting(at: 100.2) && !said.recent(at: 100.2))
+    var again = given([(uP, "p")]); _ = again.typed("p", at: 100.12); _ = again.released(uP, at: 100.2); again.pressed(at: 100.25, capsLock: false)
+    check("another switch: waited for anew", again.waiting(at: 100.26) && !again.inLatin(at: 100.26))
+    again.gave(uP, characters: "p", modifiers: 0, at: 100.3, keyboards: twoLanguages)
+    check("…and what it types is no repeat of the key before it", again.typed("p", at: 100.32) == .key(uP))
+}
+do {
+    var w = given([(uP, "p")])
+    check("let go before it is typed: no key to share", !w.released(uP, at: 100.15))
+    check("…its text goes, and says as much of the keyboard", w.typed("p", at: 100.16) == .text && w.inLatin(at: 100.16) && !w.waiting(at: 100.16))
+    // Two keys, the second given while the first is still to be typed.
+    w = given([(uT, "t"), (uP, "p")])
+    check("the first typed: the second is still to come, and no key overtakes it", w.typed("t", at: 100.21) == .key(uT) && w.waiting(at: 100.21) && w.inLatin(at: 100.21))
+    check("…then it is the key too, and nothing is waited for", w.typed("p", at: 100.22) == .key(uP) && !w.waiting(at: 100.22))
+    w = given([(uT, "t"), (uP, "p")]); _ = w.typed("t", at: 100.21)
+    check("a key the text system never types holds the others up for a moment alone", w.waiting(at: 100.19 + W.patience) && !w.waiting(at: 100.21 + W.patience))
+    check("the patience outlasts the simulator's 20 to 90 ms", W.patience > 0.09 && W.patience <= 0.25)
+    // A letter twice, the first let go: each text its own key.
+    w = given([(uL, "l")]); _ = w.released(uL, at: 100.15); w.gave(uL, characters: "l", modifiers: 0, at: 100.18, keyboards: twoLanguages)
+    check("l twice: the first as text, the second, held, as the key", w.typed("l", at: 100.19) == .text && w.typed("l", at: 100.2) == .key(uL))
+    // Another Latin layout than UIKit had for the keys (a French keyboard's A is where Q is): out of turn, so as text.
+    w = given([(uA, "a"), (0x14, "q")])
+    check("letters that are not their keys' say nothing, and go as text", w.typed("q", at: 100.21) == .text && w.typed("a", at: 100.22) == .text && w.waiting(at: 100.22) && !w.inLatin(at: 100.22))
+    w = given([(0x14, "a")])
+    check("but by the characters UIKit has for a key it is that key's", w.typed("a", at: 100.12) == .key(0x14))
+    for before in ["ㄣ", "з", ""] {
+        w = given([(uP, before)])
+        check("UIKit still had the keyboard before (\(before.debugDescription)): p is P's all the same", w.typed("p", at: 100.12) == .key(uP) && w.inLatin(at: 100.12))
+    }
+    w = given([(uMinus, "´"), (uT, "t")])
+    check("a key before it that typed nothing is over with it", w.typed("t", at: 100.21) == .key(uT) && !w.waiting(at: 100.22))
+    w = given([(uMinus, "-"), (uT, "t")])
+    check("a point typed is the point's, and says nothing", w.typed("-", at: 100.2) == .text && !w.inLatin(at: 100.2) && w.typed("t", at: 100.21) == .key(uT))
+    w = given([(uMinus, "-")]); _ = w.typed("-", at: 100.11); w.changed()
+    check("a point typed is no longer waited for", !w.waiting(at: 100.12))
+    w = given([(0x2A, "")]); w.dealt(composes: false); w.changed()
+    check("nor is a backspace that deleted", !w.waiting(at: 100.12))
+    w = given([(uShift, "")]); w.changed()
+    check("Shift's own key types nothing: not waited for", !w.waiting(at: 100.11))
+}
+// What says nothing of the keyboard: every other key, a capital, another script's letter, a letter an input method composes, or
+// with a keyboard set up that composes in the Latin alphabet.
+for (what, w, text) in [("a digit", given([(0x1E, "1")]), "1"), ("a point", given([(uMinus, "-")]), "-"), ("a capital", given([(uP, "P")], modifiers: R.shift), "P"),
+                        ("capitals on", given([(uP, "P")], modifiers: on), "P"), ("⇧ with capitals on", given([(uP, "p")], modifiers: on | R.shift), "p"),
+                        ("a Russian letter", given([(uP, "з")]), "з"), ("a letter's key that types a point", given([(uP, ";")]), ";"),
+                        ("Vietnamese set up", given([(uP, "p")], ["en-US", "vi-VN", "zh-Hant"]), "p"), ("Hawaiian set up", given([(uP, "p")], ["haw", "ru-RU", "en-US"]), "p"),
+                        ("a key that was not given to it", given([]), "p")] {
+    var w = w
+    check("\(what) says nothing of the keyboard, and goes as text", w.typed(text, at: 100.12) == .text && !w.inLatin(at: 100.12) && w.waiting(at: 100.12))
+}
+do {
+    var w = given([(uP, "p"), (uT, "t")]); w.dealt(composes: true)
+    check("an input method composes: no letter given to it is a Latin keyboard's", w.typed("t", at: 100.21) == .text && w.waiting(at: 100.21) && !w.inLatin(at: 100.21))
+    w = given([(0x2A, ""), (uT, "t")]); w.dealt(composes: false)
+    check("a backspace is over with its key, and says nothing", w.typed("t", at: 100.21) == .key(uT))
+    w = given([(uP, "p")]); w.pressed(at: 100.11, capsLock: true)
+    check("a letter given before another switch says nothing of that one", w.typed("p", at: 100.12) == .text && !w.inLatin(at: 100.12))
+    w = given([(uP, "p")]); _ = w.typed("p", at: 100.12); w.letGo()
+    check("the stream let go of the keyboard: nothing is shared any more", !w.released(uP, at: 100.3) && w.typed("p", at: 100.31) == .text)
+    w = given([(uP, "p")]); w.letGo()
+    check("…nor given", w.typed("p", at: 100.12) == .text && !w.inLatin(at: 100.12))
+    w = given([(uP, "p")]); w.changed()
+    check("iPadOS's word came first: a key given before it is still the key, and its word counts", w.typed("p", at: 100.12) == .key(uP) && !w.inLatin(at: 100.12))
+}
+var composersAsked = 0
+func composers() -> [String] { composersAsked += 1; return twoLanguages }
+do {
+    var w = W(); w.pressed(at: 100, capsLock: false)
+    w.gave(uMinus, characters: "-", modifiers: 0, at: 100.1, keyboards: composers()); w.gave(uP, characters: "P", modifiers: R.shift, at: 100.2, keyboards: composers())
+    check("the keyboards are asked for only for a letter that could tell", composersAsked == 0)
+    w.gave(uP, characters: "p", modifiers: 0, at: 100.3, keyboards: composers())
+    check("…and are for it", composersAsked == 1)
+}
+check("the keyboards that compose in the Latin alphabet, by their languages", T.composesLatin("vi-VN") && T.composesLatin("haw-US") && !T.composesLatin("en-US") && !T.composesLatin("zh-Hans"))
+
+// Where the input view uses it (iOSClient/InputOverlay.swift, as text: it needs UIKit).
+let overlay = (try? String(contentsOfFile: "iOSClient/InputOverlay.swift", encoding: .utf8)) ?? ""
+func comes(_ first: String, before second: String) -> Bool {
+    guard let a = overlay.range(of: first), let b = overlay.range(of: second, range: a.upperBound..<overlay.endIndex) else { return false }
+    return a.lowerBound < b.lowerBound
+}
+check("each key's flags are looked at before who types it is asked", comes("switchWait.key(UInt16(key.keyCode.rawValue)", before: "let typing = keyTyping\n"))
+check("what the text system is given, and types, backspaces and composes", overlay.contains("switchWait.gave(usage, characters: key.characters") && overlay.contains("if typedInSwitch(text) { return }")
+      && comes("\"deleteBackward\" +", before: "switchWait.dealt(composes: false)\n") && comes("func setMarkedText", before: "switchWait.dealt(composes: true)\n"))
+check("both hear a shared key come up, and nothing stays shared once the stream lets go", overlay.contains("if shared { unhandled.insert(press) }") && overlay.contains("keyMap.letGo()\n        switchWait.letGo()"))
 
 // MARK: - Random edit sequences
 
@@ -1066,6 +1266,26 @@ let joining = randomRuns(5_000, alphabet: ["a", "e", "\u{301}", "👍", "\u{1F3F
 check("5,000 seeded random sequences with combining marks and skin tones: the Mac's text is what was sent",
       joining.fails == 0 && joining.fenced == 0 && joining.refused == 0)
 check("…\(joining.replaced) selections among them replaced", joining.replaced > 500)
+
+// Dictated Line Breaks across a chat box's lines (SoftNewlines.Gate.answered): the fence goes back, only from
+// where it is and never forward; `changes(before:)` asks of any place what `refusal` asks of the fence.
+do {
+    var c = TextComposition()
+    _ = c.insert("one\ntwo")
+    check("R1 a line break sets the fence after it", c.fence == 4)
+    check("R2 the fence goes back from where it is", c.reopen(at: 4, to: 0) && c.fence == 0)
+    check("R3 a correction across the reopened break goes",
+          c.replace(NSRange(location: 0, length: 7), with: "One\ntwo") == [.backspaces(7), .text("One\ntwo")])
+    check("R4 and the break it typed sets the fence again", c.fence == 4)
+    check("R5 never from elsewhere than the fence", !c.reopen(at: 3, to: 0) && c.fence == 4)
+    check("R6 never forward", !c.reopen(at: 4, to: 6) && c.fence == 4)
+    check("R7 never before the start", !c.reopen(at: 4, to: -1) && c.fence == 4)
+    check("R8 a correction of the first line changes before the break", c.changes(before: 4, NSRange(location: 0, length: 3), with: "ONE"))
+    check("R9 one after it does not", !c.changes(before: 4, NSRange(location: 4, length: 3), with: "TWO"))
+    check("R10 one that leaves the first line as it is does not, wherever its range starts",
+          !c.changes(before: 4, NSRange(location: 0, length: 7), with: "One\ntwo, three"))
+    check("R11 a place past the end is the end", c.changes(before: 99, NSRange(location: 6, length: 1), with: "O"))
+}
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

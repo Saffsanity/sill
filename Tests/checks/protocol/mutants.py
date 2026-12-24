@@ -4,6 +4,11 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
+    ("a header's time as it came", "StreamMessage.swift", "{ ts.isFinite && abs(ts) < 1e11 ? ts : 0 }", "{ ts }"),
+    ("a header's time thousands of years away", "StreamMessage.swift", "{ ts.isFinite && abs(ts) < 1e11 ? ts : 0 }", "{ ts.isFinite ? ts : 0 }"),
+    ("a cursor of no size", "Viewport.swift", "        guard f(2) > 0, f(3) > 0, f(2) <= maxPoints", "        guard f(2) <= maxPoints"),
+    ("a cursor of any size", "Viewport.swift", "f(2) > 0, f(3) > 0, f(2) <= maxPoints, f(3) <= maxPoints,", "f(2) > 0, f(3) > 0,"),
+    ("a cursor's hotspot anywhere", "Viewport.swift", ", abs(f(0)) <= maxPoints, abs(f(1)) <= maxPoints else { return nil }", " else { return nil }"),
     ("reverse scrolling never reverses", "ScrollDirection.swift", "reversed && reversible(source) ? -1 : 1", "false && reversible(source) ? -1 : 1"),
     ("reverse scrolling turns every source around", "ScrollDirection.swift", "reversed && reversible(source) ? -1 : 1", "reversed ? -1 : 1"),
     ("reverse scrolling on for fingers with the switch off", "ScrollDirection.swift", "reversed && reversible(source) ? -1 : 1", "reversible(source) ? -1 : 1"),
@@ -17,6 +22,15 @@ MUTANTS = [
     ("reverse scrolling turns a wheel around", "ScrollDirection.swift",
      "case .finger, .pad: return true\n        case .trackpad, .wheel: return false", "case .finger, .pad, .wheel: return true\n        case .trackpad: return false"),
     ("a pinch's phase spelled otherwise on the wire", "Input.swift", "    case began, changed, ended\n}\n\npublic enum Pinch {", "    case began = \"begin\", changed, ended\n}\n\npublic enum Pinch {"),
+    ("a switch's language named otherwise on the wire", "Input.swift", "    case inputSource(language: String?)\n", "    case inputSource(language: String?)\n    enum InputSourceCodingKeys: String, CodingKey { case language = \"lang\" }\n"),
+    ("a special key's name named otherwise on the wire", "Input.swift", "    case specialKey(name: String, modifiers: UInt64)\n", "    case specialKey(name: String, modifiers: UInt64)\n    enum SpecialKeyCodingKeys: String, CodingKey { case name = \"key\", modifiers }\n"),
+    ("the input source's generation 2", "InputSource.swift", "public static let generation = 1", "public static let generation = 2"),
+    ("a later generation's Mac sent no switch", "InputSource.swift", "(generation ?? 0) >= 1", "generation == 1"),
+    ("a Mac that says nothing sent a switch", "InputSource.swift", "(generation ?? 0) >= 1", "(generation ?? 1) >= 1"),
+    ("a tag of any length", "InputSource.swift", "(1...longestTag).contains(language.utf8.count)", "!language.isEmpty"),
+    ("an empty tag", "InputSource.swift", "(1...longestTag).contains(language.utf8.count)", "language.utf8.count <= longestTag"),
+    ("a tag with an underscore", "InputSource.swift", "|| $0 == 0x2D })", "|| $0 == 0x2D || $0 == 0x5F })"),
+    ("a tag with a line's end", "InputSource.swift", "|| $0 == 0x2D })", "|| $0 == 0x2D || $0 == 0x0A })"),
     ("the pinch's generation 2", "Input.swift", "    public static let generation = 1\n}\n\npublic enum ScrollPhase", "    public static let generation = 2\n}\n\npublic enum ScrollPhase"),
     ("Off is not offered", "TextScale.swift", "offered ? [off] + scales : scales", "scales"),
     ("Off is always offered", "TextScale.swift", "offered ? [off] + scales : scales", "[off] + scales"),
@@ -32,9 +46,11 @@ MUTANTS = [
     ("Off on the virtual display", "TextScale.swift", "if case .window = source, let staged = onVirtualDisplay { return !staged }", "if case .window = source, let staged = onVirtualDisplay { return staged || !staged }"),
     ("in place, the setting decides", "TextScale.swift", "if case .window = source, let staged = onVirtualDisplay { return !staged }", "if case .window = source, let staged = onVirtualDisplay, staged { return false }"),
     ("the Desktop's stream decides", "TextScale.swift", "if case .window = source, let staged = onVirtualDisplay { return !staged }", "if let staged = onVirtualDisplay { return !staged }"),
-    ("Aa usable over the Desktop", "TextScale.swift", "if case .window = source { return true }\n        return false", "return source != .none"),
-    ("Aa usable with nothing streaming", "TextScale.swift", "if case .window = source { return true }\n        return false", "return source != .desktop"),
-    ("Aa never usable", "TextScale.swift", "if case .window = source { return true }\n        return false", "return false"),
+    ("Aa usable over the Desktop", "TextScale.swift", "if case .window = source { return !fullScreen }\n        return false", "return source != .none && !fullScreen"),
+    ("Aa usable with nothing streaming", "TextScale.swift", "if case .window = source { return !fullScreen }\n        return false", "return source != .desktop && !fullScreen"),
+    ("Aa never usable", "TextScale.swift", "if case .window = source { return !fullScreen }\n        return false", "return false"),
+    ("Aa usable in the Mac's full screen", "TextScale.swift", "if case .window = source { return !fullScreen }", "if case .window = source { return true }"),
+    ("the hint in full screen loses it", "TextScale.swift", 'fullScreenHint = "Available once the window is out of full screen."', 'fullScreenHint = "Available for a window."'),
     ("the dimmed hint loses its window", "TextScale.swift", 'unavailableHint = "Available for a window."', 'unavailableHint = "Unavailable."'),
     ("1× titled 1.×", "TextScale.swift", '        if text.hasSuffix(".") { text.removeLast() }\n', ''),
     ("Damm table entry swapped", "Pairing.swift", "[7, 0, 9, 2, 1, 5, 4, 8, 6, 3]", "[7, 0, 9, 2, 1, 5, 4, 8, 3, 6]"),
@@ -73,6 +89,8 @@ MUTANTS = [
     ("kind 43: the epoch clamped, not wrapped", "Audio.swift", "d.appendBigEndian(UInt16(truncatingIfNeeded: epoch))", "d.appendBigEndian(UInt16(clamping: epoch))"),
     ("kind 43: an unknown type read as packets", "Audio.swift", "        case typePackets:\n            guard payload.count", "        case typePackets, 3:\n            guard payload.count"),
     ("kind 43: only the first packet read", "Audio.swift", "            for _ in 0..<count {", "            for _ in 0..<1 {"),
+    ("kind 62 as 254 (Connection Test)", "StreamMessage.swift", "    case connectionTest = 62 ", "    case connectionTest = 254 "),
+    ("kind 58 as 57 (Stats for Nerds)", "StreamMessage.swift", "    case macStats = 58 ", "    case macStats = 57 "),
 ]
 results = []
 for name, file, old, new in MUTANTS:

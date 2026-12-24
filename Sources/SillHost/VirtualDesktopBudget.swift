@@ -127,9 +127,9 @@ package enum VirtualDesktopBudget {
         case ceiling(Device)
     }
 
-    /// A typed entry: `width` × `height` pixels, Retina or not, at `hz` (0: the device's rate, as Match the device's), within
+    /// A typed entry: `width` × `height` pixels, Retina or not, at `hz` (0: Automatic, 120 at most), within
     /// the ceiling of `ceilingDevice`: the size (points and scale, VirtualDesktopSize's form) and the rate, or why not. The
-    /// ceiling counts the rate asked, or 120 for the device's rate (the most it may be).
+    /// ceiling counts the rate asked, or 120 for Automatic.
     package static func entry(width: Int?, height: Int?, retina: Bool, hz: Int?, ceiling ceilingDevice: Device) -> Result<(size: VirtualDesktopSize.Size, hz: Int), Refusal> {
         guard let w = width, let h = height else { return .failure(.missing) }
         guard w >= minSide, h >= minSide else { return .failure(.small) }

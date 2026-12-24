@@ -32,6 +32,9 @@ final class PairingWindowState {
 final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
     private let model: AppModel
     private let state = PairingWindowState()
+    /// The notice behind the pairing window while screen sharing leaves that one out (PairingWindowSharing.noticeTitle), made
+    /// the first time it is needed.
+    private var notice: NSWindow?
 
     init(model: AppModel) {
         self.model = model
@@ -56,7 +59,8 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
     /// Shows `offer`, centred the first time: forward and key for a window the Mac's user opened,
     /// in front without the keyboard for one a device opened (a device's request arrives on a
     /// main-actor hop: this shows a window and runs no modal loop).
-    func show(_ offer: RemoteAccess.PairingOffer) {
+    /// `quietly`: a terminal asked (TerminalPairing): in front without the keyboard, as a device's ask shows.
+    func show(_ offer: RemoteAccess.PairingOffer, quietly: Bool = false) {
         guard let window else { return }
         let wasVisible = window.isVisible
         state.offer = offer
@@ -72,9 +76,14 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
                                      userInfo: [.announcement: PairDeviceView.askedLine(offer),
                                                 .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
+        } else if quietly {
+            WindowPlacement.showInFront(window)
         } else {
             WindowPlacement.bringForward(window)
         }
+        placeNotice()
+        print(PairingWindowSharing.shownLine(switchOn: model.settings.showPairingWindowToScreenSharing,
+                                             screen: window.screen.map { SafeText.label($0.localizedName) }))
     }
 
     /// The window shows a code or a pairing's outcome.
@@ -83,9 +92,47 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
     /// Settings › Devices' "Show the pairing window to screen sharing" on the window, for its offer:
     /// as each offer shows, and at once when the switch changes (an open window follows it).
     func applySharing() {
-        window?.sharingType = PairingWindowSharing.pairingWindow(switchOn: model.settings.showPairingWindowToScreenSharing,
-                                                                 byDevice: state.offer?.byDevice ?? false).windowSharingType
+        window?.sharingType = sharing.windowSharingType
+        placeNotice()
     }
+
+    private var sharing: PairingWindowSharing {
+        PairingWindowSharing.pairingWindow(switchOn: model.settings.showPairingWindowToScreenSharing, byDevice: state.offer?.byDevice ?? false)
+    }
+
+    /// The notice behind the pairing window, where that one is now, while it is up and screen sharing leaves it out; else none.
+    /// Its child, so it moves, changes Space and comes forward with it. It takes no click: one from afar lands on the
+    /// pairing window, which is there. VoiceOver, at this Mac, never reads it.
+    private func placeNotice() {
+        guard let window else { return }
+        guard PairingWindowSharing.noticeShows(windowUp: window.isVisible && state.offer != nil, sharing: sharing) else {
+            if let notice {
+                window.removeChildWindow(notice)
+                notice.orderOut(nil)
+            }
+            return
+        }
+        let notice = self.notice ?? Self.makeNotice()
+        self.notice = notice
+        notice.setFrame(PairingWindowSharing.noticeFrame(behind: window.frame), display: true)
+        if notice.parent == nil { window.addChildWindow(notice, ordered: .below) }
+    }
+
+    private static func makeNotice() -> NSWindow {
+        let notice = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        notice.isReleasedWhenClosed = false
+        notice.ignoresMouseEvents = true
+        notice.hasShadow = false
+        notice.animationBehavior = .none
+        notice.isExcludedFromWindowsMenu = true
+        notice.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
+        notice.contentView = NSHostingView(rootView: PairingNoticeView())
+        notice.setAccessibilityElement(false)
+        notice.setAccessibilityHidden(true)
+        return notice
+    }
+
+    func windowDidResize(_ notification: Notification) { placeNotice() }
 
     /// The menu's "‹device› Wants to Pair" while its window is up: forward and key (a click in the
     /// menu, so activating Sill is what the user asked for).
@@ -97,6 +144,23 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         model.cancelPairing()      // a no-op once the code was used, expired or stopped
         state.offer = nil
+        placeNotice()
+    }
+}
+
+/// What screen sharing shows in the pairing window's place (PairingWindowSharing.noticeTitle).
+struct PairingNoticeView: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(PairingWindowSharing.noticeTitle).font(.title2.weight(.semibold))
+            Text(PairingWindowSharing.noticeLine).font(.title3)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .accessibilityHidden(true)
     }
 }
 

@@ -152,7 +152,7 @@ extension StreamClient {
         case .failure(.zone): return .zone
         case .failure: return .address
         }
-        let name = savedMac(macID)?.name ?? "This Mac"
+        let name = savedMac(macID) == nil ? "This Mac" : displayName(macID)     // as its row and the card name it
         switch SavedMacs.addingTyped(RemoteDialPolicy.address(for: parsed), to: macID, in: savedMacs,
                                      allowLoopback: Self.keepsLoopback, now: Date().timeIntervalSince1970) {
         case .added(let list):
@@ -193,9 +193,28 @@ extension StreamClient {
         #endif
     }
 
-    /// "Mac mini", or "Mac mini (2)" for the second of that name.
+    /// "Mac mini", or "Mac mini (2)" for the second of that name; this device's own name for it (Rename…) in its
+    /// place when it has one (MacTitles.titles).
     func displayName(_ macID: String) -> String {
-        SavedMacs.displayNames(savedMacs)[macID] ?? savedMac(macID)?.name ?? "Mac"
+        MacTitles.titles(savedMacs.map { ($0.macID, $0.name, $0.pairedAt) }, nicknames: macNicknames)[macID]
+            ?? savedMac(macID)?.name ?? "Mac"
+    }
+
+    /// The saved Mac's own name as it gives it (kind 20, then kind 18), never a nickname: the Rename… alert's.
+    func ownName(_ macID: String) -> String { savedMac(macID)?.name ?? "Mac" }
+
+    /// Rename… saved (an empty name: the Mac's own name again). Only this device's: never sent.
+    func setNickname(_ name: String?, for macID: String) {
+        storeNicknames(MacTitles.setting(name, for: macID, in: macNicknames))
+    }
+
+    private func storeNicknames(_ next: [String: String]) {
+        guard next != macNicknames else { return }
+        macNicknames = next
+        if !macNicknamesSeeded {
+            UserDefaults.standard.set(MacTitles.encode(macNicknames), forKey: MacTitles.nicknamesKey)
+        }
+        retitleSession()
     }
 
     /// Writes the list, except in a DEBUG run seeded with `-Sill.savedMacs` (for that run alone), and
@@ -213,6 +232,8 @@ extension StreamClient {
         guard !savedMacsSeeded else { return }
         let kept = Set(savedMacs.map(\.macID))
         for macID in macGroups.keys where !kept.contains(macID) { setGroup(nil, for: macID) }
+        storeNicknames(MacTitles.pruned(macNicknames, saved: kept))
+        UnlockPasswordStore.keepOnly(savedMacs: kept)       // a Mac no longer saved keeps no password
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -224,7 +245,10 @@ extension StreamClient {
         savedSightings.since[macID] = nil
         savedSightings.leftAt[macID] = nil
         setGroup(nil, for: macID)
+        setNickname(nil, for: macID)
+        storeFavorites(FavoriteApps.moving(from: macID, to: nil, in: favoriteApps))
         removePreview(for: macID)
+        UnlockPasswordStore.remove(macID: macID)            // its password for the lock screen goes too
         persistSavedMacs()
         status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill’s Settings on the Mac."
     }
@@ -240,6 +264,8 @@ extension StreamClient {
     /// stored, which drops the groups of records no longer saved.
     func carryGroup(from old: String, to new: String) {
         storeGroups(ConnectionList.carryingGroup(from: old, to: new, in: macGroups))
+        storeNicknames(MacTitles.carrying(from: old, to: new, in: macNicknames))
+        storeFavorites(FavoriteApps.moving(from: old, to: new, in: favoriteApps))
     }
 
     private func storeGroups(_ next: [String: String]) {
@@ -539,7 +565,7 @@ extension StreamClient {
         print("remote: \(w.candidate.key) is ready (\(route.phrase)); waiting for the window list")
         #endif
         let c = w.connection
-        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why))
+        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why), key: w.fingerprint)
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.connection === c, !self.connected else { return }
             self.connectionLost(c, end: .noWindowList)
@@ -927,7 +953,8 @@ extension StreamClient {
     /// otherwise (unsigned, signed by another key, or on a plain connection, which has none) it is
     /// shown in the panel's Away from home group and never saved: a Mac's kind 18 replayed on
     /// another Mac's connection names nothing, renames nothing, and makes nothing "Paired".
-    func receiveMacInfo(_ signed: SignedMacInfo, endpoint: NWEndpoint?, connectionKey: Data?) {
+    /// `bonjourName`: the name this connection was made to, nil for an address and through the remote door.
+    func receiveMacInfo(_ signed: SignedMacInfo, bonjourName: String?, connectionKey: Data?) {
         if macInfoAt == nil { macInfoAt = Date() }
         guard let (info, fingerprint) = signed.verified(),
               DiscoveryPolicy.macInfoNamesSession(signer: fingerprint, connectionKey: connectionKey) else {
@@ -957,7 +984,7 @@ extension StreamClient {
                                       now: Date().timeIntervalSince1970) ?? savedMacs[i]
         // The Bonjour name of a network or Direct connection to it: how a host without the tag is
         // still recognised.
-        if case .service(let name, _, _, _)? = endpoint { mac.bonjourName = name }
+        if let bonjourName { mac.bonjourName = bonjourName }
         #if DEBUG
         if mac.rememberedAddresses != savedMacs[i].rememberedAddresses {
             let now = Date().timeIntervalSince1970
@@ -1197,7 +1224,7 @@ extension StreamClient {
             queue.async {
                 guard !finished else { return }
                 let proof = PairingProof.deviceProof(key: key, deviceFingerprint: fpDevice, macFingerprint: fpMac)
-                let request = PairRequest(method: method, proof: Base64URL.encode(proof), name: UIDevice.current.name,
+                let request = PairRequest(method: method, proof: Base64URL.encode(proof), name: ClientStatsReporter.plainDeviceName,
                                           model: ClientStatsReporter.hardwareIdentifier)
                 let message = StreamMessage(kind: .pairRequest, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                             payload: Wire.encode(request))

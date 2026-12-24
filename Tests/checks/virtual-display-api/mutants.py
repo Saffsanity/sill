@@ -6,6 +6,7 @@ import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(WT, "Sources/SillHost/VirtualDisplay.swift")
 ACCEPTED = 'expected.first == "B" ? [expected, "c" + expected.dropFirst()] : [expected]'
+CAS_RULE = "        !(builtIn && lidClosed) || sleepDisabled\n"
 MUTANTS = [
     # TypeEncoding.accepted
     ("a BOOL return only as B (the c spelling dropped)", ACCEPTED,
@@ -162,6 +163,15 @@ MUTANTS = [
     ("the lid's sense turned around (asleep counted only with the lid closed)",
      "static func realDisplays(active: Int, online: Int, lidClosed: Bool) -> Int { online }",
      "static func realDisplays(active: Int, online: Int, lidClosed: Bool) -> Int { lidClosed ? online : active }"),
+    # A closed lid's own screen (#517)
+    ("0.7.0's rule back: a closed lid's own screen counted as asleep, not gone", CAS_RULE, "        true\n"),
+    ("every display gone with the lid closed (monitors too)", CAS_RULE, "        !lidClosed || sleepDisabled\n"),
+    ("the own screen gone whatever the lid", CAS_RULE, "        !builtIn || sleepDisabled\n"),
+    ("sleep disabled not read (case D's working screen gone)", CAS_RULE, "        !(builtIn && lidClosed)\n"),
+    ("the own screen gone only with sleep disabled", CAS_RULE, "        !(builtIn && lidClosed) || !sleepDisabled\n"),
+    ("the scripted own screen a monitor", '            case ["builtin"]: displays.append(TestDisplay(kind: .real, active: true, builtIn: true))\n',
+     '            case ["builtin"]: displays.append(TestDisplay(kind: .real, active: true))\n'),
+    ("the scripted sleep disabled left out", '            case ["sleep", "disabled"]: sleepDisabled = true\n', ""),
     # The screens' sleep (Noah's test of 2026-11-12, 03:56)
     ("made while the screens sleep",
      "            guard !asleep else { return .asleep }\n", ""),

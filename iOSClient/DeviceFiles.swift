@@ -60,6 +60,27 @@ final class DeviceFiles: @unchecked Sendable {
         var askBefore = true
         /// The Mac's name: its files go into Documents › From ‹Mac›.
         var mac = ""
+        /// Sync the Sill Folder: the device's switch (it takes the Mac's sync offers only while on).
+        var syncOn = false
+        /// The Sill Folder syncs now (SyncPolicy.deviceSyncs: both switches, connected, unlocked, paired).
+        var syncs = false
+        /// How deep it lists for this Mac (SyncPolicy.depth of its list's `sync`): folders inside it too only with a Mac
+        /// that takes them.
+        var syncDepth = 1
+    }
+
+    /// The Sill Folder as the Files rows show it (docs/files-sync-plan.md).
+    struct SyncStatus: Equatable {
+        /// A round runs: a listing went, or files move.
+        var running = false
+        /// The Mac refused the last listing, why (FileReason's raw value).
+        var refusal: String?
+        /// How many items the device's folder left out at its last listing, and the Mac's at its plan.
+        var skipped: Int?
+        /// The folder could not be made, or its token read: no listing goes until it can.
+        var unreadable = false
+        /// How many files (the device's and the Mac's) could not be read now and were left out of the last round.
+        var unread = 0
     }
 
     /// The outgoing transfer as the chip and the rows show it (FilesCopy+Device.swift, pure).
@@ -79,6 +100,8 @@ final class DeviceFiles: @unchecked Sendable {
         var hash = SHA256()
         var snapshot: Snapshot
         var published = 0.0
+        /// A Sill Folder transfer: read through `O_NOFOLLOW`, never on the chip.
+        var sync = false
 
         init(serial: Int, connection: NWConnection, sources: [Source], files: [FileTransfer.File], sender: FileSender, snapshot: Snapshot) {
             self.serial = serial; self.connection = connection; self.sources = sources; self.files = files
@@ -103,6 +126,11 @@ final class DeviceFiles: @unchecked Sendable {
         var snapshot: IncomingFiles
         let folder: URL
         var published = 0.0
+        /// A Sill Folder transfer: each file's move (where it goes, what it may replace), never on a person's chip.
+        var sync: [UInt32: SyncMove]?
+        /// The same as the folder's notices follow it (SyncNotices.Moving), and when they last heard of it.
+        var moving: SyncNotices.Moving?
+        var movingSaid = -Double.infinity
 
         init(serial: Int, connection: NWConnection, receiver: FileReceiver, snapshot: IncomingFiles, folder: URL) {
             self.serial = serial; self.connection = connection; self.receiver = receiver; self.snapshot = snapshot; self.folder = folder
@@ -140,15 +168,49 @@ final class DeviceFiles: @unchecked Sendable {
     var onIncoming: ((IncomingFiles) -> Void)?
     /// TEST ONLY (the device-files check): the window, instead of FileFlow's.
     var windowOverride: Int?
+    /// The Sill Folder's state, at each change. On `queue`.
+    var onSync: ((SyncStatus) -> Void)?
+    /// What the Sill Folder's sync did, as it happens, for the notices over the picture (SyncNotices). On `queue`.
+    var onSyncEvents: (([SyncNotices.Event]) -> Void)?
+    /// The folder's files on their way here, at most every `movingEvery`, and nil once none are. On `queue`.
+    var onSyncMoving: ((SyncNotices.Moving?) -> Void)?
+    /// A round found nothing for this device to do. On `queue`.
+    var onSyncSettled: (() -> Void)?
+    /// The Sill Folder (Documents › Sill Folder) and its round on this side.
+    private let syncDisk: SyncDisk
+    private let syncRemoved: URL
+    /// The connection this device listed its folder on: the Mac's sync messages are taken only on it.
+    private var syncConnection: NWConnection?
+    /// When the listing in flight went; the folder's signature and the time at the last listing; a listing again after.
+    private var syncSentAt: Double?
+    private var syncSignature: Int?
+    private var syncListedAt = 0.0
+    private var syncRetryAt: Double?
+    /// Each file of the last listing, by its path (a send step's size), and what it left out and could not read.
+    private var syncLast: [String: SyncEntry] = [:]
+    /// How deep the last listing went: a step's or an offer's path deeper than it is refused.
+    private var syncListedDepth = 1
+    /// The files kept twice whose halves are still on their way, for the notices: the keys of their old names (the Mac's
+    /// version comes under one), and the paths this device's took (each goes to the Mac). Each goes as its half is over: another
+    /// plan may come first.
+    private var syncKeptTwice = (keys: Set<String>(), copies: Set<String>())
+    private var syncListed = (skipped: 0, unread: 0)
+    private var syncTimer: DispatchSourceTimer?
+    private var syncStatus = SyncStatus()
     /// How often the chip's percentage moves at most.
     static let publishEvery = 0.1
+    /// How often the Sill Folder's notices hear of its files on their way.
+    static let movingEvery = 0.5
     /// How often the clock looks while a transfer runs: no answer, no progress, a fence or hold over.
     static let tickEvery = 0.25
 
     /// `inbox`: where files from the Mac are staged and kept (the app's: SillDocuments; a check's, its own folder).
-    init(link: SessionLink, inbox: DeviceInbox = DeviceInbox(staging: SillDocuments.incoming, folder: SillDocuments.fromMac)) {
+    init(link: SessionLink, inbox: DeviceInbox = DeviceInbox(staging: SillDocuments.incoming, folder: SillDocuments.fromMac),
+         syncFolder: URL = SillDocuments.syncFolder, syncRemoved: URL = SillDocuments.syncRemoved) {
         self.link = link
         self.inbox = inbox
+        syncDisk = SyncDisk(folder: syncFolder)
+        self.syncRemoved = syncRemoved
         link.onRoom = { [weak self] in self?.roomCame() }
     }
 
@@ -158,7 +220,11 @@ final class DeviceFiles: @unchecked Sendable {
 
     /// The session's context: away from home, the link behind.
     func update(_ new: Context) {
-        queue.async { [self] in context = new }
+        queue.async { [self] in
+            let was = context.syncs
+            context = new
+            if new.syncs != was { syncSwitched() }
+        }
     }
 
     /// Sends `sources` to the Mac on the session's connection `connection` as one transfer: their sizes
@@ -206,6 +272,7 @@ final class DeviceFiles: @unchecked Sendable {
     func pickFiles(on connection: NWConnection) {
         queue.async { [self] in
             let transfer = UInt32.random(in: 1 ... .max)
+            if pick == nil { yieldSync(outgoing: false) }
             guard pick == nil, inn == nil, let payload = FileTransfer.pick(transfer: transfer).payload else { return }
             inSerials += 1
             let now = Self.clock()
@@ -264,6 +331,18 @@ final class DeviceFiles: @unchecked Sendable {
                 if let p = pick, p.connection === connection, p.transfer == t.transfer {
                     endPick(t.reason ?? FileReason.nothingChosen.rawValue, byPeer: true, tellPeer: false, message: t.message); return
                 }
+            case .picking?:
+                // The Mac's Open panel for this device's pick is up: in this picture, or on the Mac's own screen alone.
+                if let p = pick, p.connection === connection, p.transfer == t.transfer {
+                    onIncoming?(IncomingFiles(serial: p.serial, phase: .picking, names: [], total: 0, written: 0, since: p.at, asked: true,
+                                              inPicture: t.inPicture == true))
+                }
+                return
+            case .syncPlan?:
+                syncPlanned(t, on: connection); return
+            case .syncAsk?:
+                if connection === syncConnection, context.syncs { syncRetryAt = Self.clock() }
+                return
             default:
                 break
             }
@@ -284,8 +363,8 @@ final class DeviceFiles: @unchecked Sendable {
                 perform(o.sender.done(t), o)
             case .cancel?:
                 perform(o.sender.peerCancelled(t.reason), o, message: t.message)
-            case .offer?, .end?, .pick?:
-                break   // the Mac's own transfers, above; a pick never comes from the Mac
+            case .offer?, .end?, .pick?, .picking?, .syncList?, .syncPlan?, .syncAsk?:
+                break   // the Mac's own transfers and the Sill Folder's words, above; a pick or a listing never comes from the Mac
             case nil:
                 break   // an op this build does not know
             }
@@ -312,6 +391,9 @@ final class DeviceFiles: @unchecked Sendable {
         let serial = serials
         let names = sources.map { FileNames.clean($0.name) }
         let snapshot = Snapshot(serial: serial, phase: .preparing, names: names, total: 0, acked: 0, since: Self.clock())
+        // The person's files go first: a Sill Folder transfer to the Mac gives way (the Mac told `busy`; its round
+        // ends), and the folder lists again once these are done (syncTick).
+        if !sources.isEmpty { yieldSync(outgoing: true) }
         // One at a time: the rows and the share sheet's question offer nothing while one runs
         // (FilePolicy.deviceOffers says `busy`), so a second is only a race with its start; it is dropped,
         // and the running one's chip stays.
@@ -475,7 +557,16 @@ final class DeviceFiles: @unchecked Sendable {
         if o.reading?.index != index {
             if let r = o.reading { try? r.handle.close() }
             o.reading = nil
-            guard let handle = try? Self.openForReading(o.sources[index].url) else { return nil }
+            let handle: FileHandle
+            if o.sync {
+                // A Sill Folder file: never through a link, on its way or at its end.
+                let fd = syncDisk.open(url: o.sources[index].url)
+                guard fd >= 0 else { return nil }
+                handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            } else {
+                guard let h = try? Self.openForReading(o.sources[index].url) else { return nil }
+                handle = h
+            }
             o.reading = (index, handle, 0)
         }
         guard var r = o.reading, r.at == offset,
@@ -498,9 +589,15 @@ final class DeviceFiles: @unchecked Sendable {
             case .completed(let t):
                 o.snapshot.acked = o.sender.ackedTotal
                 phase(o, .done(t), now: Self.clock())
+                if o.sync {
+                    let names = o.files.map(\.name)
+                    say(SyncNotices.sent(names, copies: syncKeptTwice.copies))
+                    syncKeptTwice.copies.subtract(names)
+                }
                 finish(o)
             case .stopped(let reason, let byPeer):
                 phase(o, .stopped(reason: reason, message: message, byPeer: byPeer, name: name), now: Self.clock())
+                if o.sync { say(SyncNotices.problems(reason, byMac: byPeer, o.files.map(\.name))) }
                 finish(o)
             }
         }
@@ -515,6 +612,7 @@ final class DeviceFiles: @unchecked Sendable {
 
     private func publish(_ o: Outgoing, now: Double) {
         o.published = now
+        guard !o.sync else { return }       // the Sill Folder's files never show on the chip
         onSnapshot?(o.snapshot)
     }
 
@@ -526,6 +624,7 @@ final class DeviceFiles: @unchecked Sendable {
         cleanUp(o.sources)
         if out === o { out = nil }
         stopClockIfIdle()
+        if o.sync { syncTransferEnded() }
     }
 
     private func cleanUp(_ sources: [Source]) {
@@ -567,6 +666,7 @@ final class DeviceFiles: @unchecked Sendable {
             if let payload = FileTransfer.refused(transfer: transfer, reason: .damaged).payload { link.send(Self.message(.fileTransfer, payload)) }
             return
         }
+        if t.sync == true { syncOffered(o, from: connection, now: now); return }
         let asked = FilePolicy.askedFor(o, pick: pick?.transfer, pickedAt: pick?.at, now: now) && pick?.connection === connection
         let answer = FilePolicy.deviceAnswers(o, receiving: inn != nil, askBefore: context.askBefore, askedFor: asked)
         if case .refuse(let why) = answer {
@@ -610,10 +710,27 @@ final class DeviceFiles: @unchecked Sendable {
                 }
                 i.part = nil
                 let result: FileReceiver.Finish
-                do { result = .kept(try inbox.finish(part, size: entry.size, sha256: sha, name: entry.name, into: i.folder)) }
-                catch DeviceInbox.Failure.damaged { result = .damaged }
-                catch DeviceInbox.Failure.noRoom { result = .failed(.noRoom) }
-                catch { result = .failed(.cantSave) }
+                if let move = i.sync?[file] {
+                    // A Sill Folder file: the bytes the plan named, placed only where the plan saw what it may replace.
+                    do {
+                        guard sha == move.sha256 else { inbox.discard(part); throw DeviceInbox.Failure.damaged }
+                        let placed = try inbox.finishSync(part, size: entry.size, sha256: sha, name: move.target, base: move.base, disk: syncDisk,
+                                                          away: syncAway)
+                        result = .kept(move.target)
+                        if placed {
+                            if let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }
+                            syncKeptTwice.keys.remove(SyncPaths.key(move.target))
+                        }
+                    }
+                    catch DeviceInbox.Failure.damaged { result = .damaged }
+                    catch DeviceInbox.Failure.noRoom { result = .failed(.noRoom) }
+                    catch { result = .failed(.cantSave) }
+                } else {
+                    do { result = .kept(try inbox.finish(part, size: entry.size, sha256: sha, name: entry.name, into: i.folder)) }
+                    catch DeviceInbox.Failure.damaged { result = .damaged }
+                    catch DeviceInbox.Failure.noRoom { result = .failed(.noRoom) }
+                    catch { result = .failed(.cantSave) }
+                }
                 perform(i.receiver.finished(file, result, now: now), i)
                 return
             case .deletePartials:
@@ -624,8 +741,9 @@ final class DeviceFiles: @unchecked Sendable {
                 phase(i, .done(names), now: now)
                 finishIncoming(i)
             case .stopped(let reason, let byPeer):
-                let name = i.receiver.files.indices.contains(i.receiver.current) ? i.receiver.files[i.receiver.current].name : nil
-                phase(i, .stopped(reason: reason, message: message, byPeer: byPeer, name: name), now: now)
+                let current = i.receiver.files.indices.contains(i.receiver.current) ? i.receiver.files[i.receiver.current] : nil
+                phase(i, .stopped(reason: reason, message: message, byPeer: byPeer, name: current?.name), now: now)
+                if let moves = i.sync { say(SyncNotices.problems(reason, byMac: byPeer, (current.flatMap { moves[$0.id]?.target }).map { [$0] } ?? [])) }
                 finishIncoming(i)
             }
         }
@@ -645,6 +763,14 @@ final class DeviceFiles: @unchecked Sendable {
 
     private func publish(_ i: Incoming, now: Double) {
         i.published = now
+        guard i.sync == nil else {
+            // The Sill Folder's files never show as a person's transfer: its notices follow them, twice a second at most.
+            guard var m = i.moving, now - i.movingSaid >= Self.movingEvery else { return }
+            m.written = i.snapshot.written
+            i.movingSaid = now
+            onSyncMoving?(m)
+            return
+        }
         onIncoming?(i.snapshot)
     }
 
@@ -653,6 +779,199 @@ final class DeviceFiles: @unchecked Sendable {
         i.part = nil
         if inn === i { inn = nil }
         stopClockIfIdle()
+        if i.sync != nil {
+            onSyncMoving?(nil)
+            syncTransferEnded()
+        }
+    }
+
+    // MARK: The Sill Folder (docs/files-sync-plan.md §4)
+
+    /// Both switches, the connection, the lock or the pairing changed: the folder is looked at every
+    /// SyncPolicy.lookEvery seconds while it syncs, and listed at once. This device's own switch turned off stops the files
+    /// on their way too, both ways, as the Mac's own does (docs/files-sync-plan.md, decision 7): with the round alone
+    /// forgotten, they went on into and out of the folder, up to 2 GB each, the row saying off. (The Mac stops them itself
+    /// at its switch, its lock and an unpairing, and the session's end is `stop`'s.)
+    private func syncSwitched() {
+        if context.syncs {
+            if syncTimer == nil {
+                let t = DispatchSource.makeTimerSource(queue: queue)
+                t.schedule(deadline: .now(), repeating: SyncPolicy.lookEvery, leeway: .seconds(1))
+                t.setEventHandler { [weak self] in self?.syncTick() }
+                syncTimer = t
+                t.resume()
+            }
+        } else {
+            if !context.syncOn {
+                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }
+                if let i = inn, i.sync != nil { perform(i.receiver.stop(.off, tellPeer: true), i) }
+            }
+            syncTimer?.cancel(); syncTimer = nil
+            syncConnection = nil; syncSentAt = nil; syncRetryAt = nil
+            syncStatus.running = false
+            onSync?(syncStatus)
+        }
+    }
+
+    /// A Sill Folder transfer is busy either way.
+    private var syncMoving: Bool { (out?.sync ?? false) || inn?.sync != nil }
+
+    /// What the sync did, for its notices.
+    private func say(_ events: [SyncNotices.Event]) {
+        if !events.isEmpty { onSyncEvents?(events) }
+    }
+
+    /// A person's files go first: the Sill Folder's transfer to the Mac (`outgoing`) or from it stops, the Mac told
+    /// `busy` (its round ends), and the folder lists again once the person's transfer is over (syncTick).
+    private func yieldSync(outgoing: Bool) {
+        if outgoing, let o = out, o.sync { perform(o.sender.stop(.busy, tellPeer: true), o) }
+        if !outgoing, let i = inn, i.sync != nil { perform(i.receiver.stop(.busy, tellPeer: true), i) }
+        syncRetryAt = Self.clock()
+    }
+
+    /// A listing when the session is new, the Mac asked, a refusal's wait is over, the folder changed or
+    /// SyncPolicy.listEvery passed; never while one is in flight (15 s at most), its files move, the person's own
+    /// files go to the Mac or their Get Files waits (theirs first).
+    private func syncTick() {
+        guard context.syncs, let c = link.connection else { return }
+        let now = Self.clock()
+        if syncConnection !== c { syncConnection = nil; syncSentAt = nil; syncRetryAt = now }
+        if let sent = syncSentAt, now - sent > 15 { syncSentAt = nil; syncRetryAt = now }
+        guard syncSentAt == nil, !syncMoving, out == nil, preparing == nil, pick == nil else { return }
+        if let r = syncRetryAt, now >= r { syncList(on: c, now: now); return }
+        if syncDisk.signature() != syncSignature || now - syncListedAt >= SyncPolicy.listEvery { syncList(on: c, now: now) }
+    }
+
+    private func syncList(on c: NWConnection, now: Double) {
+        syncRetryAt = nil
+        do { try syncDisk.prepare() } catch { syncStatus.unreadable = true; onSync?(syncStatus); return }
+        let depth = context.syncDepth
+        let listing = syncDisk.list(depth: depth)
+        syncSignature = syncDisk.signature()
+        syncListedAt = now
+        // A file too big or that cannot be read now is held back by name (never listed as gone); more files than a
+        // listing holds, no listing.
+        guard listing.complete else {
+            syncStatus.refusal = FileReason.tooMany.rawValue; syncStatus.running = false
+            syncRetryAt = now + 30
+            onSync?(syncStatus)
+            say(SyncNotices.refused(FileReason.tooMany.rawValue))
+            return
+        }
+        guard let token = syncDisk.token(),
+              let payload = FileTransfer.syncList(folder: token, entries: listing.entries, skipped: listing.skipped, held: listing.held,
+                                                  depth: depth).payload else {
+            syncStatus.unreadable = true; syncStatus.running = false
+            syncRetryAt = now + 30
+            onSync?(syncStatus)
+            return
+        }
+        syncLast = Dictionary(listing.entries.filter { !$0.isFolder }.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        syncListedDepth = depth
+        link.send(Self.message(.fileTransfer, payload))
+        syncConnection = c
+        syncSentAt = now
+        syncListed = (listing.skipped, listing.unreadable)
+        syncStatus = SyncStatus(running: true, refusal: nil, skipped: listing.skipped, unreadable: false, unread: listing.unreadable)
+        onSync?(syncStatus)
+    }
+
+    /// Where a file the sync removes or replaces goes: Removed from Sill Folder.
+    private var syncAway: (URL) throws -> Void { { [syncRemoved] in try SyncDisk.moveAway($0, into: syncRemoved) } }
+
+    /// The Mac's plan: its refusal (a wait, or its round's end for `busy`), or the device's steps, each only on a file
+    /// still as it names, then the files it asked for as a sync offer.
+    private func syncPlanned(_ t: FileTransfer, on connection: NWConnection) {
+        guard connection === syncConnection else { return }
+        syncSentAt = nil
+        if t.steps == nil, let reason = t.reason {
+            syncStatus.refusal = reason == FileReason.busy.rawValue ? nil : reason
+            if reason != FileReason.busy.rawValue { syncStatus.running = false; syncRetryAt = Self.clock() + 30 }
+            onSync?(syncStatus)
+            say(SyncNotices.refused(reason))
+            return
+        }
+        // Each step in order (folders made, renames, removals), only on paths as deep as this device listed, each only
+        // if its item is still what the plan saw; then the files it asked for.
+        var sends: [SyncStep] = [], done: [SyncStep] = []
+        for s in t.steps ?? [] where SyncPaths.valid(s.name, depth: syncListedDepth) && (s.to.map { SyncPaths.valid($0, depth: syncListedDepth) } ?? true) {
+            if s.knownOp == .send { sends.append(s) } else if syncDisk.apply(s, away: syncAway) { done.append(s) }
+        }
+        // What it did here, and what this device's own changes did on the Mac, for the notices.
+        let events = SyncNotices.steps(done, sends: Set(sends.map(\.name))) + SyncNotices.macSteps(t.did ?? [], depth: syncListedDepth)
+        for e in events {
+            guard case .keptBoth(let copy) = e.what else { continue }
+            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); syncKeptTwice.copies.insert(copy)
+        }
+        say(events)
+        syncStatus.refusal = nil
+        syncStatus.skipped = syncListed.skipped + max(0, min(t.skipped ?? 0, SyncPolicy.maxEntries))
+        syncStatus.unread = syncListed.unread + max(0, min(t.unreadable ?? 0, SyncPolicy.maxEntries))
+        syncStatus.running = !(t.steps ?? []).isEmpty || syncMoving
+        if !sends.isEmpty { syncSend(sends, on: connection) }
+        onSync?(syncStatus)
+        if !syncStatus.running { onSyncSettled?() }
+    }
+
+    /// The files the plan asked for, each still as the listing had it, as one sync offer (none while a transfer of
+    /// this device's runs: the next round asks again).
+    private func syncSend(_ steps: [SyncStep], on connection: NWConnection) {
+        guard out == nil, preparing == nil else { return }
+        var picked: [(SyncStep, UInt64)] = []
+        for s in steps {
+            guard let e = syncLast[s.name], e.sha256 == s.sha256, syncDisk.state(s.name) == .file(s.sha256) else { continue }
+            picked.append((s, e.size))
+        }
+        guard !picked.isEmpty else { return }
+        let ids = Self.ids(picked.count)
+        let files = zip(ids, picked).map { FileTransfer.File(id: $0, name: $1.0.name, size: $1.1, sha256: $1.0.sha256) }
+        let transfer = UInt32.random(in: 1 ... .max)
+        guard let payload = FileTransfer.syncOffer(transfer: transfer, files: files).payload else { return }
+        let now = Self.clock()
+        serials += 1
+        let sources = picked.map { Source(url: syncDisk.folder.appendingPathComponent($0.0.name, isDirectory: false), name: $0.0.name) }
+        let snapshot = Snapshot(serial: serials, phase: .offering, names: files.map(\.name), total: files.reduce(0) { $0 &+ $1.size },
+                                acked: 0, since: now)
+        let o = Outgoing(serial: serials, connection: connection, sources: sources, files: files,
+                         sender: FileSender(transfer: transfer, files: files.map { FileSender.Entry(id: $0.id, size: $0.size) }, now: now),
+                         snapshot: snapshot)
+        o.sync = true
+        out = o
+        o.held = Self.message(.fileTransfer, payload)
+        startClock()
+        pump(o)
+    }
+
+    /// The Mac's sync offer: taken at once while the switch is on and this device listed on that connection, every
+    /// name one the folder takes (SyncPolicy.deviceTakes); refused `busy` while another transfer from the Mac runs.
+    private func syncOffered(_ o: FilePolicy.Offer, from connection: NWConnection, now: Double) {
+        let refuse = { [self] (why: FileReason) in
+            if let payload = FileTransfer.refused(transfer: o.transfer, reason: why).payload { link.send(Self.message(.fileTransfer, payload)) }
+        }
+        guard inn == nil else { refuse(.busy); return }
+        guard let moves = SyncPolicy.deviceTakes(o, on: context.syncOn, listed: syncConnection === connection, depth: syncListedDepth) else {
+            refuse(.declined); return
+        }
+        inSerials += 1
+        let receiver = FileReceiver(offer: o, place: SyncPolicy.folderName, now: now)
+        let i = Incoming(serial: inSerials, connection: connection, receiver: receiver,
+                         snapshot: IncomingFiles(serial: inSerials, phase: .asking, names: receiver.files.map(\.name), total: o.total, written: 0,
+                                                 since: now, asked: false, folder: syncDisk.folder),
+                         folder: syncDisk.folder)
+        i.sync = moves
+        i.moving = SyncNotices.Moving(transfer: inSerials, paths: o.files.compactMap { moves[$0.id]?.target },
+                                      updates: moves.values.filter { $0.base != nil }.count, total: o.total)
+        inn = i
+        inbox.cleanLeftovers()
+        startClock()
+        syncStatus.running = true
+        onSync?(syncStatus)
+        perform(i.receiver.accept(now: now), i)
+    }
+
+    /// A Sill Folder transfer ended either way: the Mac asks for the next listing at its round's end.
+    private func syncTransferEnded() {
+        if !syncMoving { syncRetryAt = Self.clock() + SyncPolicy.lookEvery * 2 }     // in case its ask is lost
     }
 
     /// This device's pick ends without files: the Mac said why (`byPeer`), or this device stopped asking.
@@ -697,7 +1016,7 @@ final class DeviceFiles: @unchecked Sendable {
         }
         if let p = pick {
             if link.connection !== p.connection { endPick(FileReason.lost.rawValue, byPeer: false, tellPeer: false) }
-            else if now - p.at > FilePolicy.panelLimit + FilePolicy.pickSlack { endPick(FileReason.noAnswer.rawValue, byPeer: false, tellPeer: true) }
+            else if now - p.at > FilePolicy.panelLimit + FilePolicy.pickSlack { endPick(FileReason.tookTooLong.rawValue, byPeer: false, tellPeer: true) }
         }
         guard let o = out else { stopClockIfIdle(); return }
         if link.connection !== o.connection {
@@ -796,15 +1115,33 @@ struct DeviceInbox {
         p.written += UInt64(bytes.count)
     }
 
-    /// The file is whole: its size and SHA-256 checked against the Mac's, then 0644, protected, and moved into
-    /// `into` under a free name, which it returns. On any failure the staging file is deleted.
-    func finish(_ p: Part, size: UInt64, sha256: String, name: String, into: URL) throws -> String {
+    /// A Sill Folder file is whole (docs/files-sync-plan.md §4): its size and SHA-256 checked against the Mac's, then
+    /// 0644 (the app's default protection, so a listing while the device is locked can still read it) and moved into
+    /// the folder under `name` by `disk` only if what is there is what the plan saw (`base`), which goes out by `away`
+    /// (SyncDisk.place). True: kept; false: what is there changed meanwhile, left for the next round. The staging file is
+    /// deleted either way.
+    func finishSync(_ p: Part, size: UInt64, sha256: String, name: String, base: String?, disk: SyncDisk,
+                    away: @escaping (URL) throws -> Void) throws -> Bool {
         defer { discard(p) }
+        try seal(p, size: size, sha256: sha256)
+        return disk.place(p.url, as: name, base: base, sha256: sha256, away: away)
+    }
+
+    /// A whole file's first half of `finish` and `finishSync`: its size and SHA-256 checked against the Mac's, written
+    /// out, made 0644 and closed.
+    private func seal(_ p: Part, size: UInt64, sha256: String) throws {
         guard p.fd >= 0 else { throw Failure.cantSave }
         guard p.written == size, Base64URL.encode(Data(p.hash.finalize())) == sha256 else { throw Failure.damaged }
         guard fsync(p.fd) == 0 || errno == ENOTSUP else { throw Self.failure(errno) }
         guard fchmod(p.fd, 0o644) == 0 else { throw Self.failure(errno) }
         close(p.fd); p.fd = -1
+    }
+
+    /// The file is whole: its size and SHA-256 checked against the Mac's, then 0644, protected, and moved into
+    /// `into` under a free name, which it returns. On any failure the staging file is deleted.
+    func finish(_ p: Part, size: UInt64, sha256: String, name: String, into: URL) throws -> String {
+        defer { discard(p) }
+        try seal(p, size: size, sha256: sha256)
         try Self.folder(into, protected: true)
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: p.url.path)
         let cleaned = FileNames.clean(name)
@@ -838,6 +1175,11 @@ struct DeviceInbox {
 }
 
 extension SillDocuments {
+    /// The Sill Folder (docs/files-sync-plan.md): Documents › Sill Folder, which Files shows as On My iPhone › Sill.
+    static var syncFolder: URL { documents.appendingPathComponent(SyncPolicy.folderName, isDirectory: true) }
+    /// Where a file removed by a sync goes: Documents › Removed from Sill Folder, beside it (no Trash for an app's own files).
+    static var syncRemoved: URL { documents.appendingPathComponent(SyncPolicy.removedName, isDirectory: true) }
+
     /// Files from `mac`: Documents › From ‹Mac›. Here and not in SillDocuments.swift, which the recording check
     /// compiles with Foundation alone, since the folder's name is DeviceFilesCopy's (StreamProtocol's words).
     static func fromMac(_ mac: String) -> URL {

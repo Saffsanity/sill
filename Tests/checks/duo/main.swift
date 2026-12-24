@@ -72,6 +72,56 @@ for (hinge, shown, hidden) in [(DuoPosture.Hinge.partiallyOpen, size(669, 869), 
     let p = DuoPosture(hinge: hinge)
     check(DuoPosture.hidesStatusBar(p.pose(shown)) == DuoPosture.hidesStatusBar(p.pose(hidden)), "\(hinge) \(shown): the same rule either way")
 }
+// The cover's camera column the stream screen's rows reach into (Noah, 2026-12-20, mockup A): upright on the
+// cover alone, the trailing inset there; never on the sideways cover (not decided) or anywhere else.
+for pose in [DuoPosture.Pose.unknown, .book, .laptop, .flatLandscape, .flatPortrait, .closedSide] {
+    check(DuoPosture.coverColumn(pose, trailingInset: 84) == 0, "no camera column to reach into: \(pose.rawValue)")
+}
+check(DuoPosture.coverColumn(.closedUpright, trailingInset: 84) == 84 && DuoPosture.coverColumn(.closedUpright, trailingInset: 0) == 0
+      && DuoPosture.coverColumn(.closedUpright, trailingInset: -3) == 0, "the cover upright: its trailing inset, never less than none")
+// Full Screen on the inner display ignores the hinge (Noah, 2026-12-21: "Laptop mode should only be used when it's not in
+// full screen"): with the controls hidden the book and laptop poses lay out as open flat (the fold kept, not in the way);
+// with them showing, on the cover and off the Duo, the posture as read. Every hinge, both ways up, either way.
+for hinge in [DuoPosture.Hinge.unknown, .closed, .partiallyOpen, .fullyOpen] {
+    for (s, fold) in [(upright, laptopFold), (book, bookFold), (size(466, 678), nil as CGRect?), (size(678, 466), nil as CGRect?)] {
+        let p = DuoPosture(hinge: hinge, fold: fold)
+        check(p.forLayout(controlsHidden: false) == p, "\(hinge) \(s), the controls showing: as read")
+        let hidden = p.forLayout(controlsHidden: true)
+        if hinge == .partiallyOpen {
+            let flat = DuoPosture(hinge: .fullyOpen, fold: fold)
+            check(hidden == flat, "\(s) half-folded in Full Screen: open flat, the fold kept (\(hidden))")
+            check(hidden.info(in: s) == flat.info(in: s) && hidden.info(in: s) == .known(nil), "\(s) in Full Screen: no fold in the way")
+            check(hidden.pose(s) == (s.width > s.height ? .flatLandscape : .flatPortrait), "\(s) in Full Screen: the flat pose")
+            check(hidden.onInnerDisplay && DuoPosture.hidesStatusBar(hidden.pose(s)) == DuoPosture.hidesStatusBar(p.pose(s)),
+                  "\(s) in Full Screen: still the inner display, the status bar as before")
+            check(DuoPosture.portraitSplit(s, hidden.info(in: s), aspect: 16.0 / 9.0, controls: 300)
+                  == DuoPosture.portraitSplit(s, flat.info(in: s), aspect: 16.0 / 9.0, controls: 300), "\(s) in Full Screen: open flat's split")
+            check(p.forLayout(controlsHidden: true).forLayout(controlsHidden: false) == hidden, "\(s): the layout's posture is its own")
+        } else {
+            check(hidden == p, "\(hinge) \(s) in Full Screen: as read")
+        }
+    }
+}
+// His Duo held "flat" at 174.6° reads half-folded: in Full Screen the same as open flat to the point, both ways up.
+check(DuoPosture(hinge: .partiallyOpen, fold: laptopFold).forLayout(controlsHidden: true).info(in: upright)
+      == DuoPosture(hinge: .fullyOpen, fold: laptopFold).info(in: upright)
+      && DuoPosture(hinge: .partiallyOpen, fold: laptopFold).forLayout(controlsHidden: false).info(in: upright) == .known(laptopFold),
+      "the laptop pose: flat in Full Screen, its fold with the controls")
+check(DuoPosture(hinge: .closed).pose(size(382, 678)) == .closedUpright && DuoPosture(hinge: .closed).pose(size(466, 678)) == .closedUpright,
+      "the cover upright whether the screen keeps to the safe area or covers the display (full screen)")
+// The harness's stand-in for what iOS reports in the column: the real iPhone Duo's reading on iOS 27.3 (2026-12-20).
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: nil) == [rect(399.7, 29.3, 37, 37), rect(384, 0, 82, 84)],
+      "the stand-in upright: the camera and its box, 82×84, as the device reported")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "170") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 170)]
+      && DuoPosture.standInOcclusions(size(466, 678), boxBottom: "300") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 300)],
+      "the stand-in: -SillCoverBox N, the simulator's box N tall")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "column") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 678)]
+      && DuoPosture.standInOcclusions(size(678, 466), boxBottom: "Column") == [rect(29.3, 29.3, 37, 37), rect(0, 0, 84, 466)],
+      "the stand-in: -SillCoverBox column, the whole column in either pose")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(678, 466), boxBottom: nil) == [rect(29.3, 29.3, 37, 37), rect(0, 0, 84, 82)]
+      && DuoPosture.standInOcclusions(size(678, 466), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(669, 951), boxBottom: nil) == []
+      && DuoPosture.standInOcclusions(size(669, 951), boxBottom: "column") == [],
+      "the stand-in: none (nothing read), on its side the device's box, and nothing at another size")
 check(DuoPosture(hinge: .partiallyOpen).onInnerDisplay && DuoPosture(hinge: .fullyOpen).onInnerDisplay
       && !DuoPosture(hinge: .closed).onInnerDisplay && !DuoPosture.unknown.onInnerDisplay, "the inner display: the hinge open")
 // Before the hinge's first report: the fold says which display and whether it is folded.
@@ -191,6 +241,83 @@ check(bar(669, .known(laptopFold)) == unchanged, "a fold across: not the book po
 check(bar(951, .known(rect(100, 300, 600, 40))) == unchanged, "a fold across, however placed: not the book pose's bar")
 check(bar(951, .known(rect(10, 0, 40, 669))) == unchanged && bar(951, .known(rect(915, 0, 40, 669))) == unchanged, "a fold at the bar's ends: as before")
 check(bar(594, .known(nil), regular: false) == DuoPosture.BookBar(buttonWidth: 64, gap: 12, stripWidth: nil, clears: true), "the cover on its side: as before")
+
+// MARK: - Spotlight on its side (issue #549)
+
+/// The place in a bar `w` wide with the regular (the inner display, an iPad) or the compact metrics (the cover).
+func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = true, menus: Bool = true, aa: Bool = true) -> DuoPosture.SpotlightPlace {
+    regular ? DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 22, gap: 12,
+                                        buttonWidth: 66, compactButtonWidth: 64, thumbWidth: 104)
+            : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 14, gap: 12,
+                                        buttonWidth: 64, compactButtonWidth: 64, thumbWidth: 92)
+}
+// The bar's room for its buttons and a thumbnail: MacMenuButton.fits's own sum, at its edge.
+check(DuoPosture.barHolds(width: 640, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92)
+      && !DuoPosture.barHolds(width: 639.5, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92), "7 compact buttons and a thumbnail in 640")
+check(DuoPosture.barHolds(width: 564, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92)
+      && !DuoPosture.barHolds(width: 563, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92), "6 compact buttons and a thumbnail in 564")
+check(DuoPosture.barButtons == 5, "Apps, Aa, Keyboard, Desktop and Settings")
+// Only while the Desktop streams, as upright.
+for (w, fold, regular) in [(CGFloat(951), FoldInfo.known(nil), true), (951, .known(bookFold), true), (594, .known(nil), false),
+                           (1194, .inferred, true), (400, .inferred, false)] {
+    for menus in [true, false] {
+        check(spot(w, fold, regular: regular, desktop: false, menus: menus) == .none, "\(w) \(fold): a window streams, no Spotlight")
+    }
+}
+// The Duo open flat sideways and an iPad: room for it beside Menus, in the bar.
+check(spot(951, .known(nil)) == .bar && spot(951, .known(nil), menus: false) == .bar, "open flat sideways: the bar")
+check(spot(1194, .inferred) == .bar && spot(1366, .inferred) == .bar, "an iPad on its side: the bar")
+// The book pose: beside Menus the right group takes the approved step (the compact width, then smaller gaps) and still
+// begins past the fold, so the bar; with no menus from the Mac it takes Menus' room in the group, which keeps its size.
+check(spot(951, .known(bookFold)) == .bar && bar(951, .known(bookFold), buttons: 6).clears
+      && bar(951, .known(bookFold), buttons: 6).buttonWidth == 64, "the book pose with menus: the bar, the group compact")
+check(spot(951, .known(bookFold), menus: false) == .bar, "the book pose without menus: Menus' room in the bar")
+// At 867 (the status bar shown) six buttons no longer clear the fold even at the least gap: the pull-down.
+check(!bar(867, .known(bookFold), buttons: 6).clears && spot(867, .known(bookFold)) == .menus
+      && spot(867, .known(bookFold), menus: false) == .bar, "the book pose at 867: the pull-down beside Menus, else the bar")
+// The cover on its side, 594 pt: 566 hold Menus and a thumbnail (564) but not Spotlight too (640): the pull-down; with no
+// menus the bar.
+check(spot(594, .known(nil), regular: false) == .menus, "the cover with menus: the pull-down")
+check(spot(594, .known(nil), regular: false, menus: false) == .bar, "the cover without menus: the bar")
+// At the edges: 668 (640 inside) holds all seven, 667 not; 592 (564) holds six, 591 none.
+check(spot(668, .known(nil), regular: false) == .bar && spot(667, .known(nil), regular: false) == .menus, "the seventh button's edge")
+check(spot(592, .known(nil), regular: false) == .menus && spot(591, .known(nil), regular: false) == .none, "Menus' edge: nowhere below it")
+check(spot(592, .known(nil), regular: false, menus: false) == .bar && spot(591, .known(nil), regular: false, menus: false) == .none,
+      "no menus: the sixth button's edge")
+// A fold across (the laptop pose's) is not the book pose's: the bar where the row holds it.
+check(spot(951, .known(laptopFold)) == .bar, "a fold across: the row's room alone")
+// Without Aa (Hide Aa When It Can’t Be Used, AaButton): its room is Spotlight's, on the cover with menus too, and at 867 in
+// the book pose, where the group stays five; the edges a button further in; still only over the Desktop.
+check(spot(594, .known(nil), regular: false, aa: false) == .bar && spot(867, .known(bookFold), aa: false) == .bar, "no Aa: the bar where it was the pull-down")
+check(spot(592, .known(nil), regular: false, aa: false) == .bar && spot(591, .known(nil), regular: false, aa: false) == .menus
+      && spot(516, .known(nil), regular: false, aa: false) == .menus && spot(515, .known(nil), regular: false, aa: false) == .none
+      && spot(516, .known(nil), regular: false, menus: false, aa: false) == .bar && spot(515, .known(nil), regular: false, menus: false, aa: false) == .none,
+      "no Aa: the edges, one button further in")
+check(spot(951, .known(nil), desktop: false, aa: false) == .none, "no Aa, a window in the Mac's full screen: no Spotlight")
+for w in stride(from: CGFloat(300), through: 1400, by: 0.5) { for regular in [true, false] { for fold in [FoldInfo.known(nil), .known(bookFold)] { for menus in [true, false] {
+    let with = spot(w, fold, regular: regular, menus: menus), without = spot(w, fold, regular: regular, menus: menus, aa: false)
+    if with == .bar && without != .bar || with == .menus && without == .none { check(false, "\(w): Spotlight worse off without Aa") }
+    checks += 1
+} } } }
+// Every width and pose: the bar only where the row holds every button with it and a thumbnail, and the book pose's group
+// keeps its size; Menus' item only where Menus shows (the Mac sends menus and the row holds Menus).
+for w in stride(from: CGFloat(300), through: 1400, by: 0.5) {
+    for regular in [true, false] {
+        let (pad, bw, th): (CGFloat, CGFloat, CGFloat) = regular ? (22, 66, 104) : (14, 64, 92)
+        for fold in [FoldInfo.inferred, .known(nil), .known(bookFold)] {
+            for menus in [true, false] {
+                let place = spot(w, fold, regular: regular, menus: menus)
+                let others = 5 + (menus ? 1 : 0)
+                let holdsAll = DuoPosture.barHolds(width: w - 2 * pad, buttons: others + 1, buttonWidth: bw, gap: 12, thumbWidth: th)
+                let holdsMenus = DuoPosture.barHolds(width: w - 2 * pad, buttons: others, buttonWidth: bw, gap: 12, thumbWidth: th)
+                let clears = (regular ? bar(w, fold, buttons: menus ? 6 : 5) : bar(w, fold, regular: false, buttons: menus ? 6 : 5)).clears
+                let want: DuoPosture.SpotlightPlace = holdsAll && clears ? .bar : (menus && holdsMenus ? .menus : .none)
+                if place != want { check(false, "\(w) \(regular ? "regular" : "compact") \(fold) menus \(menus): \(place), not \(want)") }
+                checks += 1
+            }
+        }
+    }
+}
 // Too narrow for any step: the strip still ends short of the fold, and it says so.
 let b700 = bar(700, .known(rect(330, 0, 40, 500)))
 check(b700.buttonWidth == 64 && b700.gap == 6 && !b700.clears && 22 + 64 + 6 + b700.stripWidth! + 6 == 330, "700: \(b700)")
@@ -449,6 +576,25 @@ check(same(DuoPosture.keyboardReadDelays(after: .other), [0.05, 0.09, 0.13, 0.18
 check(same(DuoPosture.keyboardReadDelays(after: .fold), [0.15, 0.3, 0.45, 0.6, 0.8, 1, 1.5, 2]), "a fold: every 150–200 ms while the reports are stale")
 check(DuoPosture.keyboardSettle(after: .fold) == 1.2 && DuoPosture.keyboardSettle(after: .other) == 0.8 && DuoPosture.keyboardSettle(after: .animated) == 0.8,
       "settling: longer after a fold")
+// No reload inside the keyboard's own animation (keys-flash, 2026-12-21): it waits until 20 ms past its end.
+func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.0001 }
+check(DuoPosture.keyboardReloadWait(now: 10, animationEnds: nil) == 0, "no animation reported: at once")
+check(near(DuoPosture.keyboardReloadWait(now: 10.05, animationEnds: 10.38), 0.35), "a show's 380 ms: a reload 50 ms in waits for its end and 20 ms")
+check(near(DuoPosture.keyboardReloadWait(now: 10.39, animationEnds: 10.38), 0.01), "10 ms past its end: 10 ms more")
+check(DuoPosture.keyboardReloadWait(now: 10.4, animationEnds: 10.38) == 0 && DuoPosture.keyboardReloadWait(now: 12, animationEnds: 10.38) == 0,
+      "20 ms past its end, or long after: at once")
+check(DuoPosture.keyboardReloadAfterAnimation == 0.02, "20 ms past the animation's end")
+for start in stride(from: 0.0, through: 3, by: 0.01) {
+    for duration in [0.25, 0.38, 0.5] {
+        for after in stride(from: -0.1, through: 1, by: 0.01) {
+            let now = start + after, ends = start + duration
+            let wait = DuoPosture.keyboardReloadWait(now: now, animationEnds: ends)
+            check(wait >= 0 && (wait == 0 || near(now + wait, ends + 0.02)) && (now + wait >= ends + 0.02 - 0.0001),
+                  "a reload at \(now) with the animation ending at \(ends): \(wait) s, never inside it")
+        }
+    }
+}
+
 let flatEnglish = rect(0, 640, 669, 311), flatEmoji = rect(0, 553, 669, 398)
 check(DuoPosture.keyboardReadingIsStale(flatEnglish, staleFrame: flatEnglish, at: 10.1, staleUntil: 12)
       && DuoPosture.keyboardReadingIsStale(rect(0, 553.3, 669, 397.7), staleFrame: flatEmoji, at: 11.9, staleUntil: 12),
@@ -530,6 +676,13 @@ func standInAssumed(_ height: Double) -> String {
     let s = standIn(glass(455.5, read: rect(0, 951 - CGFloat(height), 669, CGFloat(height))))
     return s?.row != nil ? "row" : s?.toggle == true ? "toggle" : "none"
 }
+// Where the fold lies, in the way or not: open flat too; never on the cover or without a hinge; clipped to the screen.
+check(DuoPosture(hinge: .fullyOpen, fold: laptopFold).foldBand(in: upright) == laptopFold
+      && DuoPosture(hinge: .partiallyOpen, fold: laptopFold).foldBand(in: upright) == laptopFold, "open flat and folded: the band")
+check(DuoPosture(hinge: .closed, fold: laptopFold).foldBand(in: upright) == nil && DuoPosture(hinge: .unknown, fold: laptopFold).foldBand(in: upright) == nil
+      && DuoPosture(hinge: .fullyOpen).foldBand(in: upright) == nil, "the cover, no hinge, no fold: none")
+check(DuoPosture(hinge: .fullyOpen, fold: rect(-10, 455.5, 700, 40)).foldBand(in: upright) == rect(0, 455.5, 669, 40)
+      && DuoPosture(hinge: .fullyOpen, fold: rect(0, 1000, 669, 40)).foldBand(in: upright) == nil, "clipped to the screen")
 // Through the stand-in: what is assumed decides like a reading, until a reading replaces it.
 check(standInAssumed(396) == "row" && standInAssumed(445) == "toggle", "assumed English: the row; assumed emoji: the toggle")
 // Noah's numbers (2026-10-27, "A"): under the fold the caps the room less 8, at most 58, the black above
@@ -684,6 +837,107 @@ for y in stride(from: CGFloat(400), through: 960, by: 0.5) {
             check(r.maxY <= top && r.minY >= 496, "\(y) \(h): the row \(r.minY)–\(r.maxY) between the fold's edge and the glass at \(top)")
         }
         check(s.row != nil || s.toggle, "\(y) \(h): the row or the toggle, never neither")
+    }
+}
+
+// MARK: - The cover sideways: the picture under the controls reaches the camera's edge (Noah, 2026-12-20, "Do 1")
+
+// Where the column is: the sideways cover alone, at the edge with the larger inset.
+check(CoverSide.place(.closedSide, leadingInset: 84, trailingInset: 0).map { $0.edge == .leading && $0.width == 84 } == true,
+      "sideways, the strip on the left (landscapeRight): the leading column, 84 pt")
+check(CoverSide.place(.closedSide, leadingInset: 0, trailingInset: 84).map { $0.edge == .trailing && $0.width == 84 } == true,
+      "sideways, the strip on the right (the other turn): the trailing column")
+check(CoverSide.place(.closedSide, leadingInset: 0, trailingInset: 0) == nil, "sideways with no strip: no column")
+for pose in [DuoPosture.Pose.unknown, .book, .laptop, .flatLandscape, .flatPortrait, .closedUpright] {
+    check(CoverSide.place(pose, leadingInset: 84, trailingInset: 84) == nil && CoverSide.place(pose, leadingInset: 84, trailingInset: 0) == nil,
+          "no sideways column: \(pose.rawValue)")
+}
+// What iOS reports, as the probe measured it, in the stream screen's reader: inside the safe area while the controls
+// show (the column past its leading edge), the whole display full screen.
+let sideBox = rect(0, 0, 84, 82), sideCamera = rect(29.3, 29.3, 37, 37)
+let shownSide = CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading,
+                                  occlusions: [sideCamera, sideBox].map { $0.offsetBy(dx: -84, dy: 0) })
+check(shownSide == CoverSide(edge: .leading, width: 84, taken: 0...82), "shown: the camera and its box, 0 to 82 (\(shownSide))")
+let hiddenSide = CoverSide.reading(rect(0, 0, 84, 466), edge: .leading, occlusions: [sideCamera, sideBox])
+check(hiddenSide == CoverSide(edge: .leading, width: 84, taken: 0...82), "full screen: the same, in the display's space")
+check(CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading, occlusions: nil).taken == nil
+      && CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading, occlusions: []).taken == nil
+      && CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading, occlusions: [rect(100, 0, 40, 40)]).taken == nil,
+      "nothing read, nothing reported, or nothing in the column: all of it kept")
+check(CoverSide.reading(rect(0, 0, 84, 466), edge: .leading, occlusions: [rect(-10, -20, 200, 50), rect(20, 400, 30, 100)]).taken == 0...466,
+      "reported past the column: within it, from the highest top to the lowest bottom")
+// The other turn: the camera and its box at the bottom trailing corner, beside the picture: nothing reaches.
+let otherTurn = CoverSide.reading(rect(594, 0, 84, 466), edge: .trailing,
+                                  occlusions: [rect(611.7, 399.7, 37, 37), rect(594, 384, 84, 82)])
+check(otherTurn.taken == 384...466 && otherTurn.reach(pictureTop: 86) == 0, "the other turn: the box beside the picture, today's layout")
+// How far the area under the controls reaches: the column's width when all iOS keeps ends at or above the picture's top.
+check(shownSide.reach(pictureTop: 86) == 84 && shownSide.reach(pictureTop: 82) == 84, "the box (82) above the picture (86): to the edge")
+check(shownSide.reach(pictureTop: 81.5) == 0, "the box past the picture's top: today's layout")
+check(CoverSide(edge: .leading, width: 84, taken: nil).reach(pictureTop: 466) == 0, "nothing read: today's layout")
+check(CoverSide(edge: .leading, width: 84, taken: 0...170).reach(pictureTop: 86) == 0, "a box taller than the controls: today's layout")
+// What of the column the area leaves out: under the bar (78) to the box's bottom, in the area's own space.
+check(shownSide.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == rect(0, 0, 84, 4), "leading: the box's last 4 pt under the bar left out")
+check(CoverSide(edge: .trailing, width: 84, taken: 0...82).hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == rect(594, 0, 84, 4),
+      "trailing: at the area's trailing edge")
+check(CoverSide(edge: .leading, width: 84, taken: 0...70).hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil
+      && CoverSide(edge: .leading, width: 84, taken: 0...78).hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil,
+      "a box within the bar: nothing left out")
+check(otherTurn.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil && CoverSide(edge: .leading, width: 84, taken: nil)
+      .hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil, "not reaching: no hole")
+// Sideways with the bar, edge to edge (Noah, 2026-12-21, duo/mock/cover-side-bar-full-width-mock.png): the panel the
+// whole area under the bar's bottom (78) where it reaches, no margin, square; else as before. What the cover's rules take
+// on its side is the lens and 8 round it (to 74.3, CameraCorner.kept), whatever the box.
+let keptSide = CoverSide(edge: .leading, width: 84, taken: 21.3...74.3)
+check(keptSide.edgeToEdge(barBottom: 78) && CoverSide(edge: .trailing, width: 84, taken: 21.3...74.3).edgeToEdge(barBottom: 78)
+      && CoverSide(edge: .leading, width: 84, taken: 0...78).edgeToEdge(barBottom: 78),
+      "the lens kept above the bar's bottom: edge to edge")
+check(!otherTurn.edgeToEdge(barBottom: 78) && !CoverSide(edge: .leading, width: 84, taken: nil).edgeToEdge(barBottom: 78)
+      && !CoverSide(edge: .leading, width: 84, taken: 0...82).edgeToEdge(barBottom: 78)
+      && !CoverSide(edge: .leading, width: 84, taken: 0...170).edgeToEdge(barBottom: 78),
+      "the camera beside the picture, nothing read, or kept past the bar: the margin and corners as before")
+check(keptSide.hole(areaTop: 78, areaWidth: 678, pictureTop: 78) == nil, "edge to edge: nothing of the column left out under the bar")
+// The area edge to edge on the device: 678×388 from 78; a 16:9 picture whole in it, 678×381.4, 3.3 pt above and below.
+let edgeArea = rect(0, 78, 678, 466 - 78)
+let k169 = min(edgeArea.width / 16, edgeArea.height / 9)
+check(edgeArea.size == size(678, 388) && abs(16 * k169 - 678) < 0.001 && 9 * k169 <= 388 && 388 - 9 * k169 < 7,
+      "the area edge to edge: 678×388, a 16:9 picture the full width in it, whole")
+// Full screen: the room under the box, on to its edge; else as it was.
+let fullRoom = rect(84, 0, 594, 466)
+check(hiddenSide.room(fullRoom, size: size(678, 466), pictureTop: 86) == rect(0, 82, 678, 384),
+      "full screen: under the box, to the edge (\(hiddenSide.room(fullRoom, size: size(678, 466), pictureTop: 86)))")
+check(hiddenSide.room(rect(0, 0, 678, 466), size: size(678, 466), pictureTop: 86) == rect(0, 0, 678, 466),
+      "a room already at the edge (the whole screen's): as it was")
+check(CoverSide(edge: .trailing, width: 84, taken: 0...82).room(rect(0, 0, 594, 466), size: size(678, 466), pictureTop: 86) == rect(0, 82, 678, 384),
+      "trailing: the same on the other side")
+check(otherTurn.room(rect(0, 0, 594, 466), size: size(678, 466), pictureTop: 86) == rect(0, 0, 594, 466)
+      && CoverSide(edge: .leading, width: 84, taken: nil).room(fullRoom, size: size(678, 466), pictureTop: 86) == fullRoom
+      && CoverSide(edge: .leading, width: 84, taken: 0...170).room(fullRoom, size: size(678, 466), pictureTop: 86) == fullRoom,
+      "full screen where the shown picture does not reach: as it was")
+check(hiddenSide.movedDown(10) == CoverSide(edge: .leading, width: 84, taken: 10...92) && CoverSide(edge: .leading, width: 84, taken: nil).movedDown(10).taken == nil,
+      "moved into a space whose top is higher")
+// Every box and both edges: what reaches never lies beside what iOS keeps; the hole and the area below it fill the
+// column under the bar; the room never overlaps what it keeps and is never smaller across.
+for edge in [CoverSide.Edge.leading, .trailing] {
+    for top in stride(from: CGFloat(0), through: 466, by: 23) {
+        for bottom in stride(from: top, through: 466, by: 7) {
+            let s = CoverSide(edge: edge, width: 84, taken: top...bottom)
+            let x: CGFloat = edge == .leading ? 0 : 594
+            let kept = rect(x, top, 84, bottom - top)
+            let reaches = s.reach(pictureTop: 86) > 0
+            check(reaches == (bottom <= 86), "\(edge) \(top)–\(bottom): reaches only above the picture")
+            if reaches { check(!rect(x, 86, 84, 466 - 86).intersects(kept) || bottom - top == 0, "\(edge) \(top)–\(bottom): nothing kept beside the picture") }
+            if let h = s.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) {
+                check(reaches && h.minY == 0 && abs(h.maxY + 78 - bottom) < 0.001 && h.minX == (edge == .leading ? 0 : 594) && h.width == 84,
+                      "\(edge) \(top)–\(bottom): the hole from the bar to the box's bottom")
+            } else {
+                check(!reaches || bottom <= 78, "\(edge) \(top)–\(bottom): no hole only where nothing kept lies under the bar")
+            }
+            let base = edge == .leading ? rect(84, 0, 594, 466) : rect(0, 0, 594, 466)
+            let r = s.room(base, size: size(678, 466), pictureTop: 86)
+            check(r == base || (reaches && r.width == 678 && r.minY == max(0, bottom) && r.maxY == 466 && !r.intersects(kept.insetBy(dx: 0.01, dy: 0.01))),
+                  "\(edge) \(top)–\(bottom): the room \(r) under what is kept, or as it was")
+            check(reaches == (r != base) || bottom == 466, "\(edge) \(top)–\(bottom): the room changes exactly where the picture reaches")
+        }
     }
 }
 

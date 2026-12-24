@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// failure of the new version), then the streamed window home and the virtual display gone.
     private func quit() -> NSApplication.TerminateReply {
         model.updater.willQuit()
+        model.remote?.flushNames()   // a device's name heard within the last minute and not yet written (DeviceNames)
         let coordinator = model.coordinator
         guard let c = coordinator, c.stagedWindowIsFullScreen else {
             HostShutdown.releaseForQuit(coordinator: coordinator)
@@ -165,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showPairing(_ offer: RemoteAccess.PairingOffer) {
         let controller = pairingWindow ?? PairDeviceWindowController(model: model)
         pairingWindow = controller
-        controller.show(offer)
+        controller.show(offer, quietly: model.pairingShowsQuietly)
     }
 
     /// The one cable notice window, beside the pairing window: made once, shown for each pairing.
