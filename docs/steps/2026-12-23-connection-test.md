@@ -21,3 +21,6 @@ Found and decided:
 Not known until a real device runs it: whether iOS answers pings to the router under the Local Network permission, what the
 generation reads on Wi-Fi 7 (Apple's list ends at 6), whether 2 s is long enough for a steady speed on slow links, and every
 threshold.
+
+`protocol`'s mutant of kind 62 made it 63, which the Apps list's dates took (#627), so in the third fixes test tree it did not
+compile. It is 254 now, one of the numbers kept for the checks' mutants.
