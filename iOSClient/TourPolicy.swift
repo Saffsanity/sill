@@ -598,6 +598,18 @@ enum TourPolicy {
         return TourPlacement(card: rect, tail: nil, coversTargets: rect.intersects(lit))
     }
 
+    /// The card's shadow: how far it is blurred, and how far down it falls.
+    static let shadowRadius: CGFloat = 30
+    static let shadowDrop: CGFloat = 24
+
+    /// Whether a card at `card` would throw its shadow on what its step lights: it stands over its targets and the
+    /// shadow falls as far as their lit part. Such a card has no shadow (TourCard), or the buttons it points at would
+    /// look switched off. The picture's card lies in its lit part, and one under the bar throws it away from there.
+    static func shades(card: CGRect, targets: CGRect?, isStream: Bool) -> Bool {
+        guard !isStream, let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY else { return false }
+        return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius
+    }
+
     // MARK: The words (§7)
 
     static let skipTitle = "Skip"
