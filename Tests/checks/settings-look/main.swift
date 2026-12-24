@@ -204,7 +204,7 @@ check("nor what it scrolls while it settles", memory.place == kept)
 fresh.drag(to: 20)
 fresh.tell(&memory, at: 9 + SettingsPlaceMemory.settle + 0.05)
 check("a scroll after that does", memory.place != kept)
-check("the settling covers the pane's motions", SettingsPlaceMemory.settle > 0.35 && SettingsPlaceMemory.settle < 1)
+check("the settling covers the pane's motions", SettingsPlaceMemory.settle > 0.45 && SettingsPlaceMemory.settle < 1)
 
 // A menu's place holds until the rows are scrolled again.
 memory = SettingsPlaceMemory()
@@ -234,6 +234,56 @@ for r in reopened.rows { memory.stands(r.mark, reopened.seen(r.mark), layout: Op
 memory.laidOut(Opening(n: 2, key: "cover"), at: 60)
 reopened.go(memory.place)
 check("Settings opened again: where it was left", near(reopened.scrolled, closedAt, 0.5) && reopened.scrolled > 0)
+
+// MARK: - Opened again as it was closed: each scroll view begins where its rows stood (SettingsStarts)
+
+/// Settings opened as `n` with `panes` (one, or the two around a fold) in `shape`: where each begins, as the scroll views are made.
+func openAgain(_ starts: inout SettingsStarts, _ n: Int, _ shape: String, _ panes: [Pane]) -> [CGFloat] {
+    panes.map { p in
+        starts.laidOut(n, shape)
+        return (starts.start(p.key) ?? 0) * p.most
+    }
+}
+/// What the scroll views say of themselves once they stand there, and after each scroll.
+func say(_ starts: inout SettingsStarts, _ panes: [Pane]) {
+    for p in panes where p.most > 0 { starts.stands(p.key, scrolled: p.scrolled); starts.goes(p.key, furthest: p.most) }
+}
+do {
+    var starts = SettingsStarts()
+    check("the first opening: at its top, and its rows not known to scroll", openAgain(&starts, 1, "a", [cover()]) == [0] && !starts.scrolls("cover") && !starts.begins)
+    pane = cover()
+    say(&starts, [pane])
+    pane.drag(to: 300); say(&starts, [pane])
+    _ = openAgain(&starts, 1, "a", [pane])
+    check("drawn again as it is used: still the first opening", !starts.begins && starts.start("cover") == nil)
+    let again = openAgain(&starts, 2, "a", [cover()])
+    check("opened again, the same size: where its rows stood, and nothing scrolled there", near(again[0], 300, 0.5) && starts.begins && starts.scrolls("cover"))
+    say(&starts, [pane])
+    check("asked again while it is open, whatever its rows do: the same", { pane.drag(to: 40); say(&starts, [pane]); return near((starts.start("cover") ?? 0) * pane.most, 300, 0.5) }())
+    check("a third time: where the second left them", near(openAgain(&starts, 3, "a", [cover()])[0], 40, 0.5))
+    say(&starts, [cover()])
+    check("left at their top: the top, and known to scroll", openAgain(&starts, 4, "a", [cover()]) == [0] && starts.start("cover") == nil && starts.begins && starts.scrolls("cover"))
+    pane.drag(to: 9_999); say(&starts, [pane])
+    check("left at their end: the end, no further", near(openAgain(&starts, 5, "a", [cover()])[0], pane.most, 0.5) && starts.start("cover") == 1)
+    say(&starts, [pane])
+    check("folded while it is open: by the row, as SettingsPlaceMemory has it", openAgain(&starts, 5, "b", [inner()]) == [0] && !starts.begins && !starts.scrolls("inner") && !starts.scrolls("cover"))
+    var other = inner(); other.drag(to: 25); say(&starts, [other])
+    check("a row of the layout before, heard late, is known for one", !starts.isNow(5, "a") && !starts.isNow(4, "b") && starts.isNow(5, "b"))
+    check("closed there and opened there: where they stood there", near(openAgain(&starts, 6, "b", [inner()])[0], 25, 0.5) && starts.begins)
+    check("closed there and opened in another shape: by the row", openAgain(&starts, 7, "a", [cover()]) == [0] && !starts.begins)
+    // Around the fold two scroll views, each its own place.
+    var left = side(), right = cover()
+    _ = openAgain(&starts, 8, "book", [left, right]); left.drag(to: 200); right.drag(to: 90); say(&starts, [left, right])
+    let two = openAgain(&starts, 9, "book", [side(), cover()])
+    check("two around a fold: each its own", near(two[0], 200, 0.5) && near(two[1], 90, 0.5))
+    // Rows that fit have no scroll view and say nothing.
+    _ = openAgain(&starts, 10, "tall", [tall()]); say(&starts, [tall()])
+    check("rows that fit: looked at again whether they do", openAgain(&starts, 11, "tall", [tall()]) == [0] && !starts.scrolls("tall"))
+    _ = openAgain(&starts, 12, "a", [cover()]); say(&starts, [cover()])
+    _ = openAgain(&starts, 13, "a", [tall()])          // fewer rows: they fit, and nothing is said
+    _ = openAgain(&starts, 14, "a", [cover()])
+    check("rows that scrolled once and fitted since: looked at again too", starts.begins && !starts.scrolls("cover"))
+}
 
 // Opened with the rows at their top, and the menu in view there: the top, on a screen that shows it there too.
 memory = SettingsPlaceMemory()
@@ -347,7 +397,7 @@ let pagerBody = part(pager, "struct SettingsPager: View {", to: "/// The shadow 
 check("the first screen is always there, the page over it", pagerBody.contains("ZStack(alignment: .topLeading) {\n            first\n")
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
 check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still()") && pagerBody.contains(".still(!nests)")
-      && pager.contains("func still(_ on: Bool = true) -> some View { transaction { if on { $0.animation = nil } } }")
+      && pager.contains("        #endif\n        return transaction { if on { $0.animation = nil } }\n")
       && panel.contains("nests: page == .connection, covered: !deep.isEmpty)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
 check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
 check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
@@ -364,7 +414,7 @@ check("a page comes in from the trailing edge", pagerBody.contains("insertion: .
 check("each frame of a move is drawn", pager.contains("get { AnimatablePair(x, y) }\n        set { x = newValue.first; y = newValue.second }"))
 check("Settings comes up and goes down the same way, ground and rows as one",
       pager.contains(".modifier(active: MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout())")
-      && streamScreen.contains("reduceMotion ? .opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))")
+      && streamScreen.contains("(reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo")
       && streamScreen.contains(".transition(settingsTransition(height: geo.size.height, topInset: insets.top))"))
 // Settings moves at the screen's full rate as everything of Sill's does (Tests/checks/full-rate); a frame of it is late where the
 // screen under it is drawn anew.
@@ -383,16 +433,29 @@ check("a scroll view's width and its rows' are said", scroller.contains(".frame(
       && scroller.contains(".frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)"))
 check("the page's background is whole, so nothing of the first screen shows through", pagerBody.contains(".background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("the first screen under a page takes no touch and is not read", pagerBody.contains(".allowsHitTesting(!open)") && pagerBody.contains(".accessibilityHidden(open)"))
+// SwiftUI keeps a page that leaves, touches and all, until its animation is over (Noah, 2026-12-24: "touch takes a second to start
+// working when switching panels … Only when switching to the main settings").
+check("gone back from, a page leaves the touches to the first screen at once", pagerBody.contains("identity: Standing(x: 0))).lettingGo\n")
+      && pager.contains("combined(with: .modifier(active: TakesTouches(on: false), identity: TakesTouches(on: true)))") && pager.contains("content.allowsHitTesting(on)"))
+check("the pane, a page and going back move alike, over when they look it", pager.contains("        #endif\n        return .settling(duration: SettingsPane.openSeconds)\n")
+      && panel.contains("reduceMotion ? .easeOut(duration: 0.2) : .settingsMove }") && streamScreen.contains("withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) {"))
 check("the page comes with the finger, its rows still", pagerBody.contains("moved: { pull = CGFloat($0) }") && pagerBody.contains(".scrollDisabled(pull > 0)"))
 check("let go, it goes the rest of the way and no further", pagerBody.contains("removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),"))
 check("a page gone while a finger held it leaves the next one in its place", pagerBody.contains(".onChange(of: open) { _, open in if !open { pull = 0 } }"))
 check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeStroke(from: pan, in: view)") && panel.contains("other.isEnabled = false\n                    other.isEnabled = true"))
-check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity }") && pagerBody.contains("let drawn = fades ? 0 : pull")
+check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity.lettingGo }") && pagerBody.contains("let drawn = fades ? 0 : pull")
       && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))
 check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus ? nil : .row(row)))")
       && panel.contains(".modifier(SettingsMark(.menu(p)))"))
 check("the rows go back to their place whenever they are laid out again", scroller.contains(".settingsPlace(screen, reader)")
       && pager.contains("onAppear { screen.place.restore(reader, in: screen.layout) }") && pager.contains(".onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }"))
+check("but not scrolled there as Settings comes up again: their scroll view is made there, or every opening is at half the screen's rate",
+      pager.contains("if Self.canBegin, starts.begins { return }\n        guard let place = memory.place else { return }")
+      && scroller.contains(".settingsStart(screen)\n") && scroller.contains("screen = screen.scrolling(scroll)")
+      && pager.contains("defaultScrollAnchor(screen.place.start(screen).at.map { UnitPoint(x: 0.5, y: $0) }, for: .initialOffset)")
+      && pager.contains("{ $0.contentSize.height - $0.containerSize.height } action: { _, furthest in\n                    screen.place.goes(furthest, in: screen)"))
+check("nor made twice to see whether they fit, once they are known to scroll",
+      panel.contains("if screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
 check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")

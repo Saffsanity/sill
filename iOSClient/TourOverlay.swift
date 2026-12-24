@@ -310,12 +310,12 @@ struct TourOverlay: View {
                     radius: TourPolicy.radius(run.at), card: card?.frame, step: run.at, nudge: nudge)
                 // Reduce Motion: the lit part cross-fades to the next instead of travelling.
                 .id(reduceMotion ? run.at.rawValue : "dim")
-                .transition(.opacity)
+                .transition(.opacity.lettingGo)
             TourCardLayout {
                 TourCard(copy: copy, run: run, geometry: g, nudges: nudges, next: next, skip: skip, openSettings: openSettings)
                     .layoutValue(key: TourGeometryKey.self, value: g)
                     .id(reduceMotion ? run.at.rawValue : "card")
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
         .onPreferenceChange(TourCardReportKey.self) { report in

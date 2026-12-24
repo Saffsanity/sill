@@ -32,6 +32,34 @@ do {
     check("times a little out of order never end it sooner", p.draws(at: 600.09) && p.asks(at: 600.49))
 }
 
+// MARK: SwiftUI's clock, started again where it was lost
+
+/// Which of the refreshes start the clock again: at each, whether an animation gave its place (`fresh`).
+func again(_ fresh: [Bool], moves: Bool = true, _ w: inout ClockWatch) -> [Int] {
+    var drawn = 1_000.0
+    return fresh.enumerated().filter { i, new in
+        if new { drawn += 0.001 }
+        return w.refreshed(moves: moves, drawn: drawn)
+    }.map(\.offset)
+}
+func again(_ fresh: [Bool]) -> [Int] { var w = ClockWatch(); return again(fresh, &w) }
+do {
+    let full = [Bool](repeating: true, count: 54), half = (0..<54).map { $0 % 2 == 0 }
+    check("a move at the screen's rate: its clock left alone", again(full).isEmpty)
+    let lost = again(half)
+    check("one at half of it, as Settings' openings were: started again within an eighth of a second, and once more, then no longer",
+          lost.count == ClockWatch.most && lost[0] <= 14 && lost[1] - lost[0] <= 14)
+    check("three frames at half, as any move begins, then at the full rate: left alone", again(Array(half.prefix(6)) + full).isEmpty)
+    check("a late frame of three refreshes in it, and another: left alone", again(Array(full.prefix(9)) + [false, false] + Array(full.prefix(9)) + [false, false] + full).isEmpty)
+    check("lost on its way: started again, and once is enough where it helps", again(Array(full.prefix(20)) + Array(half.prefix(14)) + full).count == 1)
+    check("not at once when there is little to go by", (again([Bool](repeating: false, count: 40)).first ?? 0) >= ClockWatch.looks)
+    var w = ClockWatch()
+    _ = again(half, &w)
+    check("nothing animated: all forgotten, so the next move has its own", again([false, false], moves: false, &w).isEmpty && w.again == 0 && again(half, &w).count == ClockWatch.most)
+    w = ClockWatch()
+    check("nothing animated, however long: never", again([Bool](repeating: false, count: 200), moves: false, &w).isEmpty)
+}
+
 // MARK: Beside the stream (#611: the screen follows the stream's rate)
 
 /// What the screen is asked for at each of `seconds`' frames, a stream of `stream` fps moving all the time, on a screen of
@@ -74,6 +102,21 @@ check("each for as long as it says", inside(.easeOut(duration: 0.2)) != .easeOut
 check("the spring", inside(.spring()) == .spring && inside(.spring(duration: 0.35, bounce: 0)) == .smooth(duration: 0.35)
       && inside(.spring(duration: 0.4, bounce: 0.15)) == .smooth(duration: 0.4, extraBounce: 0.15) && inside(.spring(duration: 0.4, bounce: 0.5)) == .bouncy(duration: 0.4, extraBounce: 0.2))
 check("the snappy one", inside(.snappy(duration: 0.5)) == .snappy && inside(.snappy(duration: 0.4)) == .smooth(duration: 0.4, extraBounce: 0.15))
+// Settings' own: a spring that is over when it looks it.
+do {
+    let steps = (0...54).map { Settling.share(Double($0) / 54) }       // 0.45 s at 120 a second
+    let widest = 951.0      // the pane's way up the Duo's inner screen, points
+    check("a settling move goes from its start to its end, all the way and never back", steps.first == 0 && steps.last == 1 && zip(steps, steps.dropFirst()).allSatisfy { $0 < $1 })
+    check("and no further, whatever time it is asked for", Settling.share(-1) == 0 && Settling.share(2) == 1)
+    check("it stops with less than half a point a refresh to go", (1 - steps[53]) * widest < 0.5)
+    check("it is the spring it was, to 4 pt", (0...54).allSatisfy { i in
+        let spring = Spring(duration: 0.35, bounce: 0).value(target: 1.0, initialVelocity: 0, time: 0.45 * Double(i) / 54)
+        return abs(steps[i] - spring) * widest < 4
+    })
+    check("watched as the others are, each for as long as it says", inside(.settling(duration: 0.45)) == Animation(Settling(duration: 0.45))
+          && inside(.settling(duration: 0.45)) != inside(.settling(duration: 0.35)))
+}
+check("SwiftUI's clock is kept well over what it asks 120 for", FastClock.travel / FastClock.seconds >= 2 * FastClock.fast && FastClock.fast == 320)
 check("watched once", inside(Animation.easeOut(duration: 0.2).watched) == inside(.easeOut(duration: 0.2)))
 check("two of the same are the same", Animation.easeOut(duration: 0.2) == .easeOut(duration: 0.2) && Animation.easeOut(duration: 0.2) != .easeOut(duration: 0.3))
 
@@ -187,6 +230,12 @@ struct Slide: GeometryEffect {
     before = woken
     withAnimation(.spring(duration: 0.2, bounce: 0.1)) { model.on = false } completion: { ended = true }
     check("with a completion as well", woken == before + 1 && asked(rest()) && ended)
+    // A move of Settings' is over in its time: SwiftUI's spring asked for its place three times as long. Twice its time, for a busy Mac.
+    let began = CACurrentMediaTime()
+    withAnimation(.settling(duration: 0.5)) { model.on = true }
+    looks = run(60) { Moves.refreshed(at: CACurrentMediaTime()).draws }
+    check("a settling move is over when it says", CACurrentMediaTime() - began < 1.1 && seen.last == 200)
+    _ = rest()
     Moves.moved()
     _ = rest()
     before = woken

@@ -1,14 +1,21 @@
 # How many frames Sill's own moves draw, and Sill's work for each: the "move frames:" lines of each NAME.log, and the latest three
 # at the foot of NAME.png (MoveCount, docs/full-rate-plan.md). Stills and logs only.
 #   Scripts/harness-photos.sh Scripts/harness-photos/full-rate-duo.cases
-# The simulator's screen is 60 Hz, so its rate says nothing of a device's 120: read there Sill's work for a frame, how soon the
-# first comes, and with -SillFullRateBeat 120 the places a second, about 120 where SwiftUI draws at each beat. `before` asks and
-# tells nothing (-SillFullRate 0), as until 2026-12-23. -SillScreenFPS 120: the screen counts as one of 120, so it is asked.
-cover-before   -SillLayout device -SillMoveFrames 1 -SillFullRate 0 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1.5 open keyboard; 3 back; 4.5 roll 2' --pose=closed-upright --log --wait=15
-cover-now      -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1.5 open keyboard; 3 back; 4.5 roll 2' --pose=closed-upright --log --wait=15
-cover-beat     -SillLayout device -SillMoveFrames 1 -SillFullRateBeat 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1.5 open keyboard; 3 back; 4.5 roll 2' --pose=closed-upright --log --wait=15
+# The simulator's screen is 60 Hz and SwiftUI asks its own clock for nothing there ("its clock not asked"), so its rate says nothing
+# of a device's 120: read there main's work for a refresh, how soon the first comes and when a move is over. `before` asks and tells
+# nothing (-SillFullRate 0), as until 2026-12-23; `spring`, Settings' motion until 2026-12-24. -SillScreenFPS 120: the screen counts as
+# one of 120, so it is asked. "touch:" lines: whose rows a finger would land on, the first screen's again from the moment of `back`.
+cover-before   -SillLayout device -SillMoveFrames 1 -SillFullRate 0 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
+cover-now      -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
+cover-spring   -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsSpring 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
+cover-plain    -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsPlain 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
+# Settings closed from a menu's page and opened again, its rows further down: every such opening ran at half the rate on Noah's Duo
+# (2026-12-24), its rows scrolled to their place as it came up; `-scrollto` still does that. The last openings' lines are the ones, and
+# the "from the tap to the first frame" lines; the two photos must be the same.
+cover-again          -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsToggleAt 2,6,8,10,12 -SillSettingsGo '1 scroll look; 2 open keyboard' --pose=closed-upright --log --wait=16
+cover-again-scrollto -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsScrollTo 1 -SillSettingsToggleAt 2,6,8,10,12 -SillSettingsGo '1 scroll look; 2 open keyboard' --pose=closed-upright --log --wait=16
 # Moves that say nothing where they are written: the Apps list, the tour's card.
-cover-drawer   -SillLayout device -SillMoveFrames 1 -SillFullRateBeat 120 -SillDrawerOpenAt 2 --pose=closed-upright --log --wait=6
+cover-drawer   -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillDrawerOpenAt 2 --pose=closed-upright --log --wait=6
 # The styles round the camera: 30 a second alone; with the Apps list opening beside them 120, then 30 again 1.5 s after
 # ("camera corner: N animations of … at …"). The style must stand where it was as the rate changes.
 corner-ripples -SillLayout device -SillCameraCorner ripples -SillScreenFPS 120 -SillMoveFrames 1 -SillDrawerOpenAt 2 --pose=closed-upright --log --then=1.6:photo --then=0.6:photo --then=2:photo --wait=6
