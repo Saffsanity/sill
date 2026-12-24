@@ -2068,7 +2068,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pressesBegan, and on a Mac running the iPad app the ⌘ shortcuts' (#129:
   `shortcutCommandKeys`, each character as the key a US keyboard types it with,
   never ⌘Q); `HeldCap`, the portrait key row's esc, tab and arrows down from
-  a finger's touch to its release, so the Mac repeats them (#162); `ModifierLock`,
+  a finger's touch to its release, so the Mac repeats them (#162), and a tap one press whichever of its
+  action and its press is told first (`latePress`); `ModifierLock`,
   the key row's modifier caps (#268, PR #276): a tap latches one for one use,
   and with Hold to Lock Modifiers on (`switchKey`, `Sill.holdToLockModifiers`,
   off unless turned on: Settings › This ‹device› › Keys) a finger held a second

@@ -988,6 +988,11 @@ starts it at rest there, `-Sill.standardFunctionKeys 1` makes the F keys the tap
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
 group (`-SillIdiom pad` has no Arrow Keys there).
+`-SillKeyRowLog 1` (DEBUG, on a device or in a harness) prints a console line for each thing a held cap of the portrait key
+row is told (its press begun, its press ended, its action; esc, tab, the arrows, F1 to F12, and the modifiers with Hold to
+Lock Modifiers on), in the order told, with what is latched and locked then and what the cap sends: a quick tap in a row that
+slides reads `keyrow: 88691.930 key 79's action; latched 262144, locked 262144; sends [224↓/262144 79↓/262144 79↑/262144
+224↑/0]`, then `key 79's press began` and `key 79's press ended`, each `sends []` (HeldCap.latePress).
 `-SillInputTest 1`, with `-SillConnect` on this Mac's loopback: once, the
 portrait key row taps cmd, esc, shift and ctrl through its caps' action, then
 the trackpad checks that a touch at its centre lands on it, strokes, taps with
