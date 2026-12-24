@@ -15,4 +15,4 @@ verdicts three runs of three (32 of 34; one run also failed "hang: within the ho
 is not this change's). The corrected `locked` and `away` on main: 6 of 6. A branch that does not touch the restart (#649) fails the
 old gate the same way, three of three.
 
-Not verified: the corrected gate's other five cases were not run again with it, as it changes none of them.
+The corrected gate whole, on this branch: 37 of 37, two runs of two.
