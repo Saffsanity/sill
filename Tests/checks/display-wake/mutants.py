@@ -12,6 +12,7 @@ LAUNCH = "            case .launchApp: return .launch\n"
 WOKE = "if look.wasAsleep, !asleepNow, look.wakesBefore == wakesSaid {"
 MINUTE = "if let last = lastLineAt, now >= last, now - last < DisplayWake.declaredLineInterval { return nil }"
 MUTANTS = {
+    "M0 a connection test taken for a person": (LAUNCH, LAUNCH + "            case .connectionTest: return .input\n"),
     # The interval
     "M1 the connect held off like the rest": (HELD, "if let last = lastDeclared, now >= last, now - last < Self.interval {"),
     "M2 the interval 10 s": ("static let interval: TimeInterval = 5", "static let interval: TimeInterval = 10"),
