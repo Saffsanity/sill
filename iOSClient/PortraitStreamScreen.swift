@@ -281,7 +281,7 @@ struct PortraitStreamScreen: View {
             if let row = standIn?.row {
                 rowAlone(row)
                     .placed(row, in: size)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             // Over the picture (above the input overlay, so a tap on it never reaches the Mac), right
@@ -291,7 +291,7 @@ struct PortraitStreamScreen: View {
                 keyboardToggle
                     .background { KeyboardToggleFrame() }      // the toggle's own 44 pt, before it is placed
                     .placed(rect, in: size)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             // Same order as landscape: the dim goes over the stream so a tap with the drawer
@@ -307,7 +307,7 @@ struct PortraitStreamScreen: View {
                     // Hangs from just under the window bar, so the button that opened it stays visible.
                     .padding(.top, split.controls + metrics.padTop + metrics.barHeight + 8)
                     .padding(.bottom, metrics.padBottom)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
         // The laptop pose with the person's keyboard up: KeyboardFrameMonitor reads where its glass is after
@@ -481,7 +481,7 @@ struct PortraitStreamScreen: View {
                               onOpen: menusOpened, onClose: menusClosed)
                     .opacity(scaleOpen ? 0 : 1)
                     .allowsHitTesting(!scaleOpen)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             if aaInBar {
@@ -490,7 +490,7 @@ struct PortraitStreamScreen: View {
                                  radius: metrics.buttonRadius, pointsPerStep: 36,
                                  offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                                  unavailableHint: client.textScaleUnavailableHint)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             desktopButton()
@@ -626,7 +626,7 @@ struct PortraitStreamScreen: View {
                 drawer
                     .modifier(AfterRow1(active: larger))
                     .placed(lift.drawer, in: layout.size)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
     }
@@ -649,7 +649,7 @@ struct PortraitStreamScreen: View {
                               iconBox: PortraitMetrics.phoneIconBox, onOpen: menusOpened, onClose: menusClosed)
                     .opacity(scaleOpen ? 0 : 1)
                     .allowsHitTesting(!scaleOpen)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             // Hide Aa When It Can’t Be Used: gone while it could do nothing, the row shared by the rest (AaButton).
@@ -660,7 +660,7 @@ struct PortraitStreamScreen: View {
                                  iconBox: PortraitMetrics.phoneIconBox, iconSpacing: metrics.buttonSpacing,
                                  offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                                  unavailableHint: client.textScaleUnavailableHint)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
 
             barButton(open: keyboardShown, symbol: "keyboard", label: "Keyboard", width: width,
@@ -700,7 +700,7 @@ struct PortraitStreamScreen: View {
                               radius: metrics.buttonRadius, iconSize: metrics.buttonIcon, spacing: metrics.buttonSpacing,
                               iconBox: PortraitMetrics.phoneIconBox, onOpen: menusOpened, onClose: menusClosed)
                     .offset(x: layout.menus.minX - layout.strip.minX, y: layout.menus.minY - layout.strip.minY)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
         .frame(width: layout.strip.width, height: layout.strip.height, alignment: .topLeading)
@@ -847,7 +847,7 @@ struct PortraitStreamScreen: View {
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
             .accessibilityHidden(true)
-            .transition(.opacity)
+            .transition(.opacity.lettingGo)
     }
 
     private func appsButton(width: CGFloat? = nil) -> some View {

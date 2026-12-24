@@ -9,21 +9,23 @@ import UIKit.UIGestureRecognizerSubclass
 /// An iPhone gives 60 refreshes a second to an app that asks for nothing, and SwiftUI asks for nothing: its animations run on a
 /// display link of its own whose range is the default one, and there is no public way to say otherwise. So while anything of
 /// Sill's moves or a finger is down (`Moves`, which hears it from the animations themselves; FullRatePolicy says for how long)
-/// this has a display link that asks for the screen's fastest, and while SwiftUI moves something it changes a number a view
-/// reads at each tick (`Beat`): SwiftUI then draws at each, and an animation shows where it is at the time of each drawing,
-/// whoever asked for it. At rest there is no link.
+/// this has a display link that asks for the screen's fastest, and while SwiftUI moves something it has SwiftUI's own clock run
+/// at it too (`FastClock`): an animation goes on only at that clock's ticks. (Until 2026-12-24 a number a view reads was changed at
+/// each tick instead: SwiftUI drew, and showed every place twice.) At rest there is no link.
 ///
 /// It asks beside the stream's clock (FrameClock), whatever that asks for: of two links' ranges the screen runs at the faster,
 /// and the other link ticks at its own. Low Power Mode and heat stay iOS's. A screen of 60 Hz has nothing to ask for and gets no
 /// link. Main thread.
 @MainActor final class FullRate: ObservableObject {
-    /// Changed at each refresh while an animation runs. An object of its own: only `BeatView` reads it, so nothing else is made
-    /// again.
-    final class Beat: ObservableObject {
-        @Published fileprivate(set) var count = 0
+    /// Whether SwiftUI's own clock is kept fast: while an animation runs. An object of its own: only `ClockView` reads it, so
+    /// nothing else is made again, and it once as a move begins and once as it ends.
+    final class Clock: ObservableObject {
+        @Published fileprivate(set) var runs = false
+        /// Which point keeps it so: the next, where SwiftUI fell to half the screen's rate (ClockWatch).
+        @Published fileprivate(set) var turn = 0
     }
 
-    let beat = Beat()
+    let clock = Clock()
     private static let all = NSHashTable<FullRate>.weakObjects()
     private var link: CADisplayLink?
     private weak var window: UIWindow?
@@ -32,6 +34,7 @@ import UIKit.UIGestureRecognizerSubclass
     init() {
         Self.all.add(self)
         Moves.wake = { MainActor.assumeIsolated { FullRate.all.allObjects.forEach { $0.run() } } }
+        Moves.begun = { MainActor.assumeIsolated { FullRate.all.allObjects.forEach { if $0.link != nil { $0.keepFast(true) } } } }
     }
 
     // MARK: The link
@@ -44,7 +47,6 @@ import UIKit.UIGestureRecognizerSubclass
         #if DEBUG
         if !MoveCount.asks { ask = nil }
         MoveCount.shared.asked = ask?.preferred
-        startTimer()
         #else
         guard ask != nil else { return }
         #endif
@@ -59,6 +61,20 @@ import UIKit.UIGestureRecognizerSubclass
         }
         link?.add(to: .main, forMode: .common)
         ScreenPace.runs(self, at: ask)
+        hasMore = ask != nil
+        keepFast(Moves.draws)
+    }
+
+    /// The screen has a full rate to ask for, and is asked.
+    private var hasMore = false
+    private var clockWatch = ClockWatch()
+
+    private func keepFast(_ moves: Bool) {
+        var runs = moves && hasMore
+        #if DEBUG
+        runs = runs && MoveCount.clock
+        #endif
+        if clock.runs != runs { clock.runs = runs }
     }
 
     private func stop() {
@@ -66,23 +82,21 @@ import UIKit.UIGestureRecognizerSubclass
         link?.invalidate()
         link = nil
         ScreenPace.runs(self, at: nil)
-        #if DEBUG
-        timer?.cancel()
-        timer = nil
-        #endif
+        keepFast(false)
     }
 
     private func ticked(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
         let scrolled = scrolls()
         if scrolled { Moves.moved() }
-        let (asks, draws) = Moves.refreshed(at: now)
+        let (asks, draws, drawn) = Moves.refreshed(at: now)
+        var lost = clockWatch.refreshed(moves: draws && clock.runs, drawn: drawn)
         #if DEBUG
-        MoveCount.shared.refreshed(at: link.timestamp, draws: draws, scrolled: scrolled, over: !asks)
-        if draws, MoveCount.asks, MoveCount.timed == 0 { beat.count &+= 1 }
-        #else
-        if draws { beat.count &+= 1 }
+        lost = lost && MoveCount.again
+        MoveCount.shared.refreshed(at: link.timestamp, draws: draws, scrolled: scrolled, over: !asks, again: lost)
         #endif
+        keepFast(draws)
+        if lost, clock.runs { clock.turn += 1 }
         if !asks { stop() }
     }
 
@@ -180,21 +194,6 @@ import UIKit.UIGestureRecognizerSubclass
     #if DEBUG
     // MARK: For the count (DEBUG)
 
-    private var timer: DispatchSourceTimer?
-
-    /// `-SillFullRateBeat N`: the beat N times a second whatever the screen, so a simulator's 60 Hz shows whether SwiftUI
-    /// draws at each.
-    private func startTimer() {
-        guard MoveCount.timed > 0, timer == nil else { return }
-        let t = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
-        t.schedule(deadline: .now(), repeating: 1 / Double(MoveCount.timed), leeway: .nanoseconds(0))
-        t.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { if Moves.draws { self?.beat.count &+= 1 } }
-        }
-        t.resume()
-        timer = t
-    }
-
     /// `-SillSettingsGo`'s `roll`: the longest rows on the screen scrolled down and up for `seconds`, 900 pt a second, as if a
     /// finger had landed on them.
     static func roll(_ seconds: Double) {
@@ -252,7 +251,7 @@ enum ScreenPace {
 extension View {
     /// Everything in here that moves, moves at the screen's full rate (FullRate). Round a window's whole content (SillApp), and
     /// round what a sheet or a hosting controller of Sill's shows where something in it is animated: that is a SwiftUI graph of
-    /// its own, which another's beat does not draw.
+    /// its own, with a clock of its own.
     func runsAtFullRate() -> some View { modifier(FullRateRoot()) }
 }
 
@@ -261,29 +260,28 @@ private struct FullRateRoot: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(alignment: .topLeading) { BeatView(pace: pace, beat: pace.beat) }
+            .background(alignment: .topLeading) { ClockView(pace: pace, clock: pace.clock) }
             #if DEBUG
             .overlay(alignment: .bottom) { MoveCountLine().ignoresSafeArea() }
             #endif
     }
 }
 
-/// Nothing to see: read anew at each beat, which has SwiftUI draw its window, whatever moves in it, at that refresh.
-private struct BeatView: View {
+/// Nothing to see: SwiftUI's clock kept fast while something in this window is animated, and the window itself, for the fingers.
+private struct ClockView: View {
     let pace: FullRate
-    @ObservedObject var beat: FullRate.Beat
+    @ObservedObject var clock: FullRate.Clock
 
     var body: some View {
-        Anchor(pace: pace, count: beat.count)
+        Anchor(pace: pace)
             .frame(width: 0, height: 0)
+            .background(alignment: .top) { FastClock(runs: clock.runs, turn: clock.turn) }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
     private struct Anchor: UIViewRepresentable {
         let pace: FullRate
-        /// In it, so each beat is a change.
-        let count: Int
 
         func makeUIView(context: Context) -> Place { Place(pace) }
         func updateUIView(_ view: Place, context: Context) {}
