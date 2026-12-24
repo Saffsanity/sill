@@ -21,12 +21,34 @@ figure for those who want them. Built as suggested while Noah slept (2026-12-23)
 |---|---|---|---|---|
 | This iPhone | the link, Wi-Fi's generation, iOS's own word for it (iOS 26 on), 20 pings to the router, Low Power Mode, heat, VPN | Network framework, ICMP | 10 ms, nine in ten under 25, 1 of 20 lost; "good" | 30 ms, 60, 3 of 20; "moderate" |
 | The Mac | the link and its speed; Wi-Fi's band, channel, width, rate, signal, noise; the pings; Direct Wireless; the firewall; heat | CoreWLAN, what the host knows, ICMP | the same; -67 dBm | the same; -75 dBm |
-| Between them | 50 round trips in 5 s, again while the picture runs; the speed each way in 2 s; the share TCP sent again | kind 10, kind 62's padding on the stream's own connection, Apple's transfer report | 10 ms at home, 40 away; nine in ten under 25, 90 away; the Quality needs under half | 30 and 90 ms; 60 and 180; 70% |
+| Between them | 50 round trips in 5 s, again while the picture runs; the speed each way in 2 s; the share TCP sent again | kind 10, kind 62's padding on the stream's own connection, Apple's transfer report | 10 ms at home, 40 away; nine in ten under 25, 90 away, while the picture moved; the speed: see below | 30 and 90 ms; 60 and 180 |
 | The picture | 8 s of a moving page at the stream's size, rate and Quality, a new picture for each frame: the encoder's time, frames sent, encoded, arrived and shown, the time from the Mac drawing it to this screen, all over its steady seconds | `ConnectionTestPicture` into the running encoder; LatencyCode in its corner | 97% of the frames shown | 90% |
 | Internet | whether iOS and macOS say they are online | NWPath | both | not judged at home |
 
 First thresholds, to be set from real runs. The whole is the worst part; the one named is the cause (a machine's link before the way
 between them before the picture). A router that answers no pings, and any figure not known, is not judged.
+
+### What lowers a verdict
+
+Only what cost something in this test (Noah's fifth run, 2026-12-24: Fair, with 120 of 120 frames there, for 300 of 500 Mbps).
+
+| Figure | Lowers a verdict |
+|---|---|
+| The picture's frames | under 97% of those sent, in its steady seconds; the first second and one slow second never |
+| The speed | never where the picture came whole, or lost its frames in the Mac or at the screen. Frames lost on the way: Fair from half of it needed, Poor over 70%. No picture measured: Fair over 70%, Poor where the Quality needs more than gets through |
+| Round trips, how long | over 10 ms at home, 40 away: what a person does shows late |
+| Round trips, how even, and lost | by those while the picture moved (without a picture, the still ones); one missing is no loss, it may be under way |
+| Router pings, signal, iOS's word | only beside a cost of the way; the Mac tested alone has nothing else, so there they count |
+| Heat | only of the machine that limits the picture, or with no picture measured |
+| The firewall | always where it keeps devices out: no figure but a setting, and the next connection fails |
+| Offline | the internet's own line; the whole only away from home |
+
+Little room to spare is a quiet line under Good: "Carries Extreme at 120 fps, which uses 300 of the 500 Mbps that get through."
+
+**The speed has no ceiling of the test's own.** Its bytes (100 MB each way) end a burst early from 400 Mbps on, 1.6 s in at 500, and
+the figure is what came over the time it ran; the 300 MB of the picture are apart and later. No more than 1 MB waits to be sent,
+which held 848 Mbps on the same link the same night. The five runs read 621 to 848 Mbps, then 499.7 down and 507.1 up, by the same
+code: that is the Wi-Fi at that moment, a sample of under two seconds that moves by a third or more, one more reason not to judge by it.
 
 ### What lasts, and what does not
 
@@ -48,8 +70,8 @@ that beginning, and said Poor and "Choose Standard resolution". Now:
 
 ### What each line of advice needs
 
-No line without a measured cost, and none the figures contradict. A cost of the way: round trips over the limits above, half or more of
-the speed needed, or frames lost between the Mac's encoder and this device (`wayCosts`). The picture's limit (`limit`) is whichever
+No line without a measured cost, and none the figures contradict. A cost of the way: round trips over the limits above, frames lost
+between the Mac's encoder and this device, or, with no picture measured, too little speed (`wayCosts`). The picture's limit (`limit`) is whichever
 loses the most frames: the Mac's encoder, the way, or this device's screen.
 
 | Line | Needs |
@@ -58,7 +80,7 @@ loses the most frames: the Mac's encoder, the way, or this device's screen.
 | Turn off Direct Wireless | it is on, the Mac is on Wi-Fi, and the Mac's router is slow to it, round trips are long or jumpy, or frames are lost on the way |
 | Move the device closer, or a better signal, or its cable | a cost of the way, and its router pings past their limits or iOS's "moderate" or "minimal"; iOS's word alone is only a figure |
 | Let it cool down | hot, and it is what limits the picture (or no picture was measured) |
-| Choose a lower Quality by name, 90 or 60 fps, the cable | the Quality needs over 70% of what gets through, or over half with frames lost on the way; 90 only where that fits by the same share, and the Mac takes it |
+| Choose a lower Quality by name, 90 or 60 fps, the cable | frames lost on the way, and the Quality needs half or more of what gets through; with no picture measured, over 70%; 90 only where that fits under 70%, and the Mac takes it |
 | Restart the router; replug the cable; move closer to the Mac | round trips past their limits with neither machine's link to blame; by the way the two connect |
 | Standard resolution, Prioritize Encoding Speed, 60 fps | the Mac's encoder makes the fewest of the frames, and a frame takes longer than its share; only what is not on already |
 | 90 fps, before those | the same at 120 fps, of a Mac that takes 90, whose frame took no longer than 11.1 ms and which made 90 of them a second |

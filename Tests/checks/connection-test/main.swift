@@ -50,18 +50,38 @@ check("the way drawn", W.way(good) == W.Way(middle: .router, legs: [.init(words:
 // MARK: Limits, each just inside and just past
 
 func between(_ middle: Double, away: Bool = false, lost: Int = 0) -> T.Verdict? {
-    T.verdict(.between, with { $0.between.trips = trips(middle, middle, middle, sent: 50, lost: lost); $0.between.away = away; $0.between.down = 4000 })
+    T.verdict(.between, with { $0.between.trips = trips(middle, middle, middle, sent: 50, lost: lost); $0.between.busy = $0.between.trips; $0.between.away = away; $0.between.down = 4000 })
 }
 check("a round trip at home: 10 and 30 ms", between(10) == .good && between(10.1) == .fair && between(30) == .fair && between(30.1) == .poor)
 check("away: 40 and 90 ms", between(40, away: true) == .good && between(40.1, away: true) == .fair && between(90, away: true) == .fair && between(90.1, away: true) == .poor)
 check("round trips lost: 1 and 5 of 50", between(4, lost: 1) == .good && between(4, lost: 2) == .fair && between(4, lost: 5) == .fair && between(4, lost: 6) == .poor)
-func speed(_ down: Double) -> T.Verdict? { T.verdict(.between, with { $0.between.down = down }) }
-func jumpy(_ most: Double, away: Bool = false) -> T.Verdict? { T.verdict(.between, with { $0.between.trips = trips(6, most, most, sent: 50); $0.between.away = away; $0.between.down = 4000 }) }
+/// Pro at 120 fps, which needs 80 Mbps, by what gets through: with frames lost on the way, or with no picture measured.
+func speed(_ down: Double, lost: Bool = true) -> T.Verdict? { T.verdict(.between, with { $0.between.down = down
+    if lost { $0.picture.arrived = 80; $0.picture.shown = 80 } else { $0.picture.sent = nil; $0.picture.shown = nil } }) }
+func jumpy(_ most: Double, away: Bool = false) -> T.Verdict? { T.verdict(.between, with { $0.between.trips = trips(6, most, most, sent: 50); $0.between.busy = $0.between.trips; $0.between.away = away; $0.between.down = 4000 }) }
 check("round trips that jump: 25 and 60 ms for nine in ten, 90 and 180 away", jumpy(25) == .good && jumpy(26) == .fair && jumpy(60) == .fair && jumpy(61) == .poor
       && jumpy(90, away: true) == .good && jumpy(91, away: true) == .fair && jumpy(181, away: true) == .poor)
-check("and said", W.answer(with { $0.between.trips = trips(6, 80, 140, sent: 50) }, phone) == "Round trips jump between 6 ms and 140 ms, so motion may stutter.",
-      W.answer(with { $0.between.trips = trips(6, 80, 140, sent: 50) }, phone))
-check("the speed: under half of it needed is good, up to 70% fair", speed(161) == .good && speed(160) == .fair && speed(114.3) == .fair && speed(114.2) == .poor)
+let jumps = with { $0.between.trips = trips(6, 80, 140, sent: 50); $0.between.busy = trips(7, 82, 150, sent: 40) }
+check("and said", W.answer(jumps, phone) == "Round trips jump between 6 ms and 150 ms, so motion may stutter.", W.answer(jumps, phone))
+let dozes = with { $0 = jumps; $0.between.busy = good.between.busy }
+check("they jump only while nothing moves: no trouble, a figure still", T.verdict(.between, dozes) == .good && W.advice(dozes, phone).isEmpty && W.line(.between, dozes, phone) == "6 ms round trip · 412 Mbps here, 365 back"
+      && W.copyText(dozes, when: "").contains("Round trip: 6.0 ms, worst 140.0"), W.line(.between, dozes, phone))
+check("with no picture measured they are all there is", T.verdict(.between, with { $0 = dozes; $0.picture.sent = nil; $0.picture.shown = nil }) == .poor)
+check("long while still, quick while it moves: long, and no worst under it", W.line(.between, with { $0.between.trips = trips(26, 30, 40, sent: 50) }, phone).hasPrefix("26 ms round trip, worst 26 · "))
+check("one of the 38 while it moved still under way: not lost", T.verdict(.between, with { $0.between.busy = trips(5, 9, 12, sent: 38, lost: 1) }) == .good
+      && T.verdict(.between, with { $0.between.busy = trips(5, 9, 12, sent: 38, lost: 2) }) == .fair
+      && W.answer(with { $0.between.busy = trips(5, 9, 12, sent: 38, lost: 2) }, phone) == "2 of 38 round trips never came back.")
+check("the speed with frames lost on the way: under half of it needed is good, up to 70% fair", speed(161) == .good && speed(160) == .fair && speed(114.3) == .fair && speed(114.2) == .poor)
+check("with no picture measured: up to 70% is good, all of it fair", speed(114.3, lost: false) == .good && speed(114.2, lost: false) == .fair && speed(80, lost: false) == .fair && speed(79.9, lost: false) == .poor)
+check("a picture that came whole: never the speed", [500.0, 160, 114, 81, 61].allSatisfy { d in let r = with { $0.between.down = d }
+    return T.overall(r) == T.Overall(verdict: .good, weak: nil, partly: false) && W.advice(r, phone).isEmpty })
+check("nor where the Mac or the screen loses the frames", T.verdict(.between, with { $0.between.down = 100; $0.picture.encoded = 60; $0.picture.arrived = 60; $0.picture.shown = 60 }) == .good
+      && T.verdict(.between, with { $0.between.down = 100; $0.picture.shown = 60 }) == .good)
+check("little room is a quiet line under Good", W.answer(with { $0.between.down = 100 }, phone) == "Carries Pro at 120 fps, which uses 80 of the 100 Mbps that get through."
+      && W.answer(with { $0.between.down = 170 }, phone) == "Carries Pro at 120 fps." && W.answer(with { $0.between.down = 61 }, phone) == "Every frame came, though Pro at 120 fps can use 80 Mbps, and 61 get through.",
+      [W.answer(with { $0.between.down = 100 }, phone), W.answer(with { $0.between.down = 61 }, phone)])
+check("and under a lesser word the speed is no good news", W.answer(with { $0.between.down = 100; $0.picture.sent = nil; $0.picture.shown = nil }, phone) == "Pro at 120 fps needs 80 Mbps of the 100 that get through, which leaves little to spare.",
+      W.answer(with { $0.between.down = 100; $0.picture.sent = nil; $0.picture.shown = nil }, phone))
 // What a router's pings, a signal and iOS's word are judged beside: a way between the two that costs something.
 let long = trips(15, 20, 25, sent: 50)
 func router(_ middle: Double, _ most: Double, lost: Int = 0) -> T.Verdict? { T.verdict(.mac, with { $0.mac?.router = trips(middle, most, most, lost: lost); $0.between.trips = long }) }
@@ -93,7 +113,7 @@ check("the ninth of ten", T.Trips((1...20).map(Double.init), sent: 20)?.most == 
 
 let weak = with {
     $0.mac?.link = "wifi"; $0.mac?.speed = nil; $0.mac?.band = "5"; $0.mac?.signal = -78; $0.mac?.router = trips(22, 90, 140); $0.mac?.directWireless = true
-    $0.between.trips = trips(26, 90, 148, sent: 50); $0.between.down = 61; $0.between.up = 48; $0.picture.shown = 91; $0.picture.arrived = 91
+    $0.between.trips = trips(26, 90, 148, sent: 50); $0.between.busy = trips(27, 88, 148, sent: 40); $0.between.down = 61; $0.between.up = 48; $0.picture.shown = 91; $0.picture.arrived = 91
 }
 check("the Mac's Wi-Fi is to blame, not what suffers from it", T.overall(weak) == T.Overall(verdict: .poor, weak: .mac, partly: false), T.overall(weak) as Any)
 check("and said", W.headline(weak) == "Poor" && W.answer(weak, phone) == "Mac mini’s Wi\u{2011}Fi is the weak spot." && W.answer(weak, macs) == "This Mac’s Wi\u{2011}Fi is the weak spot.")
@@ -108,19 +128,19 @@ let both = with { $0.device.router = trips(40, 80, 90); $0.mac?.router = trips(3
 check("both far from the router: the farther one", T.overall(both)?.weak == .device && T.overall(with { $0 = both; $0.device.router = trips(35, 70, 90); $0.mac?.router = trips(40, 80, 90) })?.weak == .mac)
 let far = with { $0.device.router = trips(20, 40, 70); $0.between.trips = trips(21, 42, 71, sent: 50) }
 check("the device's: move closer", W.answer(far, phone) == "This iPhone’s Wi\u{2011}Fi is the weak spot." && W.advice(far, phone) == ["Move this iPhone closer to the router."], W.advice(far, phone))
-let slow = with { $0.between.down = 61 }
+let slow = with { $0.between.down = 61; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("the way between: what it needs and what gets through", W.answer(slow, phone) == "Pro at 120 fps needs 80 Mbps, and 61 get through."
       && W.advice(slow, phone) == ["Choose Balanced: Pro at 120 fps needs 80 Mbps, and 61 get through."], W.advice(slow, phone))
 check("Direct Wireless costs nothing on Ethernet", !T.directWirelessCosts(with { $0.mac?.directWireless = true; $0.between.trips = long }) && T.directWirelessCosts(weak))
 check("nor is it named where all is well", W.advice(with { $0.mac?.link = "wifi"; $0.mac?.directWireless = true }, phone).isEmpty)
-let low = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 4; $0.picture.fps = 60; $0.between.down = 5 }
+let low = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 4; $0.picture.fps = 60; $0.between.down = 5; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("nothing lower than Low", T.fits(low) == nil && W.advice(low, phone).first?.hasPrefix("Use the USB cable") == true, W.advice(low, phone))
-let fast = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 10 }
+let fast = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 10; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("then 60 fps first", W.advice(fast, phone).first?.hasPrefix("Choose 60 fps: ") == true)
 // 90 fps (2026-12-24), from a Mac that takes it: only where the test's own figures say it would do.
 let phone90 = V.device("iPhone", mac: "Mac mini", frameRates: SettingsChoices.maxFPS)
 check("90 fps where that fits the link: 6 of the 7 Mbps there are at most", W.advice(fast, phone90).first?.hasPrefix("Choose 90 fps: Low at 120 fps needs 8 Mbps") == true, W.advice(fast, phone90))
-let faster = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 8.5 }
+let faster = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 8.5; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("…else 60", W.advice(faster, phone90).first?.hasPrefix("Choose 60 fps: ") == true && T.rateThatFits(fast, of: [30, 60, 120]) == 60, W.advice(faster, phone90))
 check("a lower quality still comes first", W.advice(slow, phone90) == W.advice(slow, phone))
 check("a quality that fits: at most 70% of what gets through, never a higher one", T.fits(slow) == .balanced && T.fits(good) == .high
@@ -185,6 +205,20 @@ check("iOS's Moderate alone earns no line, and is a figure still", W.advice(runs
 let brief = run(width: 1958, height: 1224, quality: "good", trip: 6, down: 848.2, fourth, length: 2)
 check("a picture as short as theirs was says nothing of what lasts", brief.pictureSkip == "short" && T.verdict(.picture, brief) == nil && W.advice(brief, phone).isEmpty
       && W.headline(brief) == "Good, as Far as Tested" && W.line(.picture, brief, phone) == "It ran too briefly to judge." && W.answer(brief, phone).contains("too briefly"), [W.headline(brief), W.answer(brief, phone)])
+// The first with the picture's 8 s (01:56), every figure as the Mac kept it. It said Fair: 300 of the 499.7 Mbps are over half.
+let fifth = with {
+    $0.device.wifi = nil; $0.device.router = trips(3.9, 5, 11.5); $0.device.app = "0.7.1 (4)"; $0.mac?.router = trips(0.8, 0.9, 0.9); $0.mac?.app = "0.7.1 (3232)"
+    $0.between.trips = trips(4.8, 6.7, 8.5, 1.2, sent: 50); $0.between.busy = trips(4.7, 6.6, 13.1, 1.8, sent: 39)
+    $0.between.down = 499.7; $0.between.up = 507.1; $0.between.resent = 0
+    var p = T.Picture(); p.width = 1958; p.height = 1224; p.fps = 120; p.mbps = 300; p.bitrate = 150_000_000; p.sent = 120; p.encoded = 120; p.arrived = 120; p.shown = 120; p.arrivedOnly = true
+    p.encodeMs = 7; p.encodeMaxMs = 7.4; p.first = 85; p.firstMs = 11.6; p.slowest = 120; p.toScreen = 35.4; p.give = 1.9; p.lead = 12.5; p.standard = false; p.prioritized = false
+    $0.picture = p
+}
+check("the fifth run: Good, every part of it, nothing to do", T.overall(fifth) == T.Overall(verdict: .good, weak: nil, partly: false) && T.Part.allCases.allSatisfy { T.verdict($0, fifth) == .good } && W.advice(fifth, phone).isEmpty,
+      [T.overall(fifth) as Any, W.advice(fifth, phone)])
+check("and what it needs of what gets through, quietly", W.answer(fifth, phone) == "Carries Extreme at 120 fps, which uses 300 of the 500 Mbps that get through."
+      && W.copyText(fifth, when: "").contains("\nOverall: Good. Carries Extreme") && !W.copyText(fifth, when: "").contains("What to do"), W.answer(fifth, phone))
+check("nor does iOS's Moderate count with it", T.overall(with { $0 = fifth; $0.device.quality = "moderate"; $0.device.router = trips(12, 30, 40) })?.verdict == .good)
 var kept = duo; kept.picture = T.Picture(); kept.picture.fps = 120; kept.picture.mbps = 300; kept.picture.bitrate = 150_000_000
 kept.picture.sent = 120; kept.picture.shown = 95; kept.picture.arrivedOnly = true; kept.picture.encodeMs = 11.3; kept.picture.encodeMaxMs = 36.4
 check("nor does a result kept from before advise by its first seconds", W.advice(kept, phone).isEmpty)
@@ -238,8 +272,7 @@ check("the Mac by itself has its signal and its router judged", T.verdict(.mac, 
 check("a cost on the other's side is not this one's", T.verdict(.device, with { $0.device.quality = "moderate"; $0.between.trips = long; $0.mac?.router = trips(14, 30, 40) }) == .good)
 check("Direct Wireless: a measured cost, never the encoder's or the heat's", W.advice(lost(90, 90, 90) { $0.mac?.link = "wifi"; $0.mac?.directWireless = true; $0.mac?.heat = "critical" }, phone).allSatisfy { !$0.contains("Direct Wireless") }
       && W.advice(lost(120, 80, 80) { $0.mac?.link = "wifi"; $0.mac?.directWireless = true }, phone).first?.contains("Direct Wireless") == true)
-check("a little room, and the picture whole: Fair, nothing to do", { let r = with { $0.between.down = 140 }; return T.overall(r)?.verdict == .fair && W.advice(r, phone).isEmpty }())
-check("the same with frames lost on the way: a quality that fits", W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone) == ["Choose High: Pro at 120 fps needs 80 Mbps, and 140 get through."], W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone))
+check("the same with frames lost on the way: a quality that fits", W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone) == ["Choose High: Pro at 120 fps needs 80 Mbps of the 140 that get through, and frames are lost on the way."], W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone))
 check("long trips: by the way they take", W.advice(with { $0.between.trips = long }, phone) == ["Restart the router. If that doesn’t help, use the USB cable."]
       && W.advice(with { $0.between.trips = long; $0.device.link = "cable" }, phone) == ["Unplug the USB cable and plug it in again."]
       && W.advice(with { $0.between.trips = long; $0.device.link = "direct" }, phone) == ["Move this iPhone closer to Mac mini."])
@@ -252,7 +285,7 @@ check("at home the internet never counts", T.verdict(.internet, offline) == .poo
 check("and is said", W.line(.internet, offline, phone) == "This iPhone isn’t online, iOS says. At home, Sill doesn’t use it.")
 let away = with {
     $0.between.away = true; $0.device.link = "cellular"; $0.device.cellular = "5G"; $0.device.wifi = nil; $0.device.router = nil
-    $0.between.trips = trips(48, 60, 80, sent: 50); $0.between.down = 23; $0.between.up = 9; $0.device.vpn = true
+    $0.between.trips = trips(48, 60, 80, sent: 50); $0.between.busy = trips(47, 60, 80, sent: 38); $0.between.down = 23; $0.between.up = 9; $0.device.vpn = true
     $0.picture.bitrate = 4_000_000; $0.picture.fps = 60; $0.picture.mbps = 4; $0.picture.sent = 60; $0.picture.encoded = 60; $0.picture.arrived = 60; $0.picture.shown = 60; $0.picture.toScreen = 71
 }
 check("away: what it needs and what gets through", W.answer(with { $0 = away; $0.between.trips = trips(38, 60, 80, sent: 50) }, phone) == "Low at 60 fps needs 4 Mbps, and 23 get through.", W.answer(away, phone))
@@ -336,6 +369,12 @@ check("a burst's speed is its steady one", burst.mbps.map { abs($0 - 400) < 1 } 
 check("and its last quarter second's", burst.now(at: 102).map { abs($0 - 400) < 1 } == true)
 var quick = T.Burst(); quick.came(65_536, at: 1)
 check("one piece says nothing", quick.mbps == nil && T.Burst().mbps == nil)
+// The speeds Noah's runs read, and quicker links: each its own, though 100 MB are through in under the two seconds from 400 Mbps on.
+for mbps in [499.7, 621, 848.2, 940, 2400] {
+    var b = T.Burst(), at = 5.0, sent = 0
+    while at < 5 + L.burst, sent + L.piece <= L.burstBytes(away: false, up: false) { b.came(L.piece, at: at); sent += L.piece; at += Double(L.piece) * 8 / (mbps * 1_000_000) }
+    check("a burst at \(mbps) Mbps reads so", b.mbps.map { abs($0 - mbps) < 0.2 } == true, b.mbps as Any)
+}
 // 100 MB in 47 ms, as the loopback gate has it: past any cable, and still a speed.
 var rush = T.Burst(); for i in 0..<1526 { rush.came(65_536, at: 5 + Double(i) * 0.047 / 1525) }
 check("a very quick burst has its speed", rush.mbps.map { abs($0 - 17_011) < 60 } == true, rush.mbps as Any)

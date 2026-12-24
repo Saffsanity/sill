@@ -268,8 +268,8 @@ public enum ConnectionTest {
         case .mac: return r.mac.map { side($0, .mac, r) } ?? []
         case .between:
             var out: [Finding] = []
-            if let t = r.between.trips { out.append(Finding(.trips, judge(trips: t, away: r.away))) }
-            if let share = need(r) { out.append(Finding(.speed, share < 0.5 ? .good : share <= LimitsOfFit.most ? .fair : .poor)) }
+            if let t = tripsJudged(r) { out.append(Finding(.trips, judge(trips: t, away: r.away))) }
+            if let v = speedJudged(r) { out.append(Finding(.speed, v)) }
             return out
         case .picture:
             guard let sent = r.picture.sent, let shown = r.picture.shown, sent > 0 else { return [] }
@@ -282,20 +282,43 @@ public enum ConnectionTest {
         }
     }
 
+    /// The round trips as they are judged: how long by the still ones, which is how late a key or a click shows; how even, and how
+    /// many came back, by those while the picture moved, where one was measured. A radio that dozes between a still picture's few
+    /// messages makes the still ones jump, and no motion ever sees it.
+    static func tripsJudged(_ r: Report) -> Trips? {
+        guard var t = r.between.trips else { return nil }
+        if verdict(.picture, r) != nil, let busy = r.between.busy { t.most = busy.most; t.worst = max(busy.worst, t.middle); t.sent = busy.sent; t.lost = busy.lost }
+        return t
+    }
+
+    /// What the Quality needs of what gets through, by what it cost: nothing where the picture came whole or its frames went
+    /// elsewhere, however little room is left (Noah, 2026-12-24: Fair at 300 of 500 Mbps with every frame there); by its share
+    /// where frames were lost on the way. Where no picture was measured the share is all there is: fair past the link judge's own,
+    /// poor where the Quality cannot fit at all. Nil: not known.
+    static func speedJudged(_ r: Report) -> Verdict? {
+        guard let share = need(r) else { return nil }
+        guard verdict(.picture, r) != nil else { return judge(share, LimitsOfFit.most, 1) }
+        guard limit(r) == .way else { return .good }
+        return share < 0.5 ? .good : share <= LimitsOfFit.most ? .fair : .poor
+    }
+
+    /// More than one never came back, and more than the limit's share: the last one sent may still be under way at the end.
+    static func judge(lost t: Trips) -> Verdict { t.lost < 2 ? .good : judge(t.lostShare, 0.02, 0.1) }
+
     /// The round trips between the two: long, jumpy (the ninth of ten) or lost.
     static func judge(trips t: Trips, away: Bool) -> Verdict {
-        max(away ? judge(t.middle, 40, 90) : judge(t.middle, 10, 30), away ? judge(t.most, 90, 180) : judge(t.most, 25, 60), judge(t.lostShare, 0.02, 0.1))
+        max(away ? judge(t.middle, 40, 90) : judge(t.middle, 10, 30), away ? judge(t.most, 90, 180) : judge(t.most, 25, 60), judge(lost: t))
     }
 
     /// The router's pings. Judged by the ninth of ten too: the middle one can be quick while a radio that leaves its channel for
     /// moments keeps every tenth waiting (docs/steps/2026-09-22-trackpad-stutter.md).
     static func judge(router t: Trips) -> Verdict { max(judge(t.middle, 10, 30), judge(t.most, 25, 60), judge(t.lostShare, 0.05, 0.15)) }
 
-    /// The way between the two costs something that was measured: long, jumpy or lost round trips, half or more of what gets
-    /// through needed, or frames lost on it. A word (iOS's "moderate"), a signal's strength and a router slow to answer pings are
-    /// no trouble by themselves (Noah's first run, 2026-12-24: "Move the iPhone closer to the router." at 621 Mbps, 5.9 ms, 0 lost).
+    /// The way between the two costs something that was measured: long, jumpy or lost round trips, frames lost on it, or, with no
+    /// picture measured, too little room for the Quality. A word (iOS's "moderate"), a signal's strength and a router slow to
+    /// answer pings are no trouble by themselves (Noah's first run, 2026-12-24: "Move the iPhone closer to the router." at 621 Mbps, 5.9 ms, 0 lost).
     static func wayCosts(_ r: Report) -> Bool {
-        r.between.trips.map { judge(trips: $0, away: r.away) > .good } == true || (need(r) ?? 0) >= 0.5 || limit(r) == .way
+        tripsJudged(r).map { judge(trips: $0, away: r.away) > .good } == true || (speedJudged(r) ?? .good) > .good || limit(r) == .way
     }
 
     /// Whether such a cost may be this machine's own link: its router is slow to it, or the other's is not.
@@ -432,7 +455,7 @@ public enum ConnectionTest {
     public static func directWirelessCosts(_ r: Report) -> Bool {
         guard r.mac?.directWireless == true, r.mac?.link == Link.wifi.rawValue else { return false }
         return (verdict(.mac, r) ?? .good) > .good && cause(.mac, r) != .heat && cause(.mac, r) != .firewall
-            || r.between.trips.map { judge(trips: $0, away: r.away) > .good } == true || limit(r) == .way
+            || tripsJudged(r).map { judge(trips: $0, away: r.away) > .good } == true || limit(r) == .way
     }
 
     static func tenth(_ v: Double) -> Double { (v * 10).rounded() / 10 }

@@ -185,7 +185,7 @@ public extension ConnectionTest {
                 return machine(mac, .mac, r) ?? "Not known"
             case .between:
                 var parts: [String] = []
-                if let t = r.between.trips {
+                if let t = tripsJudged(r) {
                     let slow = findings(.between, r).contains { $0.cause == .trips && $0.verdict > .good }
                     parts.append("\(ms(t.middle)) round trip" + (slow ? ", worst \(Int(t.worst.rounded()))" : ""))
                 }
@@ -283,15 +283,24 @@ public extension ConnectionTest {
         public static func answer(_ r: Report, _ v: Viewer) -> String {
             guard let o = overall(r) else { return missing(r, v) ?? "No answer came." }
             guard let weak = o.weak else {
-                if let name = quality(r.picture), let share = need(r) {
-                    var out = share < 0.25 ? "Carries \(name) with plenty to spare." : "Carries \(name)."
-                    if r.away, let down = r.between.down, let mbps = r.picture.mbps { out = "\(name) needs \(mbps) Mbps, and \(number(down)) get through." }
+                if let name = quality(r.picture), let share = need(r), let down = r.between.down, let mbps = r.picture.mbps {
+                    var out = share < 0.25 ? "Carries \(name) with plenty to spare." : share < 0.5 ? "Carries \(name)."
+                        : share <= 1 ? "Carries \(name), which uses \(mbps) of the \(number(down)) Mbps that get through."
+                        : "Every frame came, though \(name) can use \(mbps) Mbps, and \(number(down)) get through."
+                    if r.away, share <= 1 { out = "\(name) needs \(mbps) Mbps, and \(number(down)) get through." }
                     return missing(r, v).map { "\(out) \($0)" } ?? out
                 }
                 return missing(r, v) ?? (r.macAlone == true ? "Nothing to change on this Mac." : "Nothing to change.")
             }
             let sentence = weakSpot(weak, r, v)
             return missing(r, v).map { "\(sentence) \($0)" } ?? sentence
+        }
+
+        /// A link that carries too little for the Quality: never only that what it needs is less than what gets through.
+        private static func tooLittle(_ r: Report) -> String? {
+            guard let name = quality(r.picture), let mbps = r.picture.mbps, let down = r.between.down, let share = need(r) else { return nil }
+            if share > 1 { return "\(name) needs \(mbps) Mbps, and \(number(down)) get through." }
+            return "\(name) needs \(mbps) Mbps of the \(number(down)) that get through, " + (limit(r) == .way ? "and frames are lost on the way." : "which leaves little to spare.")
         }
 
         private static func weakSpot(_ p: Part, _ r: Report, _ v: Viewer) -> String {
@@ -313,13 +322,11 @@ public extension ConnectionTest {
                     return "\(name)’s \(what) is the weak spot."
                 }
             case .between:
-                if c == .speed, let name = quality(r.picture), let mbps = r.picture.mbps, let down = r.between.down {
-                    return "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
-                }
-                guard let t = r.between.trips else { return "The way between the two is the weak spot." }
+                if c == .speed, let why = tooLittle(r) { return why }
+                guard let t = tripsJudged(r) else { return "The way between the two is the weak spot." }
                 // Long only now and then.
-                if t.lostShare <= 0.02, judge(t.middle, r.away ? 40 : 10, .infinity) == .good { return "Round trips jump between \(ms(t.middle)) and \(ms(t.worst)), so motion may stutter." }
-                return t.lostShare > 0.02 && judge(t.middle, 40, 90) == .good
+                if judge(lost: t) == .good, judge(t.middle, r.away ? 40 : 10, .infinity) == .good { return "Round trips jump between \(ms(t.middle)) and \(ms(t.worst)), so motion may stutter." }
+                return judge(lost: t) > .good && judge(t.middle, 40, 90) == .good
                     ? "\(t.lost) of \(t.sent) round trips never came back."
                     : "A round trip takes \(ms(t.middle)), so what you do shows late."
             case .picture:
@@ -364,11 +371,9 @@ public extension ConnectionTest {
                     }
                 }
             }
-            // The link carries too little for the Quality: more than its share of it, or some of it with frames lost on the way.
+            // The link carries too little for the Quality, and it cost frames, or no picture was measured (`speedJudged`).
             let share = need(r) ?? 0
-            if share > LimitsOfFit.most || share >= 0.5 && limit == .way,
-               let name = quality(r.picture), let down = r.between.down, let mbps = r.picture.mbps {
-                let why = "\(name) needs \(mbps) Mbps, and \(number(down)) get through."
+            if (speedJudged(r) ?? .good) > .good, let why = tooLittle(r) {
                 if let fits = fits(r) {
                     add((out.isEmpty ? "Choose \(fits.name): " : "Until then, choose \(fits.name): ") + why)
                 } else if (r.picture.fps ?? 0) > 60 {
@@ -376,7 +381,7 @@ public extension ConnectionTest {
                 } else {
                     add((cable ? "Try another USB cable: " : "Use the USB cable, or a faster network: ") + why)
                 }
-            } else if let t = r.between.trips, judge(trips: t, away: r.away) > .good, mac == .good, device == .good {
+            } else if let t = tripsJudged(r), judge(trips: t, away: r.away) > .good, mac == .good, device == .good {
                 add(r.away ? "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets."
                     : cable ? "Unplug the USB cable and plug it in again."
                     : r.device.link == Link.direct.rawValue ? "Move \(v.deviceInside) closer to \(v.macInside)."
