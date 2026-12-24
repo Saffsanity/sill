@@ -82,7 +82,7 @@ struct SettingsPlace: Equatable {
 /// `settle` of a new layout is that layout's, not the person's, and changes nothing here. So any number of folds in a row goes
 /// back to the place they began from.
 struct SettingsPlaceMemory {
-    /// A new layout's own scrolling is over by then: the pane's and a turn's motions are 0.35 s at most.
+    /// A new layout's own scrolling is over by then: the pane's and a turn's motions are 0.45 s at most.
     static let settle: Double = 0.6
 
     typealias Mark = SettingsPlace.Mark
@@ -139,4 +139,56 @@ struct SettingsPlaceMemory {
 
     /// Another screen's rows from here on (a page opening): nothing is left anywhere.
     mutating func forget() { self = SettingsPlaceMemory() }
+}
+
+/// Settings opened again as it was closed, the same size and arrangement: each of its scroll views begins where its rows stood.
+///
+/// Until 2026-12-24 the rows were scrolled to their place as the pane appeared, and every opening that did it ran at half the
+/// screen's rate from its first frame to its last (Noah's iPhone Duo: 7 of 7, and none of the 3 that had nowhere to go back to;
+/// docs/full-rate-plan.md, "Why every opening after a menu's page was slow"). So the scroll view is made at its place, as a share
+/// of how far its rows go, and nothing is scrolled while the pane comes up. A turn or a fold meanwhile lays the rows out anew:
+/// that is SettingsPlaceMemory's, by the row.
+struct SettingsStarts {
+    /// One scroll view's rows: how far they are scrolled, and the furthest they go (nil: not told yet).
+    private struct Rows {
+        var scrolled: CGFloat = 0
+        var furthest: CGFloat?
+    }
+    /// The rows as they stand in this layout, and as they stood when Settings was last closed, by scroll view.
+    private var now: [AnyHashable: Rows] = [:]
+    private var closed: [AnyHashable: Rows] = [:]
+    private var opening: AnyHashable?
+    private var shape: AnyHashable?
+    /// This opening began in the shape the last one ended in, and has it still.
+    private var same = false
+
+    init() {}
+
+    /// Settings, opened as `opening`, is laid out in `shape`. Said before anything is asked or told; again and again.
+    mutating func laidOut(_ opening: AnyHashable, _ shape: AnyHashable) {
+        guard opening != self.opening || shape != self.shape else { return }
+        same = opening != self.opening && shape == self.shape
+        closed = same ? now : [:]
+        now = [:]
+        self.opening = opening
+        self.shape = shape
+    }
+
+    /// That is the layout now: a row that tells of another, one that is going, is not heard.
+    func isNow(_ opening: AnyHashable, _ shape: AnyHashable) -> Bool { opening == self.opening && shape == self.shape }
+
+    /// The rows of the scroll view `part` stand so far down.
+    mutating func stands(_ part: AnyHashable, scrolled: CGFloat) { now[part, default: Rows()].scrolled = scrolled }
+    /// And go so far.
+    mutating func goes(_ part: AnyHashable, furthest: CGFloat) { now[part, default: Rows()].furthest = furthest }
+
+    /// Nothing is to be scrolled to its place: each scroll view begins there.
+    var begins: Bool { same }
+    /// Where `part` begins, 0…1 of how far its rows go; nil, at their top.
+    func start(_ part: AnyHashable) -> CGFloat? {
+        guard same, let rows = closed[part], let furthest = rows.furthest, furthest > 0.5, rows.scrolled > 0.5 else { return nil }
+        return min(rows.scrolled / furthest, 1)
+    }
+    /// Its rows did not fit when Settings was closed, so they are not laid out once more to see whether they do.
+    func scrolls(_ part: AnyHashable) -> Bool { same && (closed[part]?.furthest ?? 0) > 0.5 }
 }

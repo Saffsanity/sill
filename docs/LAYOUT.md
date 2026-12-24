@@ -118,7 +118,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
   words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`.
   `ConnectionTest.swift` — the Connection Test (docs/connection-test-plan.md): what one test measured (`Report`), what it means (the
-  verdicts' limits, the weak spot, the quality that fits), how much it may send and take (`Limits`), a burst's speed; with
+  verdicts' limits, the weak spot, the quality that fits), how much it may send and take (`Limits`), the picture's steady seconds (`pace`), what limits it (`limit`), a burst's speed; with
   `ConnectionTestWords.swift` (every word both apps show of it, the figures and the copied text), `ConnectionTestWire.swift` (kind 62's
   three messages and `ConnectionTestTurn`, the Mac's rule of one test at a time) and `RouterPing.swift` (the router's address and the
   pings to it); `Tests/checks/connection-test`. `LatencyCode.swift`: the time as black and white squares in a picture, drawn and read
@@ -1103,7 +1103,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
   `deviceWait`; `refusalWords`); since 2026-12-21 (docs/camera-plan.md §22) `Screen`, which lets Sill feed
   only while this account is on the Mac's screen and has been back 3 s, and `Call` and `Calls`, the name and
-  the 5 s bound of every CoreMediaIO call, with the lines of both; pure, `Tests/checks/camera-app`.
+  the 5 s bound of every CoreMediaIO call, with the lines of both; `missing`, when a Sill Camera no program lists is said
+  not to have started; pure, `Tests/checks/camera-app`.
 - `Sources/SillCameraExtension/` — Sill Camera, the Core Media I/O camera extension
   (docs/camera-plan.md §6.4, §7, §9): `main.swift` (`CMIOExtensionProvider.startService`, the run
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
@@ -1188,7 +1189,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   step 8): `CameraExtensionState` (`CameraExtensionPolicy`: what Sill asks macOS for, macOS's
   answers, Settings › Streaming's "Camera and Microphone (beta)" section, its words, buttons and log
   lines, the TEST ONLY dry run's script, and Settings › Permissions' two rows, Sill Camera and Camera
-  (`extensionRow`, `cameraRow`, `RowCopy`; drawn by SettingsPanes' `CameraPermissionRow`, Camera's access read by
+  (`extensionRow`, `extensionExplanation`, `cameraRow`, `RowCopy`; whether an installed Sill Camera of another build is kept
+  or replaced, `keeps`, by the two stamps, `stamp(of:version:among:)`, and a kept one that does not start replaced once,
+  `notStarting`; the menu's line for one macOS did not start, `menuNotice`; docs/camera-plan.md §25; drawn by SettingsPanes' `CameraPermissionRow`, Camera's access read by
   PermissionsModel's `camera`, never asked); pure, `Tests/checks/camera-app`), `CameraExtensionManager`
   (main actor: carries the policy out with `SystemCameraExtension`, OSSystemExtensionRequest, only for
   Sill.app's own code in /Applications with Sill Camera inside and the install entitlement, or with the
@@ -1280,7 +1283,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `check_signature` reads every slice; with `SILL_CAMERA_EXTENSION=1` it also builds
   Sill Camera and embeds it at `Contents/Library/SystemExtensions/me.saffer.sill.mac.camera.systemextension`
   with `Packaging/CameraExtension-Info.plist` (SYSX, Core Media I/O's Mach service name
-  `9B2KKVM937.me.saffer.sill.mac.camera`, the app's version and build) and
+  `9B2KKVM937.me.saffer.sill.mac.camera`, the app's version and build, and `SillCameraStamp`, the hash of what it is
+  built from, by `Scripts/camera-stamp.sh` (docs/camera-plan.md §25; `Tests/checks/camera-stamp`), worked out again and
+  compared once it is signed; `SillCameraRevision` there is raised to replace Sill Camera on purpose) and
   `Packaging/SillCameraExtension.entitlements` (the App Sandbox, that app group, and read-only access to
   /Applications, `CameraFeedPolicy.readableFolder`, where it checks its feeder's program), signed
   before the app; the app asks for `com.apple.developer.system-extension.install` only when its
@@ -1432,7 +1437,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/camera-check/package.sh [--universal] [--keep] [OUT]` is P1
   (docs/camera-plan.md §13.4): Sill.app with Sill Camera inside, built by make-app.sh into OUT
   (`.build/camera-check` by default) and signed ad hoc, checked (the extension's place, its
-  Info.plist, the Mach service name inside its app group, both entitlements, both signatures, the
+  Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
   app's seal over it, the slices), then removed; never in /Applications, never activated or run. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
@@ -2067,7 +2072,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pressesBegan, and on a Mac running the iPad app the ⌘ shortcuts' (#129:
   `shortcutCommandKeys`, each character as the key a US keyboard types it with,
   never ⌘Q); `HeldCap`, the portrait key row's esc, tab and arrows down from
-  a finger's touch to its release, so the Mac repeats them (#162); `ModifierLock`,
+  a finger's touch to its release, so the Mac repeats them (#162), and a tap one press whichever of its
+  action and its press is told first (`latePress`); `ModifierLock`,
   the key row's modifier caps (#268, PR #276): a tap latches one for one use,
   and with Hold to Lock Modifiers on (`switchKey`, `Sill.holdToLockModifiers`,
   off unless turned on: Settings › This ‹device› › Keys) a finger held a second
@@ -2176,9 +2182,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   A091/F091) and `RemoteRoute` (a remote session's way in: a VPN, the internet, by address; pbxproj A092/F092),
   `ContentView` (connect screen with rows ending in
   `FullRate` (since 2026-12-23, docs/full-rate-plan.md: every animation and move of Sill's at the screen's full rate; one a window,
-  `runsAtFullRate()`: the display link that asks, the beat SwiftUI draws at, the watch of the fingers and what they scroll;
-  `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, pure; A6B5/F6B5),
-  `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Moves`; A6B6/F6B6),
+  `runsAtFullRate()`: the display link that asks, SwiftUI's own clock kept fast while something is animated, the watch of the fingers and what they scroll;
+  `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, and `ClockWatch`, when SwiftUI's clock is started again; pure; A6B5/F6B5),
+  `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Settling`, Settings' motion; `FastClock`, what has SwiftUI run at 120; `Moves`; A6B6/F6B6),
   `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot; A6B7/F6B7), all in `Tests/checks/full-rate`,
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
   long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
@@ -2249,11 +2255,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   it: the first screen stays, the page slides over it whole, nothing in either animated or measured by where it is, and
   comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
   turn, a fold and a closing; `SettingsPageHeader`, a page's header; `MovedWhole`, since 2026-12-23, how Settings, a page and the first screen under it
-  are moved: as they are drawn, rows and ground as one, never as they are laid out;
+  are moved: as they are drawn, rows and ground as one, never as they are laid out; `AnyTransition.lettingGo`, since 2026-12-24, for
+  everything in the app that can be touched and leaves: no touch from then on; `Animation.settingsMove`;
   `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsCovers` (in SettingsPager: tells StreamClient that
   Settings covers the stream screen, `underSettings`), `SettingsPlace` (its rules, pure:
   `SettingsMotion`, how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
-  by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
+  by a distance, `SettingsStarts`, where each scroll view begins as Settings is opened again; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
   `standard` the one Sill has, three offered to Noah on 2026-12-22: its footnotes, its menus' cards and the words under
   their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
   set times for photos; pbxproj A6B0/F6B0), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on

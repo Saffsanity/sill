@@ -86,11 +86,35 @@ struct SettingsPager: View {
     /// A page comes in from the trailing edge and goes out there; let go by a finger that has `drawn` it part of the way, it
     /// goes the rest and no further, so it leaves as the first screen comes to its place.
     private func turning(_ drawn: CGFloat) -> AnyTransition {
-        if fades { return .opacity }
+        if fades { return .opacity.lettingGo }
         return .asymmetric(insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),
                            removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),
-                                              identity: Standing(x: 0)))
+                                              identity: Standing(x: 0))).lettingGo
     }
+}
+
+extension Animation {
+    /// Settings' pane coming up, a menu's page coming in, and going back.
+    static var settingsMove: Animation {
+        #if DEBUG
+        if SettingsTry.spring { return .spring(duration: 0.35, bounce: 0) }
+        #endif
+        return .settling(duration: SettingsPane.openSeconds)
+    }
+}
+
+extension AnyTransition {
+    /// This transition, and what leaves by it takes no touch from the moment it is told to go. SwiftUI keeps a view that leaves
+    /// until its animation is wholly over, touches and all, and takes them where the view stood (`ignoredByLayout`): a menu's page
+    /// gone back from kept every touch from Settings' first screen for a second (Noah, 2026-12-24, on his iPhone Duo: "touch takes
+    /// a second to start working when switching panels … Only when switching to the main settings"). For everything that can be
+    /// touched and goes; Tests/checks/full-rate looks at each `.transition` in the app.
+    var lettingGo: AnyTransition { combined(with: .modifier(active: TakesTouches(on: false), identity: TakesTouches(on: true))) }
+}
+
+private struct TakesTouches: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { content.allowsHitTesting(on) }
 }
 
 /// The shadow a page's leading edge casts on the first screen under it, just outside the page: both have the bars' colour, so
@@ -111,7 +135,12 @@ private extension View {
     /// Nothing inside is animated by what moves it: the controls are UIKit's, and SwiftUI would otherwise move and grow each
     /// from where it starts to its place with the slide (as in the Apps list, AppDrawer). A control's own motion, a switch's
     /// thumb or a segment's, is its own and stays.
-    func still(_ on: Bool = true) -> some View { transaction { if on { $0.animation = nil } } }
+    func still(_ on: Bool = true) -> some View {
+        #if DEBUG
+        let on = on && !SettingsTry.animated
+        #endif
+        return transaction { if on { $0.animation = nil } }
+    }
 
     func standing(at x: CGFloat) -> some View { modifier(Standing(x: x)) }
 }
@@ -168,6 +197,9 @@ struct SettingsPaneKey: Hashable {
         height = layout.size.height
         arrangement = layout.arrangement
     }
+
+    /// The layout alone, whichever opening it is of.
+    var shape: [AnyHashable] { [width, height, arrangement] }
 }
 
 /// Where the person left a screen's rows (SettingsPlaceMemory), kept through a turn, a fold and, for the first screen, a
@@ -178,18 +210,44 @@ struct SettingsPaneKey: Hashable {
     nonisolated static let rows = "Sill.settings.rows"
 
     private var memory = SettingsPlaceMemory()
+    private var starts = SettingsStarts()
 
-    func stands(_ mark: SettingsPlace.Mark, _ seen: SettingsPlace.Seen, in layout: SettingsPaneKey) {
-        memory.stands(mark, seen, layout: layout, at: ProcessInfo.processInfo.systemUptime)
+    func stands(_ mark: SettingsPlace.Mark, _ seen: SettingsPlace.Seen, in screen: SettingsScreen) {
+        memory.stands(mark, seen, layout: screen.layout, at: ProcessInfo.processInfo.systemUptime)
+        guard seen.room > 0, starts.isNow(screen.layout.opening, screen.layout.shape) else { return }
+        starts.stands(screen.part, scrolled: seen.scrolled)
     }
+
+    /// The rows of `screen`'s scroll view go so far down.
+    func goes(_ furthest: CGFloat, in screen: SettingsScreen) {
+        guard starts.isNow(screen.layout.opening, screen.layout.shape) else { return }
+        starts.goes(screen.part, furthest: furthest)
+    }
+
+    /// Where `screen`'s scroll view begins, and whether its rows are known to scroll (SettingsStarts).
+    func start(_ screen: SettingsScreen) -> (at: CGFloat?, scrolls: Bool) {
+        guard Self.canBegin else { return (nil, false) }
+        starts.laidOut(screen.layout.opening, screen.layout.shape)
+        return (starts.start(screen.part), starts.scrolls(screen.part))
+    }
+
+    /// A scroll view can be made at a place since iOS 18; before, its rows are scrolled there.
+    private static let canBegin: Bool = {
+        #if DEBUG
+        if SettingsTry.scrolled { return false }
+        #endif
+        if #available(iOS 18.0, *) { return true } else { return false }
+    }()
 
     func opens(_ page: SettingsMenus.Page) { memory.opens(page) }
 
     func forget() { memory.forget() }
 
-    /// The rows laid out as `layout`: back to where they were left.
+    /// The rows laid out as `layout`: back to where they were left, unless their scroll view was made there.
     func restore(_ reader: ScrollViewProxy, in layout: SettingsPaneKey) {
         memory.laidOut(layout, at: ProcessInfo.processInfo.systemUptime)
+        starts.laidOut(layout.opening, layout.shape)
+        if Self.canBegin, starts.begins { return }
         guard let place = memory.place else { return }
         let anchor = place.share.map { UnitPoint(x: 0.5, y: $0) }
         switch place.mark {
@@ -198,6 +256,7 @@ struct SettingsPaneKey: Hashable {
         }
         #if DEBUG
         print("settings: back to \(place)")
+        Moves.step("rows scrolled to their place")
         #endif
     }
 
@@ -217,6 +276,10 @@ struct SettingsPaneKey: Hashable {
 struct SettingsScreen {
     let place: SettingsPlaceKeeper
     let layout: SettingsPaneKey
+    /// Which of the screen's scroll views, by where it stands: one, or the two around a fold.
+    var part: [CGFloat] = []
+
+    func scrolling(_ scroll: CGRect) -> SettingsScreen { SettingsScreen(place: place, layout: layout, part: [scroll.minX, scroll.minY]) }
 }
 
 private struct SettingsScreenKey: EnvironmentKey {
@@ -244,7 +307,7 @@ struct SettingsMark: ViewModifier {
                                height: geo.size.height, room: geo.bounds(of: .scrollView)?.height ?? 0)
         } action: { seen in
             if let mark, let screen {
-                screen.place.stands(mark, seen, in: screen.layout)
+                screen.place.stands(mark, seen, in: screen)
             }
         }
     }
@@ -256,6 +319,18 @@ extension View {
     func settingsPlace(_ screen: SettingsScreen, _ reader: ScrollViewProxy) -> some View {
         onAppear { screen.place.restore(reader, in: screen.layout) }
             .onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }
+    }
+
+    /// This scroll view is made where its rows stood when Settings was closed (SettingsStarts), and says how far they go.
+    @ViewBuilder func settingsStart(_ screen: SettingsScreen) -> some View {
+        if #available(iOS 18.0, *) {
+            defaultScrollAnchor(screen.place.start(screen).at.map { UnitPoint(x: 0.5, y: $0) }, for: .initialOffset)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height - $0.containerSize.height } action: { _, furthest in
+                    screen.place.goes(furthest, in: screen)
+                }
+        } else {
+            self
+        }
     }
 }
 
@@ -371,6 +446,7 @@ struct SettingsCovers: ViewModifier {
 
     private func covers(_ open: Bool) {
         #if DEBUG
+        Moves.step("the stream screen under it")
         // `-SillFullRate 0` compares with everything published, as before 2026-12-23.
         let hides = MoveCount.asks, after = SettingsPane.closeSeconds * Self.gone * SlowMotion.factor
         PublishNoise.shared.watch(client, open: open)

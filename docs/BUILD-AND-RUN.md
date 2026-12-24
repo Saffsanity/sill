@@ -116,8 +116,9 @@ SILL_MAIN_HOST=$M/.build/release/SillHost python3 Scripts/camera-check/live.py O
 SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY=- SILL_APP_OUT=$T/Sill.app Scripts/make-app.sh   # Sill.app with Sill Camera inside (docs/camera-plan.md §7), built aside, ad hoc; never installed or run (only a Developer ID build whose profile grants the System Extension capability can activate it)
 cd <worktree> && SILL_CAMERA_EXTENSION=1 SILL_RELEASE_DRY_RUN=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_PROVISION_PROFILE=<worktree>/Packaging/embedded.provisionprofile Scripts/make-app.sh --release --install --open   # Noah: the camera's first real try, a Developer ID Sill.app with Sill Camera in /Applications (its profile with the System Extension capability adds com.apple.developer.system-extension.install and com.apple.security.device.camera; every camera build has NSCameraUsageDescription)
 log show --last 30m --style compact --predicate 'subsystem == "me.saffer.sill.mac.camera" OR process == "me.saffer.sill.mac.camera"'   # Noah: Sill Camera's own lines ("Sill Camera … started", "fed by Sill (pid …)", "refused a feed from pid … (reason): …") and CoreMediaIO's inside it; read only
+Scripts/camera-stamp.sh --list arm64 x86_64   # what Sill Camera's stamp covers (docs/camera-plan.md §25); without --list the stamp itself, which make-app.sh writes into the extension and Sill compares at each update. The stamp of an installed copy: /usr/libexec/PlistBuddy -c 'Print :SillCameraStamp' /Library/SystemExtensions/<UUID>/me.saffer.sill.mac.camera.systemextension/Contents/Info.plist
 Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slices, checked (place, Info.plist, Mach service name and app group, entitlements, the camera words, signatures, the app's seal over it), then the same build without SILL_CAMERA_EXTENSION (nothing of Sill Camera in it), each removed; never in /Applications, never activated
-.build/release/SillMenuBar --synthetic -SillLogFile $T/app.log -deviceCamera 1 -SillCameraDryRun '0.5 approval; 2 complete'   # TEST ONLY: Sill.app's camera in the bare binary: its receiver (Use iPhone and iPad cameras from -deviceCamera or -SillSetAfter '<s> deviceCamera=1'), and Sill Camera's installation and feed as dry runs that ask macOS nothing and never touch CoreMediaIO ("Camera extension (dry run): would ask…", "Camera (dry run): Sill would look…"); -SillCameraDryRun scripts macOS's answers (approval, complete, reboot, replace:A>B, fail:N, disabled, enabled, removed, removedreboot (removed once the Mac restarts), removefail:N), and without it the dry run answers as for a build with no Sill Camera inside; `defaults delete SillMenuBar cameraExtensionBuild` after a `complete`
+.build/release/SillMenuBar --synthetic -SillLogFile $T/app.log -deviceCamera 1 -SillCameraDryRun '0.5 approval; 2 complete'   # TEST ONLY: Sill.app's camera in the bare binary: its receiver (Use iPhone and iPad cameras from -deviceCamera or -SillSetAfter '<s> deviceCamera=1'), and Sill Camera's installation and feed as dry runs that ask macOS nothing and never touch CoreMediaIO ("Camera extension (dry run): would ask…", "Camera (dry run): Sill would look…"); -SillCameraDryRun scripts macOS's answers (approval, complete, reboot, replace:A>B, keep:A (Sill keeps the installed build A; follow it with fail:11, macOS's answer to that), fail:N, disabled, enabled, removed, removedreboot (removed once the Mac restarts), removefail:N), and without it the dry run answers as for a build with no Sill Camera inside; `defaults delete SillMenuBar cameraExtensionBuild` after a `complete`
 Scripts/camera-check/encoder.sh $T/device.bin   # TEST ONLY, under heavy.sh: the device's camera stream (CameraStream, CameraEncoder, CameraPattern) on the Mac's VideoToolbox SOFTWARE encoder and decoder, judged frame by frame; epoch 0 written as a fixture sillclient.py's --camera takes (SILL_CAMERA_FIXTURE=$T/device.bin live.py OUT live: the real receiver decodes the device's own frames)
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
 RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
@@ -605,15 +606,18 @@ screen; Settings itself always opens on its first screen), `-SillSettingsLook cu
 the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),
 `-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
-holding the page drawn back that far, `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
+holding the page drawn back that far, `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
+rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
 screen that size, folded or not, at the corner of this one; with `-SillSlowMotion 20` a photo at a wait shows one frame
 of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
 and all, in the mock too), `-SillMoveFrames 1` (the frames each of Sill's own moves draws a
 second, the latest three at the screen's foot; the whole of it, with Sill's work for one, on the console as "move frames:"
 lines, which every Debug build prints; on a device the foot's line shows without it while Stats for Nerds is on:
 docs/full-rate-plan.md), with it `-SillFullRate 0` (the screen asked for nothing, SwiftUI told nothing and everything published
-under Settings, as before 2026-12-23), `-SillFullRateBeat <N>` (SwiftUI told to draw N times a second whatever the
-screen: on a simulator, whose screen is 60 Hz, "places a second" says whether it does) and `-SillSettingsNoise 1` (a window's
+under Settings, as before 2026-12-23), `-SillFullRateClock 0` (SwiftUI's own clock left at
+60, as before 2026-12-24), `-SillFullRateAgain 0` (that clock not started again where SwiftUI lost it), `-SillSettingsScrollTo 1` (Settings'
+rows scrolled to their place as it opens, and made twice to see whether they fit, as before 2026-12-24), `-SillSettingsPlain 1`, `-SillSettingsFade 0`, `-SillSettingsStill 0` and `-SillSettingsSpring 1` (Settings with
+plain cards for its rows, its rows' edges not masked, its insides animated by what moves them, or its motion until 2026-12-24) and `-SillSettingsNoise 1` (a window's
 picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
@@ -969,6 +973,11 @@ starts it at rest there, `-Sill.standardFunctionKeys 1` makes the F keys the tap
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
 group (`-SillIdiom pad` has no Arrow Keys there).
+`-SillKeyRowLog 1` (DEBUG, on a device or in a harness) prints a console line for each thing a held cap of the portrait key
+row is told (its press begun, its press ended, its action; esc, tab, the arrows, F1 to F12, and the modifiers with Hold to
+Lock Modifiers on), in the order told, with what is latched and locked then and what the cap sends: a quick tap in a row that
+slides reads `keyrow: 88691.930 key 79's action; latched 262144, locked 262144; sends [224↓/262144 79↓/262144 79↑/262144
+224↑/0]`, then `key 79's press began` and `key 79's press ended`, each `sends []` (HeldCap.latePress).
 `-SillInputTest 1`, with `-SillConnect` on this Mac's loopback: once, the
 portrait key row taps cmd, esc, shift and ctrl through its caps' action, then
 the trackpad checks that a touch at its centre lands on it, strokes, taps with
