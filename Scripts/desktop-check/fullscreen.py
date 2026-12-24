@@ -45,9 +45,13 @@ def main(out):
                                                     full(KEYNOTE, 5), full(NUMBERS, 6), full(ALERT, 7), full(PAGES, 8), full(NUMBERS, 9),
                                                     "--next-display@11", full(MAIL, 14), full(MAIL, 15), full(MAIL, 16)], c)
         a.join()
-        h.at(c + 27)
+        h.at(c + 29)
     finally:
         h.stop()
+    # The device's times count from when it connected. On a busy Mac that is later than it was started (1.14 s later in a run of
+    # 2026-12-24 beside another heavy job, and every verdict below looked a second too early): the host says when.
+    came = h.all(r"^Client connected", c - 0.5, c + 10)
+    if came: c = came[0][0] - 0.2   # a fifth of a second of room before each time, four fifths after
 
     def one(pattern, at, what, window=None, came="done"):
         got = h.all(pattern, c + at, c + at + 1)

@@ -32,3 +32,9 @@ it was just moved to, the Virtual Desktop's Space following in the picture, a sh
 
 **With `apps-open` (2026-12-24, #636 at 6a75ac63d)**, which changed the same function: merged in here, and in main since. `AppReach.bring` keeps its order there (forward first, where the window is on that Desktop already); bringing an app
 forward is this branch's `forward(pid:)`, which Full Screen uses too. The test apps have both branches' words.
+
+The gate's times (2026-12-24): `Scripts/desktop-check/fullscreen.py` held 7 of 24 in its first run on main, beside another heavy
+job. Nothing was wrong with what the host did; the test device, started 1 s after the host, connected at 2.14 s instead of about
+1.2 s, and the gate looked for every line a second too early. It now reads the time the device connected from the host's own
+"Client connected" line. After that: 24 of 24, three runs of three (connected at 1.18 to 1.20 s). The other gates of that run
+passed as they were: `bring` 27 of 27, `apps` 25 of 25, `live` 116 of 116; both release builds; `run-all`: All passed.
