@@ -76,21 +76,6 @@ extension WindowSizer {
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
     }
 
-    /// Whether Fill the Desktop sizes this window (DesktopBring.takesFill): what Accessibility says of its size and of its
-    /// zoom button, the green one.
-    nonisolated static func takesFill(_ element: AXUIElement) -> Bool {
-        var settable = DarwinBoolean(false)
-        let sized: Bool? = AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &settable) == .success ? settable.boolValue : nil
-        var button: CFTypeRef?, enabled: CFTypeRef?
-        var zoom: Bool?
-        if AXUIElementCopyAttributeValue(element, kAXZoomButtonAttribute as CFString, &button) == .success, let button,
-           CFGetTypeID(button) == AXUIElementGetTypeID(),
-           AXUIElementCopyAttributeValue(button as! AXUIElement, kAXEnabledAttribute as CFString, &enabled) == .success {
-            zoom = enabled as? Bool
-        }
-        return DesktopBring.takesFill(sizeSettable: sized, zoomEnabled: zoom)
-    }
-
     nonisolated private static func flag(_ element: AXUIElement, _ attribute: String) -> Bool {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return false }
@@ -106,6 +91,21 @@ extension WindowSizer {
     nonisolated private static func has(_ element: AXUIElement, _ attribute: String) -> Bool {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success && value != nil
+    }
+
+    /// Whether Fill the Desktop sizes this window (DesktopBring.takesFill): what Accessibility says of its size and of its
+    /// zoom button, the green one.
+    nonisolated static func takesFill(_ element: AXUIElement) -> Bool {
+        var settable = DarwinBoolean(false)
+        let sized: Bool? = AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &settable) == .success ? settable.boolValue : nil
+        var button: CFTypeRef?, enabled: CFTypeRef?
+        var zoom: Bool?
+        if AXUIElementCopyAttributeValue(element, kAXZoomButtonAttribute as CFString, &button) == .success, let button,
+           CFGetTypeID(button) == AXUIElementGetTypeID(),
+           AXUIElementCopyAttributeValue(button as! AXUIElement, kAXEnabledAttribute as CFString, &enabled) == .success {
+            zoom = enabled as? Bool
+        }
+        return DesktopBring.takesFill(sizeSettable: sized, zoomEnabled: zoom)
     }
 }
 
