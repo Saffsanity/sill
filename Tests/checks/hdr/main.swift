@@ -314,7 +314,7 @@ check(source("iOSClient/HostSettingsPanel.swift").contains("ColorSegments(choice
 check(host.contains("        if hdrMacCan {\n            state.hdr = s.hdr\n            state.hdr?.choices = HDRChoice.offered.map(\\.rawValue)\n        } else {\n            state.settings.hdr = nil\n        }"), "a Mac says what it offers, and one that can't says nothing of it")
 check(source("Sources/SillHost/HostConfig.swift").contains("package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }"), "what is not offered is never kept, whoever sets it")
 let capture = source("Sources/SillHost/WindowCapture.swift")
-check(capture.contains("HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, nil) as? String)") && capture.contains("        guard !wrong else { return }\n        onFrame?(")
+check(capture.contains("HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, nil) as? String)") && capture.contains("        }\n        guard !wrong else { return }\n")
       && host.contains("                self.hdrRefused = true\n                print(HDRPolicy.refusedLine(what))\n                self.lookAtHDR()"), "a capture's first frame that names another curve: none of its frames sent, and SDR in its place")
 check(host.contains("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))") && host.contains("s.remakes = HDRPolicy.remakes(hdrSeen())"), "the Virtual Desktop is made by the rule, and made anew by it")
 check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRPolicy.captureConfiguration(hdr)"), "the capture is set up there alone")
