@@ -3340,7 +3340,8 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   the frame left the encoder, its wait included: the Mac's part of the
   latency. At the Retina Desktop's size that is either its slow state (about
   30 ms a frame, so 33 fps with ~24 drops a second; it can set in after a few
-  seconds of few frames, at any bitrate) or another app encoding at the same
+  seconds of few frames, at any bitrate; at 2804×1700 23 to 25 ms, 40 to 44 of
+  60) or another app encoding at the same
   time (a screen recording, the Simulator's recorder, or the Claude app's iOS
   Simulator panel, beside which a Retina Desktop ran at 33–36 fps). The stats
   line can read alike for both: a test-pattern Retina stream beside that panel
@@ -3351,7 +3352,14 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   "(shared)"; in the slow state Sill's session is alone. Its C/F column is the
   engine's figure, not Sill's time per frame, and moves with how many frames
   the engine completes in all: about 14 ms in the slow state alone, about 10
-  beside the Simulator panel. The host gives a stream in the slow state a new
+  beside the Simulator panel. Since 2026-12-23 the hardware is told to expect
+  60,000 frames a second, because it goes slow after three seconds' worth of
+  frames at the rate it is told (measured on an M2 Pro;
+  docs/steps/2026-12-22-encoder-second-place.md), so the slow state should be
+  rare; `defaults write me.saffer.sill.mac Sill.encoderExpectedRate stream`
+  goes back to the stream's own rate, to compare. The host still gives a stream in
+  the slow state (25 ms a frame, or longer than the capture's own interval while
+  a tenth of the frames or more are lost) a new
   encoder session about 2 s into the motion, which runs at the full rate
   again, and says so in its log ("Encoder (hardware HEVC …): frames took 29
   ms each …; a new session takes 9 ms …"); if a new session is no faster
@@ -3437,7 +3445,9 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   bar sweeping, the encoder, fallback and network are fine and the problem is
   capture or permissions.
 - `swift run -c release CaptureProbe <window> [seconds] [--encode] [--software]
-  [--synthetic]` isolates capture from encode from the network.
+  [--synthetic]` isolates capture from encode from the network; with `--enc
+  [--v=a,b,…]` it encodes a real window as Sill does, in variants
+  (`Sources/CaptureProbe/EncodeTest.swift` lists them).
 
 ### A tile with no picture in the window strip
 

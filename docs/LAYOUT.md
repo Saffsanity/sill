@@ -437,15 +437,20 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   SILL_TEST_DISPLAYS the shown stop's number and name drawn on it,
   SILL_TEST_STILL_AFTER=<s> sends no frame from s seconds on, as a window that
   stopped changing, SILL_TEST_PATTERN_HZ=<hz> draws it at that rate through `CappedFrames`, `display` at
-  the shown display's, given as the capture is asked for it), `HEVCEncoder` (VideoToolbox with one frame inside, a
-  one-slot mailbox behind it and a hang watchdog; hardware or software; says
+  the shown display's, given as the capture is asked for it, SILL_TEST_SYNTHETIC_DISPLAY=<display ID> streams that
+  display's capture in the pattern's place), `HEVCEncoder` (VideoToolbox with one frame inside, two
+  for a hardware stream at 90 fps and up, a
+  one-slot mailbox behind them and a hang watchdog; hardware or software; says
   whether a stalled frame came back; gives a stream whose session settled in
-  the slow state a new one), `EncoderSlowState` (when that is, and whether the
+  the slow state a new one), `HEVCLevel` (the 60,000 frames a second a hardware session is told to expect, since
+  the engine goes slow after three seconds' worth of frames at the rate it is told, and the tier and level put back
+  into the VPS and SPS, which that rate changes; docs/steps/2026-12-22-encoder-second-place.md; pure,
+  `Tests/checks/hevc-level`), `EncoderSlowState` (when a session is slow: 25 ms a frame, or longer than the capture's
+  own interval while at most nine tenths of the captured frames come back; and whether the
   new session ran faster; pure, `Tests/checks/encoder-slowstate`),
-  `HEVCLevel` (the rate a hardware session is told to expect, and the tier and level its stream declares;
-  pure, `Tests/checks/hevc-level`),
-  `EncoderMailbox` (its bookkeeping: the frame inside with its watchdog
-  clock, the mailbox, the watchdog's test, timestamps and keyframe requests;
+  `EncoderSecondPlace` (which sessions may hold a second frame inside, and why; pure, compiled into
+  `Tests/checks/encoder-mailbox`), `EncoderMailbox` (the encoder's bookkeeping: the frames inside with their watchdog
+  clocks, the mailbox, the watchdog's test, timestamps and keyframe requests;
   pure, `Tests/checks/encoder-mailbox`), `EncoderProbe` (one small frame
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and
