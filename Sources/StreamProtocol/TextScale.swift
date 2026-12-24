@@ -13,7 +13,8 @@ import Foundation
 /// there a nil scale leaves the window alone again.
 ///
 /// Aa sizes a window, never the Desktop (the host ignores a viewport's scale for it), so it can be
-/// used only while a window streams (`selectable`; Noah, 2026-10-29): elsewhere every bar dims it.
+/// used only while a window streams (`selectable`; Noah, 2026-10-29): elsewhere every bar dims it. Nor one in
+/// the Mac's full screen, which has the size of the Mac's screen (`WindowInfo.fullScreen`).
 ///
 /// Pure: the control (StreamScreen's `TextScaleControl`) and the host both ask here.
 public enum TextScale {
@@ -92,12 +93,15 @@ public enum TextScale {
     /// device's panel at Aa's scale; it ignores the scale for the Desktop, and with nothing streaming
     /// there is nothing to size. Noah, 2026-10-29: "it should not be selectable while you are in
     /// desktop mode, misleading". Elsewhere every bar dims Aa, its ruler never opens and VoiceOver hears
-    /// `unavailableHint`; the scale it shows stays, for the next window.
-    public static func selectable(streaming source: StreamSource) -> Bool {
-        if case .window = source { return true }
+    /// `unavailableHint`; the scale it shows stays, for the next window. `fullScreen`: the Mac says the
+    /// window is in its full screen, where nothing sizes it (`fullScreenHint` then).
+    public static func selectable(streaming source: StreamSource, fullScreen: Bool = false) -> Bool {
+        if case .window = source { return !fullScreen }
         return false
     }
 
     /// What VoiceOver hears after a dimmed Aa's name and value.
     public static let unavailableHint = "Available for a window."
+    /// The same while the window that streams is in the Mac's full screen.
+    public static let fullScreenHint = "Available once the window is out of full screen."
 }

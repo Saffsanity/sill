@@ -74,7 +74,9 @@ def main(out):
     posted = [m.group(1) for l in lines for m in [re.search(r"Test input: (key \d+ (down|up|flags changed|repeat) \(.*\))$", l)] if m]
     print("posted:", posted)
     lists = [l for l in client_out.splitlines() if l.strip().startswith("windowList:")]
-    verdict(bool(lists) and all("keyRepeat=2" in l for l in lists), f"the window lists say keyRepeat=2: {lists[:1]}")
+    # Generation 2 is what a device of 0.6.2 needs; #534 raised it to 3 (a JIS keyboard's Kana and Eisu), which keeps 2's.
+    gens = [int(m.group(1)) for l in lists for m in [re.search(r"keyRepeat=(\d+)", l)] if m]
+    verdict(bool(lists) and len(gens) == len(lists) and min(gens) >= 2, f"the window lists say keyRepeat=2 or later: {lists[:1]}")
 
     def run(want, what):
         """The patterns in `want` match one after the other somewhere in `posted`."""
@@ -88,8 +90,10 @@ def main(out):
         "⌘ with Non-US \\: the Mac's key 10 with command")
     run([rf"key 58 {MOD} \(option\)", r"key 42 down \(option\)", r"key 42 up \(option\)", rf"key 58 {MOD} \(none\)"],
         "⌥ with Non-US #: the Mac's key 42 (\\'s) with option")
-    run([rf"key 58 {MOD} \(option\)", rf"key 58 {MOD} \(none\)", r"key 0 down \(none\)", r"key 0 up \(none\)", rf"key 58 {MOD} \(none\)"],
-        "⌥ held around a backslash typed as text: ⌥ let go, the character on key 0 with no flags, ⌥'s up")
+    # The backslash's key is this Mac's layout's own since #258 (TypedKeys: 42 on US and ABC), key 0 where no key types
+    # it plain or with Shift (German, Spanish: ⌥), or while an input method is this Mac's input source.
+    run([rf"key 58 {MOD} \(option\)", rf"key 58 {MOD} \(none\)", r"key (\d+) down \(none\)", r"key (\d+) up \(none\)", rf"key 58 {MOD} \(none\)"],
+        "⌥ held around a backslash typed as text: ⌥ let go, the character on its key with no flags, ⌥'s up")
     verdict(not [x for x in posted if x.startswith("key 50 ")], "no key 50 (the grave accent's): Non-US \\ is not swapped with it")
     verdict(len(posted) == 17, f"17 keyboard events (4, 4, 4 and 5), none dropped: {len(posted)}")
     failed = [w for ok, w in verdicts if not ok]

@@ -138,6 +138,11 @@ final class InterfaceSnapshot: @unchecked Sendable {
         var session: UInt64?
         /// The chain passes an IOUSBDeviceInterface: this Mac's own USB device port (anpi0, en4–en6).
         var deviceMode = false
+        /// "UsbLinkSpeed" of the USB device, in bits a second: 480,000,000 for an iPhone on a USB 2 cable.
+        var usbSpeed: Int?
+        /// The interface's own "IOLinkSpeed", in bits a second, where its driver says one: an Ethernet port's 1,000,000,000 (a
+        /// device's cable and Wi-Fi say 0, which is none).
+        var linkSpeed: Int?
     }
 
     /// Walks the IOService plane up from the interface named `bsdName`: notes a CDC NCM
@@ -160,6 +165,7 @@ final class InterfaceSnapshot: @unchecked Sendable {
             IOObjectRelease(entry)
             entry = parent
             if IOObjectConformsTo(entry, "IOUSBDeviceInterface") != 0 { reading.deviceMode = true }
+            if reading.linkSpeed == nil, let speed = number(entry, "IOLinkSpeed"), speed > 0 { reading.linkSpeed = speed }
             if IOObjectConformsTo(entry, "IOUSBHostInterface") != 0,
                number(entry, "bInterfaceClass") == 2, number(entry, "bInterfaceSubClass") == 13 {
                 ncm = true
@@ -172,6 +178,7 @@ final class InterfaceSnapshot: @unchecked Sendable {
                 reading.productName = string(entry, "USB Product Name") ?? string(entry, "kUSBProductString")
                 reading.serial = string(entry, "USB Serial Number")
                 reading.session = (property(entry, "sessionID") as? NSNumber)?.uint64Value
+                reading.usbSpeed = number(entry, "UsbLinkSpeed").flatMap { $0 > 0 ? $0 : nil }
                 break
             }
         }

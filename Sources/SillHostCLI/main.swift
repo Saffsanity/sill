@@ -54,6 +54,12 @@ config.shareClipboardImages = !CommandLine.arguments.contains("--no-clipboard-im
 // files come only from a paired device. A --synthetic host keeps them in a folder of its own, never ~/Downloads.
 config.shareFiles = !CommandLine.arguments.contains("--no-files")
 
+// `SillHost --let-devices-unlock`: Let devices unlock this Mac for this run (kind 51, UnlockTyping;
+// docs/unlock-biometric-plan.md): a paired device's Unlock with Face ID has this Mac type its password at its own
+// lock screen. Off by default, as in Sill.app. A --synthetic host posts nothing (its test log says one line, never
+// the keys). Without the flag the output is what it always was.
+config.unlockByDevices = CommandLine.arguments.contains("--let-devices-unlock")
+
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the
 // Desktop, or with --synthetic a test tone. Off by default, as in Sill.app: the Mac keeps playing its
@@ -217,10 +223,16 @@ let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 
 // `SillHost --no-virtual-desktop-apps`: an app picked from a device's Apps list while it shows the Virtual Desktop is picked
 // as before (its window streams alone) for this run (HostConfig.virtualDesktopApps, VirtualDesktopApps). On by default, as
-// in Sill.app (Settings › Displays, under the Virtual Desktop's switch): such an app opens on the Virtual Desktop and the
-// devices stay there. A paired device can turn it off and on for the run. Without it the output is as it was.
+// in Sill.app: such an app opens on the Virtual Desktop and the devices stay there. A paired device can turn it off and on
+// for the run. Only a device on Sill 0.7.x follows it: a newer one has Bring Windows to the Desktop, its own switch
+// (DesktopBring). Without it the output is as it was.
 let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
 if noVirtualDesktopApps { config.virtualDesktopApps = false }
+
+// `SillHost --no-fill-picture`: a window whose app won't make it as small as the device's picture comes with black bars for
+// this run, as before (HostConfig.fillPicture, StageFill). On by default, as in Sill.app (Settings › Displays): such a window
+// is made wider or taller until it fills the picture. A device can turn it off and on for the run.
+if CommandLine.arguments.contains("--no-fill-picture") { config.fillPicture = false }
 
 // `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
 // (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
@@ -268,6 +280,10 @@ if let remoteFlag {
 // both are given); a pairing window is always open, and its code goes to this process's stdout
 // only. Without it the home door stays plain and open, as it always was: a development host.
 let pairingFlag = CommandLine.arguments.contains("--pairing")
+/// `--name=NAME`: this Mac's name for Sill for this run (docs/names-plan.md), as Settings › General's Name sets it in
+/// Sill.app: kinds 2, 18 and 20, the pairing link, and the Bonjour name (a test registration's too, under
+/// SILL_TEST_SERVICE_TYPE). Without it, the computer name, as before.
+let nameFlag = CommandLine.arguments.first { $0.hasPrefix("--name=") }.map { String($0.dropFirst("--name=".count)) }
 
 // TEST ONLY: SILL_TEST_REQUIRE_PAIRING=0 on a --synthetic host: --pairing's TLS home door lets any
 // device in, still over TLS, as Sill.app's does with Require pairing off (Settings › Devices), so an
@@ -287,6 +303,14 @@ if CommandLine.arguments.contains("--print-reachability") {
 // the console is unlocked; then exits.
 if CommandLine.arguments.contains("--print-cable") {
     for line in CableReport.lines() { print(line) }
+    exit(0)
+}
+
+// `SillHost --print-windows`: this Mac's windows and Spaces, and what the devices' list makes of each (a tile, one in full
+// screen, or left out and why), read once, no title printed and nothing captured, moved or asked for; then exits. For a
+// thumbnail that should not be there, or a window that is not (issues #456, #457, #422).
+if CommandLine.arguments.contains("--print-windows") {
+    for line in WindowsReport.lines() { print(line) }
     exit(0)
 }
 
@@ -336,6 +360,7 @@ func startHost() {
             let c = try StreamCoordinator(config: config, synthetic: synthetic, appKitLoop: appKitLoop, remote: remote,
                                           homePairing: pairingFlag, testHooks: true)
             coordinator = c
+            if let nameFlag { c.setMacName(nameFlag) }
             await c.start(preselect: preselect)
             if remote != nil, internetFlag {
                 print("Internet access on for this run: the remote door also admits paired devices from outside this Mac's networks and VPNs.")

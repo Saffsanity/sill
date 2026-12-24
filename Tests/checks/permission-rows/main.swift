@@ -75,5 +75,25 @@ for access in [P.Access.allowed, .denied, .notAsked, .unknown] {
 check(P.filesRefused.contains(P.title) && P.filesRefused.contains("Settings › Permissions"),
       "the warning names the row and where it is")
 
+// Game Controllers (ControllerPermission, docs/game-controller-plan.md): Apple's approval, not a person's switch.
+typealias C = ControllerPermission
+check(C.status(canMake: true) == .allowed, "a version that can make controllers: Allowed")
+check(C.status(canMake: false) == .words("Not in this version"), "one that can't: plain words")
+same(C.title, "Game Controllers", "the row's title")
+check(C.explanation.hasPrefix("Lets games on this Mac see a controller connected to your iPhone or iPad.")
+      && C.explanation.contains("Apple’s approval") && !C.explanation.contains("'"), "the row's line, with typographic quotes")
+same(C.openSettings, "Open System Settings…", "the button, with the ellipsis character")
+same(C.settingsURL, "x-apple.systempreferences:com.apple.Game-Controller-Settings.extension", "the button's place: Game Controllers")
+same(C.toggle, "Use iPhone and iPad controllers (beta)", "the switch")
+check(C.footnote.hasPrefix("Beta.") && C.footnote.contains("paired") && C.footnote.contains("Never while this Mac is locked."), "the footnote")
+same(C.line(on: false, canMake: false, players: ["1: iPad (Pad)"]), nil, "off: no line")
+same(C.line(on: true, canMake: true, players: []), nil, "on, nobody playing: no line")
+same(C.line(on: true, canMake: false, players: []),
+     "This version of Sill can’t make game controllers: it needs Apple’s approval (Settings › Permissions).", "on, a version that can't")
+same(C.line(on: true, canMake: true, players: ["1: iPad (Xbox Wireless Controller)"]), "Player 1: iPad (Xbox Wireless Controller).", "one player")
+same(C.line(on: true, canMake: true, players: ["1: iPad (A)", "2: iPhone (B)"]), "Players 1: iPad (A); 2: iPhone (B).", "two players")
+check(C.lineWarns(on: true, canMake: false) && !C.lineWarns(on: true, canMake: true) && !C.lineWarns(on: false, canMake: false),
+      "only the missing approval warns")
+
 print(failures == 0 ? "ok   permission-rows: \(checks) checks" : "FAIL permission-rows: \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

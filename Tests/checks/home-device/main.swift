@@ -463,6 +463,8 @@ check("away: a remote session never pairs at a home door", remoteNeverAtHome && 
 
 check("copy: the home card's title, \"Pair with Mac mini\"", C.cardTitle(mac: mini) == "Pair with Mac mini")
 check("copy: the typed path's line (and the collapsed one), \"Type the code Mac mini shows.\"", C.typeCode(mac: mini) == "Type the code Mac mini shows.")
+check("copy: the typed path's line for a Mac nobody can see (#502, #515): the cable or the Mac's switch",
+      C.cantSeeScreen(mac: mini, device: "iPhone") == "Can\u{2019}t see Mac mini\u{2019}s screen? Connect this iPhone to it with a cable, or turn on Show the pairing window to screen sharing in Sill\u{2019}s Settings \u{203A} Devices on the Mac.")
 check("copy: the viewfinder's caption and spoken label name the Mac",
       C.viewfinderCaption(mac: mini) == "Point at the code on Mac mini" && C.viewfinderLabel(mac: mini) == "Camera. Point it at the code on Mac mini.")
 check("copy: the scan line is the status line while the card is up", C.showing(mac: mini, device: "iPhone") == "Mac mini is showing a code. Point this iPhone at it.")

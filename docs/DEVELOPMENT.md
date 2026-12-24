@@ -84,8 +84,9 @@ it for a moment) and `--encoder-selftest` the video encoder.
 
 Sill lives in the menu bar: no Dock icon, no window at launch. The menu shows
 whether it is visible on the network, each connected device with its frame
-rate, frame age, round trip and how it is connected ("Wired", "Wi-Fi" or
-"Direct"; from away, "through Tailscale" or "over the internet"), and what is
+rate, frame age, round trip and how it is connected ("Wired" over the USB cable,
+"Ethernet" or "Wi-Fi" for the Mac's own link it came in on, or "Direct"; from
+away, "through Tailscale" or "over the internet"), and what is
 streaming; it holds the
 virtual display, frame rate, quality and resolution controls, Direct Wireless
 Connection, Remote Access… and Pair iPhone or iPad… (see Pairing at home and
@@ -237,6 +238,7 @@ swift run -c release SillHost --remote --internet    # also admit paired devices
 swift run -c release SillHost --print-reachability   # the addresses a device would get away from home, then exit
 swift run -c release SillHost --pairing              # the home door speaks TLS with pairing required, as Sill.app's does
 swift run -c release SillHost --print-cable          # what the USB cable rule reads on this Mac, then exit
+swift run -c release SillHost --print-windows        # this Mac's windows and Spaces, and what the devices' list makes of each, then exit
 swift run -c release SillHost --encoder-selftest     # is the hardware encoder alive? 5 s, then it exits
 swift run -c release SillHost --virtual-display-selftest   # create and destroy one display, report what sees it ([Hz] [WxH] after it)
 swift run -c release SillHost --menu-selftest=TextEdit     # the menus a device would get for an app (a pid, or its name), read once
@@ -349,7 +351,11 @@ with the rate (the knob is per 60 fps, 1–200 Mbps).
    follows the cable: plugged in, it moves there about 2 s later; pulled, it
    moves to Wi-Fi at once, without the connect screen; dropped by the Mac while
    the cable stays in (Sill away in the background, say), it reconnects over
-   the cable. A session from away (Remote access, below) keeps its way in until
+   the cable. A Mac on Ethernet and Wi-Fi at once is reached on its Ethernet
+   (one second, then the row as listed): its Bonjour record says where to the
+   devices paired with it, and a session on its Wi-Fi moves there about 2 s
+   after a dock or a cable is plugged in, and back when it goes; Stats for
+   Nerds names both ends ("Wi‑Fi, to the Mac’s Ethernet"). A session from away (Remote access, below) keeps its way in until
    it ends.
 
 The connect screen shows the Macs as tiles, two columns from 340 pt wide, one
@@ -511,13 +517,21 @@ once off console or when its switch is turned off, and at Quit
 (`HeadlessDesktopPolicy.Watch`). Its size is the
 device's (Noah, 2026-11-18): the panel of the device that asked for the Desktop,
 in its points at Retina, grown evenly to 800 points on its shorter side and held
-to 4096 (an iPad mini's 1133×744 is 1218×800), at that device's rate held to
-Frame Rate's limit; 1920×1080 at 60 when no device has sent its size
-(`VirtualDesktopSize`); it is never resized. The Desktop's rate is held to its
-refresh rate as to a stop's. Sill's displays are told apart by role
+to 4096 (an iPad mini's 1133×744 is 1218×800); 1920×1080 when no device has sent its size
+(`VirtualDesktopSize`); it is never resized. It refreshes as fast as the fastest
+connected device's own screen (`ViewportScreen.hz`: 120 Hz or 60; 120 for a device that
+does not say) whatever that device asks and whatever Frame Rate's limit is (since 2026-12-23,
+`VirtualDesktopSize.rate`, as the Virtual Desktop: an app on a display made at 30 Hz
+and raised goes on drawing at 30); the stream alone is held (`EvenCap`). Should a
+120 Hz device come to one made for a 60 Hz one, or macOS bring it up slower than a stream
+wants, it goes up in place while the Mac is unlocked (`raiseHeadlessRate`, `VirtualDesktopSize.RateInPlace`); it never goes down. One
+that will not take the rate stays as it is and is asked again once a device
+connects after the last one left. Sill.log: "Headless display: 120 Hz now (was 60
+Hz), in place in 318 ms: 1218×800 pt @2×."
+Sill's displays are told apart by role
 (`DesktopDisplays.role`): the stage's display is never the Desktop's. Sill.log:
 "Headless display: no real screen; looking again in 1.0 s before making one.",
-"Headless display: created 1218×800 pt @2× at 60 Hz (id 66) for iPad mini, its
+"Headless display: created 1218×800 pt @2× at 120 Hz (id 66) for iPad mini, its
 screen." (the mode it came up at, and what was asked when that differs), "…: a
 real screen works again; none made.", "…: the 2 screens are asleep, not gone;
 none made (a tap on a device wakes them).", "…: a display is online again;
@@ -545,7 +559,7 @@ Headless, on test hosts only (`--synthetic`, never Sill.app's own executable):
 `real asleep`, `standin`, `standin asleep`, `lid closed`, `screens asleep`), read
 at each change, with Sill's display only said to be made and removed; and
 `SILL_TEST_MAKE_GUARD=<folder>` gives it the guard in a folder of its own.
-`Scripts/headless-check/live.py OUT all` runs 19 scenarios on loopback test hosts
+`Scripts/headless-check/live.py OUT all` runs 29 scenarios on loopback test hosts
 (about 8 minutes; `swift build -c release` first), and
 `Tests/checks/virtual-display-api` and `virtual-desktop` check the rules. No agent
 or test makes a real display on a Mac someone uses: the steps that need one are
@@ -569,7 +583,12 @@ own pixels, made as a 2x desktop of that many, grown to at least 540 points
 a side and 800 on the longer, the least macOS keeps sharp, as Noah's probes
 P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
 540 on its side and 866 × 540 upright, the picture scaled; the size that works
-if macOS does not keep it) and rate, or the main display's mode,
+if macOS does not keep it), refreshing as fast as the fastest connected
+device's own screen (120 Hz, or 60 with only 60 Hz screens; 120 for a device that does
+not say) at every Frame Rate limit, unless another Refresh Rate was chosen (lowered in
+place, for a faster device that left once it has been away as long as the display itself
+waits; made again to be higher, about 3 seconds of the main display; the limit holds what is sent: of 120 refreshes every second or every fourth
+is taken, exactly, `EvenCap`), or the main display's mode,
 a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
 Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
@@ -595,10 +614,10 @@ that steps onto it takes it over, and so does the next device to ask for the
 Desktop on it once the one it was for has left. It is the same display as a
 Mac with no screen's (one display in two roles): with no real screen it is that
 display. Sill.log: "Desktop: display 3 of 3 (Virtual Desktop), asked by iPad
-mini.", "Virtual Desktop 1446×800 pt @2× at 60 Hz id 7: made in 412 ms for iPad
+mini.", "Virtual Desktop 1446×800 pt @2× at 120 Hz id 7: made in 412 ms for iPad
 mini (its picture: 1117×618 pt).", "Virtual Desktop: iPad mini hid its controls;
-followed in place in 320 ms: 1218×800 pt @2× at 60 Hz.", "Virtual Desktop: iPad
-mini turned; followed in place in 650 ms: 800×1218 pt @2× at 60 Hz." (with a
+followed in place in 320 ms: 1218×800 pt @2× at 120 Hz.", "Virtual Desktop: iPad
+mini turned; followed in place in 650 ms: 800×1218 pt @2× at 120 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
@@ -616,6 +635,17 @@ display refuse a switch or never land, or draw its line at 744 points (`short-1x
 runs its scenarios; `Tests/checks/virtual-desktop` checks its rules. The real
 trials (it makes a display) are Noah's, in the step file of 2026-11-18
 (`docs/steps/2026-11-18-virtual-desktop-2b.md`).
+
+Start on the Virtual Desktop (2026-12-22; `DesktopDisplays`): a device's own switch (its Settings › Picture and Display,
+under the Virtual Desktop's), off by default. With it on, a device that connects while nothing streams is shown the
+Virtual Desktop at once, never the main screen first, and its Desktop button counts from it: the first dot, then the
+Mac's screens in their order. The Mac waits up to a second for the device's size and, just after the Virtual Desktop went,
+the rest of the 3 s between two changes of its display. Its switch off, a Mac that cannot make it or an older Sill for
+Mac: the main screen, as before. Locked: the lock screen, then the Virtual Desktop at the unlock. A device back within the
+30 s in which the Mac keeps the last screen a device stepped to returns to that screen, and one that joins another
+device's stream sees that. Sill.log: "Desktop: starting on the Virtual Desktop, as iPad mini asks.", and when its capture
+does not start "Desktop: the Virtual Desktop did not stream; starting on the main display.".
+`Scripts/desktop-check/start.py OUT` runs its scenarios on test hosts; `Tests/checks/desktop-displays` checks its rules.
 
 Open Apps on the Virtual Desktop (2026-11-29; `VirtualDesktopApps`): while a device shows the Virtual Desktop, an app it
 picks from its Apps list opens there, and the device stays on it: nothing is picked. An app that was not running is opened
@@ -678,16 +708,20 @@ it, and nothing under it moves. Under it come Apps, Aa, Keyboard, Desktop and
 Settings, as wide as the row; the window thumbnails; esc, tab, ctrl, opt, cmd
 and shift; and the trackpad in the rest. The Keyboard button stays above the
 software keyboard, so it always takes it down. There is no Spotlight key there:
-Spotlight is cmd, then space on the keyboard. Nor, unless Arrow Keys is on
-(Settings › This iPhone › Keys, off unless turned on; issue #287, PR #315,
-`PhoneKeyRow`), are there arrow keys: with it on, ← ↓ ↑ → follow shift and the
-row scrolls sideways, as the thumbnails do, every cap at least 44 pt wide (six
-whole and over half of ← at rest, five and over half of shift at Display Zoom's
-320 pt, where the six alone are 42 pt), the cut cap fading at the edge; a swipe
-brings the arrows in beside shift, and held they repeat on the Mac as an iPad's
-do. VoiceOver's action on every cap, Show the arrow keys (Show the modifier keys
-at the end), scrolls the row there and back. The row's height is the same, so
-nothing else moves. The trackpad counts a stroke down it as far as the same stroke across a 16:10
+Spotlight is cmd, then space on the keyboard. Nor, unless Arrow Keys or Function
+Keys is on (Settings › Keyboard and Dictation › Keys, both off unless turned on;
+issues #287 and #297, `PhoneKeyRow`), are there arrow keys or F1 to F12: with
+them on, ← ↓ ↑ →, then F1 to F12, follow shift and the row slides sideways, as
+the thumbnails do. It always comes to rest with whole caps: as many as fit at
+44 pt or wider, never fewer than six (six at 375 pt, seven at 402, eight at 440
+and on the iPhone Duo's cover); one slide brings the arrows in beside shift, the
+next puts F1 at the left edge, the next the group after, and dots under the row
+say which. Held, an arrow repeats on the Mac as an iPad's does. A function cap
+has a Mac keyboard's icon over its F number: a tap does what the icon shows, a
+touch held for half a second is the F key itself (`FunctionKey`; Standard Function
+Keys turns the two around, and a Mac before 0.7.1 gets the F keys alone).
+VoiceOver's actions on every cap, such as Show the arrow keys, take the row to
+each other group. The row's height is the same, so nothing else moves. The trackpad counts a stroke down it as far as the same stroke across a 16:10
 picture, however tall it is. On its side, and on an iPad (a narrow window
 included), everything is as it was.
 
@@ -876,7 +910,50 @@ output: its engine renders offline (manual rendering), and `-SillSoundVolume 0`
 turns the player down besides, so a test makes no sound; in manual rendering
 the console says where each click of a synthetic host's test tone was heard.
 
+## A device's microphone on the Mac (beta)
+
+An iPhone or iPad with **Share Microphone** on in its Sill settings sends what its microphone hears to the Mac,
+where apps choose **Sill Microphone** as any microphone (docs/microphone-plan.md). Sill Microphone is an Audio
+Server Plug-in (`Sources/SillMicrophone/`, C) that ships inside Sill.app at `Contents/Library/Audio/Sill
+Microphone.driver`; macOS loads such plug-ins only from `/Library/Audio/Plug-Ins/HAL`, so it is installed once by a
+person:
+
+1. Sill for Mac › Settings › Streaming › **Use iPhone and iPad microphones (beta)** (off until turned on).
+2. **Install Sill Microphone…**: macOS asks for an administrator's password in its own prompt. Sill copies the
+   plug-in from itself into a folder only root can change, checks its signature, moves it into
+   `/Library/Audio/Plug-Ins/HAL` and restarts the Mac's sound (every app's sound stops for a moment).
+3. Settings › Permissions shows its row, "Installed", with Open Sound Settings…; Sound › Input lists Sill Microphone.
+
+**Remove Sill Microphone…** in the same section removes it the same way. For Terminal instead (the same steps,
+without the signature check):
+
+```
+sudo ditto "/Applications/Sill.app/Contents/Library/Audio/Sill Microphone.driver" "/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver" && sudo killall coreaudiod
+sudo rm -rf "/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver" && sudo killall coreaudiod
+```
+
+Only Sill.app (bundle ID `me.saffer.sill.mac`) can feed it: the plug-in refuses any other process on its hidden
+feed device, so the bare `SillMenuBar` binary and the CLI never take a device's microphone. A test host takes one
+into a file instead (`SILL_TEST_MIC_SINK`, docs/BUILD-AND-RUN.md). The plug-in's C is checked against a stand-in
+host by `Tests/checks/mic-plugin`, the setup's words and scripts by `Tests/checks/mic-setup`.
+
 ## Windows sized for a device
+
+An app may refuse to make its window as small as the picture: Notes is at least
+709 points wide, and an iPhone upright asks for 377×340. Fill the Picture (issue
+#518, on conradwhitmore's #385; on by default) then asks it for the smallest size
+of the picture's own shape that holds the size it insists on, 709×640, so the
+window fills the picture instead of coming with black bars. The text is no
+smaller for it: with the bars the picture was drawn at that scale too. It works
+on the virtual display and, where the Mac's own screen has room for the size,
+without it. A window that cannot grow (System Settings is 740 points wide on an
+iPad's 1117) keeps its bars. An app that does not keep the size it is given is
+left at the one it takes after two losses, until another window, a turn or
+another text size. The switch is in Sill for Mac's Settings › Displays (`defaults
+read me.saffer.sill.mac fillPicture`), in a device's Settings under Virtual
+Display, for every device, and the CLI's `--no-fill-picture`. Sill.log: "Fill the
+Picture: Notes is at least 709×340 pt for a picture of 377×340; asking for
+709×640.", then a second "Moved …" line; `vd.filled` in the `[1s]` lines.
 
 Without the virtual display (the command-line host's default; Sill.app's once
 it is turned off), Aa (text size) on the device resizes the window
@@ -975,6 +1052,24 @@ at once and leaves the sheet on the Mac, while one that asks in an alert of its
 own, or an app that hangs, gives "no answer in time".
 `Scripts/menu-check/run.sh close` presses Close on the menus' test app's Slow
 Close window (below).
+
+A window in the Mac's own full screen, on a screen of the Mac's, streams as it
+is, where it is (`FullScreenPick.way`; Noah, 2026-12-21, on trial): never taken
+out of full screen, never moved, never sized. An app in full screen has a Space
+of its own, so the window stays in the list while another Space shows, marked
+(`WindowInfo.fullScreen`), and while it shows, so do the windows of the desktop
+it covers; a pick, a touch or a light brings the window's Space to its display
+first, which the log says: "Spaces: Keynote's window was in a Space no screen
+showed; it shows after 707 ms (the window server brought it).", or that it did
+not come in 2.5 s, when touches land nowhere, for another window is there. A
+device then sees the window's part of its display, with its app's windows alone
+(in full screen the toolbar is one of its own) and the menu bar while macOS
+shows it: "Full screen: Keynote is in the Mac's full screen; it streams as it
+is, from (0,0,1512×982)."; with another Space over it, the window alone, as it
+last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
+Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
+window in full screen, not a window." `SillHost --print-windows` prints what the
+list makes of this Mac's windows and Spaces, read only and without titles.
 ## A sleeping display
 
 While the Mac's display is asleep (the Mac idle, or locked) macOS draws nothing
@@ -1461,7 +1556,10 @@ punctuation, Space, Delete, Return and Tab whenever the Mac types them (below),
 and the portrait key row's esc, tab and arrows, which stay down while a finger is on them (down at the
 touch, up at the release; what is latched goes down with the key and is spent at
 the touch; `HeldCap`), but for a phone's esc and tab at the accessibility text
-sizes, whose long press shows the cap large and stays a tap. An Esc that reaches
+sizes, whose long press shows the cap large and stays a tap. In a row that slides
+the scroll view keeps a touch back until it knows it is no slide, so a quick tap
+is told as its action first and its press after it: the action sends the whole
+press, and the press told late sends nothing (`HeldCap.latePress`). An Esc that reaches
 the Mac through its key command (an iPad that keeps it from `pressesBegan`)
 repeats as iPadOS repeats a key command. What iPadOS's text system types reaches
 the Mac as typed text, never as a key held down, so the Mac never repeats it:
@@ -1510,9 +1608,16 @@ macOS's press and hold (TextEdit, Notes, and VS Code until it is turned off for
 it; `ApplePressAndHoldEnabled`, on by default) a held letter shows the Mac's
 accent menu or types once, and in one that repeats (Terminal, iTerm2, or any app
 with it off: `defaults write -g ApplePressAndHoldEnabled -bool false`) it
-repeats. Caps Lock stays the device's: its key is iPadOS's, and a letter typed
-while it is on reaches the Mac with Shift, so it is a capital whatever the Mac
-makes of a posted caps lock flag.
+repeats. Caps Lock's state is the device's, and a letter typed while it is on
+reaches the Mac with Shift, so it is a capital whatever the Mac makes of a posted
+caps lock flag; what else Caps Lock does is a choice ("Other languages", below).
+Every key goes out as a keyboard's own event would: with fn and the keypad's flag
+on the arrows and fn on the function keys, which the Mac's own shortcuts look for
+(Control-Left, F11), and with which key of a pair is down (`KeyEventFlags`).
+
+iPadOS and iOS keep Command-Space, Command-Tab and a few more for themselves and
+tell no app of them, so with a keyboard attached Settings › Keys has Use Option as
+⌘: an Option key that is ⌘ on the Mac (`HardwareKeyMap`; issue #549).
 
 A keyboard in another script (Russian, Greek, Hebrew, Arabic, Thai, the Indic
 scripts…) and an input method's keyboard (Chinese, Cantonese, Japanese, Korean,
@@ -1593,7 +1698,7 @@ field does (text typed over the selection, a backspace, or a composition that
 starts over it replaces it), so at each letter the Mac gets backspaces over the
 syllables being rebuilt and those syllables again, and 한글 arrives once.
 
-There is no setting for it in Sill: the input view follows the keyboards and
+The input view follows the keyboards and
 dictation languages set up in the device's Settings › General › Keyboard
 (Keyboards, and Dictation Languages under Dictation). With keyboards in two
 languages or more there, Control-Space switches between them on the device, as
@@ -1606,7 +1711,42 @@ Control-Space switches the device's keyboard comes up there at the Space
 (`ForwardedKeys.keyboardSwitch`): on a Mac another key's down stops the held one
 repeating, and this Space is one the Mac never hears, so a letter held across it
 went on repeating as Control-P. The Globe key switches the device's keyboard
-too. Whenever the keyboard switches while the input view holds it, with
+too.
+
+iPadOS says that the keyboard changed only about a second after the press, so
+until then the device's own text system types what follows, which has the new
+keyboard already: the first letters after a switch to Chinese are composed there
+and never reach the Mac as English ones (`KeyboardSwitchWait`, issue #513). A key
+typed that way is no key held on the Mac, which repeats only its own, so that
+moment ends as soon as anything says what the press did. Caps Lock with keyboards
+in two languages may only have made capitals: the next key's flags say so, and it
+goes to the Mac as ever. And a letter typed as it is comes from a Latin keyboard:
+while it is still held it goes to the Mac as the key, in place of its text, and
+the Mac repeats it. A digit or a point is typed alike by every keyboard, so one
+held as the very first key after a switch is typed once until iPadOS says so, and
+so is a letter where a Vietnamese or a Hawaiian keyboard is set up, which compose
+in the Latin alphabet.
+
+The Mac's input source follows a switch made on a hardware keyboard (issue #482):
+the device names the language of the keyboard now selected, and the Mac selects the
+source that types what comes next as it is meant (`InputSourceFollow` on the device,
+`InputSourceSwitch` on the Mac, which presses its own Select the previous input
+source where that goes there). For English that is ABC, or whichever Latin source the
+Mac has, as the keys themselves are sent. For Russian it is the Mac's Russian, if it has
+it. For Chinese, Japanese and the like it is ABC again, never the Mac's own Pinyin: the
+device has composed the text already, and an input method on the Mac could compose the
+Latin letters in it a second time.
+
+Settings › Keys › Caps Lock changes that while a keyboard is attached. Language on the
+Mac sends every key to the Mac, whichever keyboard is selected on the device, and Caps
+Lock switches the Mac's input source, so the Mac's own input method composes, as with a
+keyboard plugged into it; its list of characters is a window of its own, so it shows
+while the Desktop streams and not in one window's picture. This iPad Only leaves the
+Mac's input source alone, and Hyper Key makes Caps Lock ⌃⌥⇧⌘. With one language on the
+device, Automatic's Caps Lock switches the Mac's input source if the Mac's own does
+("Use the Caps Lock key to switch to and from ABC").
+
+Whenever the keyboard switches while the input view holds it, with
 a hardware keyboard or the on-screen one, the new keyboard's name shows over the
 picture for a second (not Emoji's or dictation's, and not while something is
 being composed).
@@ -1938,13 +2078,14 @@ Save to Photos (add-only access); Save Photos and Videos to Photos (off by defau
 Headless (TEST ONLY, on a test host): a synthetic host keeps files in `$TMPDIR/sill-test-files-<pid>`, never
 ~/Downloads; `SILL_TEST_FILES_DIR=<dir>` another folder, `SILL_TEST_FILES_LOG=1` each decision with its sizes,
 `SILL_TEST_FILES_FREE=<bytes>` the free space the rule reads, `SILL_TEST_FILES_PICK=<path>[:<path>…]` a device's
-pick answered with these files and no Open panel (the list then says `files` 2), `SILL_TEST_FILES_OFFER='<s>
+pick answered with these files and no Open panel (the list then says `files` 2; one line says on which display the panel
+would be; `SILL_TEST_FILES_PICK_WAIT=<s>|none` and `SILL_TEST_FILES_PICK_VIEW=…` in docs/BUILD-AND-RUN.md), `SILL_TEST_FILES_OFFER='<s>
 <path>[:<path>…]'` these files offered s seconds after a device that takes files connects, as Sill's menu would.
 `sillclient.py` sends files as a device does (`--send-file=PATH[,X,Y]@T`, a folder's files as one transfer;
 `--files-window`, `--files-pace`, `--cancel-files@T`, `--raw49`, `--raw34`, `--expect-files=OP[:REASON]`), takes them
 (`--accept-files=DIR`, `--decline-files`, `--ignore-files`, `--pick-files@T`, `--cancel-receive@T`,
 `--receive-pace=B`, `--expect-received=N`; any of them makes its hello say `files` 1) and prints each kind 49 but the
-acknowledgements. `python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]` runs the gates
+acknowledgements. `python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|pickplace|all]` runs the gates
 (docs/files-plan.md §12.2, H3 to H6) against synthetic `--pairing` hosts on loopback, each under a minute, into a
 new or empty OUT (it refuses one an earlier run filled, whose files would count as this run's);
 `live.py OUT h2 --base=MAIN_SILLHOST` compares the CLI's stdout with main's (H2: every line masked, the per-second
@@ -2097,9 +2238,13 @@ What counts: every registered session, of either door, paired or not, and one cu
 connection that only pairs, one the device gate refuses or one an update's hold sends away. A device's move to
 another route never reaches zero sessions, and a reconnect within the 30 s ends the wait ("Privacy: a device
 connected again within 30 s; this Mac won’t be locked."). At the wait's end nothing is locked when the Mac is locked
-already, another user (or the login window) is on its screen, or it has no display a lock screen could take a
-password at (#298: Sill's own displays and macOS's stand-in for a Mac with no screen don't count; the switch's
-warning says so). The lock is confirmed by SessionLock's reading (A locked Mac, above) within 3 seconds; when macOS
+already, another user (or the login window) is on its screen, or it has no display a device could type its
+password at (#298). A Mac with no screen (a Mac mini with no monitor) locks on Sill's own display (A Mac with no working
+screen, above; Noah, 2026-12-08), but only while a device that comes back can get in again: that display there, its switch
+on, no Try Again waiting, Screen Recording, Accessibility, and a paired device among the visit's, since only a paired one
+types at a lock screen; otherwise Sill.log says "Privacy: not locking this Mac: it has no screen, and …", and Settings ›
+Devices what to set right. macOS's own stand-in for a Mac with no screen never counts, nor does the display Sill makes for a
+picked window. The lock is confirmed by SessionLock's reading (A locked Mac, above) within 3 seconds; when macOS
 has no such call, or the Mac still reads unlocked, the log says so, Settings shows "Sill couldn’t lock this Mac the
 last time: …", and the display sleeps instead, whatever Turn off its display too says (which locks a Mac that asks for
 its password at once after display sleep). A quit, a logout or an update's restart never locks; a crash or a force
@@ -2120,9 +2265,12 @@ run (`away`: only after a device away from home; `nosleep`: its display left on)
 ignores the flag with one line. TEST ONLY: `SILL_TEST_PRIVACY_GRACE=<s>` (the wait, 0.5 to 600 s),
 `SILL_TEST_PRIVACY_DISPLAYS=<n>` (the displays a password could be typed at) and `SILL_TEST_PRIVACY_NO_SYMBOL=1` (the
 call answers as on a macOS without it); the lock's confirmation is `SILL_TEST_LOCKED_FILE`'s (`echo 1 > $F` once the
-host says it would lock). `Scripts/privacy-check/live.py OUT` runs every case (`all`, or `wait back move locked
-offconsole nodisplay nosymbol quit crash pairing gate off nosleep away`), each host under a minute; `away` pairs a test
-client at `--remote`'s door by its link, a session from this Mac there being a relay on it, away from home.
+host says it would lock). With `SILL_TEST_HEADLESS` the displays are that list's, and Sill's own as that host says it made
+it. `Scripts/privacy-check/live.py OUT` runs every case (`all`, or `wait back move locked offconsole nodisplay nosymbol
+quit crash pairing gate off nosleep away choice choicedrop choicedefault screenless screenlessrestart screenlessoff
+screenlessguard screenlessunpaired screenlesstaken`), each host under a minute; `away` pairs a test client at `--remote`'s
+door by its link, a session from this Mac there being a relay on it, away from home; the cases that pair need a python with
+TLS 1.3 (not macOS's own /usr/bin/python3).
 
 ## Direct Wireless Connection
 
@@ -2132,7 +2280,15 @@ it, the way AirDrop does: Sill then also advertises over, and accepts
 connections from, peer-to-peer Wi-Fi (AWDL). It is off by default, also after
 updating from a Sill that always used AWDL, because while it is on the Mac's
 Wi-Fi keeps leaving its network's channel (up to ~100 ms twice a second), which
-made Wi-Fi streams stutter. With it on, a device that shares a network with the
+made Wi-Fi streams stutter. Since 0.7.1 it rests while a device is connected
+another way (Ethernet, Wi-Fi, the cable, from away): 2 s after the device
+connects the Mac stops offering the direct path, without dropping anyone, and
+offers it again once no device has been connected for 10 s. The switch stays on
+meanwhile. So a second device can connect directly only while no device is
+connected another way; one connected directly keeps the path offered. With no
+device connected the Mac's Wi-Fi still pays, so after two weeks on without a
+direct connection Sill for Mac says so once, in the menu and in Settings, with
+Turn Off and Keep On. With it on, a device that shares a network with the
 Mac still streams over the network: one that got onto AWDL anyway moves there by
 itself, without dropping the stream, once the network has listed the Mac for
 two seconds (and only to that same Mac, never to another of the same name).
@@ -2351,8 +2507,18 @@ device away that picks a Quality or Resolution sets the away pair, never the
 home one; Sill.app saves both (`awayBitrate` and `awayCaptureScale` beside
 `bitrate` and `captureScale`), Settings › Streaming shows both, and the menu's
 Quality says "Away from home now: …" while the away pair runs. The device's
-Settings panel says which runs ("Away: Low · Standard"). A device away also
-asks for 60 fps even if its screen shows 120, which halves what the Mac sends.
+Settings panel says which runs ("Away: Low · Standard"). Over a VPN or the
+internet, the device asks for up to 60 fps even if its screen shows 120, which
+halves what the Mac sends. High Frame Rate Away (Settings › Connection and
+Security, only on a screen that shows more than 60, off by default, this
+device's own: `StreamFrameRate`) lets it ask for up to 120 there too. Low Power
+Mode still holds the request to 60 and the Mac's Frame Rate the stream
+(`StreamRate.stream`). The encoder's target is the quality's bits per 60 fps
+times the rate (`StreamRate.bitrate`), exactly twice at 120, and the warning
+under the switch counts from it: at Low, up to 3.6 GB an hour instead of 1.8.
+When the link cannot carry a stream the switch made fast, the callout and the
+stream's line offer 60 fps first (its button turns the switch off), before any
+quality is given up.
 
 When the link cannot carry the quality (the Mac held frames back in three
 seconds of five), the Mac says so in its log ("Link to iPad …: cannot carry Pro
@@ -2849,11 +3015,14 @@ simulator:
   Chinese (Pinyin) keyboard beside English. A switch behaves differently
   before and after the keyboard is first put away (iOS reports it only
   before): test both.
-- Arrow Keys: `-Sill.arrowKeys 1` turns an iPhone's switch on for one run (in
-  the normal app too), so the key row upright scrolls with the arrows after
-  shift; `-SillKeyScroll end` starts it scrolled to them, and `-SillSettings 1
-  -SillSettingsScroll keys` shows the switch in its Keys group. The pure rule,
-  `PhoneKeyRow`, is checked by `Tests/checks/phone-key-row`.
+- Arrow Keys and Function Keys: `-Sill.arrowKeys 1` turns an iPhone's switch on
+  for one run (in the normal app too), `-Sill.functionKeys 1` any device's, so the
+  key row upright slides, with the arrows and F1 to F12 after shift;
+  `-SillKeyScroll toggles|arrows|functions|end` starts it at rest there,
+  `-SillSpecialKeys 0` is a Mac from before the icons, and `-SillSettings 1
+  -SillSettingsScroll keys` shows the switches in their Keys group. The pure
+  rules, `PhoneKeyRow` and `FunctionKey`, are checked by
+  `Tests/checks/phone-key-row` and `Tests/checks/function-keys`.
 - Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group, and no
   Touch Mode, on a simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
   `-SillSettingsScroll commands` opens Settings at it, and `-Sill.macKeyCommands 0`
@@ -2884,7 +3053,8 @@ simulator:
 - Full screen (docs/full-screen-plan.md): `-SillFullScreen 1` starts with
   Sill's controls hidden (in the mock, live and in the normal app), and with
   it `-SillFullScreenReveal 0.4` catches the swipe in 40% of the way, its
-  preview photographed; `-SillFullScreenHint 1` (or `hold`, kept up) the hint;
+  preview photographed; `-SillFullScreenHint 1` (or `hold`, kept up; `refused`, the
+  card of a Settings › Full Screen that hid nothing) the hint;
   `-SillFullScreenRoom screen|housing|safe` where the hidden picture goes;
   `-SillFullScreenToggle 3,6`, `-SillFullScreenSwipe 9` and `-SillShakeAt 12`
   hide or show (as Settings › Full Screen and the swipe in do), play a swipe
@@ -3150,12 +3320,31 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
 
 ### What to try if it's slow
 
+- Look at the rate first. The capture line says what is asked and of which
+  display ("Capture started: 2804×1700 @120 fps … asked every 4.2 ms of a 120
+  Hz display"); a stream that runs at 60 for a 120 Hz device is held there by
+  the Frame Rate setting ("Settings from …: frame rate limit 120 → 60 fps"),
+  by a display that refreshes at 60, or by the software encoder (StreamRate;
+  a device's Stats for Nerds says which). `cap.complete` is how many pictures
+  changed in the second: a still screen gives one or two. On a faster display of
+  the Mac's own (Frame Rate at 60 on a MacBook's 120 Hz screen) the capture is asked
+  for the stream's rate alone ("asked every 15.7 ms of a 120 Hz display, for 60 a
+  second"), to spare power. On the 120 Hz Virtual Desktop with Frame Rate at 60 it says
+  "one refresh in 2 taken (every 16.7 ms)" and `cap.leftOut` counts the rest;
+  `cap.gap 16.7/16.7` is the time between two taken, the second's average and
+  longest, which in motion are the same; `cap.held` counts those that waited for
+  their slot because nothing newer came: the last change of a movement, or an app
+  that draws beside the slots, for two of them.
 - Read the host's stats line. `enc.mailboxDrop` counts captured frames the
   encoder had no room for, so `enc.out` well under `cap.complete` with the
   difference in `enc.mailboxDrop` means the encoder takes longer than a frame
-  interval. At the Retina Desktop's size that is either its slow state (about
+  interval. `enc.ms 8.3/11.0` is the time a frame spent in it, the second's
+  average and longest, and `enc.age` the same from the capture's stamp until
+  the frame left the encoder, its wait included: the Mac's part of the
+  latency. At the Retina Desktop's size that is either its slow state (about
   30 ms a frame, so 33 fps with ~24 drops a second; it can set in after a few
-  seconds of few frames, at any bitrate) or another app encoding at the same
+  seconds of few frames, at any bitrate; at 2804×1700 23 to 25 ms, 40 to 44 of
+  60) or another app encoding at the same
   time (a screen recording, the Simulator's recorder, or the Claude app's iOS
   Simulator panel, beside which a Retina Desktop ran at 33–36 fps). The stats
   line can read alike for both: a test-pattern Retina stream beside that panel
@@ -3166,7 +3355,14 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   "(shared)"; in the slow state Sill's session is alone. Its C/F column is the
   engine's figure, not Sill's time per frame, and moves with how many frames
   the engine completes in all: about 14 ms in the slow state alone, about 10
-  beside the Simulator panel. The host gives a stream in the slow state a new
+  beside the Simulator panel. Since 2026-12-23 the hardware is told to expect
+  60,000 frames a second, because it goes slow after three seconds' worth of
+  frames at the rate it is told (measured on an M2 Pro;
+  docs/steps/2026-12-22-encoder-second-place.md), so the slow state should be
+  rare; `defaults write me.saffer.sill.mac Sill.encoderExpectedRate stream`
+  goes back to the stream's own rate, to compare. The host still gives a stream in
+  the slow state (25 ms a frame, or longer than the capture's own interval while
+  a tenth of the frames or more are lost) a new
   encoder session about 2 s into the motion, which runs at the full rate
   again, and says so in its log ("Encoder (hardware HEVC …): frames took 29
   ms each …; a new session takes 9 ms …"); if a new session is no faster
@@ -3252,7 +3448,9 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   bar sweeping, the encoder, fallback and network are fine and the problem is
   capture or permissions.
 - `swift run -c release CaptureProbe <window> [seconds] [--encode] [--software]
-  [--synthetic]` isolates capture from encode from the network.
+  [--synthetic]` isolates capture from encode from the network; with `--enc
+  [--v=a,b,…]` it encodes a real window as Sill does, in variants
+  (`Sources/CaptureProbe/EncodeTest.swift` lists them).
 
 ### A tile with no picture in the window strip
 

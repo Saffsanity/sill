@@ -1070,9 +1070,10 @@ let B3steps = "Desktop shows Mac mini’s screens: tap it again for the next one
 let B3virtual = "Desktop shows Mac mini’s screens, the Virtual Desktop last: tap it again for the next."
 let B3stepsVO = "Desktop shows Mac mini’s screens: choose it again for the next one."
 let B3virtualVO = "Desktop shows Mac mini’s screens, the Virtual Desktop last: choose it again for the next."
+let B3virtualFirst = "Desktop shows Mac mini’s screens, the Virtual Desktop first: tap it again for the next."
 let G1 = "Full Screen hides Sill’s controls. Swipe in from the left edge to bring them back."
 let G1VO = "Full Screen hides Sill’s controls. The Show Controls action, or the escape gesture, brings them back."
-let G2 = "Disconnect is at the bottom of Settings.", G3 = "Take the Tour and What’s New are there too."
+let G2 = "Disconnect is at the bottom of Settings.", G3 = "Take the Tour and What’s New are in About and Help."
 let G4 = "Hold your iPad upright for a trackpad and keys."
 let K1 = "cmd, opt, ctrl and shift stay on for the next key or click: tap cmd, then C, to copy."
 let K1VO = "cmd, opt, ctrl and shift stay on for the next key: cmd, then C, copies."
@@ -1083,6 +1084,8 @@ let W1on = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Des
 let W1onVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it."
 let W1apps = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Desktop to reach it; apps open there."
 let W1appsVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it, and apps open there."
+let W1bring = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Desktop to reach it; windows you pick come there."
+let W1bringVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it, and windows you pick come there."
 let W1off = "Virtual Desktop, in Settings, makes this iPad another screen for Mac mini."
 let W1none = "Virtual Desktop: update Sill on Mac mini to make this iPad another screen for it."
 let W3pad = "Touch Mode is Trackpad: the picture works as Mac mini’s trackpad."
@@ -1199,6 +1202,8 @@ check(barL.rows.map(\.symbol) == ["hand.point.up.left", "filemenu.and.selection"
 check(texts(words(.bar, L, features: with { $0.desktopStops = 1; $0.virtualDesktopStop = false })) == [B1, B2, B3one], "one screen: Desktop shows it")
 check(texts(words(.bar, L, features: with { $0.virtualDesktopStop = false })) == [B1, B2, B3steps], "three screens: a tap steps")
 check(texts(words(.bar, L, features: with { $0.desktopStops = 1 })) == [B1, B2, B3one], "the Virtual Desktop's stop needs two stops or more")
+check(!allOn.virtualDesktopFirst && texts(words(.bar, L, features: with { $0.virtualDesktopFirst = true })) == [B1, B2, B3virtualFirst]
+      && count(B3virtualFirst) == count(B3virtual), "Start on the Virtual Desktop on: it is the first, in as many words")
 check(texts(words(.bar, L, features: with { $0.menus = false })) == [B1, B3virtual], "no Menus button on screen: no Menus row")
 check(texts(words(.bar, P)) == [B1, B2, B3virtual] && texts(words(.bar, F, device: "iPhone")) == [B1, B2, B3virtual], "the same in the halves and on a phone")
 check(barL.hint == "In the bar at the top, from the windows to Desktop." && words(.bar, P).hint == "In the bar below the picture, from the windows to Desktop.", "bar's hints")
@@ -1225,8 +1230,8 @@ for f in everyFeatures {
 
 // Settings: Full Screen while it can hide the controls here, Disconnect, the tour's two rows; sideways, the upright row.
 let settingsL = words(.settings, L)
-check(settingsL.title == "Settings" && settingsL.subtitle == "Mac mini’s settings, then this iPad’s." && settingsL.hint == "The last button in the bar.",
-      "settings: title, subtitle (the pane's two parts), hint")
+check(settingsL.title == "Settings" && settingsL.subtitle == "Everyday settings, then menus." && settingsL.hint == "The last button in the bar.",
+      "settings: title, subtitle (the first screen, then the menus), hint")
 check(texts(settingsL) == [G1, G2, G3, G4], "settings sideways on iPad: \(texts(settingsL))")
 check(settingsL.rows.map(\.symbol) == ["arrow.up.left.and.arrow.down.right", "xmark.circle", "questionmark.circle", "ipad"], "settings' symbols on iPad")
 check(settingsL.rows[2].spans.filter(\.strong).map(\.text) == [TourPolicy.takeTourTitle, TourPolicy.whatsNewTitle], "the tour's rows by their names")
@@ -1235,7 +1240,7 @@ check(texts(words(.settings, L, features: with { $0.fullScreen = false })) == [G
 check(texts(words(.settings, L, voiceOver: true)) == [G1VO, G2, G3, G4], "under VoiceOver: VoiceOver's way back")
 check(texts(words(.settings, L, device: "iPhone")).last == "Hold your iPhone upright for a trackpad and keys."
       && words(.settings, L, device: "iPhone").rows.last?.symbol == "iphone", "the upright row on iPhone")
-check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Mac mini’s settings, then this iPhone’s.",
+check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Everyday settings, then menus.",
       "a phone's settings card")
 for f in everyFeatures {
     check(texts(words(.settings, L, features: f)) == (f.fullScreen ? [G1] : []) + [G2, G3, G4], "the Settings card follows Full Screen alone: \(f)")
@@ -1324,6 +1329,18 @@ check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.trackpadMode = nil
 check(texts(words(.whatsNew, P, mac: "Studio", features: with(newPadOn) { $0.virtualDesktop = false })).first == "Virtual Desktop, in Settings, makes this iPad another screen for Studio.",
       "the Mac's name in What's New")
 check(texts(words(.whatsNew, L, mac: "", features: newPadOn)).last == "Darken your Mac’s screen while you use it: Sill on your Mac, Settings › Devices.", "…and its fallback")
+// Bring Windows to the Desktop (#541) took Open Apps on the Virtual Desktop's place: with a Mac that takes it, the row says
+// what a pick does now, whatever the Mac's old switch says.
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = true })).first == W1bring, "Bring Windows on: windows you pick come there")
+check(texts(words(.whatsNew, L, voiceOver: true, features: with(newPadOn) { $0.bringWindows = true })).first == W1bringVO, "…under VoiceOver")
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = false })).first == W1on
+      && texts(words(.whatsNew, L, voiceOver: true, features: with(newPadOn) { $0.bringWindows = false })).first == W1onVO,
+      "Bring Windows off: the Desktop alone, though the Mac's old switch is on")
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = true; $0.virtualDesktopApps = false })).first == W1bring,
+      "Bring Windows on, the Mac's old switch off: windows still come there")
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = true; $0.virtualDesktop = false })).first == W1off,
+      "the Virtual Desktop off: where it is, whatever Bring Windows says")
+check(!W1bring.contains("apps open"), "never that apps open on the Virtual Desktop")
 // Every combination of what What's New follows, in every layout, on both devices, with and without VoiceOver.
 func expectedNew(_ f: TourFeatures, voiceOver: Bool) -> [String] {
     var rows: [String]

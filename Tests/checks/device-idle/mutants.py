@@ -22,16 +22,23 @@ MUTANTS = [
     ("M10 the automatic reconnect's start counts as use", "reconnected ? previous : now", "now"),
     ("M11 the automatic reconnect forgets the person's session start", "reconnected ? previous : now", "reconnected ? nil : now"),
     ("M12 a session the person started keeps the last one's start", "reconnected ? previous : now", "reconnected ? previous : (previous ?? now)"),
-    ("M13 input the person sent never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.control, uses.session, uses.front, uses.recording, uses.transfer]"),
-    ("M14 a stream screen's control never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.session, uses.front, uses.recording, uses.transfer]"),
-    ("M15 a session's start never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.front, uses.recording, uses.transfer]"),
-    ("M16 coming to the front never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.session, uses.recording, uses.transfer]"),
-    ("M17 the earliest use, not the latest", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.max()",
-        "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.min()"),
+    ("M13 input the person sent never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]"),
+    ("M14 a stream screen's control never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]"),
+    ("M15 a session's start never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.control, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]"),
+    ("M16 coming to the front never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.control, uses.session, uses.recording, uses.transfer, uses.camera, uses.microphone]"),
+    ("M17 the earliest use, not the latest", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone].compactMap { $0 }.max()",
+        "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone].compactMap { $0 }.min()"),
     # The recording (#284, decision 9).
-    ("M18 a recording never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.session, uses.front, uses.transfer]"),
+    ("M18 a recording never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.control, uses.session, uses.front, uses.transfer, uses.camera, uses.microphone]"),
     # Files and photos (docs/files-plan.md §8.5): a transfer's progress keeps the device awake.
-    ("M19 a transfer's progress never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.session, uses.front, uses.recording]"),
+    ("M19 a transfer's progress never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.camera, uses.microphone]"),
+    # Share Camera (docs/camera-plan.md §6.1 point 10): the camera's last second keeps the device awake.
+    ("M20 the camera's use never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]"),
+    # Share Microphone (docs/microphone-plan.md §3.3 rule 9): the microphone keeps the device awake.
+    ("M21 the microphone never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone]", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera]"),
+    ("M22 a call with nothing streaming is no use", "connected && (streams || camera || microphone)", "connected && streams"),
+    ("M23 the camera alone is no use", "connected && (streams || camera || microphone)", "connected && (streams || microphone)"),
+    ("M24 in use without a session", "connected && (streams || camera || microphone)", "(streams || camera || microphone)"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

@@ -619,5 +619,14 @@ check(broke.isEmpty, "20,000 random runs: \(stats.stops) stops, \(stats.tries) t
 check(stats.tries > 20_000 && stats.gaveUp > 200 && stats.quitReopen > 50 && stats.newCounts > 10_000 && stats.displays > 5_000,
       "the random runs reach every part of the rule")
 
+// The lock stops the rule only for what it withholds (lockStops; Noah's third try of 2026-12-15, 23:01:47: the Desktop's
+// capture lost the closed lid's screen 0.1 s before macOS locked, and the try at 0.25 s ended the rule).
+check(!CaptureRestart.lockStops(.desktop, locked: true, lockScreenStreams: true), "the lock screen streams: the Desktop is started again")
+check(CaptureRestart.lockStops(.desktop, locked: true, lockScreenStreams: false), "a Desktop the lock withholds stops")
+check(CaptureRestart.lockStops(.window(3), locked: true, lockScreenStreams: true), "a window stops at the lock")
+check(CaptureRestart.lockStops(nil, locked: true, lockScreenStreams: true), "nothing wanted stops")
+check(!CaptureRestart.lockStops(.window(3), locked: false, lockScreenStreams: false) && !CaptureRestart.lockStops(.desktop, locked: false, lockScreenStreams: false),
+      "unlocked: nothing stopped")
+
 print("\(passes) ok, \(failures) FAIL")
 exit(failures == 0 ? 0 : 1)

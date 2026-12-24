@@ -82,3 +82,9 @@ mutants. Not seen on a device here: Noah's try.
 main at 0c776bc5e (#546, #613, #540). One conflict, `HostSettingsPanel.swift`: main split `thisDevice` into parts
 (#613), so Picture Smoothing's row is the end of `thisDevice1`, still right after Picture in Picture. Nothing a
 person sees changed. The iOS build and picture-smoothing's 106 and 70 checks pass.
+
+## main merged (2026-12-24)
+
+main at c325b0cff, the tree for 0.7.1, which holds every commit of this branch but its merges. One conflict,
+`HostSettingsPanel.swift`, between this branch's merge of 12-23 and main's later parts of the same pane: main's side,
+which has Picture Smoothing's row where it stands now. All that is left on this branch beside main is these notes.

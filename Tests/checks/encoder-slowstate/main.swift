@@ -51,14 +51,14 @@ expect(!isReplace(probe(perSecondRecent: 44)), "44 captures in the window's last
 expect(isReplace(probe(perSecondRecent: 45)), "45 captures in the window's last second: no replace")
 expect(!isReplace(probe(returns: 8)), "9 frames back in the window: a replace")
 expect(isReplace(probe(returns: 9)), "10 frames back in the window: no replace")
-expect(isReplace(probe(turnaround: 0.025, last: 0.025)), "a median of exactly 25 ms: no replace")
-expect(!isReplace(probe(turnaround: 0.0249, last: 0.0249)), "a median of 24.9 ms: a replace")
-expect(!isReplace(probe(turnaround: 0.029, last: 0.020)), "the frame just back under 25 ms: a replace (the decision waits for a slow one)")
+expect(isReplace(probe(returns: 108, turnaround: 0.025, last: 0.025)), "a median of exactly 25 ms, not behind: no replace")
+expect(!isReplace(probe(returns: 108, turnaround: 0.0249, last: 0.0249)), "a median of 24.9 ms, not behind: a replace")
+expect(!isReplace(probe(returns: 108, turnaround: 0.029, last: 0.020)), "the frame just back under 25 ms: a replace (the decision waits for a slow one)")
 expect(!isReplace(probe(turnaround: 0.016, last: 0.029)), "one slow frame among fast ones (16 ms): a replace (the median decides)")
 expect(!isReplace(probe(ranFast: false)), "a session that never ran fast: a replace")
 expect(isReplace(probe(fast: 0.016)), "fast only at the paced rate (16 ms), now 29 ms: no replace (a factor of 2 misses the slow state)")
 expect(!isReplace(probe(turnaround: 0.0299, last: 0.0299, fast: 0.020)), "20 ms at best, a median of 29.9 ms (under 1.5 times): a replace")
-expect(isReplace(probe(turnaround: 0.0301, last: 0.0301, fast: 0.020)), "20 ms at best, a median of 30.1 ms (over 1.5 times): no replace")
+expect(isReplace(probe(returns: 108, turnaround: 0.0301, last: 0.0301, fast: 0.020)), "20 ms at best, a median of 30.1 ms (over 1.5 times): no replace")
 expect(!isReplace(probe(turnaround: 0.0255, last: 0.0255, fast: 0.0245)), "at the engine's capacity (24.5 ms at best, 25.5 at the median): a replace")
 expect(!isReplace(probe(started: 8.01)), "under 2 s of evidence since the stream began: a replace")
 expect(isReplace(probe(started: 8.0)), "2 s of evidence since the stream began: no replace")
@@ -558,6 +558,101 @@ do {
                      s.swaps.count == 2 ? s.swaps[1] - s.swaps[0] : -1, back))
         expect(back > 56, "\(back) fps at the end, not about 57")
     } else { expect(false, "no replace") }
+}
+
+// MARK: - Behind the capture (2026-12-23): the slow line is the capture's own interval while frames are lost
+
+scenarioName = "behind: edges"
+func at60(returns: Int = 84, turnaround: Double = 0.023, last: Double? = nil, fast: Double = 0.0125) -> W.Event? {
+    probe(perSecondEarlier: 60, perSecondRecent: 60, returns: returns, turnaround: turnaround, last: last ?? turnaround, fast: fast)
+}
+expect(isReplace(at60()), "60 in, 42 a second back at 23 ms after 12.5: no replace")
+expect(!isReplace(at60(returns: 110)), "23 ms with 111 of 120 back (not behind): a replace")
+expect(isReplace(at60(returns: 107)), "108 of 120 back (0.9 exactly): no replace")
+expect(!isReplace(at60(returns: 108)), "109 of 120 back (over 0.9): a replace")
+expect(isReplace(at60(turnaround: 0.0168, fast: 0.011)), "a median just over the capture's 16.67 ms: no replace")
+expect(!isReplace(at60(turnaround: 0.0165, fast: 0.011)), "a median just under the capture's 16.67 ms: a replace")
+expect(!isReplace(at60(turnaround: 0.023, last: 0.016)), "the frame just back under the capture's interval: a replace")
+expect(!isReplace(at60(turnaround: 0.0249, fast: 0.0168)), "never faster than the capture's interval (16.8 ms at best): a replace")
+expect(isReplace(at60(turnaround: 0.0249, fast: 0.0165)), "16.5 ms at best, now 24.9: no replace")
+expect(!isReplace(at60(turnaround: 0.018, fast: 0.0125)), "18 ms after 12.5 (under 1.5 times): a replace")
+expect(isReplace(probe(perSecondEarlier: 119, perSecondRecent: 119, returns: 158, turnaround: 0.0126, last: 0.0126, fast: 0.0076)),
+       "119 in, 79 a second back at 12.6 ms after 7.6: no replace")
+expect(!isReplace(probe(perSecondEarlier: 119, perSecondRecent: 119, returns: 200, turnaround: 0.0086, last: 0.0086, fast: 0.0074)),
+       "8.6 ms beside a fastest frame of 7.4 at 119, even behind: a replace")
+expect(isReplace(probe(perSecondEarlier: 50, perSecondRecent: 50, returns: 60, turnaround: 0.024, last: 0.024, fast: 0.015)),
+       "50 in (20 ms apart), 15 ms at best, 24 ms now: no replace")
+expect(!isReplace(probe(perSecondEarlier: 50, perSecondRecent: 50, returns: 60, turnaround: 0.0195, last: 0.0195, fast: 0.012)),
+       "50 in (20 ms apart), 19.5 ms now: a replace (under the capture's interval)")
+
+/// One stream in virtual time: `fps` captures a second for `seconds`, one frame served at a time with one waiting
+/// (the newest), each taking `service(session, time since the session began, time)`; a new session is taken at the
+/// first hand-over after a replace. What the rule said.
+func behindStream(fps: Double, seconds: Double, service: (Int, Double, Double) -> Double)
+    -> (replaces: [Double], reports: [W.Report], gaveUp: Bool, lastSecondOut: Int) {
+    var w = W(now: 0)
+    var replaces: [Double] = [], reports: [W.Report] = [], outs: [Double] = []
+    var session = 0, began = 0.0, pending = false
+    var inside: (handed: Double, back: Double)? = nil, waiting = false
+    func hand(_ t: Double) {
+        if pending { w.swapped(at: t); session += 1; began = t; pending = false }
+        inside = (t, t + service(session, t - began, t))
+    }
+    func finish(upTo t: Double) {
+        while let i = inside, i.back <= t {
+            inside = nil; outs.append(i.back)
+            let e = w.returned(turnaround: i.back - i.handed, bytes: 1000, at: i.back)
+            if isReplace(e) { replaces.append(i.back); pending = true }
+            if let r = report(e) { reports.append(r) }
+            if waiting { waiting = false; hand(i.back) }
+        }
+    }
+    var k = 0
+    while Double(k) / fps < seconds {
+        let t = Double(k) / fps; k += 1
+        finish(upTo: t)
+        w.captured(at: t)
+        if inside == nil { hand(t) } else { waiting = true }
+    }
+    return (replaces, reports, w.gaveUp, outs.filter { $0 > seconds - 1 }.count)
+}
+
+do {
+    scenarioName = "behind: 60 fps at 2804×1700"
+    let r = behindStream(fps: 60, seconds: 30) { s, _, t in s == 0 && t >= 5 ? 0.023 : 0.0125 }
+    expect(r.replaces.count == 1, "\(r.replaces.count) replaces, not 1")
+    expect(r.replaces.first.map { $0 > 6 && $0 < 6.7 } ?? false, "replaced at \(r.replaces.first ?? -1) s, not 1 to 1.7 s into the slow state")
+    expect(r.reports.count == 1 && r.reports[0].noFaster == false && !r.gaveUp, "the new session not judged faster")
+    expect(r.lastSecondOut >= 59, "\(r.lastSecondOut) frames out in the last second, not 60")
+    print(String(format: "behind, 60 fps: replaced %.2f s after the session went to 23 ms; %d out in the last second",
+                 (r.replaces.first ?? 0) - 5, r.lastSecondOut))
+
+    scenarioName = "behind: 119 fps, two inside"
+    let q = behindStream(fps: 119, seconds: 30) { s, a, t in a < 0.5 ? 0.0074 : (s == 0 && t >= 5 ? 0.0126 : 0.0086) }
+    expect(q.replaces.count == 1, "\(q.replaces.count) replaces, not 1")
+    expect(q.replaces.first.map { $0 > 6 && $0 < 6.7 } ?? false, "replaced at \(q.replaces.first ?? -1) s")
+    expect(q.reports.count == 1 && q.reports[0].noFaster == false && !q.gaveUp, "the new session not judged faster")
+    expect(q.lastSecondOut >= 115, "\(q.lastSecondOut) frames out in the last second, not about 116")
+
+    scenarioName = "behind: healthy"
+    let h = behindStream(fps: 119, seconds: 40) { _, a, _ in a < 0.5 ? 0.0074 : 0.0086 }
+    expect(h.replaces.isEmpty, "a healthy 119 fps stream at 8.6 ms replaced \(h.replaces.count) times")
+    let h60 = behindStream(fps: 60, seconds: 40) { _, a, _ in a < 0.5 ? 0.009 : 0.0165 }
+    expect(h60.replaces.isEmpty, "a 60 fps stream paced at 16.5 ms replaced \(h60.replaces.count) times")
+
+    scenarioName = "behind: at capacity"
+    let c = behindStream(fps: 60, seconds: 40) { _, _, _ in 0.019 }
+    expect(c.replaces.isEmpty, "a session that was never faster than the capture (19 ms at 60) replaced \(c.replaces.count) times")
+
+    scenarioName = "behind: every session falls again"
+    let a = behindStream(fps: 60, seconds: 40) { _, a, _ in a >= 5 ? 0.023 : 0.0125 }
+    expect(a.replaces.count == 4, "\(a.replaces.count) replaces in 40 s, not 4 (each 10 s after the last)")
+    expect(zip(a.replaces, a.replaces.dropFirst()).allSatisfy { $1 - $0 >= W.minSpacing }, "two replaces under 10 s apart: \(a.replaces)")
+    expect(!a.gaveUp && a.reports.allSatisfy { !$0.noFaster }, "gave up though every new session was faster")
+
+    scenarioName = "behind: a new session no faster"
+    let n = behindStream(fps: 60, seconds: 60) { s, _, t in s > 0 || t >= 5 ? 0.023 : 0.0125 }
+    expect(n.replaces.count == 1 && n.gaveUp, "\(n.replaces.count) replaces, gave up \(n.gaveUp): not one replace and then kept")
 }
 
 print(failures == 0 ? "PASS: \(checks) checks" : "FAIL: \(failures) of \(checks) checks")

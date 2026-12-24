@@ -4,6 +4,7 @@ import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(WT, "Sources/SillHost/StageCaptureWindows.swift")
 CATALOG = os.path.join(WT, "Sources/SillHost/CatalogWindows.swift")
+SPACES = os.path.join(WT, "Sources/SillHost/MacSpaces.swift")          # which CatalogWindows needs
 MUTANTS = [
     ("a window with no owner gets the display's capture", "filter = .window(selected.id)", "filter = .display"),
     ("a window with no owner gets an app's filter of pid 0", "filter = .window(selected.id)", "filter = .application(0)"),
@@ -45,7 +46,7 @@ for name, old, new in MUTANTS:
     with tempfile.TemporaryDirectory() as t:
         mf = os.path.join(t, "StageCaptureWindows.swift"); open(mf, "w").write(src.replace(old, new, 1))
         exe = os.path.join(t, "c")
-        subprocess.run(["swiftc", "-O", mf, CATALOG, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
+        subprocess.run(["swiftc", "-O", mf, CATALOG, SPACES, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
         if not os.path.exists(exe):
             print(f"{name}: did not compile (caught)"); caught += 1; continue
         try:

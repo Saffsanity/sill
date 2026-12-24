@@ -10,6 +10,7 @@ import Foundation
 /// - Sill Recordings (#284): the stream's movies. `completeUnlessOpen`: readable only while the device is
 ///   unlocked, and a movie open at the lock may still be finished. Ordinary documents otherwise: in the device's
 ///   backups, deleted with Sill (decision 10).
+/// - `keyboard-flash.log`, in a development build alone (`keyboardLog`).
 /// - From ‹Mac› (#417, files from a Mac; `fromMac`): `complete`, as DeviceFilesCopy names it from the Mac's name
 ///   (DeviceFiles.swift: this file stays Foundation alone for the recording check);
 ///   the files are staged until whole and checked in Library/Application Support/Sill/Incoming (`incoming`), on
@@ -78,6 +79,12 @@ enum SillDocuments {
 
     /// Where iOS puts a copy of another app's file opened in Sill (the share sheet's Sill without in-place opening).
     static var inbox: URL { documents.appendingPathComponent("Inbox", isDirectory: true) }
+
+    #if DEBUG
+    /// The keyboard's record of a development build (KeyboardRecorder, InputOverlay.swift): when the keyboard came and
+    /// from where, never what was typed; read from the device with `devicectl device copy from`. No released build has it.
+    static var keyboardLog: URL { documents.appendingPathComponent("keyboard-flash.log") }
+    #endif
 
     /// Where files from a Mac are written until whole and checked (DeviceInbox).
     static var incoming: URL {

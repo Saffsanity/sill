@@ -2456,3 +2456,33 @@ it on this ‹device› alone; ‹Mac› keeps sending and playing it." and, whi
 muted."; `muteFooter` is gone. Mute was off by default already (`soundMuted` reads `Sill.soundMuted`,
 false when unset); an iPad that ran the beta's bar button may carry a saved true, which the row shows.
 The results above photographed Mute first in This iPad; the panel's photos change by that row's place.
+
+## Silence is not sent (2026-12-23, branch `battery-wins`)
+
+Why: in 58 of the 67 first minutes the log tells of, every buffer was silent (`AudioBufferTally`: every sample zero), and the Mac
+sent it all the same, 100 packets a second. The device's rule 14 (its output off after 10 s without a packet) never met a gap, so
+its sound hardware ran for whole sessions of silence, and the packets kept its Wi-Fi from ever resting.
+
+- **The Mac** (`AudioQuiet`, in `AudioPipeline.took`): after 10 s in which every sample was exactly zero, nothing is encoded or
+  sent. The capture goes on, so the first sound is seen in the buffer it comes in, and that buffer goes out whole, at once, as a
+  new segment behind one packet of silence (`AudioPacketizer.lead`): the codec's priming and the device's 5 ms fade in fall on the
+  silence. Pure silence only: the quietest hiss is sent, for ever if it lasts. `aud.rest` counts the buffers left out.
+- **The device** (`AudioPlayout`, rule 15): its output has been off since 10 s after the last packet, and starting it takes longer
+  than the first packet can wait, so its start was dropped as late (85 ms of it in the check, for an output that takes 120 ms). Now
+  the sound waits for the output instead: it plays from its first frame, later than it is due by what the start took (at most
+  300 ms), and the time is given back by single frames, 1.5 ms a second (100 ms in about a minute), with no jump. So a video that
+  starts after a silence has its sound up to about a tenth of a second behind the picture at first, in step within a minute; a
+  notification's sound is whole.
+- **The cover** (rule 2) of the link before a stretch of 10 s without packets counts for the first 10 s after it, so a link that
+  needed a wide one does not lose packets as late at every sound that ends a silence.
+- **Who gets it**: only devices that say `soundRests` in their hello. One older device listening, and all get the silence.
+- **A recording** (`RecordedSound`) writes silence where no packets came, so its track is as long as its picture, as before.
+- Not known: how long a real device's output takes to start, on its speaker and on Bluetooth.
+
+### A muted device gets none (the same day)
+
+A muted device tells the Mac that it takes no sound now (kind 65, `DeviceTakes`: `{"sound":false}`), to a Mac whose window list says
+`deviceTakes`; `{}` when it is unmuted, or while it records the stream, whose movie has the sound whatever Mute says. The Mac sends
+that device none, and encodes none while every device that plays the sound is muted (`AudioPipeline.setHeard`, `aud.unheard`). The
+capture goes on, so unmuting costs one round trip and the start of the device's output: the sound is joined where it is, and what was
+played before it was ready is not made up. An older device never says it and an older Mac is never told: the sound is sent as before.

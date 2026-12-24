@@ -1,0 +1,10 @@
+# The lights of a thumbnail held on the device (issue #457), on "Sill agents Duo" (iOS 27.1): a window in the Mac's own full
+# screen has "Exit Full Screen" on its green light, on two lines, the arrows inward, the three circles still in one line; any
+# other window has them as before. While the window in full screen streams, Aa is dimmed. The mock's second window streams.
+#   Scripts/harness-photos.sh Scripts/harness-photos/full-screen-light-duo.cases
+phone-full        -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillWindowMenu 2 -SillWindowFullScreen 2
+phone-other       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillWindowMenu 2
+duo-full          -SillLayout 669x951 -SillHinge flat -SillWindowMenu 2 -SillWindowFullScreen 2
+duo-side-full     -SillLayout 951x669 -SillHinge flat -SillWindowMenu 2 -SillWindowFullScreen 2
+duo-side-other    -SillLayout 951x669 -SillHinge flat -SillWindowMenu 2
+cover-full        -SillLayout 466x678 -SillHinge closed -SillWindowMenu 2 -SillWindowFullScreen 2 --pose=closed-upright

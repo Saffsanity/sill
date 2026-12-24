@@ -166,7 +166,9 @@ Settings panel already cover the stream for hit-testing.
    Alternative: it lights whenever keys go to the Mac, and turning it off stops them for the session.
 2. **The Apps drawer.** Default: while it is open keys go nowhere (they do not go to the Mac behind
    it); its search field takes them when tapped. Alternative: with a keyboard attached the search
-   field takes them as the drawer opens ("type to search").
+   field takes them as the drawer opens ("type to search"). *The alternative since 2026-12-15 (#447,
+   pull request #454), whatever the switch says; without a keyboard the software one comes up with the
+   list only if Keyboard When Apps Opens is on (`AppsKeyboard`, off by default: Noah, 2026-12-22).*
 3. **The Menus pull-down.** Default: the hardware hold lets go while it is open (the menu takes the
    arrows and Return itself); the person's own keyboard stays, as today.
 4. **Which Esc combinations.** Default: all sixteen, so ⇧Esc, ⌘Esc and ⌥⌘Esc (the Mac's Force Quit

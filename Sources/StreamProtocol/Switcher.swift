@@ -15,10 +15,63 @@ public struct WindowInfo: Codable, Hashable, Identifiable {
     public var bundleID: String
     public var width: Int      // points
     public var height: Int
+    /// True while the window is in the Mac's own full screen, in a Space of its own that may not be the one its display
+    /// shows (issues #422, #457): a device's green light then says that it leaves it. Left out otherwise, and by every host
+    /// before 2026-12-22, whose list has such a window only while its Space shows; an older device skips it. Set after the
+    /// initializer, as `WindowList.keyRepeat`.
+    public var fullScreen: Bool?
+    /// True while the window is minimized to the Mac's Dock (Noah, 2026-12-23): no screen shows it, its thumbnail is the last
+    /// picture the Mac took of it, if any, and a pick brings it out of the Dock first. Left out otherwise, and by every host
+    /// before, whose list has no such window; an older device skips it, shows the window as any other, and its tap brings
+    /// the window back all the same. Set after the initializer, as `fullScreen`.
+    public var minimized: Bool?
 
     public init(id: UInt32, title: String, appName: String, bundleID: String, width: Int, height: Int) {
         self.id = id; self.title = title; self.appName = appName; self.bundleID = bundleID
         self.width = width; self.height = height
+    }
+}
+
+/// The words and the picture of a window's green light on a device (its thumbnail's menu), as macOS has them: a window in
+/// the Mac's full screen leaves it. Pure; `Tests/checks/compatibility`, with the field it goes by.
+public enum FullScreenLight {
+    public static func label(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit Full Screen" : "Full Screen" }
+    public static func symbol(_ window: WindowInfo) -> String {
+        window.fullScreen == true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+    }
+    /// VoiceOver's action on the thumbnail.
+    public static func action(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit full screen" : "Full screen" }
+    /// VoiceOver's words for the thumbnail: its app and title, that it is in full screen or minimized, that it shows now.
+    public static func spoken(_ window: WindowInfo, active: Bool) -> String {
+        "\(window.appName) window: \(window.title)" + (window.fullScreen == true ? ", in full screen" : "")
+            + (window.minimized == true ? ", minimized" : "") + (active ? ", showing now" : "")
+    }
+}
+
+/// A window minimized to the Mac's Dock, on a device (`WindowInfo.minimized`): its mark, its yellow light, which brings it
+/// back, and its app's row in the Apps list. Pure; `Tests/checks/compatibility`, with the field it goes by.
+public enum MinimizedWindow {
+    /// Over its thumbnail.
+    public static let symbol = "dock.arrow.down.rectangle"
+
+    /// The yellow light's words and picture: a window in the Dock comes back, as a tap on its thumbnail brings it.
+    public static func light(_ window: WindowInfo) -> (label: String, symbol: String, action: String) {
+        window.minimized == true ? ("Bring Back", "plus", "Bring back from the Dock") : ("Minimize", "minus", "Minimize window")
+    }
+
+    /// The Apps list's words beside an open app: how many windows it has; with none but minimized ones, that they are.
+    public static func count(_ windows: [WindowInfo]) -> String {
+        let n = windows.count, inDock = windows.allSatisfy { $0.minimized == true }
+        if inDock, n > 0 { return n == 1 ? "Minimized" : "\(n) minimized" }
+        return n == 1 ? "1 window" : "\(n) windows"
+    }
+
+    /// The window an app's row in the Apps list shows: its first, or the one after the one that streams; never one in the
+    /// Dock while another is not, so going through an app's windows brings nothing out of the Dock by the way.
+    public static func next(of windows: [WindowInfo], streaming: UInt32?) -> WindowInfo? {
+        let open = windows.filter { $0.minimized != true }, its = open.isEmpty ? windows : open
+        guard let at = its.firstIndex(where: { $0.id == streaming }) else { return its.first }
+        return its[(at + 1) % its.count]
     }
 }
 
@@ -67,6 +120,21 @@ public struct WindowList: Codable {
     /// pull request #66's `Bool` (never released) does not decode here and becomes an Int as it
     /// rebases.
     public var clipboard: Int?
+    /// Whether this host's input source follows a device's hardware keyboard (`InputEvent.inputSource`, issue #482): 1
+    /// (`InputSource.generation`) takes the case. Nil from every host before it, which could not decode it, so a device
+    /// sends it none. Left out while the Mac is locked or another user is on its screen (LockPolicy.list): the login
+    /// window has input sources of its own. Set after the initializer, as `keyRepeat`.
+    public var inputSource: Int?
+    /// True while this Mac's own Caps Lock switches its input source ("Use the Caps Lock key to switch to and from
+    /// ABC"), so a device with one keyboard sends its Caps Lock as that (`InputEvent.inputSource` with no language)
+    /// and types no capitals with it, as at the Mac. Left out otherwise, by every host before, and while locked, where
+    /// Caps Lock types a password's capitals. Set after the initializer, as `keyRepeat`.
+    public var capsLockSwitches: Bool?
+    /// Whether this host takes a press of an Apple keyboard's function row as its icons say (`InputEvent.specialKey`, issue
+    /// #297): 1 (`SpecialKey.generation`) takes the case. Nil from every host before it, which could not decode it: a device
+    /// sends that one the plain F1 to F12. Left out while the Mac is locked or another user is on its screen
+    /// (LockPolicy.list). Set after the initializer, as `keyRepeat`.
+    public var specialKeys: Int?
     /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
     /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then
@@ -77,6 +145,14 @@ public struct WindowList: Codable {
     /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
     /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
     public var keyRepeat: Int?
+
+    /// 1 from a host that sends a device its own figures for Stats for Nerds (kind 58, MacStats.swift;
+    /// docs/stats-plan.md): a device whose switch is on subscribes with a kind 58, and only to such a host. Left out by
+    /// every host before, and an older device skips it. Set after the initializer, as `keyRepeat`.
+    public var stats: Int?
+    /// 1 from a host that takes part in a device's Connection Test (kind 62, ConnectionTestWire.swift): a device sends it the
+    /// test's steps, and only to such a host; with any other it tests its own side alone. Set after the initializer, as `stats`.
+    public var connectionTest: Int?
     /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
     /// and its log saying that the device is recording, from the device's `ClientStats.recording`
     /// (`RecordingNotice.generation`). In every list, a locked Mac's too. Nil from every host before it,
@@ -104,6 +180,13 @@ public struct WindowList: Codable {
     /// locked or another user is on its screen; left out by every host before 2b, and an older device skips it (it shows
     /// "Desktop 3", with its name from `desktopDisplayNames`). Set after the initializer, as `keyRepeat`.
     public var desktopVirtual: Int?
+    /// True while the Desktop button's press takes this Mac back from an app in its full screen, to the desktop it was
+    /// picked from (the host's DesktopReturn; Noah, 2026-12-23): the app streams, or the Desktop shows it. A device then
+    /// sends kind 47 for its button, with one stop too and while a window streams, and the host goes back and shows the
+    /// Desktop; its own picks of the Desktop (kind 6), and those before a gesture, go back nowhere. Left out otherwise, while
+    /// locked, and by every host before; an older device skips it and picks the Desktop, which leaves the Mac where it is, as
+    /// it did. Set after the initializer, as `keyRepeat`.
+    public var desktopReturns: Bool?
     /// This Mac shows nothing of itself to devices (the host's LockPolicy, docs/locked-mac-plan.md): its
     /// screen is locked, or another user, the login window or nobody is on its console. True, with no
     /// windows and no `clipboard` in the list, while the host streams a placeholder (a black frame) and
@@ -122,6 +205,30 @@ public struct WindowList: Codable {
     /// left out otherwise and by every host before. A device keeps the picture, covers nothing and says what it
     /// is (`LockedMac.viewLine`).
     public var offConsoleView: Bool?
+    /// With `locked` and not `offConsole`: true while the lock screen streams from Sill's own display because no real
+    /// screen works (a MacBook's lid closed with no monitor), where macOS may draw the password field on the closed lid's
+    /// screen instead (Noah's try of 2026-12-15: "Typing blind unlocked it, the field never appeared"). A paired device
+    /// says the password can be typed anyway (`LockedMac.blindLine`). Left out otherwise and by every host before; an
+    /// older device skips it and shows the lock screen as before. Set after the initializer, as `keyRepeat`.
+    public var lockOnSills: Bool?
+    /// What this host takes of a device's microphone (kind 48, Microphone.swift; #191's field): 1 is
+    /// generation 1 (`MicrophoneCodec.generation`: AAC-ELD mono, the three types' layouts), from paired
+    /// sessions, answered by kind 16's `microphone`; 0 is a Mac that has the receiving side with its Use iPhone
+    /// and iPad microphones off or Sill Microphone not set up, to which a device sends no kind 48 but whose row
+    /// says why. Left out by every host before, by the CLI (which cannot feed Sill Microphone), and while the
+    /// Mac is locked or another user is on its screen (`LockPolicy.list`): a device sends no kind 48 to any of
+    /// them. A later generation says 2 and goes only to a device that says so. Set after the initializer, as
+    /// `keyRepeat`.
+    public var microphone: Int?
+    /// What this host takes of a device's camera (kind 46, Camera.swift; #193's field): 1 is generation 1
+    /// (`CameraCodec.generation`: HEVC Main, 8-bit 4:2:0, each side even and 16 to 1920, 1 to 30 fps, the
+    /// layouts of types 1 to 3), from paired sessions, answered by kind 16's `camera` and type 3; 0 is a Mac
+    /// that has Sill Camera with its Use iPhone and iPad cameras off or Sill Camera not ready, to which a
+    /// device sends no kind 46 but whose row says why. Left out by every host before, by the CLI (which
+    /// cannot host Sill Camera), and while the Mac is locked or another user is on its screen
+    /// (`LockPolicy.list`): a device sends no kind 46 to any of them. A later generation says 2 and goes
+    /// only to a device that says so. Set after the initializer, as `keyRepeat`.
+    public var camera: Int?
     /// What this host does with files (kinds 34 and 49, Files.swift; docs/files-plan.md): 0, it has them but
     /// its Share files with devices is off; 1, it takes files from a paired device (`FilePolicy.takes`); 2,
     /// and gives files to one (`FilePolicy.gives`: the Open panel, the menu). A device offers files only to a
@@ -130,12 +237,75 @@ public struct WindowList: Codable {
     /// another user is on its screen (LockPolicy.list, as `clipboard`). An Int, as `clipboard`: #66's and
     /// #189's `fileDrop: Bool?` is not used. Set after the initializer, as `keyRepeat`.
     public var files: Int?
+    /// Whether this host brings a window to the Desktop a device shows (kind 54, `BringToDesktop`; DesktopPick): 1
+    /// (`DesktopPick.generation`) takes kind 54, and a launch (kind 7) from a device whose hello says `desktopPick` 1 is a
+    /// plain pick, never Open Apps on the Virtual Desktop. In every list, a locked Mac's too (kind 54 is refused while
+    /// locked, as a launch). Nil from every host before it: a device sends it no kind 54, and shows its Bring Windows to
+    /// the Desktop dimmed. Set after the initializer, as `keyRepeat`.
+    public var desktopPick: Int?
+    /// Whether this host starts a device on the Virtual Desktop when its hello asks (`Hello.desktopStart`,
+    /// DesktopDisplays.startsOnVirtual): 1 (`DesktopDisplays.startGeneration`), in every list, a locked Mac's too. Nil from
+    /// every host before it: a device shows its Start on the Virtual Desktop dimmed, and its Desktop button counts from the
+    /// main display. Set after the initializer, as `keyRepeat`.
+    public var desktopStart: Int?
+    /// The Sill Folder (docs/files-sync-plan.md §5): 1, this host syncs it with a device that lists its own
+    /// (SyncPolicy.generation: Sync the Sill Folder with Devices on); 0, the switch is off. Left out by every host
+    /// before, by a host without an identity, and while the Mac is locked or another user is on its screen
+    /// (LockPolicy.list, as `files`). A device sends `syncList` only at 1 or more. 2 (SyncPolicy.folders, §11): folders
+    /// inside it sync too, with a device whose hello said 2. Set after the initializer, as `files`.
+    public var sync: Int?
+
+    /// Whether this host takes kind 56 (DictatedBreaks.swift): 1 (`DictatedBreak.generation`) answers a device's
+    /// ask after a dictated line break's ⇧Return with whether that field takes it as a new line, and types a
+    /// correction across such a break only while that field still has the keyboard. Nil from every host before
+    /// it, to which a device sends no kind 56: its dictated line breaks go as ⇧Return, and no correction crosses
+    /// one. Set after the initializer, as `keyRepeat`.
+    public var dictatedBreaks: Int?
+
+    /// Whether this host says where a device's taps land in text fields (kind 64, TextFocus.swift): 1
+    /// (`TextFocus.generation`) sends a device that takes it the state and its own taps in a field, and reads the device's
+    /// `TextFocusAsk`. In every list, a locked Mac's too (nothing of it is sent while locked). Nil from every host before
+    /// it: a device sends it no kind 64, and shows its Keyboard for Text Fields dimmed. Set after the initializer, as
+    /// `keyRepeat`.
+    public var textFocus: Int?
+
+    /// Whether this host says when its apps were last used and last updated (kind 63, AppDates.swift): 1
+    /// (`AppDates.generation`) answers a device's ask. Nil from every host before it, whose Last Used and Last Updated a
+    /// device shows dimmed, and left out while the Mac is locked or another user is on its screen (LockPolicy.list). Set
+    /// after the initializer, as `keyRepeat`.
+    public var appDates: Int?
+
+    /// Whether this host reads what a device takes of the stream (kind 65, DeviceTakes.swift): 1 (`DeviceTakes.generation`)
+    /// stops a device's sound or picture while the device says so. In every list, a locked Mac's too. Nil from every host
+    /// before it: a device sends it no kind 65, and gets both all the time. Set after the initializer, as `keyRepeat`.
+    public var deviceTakes: Int?
 
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says
     /// 2 and goes only to a host that says so.
     public var pencil: Int?
+
+    /// Whether this host types a device's kind 51 at its own lock screen (UnlockTyping): 1 decides at the moment
+    /// it types, by its own witnesses read fresh. Nil from every host before, which a device unlocks nothing on
+    /// (typing as kind 8 could land in an app if the Mac unlocked meanwhile). Kept while locked (LockPolicy.list).
+    /// Set after the initializer, as `keyRepeat`.
+    public var unlockTyping: Int?
+
+    /// The Mac's battery (MacBattery.swift): its percent and whether it charges, `{}` for a Mac without one, in every
+    /// list from a host from 2026-12-20 on (a locked Mac's too: it shows nothing of the Mac's contents), which sends
+    /// the list again when it changes. Left out by every host before, and an older device skips it. A device offers its
+    /// Mac Battery style around the iPhone Duo's camera only while a Mac says it has one. Set after the initializer, as
+    /// `keyRepeat`.
+    public var macBattery: MacBattery?
+
+    /// Whether this host makes a game controller of a device's (kind 55, Gamepad.swift): 1, it takes
+    /// generation 1's states from a paired device and games on the Mac see a controller; 0, it has them but its
+    /// Use iPhone and iPad controllers is off or it cannot make one (the device's type 4 says which). A device
+    /// sends types 1 and 2 only to a host that says 1. Left out by every host before 2026-12-15, by a host without
+    /// an identity (the CLI's plain door, where no device can pair), and while the Mac is locked or another user
+    /// is on its screen (LockPolicy.list, as `files`). Set after the initializer, as `keyRepeat`.
+    public var gamepads: Int?
 
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
@@ -212,6 +382,17 @@ public enum LockedMac {
 
     /// The Settings panel's header and the Apps drawer, above its open apps, in the off-console view.
     public static let viewPanelLine = "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it."
+
+    /// Whether `list` says its lock screen streams from Sill's own display, with no real screen working
+    /// (`WindowList.lockOnSills`): this session's own screen locked, never off console.
+    public static func blind(_ list: WindowList) -> Bool {
+        why(list) == .screenLocked && list.lockOnSills == true
+    }
+
+    /// The line over the stream (where the link's line goes) while `blind` says so, to a paired device alone (only its
+    /// keys reach a locked screen), and nothing is open over the stream; VoiceOver hears it once as it comes. It covers
+    /// nothing: the lock screen stays in view.
+    public static let blindLine = "The password field may not show here. Type the Mac’s password and press Return to unlock it."
 
     /// What VoiceOver hears after a dimmed Aa's name and value in the off-console view (no window is sized).
     public static let viewTextScaleHint = "Available once your account is back on this Mac’s screen."
