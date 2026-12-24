@@ -1,4 +1,4 @@
-// Which devices get the row Color and say in their hello that they show HDR (the HDR trial; Noah, 2026-12-23: "Only give
+// Which devices get the row Color and say in their hello that they show HDR (Noah, 2026-12-23: "Only give
 // devices with OLED screens the option for HDR", "And Mini-LED iPads", then "Just have an exclusion list instead that is
 // filled with all LCD non mini led devices that support Sill"). Pure; Tests/checks/hdr. iOS has no call that names a screen's
 // kind, so the model says it. The device's alone: a Mac goes by the hello (HDRWire.deviceTakes).

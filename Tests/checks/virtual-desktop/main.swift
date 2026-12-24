@@ -1861,7 +1861,7 @@ check(shared.look(sn, at: 130) == .headless, "the Mac's only display: Watch's, k
 check(Life.removedLine(.shares, moved: 2, of: 2, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: another display came with its number, and a stream of either may show the other; moved 2 windows to DELL P2219H and removed it.",
       "its line")
-// HDR turned on or off (HDRPolicy.remakes; the HDR trial): made anew, though a device shows it, 3 s after its removal; not
+// HDR turned on or off (HDRPolicy.remakes): made anew, though a device shows it, 3 s after its removal; not
 // under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
 var light = Life(grace: 30)
 var hn = asked

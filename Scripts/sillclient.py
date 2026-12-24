@@ -195,7 +195,7 @@ login window or nobody is on its console; and these send what a locked Mac refus
   --start-virtual    the hello (sent even without --hello) says desktopStart 1: a device whose Start on the
                      Virtual Desktop is on, which a host that can starts there when nothing streams; lists
                      print desktopStart= when they say it.
-  --hdr              the hello (sent even without --hello) says hdr 1: a device whose screen shows HDR (the HDR trial,
+  --hdr              the hello (sent even without --hello) says hdr 1: a device whose screen shows HDR (see
                      StreamProtocol's HDR.swift), which a host may send a 10-bit picture. Each change of the parameter
                      sets prints the profile they say (main, main10), and the settings print hdr= (the choice, what
                      runs, the device in the way, the rate the encoder holds); --expect=hdr=pq, hdrRunning=pq (or none),
@@ -358,7 +358,7 @@ BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio",
 # word, so a misspelt one would only show up as an unchanged answer.
 SET_KEYS = {"maxFPS", "bitrate", "captureScale", "prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "virtualDesktop",
             "virtualDesktopApps", "fillPicture", "hdr"}
-# HDR (a trial): kind 16's `hdr`, and the profile in the last parameter sets.
+# HDR: kind 16's `hdr`, and the profile in the last parameter sets.
 HDR_KEYS = {"hdrRunning": "running", "hdrWithout": "without", "hdrKeepsUpAt": "keepsUpAt"}
 # The Virtual Desktop as this connection sees it (kind 16's virtualDesktopState, phase 2b): available, shown, its size
 # ("1218x800@2", or none) and rate.

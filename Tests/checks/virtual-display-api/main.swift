@@ -692,7 +692,7 @@ check(vdSource.contains("let maxPx = Self.maxPixels(modes, scale: scale, atLeast
 check(vdSource.contains("let modes = Self.modeList(asked: ModeSize(width: widthPt, height: heightPt), others: otherModes)")
       && vdSource.contains("let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)"),
       "init lists the asked mode and the others, and applies them all")
-// An HDR display (the HDR trial): its one more method, asked for apart from the surface, so a macOS without it makes every
+// An HDR display (HDRPolicy): its one more method, asked for apart from the surface, so a macOS without it makes every
 // other display as before; the display HDR from its first settings on, through every later list of modes.
 check(VirtualDisplay.hdrAPI.cls == "CGVirtualDisplayMode" && VirtualDisplay.hdrAPI.selector == "initWithWidth:height:refreshRate:transferFunction:"
       && VirtualDisplay.hdrAPI.encoding == "@@:IIdI" && VirtualDisplay.hdrTransferFunction == 1, "HDR's method, its types and the value measured")

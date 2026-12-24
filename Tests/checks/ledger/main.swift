@@ -371,7 +371,7 @@ do {
     check(HostSettingsChange.fillPicture(true).adding(.fillPicture(false)).fillPicture == false
           && HostSettingsChange.fillPicture(false).adding(HostSettingsChange(maxFPS: 60)).fillPicture == false, "adding: the newer pick's, and kept beside another's")
 }
-// HDR, the eleventh field (a trial): optional (a Mac that can't stream it does not report it), a paired session's alone.
+// HDR, the eleventh field: optional (a Mac that can't stream it does not report it), a paired session's alone.
 do {
     // On a paired session, so that rule 9 alone holds it back and not rule 11.
     var without = st(base); without.sessionPaired = true
@@ -386,8 +386,8 @@ do {
     var s = st(can); s.sessionPaired = true
     var u = SettingsLedger(); _ = u.receive(dec(HostSettingsState.self, enc(s))!)
     check(u.pick(.hdr("off"), token: 1, now: 0) == nil, "a pick of what shows sends nothing")
-    var wants = HostSettingsChange(token: 2); wants.hdr = "hlg"
-    check(u.pick(.hdr("hlg"), token: 2, now: 0) == wants && u.displayed?.hdr == "hlg" && u.pendingSince(.hdr) == 0, "exactly its field, shown at once")
+    var wants = HostSettingsChange(token: 2); wants.hdr = "pq"
+    check(u.pick(.hdr("pq"), token: 2, now: 0) == wants && u.displayed?.hdr == "pq" && u.pendingSince(.hdr) == 0, "exactly its field, shown at once")
     s.answering = 2
     check(u.receive(s) == [.hdr] && u.displayed?.hdr == "off", "refused: back, and reported")
     check(HostSettingsChange.hdr("pq").fields == [.hdr] && HostSettingsChange.hdr("pq").adding(.hdr("off")).hdr == "off"

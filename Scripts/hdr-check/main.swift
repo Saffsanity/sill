@@ -115,10 +115,10 @@ func profile(_ s: ParameterSets) -> Int { s.sets.first { Int($0[$0.startIndex] >
 // The two sides' curves are each other's way back.
 for c in [HDRChoice.hlg, .pq] {
     check(stride(from: 0.0, through: 4.5, by: 0.25).allSatisfy { abs(HDRPicture.timesWhite(HDRPolicy.code(timesWhite: $0, in: c), in: c) - $0) < 0.002 },
-          "\(HDRWords.name(c)): the device reads back the light the Mac wrote")
+          "\(HDRPolicy.curve(c)): the device reads back the light the Mac wrote")
 }
 for hdr in HDRChoice.allCases {
-    let name = hdr.isOn ? HDRWords.name(hdr) : "8-bit"
+    let name = hdr.isOn ? HDRPolicy.curve(hdr) : "8-bit"
     guard let (data, sets) = encoded(hdr) else { check(false, "\(name): the software encoder gave a keyframe"); continue }
     check(profile(sets) == (hdr.isOn ? 2 : 1), "\(name): \(hdr.isOn ? "Main 10" : "Main") (profile \(profile(sets)))")
     // The device's own reading of the same parameter sets, off the wire.
@@ -149,7 +149,7 @@ for hdr in HDRChoice.allCases {
 // square"): what goes in at 4 times white comes out at 4 times white, and the format says all that iOS goes by.
 var pictures: [(HDRChoice, Data, ParameterSets)] = []
 for hdr in [HDRChoice.pq, .hlg] {
-    let name = HDRWords.name(hdr)
+    let name = HDRPolicy.curve(hdr)
     guard let (data, sets) = encoded(hdr, letters: true), let again = ParameterSets(encoded: sets.encoded()), let desc = description(again) else { check(false, "\(name): the letters' frame"); continue }
     pictures.append((hdr, data, sets))
     let told = HDRPicture.told(desc)

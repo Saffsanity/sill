@@ -76,7 +76,7 @@ extension HostConfig {
 /// docs/virtual-desktop-plan.md as revised 2026-11-18). Open Apps on the Virtual Desktop (2026-11-29) is set as the
 /// Virtual Desktop's own switch is: from a paired session alone, home or away, on or off (it moves the Mac's windows
 /// onto Sill's display, and back). Fill the Picture (2026-12-21) changes the size a window streams at, as a
-/// device's Aa and turning it do, so any device sets it, home or away. HDR (HDRPolicy, a trial) makes the Virtual Desktop
+/// device's Aa and turning it do, so any device sets it, home or away. HDR (HDRPolicy) makes the Virtual Desktop
 /// anew, so it is set as that is: from a paired session alone, home or away. Share Clipboard stays the Mac's alone.
 enum DeviceSettings {
     /// The fields of `c` a device may set: exactly the Mac menu's choices (`SettingsChoices`), and

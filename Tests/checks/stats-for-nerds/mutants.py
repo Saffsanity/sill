@@ -14,7 +14,7 @@ MUTANTS = [
     ("N2 only large positive ones refused", "        guard v.isFinite, abs(v) < most else { return \"–\" }\n", "        guard v.isFinite, v < most else { return \"–\" }\n"),
     ("N3 megabits of any size", "        guard v.isFinite, v > 0, v < most else { return \"0\" }\n", "        guard v.isFinite, v > 0 else { return \"0\" }\n"),
     ("N4 jitter of any size", "        return j.isFinite && j < most ? Int(j.rounded()) : nil\n", "        return j.isFinite ? Int(j.rounded()) : nil\n"),
-    # HDR (a trial)
+    # HDR
     ("H1 how bright the screen goes left out", "        if let room = f.room { picture.append(Row(text: room, spoken: room.replacingOccurrences(of: \"×\", with: \" times\"))) }\n", ""),
     ("H2 its × spoken as by", "spoken: room.replacingOccurrences(of: \"×\", with: \" times\")", "spoken: room.replacingOccurrences(of: \"×\", with: \" by \")"),
     # The ask

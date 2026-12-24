@@ -924,8 +924,8 @@ struct HostSettingsPanel: View {
             }
             // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
             if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
-                Callout(text: HDRWords.noticeTitle(hdr.runs, rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
-                        levers: HDRLeverButtons(curve: hdr.runs, rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+                Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
+                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
                                                                                                       paired: state.takesVirtualDesktop),
                                                 leading: true) { client.changeSettings($0.change) })
             }
@@ -1082,14 +1082,14 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Color, HDR (a trial; HDRWords has every sentence), right under the Virtual Desktop: SDR or PQ (what the Mac offers), for every device,
+    /// Color (HDRWords has every sentence), right under the Virtual Desktop: SDR or HDR, for every device,
     /// from a paired one alone (the ledger's rule 11), whether the Virtual Desktop is on or not, since the Mac's own HDR screens
     /// follow it too. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
     /// connected device's can't, a line says so and the choice is kept.
     @ViewBuilder private var hdrRow: some View {
         if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr {
             let paired = state.takesVirtualDesktop
-            let choice = HDRChoice.read(word), choices = HDRChoice.offered(by: state.hdr?.choices)
+            let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)
             Rows {
                 AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
                     ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)
@@ -1099,7 +1099,7 @@ struct HostSettingsPanel: View {
             if choice.isOn, let other = state.hdr?.without {
                 Footnote(text: HDRWords.without(SafeText.label(other)), warning: true)
             }
-            Footnote(text: HDRWords.footnote(mac: mac, choices: choices))
+            Footnote(text: HDRWords.footnote(mac: mac))
         }
     }
 

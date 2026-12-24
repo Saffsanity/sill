@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import StreamProtocol
 
-/// Whether this device's screen shows HDR (the HDR trial): said to every Mac in the hello, and what the row in Settings
+/// Whether this device's screen shows HDR (HDRDevices): said to every Mac in the hello, and what the row in Settings
 /// needs. Read on the main thread as the client is made and as Sill comes back in front, since the hello goes out from any.
 enum HDRScreen {
     private static let lock = NSLock()
@@ -46,8 +46,7 @@ enum HDRScreen {
 /// (StreamScreen). The same three are Settings' callout (HostSettingsPanel) for as long as the Mac says it.
 struct HDRNoticeCard: View {
     let mac: String
-    /// The curve that streams, and the stream's rate now, about how many of them the encoder holds, and the levers that would change something.
-    let curve: HDRChoice
+    /// The stream's rate now, about how many of them the encoder holds, and the levers that would change something.
     let rate: Int
     let about: Int
     let levers: [HDRLever]
@@ -60,7 +59,7 @@ struct HDRNoticeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(HDRWords.noticeTitle(curve, rate: rate)).fontWeight(.semibold).foregroundStyle(Palette.text)
+                Text(HDRWords.noticeTitle(rate: rate)).fontWeight(.semibold).foregroundStyle(Palette.text)
                     .padding(.trailing, 36)
                 Text(HDRWords.noticeBody(mac: mac, about: about)).foregroundStyle(Palette.barLabel)
             }
@@ -68,7 +67,7 @@ struct HDRNoticeCard: View {
             .padding(.horizontal, 2)
             .padding(.top, 3)
             .accessibilityElement(children: .combine)
-            HDRLeverButtons(curve: curve, rate: rate, levers: levers, choose: choose)
+            HDRLeverButtons(rate: rate, levers: levers, choose: choose)
         }
         .font(.footnote)
         .padding(12)
@@ -93,7 +92,6 @@ struct HDRNoticeCard: View {
 
 /// The levers as buttons, one under another, for the notice and Settings' callout.
 struct HDRLeverButtons: View {
-    let curve: HDRChoice
     let rate: Int
     let levers: [HDRLever]
     var leading = false
@@ -103,7 +101,7 @@ struct HDRLeverButtons: View {
         VStack(spacing: 8) {
             ForEach(levers, id: \.self) { lever in
                 Button { choose(lever) } label: {
-                    Text(HDRWords.lever(lever, curve, rate: rate))
+                    Text(HDRWords.lever(lever, rate: rate))
                         .fontWeight(.semibold)
                         .foregroundStyle(Palette.accent)
                         .fixedSize(horizontal: false, vertical: true)

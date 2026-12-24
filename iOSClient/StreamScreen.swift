@@ -611,13 +611,13 @@ struct StreamScreen: View {
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity.lettingGo)
                 }
-                // The Mac's encoder can't hold the rate in HDR (HDRNotice, a trial): what is wrong and three ways out, on the
+                // The Mac's encoder can't hold the rate in HDR (HDRNotice): what is wrong and three ways out, on the
                 // trackpad where one shows, so the picture stays clear, else in the picture's corner; not while something is
                 // open over the stream.
                 if linkLineAllowed, let about = client.hdrNotice.shows, let state = client.settings.host, let fps = state.stream?.fps,
                    let place = tourTargets[.trackpad] ?? tourTargets[.stream] {
                     let onPad = tourTargets[.trackpad] != nil
-                    HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, curve: state.hdr?.runs ?? .off, rate: fps, about: about,
+                    HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, rate: fps, about: about,
                                   levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
                                   choose: { client.changeSettings($0.change); client.hdrNotice.close() },
                                   close: { withAnimation(.easeOut(duration: 0.2)) { client.hdrNotice.close() } })

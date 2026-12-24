@@ -1,4 +1,4 @@
-// HDR (a trial, branch hdr-trial; Noah, 2026-12-22, and "like for like", 2026-12-23): run.sh says what this compiles and checks.
+// HDR (Noah, 2026-12-22, "like for like", 2026-12-23, and "SDR and HDR only for now", 2026-12-24): run.sh says what this compiles and checks.
 import CoreVideo
 import Foundation
 import ScreenCaptureKit
@@ -12,14 +12,15 @@ typealias Seen = HDRPolicy.Seen
 
 // MARK: The choice
 
-check(HDRChoice.allCases.map(\.rawValue) == ["off", "hlg", "pq"], "three values, Off first, under their wire words")
+check(HDRChoice.allCases.map(\.rawValue) == ["off", "hlg", "pq"], "the wire words, Off first; \"hlg\" stays taken, for no other use")
 check(HDRChoice.read(nil) == .off && HDRChoice.read("") == .off && HDRChoice.read("PQ") == .off && HDRChoice.read("later") == .off
       && HDRChoice.read("hlg") == .hlg && HDRChoice.read("pq") == .pq, "nothing, and a word this build does not know, is off")
 check(HDRChoice.allCases.map(\.isOn) == [false, true, true], "off is today's picture")
-check(HDRChoice.offered == [.off, .pq], "a Mac offers SDR and PQ: its HLG ends at 377 nits (2026-12-24)")
-check(HDRChoice.allCases.map(\.asOffered) == [.off, .pq, .pq], "HLG chosen in an earlier trial build is HDR still")
-check(HDRChoice.offered(by: nil) == HDRChoice.allCases && HDRChoice.offered(by: ["off", "pq"]) == [.off, .pq] && HDRChoice.offered(by: ["pq", "later", "off", "hlg"]) == HDRChoice.allCases
-      && HDRChoice.offered(by: []) == [.off], "a device's row: what the Mac says it has, all three for a trial build's that says nothing, SDR always")
+check(HDRChoice.offered.map(HDRWords.name) == ["SDR", "HDR"] && HDRChoice.offered == [.off, .pq], "exactly two choices, SDR and HDR, which is PQ (Noah, 2026-12-24)")
+check(HDRChoice.allCases.map(\.asOffered) == [.off, .off, .pq], "HLG saved or sent by a test build is SDR: HDR is never on by surprise")
+check(HDRChoice.allCases.map(\.onRow) == [.off, .pq, .pq] && HDRChoice.read("later").onRow == .off, "a device's row says HDR of a test build's Mac that sends HLG, since its picture is HDR")
+check([nil, ["off", "pq"], ["pq", "later", "off", "hlg"]].allSatisfy { HDRChoice.offered(by: $0) == [.off, .pq] } && HDRChoice.offered(by: []) == [.off],
+      "a device's row: the two, beside a test build's Mac that says nothing or names HLG too; SDR always")
 
 // MARK: Whether this Mac can, and which screens show it
 
@@ -113,7 +114,7 @@ for devices in mixes { for choice in HDRChoice.allCases { for home in shows {
 check(true, "a display once made as it should be stays")
 var toggled = Seen(choice: .hlg, macCan: true, shown: .sills(hdr: true), displayHDR: true, devices: [.yes])
 toggled.choice = .pq
-check(!P.remakes(toggled) && P.runs(toggled) == .pq, "between HLG and PQ the display stays, and only the stream starts again")
+check(!P.remakes(toggled) && P.runs(toggled) == .pq, "between two HDR curves the display stays")
 
 // MARK: White
 
@@ -232,26 +233,25 @@ check(once.shows == 90, "a new connection starts afresh")
 // MARK: The words (one place: a change of words changes these lines alone)
 
 typealias W = HDRWords
-check([W.row] + HDRChoice.allCases.map(W.name) == ["Color", "SDR", "HLG", "PQ"], "the row and its three values (Noah, 2026-12-23)")
-check(W.footnote(mac: "Mac mini", choices: HDRChoice.offered) == "PQ shows HDR: brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of Mac mini that’s HDR, with its windows. SDR is the standard picture.", "its footnote")
-check(W.footnote(mac: "Mac mini", choices: HDRChoice.allCases) == "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of Mac mini that’s HDR, with its windows. SDR is the standard picture.", "and with a trial build's Mac that offers all three")
+check([W.row] + HDRChoice.allCases.map(W.name) == ["Color", "SDR", "HDR", "HDR"], "the row and its two values; no curve's name")
+check(W.footnote(mac: "Mac mini") == "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of Mac mini that’s HDR, with its windows. SDR is the standard picture.", "its footnote")
 check(W.without("iPad mini") == "iPad mini can’t show HDR, so every device gets SDR while it’s connected."
       && W.without("") == "A connected device can’t show HDR, so every device gets SDR while it’s connected.", "another device in the way")
-check(W.noticeTitle(.pq, rate: 120) == "PQ can’t keep up at 120 fps" && W.noticeTitle(.hlg, rate: 90) == "HLG can’t keep up at 90 fps"
-      && W.noticeTitle(.off, rate: 120) == "HDR can’t keep up at 120 fps" && W.noticeBody(mac: "Mac mini", about: 90) == "Mac mini can encode about 90 a second in HDR at this size.", "the notice")
-check(HDRLever.allCases.map { W.lever($0, .pq, rate: 120) } == ["PQ at 60 fps", "PQ at 120 fps, Standard Resolution", "SDR at 120 fps"]
-      && HDRLever.allCases.map { W.lever($0, .hlg, rate: 90) } == ["HLG at 60 fps", "HLG at 90 fps, Standard Resolution", "SDR at 90 fps"], "its three buttons, in the row's names")
-check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } == [.off, .off, nil, .pq, nil, nil, nil] && W.typed == "--hdr takes sdr or pq.", "the command line's words")
-check(W.codec(.off) == "HEVC" && W.codec(.hlg) == "HEVC 10-bit, HDR (HLG)" && W.codec(.pq) == "HEVC 10-bit, HDR (PQ)", "Stats for Nerds")
+check(W.noticeTitle(rate: 120) == "HDR can’t keep up at 120 fps" && W.noticeBody(mac: "Mac mini", about: 90) == "Mac mini can encode about 90 a second in HDR at this size.", "the notice")
+check(HDRLever.allCases.map { W.lever($0, rate: 90) } == ["HDR at 60 fps", "HDR at 90 fps, Standard Resolution", "SDR at 90 fps"], "its three buttons, in the row's names")
+check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } == [.off, .off, nil, .pq, nil, .pq, nil] && W.typed == "--hdr takes sdr or hdr.", "the command line's words")
+check(W.codec(.off) == "HEVC" && W.codec(.pq) == "HEVC 10-bit, HDR", "Stats for Nerds")
 check(W.room(now: 2.437, most: 8) == "Screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04) == "Screen up to 1× white now, 16× at most"
       && W.room(now: .nan, most: .infinity) == "Screen up to ?× white now, ?× at most", "and how bright the screen goes")
-let everyWord = [W.row, W.footnote(mac: "M", choices: HDRChoice.offered), W.without("D"), W.smoothing, W.noticeTitle(.pq, rate: 1),
-                 W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed] + HDRLever.allCases.map { W.lever($0, .hlg, rate: 1) }
+let everyWord = [W.row, W.footnote(mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(rate: 1),
+                 W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed, W.codec(.pq)] + HDRChoice.allCases.map(W.name) + HDRLever.allCases.map { W.lever($0, rate: 1) }
 check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly apostrophes, no dashes")
+check(everyWord.allSatisfy { !$0.contains("PQ") && !$0.contains("HLG") }, "nobody reads a curve's name")
+check(P.curve(.pq) == "PQ" && P.words(.pq) == "HDR (PQ, 10-bit)" && P.words(.off) == "the 8-bit picture", "the log alone names it")
 
-check(W.macFootnote == "PQ shows HDR: brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture.", "the Mac's footnote")
+check(W.macFootnote == "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture.", "the Mac's footnote")
 
-// MARK: The colours of the chosen HLG and PQ (Noah: "Have HLG and PQ be colorful when selected")
+// MARK: The colours of the chosen HDR (Noah, 2026-12-23: "be colorful when selected")
 
 /// WCAG's relative luminance and contrast of 0xRRGGBB colours, given as their three parts.
 func parts(_ rgb: UInt32) -> [Double] { [16, 8, 0].map { Double(rgb >> UInt32($0) & 255) / 255 } }
@@ -268,13 +268,12 @@ func hue(_ p: [Double]) -> Double {
 }
 func apart(_ a: Double, _ b: Double) -> Double { let d = abs(a - b); return min(d, 360 - d) }
 check(HDRPaint.colors(.off).isEmpty, "SDR chosen is an ordinary segment")
-for c in [HDRChoice.hlg, .pq] {
+for c in [HDRChoice.pq] {
     let worst = along(c).map { (luminance($0) + 0.05) / (luminance(parts(HDRPaint.ink)) + 0.05) }.min() ?? 0
     check(HDRPaint.colors(c).count == 3 && worst >= 7, "\(c.rawValue): its name reads at every point of its colours (contrast \(String(format: "%.1f", worst)), 7 asked)")
     let hues = HDRPaint.colors(c).map { hue(parts($0)) }
     check(apart(hues[0], hues[2]) >= 60, "\(c.rawValue): from one colour to quite another")
 }
-check(HDRPaint.colors(.hlg).allSatisfy { a in HDRPaint.colors(.pq).allSatisfy { apart(hue(parts(a)), hue(parts($0))) >= 60 } }, "each its own: no colour of one near one of the other")
 
 // MARK: The hook, and where the host uses the rules (read from the repository)
 
@@ -310,9 +309,14 @@ let segments = source("Sources/SillMenuBar/ColorSegments.swift")
 check(segments.contains(".accessibilityRepresentation {\n                Picker(HDRWords.row, selection: $choice)") && segments.contains("Text(HDRWords.name($0)).tag($0)"),
       "VoiceOver meets the system's own control, with the same words whatever the colours")
 check(source("iOSClient/HostSettingsPanel.swift").contains("ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)")
+      && source("iOSClient/HostSettingsPanel.swift").contains("let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)")
       && source("Sources/SillMenuBar/SettingsPanes.swift").contains("LabeledContent(HDRWords.row) { ColorSegments(choice: hdr, choices: HDRChoice.offered) }"), "the same control in both apps")
 check(host.contains("        if hdrMacCan {\n            state.hdr = s.hdr\n            state.hdr?.choices = HDRChoice.offered.map(\\.rawValue)\n        } else {\n            state.settings.hdr = nil\n        }"), "a Mac says what it offers, and one that can't says nothing of it")
 check(source("Sources/SillHost/HostConfig.swift").contains("package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }"), "what is not offered is never kept, whoever sets it")
+check(["Sources/SillHost", "Sources/SillMenuBar", "Sources/SillHostCLI", "Sources/StreamProtocol", "iOSClient"].allSatisfy { folder in
+    let files = (FileManager.default.enumerator(atPath: root + "/" + folder)?.allObjects as? [String] ?? []).filter { $0.hasSuffix(".swift") }
+    return !files.isEmpty && files.allSatisfy { !source(folder + "/" + $0).contains("SillHDR" + "Reference") }
+}, "the reference display is the rule, with no key of a test build's to read")
 let capture = source("Sources/SillHost/WindowCapture.swift")
 check(capture.contains("HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, nil) as? String)") && capture.contains("        }\n        guard !wrong else { return }\n")
       && host.contains("                self.hdrRefused = true\n                print(HDRPolicy.refusedLine(what))\n                self.lookAtHDR()"), "a capture's first frame that names another curve: none of its frames sent, and SDR in its place")

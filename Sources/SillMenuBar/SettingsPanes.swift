@@ -890,7 +890,7 @@ struct VirtualDesktopSection: View {
     let tryAgain: (() -> Void)?
     /// The devices this Mac knows (HostSettings.knownDevices), for Custom…'s ceiling and lines.
     var known: [VirtualDesktopBudget.Device] = []
-    /// Color, HDR's choice (HostConfig.hdr, a trial): its row only on a Mac that can stream it (`snapshot.hdrAvailable`).
+    /// Color, HDR's choice (HostConfig.hdr): its row only on a Mac that can stream it (`snapshot.hdrAvailable`).
     var hdr: Binding<HDRChoice>?
 
     /// Custom…'s fields: what is typed, before Use This Size takes it.

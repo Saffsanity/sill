@@ -847,7 +847,7 @@ check(fillOff.applied(to: filling).fillPicture == false && HostSettingsChange(ma
       && fillOff.applied(to: filling).virtualDisplay == true, "applied(to:) lays fillPicture over the settings, and keeps it when the change has none")
 check(Wire.decode(OldChange.self, from: Wire.encode(fillOff)) == OldChange(token: 7), "an older host reads it as an empty change")
 
-// HDR (a trial, HDR.swift): the hello's `hdr`, kind 16's `settings.hdr` and `hdr`, kind 17's `hdr`: optional all, left out by
+// HDR (HDR.swift): the hello's `hdr`, kind 16's `settings.hdr` and `hdr`, kind 17's `hdr`: optional all, left out by
 // a side without them, skipped by an older one.
 var light = filling
 check(light.hdr == nil && !json(light).contains("hdr"), "settings from a Mac that can't stream HDR carry none")
@@ -861,7 +861,7 @@ check(toHLG.applied(to: light).hdr == "hlg" && HostSettingsChange(maxFPS: 60).ap
 check(!toHLG.isEmpty && json(toHLG) == #"{"hdr":"hlg","token":8}"#, "kind 17 with it alone is not empty: \(json(toHLG))")
 check(Wire.decode(OldChange.self, from: Wire.encode(toHLG)) == OldChange(token: 8), "an older host reads it as an empty change")
 check(json(HDRState(choices: ["off", "pq"])) == #"{"choices":["off","pq"]}"# && Wire.decode(HDRState.self, from: Data(#"{"running":"pq"}"#.utf8))?.choices == nil,
-      "the choices a Mac offers, as words; none said by an earlier trial build")
+      "the choices a Mac offers, as words; none said by a test build of 2026-12-23")
 check(json(HDRState(running: "pq")) == #"{"running":"pq"}"# && json(HDRState(running: "hlg", without: "iPad mini", keepsUpAt: 90)) == #"{"keepsUpAt":90,"running":"hlg","without":"iPad mini"}"#,
       "kind 16's hdr under its wire names")
 check(HDRState(running: "later").runs == .off && HDRState(running: "hlg").runs == .hlg, "a curve this device does not know reads as none")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# HDR (a trial): the Mac's rules (Sources/SillHost/HDRPolicy.swift), the choice, the notice, the
+# HDR: the Mac's rules (Sources/SillHost/HDRPolicy.swift), the choice, the notice, the
 # levers and every sentence (Sources/StreamProtocol/HDR.swift), which devices show it (HDRDevices.swift), and, read from the repository, where the host uses them.
 # Compiled with the files in module.txt as one module.
 #   Tests/checks/hdr/run.sh             compile and run the check

@@ -87,7 +87,7 @@ enum SettingsMenus {
         case deviceHeading
         // Picture and Display.
         case virtualDisplay, virtualDesktop
-        /// Color, HDR (a trial; HDRWords), right under the Virtual Desktop.
+        /// Color: SDR or HDR (HDRWords), right under the Virtual Desktop.
         case hdr
         case prioritizeSpeed
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.

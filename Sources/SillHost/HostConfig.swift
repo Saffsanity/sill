@@ -299,9 +299,9 @@ package struct HostConfig: Equatable, Sendable {
     /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
     package var fillPicture = true
 
-    /// HDR (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in PQ, while every connected
-    /// device's screen shows HDR; HLG is kept as PQ while it is not offered (`HDRChoice.asOffered`), whoever sets it. Off in
-    /// both `standard` and `app`. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=pq`) and from a paired device's
+    /// HDR (HDRPolicy): today's 8-bit picture, or a 10-bit one in PQ, while every connected
+    /// device's screen shows HDR; HLG, which is not offered, is SDR (`HDRChoice.asOffered`), whoever sets it. Off in
+    /// both `standard` and `app`. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=hdr`) and from a paired device's
     /// Settings, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`). A change makes the Virtual
     /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
     package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }

@@ -439,15 +439,15 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
-// HDR (a trial; HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
+// HDR (HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
 // device; set from a paired session alone, home or away, as the Virtual Desktop, on only where this Mac can, off always,
 // and to one of its three words alone; moving no other knob.
 do {
     check(standard.hdr == .off && HostConfig.app.hdr == .off, "standard and app: HDR off")
     var pq = standard
     pq.hdr = .pq
-    eq(standard.changes(to: pq), "Color SDR → PQ", "changes: HDR")
-    eq(pq.changes(to: standard), "Color PQ → SDR", "changes: and back")
+    eq(standard.changes(to: pq), "Color SDR → HDR", "changes: HDR")
+    eq(pq.changes(to: standard), "Color HDR → SDR", "changes: and back")
     check(pq.validated().hdr == .pq && pq.streamSettings(away: true).hdr == "pq" && standard.streamSettings(away: false).hdr == "off", "kept by validated, and reported")
     func change(_ w: String) -> HostSettingsChange { var c = HostSettingsChange(token: 1); c.hdr = w; return c }
     for remote in [false, true] {
@@ -464,7 +464,7 @@ do {
     }
     check(standard.applying(change("pq")) == pq && standard.applyingAway(change("pq")) == pq && pq.applying(change("off")) == standard
           && pq.applying(HostSettingsChange(maxFPS: 60)).hdr == .pq, "it moves no other knob, and a change without it leaves it")
-    check(standard.applying(change("hlg")) == pq && pq.applying(change("hlg")) == pq, "HLG, which no Mac offers, from an earlier trial build: PQ")
+    check(standard.applying(change("hlg")) == standard && pq.applying(change("hlg")) == standard, "HLG, which no Mac offers, from a test build's device: SDR")
 }
 
 // Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;

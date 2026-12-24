@@ -294,16 +294,19 @@ device keeps working with Macs from the first public build on, or each says why
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.
-- HDR (StreamProtocol's HDR.swift; a trial, no public build has it), once a public build carries it: the
-  hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices: not an LCD one); kind 16's `settings.hdr`, "off" (SDR, as Settings names it), "hlg" or "pq", only from a Mac that
-  can stream it, and its `hdr` (`HDRState`: `running`, `without`, `keepsUpAt`, and `choices`, the words it offers, "off" and "pq" since 2026-12-24, all
-  three where it says none; all optional); kind 17's `hdr`, one of the same
-  three words, taken from a paired device alone, home or away. A Mac sends a 10-bit picture (HEVC Main 10, BT.2020, its curve
+- HDR (StreamProtocol's HDR.swift; SDR or HDR to a person), once a public build carries it: the
+  hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices: not an LCD one); kind 16's `settings.hdr`, "off" (SDR, as Settings names it) or "pq" (HDR), only from a Mac that
+  can stream it, and its `hdr` (`HDRState`: `running`, `without`, `keepsUpAt`, and `choices`, the words it offers, "off" and "pq"; all optional);
+  kind 17's `hdr`, one of the same
+  two words, taken from a paired device alone, home or away. A Mac sends a 10-bit picture (HEVC Main 10, BT.2020, its curve
   in the parameter sets) only while every connected device's hello says `hdr` 1 or more, and never one to a device that did
   not; an older device is so sent today's 8-bit picture, and an older Mac says none of it, so a device shows no row and
   sends it none. Which of a Mac's streams are 10-bit is the Mac's alone to say and may change with any of them (the display it
-  shows, 2026-12-23), so a device goes by each stream's parameter sets, never by the setting. A word a device or a Mac does not know reads as off;
-  "hlg", sent to a Mac that does not offer it, is taken as "pq".
+  shows, 2026-12-23), so a device goes by each stream's parameter sets, never by the setting. A word a device or a Mac does not know reads as off.
+  "hlg" was a third word in test builds of 2026-12-23, in no public one, and is never used for anything else. No side sends it now. A Mac that finds
+  it saved, or is sent it by such a device, takes it as "off", so HDR is never on without somebody having chosen it; a device beside such a Mac that
+  runs it shows its row as HDR, which its picture is, offers SDR and HDR alone, and sends "off" or "pq", which that Mac knows. Such a device beside a Mac of now
+  shows the choices it is told, "off" and "pq", under its own names (one from before `choices` shows three, and its HLG comes back as SDR).
 - A device's app icon (issue #495), once a public build says it: `appIcon` in its hello and in each second's stats
   (kinds 23 and 12), the raw value of its choice in Settings (AppIconChoice: `original`, `community`, …), a string of
   1 to 40 ASCII letters and digits (`AppIconName`). Those names never change; a later icon is a later name, which a Mac

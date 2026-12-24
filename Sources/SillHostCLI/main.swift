@@ -234,8 +234,8 @@ if noVirtualDesktopApps { config.virtualDesktopApps = false }
 // is made wider or taller until it fills the picture. A device can turn it off and on for the run.
 if CommandLine.arguments.contains("--no-fill-picture") { config.fillPicture = false }
 
-// `SillHost --hdr=sdr|pq`: Color, as Settings has it: the Virtual Desktop as an HDR display, it and the Mac's own HDR screens streamed in 10 bits while every connected
-// device's screen shows HDR (a trial; HostConfig.hdr, HDRPolicy). SDR without it ("off", its wire word, is taken too), as in Sill.app (Settings › Displays). A
+// `SillHost --hdr=sdr|hdr`: Color, as Settings has it: the Virtual Desktop as an HDR display, it and the Mac's own HDR screens streamed in 10 bits while every connected
+// device's screen shows HDR (HostConfig.hdr, HDRPolicy). SDR without it (the wire's words, "off" and "pq", are taken too), as in Sill.app (Settings › Displays). A
 // paired device can change it for the run. A value it doesn't know ends it with one line.
 if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--hdr=") }) {
     guard let choice = HDRChoice.typed(String(flag.dropFirst("--hdr=".count))) else { print(HDRWords.typed); exit(2) }

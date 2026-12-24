@@ -70,7 +70,7 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let fillPicture = "fillPicture"
-        /// HDR (HostConfig.hdr, a trial): "off" or "pq"; an earlier trial build's "hlg" is taken as "pq".
+        /// HDR (HostConfig.hdr): "off" or "pq"; "hlg", which a test build of 2026-12-23 could save, is SDR.
         static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
@@ -361,7 +361,7 @@ final class HostSettings {
             Key.virtualDesktopApps: base.virtualDesktopApps,
             // On, like the CLI (issue #518): an app that can't go as small as the picture fills it; a saved key wins.
             Key.fillPicture: base.fillPicture,
-            // Off, like the CLI, until Noah has compared HLG and PQ; a word it does not know reads as off.
+            // Off, like the CLI (Noah, 2026-12-23: "HDR should default to off for time being also"); a word it does not know is off too.
             Key.hdr: base.hdr.rawValue,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,

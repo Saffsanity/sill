@@ -5,13 +5,13 @@ import ScreenCaptureKit
 import StreamProtocol
 import VideoToolbox
 
-/// HDR, the Mac's side (a trial, branch hdr-trial; HostConfig.hdr, off by default): when this Mac can, when it runs, when a
+/// HDR, the Mac's side (HostConfig.hdr, off by default): when this Mac can, when it runs, when a
 /// display of Sill's is made anew for it, how it is captured and encoded, and when the encoder can't hold the rate. Pure but
 /// for the constants it names; Tests/checks/hdr.
 ///
-/// - **Like for like** (Noah, 2026-12-23: "if a display is HDR in real life, the Duo matches it"): the choice says how HDR is
-///   sent, and what shows on the Mac whether it is (`Shown`). A screen of the Mac's that goes over white now, and a window on
-///   it, stream in HDR; an ordinary screen and its windows as ever; the Virtual Desktop is an HDR display while HLG or PQ is
+/// - **Like for like** (Noah, 2026-12-23: "if a display is HDR in real life, the Duo matches it"): the choice allows
+///   HDR, and what shows on the Mac says whether the stream is (`Shown`). A screen of the Mac's that goes over white now, and a window on
+///   it, stream in HDR; an ordinary screen and its windows as ever; the Virtual Desktop is an HDR display while HDR is
 ///   chosen. A window Sill puts on its own display (Virtual Display) keeps what its screen gave it: that display is an HDR one
 ///   when the screen the window came from is (`stageHDR`).
 /// - **One encoder serves every device** (Noah, 2026-12-22: "all get today's picture"): HDR runs only while every connected
@@ -20,14 +20,14 @@ import VideoToolbox
 /// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): a display
 ///   switched to HDR later goes on telling its apps there is no room over white, and an app at 8 times white draws plain
 ///   white. So a change between off and on makes the Virtual Desktop anew
-///   (`VirtualDesktopLife.Why.hdr`); between HLG and PQ only the stream starts again. A window's display follows the same
+///   (`VirtualDesktopLife.Why.hdr`). A window's display follows the same
 ///   rule, made anew by the switch that starts its stream again.
 /// - **It is a reference display** (VirtualDisplay.referenceAPI). Measured 2026-12-24 (hdr-display6), an HDR video of 203, 1,000 and
 ///   4,000 nits as macOS puts it on the display: 204, 1,004 and 3,972 captured. On an HDR display that is not one, macOS tones
 ///   the video down to 5 times white first: 137, 496 and 496, or 83, 237 and 496 for a video that says how bright it gets.
 ///   What an app draws over white by itself comes whole on either, and ordinary white is at 100 nits on both, so nothing ordinary
 ///   changes: an HDR video's own white (203 nits) is twice as bright as a white page beside it, as on a Mac screen with that room.
-/// - **SDR or PQ, no HLG** (`HDRChoice.offered`). macOS does make HLG frames, unlabelled (no primaries, no curve): the same page
+/// - **HDR is PQ, never HLG** (`HDRChoice.offered`). macOS does make HLG frames, unlabelled (no primaries, no curve): the same page
 ///   captured both ways reads the same light within 0.02 of white. But its HLG ends at 377 nits (ordinary white at 0.75, no
 ///   screen gamma), so on a reference display an HDR video's 400, 1,000 and 4,000 nits all come out alike.
 /// - **White.** macOS captures an ordinary app's white at 100 nits in PQ, which is where Apple's video convention has it
@@ -265,12 +265,14 @@ enum HDRPolicy {
     /// one asked for: sent on, the stream would call it what it is not. Macs name PQ's; they leave HLG's out, whose light is right.
     static func wrongCurve(_ c: HDRChoice, said: String?) -> String? {
         guard c.isOn, said != transfer(c) as String, !(c == .hlg && said == nil) else { return nil }
-        return "macOS's frames say \(said ?? "no curve") where \(HDRWords.name(c)) was asked for"
+        return "macOS's frames say \(said ?? "no curve") where \(curve(c)) was asked for"
     }
 
     // MARK: The lines (Sill.log), and the TEST ONLY hook
 
-    static func words(_ c: HDRChoice) -> String { c.isOn ? "HDR (\(HDRWords.name(c)), 10-bit)" : "the 8-bit picture" }
+    /// The curve's own name, for the log alone: to a person it is HDR (HDRWords.name).
+    static func curve(_ c: HDRChoice) -> String { c == .off ? "SDR" : c == .hlg ? "HLG" : "PQ" }
+    static func words(_ c: HDRChoice) -> String { c.isOn ? "HDR (\(curve(c)), 10-bit)" : "the 8-bit picture" }
     static func refusedLine(_ what: String) -> String { "HDR: \(what); the picture stays SDR until HDR is chosen again." }
     static func displayRefusedLine(_ what: String) -> String { "HDR: \(what); Sill's displays stay SDR until HDR is chosen again." }
     /// As an HDR display of Sill's is up: `room`, how many times white macOS tells its apps it goes to (10.00 as a reference
@@ -280,19 +282,19 @@ enum HDRPolicy {
             + (reference ? "a reference display" : "not a reference display, which this macOS can't make: HDR videos are toned down on it") + ": "
             + (room.map { String(format: "macOS tells its apps there is room for %.2f times white", $0) } ?? "macOS does not list its screen yet") + "."
     }
-    /// As a stream of one of the Mac's own screens, or of a window on it, starts while HLG or PQ is chosen: what macOS says of
+    /// As a stream of one of the Mac's own screens, or of a window on it, starts while HDR is chosen: what macOS says of
     /// that screen, and what it streams in; nil for a display of Sill's, whose own line says it.
     static func screenLine(_ shown: Shown, runs: HDRChoice) -> String? {
         guard case .screen(let room) = shown else { return nil }
         let says = String(format: "HDR: macOS says this screen goes to %.2f times white", room)
-        if runs.isOn { return says + ": sent in \(HDRWords.name(runs))." }
+        if runs.isOn { return says + ": sent in \(curve(runs))." }
         return says + (isHDR(room: room) ? ", and it is sent in SDR (a device, the encoder or an earlier failure stands in the way)." : ": sent in SDR, as it shows.")
     }
 
     static let testVariable = "SILL_TEST_HDR"
     /// TEST ONLY: `SILL_TEST_HDR=1` on a test host: this Mac is said to be able to, its said Virtual Desktop to be HDR, and its
-    /// software encoder encodes the test pattern in 10 bits. Nothing is made or captured. `SILL_TEST_HDR=hlg@6,pq@12,off@18`:
-    /// that, and the choice changed at those seconds after the start, as a person's in Settings. `screen1=5@0,screen1=1@9`: the
+    /// software encoder encodes the test pattern in 10 bits. Nothing is made or captured. `SILL_TEST_HDR=pq@6,off@18`:
+    /// that, and the choice changed at those seconds after the start, as a person's in Settings (hlg too, as a test build's device sent it: SDR). `screen1=5@0,screen1=1@9`: the
     /// first of its said screens (SILL_TEST_DISPLAYS) goes to 5 times white from the start, and to plain white at 9 s, as High
     /// Dynamic Range turned on and off in System Settings; a screen not named goes to plain white.
     static func testHook(environment: [String: String], testHost: Bool)

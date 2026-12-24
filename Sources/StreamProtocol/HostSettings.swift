@@ -104,7 +104,7 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// default. Any device sets it for every device, home or away (`HostSettingsChange.fillPicture`). Optional because it
     /// came tenth: nil is a host without it (the device shows no row and never sends it). Set after the initializer.
     public var fillPicture: Bool?
-    /// HDR (HDR.swift, a trial): `HDRChoice`'s word, "off", "hlg" or "pq"; off by default. A paired
+    /// HDR (HDR.swift): `HDRChoice`'s word, "off" or "pq", SDR and HDR to a person; off by default. A paired
     /// device sets it for every device, as the Virtual Desktop's own switch (`HostSettingsChange.hdr`). Nil from a host
     /// without it and from a Mac that can't make an HDR display (HDRPolicy.macCan): the device shows no row and never sends
     /// it. Set after the initializer.
@@ -290,14 +290,14 @@ public struct CameraState: Codable, Hashable, Sendable {
 /// Kind 16's `hdr` (HDR.swift), the same for every connection: from a Mac that can stream HDR, nil from any other. Plain
 /// strings, never enums, as everything in kind 16.
 public struct HDRState: Codable, Hashable, Sendable {
-    /// What streams now: "hlg" or "pq"; nil while it is today's picture.
+    /// What streams now: "pq"; nil while it is today's picture.
     public var running: String?
     /// HDR is chosen, and this connected device's screen can't show it, so every device gets today's picture: its name;
     /// "" for one that has none yet. Nil when none stands in the way.
     public var without: String?
     /// The encoder can't hold the stream's rate in HDR: about how many frames a second it does. Nil while it holds it.
     public var keepsUpAt: Int?
-    /// The words this Mac offers for the choice (HDRChoice.offered): "off" and "pq". Nil from a trial build that offered all three.
+    /// The words this Mac offers for the choice (HDRChoice.offered): "off" and "pq".
     public var choices: [String]?
 
     public init(running: String? = nil, without: String? = nil, keepsUpAt: Int? = nil, choices: [String]? = nil) {

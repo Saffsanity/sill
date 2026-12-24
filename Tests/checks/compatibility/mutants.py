@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
-    # HDR (a trial, HDR.swift).
+    # HDR (HDR.swift).
     ("the hello's hdr not on the wire", "Compatibility.swift", "    public var hdr: Int?\n", "    public var hdr: Int? { get { nil } set {} }\n"),
     ("hdr left out of isEmpty", "HostSettings.swift", " && hdr == nil\n", "\n"),
     ("hdr left out of applied(to:)", "HostSettings.swift", "        if let v = hdr { r.hdr = v }\n", ""),

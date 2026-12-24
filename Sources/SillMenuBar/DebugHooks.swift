@@ -25,7 +25,7 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=off|pq, deviceCamera, cameraFillsUpright,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -430,7 +430,7 @@ enum DebugHooks {
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "fillPicture": config.fillPicture = flag
-        case "hdr": if let c = HDRChoice(rawValue: value) { config.hdr = c } else { print("SillSetAfter: hdr=off or pq") }
+        case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
@@ -1131,7 +1131,7 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
-        // Color, HDR's row (a trial), on a Mac that can stream it: SDR, and PQ on an iPhone Duo.
+        // Color, HDR's row, on a Mac that can stream it: SDR, and HDR on an iPhone Duo.
         var hdrOff = available
         hdrOff.hdrAvailable = true
         var hdrShowing = showing
@@ -1140,7 +1140,7 @@ enum DebugHooks {
         hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
             ("hdr-sdr", true, .short, "device", 0, hdrOff, true, [], nil),
-            ("hdr-pq", true, .short, "device", 0, hdrShowing, true, [], nil),
+            ("hdr-hdr", true, .short, "device", 0, hdrShowing, true, [], nil),
             ("off", false, .short, "device", 0, available, true, [], nil),
             ("on", true, .short, "device", 0, available, true, [], nil),
             ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),

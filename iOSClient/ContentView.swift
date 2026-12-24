@@ -713,8 +713,8 @@ struct ContentView: View {
 ///   plays (how far it trails the picture, the need, late packets, the error, frames added and
 ///   dropped, jumps, duplicates), and in manual rendering where each click of a synthetic host's test
 ///   tone was heard, against where it was placed and when it was due.
-/// * HDR (a trial): `-SillHDRScreen 1` says this screen shows HDR for one run (the simulator's shows
-///   none; the hello then says so too), and `-SillSettingsCase hdroff|hdrhlg|hdrpq|hdrother|hdrnovd|hdrbehind` the Mac's
+/// * HDR: `-SillHDRScreen 1` says this screen shows HDR for one run (the simulator's shows
+///   none; the hello then says so too), and `-SillSettingsCase hdroff|hdron|hdrother|hdrnovd|hdrbehind` the Mac's
 ///   settings with it (MockCatalog); `hdrbehind` without `-SillSettings 1` shows the notice over the stream.
 /// * The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): `-SillSettingsCase
 ///   vdesk|vdeskon|vdeskunpaired|vdeskunavailable` its switch off, on and shown at 1218 × 800, 60 Hz, on a

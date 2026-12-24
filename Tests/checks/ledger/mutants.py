@@ -33,7 +33,7 @@ MUTANTS = {
     "LF3 its own change sends nothing": (LEDGER, "        c.fillPicture = on\n", ""),
     "LF4 adding drops it": (LEDGER, "        sum.fillPicture = other.fillPicture ?? fillPicture\n", ""),
     "LF5 adding keeps the old pick's": (LEDGER, "other.fillPicture ?? fillPicture", "fillPicture ?? other.fillPicture"),
-    # HDR (a trial), the eleventh field.
+    # HDR, the eleventh field.
     "LH1 sent to a Mac that can't": (LEDGER, "            if field == .hdr, shown.hdr == nil { continue }\n", ""),
     "LH2 sent on an unpaired session": (LEDGER, "            if field == .hdr, host?.takesVirtualDesktop != true { continue }\n", ""),
     "LH3 a change's fields without it": (LEDGER, "        if hdr != nil { f.append(.hdr) }\n", ""),

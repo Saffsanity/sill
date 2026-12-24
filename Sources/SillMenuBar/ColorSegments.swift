@@ -1,10 +1,9 @@
 import StreamProtocol
 import SwiftUI
 
-/// The Color row's control, SDR and PQ, and HLG where a Mac offers it (the HDR trial; Noah, 2026-12-23: "Have HLG and PQ be colorful when
-/// selected"), built into both apps, as Thanks.swift is. Each platform's own segmented control in size and shape, which
+/// The Color row's control, SDR and HDR (Noah, 2026-12-23: "be colorful when selected"), built into both apps, as Thanks.swift is. Each platform's own segmented control in size and shape, which
 /// colours a chosen segment one way for all of them, so this one is drawn here: SDR chosen is an ordinary chosen segment,
-/// HLG and PQ have HDRPaint's colours, lit from above, with a soft glow. A tap chooses, and so does sliding the chosen
+/// HDR has HDRPaint's colours, lit from above, with a soft glow. A tap chooses, and so does sliding the chosen
 /// segment along; on the Mac the arrow keys do.
 /// VoiceOver, Voice Control and Switch Control meet the system's own segmented control instead, with the same words
 /// whatever its colours (`accessibilityRepresentation`).
@@ -41,7 +40,7 @@ struct ColorSegments: View {
             }
     }
 
-    /// The control at the text size as `body` limits it: a device's narrowest row has room for three segments up to there.
+    /// The control at the text size as `body` limits it: a device's narrowest row has room for the segments up to there.
     private struct Segments: View {
         let parent: ColorSegments
         @ScaledMetric(relativeTo: .footnote) private var scale = 1.0      // 1 at the default size

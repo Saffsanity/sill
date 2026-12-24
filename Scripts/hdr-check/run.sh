@@ -1,6 +1,6 @@
 #!/bin/bash
-# HDR's picture from end to end without a display, a capture or the hardware encoder (the HDR trial): Sill's own encoder
-# (HEVCEncoder, its SOFTWARE session) on the 10-bit test pattern in 8 bits, HLG and PQ, and Sill's own device code on what
+# HDR's picture from end to end without a display, a capture or the hardware encoder: Sill's own encoder
+# (HEVCEncoder, its SOFTWARE session) on the 10-bit test pattern in 8 bits, PQ (what HDR streams in) and HLG (which Sill can still read), and Sill's own device code on what
 # comes out (HDRPicture, KeyframePicture): the profile and the colours in the parameter sets, no data for each frame in HLG,
 # an ordinary picture's white and grey back where they were, and 4 times white
 # still 4 times white after the encoder and the decoder. Local only, not in run-all: CI's Macs may have no 10-bit

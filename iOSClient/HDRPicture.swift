@@ -4,7 +4,7 @@ import CoreVideo
 import Foundation
 import StreamProtocol
 
-/// What a picture says of its own light (the HDR trial; StreamProtocol's HDR.swift): the curve its parameter sets carry,
+/// What a picture says of its own light (StreamProtocol's HDR.swift): the curve its parameter sets carry,
 /// read by the display view, Stats for Nerds and the tile's picture, so nothing is taken on the Mac's word. No UIKit, so
 /// Scripts/hdr-check compiles it on the Mac.
 enum HDRPicture {

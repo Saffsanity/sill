@@ -9,7 +9,7 @@ import CoreMedia
 import CoreVideo
 import QuartzCore
 
-/// HDR's stand-ins (the HDR trial): every encoder here is an 8-bit one, which asks for none of its properties.
+/// HDR's stand-ins: every encoder here is an 8-bit one, which asks for none of its properties.
 enum HDRChoice { case off }
 enum HDRPolicy {
     static let sillsSaid = 5.0

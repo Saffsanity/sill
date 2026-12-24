@@ -1,11 +1,10 @@
 import Foundation
 
-// HDR, a trial (branch hdr-trial; Noah, 2026-12-22: "Can we have a switch to toggle between the
-// three? I want to think more about HLG vs PQ"): the three-way choice, what the two sides say of it, the notice's three
-// ways out, and every sentence a person reads. The setting is called Color and its values SDR, HLG and PQ (Noah, 2026-12-23);
-// what is HDR on the Mac is HDR on the device, and nothing else (Noah, 2026-12-23: "like for like");
-// the wire, the saved key and the command line keep `hdr` and "off". The Mac's rules are HDRPolicy's; which
-// devices show it, HDRDevices'.
+// HDR: the choice, what the two sides say of it, the notice's three ways out, and every sentence a person reads. The setting
+// is called Color (Noah, 2026-12-23) and its values SDR and HDR (Noah, 2026-12-24: "Yes, SDR and HDR only for now"), SDR by
+// default; what is HDR on the Mac is HDR on the device, and nothing else (Noah, 2026-12-23: "like for like"). HDR is sent in PQ:
+// that name is the wire's, the log's and the code's, never a person's. The wire and the saved key keep `hdr`, "off" and "pq".
+// The Mac's rules are HDRPolicy's; which devices show it, HDRDevices'.
 //
 // The wire (docs/COMPATIBILITY.md), all optional and skipped by an older peer:
 // - the hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices): a Mac sends 10-bit pictures to no other;
@@ -14,28 +13,32 @@ import Foundation
 // - kind 16's `hdr`, what runs now and which choices the Mac has (`HDRState`).
 // The colours need nothing of their own: the HEVC parameter sets carry them.
 
-/// The choice (HostConfig.hdr): today's 8-bit picture (`off`, SDR to a person), or a 10-bit one in either of the two HDR curves.
+/// The choice (HostConfig.hdr): today's 8-bit picture (`off`, SDR to a person), or a 10-bit one in an HDR curve (HDR to a person).
+/// `hlg` was a choice in test builds of 2026-12-23, never in a public one. No row offers it and no Mac keeps it (`asOffered`); its
+/// word is never used for anything else, and a picture or a Mac's word that says it is still read as HDR.
 public enum HDRChoice: String, CaseIterable, Sendable {
     case off, hlg, pq
 
     public var isOn: Bool { self != .off }
 
-    /// What a Mac offers of the three. Not HLG since 2026-12-24: macOS's own HLG frames end at 377 nits, so an HDR video's highlights
-    /// come out flat (HDRPolicy), and turning PQ into HLG would cost a pass over every frame and still end at 5 times white.
-    /// Whether it goes for good is Noah's; `.hlg` in this list brings it back whole.
+    /// The row's two values, SDR first. Not HLG: macOS's own HLG frames end at 377 nits, so an HDR video's highlights come out
+    /// flat (HDRPolicy), and turning PQ into HLG would cost a pass over every frame and still end at 5 times white.
     public static let offered: [HDRChoice] = [.off, .pq]
-    /// One that is not offered (HLG, saved or sent by an earlier trial build) is HDR all the same: PQ.
-    public var asOffered: HDRChoice { Self.offered.contains(self) ? self : .pq }
-    /// What a device's row offers, by the Mac's word (`HDRState.choices`): all three for a trial build's that says none.
+    /// What a Mac keeps of one saved or sent: HLG is SDR, so that HDR is never on without somebody having chosen it here.
+    public var asOffered: HDRChoice { Self.offered.contains(self) ? self : .off }
+    /// The value of a device's row that stands for a Mac's word: HDR for every one that is HDR, a test build's "hlg" too, since
+    /// that Mac's picture is.
+    public var onRow: HDRChoice { isOn ? .pq : .off }
+    /// What a device's row offers, by the Mac's word (`HDRState.choices`): both where it says none, as a test build's.
     public static func offered(by words: [String]?) -> [HDRChoice] {
-        guard let words else { return allCases }
-        return allCases.filter { $0 == .off || words.contains($0.rawValue) }
+        guard let words else { return offered }
+        return offered.filter { $0 == .off || words.contains($0.rawValue) }
     }
 
-    /// A word typed after `SillHost --hdr=`: as Settings names them, in small letters, or `off`; nil for any other, and for one
-    /// not offered.
+    /// A word typed after `SillHost --hdr=`: as Settings names them, in small letters, or as the wire does ("off", "pq"); nil for
+    /// any other, and for one not offered.
     public static func typed(_ word: String) -> HDRChoice? {
-        (word == "sdr" ? .off : HDRChoice(rawValue: word)).flatMap { offered.contains($0) ? $0 : nil }
+        (["sdr": .off, "hdr": .pq][word] ?? HDRChoice(rawValue: word)).flatMap { offered.contains($0) ? $0 : nil }
     }
 
     /// A stored or sent word, read: nothing, and one this build does not know, is off.
@@ -106,24 +109,17 @@ public struct HDRNotice: Equatable, Sendable {
 
 /// Every sentence of HDR's that a person reads, on both sides, so a change of words is one edit here.
 public enum HDRWords {
-    /// The row's title, on the device and on the Mac (Noah, 2026-12-23: "titled Color and the toggles should be SDR, HLG and PQ").
+    /// The row's title, on the device and on the Mac (Noah, 2026-12-23: "titled Color").
     public static let row = "Color"
 
     public static func name(_ c: HDRChoice) -> String {
-        switch c {
-        case .off: return "SDR"
-        case .hlg: return "HLG"
-        case .pq: return "PQ"
-        }
+        c.isOn ? "HDR" : "SDR"
     }
 
     // MARK: A device's Settings, Picture and Display, under Virtual Desktop
 
-    /// `choices`: what the row offers.
-    public static func footnote(mac: String, choices: [HDRChoice]) -> String {
-        choices.contains(.hlg)
-            ? "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
-            : "PQ shows HDR: brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
+    public static func footnote(mac: String) -> String {
+        "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
     }
 
     /// Another connected device's screen can't show HDR (`HDRState.without`).
@@ -136,17 +132,15 @@ public enum HDRWords {
 
     // MARK: The notice, and Settings' callout, when the encoder can't hold the rate
 
-    /// The curve that streams, as the row names it; HDR's own name for a word this build does not know.
-    private static func running(_ c: HDRChoice) -> String { c.isOn ? name(c) : "HDR" }
-    public static func noticeTitle(_ c: HDRChoice, rate: Int) -> String { "\(running(c)) can’t keep up at \(rate) fps" }
+    public static func noticeTitle(rate: Int) -> String { "HDR can’t keep up at \(rate) fps" }
     public static func noticeBody(mac: String, about: Int) -> String {
         "\(mac) can encode about \(about) a second in HDR at this size."
     }
-    public static func lever(_ l: HDRLever, _ c: HDRChoice, rate: Int) -> String {
+    public static func lever(_ l: HDRLever, rate: Int) -> String {
         switch l {
-        case .sixty: return "\(running(c)) at 60 fps"
-        case .standard: return "\(running(c)) at \(rate) fps, Standard Resolution"
-        case .off: return "\(name(.off)) at \(rate) fps"
+        case .sixty: return "HDR at 60 fps"
+        case .standard: return "HDR at \(rate) fps, Standard Resolution"
+        case .off: return "SDR at \(rate) fps"
         }
     }
     /// The notice's close button, to VoiceOver.
@@ -154,17 +148,17 @@ public enum HDRWords {
 
     // MARK: Sill for Mac's Settings › Displays, Virtual Desktop
 
-    public static let macFootnote = "PQ shows HDR: brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
+    public static let macFootnote = "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
     /// After the Virtual Desktop's size and rate while HDR streams: "Showing 1402 × 850 at 120 Hz, HDR".
     public static let macStatus = ", HDR"
 
     /// `SillHost --hdr=` with a word it does not know.
-    public static let typed = "--hdr takes sdr or pq."
+    public static let typed = "--hdr takes sdr or hdr."
 
     // MARK: Stats for Nerds
 
-    /// The codec as Stats for Nerds names it: "HEVC", or "HEVC 10-bit, HDR (PQ)".
-    public static func codec(_ c: HDRChoice) -> String { c.isOn ? "HEVC 10-bit, HDR (\(name(c)))" : "HEVC" }
+    /// The codec as Stats for Nerds names it: "HEVC", or "HEVC 10-bit, HDR".
+    public static func codec(_ c: HDRChoice) -> String { c.isOn ? "HEVC 10-bit, HDR" : "HEVC" }
 
     /// How bright the device's screen goes while HDR shows: "Screen up to 2.4× white now, 8× at most".
     public static func room(now: Double, most: Double) -> String { "Screen up to \(times(now))× white now, \(times(most))× at most" }
@@ -176,17 +170,12 @@ public enum HDRWords {
     }
 }
 
-/// How the row draws HLG and PQ while chosen (Noah, 2026-12-23: "Have HLG and PQ be colorful when selected"; ColorSegments,
-/// both apps): HLG from gold to pink, PQ from mint to violet, three colours each, bright enough for dark words at every
-/// point. SDR has none: it is an ordinary selected segment.
+/// How the row draws HDR while chosen (Noah, 2026-12-23: "be colorful when selected"; ColorSegments, both apps): from mint to
+/// violet, three colours, bright enough for dark words at every point. SDR has none: it is an ordinary selected segment.
 public enum HDRPaint {
     /// 0xRRGGBB, from the leading top to the trailing bottom.
     public static func colors(_ c: HDRChoice) -> [UInt32] {
-        switch c {
-        case .off: return []
-        case .hlg: return [0xFFD35A, 0xFF9A62, 0xFF86B4]
-        case .pq: return [0x63E6C4, 0x66BDFF, 0xB9A2FF]
-        }
+        c.isOn ? [0x63E6C4, 0x66BDFF, 0xB9A2FF] : []
     }
     /// The words over them, in light and dark alike.
     public static let ink: UInt32 = 0x16181C

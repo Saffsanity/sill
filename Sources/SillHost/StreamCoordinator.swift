@@ -459,7 +459,7 @@ package final class StreamCoordinator {
     /// The waited apps a look is out for (AppReach.waited): one look at a time for each.
     private var lookedFor = Set<String>()
 
-    // HDR (a trial; HDRPolicy, HostConfig.hdr): what each connected device's hello said of it (nil: none yet, since `at`),
+    // HDR (HDRPolicy, HostConfig.hdr): what each connected device's hello said of it (nil: none yet, since `at`),
     // the curve that streams now, whether a stream or a display failed in it this run, whether the last second's look found
     // it owed another way (`hdrLook`), how the encoder holds the rate, and a test host's hook with what its said displays are.
     private var hdrDevices: [ObjectIdentifier: (said: Int??, at: Double)] = [:]
@@ -2159,8 +2159,7 @@ package final class StreamCoordinator {
         // How long it stays once no device shows it (Settings › Displays; the Mac's alone): the rule looks again at once, so a
         // shorter wait already over removes it now (the spacing still holds), and a longer one keeps it. A test host's own
         // grace (SILL_TEST_VD_GRACE) stays.
-        // HDR: the Virtual Desktop made anew for off to on and back, the stream alone started again between HLG and PQ. A
-        // choice made again is tried again.
+        // HDR: the Virtual Desktop made anew for off to on and back. A choice made again is tried again.
         if old.hdr != next.hdr {
             hdrRefused = false; hdrDisplayRefused = false
             lookAtHDR()
@@ -6659,7 +6658,7 @@ package final class StreamCoordinator {
         bringVirtualDesktopWindowsBack(to: newDisplay.bounds)
     }
 
-    // MARK: HDR (a trial; HDRPolicy)
+    // MARK: HDR (HDRPolicy)
 
     /// What HDRPolicy's rules see now, of the stream of `source` (what streams, unless said). `making`: the Virtual Desktop is
     /// about to be made, so there is no display yet.

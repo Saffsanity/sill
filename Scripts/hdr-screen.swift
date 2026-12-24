@@ -1,4 +1,4 @@
-// What a real HDR screen of a Mac gives Sill (the HDR trial's "like for like", 2026-12-23; HDRPolicy). For a person at a Mac that
+// What a real HDR screen of a Mac gives Sill ("like for like", 2026-12-23; HDRPolicy). For a person at a Mac that
 // has one: a MacBook Pro's or MacBook Air's own, or a monitor with High Dynamic Range on in System Settings › Displays.
 //
 //   swiftc -O Scripts/hdr-screen.swift -o hdr-screen && ./hdr-screen go

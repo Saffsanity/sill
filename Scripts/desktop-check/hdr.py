@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""TEST ONLY: HDR (a trial, branch hdr-trial; the host's HDRPolicy) on five loopback test hosts, under
+"""TEST ONLY: HDR (the host's HDRPolicy) on five loopback test hosts, under
 half a minute each, nothing made or captured. Each is a synthetic CLI host (the software encoder, no router, no screen) with
 SILL_TEST_DISPLAYS' two stops, the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP) and SILL_TEST_HDR: it says it can, and
 encodes its test pattern in 10 bits. A device whose screen shows HDR is a client whose hello says hdr 1 (--hdr); each client
 reads the profile (main, main10) from the parameter sets it was sent.
 
-- toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. PQ chosen: the Virtual Desktop goes and
-  is made again as an HDR one 3 s later, and the picture is 10-bit. HLG, which no Mac offers (an earlier trial build's device may
-  send it): PQ already, so nothing changes. Off: made again as it was, today's picture. The Mac's main screen, in between, is never 10-bit.
-- mixed: PQ chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
+- toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. HLG sent, which no Mac offers
+  (a test build's device may): SDR, so nothing changes. HDR chosen (PQ): the Virtual Desktop goes and is made again as an HDR one 3 s
+  later, and the picture is 10-bit. HLG sent then: SDR, made again as it was, today's picture. The Mac's main screen, in between, is never 10-bit.
+- mixed: HDR chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
   the display stays, the joiner is sent no 10-bit parameter set, and both are told who is in the way. It leaves: 10-bit again.
 - without: a device that can't show it, alone: today's picture on an ordinary display.
-- screens: like for like, the Virtual Desktop off and PQ chosen. The first said screen is an HDR one: 10-bit from its first
+- screens: like for like, the Virtual Desktop off and HDR chosen. The first said screen is an HDR one: 10-bit from its first
   stream. A step to the second, an ordinary one: today's picture; back: 10-bit. Its High Dynamic Range turned off: today's
   picture within three seconds, the device having done nothing; on again: 10-bit.
-- cannot: a host that can't (no SILL_TEST_HDR), PQ chosen: nothing said of HDR in its settings, today's picture.
+- cannot: a host that can't (no SILL_TEST_HDR), HDR chosen: nothing said of HDR in its settings, today's picture.
 
     Scripts/desktop-check/hdr.py OUT
 
@@ -44,19 +44,19 @@ def changes(h, after=0.0, before=1e9): return [w for _, w, _ in live.vd_lines(h,
 
 
 def toggles(out):
-    h = Host(out, "hdr-toggles", {**ENV, "SILL_TEST_HDR": "pq@6,hlg@14,off@19"}, args=["--virtual-desktop"])
+    h = Host(out, "hdr-toggles", {**ENV, "SILL_TEST_HDR": "hlg@4,pq@6,hlg@14"}, args=["--virtual-desktop"])
     try:
-        a, ra = client(h, out, "hdr-toggles-a", 26, [*IPAD, "--device=iPhone Duo", "--hdr", "--expect=hdr=off,hdrRunning=none,profile=main"], 1); a.join()
+        a, ra = client(h, out, "hdr-toggles-a", 22, [*IPAD, "--device=iPhone Duo", "--hdr", "--expect=hdr=off,hdrRunning=none,profile=main"], 1); a.join()
     finally:
         h.stop()
     s = streamed(h)
-    verdict(streamed(h, 0, 6)[-1:] and streamed(h, 0, 6)[-1][1:] == ("Virtual Desktop", "8-bit"), f"toggles: off: today's picture: {streamed(h, 0, 6)}")
+    before = streamed(h, 0, 6)
+    verdict({x[1:] for x in before} == {("Virtual Desktop", "8-bit")} and changes(h, 0, 6) == ["made"] and streamed(h, 4, 6) == [],
+            f"toggles: off, and HLG, not offered, turns nothing on: today's picture, no restart: {before}")
     pq = streamed(h, 6, 14)
     verdict(pq and pq[-1][1:] == ("Virtual Desktop", "PQ") and changes(h, 6, 14) == ["removed", "made"], f"toggles: PQ: made anew, then 10-bit: {pq} {live.said(h, 6, 14)}")
-    hlg = streamed(h, 14, 19)
-    verdict(hlg == [] and changes(h, 14, 19) == [], f"toggles: HLG, not offered: PQ still, no restart: {hlg}")
-    off = streamed(h, 19)
-    verdict(off and off[-1][1:] == ("Virtual Desktop", "8-bit") and changes(h, 19) == ["removed", "made"], f"toggles: off: made anew, today's picture: {off}")
+    off = streamed(h, 14)
+    verdict(off and off[-1][1:] == ("Virtual Desktop", "8-bit") and changes(h, 14) == ["removed", "made"], f"toggles: HLG again: SDR, made anew, today's picture: {off}")
     verdict(all(c == "8-bit" for _, stop, c in s if stop != "Virtual Desktop"), f"toggles: the Mac's own screens never 10-bit: {s}")
     verdict(profiles(ra) == ["main", "main10", "main"] and "EXPECT ok" in ra.get("out", ""), f"toggles: what the device was sent: {profiles(ra)}")
     t = [x for x, _, _ in live.vd_lines(h)]
@@ -64,7 +64,7 @@ def toggles(out):
 
 
 def mixed(out):
-    h = Host(out, "hdr-mixed", {**ENV, "SILL_TEST_HDR": "1"}, args=["--virtual-desktop", "--hdr=pq"])
+    h = Host(out, "hdr-mixed", {**ENV, "SILL_TEST_HDR": "1"}, args=["--virtual-desktop", "--hdr=hdr"])
     try:
         a, ra = client(h, out, "hdr-mixed-a", 20, [*IPAD, "--device=iPhone Duo", "--hdr", "--expect=hdr=pq,hdrRunning=pq,hdrWithout=none,profile=main10"], 1)
         b, rb = client(h, out, "hdr-mixed-b", 6, ["desktop", "--no-select", "--fps=30", "--hello=0.7.1", "--device=iPad mini",
@@ -82,7 +82,7 @@ def mixed(out):
 
 
 def without(out):
-    h = Host(out, "hdr-without", {**ENV, "SILL_TEST_HDR": "1"}, args=["--virtual-desktop", "--hdr=pq"])
+    h = Host(out, "hdr-without", {**ENV, "SILL_TEST_HDR": "1"}, args=["--virtual-desktop", "--hdr=hdr"])
     try:
         a, ra = client(h, out, "hdr-without-a", 7, [*IPAD, "--device=iPad mini", "--expect=hdr=pq,hdrRunning=none,hdrWithout=iPad mini,profile=main"], 1); a.join()
     finally:
@@ -92,7 +92,7 @@ def without(out):
 
 
 def screens(out):
-    h = Host(out, "hdr-screens", {**ENV, "SILL_TEST_HDR": "screen1=16@0,screen1=1@13,screen1=16@18"}, args=["--hdr=pq"])
+    h = Host(out, "hdr-screens", {**ENV, "SILL_TEST_HDR": "screen1=16@0,screen1=1@13,screen1=16@18"}, args=["--hdr=hdr"])
     try:
         a, ra = client(h, out, "hdr-screens-a", 23, ["desktop", "--fps=30", "--device=iPhone Duo", "--hdr", "--next-display@5", "--next-display@9",
                                                      "--expect=hdr=pq,hdrRunning=pq,hdrWithout=none,profile=main10"], 1); a.join()
@@ -114,7 +114,7 @@ def screens(out):
 
 
 def cannot(out):
-    h = Host(out, "hdr-cannot", ENV, args=["--virtual-desktop", "--hdr=pq"])
+    h = Host(out, "hdr-cannot", ENV, args=["--virtual-desktop", "--hdr=hdr"])
     try:
         a, ra = client(h, out, "hdr-cannot-a", 6, [*IPAD, "--device=iPhone Duo", "--hdr", "--expect=profile=main"], 1); a.join()
     finally:
