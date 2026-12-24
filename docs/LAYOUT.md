@@ -314,8 +314,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device's keys let go when it leaves (and a cut-off device's buttons) and every
   key and button at the host's end, the check after each key's up, a button's
   up with nowhere to land where the pointer is; a device's two-finger pinch and
-  turn as the Mac's gesture events, PinchGestures's posts and its watchdog; the
-  TEST ONLY input log),
+  turn as the Mac's gesture events, PinchGestures's posts and its watchdog; kind 8
+  and kind 45 through ButtonHold, a timer letting out an up that waits and what
+  waits behind it, flushed before a gesture's shortcut, a device's leaving, the
+  host's end and any question about what the Mac has down; a move's and a drag's
+  travel, PointerDelta's, from where the pointer is; the TEST ONLY input log),
+  `ButtonHold` (branch game-touch: a device's button's up goes out no sooner than
+  `ButtonHoldTiming.minimum`, 50 ms, after its down, whatever comes after it
+  waiting behind it in order, a down never waiting for the rule) and
+  `PointerDelta` (a move's and a drag's travel in whole points, each position
+  rounded first), one file, pure, `Tests/checks/button-hold`,
   `TypedText` (a device's text as InputInjector types it, one step a character,
   #436: a line break, `"\n"`, `"\r"` (a third-party keyboard's Return) or `"\r\n"`
   (one character to Swift), one Return, as `TextInputRules.endOfReturnOrTab`
@@ -1048,7 +1056,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
-  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
+  window lists' `keyRepeat` 2. `Scripts/click-check/live.py OUT [HOST]` (TEST ONLY;
+  docs/steps/2026-12-20-game-touch.md) runs one synthetic test host on loopback
+  (about 12 s) with the dry run's input log and sends a device's taps (as a
+  device before game-touch and as one of it), a Trackpad tap, a latched shift
+  around one, Hold, Then Drag, a hold lifted in place, a double tap and a quick
+  touch-and-drag; it prints each gesture's events with their milliseconds and a
+  verdict for each rule of ButtonHold and PointerDelta (HOST: a build of main,
+  to see what was posted before). `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the pacing harness, away and at home
@@ -1510,7 +1525,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device's Hold, Then Drag on, `Sill.holdThenDrag`, on unless turned off (Noah,
   2026-11-20), never sent, a right click at the lift, or a drag with the left
   button from where it was pressed once it moves past 8 pt, a cancel letting the
-  button up; off, a right click at once, as before; the switch's words; pure,
+  button up; off, a right click at once, as before; the switch's words; and
+  `landingMoves`, branch game-touch: the stroke's first finger puts the Mac's
+  pointer under it as it lands, a tap's length ahead of the tap's press, never a
+  second finger's, a silent stroke's or a palm's; pure,
   `Tests/checks/touch-hold`;
   InputOverlay's long press feeds it, `StreamClient.holdThenDragOn` as each hold
   begins; Settings' row after Touch Mode, dimmed in Trackpad mode; pbxproj A178/F178) and, in

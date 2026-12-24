@@ -461,6 +461,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         switch touch {
         case .down(let id, let point):
             zoomStroke.down(id, at: point, zoom: z, target: fingerTarget())
+            // The stroke's first finger puts the Mac's pointer under it as it lands, a tap's length ahead of
+            // the tap's press (TouchHold.landingMoves); off the picture (the letterbox) nothing goes.
+            if TouchHold.landingMoves(fingersDown: strokes.fingersDown, silent: strokes.silent, palm: palm) {
+                setOwnPointer(nil, .none)
+                sendPointer(.move, at: point, clamped: false)
+            }
         case .moved(let moves):
             if videoRect.isEmpty {
                 var scratch = z
@@ -2661,6 +2667,8 @@ final class StrokeObserver: UIGestureRecognizer, UIGestureRecognizerDelegate, Wa
     var onTouch: (Touch) -> Void = { _ in }
     /// Each touch of the stroke, numbered as it lands.
     private var ids: [ObjectIdentifier: Int] = [:]
+    /// How many of the stroke's fingers are down: 1 as its first lands (`onTouch(.down)` comes after it is counted).
+    var fingersDown: Int { ids.count }
     private var nextID = 0
 
     init() {

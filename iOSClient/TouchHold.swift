@@ -40,6 +40,19 @@ struct TouchHold {
     /// Under the switch, on or off.
     static let footnote = "Touch and hold a moment, then move your finger to drag what’s under it: a window, a slider or a selection. Lift without moving to right-click. Off, touch and hold right-clicks at once."
 
+    /// Whether a finger landing on the picture puts the Mac's pointer under it at once (branch game-touch): the
+    /// stroke's first finger only (`fingersDown`, with it), and never one of a stroke gone silent (three fingers)
+    /// or a resting palm's. A tap sends its move, its press and its release together as the finger lifts, so the
+    /// Mac posted the move and the press in the same instant, and an app that looks at the pointer once a frame (a
+    /// game) still had it where it was when the press came: the first tap only moved it, the second did the
+    /// thing. Moved as the finger lands, the pointer is there a tap's length before the press (some 100 ms), as a
+    /// mouse's is before its click. A second finger moves nothing: the pointer stays where the stroke began, under
+    /// a scroll or a pinch, as on a Mac's trackpad. Nothing else changes: a tap, a hold and a scroll send what they
+    /// sent, the tap's own move included.
+    static func landingMoves(fingersDown: Int, silent: Bool, palm: Bool) -> Bool {
+        fingersDown == 1 && !silent && !palm
+    }
+
     /// What goes to the Mac, in the overlay's points.
     enum Send: Equatable {
         case leftDown(CGPoint)
