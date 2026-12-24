@@ -34,7 +34,7 @@ MUTANTS = [
     ("no new decoder ever", MODEL, "        return isKeyframe ? .restart : .wait\n", "        return .wait\n"),
     ("a new decoder at every keyframe", MODEL, "        guard decoderGone else { return .decode }\n", "        guard decoderGone || isKeyframe else { return .decode }\n"),
     ("the hidden layer's count shown", MODEL, "var systemDraws: Bool { !own }", "var systemDraws: Bool { system }"),
-    ("no Metal still smooths", MODEL, "guard level.usesOwnRenderer, metal else { return .systemOnly }", "guard level.usesOwnRenderer else { return .systemOnly }"),
+    ("no Metal still smooths", MODEL, "guard level.usesOwnRenderer, metal, !hdr else { return .systemOnly }", "guard level.usesOwnRenderer, !hdr else { return .systemOnly }"),
     ("Picture in Picture showing keeps the renderer", MODEL, "        if pipActive { return .systemOnly }\n", ""),
     ("Picture in Picture offered, the system's layer not fed", MODEL, "return Route(system: pipOffered, own: true)", "return Route(system: false, own: true)"),
     ("the system's layer fed beside the renderer always", MODEL, "return Route(system: pipOffered, own: true)", "return Route(system: true, own: true)"),

@@ -149,7 +149,7 @@ MUTANTS = [
     ("a later camera state read as idle", "HostSettings.swift", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.off }", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
     ("a frame's capture time lost", "Camera.swift", "StreamMessage(kind: .camera, timestamp: captured,", "StreamMessage(kind: .camera, timestamp: 0,"),
     # Fill the Picture (issue #518): the settings' and the change's `fillPicture`.
-    ("fillPicture left out of isEmpty", "HostSettings.swift", "            && fillPicture == nil\n", ""),
+    ("fillPicture left out of isEmpty", "HostSettings.swift", "            && fillPicture == nil && hdr == nil\n", "            && hdr == nil\n"),
     ("fillPicture left out of applied(to:)", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", ""),
     ("fillPicture laid over Virtual Display", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", "        if let v = fillPicture { r.fillPicture = v; r.virtualDisplay = v }\n"),
     # A window in the Mac's own full screen (issues #422, #457): its field and the device's words.
