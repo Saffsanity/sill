@@ -85,8 +85,11 @@ Sill has layouts of its own.
   the window under its pointer. Chinese, Japanese, Korean and other languages
   whose input methods compose text are typed with the keyboards you set up on
   your device: you compose and choose there, and what you choose is typed on
-  your Mac. Dictation types on your Mac too. Reverse Scrolling, in Settings,
-  turns a finger's scroll and the on-screen trackpad's the other way.
+  your Mac. Dictation types on your Mac too. Turn on Keyboard for Text Fields, in
+  Settings, and your device's keyboard comes up by itself when you tap a text
+  field on your Mac, and goes away when you leave the field. Reverse
+  Scrolling, in Settings, turns a finger's scroll and the on-screen trackpad's
+  the other way.
   A finger held a moment on the picture and then moved drags what's under it,
   a window, a slider or a selection, and one lifted without moving right-clicks;
   with Hold, Then Drag off, in Settings, a hold right-clicks at once.
@@ -140,9 +143,12 @@ Sill has layouts of its own.
 - **The Virtual Desktop** gives your device a desktop of its own, after your
   Mac's screens: turn on Add a desktop for your devices in Sill's Settings ›
   Displays on your Mac (off unless you turn it on), or Virtual Desktop in
-  Settings on a device you paired, then tap Desktop to step to it. It takes
-  your device's size and refresh rate, follows it as it turns, and goes 5
-  seconds after no device shows it. An app you open from Apps while you're
+  Settings on a device you paired, then tap Desktop to step to it, or turn on
+  Start on the Virtual Desktop there to connect straight to it. It takes
+  your device's size and refreshes as fast as its screen (120 Hz or 60; 90 with
+  a frame rate limit of 90), follows it as it turns, stays while your device is connected so the windows on it
+  don't move, and goes 5 seconds after it disconnects (or, with Remove it when
+  no device shows it, as soon as you look at something else). An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
   A Mac with no working screen, such as a MacBook with its lid closed or a Mac
   mini with no monitor, gets a display of Sill's own when a device shows the
@@ -178,6 +184,7 @@ Sill has layouts of its own.
   at the end of Settings, show them again.
 - **Nearby**, your device finds your Mac with Bonjour on your local network.
   Over a USB cable, your Mac shows as Wired and the connection uses the cable.
+  If your Mac is on both Ethernet and Wi-Fi, your device uses its Ethernet.
   With no shared network, Direct Wireless Connection (off by default) connects
   over peer-to-peer Wi-Fi, the way AirDrop does.
 - **Pairing**: you pair each iPhone or iPad with your Mac once. Tap your Mac on
@@ -200,6 +207,11 @@ Sill has layouts of its own.
   a relay or tunnel running on the Mac itself, such as a userspace Tailscale
   node or an SSH tunnel, counts as away too. When your device comes home and your
   network lists your Mac, the session moves to your network by itself.
+  Away from home your device asks for up to 60 fps. On an iPhone or iPad with
+  ProMotion, **High Frame Rate Away** in Sill's Settings, under **Connection and
+  Security**, asks for up to 120. That uses up to twice the data, and on a slow or
+  unsteady connection the picture can stutter or lag more. The Mac's Frame Rate and
+  Low Power Mode still hold it.
 - **When the link can't keep up**, Sill for Mac notices that it is holding
   frames back and tells your device, which says so over the picture and, in
   its Settings, offers a quality the link can carry.

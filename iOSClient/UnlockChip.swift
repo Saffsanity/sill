@@ -20,8 +20,24 @@ enum UnlockPasswordStore {
         case lockedOut
     }
 
-    /// Whether this device can keep a password behind biometry, and with which.
+    /// Whether this device can keep a password behind biometry, and with which, for the views, which read it at every
+    /// redraw (once a second and more at a locked Mac): asked of the system once and kept (UnlockPolicy.Kept) until it may
+    /// have changed: Sill back in front (Face ID set up, turned off or locked out meanwhile) and a check of Sill's own
+    /// (`read`). Main thread.
     static func availability() -> UnlockPolicy.Availability {
+        _ = cameBack
+        return kept.get(askAvailability)
+    }
+    private static var kept = UnlockPolicy.Kept<UnlockPolicy.Availability>()
+    private static let cameBack = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                                         object: nil, queue: .main) { _ in
+        UnlockPasswordStore.lookAgain()
+    }
+    /// The next `availability` asks the system again. Main thread.
+    static func lookAgain() { kept.lookAgain() }
+
+    /// The same, asked of the system now. Any thread.
+    static func askAvailability() -> UnlockPolicy.Availability {
         let context = LAContext()
         var error: NSError?
         let ok = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
@@ -93,7 +109,7 @@ enum UnlockPasswordStore {
 
     static func save(_ password: String, macID: String) throws {
         guard UnlockPolicy.isValid(password) else { throw Failure.notValid }
-        guard case .ready = availability() else { throw Failure.keychain(errSecNotAvailable) }
+        guard case .ready = askAvailability() else { throw Failure.keychain(errSecNotAvailable) }
         var error: Unmanaged<CFError>?
         guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
                                                            .biometryCurrentSet, &error) else {
@@ -145,7 +161,7 @@ enum UnlockPasswordStore {
     /// the item's access control allows biometry alone, so there is no way to the passcode from here.
     static func read(macID: String, reason: String, completion: @escaping (Result<String, Failure>) -> Void) {
         if droppedForChange(macID: macID) { completion(.failure(.changed)); return }
-        if case .lockedOut = availability() { completion(.failure(.lockedOut)); return }
+        if case .lockedOut = askAvailability() { lookAgain(); completion(.failure(.lockedOut)); return }
         DispatchQueue.global(qos: .userInitiated).async {
             let context = LAContext()
             context.localizedReason = reason
@@ -168,14 +184,17 @@ enum UnlockPasswordStore {
                 result = .failure(.canceled)
             case errSecAuthFailed:
                 // Too many faces or fingers not matched: biometry is locked out now, or the set changed.
-                if case .lockedOut = availability() { result = .failure(.lockedOut) } else { result = .failure(.canceled) }
+                if case .lockedOut = askAvailability() { result = .failure(.lockedOut) } else { result = .failure(.canceled) }
             case errSecItemNotFound:
                 result = .failure(.missing)
             default:
                 result = .failure(.keychain(status))
             }
             out = nil
-            DispatchQueue.main.async { completion(result) }
+            DispatchQueue.main.async {
+                lookAgain()         // the check may have locked Face ID out
+                completion(result)
+            }
         }
     }
 }
@@ -196,6 +215,7 @@ final class UnlockModel: ObservableObject {
     private var busy = false
 
     func refresh(macID: String?) {
+        UnlockPasswordStore.lookAgain()
         availability = UnlockPasswordStore.availability()
         saved = macID.map { UnlockPasswordStore.isSaved(macID: $0) } ?? false
     }
@@ -213,12 +233,9 @@ final class UnlockModel: ObservableObject {
         refresh(macID: macID)
     }
 
-    /// Whether the session is with the saved Mac the password is kept for, over TLS pinned to its key.
-    static func verified(_ client: StreamClient) -> Bool {
-        let plain = client.session?.home == .plain
-        let sameMac = client.session?.macID != nil && client.macInfoVerified?.info.macID == client.session?.macID
-        return UnlockPolicy.verified(plain: plain, macInfoSaved: client.macInfoSaved, sameMac: sameMac)
-    }
+    /// Whether the session is with the Mac `macID`'s password is kept for: the one this device paired with, by the key its
+    /// own connection showed (StreamClient.provenMacID, MacTrust), never by its word.
+    static func verified(_ client: StreamClient, macID: String?) -> Bool { macID != nil && client.provenMacID == macID }
 
     /// What the button offers now, if anything: UnlockPolicy.offer. StreamScreen asks
     /// too, since the button takes the chips' place while it offers.
@@ -226,7 +243,7 @@ final class UnlockModel: ObservableObject {
         _ = tick
         return UnlockPolicy.offer(screenLocked: client.lockWhy == .screenLocked,
                                   sessionPaired: client.settings.host?.sessionPaired,
-                                  verified: Self.verified(client),
+                                  verified: Self.verified(client, macID: client.session?.macID),
                                   hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping),
                                   saved: saved, availability: availability, phase: phase,
                                   now: ProcessInfo.processInfo.systemUptime,
@@ -281,11 +298,12 @@ final class UnlockModel: ObservableObject {
                 self.note = UnlockPolicy.Copy.couldNotRead
             case .success(let password):
                 // Sent, never typed from here: the Mac types it only if its own lock screen is up at that moment
-                // (UnlockTyping), and answers. Asked again here as well, since the check can take a while.
+                // (UnlockTyping), and answers. Asked again here as well, since the check can take a while: this must
+                // still be the Mac whose password it is.
                 guard let client,
                       UnlockPolicy.mayType(screenLocked: client.lockWhy == .screenLocked,
                                            sessionPaired: client.settings.host?.sessionPaired,
-                                           verified: Self.verified(client),
+                                           verified: Self.verified(client, macID: macID),
                                            hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping)) else { return }
                 let token = client.sendUnlock(password: password)
                 self.phase = .waiting(token: token, at: ProcessInfo.processInfo.systemUptime)
@@ -336,7 +354,7 @@ struct UnlockButton: View {
 
     var body: some View {
         ZStack {
-            if let offer { card(offer).transition(.opacity.combined(with: .scale(scale: 0.96))) }
+            if let offer { card(offer).transition(.opacity.combined(with: .scale(scale: 0.96)).lettingGo) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(.easeOut(duration: 0.2), value: offer)

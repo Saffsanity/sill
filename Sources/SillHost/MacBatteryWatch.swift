@@ -7,16 +7,18 @@ import StreamProtocol
 /// Battery style around its cover's camera, docs/steps/2026-12-20-duo-corner.md). Read from IOKit's power sources,
 /// which need no permission and change nothing; read again only when macOS posts that a power source changed (its
 /// notify names, on a utility queue: no timer, no run loop, so the CLI's dispatchMain serves it as the app does), and
-/// handed on only when the word changed (a whole percent, charging starting or stopping, the battery coming or going).
+/// handed on only when the word changed (a whole percent, charging starting or stopping, the battery coming or going, the
+/// Mac's Low Power Mode, which Foundation tells of the same way).
 ///
 /// TEST ONLY: on a test host SILL_TEST_BATTERY says the battery instead, this Mac's never read: "57", "57,charging",
-/// "none" (a Mac without one) or "unknown" (nothing sent, as a host before it), and several separated by ";" are each
+/// "57,lowpower", "57,charging,lowpower", "none" (a Mac without one) or "unknown" (nothing sent, as a host before it), and several separated by ";" are each
 /// said 2 s after the one before (`testSteps`), so a gate sees the list sent again for a change and not for a repeat.
 final class MacBatteryWatch {
     /// What a reading said last, and whether there has been one. Only on `queue`.
     private var last: MacBattery?
     private var read = false
     private var tokens: [Int32] = []
+    private var powerMode: NSObjectProtocol?
     private let queue = DispatchQueue(label: "sill.battery", qos: .utility)
     private let changed: (MacBattery?) -> Void
     /// The test host's steps, or nil for this Mac's own battery.
@@ -34,7 +36,7 @@ final class MacBatteryWatch {
             let steps = Self.testSteps(raw)
             self.steps = steps
             testLine = steps == nil
-                ? "SILL_TEST_BATTERY=\(raw) ignored: \"57\", \"57,charging\", \"none\" or \"unknown\", several separated by \";\"."
+                ? "SILL_TEST_BATTERY=\(raw) ignored: \"57\", \"57,charging\", \"57,lowpower\", \"none\" or \"unknown\", several separated by \";\"."
                 : "TEST: the Mac's battery as SILL_TEST_BATTERY=\(raw) says, a step every 2 s, never this Mac's."
         } else {
             steps = nil
@@ -72,11 +74,18 @@ final class MacBatteryWatch {
             }
             if status == UInt32(NOTIFY_STATUS_OK) { tokens.append(token) }
         }
+        // Low Power Mode on or off (System Settings, or macOS by itself): told by Foundation, on a queue of its own.
+        powerMode = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async { self.take(Self.current()) }
+        }
     }
 
     func stop() {
         for token in tokens { notify_cancel(token) }
         tokens = []
+        if let powerMode { NotificationCenter.default.removeObserver(powerMode) }
+        powerMode = nil
     }
 
     deinit { stop() }
@@ -99,7 +108,8 @@ final class MacBatteryWatch {
             return MacBattery.reading(present: d[kIOPSIsPresentKey] as? Bool ?? false,
                                       current: d[kIOPSCurrentCapacityKey] as? Int,
                                       maximum: d[kIOPSMaxCapacityKey] as? Int,
-                                      charging: onPower(d))
+                                      charging: onPower(d),
+                                      lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
         }
         return .noBattery
     }

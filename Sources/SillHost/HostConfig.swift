@@ -1,4 +1,5 @@
 import CoreGraphics
+import StreamProtocol
 
 /// The host's knobs, as one value. The CLI streams with `standard` (plus its --virtual-display and
 /// --direct-wireless flags); the menu bar app starts from `app`, the same values with the virtual display
@@ -30,7 +31,7 @@ package struct HostConfig: Equatable, Sendable {
     /// default: while it is on the kernel keeps AWDL up and the Mac's one radio leaves its Wi-Fi
     /// channel up to ~97 ms every 524 ms (CLAUDE.md, trackpad stutter). The listener's, not the
     /// pipeline's: a change replaces the listener (StreamServer.setPeerToPeer) and never restarts
-    /// the stream.
+    /// the stream. On, it rests while a device is connected another way (DirectRest).
     package var directWireless: Bool
     /// Remote access: the remote door runs (TLS 1.3, paired devices only; RemoteAccess). The Mac's
     /// alone: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying`
@@ -163,7 +164,7 @@ package struct HostConfig: Equatable, Sendable {
     /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; #281, #91): a display of Sill's
     /// own after the Mac's screens, the Desktop's last stop, by default the size and refresh rate of the device that shows
     /// it (Noah, 2026-11-18: "should default to resolution and refresh of client device"), there only while a device shows
-    /// it and `virtualDesktopWait` after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
+    /// it or, since 2026-12-24, while one that showed it is connected, and `virtualDesktopWait` after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
     /// overview of 2026-11-18: a switch that changes the Mac's screens starts off). Set from the Mac (Sill.app's key
     /// `virtualDesktop`) and from a paired device's Settings panel, home or away (`DeviceSettings.accepted`, then `applying`
     /// or `applyingAway`: open decision 11); never from an unpaired session. Applied at once, never by a restart of the
@@ -177,8 +178,9 @@ package struct HostConfig: Equatable, Sendable {
     /// the Mac (Sill.app's Settings › Displays, its key `virtualDesktopSize`; the CLI's --virtual-desktop=…); a device's
     /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
     package var virtualDesktopSize: String
-    /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
-    /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
+    /// Its refresh rate: 0 (Automatic, the default: the fastest device's screen's, VirtualDesktopSize.rate), or 24 to 120 Hz
+    /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60, 90 and 120, or one typed), whatever the Frame Rate limit, which
+    /// holds what is sent; anything else is Automatic (`validated`).
     package var virtualDesktopHz: Int
     /// Use iPhone and iPad cameras (docs/camera-plan.md §10): a paired device whose Share Camera is on may
     /// be Sill Camera, the camera other apps on this Mac choose (CameraReceiver, kind 46). Off in both
@@ -189,6 +191,11 @@ package struct HostConfig: Equatable, Sendable {
     /// none (it cannot host Sill Camera, so it never says `camera`), a test host has one under
     /// SILL_TEST_CAMERA, and Sill.app gets its own with Sill Camera's extension (the plan's step 8).
     package var deviceCamera: Bool
+    /// Crop an upright picture to fill the frame (2026-12-22, docs/camera-plan.md §24; CameraFitPolicy): a device held
+    /// upright sends a tall picture and apps take wide ones, so its middle fills the frame, as Continuity Camera's does; off,
+    /// the whole picture with black at its sides. On in both `standard` and `app`. The Mac's alone, as `deviceCamera` is, and
+    /// read by Sill.app's CameraSink only: at once, with the next picture.
+    package var cameraFillsUpright: Bool
     /// Open Apps on the Virtual Desktop (Noah, 2026-11-29: "I'd also like to have a settings toggle (on by default) when the app
     /// launcher is used when virtual desktop is selected, it launches it on the virtual desktop instead of in its own
     /// window"; VirtualDesktopApps): while the stream shows the Virtual Desktop, an app picked from a device's Apps list
@@ -201,8 +208,8 @@ package struct HostConfig: Equatable, Sendable {
     /// for Mac's row for it is gone (its key, `-SillSetAfter` and the CLI's word stay). Read at each launch, never by a
     /// restart of the pipeline (absent from `restartNeeded`).
     package var virtualDesktopApps: Bool
-    /// How long the Virtual Desktop stays once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it
-    /// after no device shows it): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through
+    /// How long the Virtual Desktop stays once the devices that showed it are gone, or, with `virtualDesktopOnlyWhileShown`,
+    /// once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it after…): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through
     /// which a step away and back, or a connection that drops and comes back, finds it and its windows still there). Noah,
     /// 2026-11-29, after his Mac's screens dimmed at its removal 30 s after his iPad stepped off it ("Why does it wait 30
     /// seconds? Could it be faster?"): "a choice in Settings of 5 or 30 seconds, with 5 as the default". The Mac's alone,
@@ -210,6 +217,15 @@ package struct HostConfig: Equatable, Sendable {
     /// `restartNeeded`; a device's sentences about the Virtual Desktop name no wait. Applied at once (`StreamCoordinator.adopt`:
     /// the rule looks again with it). The spacing (VirtualDesktopLife: 3 s between changes, ten a minute) stays either way.
     package var virtualDesktopWait: VirtualDesktopWait
+    /// Remove the Virtual Desktop when no device shows it (Settings › Displays; Noah, 2026-12-24: "a toggle that is off by
+    /// default, meaning it gets the new behavior"). Off in both `standard` and `app`: it stays for as long as a device that
+    /// has shown it is connected, whatever that device shows now, and `virtualDesktopWait` counts from the last one's
+    /// disconnect, so no window on it moves to the Mac's screen while a device may step back to it. On: the rule from
+    /// 2026-11-11 until then, `virtualDesktopWait` after no device shows it (VirtualDesktopLife.stays). The Mac's alone, like
+    /// `virtualDesktopWait`: Sill.app's key `virtualDesktopOnlyWhileShown`, the CLI's --virtual-desktop-only-while-shown,
+    /// nothing on the wire. Applied at once (`StreamCoordinator.adopt`: turned on, the wait counts from then), never by a
+    /// restart of the pipeline. Not a parameter of `init`: set after it.
+    package var virtualDesktopOnlyWhileShown = false
     /// How long after the last device leaves this Mac locks, with Lock this Mac when the last device leaves on (PrivacyPolicy;
     /// Settings › Devices' Wait before locking): 30 s (`long`, the lock's only wait until 2026-12-08) in both `standard`
     /// and `app`, so no Mac's lock changes by itself, or 5 s (`short`). Noah, 2026-12-08, once the log showed it locked
@@ -284,6 +300,21 @@ package struct HostConfig: Equatable, Sendable {
     /// Sill.app gets its own with Sill Microphone, the plan's next part.
     package var deviceMicrophone: Bool
 
+    /// Fill the Picture (issue #518; Noah, 2026-12-15: "Fill the picture when an app can't shrink"): a window whose app will
+    /// not make it as small as the device's picture is made wider or taller, in the picture's shape, instead of coming with
+    /// black bars; its text keeps its size (StageFill). On in both `standard` and `app`; the CLI's `--no-fill-picture` turns
+    /// it off, and a Mac whose user or device turned it off keeps it off. Set from the Mac (Sill.app's key `fillPicture`,
+    /// Settings › Displays) and from a device's Settings, home or away, as Virtual Display is (`DeviceSettings.accepted`).
+    /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
+    package var fillPicture = true
+
+    /// HDR (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in HLG or
+    /// PQ, while every connected device's screen shows HDR. Off in both `standard` and `app` until Noah has compared the
+    /// two. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=hlg|pq`) and from a paired device's
+    /// Settings, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`). A change makes the Virtual
+    /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
+    package var hdr = HDRChoice.off
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
@@ -296,7 +327,7 @@ package struct HostConfig: Equatable, Sendable {
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
-                 deviceMicrophone: Bool = false, deviceCamera: Bool = false) {
+                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cameraFillsUpright: Bool = true) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -338,6 +369,7 @@ package struct HostConfig: Equatable, Sendable {
         self.deviceControllers = deviceControllers
         self.deviceMicrophone = deviceMicrophone
         self.deviceCamera = deviceCamera
+        self.cameraFillsUpright = cameraFillsUpright
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -358,7 +390,7 @@ package struct HostConfig: Equatable, Sendable {
     /// dropped connection, VoiceOver starting locks the Mac, and the lock spares a visit unlocked at the Mac (run 9).
     /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
     /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29);
-    /// it stays 5 s once no device shows it (Noah, 2026-11-29). The lock waits 30 s after the last device leaves, as it
+    /// it stays while a device that showed it is connected (Noah, 2026-12-24) and 5 s after (Noah, 2026-11-29). The lock waits 30 s after the last device leaves, as it
     /// always did, until its user picks 5 (Noah, 2026-12-08).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
@@ -442,7 +474,7 @@ package struct HostConfig: Equatable, Sendable {
     /// only after a device away from home off → on, lock after the last device leaves 30 → 5 s, darken the screen off → away, a key on the dark Mac locks →
     /// passes, dark after the last device leaves 5 → 30 s, the pointer on the dark screen hidden → shown, headless
     /// display on → off, virtual desktop off → on, virtual desktop size Match the device → 1920 × 1080 (Retina),
-    /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
+    /// virtual desktop rate Automatic → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
     /// device shows it 5 → 30 s".
     package func changes(to new: HostConfig) -> String {
         func onOff(_ b: Bool) -> String { b ? "on" : "off" }
@@ -508,6 +540,8 @@ package struct HostConfig: Equatable, Sendable {
         if virtualDesktopHz != new.virtualDesktopHz {
             parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
         }
+        if hdr != new.hdr { parts.append("\(HDRWords.row) \(HDRWords.name(hdr)) → \(HDRWords.name(new.hdr))") }
+        if fillPicture != new.fillPicture { parts.append("fill the picture \(onOff(fillPicture)) → \(onOff(new.fillPicture))") }
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
@@ -520,11 +554,15 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("device controllers \(onOff(deviceControllers)) → \(onOff(new.deviceControllers))")
         }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
+        if virtualDesktopOnlyWhileShown != new.virtualDesktopOnlyWhileShown {
+            parts.append("virtual desktop removed when no device shows it \(onOff(virtualDesktopOnlyWhileShown)) → \(onOff(new.virtualDesktopOnlyWhileShown))")
+        }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
         }
         if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \(onOff(deviceMicrophone)) → \(onOff(new.deviceMicrophone))") }
         if deviceCamera != new.deviceCamera { parts.append("device cameras \(onOff(deviceCamera)) → \(onOff(new.deviceCamera))") }
+        if cameraFillsUpright != new.cameraFillsUpright { parts.append("upright pictures cropped to fill \(onOff(cameraFillsUpright)) → \(onOff(new.cameraFillsUpright))") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 

@@ -8,8 +8,11 @@
 // What it checks: the constants; who acts (`locksForReal`: Sill.app itself alone, never --synthetic; the CLI, the bare
 // SillMenuBar binary and a test host make the dry run); the gate's reading as the rule reads it (`mac`: one not
 // established is unknown); rule 10's displays (`typesAt`, through DesktopDisplays.role's real identities: the Mac's
-// own panel and a monitor are screens, Sill's stage and Desktop displays and macOS's stand-in for a Mac with no screen
-// are not); the switch off (nothing, ever); the wait (the last departure starts it, one registering ends it, the
+// own panel and a monitor are screens; with none, Sill's Desktop display alone counts, never its stage display nor
+// macOS's stand-in, and only with all a device needs to get in again, every combination of `WayBack` and each one's
+// reason; nothing of that is asked on a Mac with a screen); the switch off (nothing, ever); a Mac with no screen (locked
+// after a visit of a paired device, its line; not after one of none, nor with anything missing, each with its line and
+// what Settings says before and after); the wait (the last departure starts it, one registering ends it, the
 // switch turned off ends it, a quit ends it; 2 → 1 → 0, a move that never reaches 0, the wait's boundary); its end
 // (unlocked with a display: the lock; locked already, another user on the screen, a reading not established, no
 // display: no lock, each with its line, the display asked only when it matters); the confirmation (the reading says
@@ -39,7 +42,10 @@
 //   I6 every departure and every switch says what the model expects, and every wait that ends on its own says why in
 //      one line;
 //   I7 nothing at all happens in a session whose switch was never on;
-//   I8 a quit ends everything: no action after it, and a wait under way says so once.
+//   I8 a quit ends everything: no action after it, and a wait under way says so once;
+//   I9 rule 10: on a Mac with no screen a lock only on Sill's display after a visit with a paired device, its own line
+//      just before it and never on a Mac with a screen; what Settings keeps of a wait that ended without one is that
+//      wait's reason, when it was the visit's.
 // Which connections the server registers (a pairing connection, one the device gate refuses and one an update's hold
 // sends away never do; one cut off leaves through `unregister` like any other) is StreamServer's, not this rule's: the
 // rule sees only the count, and that is read in StreamServer.swift (`clients` changes in `register` and `unregister`
@@ -59,6 +65,12 @@ typealias P = PrivacyPolicy
 typealias A = PrivacyPolicy.Action
 typealias W = PrivacyPolicy.Words
 let G = P.grace
+
+/// `display: true` and `display: false` below: a screen, and a Mac where no display could take the password (none of the
+/// Mac's, and Sill able to make none).
+extension PrivacyPolicy.Display: ExpressibleByBooleanLiteral {
+    init(booleanLiteral screen: Bool) { self = screen ? .screen : .nowhere(.cannotMake) }
+}
 
 func lines(_ actions: [A]) -> [String] { actions.compactMap { if case .line(let l) = $0 { return l } else { return nil } } }
 func has(_ actions: [A], _ a: A) -> Bool { actions.contains(a) }
@@ -91,22 +103,54 @@ for r in R.allCases {
 // MARK: - Rule 10: a display a lock screen could take a password at (issue #298)
 
 typealias DD = DesktopDisplays
-check(!P.typesAt([]), "no display at all: none to type at")
-check(P.typesAt([.screen]), "a screen: one to type at")
-check(!P.typesAt([.stage]), "Sill's stage display alone (a picked window's): none")
-check(!P.typesAt([.sillDesktop]), "Sill's Desktop display alone: none (until #200 says otherwise)")
-check(!P.typesAt([.standIn]), "macOS's stand-in for a Mac with no screen (#298's Mac): none")
-check(!P.typesAt([.stage, .sillDesktop, .standIn]), "all of Sill's and macOS's stand-in: none")
-check(P.typesAt([.stage, .screen]) && P.typesAt([.standIn, .screen]), "a screen among them: one")
+typealias Back = PrivacyPolicy.WayBack
 let builtIn = DD.role(vendor: 0x610, product: 0xA050, madeByStage: false)
 let dell = DD.role(vendor: 0x10AC, product: 0x4205, madeByStage: false)
 let stage = DD.role(vendor: DD.sillVendor, product: DD.stageProduct, madeByStage: false)
 let desktop = DD.role(vendor: DD.sillVendor, product: DD.desktopProduct, madeByStage: false)
 let standIn = DD.role(vendor: 0x756e6b6e, product: 0x76697274, madeByStage: false)
-check(P.typesAt([builtIn]) && P.typesAt([dell]), "the Mac's own panel and a DELL monitor, by their identities: screens to type at")
-check(!P.typesAt([stage]) && !P.typesAt([desktop]) && !P.typesAt([standIn]),
-      "Sill's stage (0x5111, 1), Sill's Desktop (0x5111, 2) and macOS's stand-in ('unkn', 'virt'), by their identities: none")
-check(P.typesAt([stage, standIn, dell]), "a Mac mini with a monitor while Sill stages a window: one to type at")
+/// Every way back in: each of the six needs there or missing (bit set: missing), in the order a person sets them right.
+func back(missing bits: Int) -> Back {
+    Back(canMake: bits & 1 == 0, switchOn: bits & 2 == 0, held: bits & 4 != 0, screenRecording: bits & 8 == 0,
+         accessibility: bits & 16 == 0, paired: bits & 32 == 0)
+}
+let needs: [P.NoDisplay] = [.cannotMake, .switchedOff, .held, .noScreenRecording, .noAccessibility, .unpaired]
+
+same(P.typesAt([builtIn], back: Back()), .screen, "the Mac's own panel, by its identity: a screen to type at")
+same(P.typesAt([dell], back: Back()), .screen, "a DELL monitor, by its identity: a screen to type at")
+same(P.typesAt([stage, standIn, dell], back: Back()), .screen, "a Mac mini with a monitor while Sill stages a window: a screen to type at")
+same(P.typesAt([desktop], back: Back()), .sills, "Sill's Desktop display alone (0x5111, 2), a Mac mini with no monitor: Sill's (Noah, 2026-12-08)")
+same(P.typesAt([desktop, stage], back: Back()), .sills, "…with Sill's stage display beside it: Sill's")
+same(P.typesAt([standIn, desktop], back: Back()), .sills, "…or macOS's stand-in still listed: Sill's")
+same(P.typesAt([standIn], back: Back()), .nowhere(.notThere), "macOS's stand-in alone ('unkn', 'virt'; #298's Mac): nowhere, Sill's display isn't there")
+same(P.typesAt([stage], back: Back()), .nowhere(.notThere), "Sill's stage display alone (0x5111, 1; a picked window's): nowhere")
+same(P.typesAt([stage, standIn], back: Back()), .nowhere(.notThere), "both of them: nowhere")
+same(P.typesAt([], back: Back()), .nowhere(.notThere), "no display at all: nowhere")
+do {
+    // Every set of displays with every way back: a screen always; else Sill's display with nothing missing, and nothing else.
+    var bad: [String] = [], asked = 0
+    func read(_ b: Back) -> Back { asked += 1; return b }
+    for set in 0..<16 {
+        let roles = [builtIn, desktop, stage, standIn].enumerated().filter { set & (1 << $0.offset) != 0 }.map(\.element)
+        for bits in 0..<64 {
+            asked = 0
+            let got = P.typesAt(roles, back: read(back(missing: bits)))
+            let first = needs.indices.first { bits & (1 << $0) != 0 }.map { needs[$0] }
+            let want: P.Display = set & 1 != 0 ? .screen : first.map { P.Display.nowhere($0) } ?? (set & 2 != 0 ? .sills : .nowhere(.notThere))
+            if got != want { bad.append("\(roles) missing \(bits): \(got), want \(want)") }
+            if asked != (set & 1 != 0 ? 0 : 1) { bad.append("\(roles): the way back asked \(asked) times") }
+        }
+    }
+    check(bad.isEmpty, "every set of displays with every way back (1,024): a screen always, and the way back never asked then; else "
+          + "Sill's display only with nothing missing; else the first that is missing" + (bad.first.map { ": \($0) (\(bad.count) wrong)" } ?? ""))
+}
+for (i, why) in needs.enumerated() {
+    same(back(missing: 1 << i).missing, why, "\(why) alone is missing: it is the reason")
+}
+same(Back().missing, nil, "nothing missing: a device gets in again")
+same(P.Display.screen.why, nil, "a screen: no reason")
+same(P.Display.sills.why, nil, "Sill's display: no reason")
+same(P.Display.nowhere(.held).why, .held, "nowhere: its reason")
 
 // MARK: - Off: nothing, ever
 
@@ -148,7 +192,7 @@ do {
     _ = s.sessions(1, at: 0)
     _ = s.sessions(0, at: 10)
     var display = 0
-    func shown() -> Bool { display += 1; return true }
+    func shown() -> P.Display { display += 1; return .screen }
     _ = s.tick(at: 20, mac: .unlocked, display: shown())
     check(display == 0, "the displays are not looked at before the wait's end")
     _ = s.tick(at: 40, mac: .unlocked, display: shown())
@@ -223,7 +267,7 @@ for (mac, line, outcome) in [(P.Mac.screenLocked, W.alreadyLocked, P.Outcome.alr
     _ = s.sessions(1, at: 0)
     _ = s.sessions(0, at: 10)
     var display = 0
-    func shown() -> Bool { display += 1; return true }
+    func shown() -> P.Display { display += 1; return .screen }
     same(s.tick(at: 40, mac: mac, display: shown()), [.line(line)], "the wait ends with the Mac \(mac): no lock, its line")
     check(!s.pending && s.last == outcome && display == 0, "\(mac): nothing pending, the outcome \(outcome), the displays not looked at")
 }
@@ -231,8 +275,81 @@ do {
     var s = P.State(on: true)
     _ = s.sessions(1, at: 0)
     _ = s.sessions(0, at: 10)
-    same(s.tick(at: 40, mac: .unlocked, display: false), [.line(W.noDisplay)], "no display to type at (#298): no lock, its line")
-    check(!s.pending && s.last == .noDisplay, "nothing pending, the outcome no display")
+    same(s.tick(at: 40, mac: .unlocked, display: false), [.line(W.noDisplay(.cannotMake))], "no display to type at (#298): no lock, its line")
+    check(!s.pending && s.last == .noDisplay(.cannotMake) && s.failure == nil, "nothing pending, the outcome no display, no failure (Settings says it by itself)")
+}
+
+// MARK: - A Mac with no screen (Noah, 2026-12-08: a Mac whose only display is Sill's locks when the last device leaves)
+
+/// A visit of `devices` (paired or not), all leaving at 10, on a Mac whose displays read `shows` at the wait's end, 40.
+func screenlessVisit(_ s: inout P.State, _ devices: [Bool], _ shows: P.Display, from t0: Double = 0) -> [A] {
+    for i in devices.indices { _ = s.sessions(i + 1, at: t0) }
+    var out: [A] = []
+    for (i, paired) in devices.enumerated() {
+        s.departed(dropped: false, paired: paired)
+        out += s.sessions(devices.count - 1 - i, at: t0 + 10)
+    }
+    same(out, [.line(W.lastLeft(G))], "a Mac with no screen: the last device leaves, the wait as on any Mac")
+    return s.tick(at: t0 + 40, mac: .unlocked, display: shows)
+}
+do {
+    var s = P.State(on: true)
+    same(screenlessVisit(&s, [true], .sills), [.line(W.locking(G)), .line(W.onSills), .lock],
+         "a paired iPad leaves a Mac mini with no monitor, Sill's display there: locked, and a line where its lock screen shows")
+    same(s.tick(at: 40.5, mac: .screenLocked, display: .sills), [.line(W.lockedAndSleeps), .sleepDisplays], "confirmed: as on any Mac, its display to sleep")
+    check(!s.pending && s.last == .locked && s.failure == nil, "done, locked")
+    // Its next visit, by a device that is not paired: the one before does not count.
+    same(screenlessVisit(&s, [false], .sills, from: 100), [.line(W.noDisplay(.unpaired))],
+         "the next visit, of a device that isn't paired: not locked, its line (its keys would never reach the lock screen)")
+    check(!s.pending && s.last == .noDisplay(.unpaired) && s.failure == W.missed(.unpaired), "nothing pending; the reason kept for Settings")
+    // A lock that happens clears it.
+    _ = screenlessVisit(&s, [true], .sills, from: 200)
+    _ = s.tick(at: 240.5, mac: .screenLocked, display: .sills)
+    check(s.last == .locked && s.failure == nil, "a paired device's visit after it: locked, the reason cleared")
+}
+do {
+    var s = P.State(on: true)
+    same(screenlessVisit(&s, [true, false], .sills), [.line(W.locking(G)), .line(W.onSills), .lock],
+         "two devices, the paired one leaves first: locked (it can come back)")
+    var u = P.State(on: true)
+    same(screenlessVisit(&u, [false, false], .sills), [.line(W.noDisplay(.unpaired))], "two devices, none paired: not locked")
+    // A departure the glue never told of is no paired one's.
+    var n = P.State(on: true)
+    _ = n.sessions(1, at: 0)
+    _ = n.sessions(0, at: 10)
+    same(n.tick(at: 40, mac: .unlocked, display: .sills), [.line(W.noDisplay(.unpaired))], "a departure not told: not known to be paired, not locked")
+    // On a Mac with a screen nothing of it counts.
+    var m = P.State(on: true)
+    same(screenlessVisit(&m, [false], .screen), [.line(W.locking(G)), .lock], "with a screen, a device that isn't paired: locked as ever, with no line of Sill's display")
+}
+do {
+    // A return within the wait goes on with the visit: the paired device before it counts; a wait that ended does not.
+    var s = P.State(on: true)
+    _ = s.sessions(1, at: 0)
+    s.departed(dropped: false, paired: true)
+    _ = s.sessions(0, at: 10)
+    _ = s.sessions(1, at: 20)
+    check(s.pairedSeen, "a device back within the wait: the paired one before it still counts")
+    s.departed(dropped: false, paired: false)
+    _ = s.sessions(0, at: 30)
+    same(s.tick(at: 60, mac: .unlocked, display: .sills), [.line(W.locking(G)), .line(W.onSills), .lock], "…so its departure locks")
+    _ = s.tick(at: 61, mac: .screenLocked, display: .sills)
+    _ = s.sessions(1, at: 100)
+    check(!s.pairedSeen, "a visit after the lock starts with no paired device")
+}
+for why in P.NoDisplay.allCases {
+    var s = P.State(on: true)
+    same(screenlessVisit(&s, [true], .nowhere(why)), [.line(W.noDisplay(why))], "no screen, \(why): not locked, its line, and no display sleep")
+    check(!s.pending && s.last == .noDisplay(why) && s.failure == W.missed(why), "\(why): nothing pending, its outcome, and for Settings what only that visit lacked")
+    check((W.noDisplayWarning(why) == nil) != (W.missed(why) == nil), "\(why): Settings says it either before any wait or after one, never both, never neither")
+}
+do {
+    // A reason of one visit goes with the next lock, and stays through a wait that ended for another.
+    var s = P.State(on: true)
+    _ = screenlessVisit(&s, [true], .nowhere(.notThere))
+    check(s.failure == W.missed(.notThere), "Sill's display not there: kept for Settings")
+    _ = screenlessVisit(&s, [true], .nowhere(.switchedOff), from: 100)
+    check(s.failure == W.missed(.notThere) && s.last == .noDisplay(.switchedOff), "the switch off after it: the last one kept, the switch said by itself")
 }
 
 // MARK: - The confirmation
@@ -606,11 +723,18 @@ same(W.unlockHereToggle, "Not if you unlocked it here meanwhile", "its switch")
 
 // MARK: - Settings' warning
 
-same(P.warning(on: false, noDisplay: true, failure: "x"), nil, "the switch off: no warning")
-same(P.warning(on: true, noDisplay: false, failure: nil), nil, "on, a display, no failure: no warning")
-same(P.warning(on: true, noDisplay: true, failure: nil), W.noDisplayWarning, "on, no display: its warning")
-same(P.warning(on: true, noDisplay: false, failure: W.unavailableReason), W.failedWarning(W.unavailableReason), "on, a failure: its warning")
-same(P.warning(on: true, noDisplay: true, failure: W.unavailableReason), W.noDisplayWarning, "no display wins over a failure")
+same(P.warning(on: false, noDisplay: .switchedOff, failure: "x"), nil, "the switch off: no warning")
+same(P.warning(on: true, noDisplay: nil, failure: nil), nil, "on, a display, no failure: no warning")
+same(P.warning(on: true, noDisplay: nil, failure: W.unavailableReason), W.failedWarning(W.unavailableReason), "on, a failure: its warning")
+for why in needs.dropLast() {
+    same(P.warning(on: true, noDisplay: why, failure: nil), W.noDisplayWarning(why), "on, \(why): its warning")
+    same(P.warning(on: true, noDisplay: why, failure: W.unavailableReason), W.noDisplayWarning(why), "\(why) wins over a failure")
+}
+for why in [P.NoDisplay.unpaired, .notThere] {
+    same(P.warning(on: true, noDisplay: why, failure: nil), nil,
+         "\(why) before any wait ended in it: no warning (a Mac with no screen that no device has used yet will lock)")
+    same(P.warning(on: true, noDisplay: why, failure: W.missed(why)), W.failedWarning(W.missed(why)!), "\(why) once a wait ended in it: said as the last time's")
+}
 
 // MARK: - A quit, and a crash
 
@@ -643,6 +767,64 @@ do {
     var all: [A] = s.sessions(0, at: 0)
     for t in stride(from: 0.5, through: 120, by: 0.5) { all += s.tick(at: t, mac: .unlocked, display: true) }
     check(all.isEmpty, "a new launch with no device: no lock in two minutes (it locks only after a departure it saw)")
+}
+
+// MARK: - Sill opened itself again (2026-12-22, ReopenPolicy): the lock the one before owed
+
+do {
+    // What is owed, through a visit and its wait.
+    var s = P.State(on: true, wait: 5)
+    same(s.owed, nil, "no device: nothing owed")
+    _ = s.sessions(1, at: 0)
+    same(s.owed, false, "a device connected, at home: owed")
+    s.joined(away: true)
+    same(s.owed, true, "one away from home: owed, and that it was")
+    s.departed(dropped: false)
+    _ = s.sessions(0, at: 10)
+    same(s.owed, true, "during the wait: owed still")
+    _ = s.tick(at: 15, mac: .unlocked, display: true)
+    same(s.owed, nil, "the lock was asked: nothing more")
+    var off = P.State(on: false)
+    _ = off.sessions(1, at: 0)
+    same(off.owed, nil, "the switch off: never")
+    var home = P.State(on: true, onlyAway: true)
+    _ = home.sessions(1, at: 0)
+    same(home.owed, nil, "Only after a device away from home, none away: not")
+    home.joined(away: true)
+    same(home.owed, true, "one away: owed")
+    var here = P.State(on: true, sparesUnlockHere: true)
+    _ = here.sessions(1, at: 0)
+    _ = here.unlocked(here: true, at: 1)
+    same(here.owed, nil, "unlocked at the Mac meanwhile, and spared for it: not")
+    var quits = P.State(on: true)
+    _ = quits.sessions(1, at: 0)
+    _ = quits.quit()
+    same(quits.owed, nil, "a quit owes nothing")
+
+    // The next Sill: a dropped connection's wait (30 s, whatever the choice), then the lock, unless a device is back.
+    var next = P.State(on: true, wait: 5)
+    same(next.takeOver(away: false, at: 0), [.line(W.lastDropped(G))], "taken over as a drop, said")
+    same(next.tick(at: 29, mac: .unlocked, display: true), [], "not before 30 s")
+    check(has(next.tick(at: 30, mac: .unlocked, display: true), .lock), "then the lock")
+    var back = P.State(on: true, wait: 5)
+    _ = back.takeOver(away: false, at: 0)
+    same(back.sessions(1, at: 3), [.line(W.cameBack(G))], "a device back in time ends it")
+    same(back.tick(at: 60, mac: .unlocked, display: true), [], "no lock")
+    var away = P.State(on: true, onlyAway: true)
+    check(!lines(away.takeOver(away: true, at: 0)).isEmpty && away.pending, "Only after a device away from home: that it was away came along")
+    var changed = P.State(on: false)
+    same(changed.takeOver(away: true, at: 0), [], "the switch off since: nothing")
+    check(!changed.pending, "and no wait")
+    var busy = P.State(on: true)
+    _ = busy.sessions(1, at: 0)
+    same(busy.takeOver(away: false, at: 1), [], "a device already back: nothing to take over")
+    same(busy.sessions, 1, "which stays counted")
+    var twice = P.State(on: true)
+    _ = twice.takeOver(away: false, at: 0)
+    same(twice.takeOver(away: false, at: 5), [], "never twice")
+    var ended = P.State(on: true)
+    _ = ended.quit()
+    same(ended.takeOver(away: false, at: 0), [], "nor by a Sill that is quitting")
 }
 
 // MARK: - Wait before locking: 5 or 30 s, and a drop's 30 s (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has")
@@ -810,10 +992,10 @@ do {
 // MARK: - Every word
 
 let logLines = [W.startLine(G), W.lastLeft(G), W.cameBack(G), W.switchedOff, W.locking(G), W.lockedAndSleeps, W.lockedDeviceBack,
-                W.locked, W.alreadyLocked, W.notOnConsole, W.unknownReading, W.noDisplay, W.lockUnderWay(G),
+                W.locked, W.alreadyLocked, W.notOnConsole, W.unknownReading, W.onSills, W.lockUnderWay(G),
                 W.couldNotLock(W.unavailableLog, sleeps: true), W.couldNotLock(W.stillUnlockedLog, sleeps: false), W.quitting,
                 W.notAway, W.nowOnlyAway, W.startLine(G, sleeps: false, onlyAway: true, dry: true), W.lastDropped(G),
-                W.startLine(5, drop: G)]
+                W.startLine(5, drop: G)] + P.NoDisplay.allCases.map(W.noDisplay)
 check(logLines.allSatisfy { $0.hasPrefix("Privacy: ") && $0.hasSuffix(".") && !$0.contains("  ") }, "every log line starts with \"Privacy: \" and ends with a full stop")
 check(Set(logLines).count == logLines.count, "no two log lines alike")
 check([W.dryLock, W.drySleep].allSatisfy { $0.hasPrefix("Privacy (dry run): would ") && $0.contains("nothing") },
@@ -839,7 +1021,14 @@ same(W.lastLeft(G), "Privacy: the last device left; this Mac locks in 30 s unles
 same(W.cameBack(G), "Privacy: a device connected again within 30 s; this Mac won’t be locked.", "a return's line")
 same(W.locking(G), "Privacy: locking this Mac: the last device left 30 s ago.", "the lock's line")
 same(W.lockedAndSleeps, "Privacy: this Mac is locked; its display sleeps.", "the confirmation's line")
-same(W.noDisplay, "Privacy: not locking this Mac: it has no display to type its password at (issue #298).", "rule 10's line names #298")
+same(W.noDisplay(.cannotMake), "Privacy: not locking this Mac: it has no display to type its password at (issue #298).", "rule 10's line names #298")
+same(W.noDisplay(.switchedOff), "Privacy: not locking this Mac: it has no screen, and Sill’s display for it is turned off (Settings › Displays), so no device could type its password.", "the switch's line")
+same(W.noDisplay(.held), "Privacy: not locking this Mac: it has no screen, and Sill makes no display until you choose Try Again (Settings › Displays), so no device could type its password.", "the guard's line")
+same(W.noDisplay(.noScreenRecording), "Privacy: not locking this Mac: it has no screen, and Sill has no Screen Recording (Settings › Permissions), so no device could see its lock screen.", "Screen Recording's line")
+same(W.noDisplay(.noAccessibility), "Privacy: not locking this Mac: it has no screen, and Sill has no Accessibility (Settings › Permissions), so no device could type its password.", "Accessibility's line")
+same(W.noDisplay(.unpaired), "Privacy: not locking this Mac: it has no screen, and no paired device used it; only a paired device can type its password.", "the unpaired visit's line")
+same(W.noDisplay(.notThere), "Privacy: not locking this Mac: it has no screen, and Sill’s display for it isn’t there now, so no device could type its password.", "the missing display's line")
+same(W.onSills, "Privacy: this Mac has no screen; its lock screen shows on Sill’s display, which stays for the device that comes back.", "a lock on Sill's display: where its lock screen shows")
 same(W.couldNotLock(W.unavailableLog, sleeps: true),
      "Privacy: couldn’t lock this Mac (macOS has no SACLockScreenImmediate); its display sleeps instead.", "the missing call's line")
 same(W.couldNotLock(W.stillUnlockedLog, sleeps: true),
@@ -853,7 +1042,13 @@ check(!W.footnoteOff.isEmpty && W.footnoteOff.contains("locks itself"), "the foo
 same(W.failedWarning(W.unavailableReason), "Sill couldn’t lock this Mac the last time: this version of macOS doesn’t let Sill lock it.",
      "the warning after a missing call")
 same(W.stillUnlockedReason, "it was still unlocked 3 seconds after Sill asked", "the unconfirmed lock in Settings' words")
-check(W.noDisplayWarning.contains("no display") && W.noDisplayWarning.contains("password"), "the no-display warning says why")
+same(W.noDisplayWarning(.cannotMake), "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device.", "the no-display warning, as it was")
+same(W.noDisplayWarning(.switchedOff), "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays.", "the switch's warning")
+same(W.noDisplayWarning(.held), "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays.", "the guard's warning")
+same(W.noDisplayWarning(.noScreenRecording), "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions.", "Screen Recording's warning")
+same(W.noDisplayWarning(.noAccessibility), "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions.", "Accessibility's warning")
+same(W.failedWarning(W.missed(.unpaired)!), "Sill couldn’t lock this Mac the last time: it has no screen, and no paired device used it, so none could type its password again.", "after an unpaired visit")
+same(W.failedWarning(W.missed(.notThere)!), "Sill couldn’t lock this Mac the last time: it has no screen, and Sill’s display for it wasn’t there, so no device could type its password.", "after a wait that ended without Sill's display")
 same(W.seconds(1), "1 second", "one second, singular")
 same(W.seconds(30), "30 seconds", "thirty seconds")
 same(W.number(1.5), "1.5", "a half second")
@@ -880,8 +1075,9 @@ struct Rng {
 /// at all is the server's (see the header), not modelled here.
 struct Sessions {
     var away: [Bool] = []
-    mutating func register(away a: Bool) -> Int { away.append(a); return away.count }
-    mutating func leave(_ i: Int) -> Int { away.remove(at: i); return away.count }
+    var paired: [Bool] = []
+    mutating func register(away a: Bool, paired p: Bool = true) -> Int { away.append(a); paired.append(p); return away.count }
+    mutating func leave(_ i: Int) -> Int { away.remove(at: i); paired.remove(at: i); return away.count }
 }
 
 var rng = Rng(s: 0x2830_275)
@@ -890,10 +1086,13 @@ func violated(_ what: String, _ detail: String) {
     violations[what, default: 0] += 1
     if firstViolation[what] == nil { firstViolation[what] = detail }
 }
-let endLines: (Double) -> [String] = { g in [W.locking(g), W.alreadyLocked, W.notOnConsole, W.unknownReading, W.noDisplay, W.lockUnderWay(g)] }
+let endLines: (Double) -> [String] = { g in
+    [W.locking(g), W.alreadyLocked, W.notOnConsole, W.unknownReading, W.lockUnderWay(g)] + P.NoDisplay.allCases.map(W.noDisplay)
+}
 var runs = 0, locks = 0, outcomes = 0, waitsEnded = 0, returns = 0, quits = 0, sleeps = 0, neverOnRuns = 0
 var unavailable = 0, failedConfirm = 0, deviceBackOutcomes = 0, lockedNoSleep = 0, notAwayLines = 0, nowOnlyAwayLines = 0
 var awayLocks = 0, failuresNoSleepSwitch = 0, shortLocks = 0, dropLonger = 0, waitChanges = 0
+var sillsLocks = 0, unpairedWaits = 0, nowhereWaits = 0
 let eps = 1e-9
 for run in 0..<20_000 {
     runs += 1
@@ -907,11 +1106,12 @@ for run in 0..<20_000 {
     var s = P.State(on: on, sleeps: sleepsOn, onlyAway: onlyAway, grace: grace, wait: wait)
     var server = Sessions()
     var mac = P.Mac.unlocked
-    var display = true
+    var display = P.Display.screen
     var t = 0.0
     // The model, from the events alone (never from the rule's output): this visit's session away from home, the
     // departure under the switch and whether its wait ended, the lock asked and not yet decided, the quit.
     var visitAway = false
+    var visitPaired = false         // a paired device of this visit left, told by the glue
     var dep: Double?
     var depLen = 0.0                // the wait under way's length: the choice, or at least the drop's after a drop
     var depEnded = false
@@ -938,8 +1138,15 @@ for run in 0..<20_000 {
             case .lock:
                 locks += 1
                 if onlyAway { awayLocks += 1 }
-                if !on || !server.away.isEmpty || quit || mac != .unlocked || !display {
+                if !on || !server.away.isEmpty || quit || mac != .unlocked || display.why != nil {
                     violated("I1", "run \(run): a lock with on \(on), \(server.away.count) sessions, quit \(quit), \(mac), display \(display)")
+                }
+                if display == .sills {
+                    sillsLocks += 1
+                    if !visitPaired { violated("I9", "run \(run): a lock on Sill's display with no paired device in the visit at \(now)") }
+                }
+                if (previous == .line(W.onSills)) != (display == .sills) {
+                    violated("I9", "run \(run): a lock with displays \(display) after \(previous.map { "\($0)" } ?? "nothing") at \(now)")
                 }
                 if let d = dep {
                     if now - d < depLen - eps || now - d > depLen + P.tick + eps {
@@ -989,6 +1196,8 @@ for run in 0..<20_000 {
                     if l.contains(W.unavailableLog) { unavailable += 1 }
                     unconfirmed = nil
                     callAnswerAt = nil
+                } else if l == W.onSills {
+                    if previous != .line(W.locking(depLen)) { violated("I9", "run \(run): '\(l)' with no lock's line before it at \(now)") }
                 } else if endLines(depLen).contains(l) {
                     waitsEnded += 1
                     guard let d = dep, !depEnded else { violated("I6", "run \(run): '\(l)' with no wait at \(now)"); break }
@@ -998,7 +1207,15 @@ for run in 0..<20_000 {
                     case .screenLocked: want = W.alreadyLocked
                     case .offConsole: want = W.notOnConsole
                     case .unknown: want = W.unknownReading
-                    case .unlocked: want = !display ? W.noDisplay : unconfirmed != nil ? W.lockUnderWay(depLen) : W.locking(depLen)
+                    case .unlocked:
+                        let why = display == .sills && !visitPaired ? P.NoDisplay.unpaired : display.why
+                        want = why.map(W.noDisplay) ?? (unconfirmed != nil ? W.lockUnderWay(depLen) : W.locking(depLen))
+                        if let why {
+                            if why == .unpaired { unpairedWaits += 1 } else { nowhereWaits += 1 }
+                            if let missed = W.missed(why), s.failure != missed {
+                                violated("I9", "run \(run): a wait ended in \(why), and Settings keeps \(s.failure ?? "nothing") at \(now)")
+                            }
+                        }
                     }
                     if l != want { violated("I6", "run \(run): the wait ended with '\(l)', the Mac \(mac), display \(display): want '\(want)'") }
                     depEnded = true
@@ -1020,6 +1237,7 @@ for run in 0..<20_000 {
     func countChanged(_ count: Int, told: Bool? = nil) {
         let before = s.sessions
         var expect: [String] = []
+        if !quit, before == 0, count > 0, dep == nil || depEnded { visitPaired = false }     // a visit starts
         if !quit {
             if count > 0, dep != nil, !depEnded { expect = [W.cameBack(depLen)]; returns += 1 }
             if count > 0 { dep = nil; depEnded = false }
@@ -1081,7 +1299,7 @@ for run in 0..<20_000 {
             // A session registers: its count, then its route (the coordinator's onClientConnected), as the server
             // reports them. Away from home one time in three.
             let away = rng.below(3) == 0
-            countChanged(server.register(away: away))
+            countChanged(server.register(away: away, paired: rng.below(3) != 0))
             s.joined(away: away)
             if away { visitAway = true }
         case 6...11:
@@ -1089,8 +1307,12 @@ for run in 0..<20_000 {
             if !server.away.isEmpty {
                 let kind = rng.below(4)
                 let told: Bool? = kind == 0 ? nil : kind == 1
-                if let told { s.departed(dropped: told) }
-                countChanged(server.leave(rng.below(server.away.count)), told: told)
+                let who = rng.below(server.away.count)
+                if let told {
+                    s.departed(dropped: told, paired: server.paired[who])
+                    if server.paired[who] { visitPaired = true }
+                }
+                countChanged(server.leave(who), told: told)
             }
         case 12:
             // Turn off its display too, changed: read at the next confirmed lock.
@@ -1103,7 +1325,9 @@ for run in 0..<20_000 {
             if mac != was, s.pending { judge(s.tick(at: t, mac: mac, display: display), at: t) }
         case 15:
             if rng.below(3) != 0 {
-                display = rng.below(4) != 0
+                // A screen, Sill's display on a Mac with none, or nowhere for one of the reasons.
+                let k = rng.below(8)
+                display = k < 3 ? .screen : k < 6 ? .sills : .nowhere(P.NoDisplay.allCases[rng.below(P.NoDisplay.allCases.count)])
             } else {
                 // Wait before locking changed: the next departure's (a wait under way keeps its own).
                 wait = [grace, 5, 1, 0.5][rng.below(4)]
@@ -1149,18 +1373,20 @@ for run in 0..<20_000 {
     }
     if !everOn { neverOnRuns += 1 }
 }
-for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8"] {
+for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9"] {
     check(violations[name] == nil, "\(runs) random sessions hold \(name)" + (violations[name].map { ": \($0) violations, e.g. \(firstViolation[name]!)" } ?? ""))
 }
 check(locks > 2_000 && outcomes > 1_500 && waitsEnded > 3_000 && returns > 1_000 && quits > 500 && sleeps > 1_000 && neverOnRuns > 1_000
       && unavailable > 100 && failedConfirm > 100 && deviceBackOutcomes > 10 && lockedNoSleep > 100 && notAwayLines > 500
-      && nowOnlyAwayLines > 50 && awayLocks > 200 && failuresNoSleepSwitch > 20 && shortLocks > 300 && dropLonger > 300 && waitChanges > 1_000,
+      && nowOnlyAwayLines > 50 && awayLocks > 200 && failuresNoSleepSwitch > 20 && shortLocks > 300 && dropLonger > 300 && waitChanges > 1_000
+      && sillsLocks > 300 && unpairedWaits > 100 && nowhereWaits > 300,
       "the random sessions reach what they test: \(locks) locks (\(awayLocks) only after a device away), \(outcomes) outcomes "
       + "(\(unavailable) unavailable, \(failedConfirm) unconfirmed, \(deviceBackOutcomes) with a device back, \(lockedNoSleep) locked with the "
       + "display left on, \(failuresNoSleepSwitch) failures with it left on), \(waitsEnded) waits ended, \(returns) returns, \(notAwayLines) "
       + "visits at home alone, \(nowOnlyAwayLines) waits ended by the scope's switch, \(quits) quits, \(sleeps) display sleeps, "
       + "\(neverOnRuns) runs never on, \(shortLocks) locks sooner than a drop's wait, \(dropLonger) drops that waited longer than the "
-      + "choice, \(waitChanges) changes of the choice")
+      + "choice, \(waitChanges) changes of the choice, \(sillsLocks) locks on Sill's display, \(unpairedWaits) waits there with no paired "
+      + "device, \(nowhereWaits) with nowhere to type")
 
 print("privacy: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -56,7 +56,7 @@ has(server, """
 has(server, """
     handler(e)
     onListenerState?(.failed(e))
-    if !peerToPeer, !swapIsRetry { disconnectPeerToPeerClients() }
+    if !direct.on, !swapIsRetry { disconnectPeerToPeerClients() }
     scheduleRetry()
     """, "a replacement that failed on every port: tried again too, without disconnecting anyone for it")
 has(server, "listenerFailures += 1", "each failure counts")

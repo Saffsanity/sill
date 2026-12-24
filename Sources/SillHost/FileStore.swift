@@ -136,14 +136,14 @@ package final class FileStore {
 
     /// A Sill Folder file is whole (docs/files-sync-plan.md §4): its size and SHA-256 checked against the sender's,
     /// which must be the bytes the plan named, then marked as every file from a device is, 0644, and moved into the
-    /// folder under `name` by `disk` only if what is there is what the plan saw (`base`). True: kept; false: what is
-    /// there changed meanwhile, so it is left for the next round (not an error: the transfer goes on). Damaged or a
-    /// full volume throws, as `finish`. The staging file is deleted either way.
+    /// folder under `name` by `disk` only if what is there is what the plan saw (`base`), which goes out by `away`
+    /// (SyncDisk.place). True: kept; false: what is there changed meanwhile, so it is left for the next round (not an
+    /// error: the transfer goes on). Damaged or a full volume throws, as `finish`. The staging file is deleted either way.
     package func finishSync(_ s: Staging, size: UInt64, sha256: String, name: String, base: String?, device: String,
-                            disk: SyncDisk) throws -> Bool {
+                            disk: SyncDisk, away: @escaping (URL) throws -> Void) throws -> Bool {
         defer { self.discard(s) }
         try seal(s, size: size, sha256: sha256, device: device)
-        return disk.place(s.url, as: name, base: base)
+        return disk.place(s.url, as: name, base: base, sha256: sha256, away: away)
     }
 
     /// A whole file's first half of `finish` and `finishSync`: its size and SHA-256 checked against the sender's,

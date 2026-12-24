@@ -93,6 +93,9 @@ check(s.encoded(serial: 1, data: bytes(800), keyframe: false, parameterSets: nil
 a = s.encoded(serial: 2, data: bytes(6000), keyframe: true, parameterSets: ps1, fenced: false, at: 1.02)
 check(formats(a).map { [$0.epoch, $0.width, $0.height] } == [[1, 720, 1280]] && frames(a).map(\.seq) == [0],
       "the new epoch's format, upright, then its frame 0")
+// Mirror Camera moved: the same plan, pictures of the same size, their left and right changed.
+check(s.run(plan, at: 1.05).isEmpty && s.picture(width: 720, height: 1280, uplink: open, at: 1.06) == [.encode(keyframe: false)] && s.epoch == 1,
+      "Mirror Camera turned while the camera runs: the same encoder and epoch, no keyframe")
 a = s.run(S.Plan(fps: 30, bitrate: 1_200_000, position: "front"), at: 2)
 check(a == [.bitrate(1_200_000)], "a new target bitrate alone: taken at once, the same encoder: \(a)")
 check(s.picture(width: 720, height: 1280, uplink: open, at: 2.03) == [.encode(keyframe: false)], "and no new epoch for it")

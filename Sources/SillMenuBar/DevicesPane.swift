@@ -43,10 +43,12 @@ struct LiveDevicesPane: View {
                     requirePairingProblem: model.requirePairingProblem,
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
+                    connectionTest: model.coordinator?.status.snapshot.connectionTest,
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
                                                  rename: { model.renameDevice($0, to: $1) },
-                                                 useOwnName: { model.useDeviceOwnName($0) }))
+                                                 useOwnName: { model.useDeviceOwnName($0) },
+                                                 testThisMac: { await model.coordinator?.testThisMac() }))
             .onAppear { model.coordinator?.lookAtDisplaysForLock() }
     }
 }
@@ -66,6 +68,8 @@ struct DevicesPane: View {
         var rename: (String, String) -> Void = { _, _ in }
         /// Use “‹own›”: the Mac's name for the device gone, the device's own shown again (DeviceNames.usingOwn).
         var useOwnName: (String) -> Void = { _ in }
+        /// Connection Test's own: this Mac's link, router and internet (ConnectionTestSection).
+        var testThisMac: () async -> ConnectionTest.Report? = { nil }
     }
 
     let status: RemoteStatus
@@ -114,6 +118,8 @@ struct DevicesPane: View {
     /// Sill has Accessibility (PermissionsModel): without it a key on the dark Mac goes unnoticed, so the darkening's
     /// section says so while keys lock.
     var accessibility = true
+    /// The last Connection Test a device ran with this Mac.
+    var connectionTest: ConnectionTestNote?
     let actions: Actions
     /// "Last connected 2 minutes ago" counts from here (fixed in the previews).
     var now: Date?
@@ -241,6 +247,7 @@ struct DevicesPane: View {
                 Footnote(unlockByDevices ? UnlockTyping.Words.footnoteOn : UnlockTyping.Words.footnoteOff)
             }
             pairedDevices
+            ConnectionTestSection(last: connectionTest, testThisMac: actions.testThisMac, now: now)
         }
     }
 

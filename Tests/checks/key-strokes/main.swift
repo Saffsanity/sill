@@ -195,6 +195,8 @@ struct Mac {
             for s in keys.text(from: d) { post(s) }
             for _ in string { log.append(.text); table = 0; real = 0 }   // a character (TypedKeys): no flag left after it
             judge("after text")
+        case .inputSource: break                                     // not a key (Tests/checks/hardware-keys)
+        case .specialKey: break                                      // macOS's own keys (Tests/checks/special-keys)
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))
             let stray = table & (modifierBits | fn) & ~accounted
@@ -797,7 +799,8 @@ struct Glue {
                 log.append("key \(s.virtualKey) \(s.down ? "down" : "up") (\(names(s.flags)))")
             }
         case .text: log.append("text")
-        case .scroll, .scrollGesture, .magnify, .rotate: log.append("scroll")
+        case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append("scroll")
+        case .specialKey: log.append("special key")
         }
     }
     mutating func send(_ events: [InputEvent], placed: Bool, from c: Conn) { for e in events { input(e, placed: placed, from: c) } }
@@ -939,7 +942,8 @@ struct Board {
         case .text:
             for s in keys.text(from: d) { post(s, for: d) }
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
-        case .scroll, .scrollGesture, .magnify, .rotate: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
+        case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
+        case .specialKey: posted.append(Posted(what: "special key", device: d, up: false, thing: "special key"))
         }
     }
     /// A gesture's shortcut (InputInjector.chord): none of a device's keys, down and up at once.
@@ -1733,7 +1737,8 @@ struct OldMac {
             log.append(.key(k, isDown, f)); table = f
             if isDown { down[k] = f } else { down[k] = nil }
         case .text: log.append(.text); table = 0
-        case .pointer, .scroll, .scrollGesture, .magnify, .rotate: log.append(.pointer(table))
+        case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append(.pointer(table))
+        case .specialKey: break         // no Mac from before the fix hears of one
         }
     }
     mutating func send(_ events: [InputEvent]) { for e in events { input(e) } }
@@ -1919,6 +1924,108 @@ do {
     check(h.releaseAll() == [key(uDown, false, shift | control), key(uLShift, false, control), key(uLCtrl, false, 0)] && h.down == nil,
           "⌃⇧↓ held as the row goes: ↓, ⇧ and ⌃ up")
     check(h.touchUp(uDown, at: 1.5).isEmpty, "the release after: nothing")
+}
+// A quick tap in a row that slides (PhoneKeyStrip): the scroll view keeps the touch back until it has lifted, so the
+// Button's action is told first, and the press after it, begun and ended at once. One tap is one press, in that order
+// and in the usual one.
+do {
+    let ctrl = KeyModifiers.control
+    // Noah's iPhone Duo, 2026-12-24 01:35, → with Control locked: its action at 88691.930, its press at .932.
+    var h = HeldCap()
+    check(h.activated(uRight, latched: ctrl, at: 88691.930) == KeyChord.press(uRight, with: ctrl), "a quick tap's action, told first: ⌃→ whole")
+    check(h.touchDown(uRight, latched: ctrl, at: 88691.932).isEmpty && h.touchUp(uRight, at: 88691.932).isEmpty && h.down == nil,
+          "its press, told 2 ms later: nothing, begun or ended")
+    // The next quick tap, 0.65 s and 0.15 s on (the fastest finger): each its own press, never taken for the last one's end.
+    for later in [0.65, 0.8] {
+        check(h.activated(uRight, latched: ctrl, at: 88691.930 + later) == KeyChord.press(uRight, with: ctrl)
+              && h.touchDown(uRight, latched: ctrl, at: 88691.932 + later).isEmpty && h.touchUp(uRight, at: 88691.932 + later).isEmpty,
+              "the next quick tap, \(later) s on: ⌃→ once more")
+    }
+    // Control only tapped: the action spends it, and the row is drawn again before the press is told, 37 ms on (88759.674
+    // and .710). That press sent a bare → before.
+    var g = HeldCap()
+    check(HeldCap.spendsLatch(g.activated(uRight, latched: ctrl, at: 88759.674)), "Control tapped: spent by the action")
+    let late = g.touchDown(uRight, latched: [], at: 88759.710)
+    check(late.isEmpty && !HeldCap.spendsLatch(late) && g.touchUp(uRight, at: 88759.710).isEmpty, "and no bare → after it")
+    // A slow press in the same row is told in the usual order, right after a quick tap too: held for its length.
+    check(g.touchDown(uRight, latched: [], at: 88760.0) == [key(uRight, true, 0)] && g.down?.usage == uRight
+          && g.touchUp(uRight, at: 88761.3) == [key(uRight, false, 0)] && g.activated(uRight, latched: [], at: 88761.3).isEmpty,
+          "then a hold: → down for 1.3 s, and its action nothing")
+    // The late press is told once: a finger that lands again within the window goes down.
+    var again = HeldCap()
+    _ = again.activated(uTab, latched: [], at: 1.0)
+    _ = again.touchDown(uTab, latched: [], at: 1.002); _ = again.touchUp(uTab, at: 1.002)
+    check(again.touchDown(uTab, latched: [], at: 1.12) == [key(uTab, true, 0)] && again.touchUp(uTab, at: 1.3) == [key(uTab, false, 0)],
+          "one late press for one action: the next touch 0.12 s on is held")
+    // Two taps 0.15 s apart in a row that stands still, press first: two presses.
+    var still = HeldCap()
+    let two = [1.0, 1.15].flatMap { t in
+        still.touchDown(uEsc, latched: [], at: t) + still.touchUp(uEsc, at: t + 0.06) + still.activated(uEsc, latched: [], at: t + 0.06)
+    }
+    check(two == KeyChord.press(uEsc, with: []) + KeyChord.press(uEsc, with: []), "two taps 0.15 s apart, press first: two presses")
+    // The window: a busy moment's lateness is still the tap's; a touch after it, with no late press told, is a new one.
+    check(HeldCap.latePress == 0.15, "a press told late: up to 0.15 s after its action")
+    for (gap, own) in [(0.1, true), (0.149, true), (0.16, false), (0.5, false)] {
+        var w = HeldCap()
+        _ = w.activated(uUp, latched: [], at: 10)
+        check(w.touchDown(uUp, latched: [], at: 10 + gap).isEmpty == own, "a press told \(gap) s after an action: the tap's own \(own)")
+    }
+    // A hold told so soon that it is taken for the tap's (the late press never told): one press still, at its lift.
+    var taken = HeldCap()
+    _ = taken.activated(uUp, latched: [], at: 10)
+    check(taken.touchDown(uUp, latched: [], at: 10.1).isEmpty && taken.touchUp(uUp, at: 10.6).isEmpty
+          && taken.activated(uUp, latched: [], at: 10.6) == KeyChord.press(uUp, with: []), "a hold taken for the tap's late press: one press as it lifts")
+    // Each cap its own: ↓ held right after ↑'s quick tap goes down, and ↑'s late press still sends nothing.
+    var pair = HeldCap()
+    _ = pair.activated(uUp, latched: [], at: 1.0)
+    check(pair.touchDown(uDown, latched: [], at: 1.001) == [key(uDown, true, 0)] && pair.touchDown(uUp, latched: [], at: 1.003).isEmpty
+          && pair.touchUp(uUp, at: 1.003).isEmpty && pair.down?.usage == uDown, "↑'s late press leaves ↓, held by another finger, down")
+    // A quick tap on a second cap: the cap held comes up first, as at a touch, and its own release sends nothing.
+    var held = HeldCap()
+    _ = held.touchDown(uLeft, latched: ctrl, at: 1.0)
+    check(held.activated(uRight, latched: ctrl, at: 2.0) == KeyChord.up(uLeft, with: ctrl) + KeyChord.press(uRight, with: ctrl)
+          && held.touchDown(uRight, latched: ctrl, at: 2.002).isEmpty && held.touchUp(uRight, at: 2.002).isEmpty,
+          "→ tapped while ← is held: ← up, then → once")
+    check(held.touchUp(uLeft, at: 2.5).isEmpty && held.activated(uLeft, latched: ctrl, at: 2.5).isEmpty, "←'s own release and action: nothing")
+}
+// Random fingers on the six caps as a row that slides and one that stands still tell them: quick taps in a row that slides
+// action first, their press up to 40 ms late; every other touch press first, its action up to 30 ms either way of its end.
+// Every touch is one press, a held one down on the Mac for as long as the finger is.
+do {
+    var rng = Rng(state: 0x0629_7A9)
+    var wrong = 0, quick = 0, held = 0
+    for run in 0..<2000 {
+        var h = HeldCap(), mac = Mac(); let a = Conn()
+        let slides = run % 2 == 0, caps: [UInt16] = [uEsc, uTab, uLeft, uRight, uUp, uDown]
+        let locked: KeyModifiers = rng.chance(50) ? .control : []
+        var t = 1.0
+        for _ in 0..<(2 + rng.below(12)) {
+            let u = rng.pick(caps), length = 0.03 + Double(rng.below(rng.chance(50) ? 100 : 900)) / 1000
+            var events: [InputEvent] = []
+            t += 0.05                                        // a finger's quickest way back to the glass
+            if slides, length < 0.15 {
+                t += length
+                events += h.activated(u, latched: locked, at: t)
+                let late = Double(rng.below(41)) / 1000
+                events += h.touchDown(u, latched: locked, at: t + late) + h.touchUp(u, at: t + late)
+                mac.send(events, from: a); quick += 1
+                t += late
+            } else {
+                let began = h.touchDown(u, latched: locked, at: slides ? t + 0.15 : t)
+                mac.send(began, from: a)
+                if mac.down[KeyStrokes.virtualKeys[u]!] != locked.rawValue { wrong += 1 }
+                t += length
+                let ended = rng.chance(50)
+                    ? h.touchUp(u, at: t) + h.activated(u, latched: locked, at: t + Double(rng.below(30)) / 1000)
+                    : h.activated(u, latched: locked, at: t) + h.touchUp(u, at: t + 0.002)
+                mac.send(ended, from: a); held += 1
+                events = began + ended
+            }
+            if events != KeyChord.press(u, with: locked) || !mac.down.isEmpty { wrong += 1 }
+            t += Double(rng.below(300)) / 1000
+        }
+    }
+    check(wrong == 0 && quick > 2000 && held > 5000, "random taps and holds, told in either order: \(wrong) of \(quick) quick taps and \(held) touches not one press")
 }
 // Held on this Mac and on one from before 2026-09-27 (which posts each key's flags as they come): the
 // key is down on the Mac from the touch to the release, carrying what was latched, and nothing is left
@@ -3434,6 +3541,24 @@ do {
     twice.touchUp(.option, at: 70)
     twice.touchUp(.option, at: 72)
     check(twice.activated(.option, at: 72.2), "a hold lifted at 70 and told again at 72: an action at 72.2 is a tap")
+
+    // A quick tap in a row that slides, its action told before its press (HeldCap's `latePress`): the action is the tap, and
+    // the press after it, ended at once, starts no lock and ends none; the taps and the hold after it are their own.
+    var late = ModifierHold()
+    for time in [80.0, 80.15, 80.8] {
+        check(late.activated(cmd, at: time), "a quick tap's action, told first, at \(time): a tap")
+        let l = late.touchDown(cmd)
+        late.touchUp(cmd, at: time + 0.037)
+        check(!late.holdElapsed(cmd, touch: l), "its press, told late, locks nothing")
+    }
+    let hold = late.touchDown(cmd)
+    check(late.holdElapsed(cmd, touch: hold), "a hold right after quick taps locks")
+    late.touchUp(cmd, at: 82.2)
+    check(!late.activated(cmd, at: 82.2), "and its action is its end")
+    check(late.activated(cmd, at: 82.4), "a quick tap 0.2 s after a hold lets the lock go")
+    _ = late.touchDown(cmd)
+    late.touchUp(cmd, at: 82.402)
+    check(late.activated(cmd, at: 82.6), "and the next latches")
 
     // Random sessions: touches on the four caps, overlapping as fingers do (never two on one cap), each a
     // tap (lifted before holdSeconds) or a hold (lifted after), its action as it lifts (up to 0.05 s

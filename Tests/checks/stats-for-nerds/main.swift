@@ -203,7 +203,10 @@ check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff:
 
 // 50,000 random areas, sizes and rectangles: never wrong, and nil only when no corner is free.
 var rng = SystemRandomNumberGenerator()
-func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { CGFloat.random(in: a...b, using: &rng) }
+/// On a grid of 1/64 point, which sums exactly: two edges are the same or clearly apart, never a hair (less than the
+/// oracles' 0.0001) apart, where `place` and an oracle may each be right in its own way. Off the grid that failed a run now
+/// and then (2026-12-22: a rectangle's gap reached 0.00004 into the right corner's column; `place` kept it, the oracle not).
+func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { min(b, max(a, (CGFloat.random(in: a...b, using: &rng) * 64).rounded() / 64)) }
 var placed = 0, none = 0, banded = 0
 for i in 0..<50_000 {
     let area = CGRect(x: r(0, 200), y: r(0, 200), width: r(0, 1400), height: r(0, 1400))
@@ -324,17 +327,115 @@ check(S.compactSpoken(f).contains("116 frames a second") && S.compactSpoken(f).h
 let sections = S.sections(f)
 check(sections.map(\.title) == ["Picture", "Network", "Mac", "This iPhone", "Sound"], "the sections: \(sections.map(\.title))")
 func rows(_ title: String, _ s: [S.Section] = sections) -> [String] { s.first { $0.title == title }?.rows.map(\.text) ?? [] }
+var glowing = f
+glowing.room = "Screen up to 2.4× white now, 8× at most"
+check(rows("Picture", S.sections(glowing)) == [rows("Picture")[0], "Screen up to 2.4× white now, 8× at most"] + rows("Picture").dropFirst(), "HDR (a trial): how bright the screen goes, under the codec")
+check(S.sections(glowing)[0].rows[1].spoken == "Screen up to 2.4 times white now, 8 times at most", "and its × spoken")
 check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 120",
                           "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 2 waited for a keyframe · 3 keyframes",
                           "Keyframes asked for: 1"], "Picture: \(rows("Picture"))")
 check(sections[0].graphAfter == 2, "the graph after the second row")
 check(rows("Network") == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 · jitter 2 ms", "Received 412.3 MB"], "Network: \(rows("Network"))")
 check(rows("Mac") == ["Noah’s MacBook Pro", "Mac16,10 · macOS 27.2.1 · Sill 0.7.1", "Virtual Desktop 979×594 @2× · 120 Hz",
-                      "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1"], "Mac: \(rows("Mac"))")
+                      "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1 (encoder busy)"], "Mac: \(rows("Mac"))")
 check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)", "Thermal nominal · Low Power Mode off · battery 64%"],
       "This iPhone: \(rows("This iPhone"))")
 check(rows("Sound") == ["AAC-ELD · 48 kHz · stereo", "86 ms behind the picture · 0 late"], "Sound: \(rows("Sound"))")
 check(sections.allSatisfy { $0.rows.allSatisfy { !$0.spoken.isEmpty } }, "every row has words for VoiceOver")
+
+// The Mac's part of a frame's way, and why it sent no more frames in its second.
+var aged = f; aged.macAgeMs = 9.34; aged.macAgeMaxMs = 14.1
+check(rows("Mac", S.sections(aged)).contains("Captured to encoded 9.34 ms, worst 14.1"), "the frame's age on the Mac: \(rows("Mac", S.sections(aged)))")
+aged.macAgeMaxMs = nil
+check(rows("Mac", S.sections(aged)).contains("Captured to encoded 9.34 ms") && !rows("Mac").contains { $0.hasPrefix("Captured to") },
+      "its worst left out when not known, and the row with it from a Mac that does not say")
+var short = f; short.captured = 92; short.encoded = 57; short.skipped = 35
+check(rows("Mac", S.sections(short)).last == "The encoder can’t keep up: 35 of 92 skipped",
+      "Noah's 01:37:03 on 2026-12-22, 92 captured and 57 encoded at 120: the encoder is the limit: \(rows("Mac", S.sections(short)))")
+var calm = f; calm.captured = 42; calm.encoded = 42; calm.skipped = 0
+check(rows("Mac", S.sections(calm)).last == "Only changes are sent: 42 in the last second", "42 changes at 120: said so")
+for (captured, skipped, rate, says) in [
+    (118, 1, 120, nil), (108, 0, 120, nil), (107, 0, 120, .picture(changes: 107)), (57, 0, 60, nil), (54, 0, 60, nil), (53, 0, 60, .picture(changes: 53)),
+    (100, 10, 120, .encoder(skipped: 10, captured: 100)), (100, 9, 120, .picture(changes: 100)), (20, 2, 120, .picture(changes: 20)),
+    (20, 3, 120, .encoder(skipped: 3, captured: 20)), (0, 0, 120, nil), (1, 0, 120, .picture(changes: 1)),
+] as [(Int?, Int?, Int?, S.MacLimit?)] {
+    check(S.macLimit(captured: captured, skipped: skipped, rate: rate) == says,
+          "\(captured ?? -1) captured, \(skipped ?? -1) skipped at \(rate ?? -1): \(String(describing: S.macLimit(captured: captured, skipped: skipped, rate: rate)))")
+}
+check(S.macLimit(captured: nil, skipped: 9, rate: 120) == nil && S.macLimit(captured: 40, skipped: nil, rate: nil) == nil
+      && S.macLimit(captured: 40, skipped: nil, rate: 120) == .picture(changes: 40) && S.macLimit(captured: 40, skipped: 20, rate: nil) == .encoder(skipped: 20, captured: 40),
+      "a figure the Mac does not say: nothing made of it")
+// Between arriving and the screen (docs/frame-pace-plan.md): why the Mac streams at less than this screen shows, the
+// screen's own rate, the way to it, and the frames a newer one overtook; each left out where it is not known (above).
+var paced = f
+paced.macRate = 60; paced.rateReason = .setting; paced.screenRate = 120; paced.overtakenMinute = 14
+paced.toShown = .init(typical: 6.1, worst: 14); paced.decode = .init(typical: 2.4, worst: 5)
+let pacedRows = rows("Picture", S.sections(paced))
+check(pacedRows == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)",
+                    "Screen 120 Hz · arriving to shown 6.1 ms, worst 14 · decoding 2.4 ms",
+                    "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 14 overtaken · 2 waited for a keyframe · 3 keyframes",
+                    "Keyframes asked for: 1"], "Picture with the screen's part: \(pacedRows)")
+check(S.sections(paced)[0].graphAfter == 2, "the graph still after the rate's row")
+let pacedSpoken = S.sections(paced)[0].rows.map(\.spoken)
+check(pacedSpoken[1] == "116 frames a second arriving, 115 shown, the Mac streams at 60: its Frame Rate setting"
+      && pacedSpoken[2] == "Screen 120 hertz, arriving to shown 6.1 milliseconds, worst 14, decoding 2.4 milliseconds", "spoken: \(pacedSpoken)")
+check(copiedLines(paced).contains("116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)"), "and in the copy")
+paced.screenRate = 60; paced.screenAsked = 60; paced.toShown = nil; paced.decode = nil
+check(S.sections(paced)[0].rows[2].text == "Screen 60 Hz (asked for 60)" && S.sections(paced)[0].rows[2].spoken == "Screen 60 hertz (asked for 60)", "what the screen was asked for: \(S.sections(paced)[0].rows[2])")
+paced.screenRate = 80; paced.screenAsked = 120
+check(copiedLines(paced).contains("Screen 80 Hz (asked for 120)"), "and where iOS gives another")
+var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
+check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
+var evenly = paced
+evenly.screenAsked = nil; evenly.toShown = .init(typical: 6.1, worst: 14)
+evenly.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 40); evenly.repeatedMinute = 21
+let evenRows = S.sections(evenly)[0].rows
+check(evenRows.count == 7 && evenRows[3].text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held"
+      && evenRows[3].spoken == "3 refreshes repeated (1 the Mac skipped), longest 16.7 milliseconds, 40 held", "how evenly the frames came: \(evenRows[3])")
+check(evenRows[5].text == "Last minute: 1 dropped · 14 overtaken · 21 repeated · 2 waited for a keyframe · 3 keyframes", "and in the minute: \(evenRows[5].text)")
+evenly.lead = 16.7
+let ledRow = S.sections(evenly)[0].rows[3]
+check(ledRow.text == "3 repeated (1 the Mac skipped) · longest 16.7 ms · 40 held · Even Motion 16.7 ms"
+      && ledRow.spoken == "3 refreshes repeated (1 the Mac skipped), longest 16.7 milliseconds, 40 held, Even Motion 16.7 milliseconds", "Even Motion's lead: \(ledRow)")
+evenly.lead = nil
+evenly.even = .init(repeats: 0, longest: 8.3)
+check(S.sections(evenly)[0].rows[3].text == "0 repeated · longest 8.3 ms", "an even second: \(S.sections(evenly)[0].rows[3].text)")
+evenly.even = .init()
+check(S.sections(evenly)[0].rows.count == 6, "a second in which the picture did not run at the screen's rate says nothing of it")
+func copiedLines(_ figures: S.Figures) -> [String] { S.copied(figures, at: Date(timeIntervalSince1970: 0)).split(separator: "\n").map(String.init) }
+let reasons: [(FramePace.Reason, String)] = [(.setting, "its Frame Rate setting"), (.lowPower, "this iPad’s Low Power Mode"), (.away, "away from home"),
+                                             (.softwareEncoder, "its software encoder"), (.display, "its display")]
+for (reason, words) in reasons { check(S.Copy.reason(reason, device: "iPad") == words, "why: \(S.Copy.reason(reason, device: "iPad"))") }
+var noRate = f; noRate.macRate = nil; noRate.rateReason = .setting
+check(rows("Picture", S.sections(noRate))[1] == "116 fps arriving · 115 shown", "no rate of the Mac's, no reason for it")
+
+// The link and the Mac's frames (Noah, 2026-12-22), each only from a Mac that says it.
+var linked = f
+linked.route = "Wired"; linked.link = "cable"; linked.linkMbps = 480
+linked.captured = 76; linked.encoded = 31; linked.sent = 29; linked.skipped = 45; linked.linkDropped = 2
+linked.targetMbps = 160; linked.askedMbps = 300
+check(rows("Network", S.sections(linked))[0] == "Wired, 480 Mb/s", "the cable's speed: \(rows("Network", S.sections(linked)))")
+check(S.sections(linked).first { $0.title == "Network" }!.rows[0].spoken == "Wired, 480 megabits a second", "and spoken")
+check(rows("Mac", S.sections(linked)).contains("Frames a second: captured 76 · encoded 31 · sent 29 · skipped 45 (encoder busy) · dropped 2 (link busy)"),
+      "the Mac's frames: \(rows("Mac", S.sections(linked)))")
+check(rows("Picture", S.sections(linked)).contains("18.4 Mbps · target 160 (Quality asks 300, the cable carries less) · age 4 ms, worst 11"),
+      "the target a cable holds: \(rows("Picture", S.sections(linked)))")
+check(copiedLines(linked).contains("Wired, 480 Mb/s"), "in the copy too: no name, no address")
+let ways: [(String, String?, Int?, String)] = [
+    ("Wired", "cable", 10_000, "Wired, 10 Gb/s"), ("Wired", "cable", nil, "Wired"), ("Wired", "cable", 0, "Wired"),
+    ("Wi\u{2011}Fi", "cable", 480, "Wi\u{2011}Fi"), ("Wi\u{2011}Fi", "ethernet", 1000, "Wi\u{2011}Fi · Mac on Ethernet, 1 Gb/s"),
+    ("Wi\u{2011}Fi", "ethernet", 2500, "Wi\u{2011}Fi · Mac on Ethernet, 2.5 Gb/s"), ("Wi\u{2011}Fi", "ethernet", nil, "Wi\u{2011}Fi · Mac on Ethernet"),
+    ("Wi\u{2011}Fi", "wifi", nil, "Wi\u{2011}Fi · Mac on Wi\u{2011}Fi"), ("Direct", "direct", nil, "Direct"), ("Wired", "a later word", 480, "Wired"),
+    ("Wired", nil, 480, "Wired")]
+for (route, link, mbps, words) in ways { check(S.routeText(route, link: link, mbps: mbps) == words, "\(route), \(link ?? "nil"): \(S.routeText(route, link: link, mbps: mbps))") }
+var awayLinked = linked; awayLinked.route = "Remote"; awayLinked.remoteHow = "through Tailscale"
+check(rows("Network", S.sections(awayLinked))[0] == "Remote, through Tailscale", "away from home: how, and no link of the Mac's")
+check(S.framesAfter(skipped: 0, sent: 60, dropped: 0) == ["sent 60", "skipped 0", "dropped 0"] && S.framesAfter(skipped: nil, sent: nil, dropped: nil).isEmpty,
+      "nothing lost, no reason; nothing known, nothing said")
+check(S.targetText(300, asked: 300) == "target 300" && S.targetText(300, asked: 160) == "target 300" && S.targetText(30, asked: nil) == "target 30", "a target nothing holds")
+// Both of the Mac's words on its end: the one with the speed, once.
+var bothWays = linked; bothWays.route = "Wi\u{2011}Fi"; bothWays.link = "ethernet"; bothWays.linkMbps = 1000; bothWays.macSide = S.MacSide(cameInOn: "ethernet")
+check(rows("Network", S.sections(bothWays))[0] == "Wi\u{2011}Fi · Mac on Ethernet, 1 Gb/s", "the Mac's end said once: \(rows("Network", S.sections(bothWays)))")
 
 // The Mac's battery only from a Mac that has one.
 check(!rows("Mac").contains { $0.hasPrefix("Battery") }, "no battery row without one")
@@ -345,6 +446,23 @@ check(rows("Mac", S.sections(battery)).last == "Battery 82%, on power", "a Mac w
 var remote = f; remote.route = "Remote"; remote.remoteHow = "through Tailscale"
 check(rows("Network", S.sections(remote)).first == "Remote, through Tailscale", "a remote route with its how")
 check(S.compact(remote).hasSuffix(" · Remote"), "the strip says Remote alone")
+
+// The Mac's end of a session at home, as the Mac says it (kind 16's cameInOn, Noah, 2026-12-22): its Ethernet or its Wi-Fi
+// beside this device's own link; nothing for the cable, Direct, a word from a later Mac, or a Mac that says none.
+var side = f; side.macSide = S.MacSide(cameInOn: "ethernet")
+check(rows("Network", S.sections(side)).first == "Wi\u{2011}Fi, to the Mac’s Ethernet", "over Wi-Fi to the Mac's Ethernet: \(rows("Network", S.sections(side)))")
+check(S.sections(side)[1].rows[0].spoken == "Wi-Fi, to the Mac’s Ethernet", "…spoken")
+check(S.compact(side) == S.compact(f), "the strip says this device's link alone")
+check(S.copied(side, at: Date(timeIntervalSince1970: 0)).contains("Wi\u{2011}Fi, to the Mac’s Ethernet"), "the copy says it too")
+side.macSide = S.MacSide(cameInOn: "wifi")
+check(rows("Network", S.sections(side)).first == "Wi\u{2011}Fi, to the Mac’s Wi\u{2011}Fi", "to the Mac's Wi-Fi")
+side.route = "Wired"; side.macSide = S.MacSide(cameInOn: "ethernet")
+check(rows("Network", S.sections(side)).first == "Wired, to the Mac’s Ethernet", "this device's own Ethernet adapter, to the Mac's Ethernet")
+check([nil, "cable", "direct", "satellite", "Ethernet", ""].allSatisfy { S.MacSide(cameInOn: $0) == nil }, "no words for the cable, Direct, none, or a word not known")
+side.route = "Remote"; side.remoteHow = "through Tailscale"
+check(rows("Network", S.sections(side)).first == "Remote, through Tailscale", "away from home, how it came wins")
+side.route = nil; side.remoteHow = nil
+check(!rows("Network", S.sections(side)).contains { $0.contains("Ethernet") }, "no route: no row for the Mac's end alone")
 check(S.streamingText(.window(app: "Xcode")) == "A window of Xcode" && S.streamingText(.desktop(stop: 2)) == "Desktop 2"
       && S.streamingText(.desktop(stop: nil)) == "The Desktop" && S.streamingText(.nothing) == "Streaming nothing"
       && S.streamingText(.virtualDesktop(width: nil, height: nil, scale: nil, hz: 60)) == "Virtual Desktop · 60 Hz", "what streams")
@@ -405,12 +523,102 @@ check(fields.filter { $0.lowercased().contains("name") } == ["macName"], "the on
 // The numbers.
 check(S.mbps(18.44) == "18.4" && S.mbps(0) == "0" && S.mbps(-3) == "0" && S.mbps(.nan) == "0" && S.mbps(123.6) == "124" && S.mbps(99.94) == "99.9",
       "megabits")
+check(S.mbps(1e300) == "0" && S.mbps(.greatestFiniteMagnitude) == "0" && S.mbps(9e11) == "900000000000", "megabits past any link's: no number, and never the app's end")
 check(S.megabytes(412_345_678) == "412.3" && S.megabytes(-5) == "0.0", "megabytes")
-check(S.number(1) == "1" && S.number(0.75) == "0.75" && S.number(4.1) == "4.1" && S.number(2.006) == "2.01" && S.number(.infinity) == "0", "numbers")
+check(S.number(1) == "1" && S.number(0.75) == "0.75" && S.number(4.1) == "4.1" && S.number(2.006) == "2.01" && S.number(-0.5) == "-0.5", "numbers")
+// A Mac's figures come as it sends them (kind 58, kind 16's captureScale): one too large to count with ended the app.
+for v in [Double.nan, .infinity, -.infinity, 1e300, -1e300, 1e19, -1e19, .greatestFiniteMagnitude, 1e12] { check(S.number(v) == "–", "no measurement: \(v) reads \(S.number(v))") }
+check(S.number(9.99e11) == "999000000000" && S.number(1e-300) == "0" && S.number(-0.0) == "0", "the largest that is one, the smallest, and nothing")
+check(S.jitter([0, 1e300]) == nil && S.jitter([0, .infinity]) == nil && S.jitter([.nan, 1]) == nil, "jitter of what are no times: none")
 check(S.history(Array(repeating: 1, count: 60), adding: 9).count == 60 && S.history(Array(repeating: 1, count: 60), adding: 9).last == 9
       && S.history([], adding: -4) == [0], "the minute's history: 60 at most, newest last, never below 0")
 check(S.jitter([]) == nil && S.jitter([5]) == nil && S.jitter([5, 9, 7]) == 3 && S.jitter([10, 10, 10]) == 0, "jitter: the average change")
 check(S.timestamp(Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!) == "1970-01-01 00:00:00 +0000", "the time")
+
+// Drawn, and the Apps list over the picture (review-071-ios-ui, 2).
+check(S.draws(switchOn: true, appsListOpen: false), "on: drawn")
+check(!S.draws(switchOn: true, appsListOpen: true), "the Apps list open: away, or it lay over the search box and took its taps")
+check(!S.draws(switchOn: false, appsListOpen: false) && !S.draws(switchOn: false, appsListOpen: true), "off: never")
+
+// The device's battery monitoring, one for the app, an overlay a window (review-071-ios-ui, 13).
+do {
+    var h = S.Holders()
+    check(h.hold() && !h.hold(), "on with the first window's overlay, not again with the second")
+    check(!h.release() && h.release(), "off with the last, not the first, to go")
+    check(!h.release() && h.count == 0, "one release too many: nothing")
+    check(h.hold(), "and on again with the next")
+}
+
+
+// MARK: The microphone (Noah, 2026-12-22: "a microphone visualization as well if that feature is enabled")
+
+for bits in 0..<8 {
+    check(S.hears(shared: bits & 1 != 0, recording: bits & 2 != 0, macUses: bits & 4 != 0) == (bits == 7),
+          "the microphone shows only shared, recording and heard by the Mac: \(bits)")
+}
+check(!S.sections(f).contains { $0.title == "Microphone" } && !S.compactSpoken(f).contains("microphone"), "no microphone, nothing said of it")
+var talking = f
+talking.microphone = S.Microphone(codec: "aac-eld", rate: 48_000, channels: 1, bitrate: 64_000, packets: 100, dropped: 3)
+let mic = S.sections(talking).last!
+check(mic.title == "Microphone" && mic.levelAfter == 1 && mic.graphAfter == nil, "the last section, its level after its first row")
+check(mic.rows.map(\.text) == ["AAC-ELD · 48 kHz · mono · 64 kbps", "100 packets a second · 3 dropped in the last minute"], "its rows: \(mic.rows.map(\.text))")
+check(mic.rows.map(\.spoken) == ["AAC-ELD, 48 kilohertz, mono, 64 kilobits a second", "100 packets a second, 3 dropped in the last minute"], "…as VoiceOver reads them")
+check(S.sections(talking).dropLast() == S.sections(f)[...] && S.sections(f).allSatisfy { $0.levelAfter == nil }, "the other sections as without it")
+check(S.compact(talking) == S.compact(f) && S.compactSpoken(talking) == S.compactSpoken(f) + ", the Mac hears the microphone", "the strip's words the same, and said")
+let copiedMic = S.copied(talking, at: Date(timeIntervalSince1970: 0))
+check(copiedMic.contains("\nMicrophone\nAAC-ELD · 48 kHz · mono · 64 kbps\n100 packets a second · 3 dropped in the last minute\n"), "the copy has its numbers")
+check(mic.rows.allSatisfy { !$0.named }, "and names nobody")
+var unheard = f; unheard.microphone = S.Microphone()
+check(S.sections(unheard).last!.rows.map(\.text) == ["0 dropped in the last minute"], "nothing known yet: only what is")
+
+typealias L = MicrophoneLevel
+func tone(_ amplitude: Float, _ n: Int) -> [Float] { (0..<n).map { amplitude * Float(sin(2 * .pi * 440 * Double($0) / 48_000)) } }
+check(L.level(rms: 0) == 0 && L.level(rms: -1) == 0 && L.level(rms: .nan) == 0 && L.level(rms: .infinity) == 0, "silence, and no measurement: 0")
+check(L.level(rms: 1) == 1 && L.level(rms: 0.0005) == 0, "full scale and louder than speech: 1; under the floor: 0")
+check(abs(L.level(rms: pow(10, -35 / 20)) - 0.5) < 1e-4 && abs(L.level(rms: pow(10, -22.5 / 20)) - 0.75) < 1e-4, "even in decibels: -35 dB the middle, -22.5 dB three quarters")
+let even = L.levels(tone(0.1, 4_800))
+check(even.count == 5 && even.allSatisfy { abs($0 - L.level(rms: 0.1 / Float(2).squareRoot())) < 0.01 }, "a steady tone: five even levels")
+let rising = L.levels((0..<5).flatMap { tone(0.01 * pow(2, Float($0)), 960) })
+check(zip(rising, rising.dropFirst()).allSatisfy { $0 < $1 } && rising.count == 5, "a buffer's parts in the order they were heard")
+check(L.levels([]) == [] && L.levels([0.5, 0.5, 0.5]).count == 3 && L.levels(tone(0.1, 4_803)).count == 5, "none for no samples, a short buffer's few, a leftover with the last")
+check(L.levels(Array(repeating: 0, count: 960 * 4) + tone(0.5, 963)).last! > 0.9, "the last part takes what is left over")
+check(L.levels([0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5]).last! > 0.9, "all of what is left over")
+check(L.history([], adding: [1, 2], count: 4) == [0, 0, 1, 2] && L.history([1, 2, 3], adding: [4, 5], count: 4) == [2, 3, 4, 5]
+      && L.history([1, 2, 3], adding: [], count: 2) == [2, 3], "the last levels, nothing before them")
+var peak = L.Peak()
+peak.hear(0.8, after: 0.1)
+for _ in 0..<10 { peak.hear(0.2, after: 0.1) }
+check(peak.value == 0.8, "the loudest stands for a second")
+for _ in 0..<3 { peak.hear(0.2, after: 0.1) }
+check(peak.value < 0.8 && peak.value > 0.5, "then falls: \(peak.value)")
+var under = false
+for _ in 0..<40 { peak.hear(0.2, after: 0.1); under = under || peak.value < 0.2 }
+check(peak.value == 0.2 && !under, "never under the level now, at any step")
+peak.hear(0.9, after: 0.1)
+check(peak.value == 0.9, "a louder one at once")
+check(L.rate([]) == nil && L.rate([(10, 0)]) == nil, "no time, no rate")
+check(L.rate([(90, 1), (110, 1), (100, 1)]) == 100 && L.rate([(100, 0.5)]) == 200, "packets a second over the seconds counted")
+
+// The meter: nothing measured while none is on screen, five levels a buffer while one is, the packets counted either way.
+final class Sink: MicrophoneMeterSink {
+    var got: [[Float]] = []
+    func hear(_ levels: [Float], after seconds: Double) { got.append(levels) }
+}
+func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+let meter = MicrophoneMeter(), sink = Sink()
+meter.heard(tone(0.1, 4_800)); meter.ended(); settle()
+check(sink.got.isEmpty, "no meter on screen: nothing")
+meter.watch(sink, true); meter.heard(tone(0.1, 4_800)); settle()
+check(sink.got == [L.levels(tone(0.1, 4_800))], "on screen: a buffer's levels")
+meter.ended(); settle()
+check(sink.got.last == [0, 0, 0, 0, 0] && sink.got.count == 2, "the recording's end: silence")
+let other = Sink()
+meter.watch(other, true); meter.watch(sink, false); meter.heard(tone(0.2, 4_800)); settle()
+check(sink.got.count == 2 && other.got.count == 1, "one gone, the other still fed")
+meter.watch(other, false); meter.heard(tone(0.2, 4_800)); settle()
+check(other.got.count == 1, "the last gone: nothing again")
+meter.sending(10); meter.sent(true); meter.sending(10); meter.sent(true); meter.sending(4); meter.sent(false)
+check(meter.taken() == (20, 4) && meter.taken() == (0, 0), "packets sent and dropped, since the last look")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

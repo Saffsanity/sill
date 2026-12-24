@@ -1,13 +1,17 @@
-"""Mutants of GamepadHostPolicy.swift and PadReports.swift (Sources/SillHost): each changes one file in one place, is
+"""Mutants of GamepadHostPolicy.swift, PadReports.swift, PadIdentity.swift and PadWatch.swift (Sources/SillHost): each changes one file in one place, is
 compiled with the check by build.sh and must make the check fail. usage: mutants.py WORKTREE"""
-import os, subprocess, sys, tempfile
+import concurrent.futures, os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 P = "Sources/SillHost/GamepadHostPolicy.swift"
 R = "Sources/SillHost/PadReports.swift"
+W = "Sources/SillHost/PadWatch.swift"
+I = "Sources/SillHost/PadIdentity.swift"
 MUTANTS = [
     # Taken or refused
     ("the switch ignored", P, "        if !mac.on { return .off }\n", ""),
     ("a build that can't takes them", P, "        if !mac.canMake { return .notReady }\n", ""),
+    ("the switch said before a build that can't", P, "        if !mac.canMake { return .notReady }\n        if !mac.on { return .off }\n",
+     "        if !mac.on { return .off }\n        if !mac.canMake { return .notReady }\n"),
     ("off console read as locked", P, "        if mac.lock == .offConsole { return .offConsole }\n", ""),
     ("a locked screen takes them", P, "        if mac.lock == .screenLocked { return .locked }\n", ""),
     ("unpaired taken", P, "guard let peer = peers[session], peer.paired, peer.key != nil else { return .unpaired }",
@@ -60,36 +64,102 @@ MUTANTS = [
     ("ry not turned", R, "        put16(flipped(state.ry), at: 11)", "        put16(signed(state.ry), at: 11)"),
     ("−32768 sent", R, "func signed(_ v: Int16) -> UInt16 { UInt16(bitPattern: max(-32767, v)) }", "func signed(_ v: Int16) -> UInt16 { UInt16(bitPattern: v) }"),
     ("big endian", R, "func put16(_ v: UInt16, at i: Int) { r[i] = UInt8(v & 0xFF); r[i + 1] = UInt8(v >> 8) }", "func put16(_ v: UInt16, at i: Int) { r[i + 1] = UInt8(v & 0xFF); r[i] = UInt8(v >> 8) }"),
-    ("the triggers swapped", R, "        put16(state.lt, at: 13)\n        put16(state.rt, at: 15)", "        put16(state.rt, at: 13)\n        put16(state.lt, at: 15)"),
-    ("buttons 17 and 18 lost", R, "r[3] = UInt8((bits >> 16) & 0x03)", "r[3] = 0"),
+    ("the triggers swapped", R, "        put16(state.lt >> 1, at: 13)\n        put16(state.rt >> 1, at: 15)", "        put16(state.rt >> 1, at: 13)\n        put16(state.lt >> 1, at: 15)"),
+    ("a trigger past its axis", R, "put16(state.lt >> 1, at: 13)", "put16(state.lt, at: 13)"),
+    ("the last buttons lost", R, "r[3] = UInt8((bits >> 16) & 0x3F)", "r[3] = UInt8((bits >> 16) & 0x03)"),
+    # The places a reader without a map goes by (Noah, 2026-12-23: "LB maps to the menu button and the menu button maps to LB")
+    ("LB in View's place, as until 2026-12-23", R, ".south, .east, .west, .north, .view, .home, .menu, .leftStick, .rightStick, .leftShoulder, .rightShoulder,",
+     ".south, .east, .west, .north, .leftShoulder, .rightShoulder, .leftStick, .rightStick, .menu, .view, .home,"),
+    ("LB and Menu swapped", R, ".view, .home, .menu, .leftStick, .rightStick, .leftShoulder, .rightShoulder,", ".view, .home, .leftShoulder, .leftStick, .rightStick, .menu, .rightShoulder,"),
+    ("L3 and R3 swapped", R, ".leftStick, .rightStick, .leftShoulder,", ".rightStick, .leftStick, .leftShoulder,"),
+    ("the D-pad as buttons too", R, "        nil, nil, nil, nil, .share,", "        .up, .down, .left, .right, .share,"),
+    ("the right stick and the triggers in each other's places", R, "(.rightX, 0x32), (.rightY, 0x33), (.leftTrigger, 0x34), (.rightTrigger, 0x35),", "(.rightX, 0x33), (.rightY, 0x34), (.leftTrigger, 0x32), (.rightTrigger, 0x35),"),
+    ("the hat's degrees left on the sticks", R, "        0x45, 0x00,                    //   Physical Maximum (0: as the logical)\n", ""),
+    ("the hat's unit left on the sticks", R, "        0x65, 0x00,                    //   Unit (None)\n", ""),
+    ("the places' version as before", R, "package static let version = 2", "package static let version = 1"),
+    # The log's watch
+    ("the log's button numbers one off", I, 'map { "button \\($0 + 1)" }', 'map { "button \\($0)" }'),
+    ("the log without the time held", W, "                s.downAt[button.rawValue] = now\n", ""),
+    ("the log's sticks at every report", W, "rest || now - s.axesAt >= Self.every", "true"),
+    ("the log misses the rest", W, "if axes != s.axes, rest || now", "if axes != s.axes, now"),
+    ("the log's hold starts again at each direction", W, "            if was == 8 { s.hatAt = now }", "            s.hatAt = now"),
+    ("the log never forgets", W, "{ seen[number] = nil }", "{}"),
+    ("the log says Menu for View", W, '(.view, "View (Back)")', '(.view, "Menu (Start)")'),
     ("opposite directions both", R, "let up = held.contains(.up) && !held.contains(.down)", "let up = held.contains(.up)"),
     ("up-right is right", R, "        case (true, true, false, false): return 1", "        case (true, true, false, false): return 2"),
     ("no direction is 0", R, "        default: return 8", "        default: return 0"),
     ("the hat without its null state", R, "        0x81, 0x42,                    //   Input (Data, Variable, Absolute, Null State)", "        0x81, 0x02,                    //   Input (Data, Variable, Absolute, Null State)"),
-    ("17 buttons declared", R, "        0x95, 0x12,                    //   Report Count (18)", "        0x95, 0x11,                    //   Report Count (18)"),
-    ("triggers' maximum read as −1", R, "        0x27, 0xFF, 0xFF, 0x00, 0x00,  //   Logical Maximum (65535)", "        0x26, 0xFF, 0xFF, 0x75, 0x10,  //   Logical Maximum (65535)"),
+    ("21 buttons declared", R, "        0x95, 0x16,                    //   Report Count (22)", "        0x95, 0x15,                    //   Report Count (22)"),
+    ("the axes' maximum read as −1", R, "        0x26, 0xFF, 0x7F,              //   Logical Maximum (32767)", "        0x26, 0xFF, 0xFF,              //   Logical Maximum (32767)"),
     ("a collection left open", R, "        0xC0,                          // End Collection", ""),
-    ("another company's vendor", R, "package static let vendorID = 0x1209", "package static let vendorID = 0x045E"),
+    ("the plain controller under another vendor", R, "package static let vendorID = 0x1209", "package static let vendorID = 0x045E"),
+    # The log's triggers
+    ("the log says no trigger's press", W, 'if pull == nil { out.append(who + "\\(name) down") }', ""),
+    ("the log's trigger as far as its last value", W, "most: max(pull?.most ?? 0, value)", "most: value"),
+    ("the log's trigger held from its last value", W, "Pull(at: pull?.at ?? now,", "Pull(at: now,"),
+    ("a trigger never let go in the log", W, "                s.pulls[name] = nil\n", ""),
+    ("a worn trigger pressed", W, "triggerDown = 0.05", "triggerDown = 0.01"),
+    ("LT and RT swapped in the log", W, '[("LT", Double(state.lt) / 65535), ("RT", Double(state.rt) / 65535)]', '[("RT", Double(state.lt) / 65535), ("LT", Double(state.rt) / 65535)]'),
+    ("the log says nothing of a button the controller lacks", W, 'identity.place(button) ?? "not on this controller"', 'identity.place(button) ?? "button 0"'),
+    # The Xbox controller (Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)")
+    ("plain unless the key says xbox", I, 'self = setting == "plain" ? .plain : .xbox', 'self = setting == "xbox" ? .xbox : .plain'),
+    ("the key says nothing", I, 'self = setting == "plain" ? .plain : .xbox', "self = .xbox"),
+    ("another name", I, 'product = "Sill controller"', 'product = "Sill Controller"'),
+    ("the wired product, which speaks another protocol", I, "? 0x0B13 :", "? 0x0B12 :"),
+    ("another vendor", I, "? 0x045E :", "? 0x045F :"),
+    ("no version its maps have", I, "? 0x0517 :", "? 0x0001 :"),
+    ("a virtual transport, which game libraries read as a cable's", I, '? "Bluetooth Low Energy" :', '? "Virtual" :'),
+    ("USB, which macOS's reader turns away", I, '? "Bluetooth Low Energy" :', '? "USB" :'),
+    ("the plain descriptor under the Xbox identity", I, "? XboxReports.descriptor :", "? PadReports.descriptor :"),
+    ("the plain reports under the Xbox identity", I, "self == .xbox ? XboxReports.report(for: state) : PadReports", "self == .plain ? XboxReports.report(for: state) : PadReports"),
+    ("the Xbox report without its gaps", I, ".south, .east, nil, .west, .north, nil, .leftShoulder, .rightShoulder, nil, nil, .view,", ".south, .east, .west, .north, .leftShoulder, .rightShoulder, nil, nil, nil, nil, .view,"),
+    ("the Xbox LB and RB swapped", I, ".leftShoulder, .rightShoulder, nil, nil,", ".rightShoulder, .leftShoulder, nil, nil,"),
+    ("the Xbox View and Menu swapped", I, "nil, nil, .view, .menu,", "nil, nil, .menu, .view,"),
+    ("the Xbox L3 and R3 swapped", I, ".home, .leftStick, .rightStick,", ".home, .rightStick, .leftStick,"),
+    ("the Xbox button where L3 is", I, ".menu, .home, .leftStick, .rightStick,", ".menu, .leftStick, .home, .rightStick,"),
+    ("the Xbox triggers swapped", I, "put16(state.lt >> 6, at: 9)\n        put16(state.rt >> 6, at: 11)", "put16(state.rt >> 6, at: 9)\n        put16(state.lt >> 6, at: 11)"),
+    ("the Xbox triggers past 10 bits", I, "put16(state.lt >> 6, at: 9)", "put16(state.lt >> 5, at: 9)"),
+    ("the Xbox RT half way at the most", I, "put16(state.rt >> 6, at: 11)", "put16(state.rt >> 7, at: 11)"),
+    ("the Xbox sticks signed", I, "v <= -32767 ? 0 : UInt16(Int(v) + 32768)", "UInt16(bitPattern: v)"),
+    ("the Xbox sticks short of one end", I, "v <= -32767 ? 0 : UInt16(Int(v) + 32768)", "UInt16(Int(v) + 32768)"),
+    ("the Xbox left stick's y not turned", I, "put16(stick(down(state.ly)), at: 3)", "put16(stick(state.ly), at: 3)"),
+    ("the Xbox right stick's y not turned", I, "put16(stick(down(state.ry)), at: 7)", "put16(stick(state.ry), at: 7)"),
+    ("the Xbox sticks in each other's places", I, "put16(stick(state.lx), at: 1)", "put16(stick(state.rx), at: 1)"),
+    ("the Xbox D-pad from 0", I, "return h == 8 ? 0 : h + 1", "return h"),
+    ("the Xbox Share lost", I, "r[16] = state.held.contains(.share) ? 1 : 0", "r[16] = 0"),
+    ("the Xbox report without Share's byte", I, "package static let reportLength = 17", "package static let reportLength = 16"),
+    ("AC Back in Record's place in the descriptor", I, "0x05, 0x0C, 0x0A, 0xB2, 0x00,", "0x05, 0x0C, 0x0A, 0x24, 0x02,"),
+    ("Brake lost from the descriptor", I, "0x05, 0x02, 0x09, 0xC5,", "0x05, 0x02, 0x09, 0xC6,"),
 ]
-caught = 0
-for name, rel, old, new in MUTANTS:
+# MUTANTS_ONLY=<text>[,<text>]: only the mutants of the files whose path holds one of them; MUTANTS_JOBS=<n>: that many at a time.
+if os.environ.get("MUTANTS_ONLY"):
+    MUTANTS = [m for m in MUTANTS if any(t in m[1] for t in os.environ["MUTANTS_ONLY"].split(","))]
+
+
+def tried(mutant):
+    """Whether the check caught it, and what to say."""
+    name, rel, old, new = mutant
     src = open(os.path.join(WT, rel)).read()
-    if src.count(old) != 1:
-        print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
+    if src.count(old) != 1: return False, f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"
     with tempfile.TemporaryDirectory() as t:
         exe = os.path.join(t, "c")
         mf = os.path.join(t, os.path.basename(rel)); open(mf, "w").write(src.replace(old, new, 1))
-        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"{os.path.basename(rel)}={mf}"], capture_output=True, text=True)
-        if not os.path.exists(exe): print(f"{name}: did not compile"); continue
+        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"{os.path.basename(rel)}={mf}"], capture_output=True, text=True,
+                       env={**os.environ, "CHECK_OPT": "-Onone"})
+        if not os.path.exists(exe): return False, f"{name}: did not compile"
         try:
             r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
-            caught += 1; print(f"{name}: caught (timed out)"); continue
+            return True, f"{name}: caught (timed out)"
         failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
-        if r.returncode != 0:
-            caught += 1
-            print(f"{name}: caught ({len(failed)} FAIL lines; first: {failed[0][:150] if failed else r.stdout.strip()[-150:]})")
-        else:
-            print(f"{name}: SURVIVED")
+        if r.returncode == 0: return False, f"{name}: SURVIVED"
+        return True, f"{name}: caught ({len(failed)} FAIL lines; first: {failed[0][:150] if failed else r.stdout.strip()[-150:]})"
+
+
+caught = 0
+with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("MUTANTS_JOBS") or 1)) as pool:
+    for ok, line in pool.map(tried, MUTANTS):
+        caught += ok
+        print(line, flush=True)
 print(f"mutants caught: {caught} of {len(MUTANTS)}")
 sys.exit(0 if caught == len(MUTANTS) else 1)

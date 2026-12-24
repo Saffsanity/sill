@@ -25,6 +25,8 @@ enum SourceChange {
         case windowClosed
         /// The window left the Mac's window list but is still open (#346's suspect): off the list for three looks.
         case leftList
+        /// The window was minimized to the Dock: it is listed still, and the Desktop shows in its place.
+        case minimized
         /// The window's tab moved to another window, which streams now.
         case tabMoved
         /// The capture stopped and Sill gave up restarting it.
@@ -41,6 +43,10 @@ enum SourceChange {
         case unlocked
         /// The source asked for could not start (`target`: what was asked for), so nothing streams.
         case couldNotStart(target: String)
+        /// The Desktop shows for a device's Get Files, with the Mac's Open panel in it (PickPanel).
+        case openPanel(device: String)
+        /// That panel is closed: what streamed before it comes back.
+        case openPanelClosed
         /// Sill is quitting.
         case quitting
         /// A path that gave no reason, named by its function.
@@ -66,6 +72,7 @@ enum SourceChange {
         case .launched: "an app opened from a device showed its window"
         case .windowClosed: "the window closed"
         case .leftList: "the window left the Mac's window list, though it is still open"
+        case .minimized: "the window was minimized"
         case .tabMoved: "the window's tab moved to another window"
         case .captureStopped: "the capture stopped and could not be restarted"
         case .captureBack: "the capture came back"
@@ -74,6 +81,8 @@ enum SourceChange {
         case .locked: "the Mac is locked"
         case .unlocked: "the Mac unlocked"
         case .couldNotStart(let target): "\(target) could not start"
+        case .openPanel(let device): "\(device) asked for files, and the Mac's Open panel shows there"
+        case .openPanelClosed: "the Mac's Open panel is closed"
         case .quitting: "Sill is quitting"
         case .other(let caller): "the host's own reason (\(caller))"
         }

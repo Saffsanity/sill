@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Network
 import QuartzCore
@@ -41,6 +42,12 @@ struct FoundMac: Identifiable, Hashable {
     /// a session that lost the cable dials it on (`wifiDial`); nil for none, for a Direct row and for
     /// a Remote row.
     let wifi: NWInterface?
+    /// Its wired interface is the USB cable, not an Ethernet adapter of this device's (DiscoveryPolicy.isUSB).
+    let usb: Bool
+    /// Where the Mac's own Ethernet is dialled (DiscoveryPolicy.ethernetDial), with this device's interface to it: a paired
+    /// Mac on Ethernet and Wi-Fi at once says so in its record. Nil for every other row, dialled as before.
+    let ethernet: DiscoveryPolicy.EthernetDial?
+    let ethernetInterface: NWInterface?
     /// How the Mac's home door speaks, from its TXT record's `p` (HomeDoorTXT, docs/home-pairing-plan.md
     /// §7.3): plain, TLS for paired devices only, or TLS for any device. What a tap on the row and
     /// the automatic reconnect do follows from it (DiscoveryPolicy.homeDial). `.plain` for a Remote row.
@@ -54,8 +61,10 @@ struct FoundMac: Identifiable, Hashable {
 
     init(name: String, endpoint: NWEndpoint?, route: Route, macID: String? = nil, savedByName: String? = nil,
          carriesTag: Bool = false, method: DiscoveryPolicy.Method? = nil, wired: NWInterface? = nil, wifi: NWInterface? = nil,
+         usb: Bool = true, ethernet: DiscoveryPolicy.EthernetDial? = nil, ethernetInterface: NWInterface? = nil,
          door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil, version: String? = nil) {
         self.version = version
+        self.usb = usb; self.ethernet = ethernet; self.ethernetInterface = ethernetInterface
         self.name = name; self.endpoint = endpoint; self.route = route; self.macID = macID; self.savedByName = savedByName
         self.carriesTag = carriesTag
         self.method = method; self.wired = wired; self.wifi = wifi
@@ -88,41 +97,6 @@ enum SessionRoute: Equatable {
     case remote(RemoteRoute)
 
     var isRemote: Bool { if case .remote = self { return true }; return false }
-}
-
-/// A remote session's way in, from the winning address and the path it took.
-enum RemoteRoute: Equatable {
-    /// The path went through a tunnel: the VPN's service name when the address carried one.
-    case vpn(String?)
-    /// An internet-kind address (a port forward).
-    case internet
-    /// Anything else: an address reached directly (the tests' 127.0.0.1, a LAN address).
-    case address
-
-    /// Through a VPN or over the internet this device asks for at most 60 fps (§7.6): half the data
-    /// of a 120 fps stream, on the link that is usually the slow part. By address (a LAN address,
-    /// the tests' loopback) runs as at home.
-    var capsFrameRate: Bool { self != .address }
-
-    /// "through Tailscale", "through your VPN", "over the internet", "by address".
-    var phrase: String {
-        switch self {
-        case .vpn(let name?): return "through \(name)"
-        case .vpn(nil): return "through your VPN"
-        case .internet: return "over the internet"
-        case .address: return "by address"
-        }
-    }
-
-    /// What `SavedMac.lastRoute` keeps: "Tailscale", "your VPN", "the internet", "by address".
-    var saved: String {
-        switch self {
-        case .vpn(let name?): return name
-        case .vpn(nil): return "your VPN"
-        case .internet: return "the internet"
-        case .address: return "by address"
-        }
-    }
 }
 
 /// Finds Macs over Bonjour, connects, and splits the byte stream into messages.
@@ -170,15 +144,19 @@ final class StreamClient: ObservableObject {
     /// (`remoteRoute`), and such a session never follows a path here (DiscoveryPolicy.pathPlan).
     @Published var route: DiscoveryPolicy.Method?
     /// A remote session's way in (the panel's route line, "Connected through Tailscale · 48 ms",
-    /// the 60 fps request and the slow-link callout); nil at home and while disconnected. Set at
+    /// the frame rate request and the slow-link callout); nil at home and while disconnected. Set at
     /// its first window list, with `connected`.
     @Published var remoteRoute: RemoteRoute?
 
     // Remote access (StreamClient+Remote.swift). Published on main; the DEBUG harness seeds them.
     /// The Macs this device paired with (SavedMacs), persisted in `SavedMacs.defaultsKey`.
-    @Published var savedMacs: [SavedMac] = []
+    @Published var savedMacs: [SavedMac] = [] {
+        didSet { macTrustChanged() }      // paired with, or forgotten, while its session runs (StreamClient+Trust)
+    }
     /// Custom group names assigned to saved Macs (ConnectionList), persisted in `ConnectionList.groupsKey`.
     @Published var macGroups: [String: String] = [:]
+    /// This device's favorite apps on each Mac (FavoriteApps), persisted in `FavoriteApps.key`; the connected Mac's: `favorites`.
+    @Published var favoriteApps = FavoriteApps.decode(UserDefaults.standard.dictionary(forKey: FavoriteApps.key))
     /// Last-stream preview pictures for saved Macs (ConnectionList), stored in Caches/SillPreviews: those
     /// shown, which is none while the list shows (the files stay: `syncPreviews`).
     @Published var macPreviews: [String: UIImage] = [:]
@@ -193,6 +171,13 @@ final class StreamClient: ObservableObject {
     /// This connection's latest kind 18 when its signature checked, with the key that signed it:
     /// what tells a pairing made over this session (the overlay) whether it paired this very Mac.
     var macInfoVerified: (info: MacInfo, fingerprint: Data)?
+    /// The key the session's connection showed in its handshake, and what follows from it (StreamClient+Trust, MacTrust):
+    /// nil before it is ready, on a plain connection and between sessions.
+    var sessionKey: Data?
+    /// The saved Mac last said to be this session's (`macTrustChanged`), and the Mac's last kind 16 as it came, read
+    /// through MacTrust.heard each time the first changes.
+    var macTrustSaid: String?
+    var settingsAsSent: HostSettingsState?
     /// When this connection's first kind 18 arrived (the panel hides Away from home without one).
     @Published var macInfoAt: Date?
     /// Pairing, as the Add a Mac card, the home card and the overlay show it.
@@ -291,6 +276,8 @@ final class StreamClient: ObservableObject {
         }
     }
     @Published var thumbnails: [UInt32: UIImage] = [:] // by window ID
+    /// What each was made from, as it came, to know the same one again. Main thread.
+    private var thumbnailData: [UInt32: Data] = [:]
     @Published var icons: [String: UIImage] = [:]      // by bundle ID
     @Published var apps: [AppInfo] = []                // installed apps, for "All apps"
 
@@ -304,10 +291,14 @@ final class StreamClient: ObservableObject {
     /// Bumped once per answer that refused something: the panel plays the warning haptic and
     /// announces it.
     @Published var settingsRefusals = 0
-    /// When this connection became ready (a remote one: its first window list, since with TLS 1.3
-    /// the device is ready before the Mac has judged its certificate); nil while disconnected. The
-    /// panel gives the first state two seconds before it calls the Mac an older one.
-    @Published var connectedAt: Date?
+    /// When this session's connection became ready (a remote one: its first window list, since with TLS 1.3
+    /// the device is ready before the Mac has judged its certificate), and when the session did, which a move to
+    /// another connection keeps (SessionClock); nil while disconnected.
+    @Published var sessionClock = SessionClock()
+    /// The connection's: the panel gives its first state two seconds before it calls the Mac an older one.
+    var connectedAt: Date? { sessionClock.connectedAt }
+    /// The session's: what it does once is marked by it (StreamScreen).
+    var sessionBeganAt: Date? { sessionClock.beganAt }
     /// The next pick's token: strictly increasing for the life of the process, never reset, so an
     /// answer can never be taken for one to an earlier connection's pick.
     private var settingsToken = 1
@@ -374,6 +365,9 @@ final class StreamClient: ObservableObject {
     /// Where the sprite's tip goes, a fraction of the video frame, or nil to hide it: the display
     /// view's `setPointer`, set by `StreamView.wirePointer`. Up to 120 times a second. Main thread.
     var onPointerChange: ((CGPoint?) -> Void)?
+    /// Keyboard for Text Fields: what the session says of the Mac's text fields and of the person's clicks, for the stream
+    /// screen's keyboard (TextFieldKeyboardLink). Set by StreamScreen. Main thread.
+    var onTextField: ((TextFieldEvent) -> Void)?
     /// Something that may move the Mac's caret is about to go to the Mac: a click or a key going down
     /// (TextInputRules.movesCaret), whichever view sent it, a pick, a launch, a window's button, a menu
     /// item or a gesture. Called before it is queued, so what the stream screen's input view sends of a
@@ -416,6 +410,14 @@ final class StreamClient: ObservableObject {
         PictureInPictureHub.shared.used(self)     // with several windows, the one used last offers it (#291)
         MicrophoneHub.shared.used(self)           // …and sends the microphone
     }
+    /// This device's lines waiting for the Mac's log, the newest few, each in one report (ClientStats.note).
+    private var notesForMac: [String] = []
+    func noteForMac(_ text: String) { notesForMac = Array((notesForMac + [text]).suffix(5)) }
+    /// The next one to send; none to a Mac this device is not paired with.
+    func takeNoteForMac() -> String? {
+        guard sessionPinnedMacID != nil, !notesForMac.isEmpty else { return nil }
+        return notesForMac.removeFirst()
+    }
     /// The tour is on screen (StreamScreen): nothing this device does reaches the Mac as input
     /// meanwhile. The one input it makes on its own, the pointer's move to the middle of a new frame
     /// size (`pointerFrameChanged`), waits for the pause to end, and goes then only if this device
@@ -442,8 +444,9 @@ final class StreamClient: ObservableObject {
     }
     /// What the automatic tour decided (TourPolicy.nextSession): this session's, kept here rather
     /// than with the stream screen, which goes with its session, so the automatic reconnect's
-    /// session can go on with it. StreamScreen reads and writes it. Main thread.
-    var tourSession = TourSession()
+    /// session can go on with it. StreamScreen reads and writes it. Published: Start in Full Screen waits for its
+    /// decision (FullScreenPolicy.Start). Main thread.
+    @Published var tourSession = TourSession()
 
     /// A session is connected (markConnected, remoteSessionReady), `reconnected` when the automatic
     /// reconnect made it: the tour's decision and the device's auto-lock hold both carry the session
@@ -476,9 +479,10 @@ final class StreamClient: ObservableObject {
 
     // The Mac's sound (kind 43; docs/audio-plan.md §7.5, StreamClient+Audio.swift, AudioOutput).
     /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default): local, remembered
-    /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), never sent to the Mac. Main thread.
+    /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), told to the Mac only as the
+    /// sound not taken now (`updateTakes`), so it is not sent. Main thread.
     @Published var soundMuted = UserDefaults.standard.bool(forKey: StreamClient.soundMutedKey) {
-        didSet { if soundMuted != oldValue { sound.setMuted(soundMuted) } }
+        didSet { if soundMuted != oldValue { sound.setMuted(soundMuted); updateTakes() } }
     }
     /// Whether the Mac had sound (`macHasSound`) when a move handed the session over: the panel's Mute
     /// switch stays until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
@@ -499,8 +503,33 @@ final class StreamClient: ObservableObject {
     /// What this device measured over the last second: frames, frame age and round trip. The
     /// network queue closes a window every second while connected and publishes it here; nil
     /// before the first one closes and after a disconnect. The HUD shows it, and
-    /// `ClientStatsReporter` sends each one to the host exactly once. Main thread.
-    @Published private(set) var linkStats: LinkStats?
+    /// `ClientStatsReporter` sends each one to the host exactly once. Announced by `linkSecond` alone, to the
+    /// few that show it: published here, it drew the whole stream screen again every second for figures nobody
+    /// saw (the battery audit's A5). Main thread.
+    private(set) var linkStats: LinkStats? {
+        get { linkSecond.stats }
+        set { linkSecond.stats = newValue }
+    }
+    let linkSecond = LinkSecond()
+
+    /// Settings covers the stream screen, from its opening until it has gone (SettingsCovers). Meanwhile what only the
+    /// screen under it shows is not published: each publish draws that whole screen and Settings anew, which is a frame or
+    /// more late in whatever Settings is moving (Noah, 2026-12-23: "The settings menu looks low frame rate when it appears and
+    /// is in use"). The windows' pictures wait here and are shown as Settings goes. Main thread.
+    var underSettings = false {
+        didSet {
+            guard !underSettings, !waitingThumbnails.isEmpty else { return }
+            let live = Set(windows.map(\.id)), came = waitingThumbnails.filter { live.contains($0.key) }
+            waitingThumbnails = [:]
+            if !came.isEmpty { thumbnails.merge(came) { $1 } }
+        }
+    }
+    private var waitingThumbnails: [UInt32: UIImage] = [:]
+
+    /// A window's new picture. Main thread.
+    func showThumbnail(_ image: UIImage, of window: UInt32) {
+        if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }
+    }
 
     /// The Settings panel's slow-link callout (docs/remote-access-plan.md §7.11): on a remote route,
     /// the median of the last five one-second round-trip medians is over 250 ms
@@ -508,6 +537,11 @@ final class StreamClient: ObservableObject {
     @Published private(set) var slowLink = false
     /// The last five seconds' round-trip medians that had a pong, oldest first. Main thread.
     private var recentRttMedians: [Int] = []
+
+    /// The last second's measurements, an object of their own so that only what shows them follows them.
+    final class LinkSecond: ObservableObject {
+        @Published fileprivate(set) var stats: LinkStats?
+    }
 
     /// One second of measurements.
     struct LinkStats: Equatable {
@@ -531,6 +565,8 @@ final class StreamClient: ObservableObject {
         var keyframes = 0
         var waited = 0
         var received: Int64 = 0
+        /// What became of the second's frames between arriving and the screen (FramePace, FrameClock).
+        var pace: FramePace.Second? = nil
     }
 
     /// The typical and the worst of one second's samples, in whole milliseconds.
@@ -570,6 +606,14 @@ final class StreamClient: ObservableObject {
         didSet { if oldValue != pictureInPictureOffered { routeSmoothing() } }
     }
 
+    /// The curve of the picture that streams, as its own format says (HEVCDisplayView.onHDR): `off` is today's 8-bit one. The
+    /// system's layer alone draws an HDR one, whatever Picture Smoothing says. Main thread.
+    @Published private(set) var hdrPicture = HDRChoice.off {
+        didSet { if oldValue.isOn != hdrPicture.isOn { routeSmoothing() } }
+    }
+    /// The notice when the Mac's encoder can't hold the rate in HDR (HDRNotice), of this session. Main thread.
+    @Published var hdrNotice = HDRNotice()
+
     /// Picture Smoothing (PictureSmoothing): Automatic draws with the system's video layer, today's path exactly;
     /// every other level with Sill's own renderer and that level's filter. A change between those levels draws
     /// the last frame again; a change of who draws starts at a keyframe (`HEVCDisplayView.useRoute`). Main thread.
@@ -593,7 +637,7 @@ final class StreamClient: ObservableObject {
     /// frames on the stream's queue. From the level, Picture in Picture's offer and its state. Main thread.
     func routeSmoothing() {
         let route = PictureSmoothing.route(smoothing, metal: smoothingRenderer != nil, pipOffered: pictureInPictureOffered,
-                                           pipActive: pictureInPictureState.active)
+                                           pipActive: pictureInPictureState.active, hdr: hdrPicture.isOn)
         // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
         let handover = PictureSmoothing.handover(from: smoothingRoute, to: route)
         smoothingRoute = route
@@ -603,7 +647,7 @@ final class StreamClient: ObservableObject {
         queue.async { view.useRoute(system: route.system, own: own, handover: handover) }
     }
     /// The route last told to the display view. Main thread.
-    private var smoothingRoute = PictureSmoothing.Route.systemOnly
+    private(set) var smoothingRoute = PictureSmoothing.Route.systemOnly
 
     /// When the device asks the Mac for a keyframe after its picture was interrupted (issue #101).
     /// Main thread.
@@ -619,6 +663,7 @@ final class StreamClient: ObservableObject {
         let view = HEVCDisplayView(frame: .zero)
         view.renderQueue = queue
         view.onVideoSize = { [weak self] size in self?.videoSize = size }
+        view.onHDR = { [weak self] curve in self?.hdrPicture = curve }
         // The picture interrupted, then back (HEVCDisplayView.checkLayer): KeyframeRecovery decides
         // when to ask the Mac for a keyframe, which a still window never sends by itself.
         view.onNeedsKeyframe = { [weak self] in
@@ -637,9 +682,10 @@ final class StreamClient: ObservableObject {
             }
         }
         onParameterSets = { ps in view.apply(ps) }
-        onFrame = { data, isKey in view.enqueue(data, isKeyframe: isKey) }
+        onFrame = { data, isKey, stamp in view.enqueue(data, isKeyframe: isKey, stamp: stamp) }
         onBlank = { view.blank() }
         takeWaited = { view.takeWaited() }
+        takePace = { view.clock.close(elapsed: $0) }
         return view
     }()
     /// On `queue`: the picture removed until the next keyframe (a locked Mac, docs/locked-mac-plan.md).
@@ -648,6 +694,8 @@ final class StreamClient: ObservableObject {
     /// On `queue`: the frames the display view threw away waiting for a keyframe since the last call (Stats for Nerds);
     /// nil until the display view exists.
     private var takeWaited: (() -> Int)?
+    /// On `queue`: what became of the frames of the second that just ended, this long (FrameClock); nil as `takeWaited`.
+    private var takePace: ((Double) -> FramePace.Second)?
 
     var onParameterSets: ((ParameterSets) -> Void)? {
         didSet {
@@ -661,7 +709,7 @@ final class StreamClient: ObservableObject {
             }
         }
     }
-    var onFrame: ((_ data: Data, _ isKeyframe: Bool) -> Void)?
+    var onFrame: ((_ data: Data, _ isKeyframe: Bool, _ stamp: Double) -> Void)?
 
     // Discovery (main thread). Two browsers: the network one always runs and never uses
     // peer-to-peer; the nearby one runs only when DiscoveryPolicy says, never while connected.
@@ -783,13 +831,16 @@ final class StreamClient: ObservableObject {
     private struct Move {
         let connection: NWConnection
         let kind: MoveKind
+        /// Its dial is of the Mac's own Ethernet (`FoundMac.ethernet`).
+        let ethernet: DiscoveryPolicy.EthernetDial?
     }
     /// What a move does: brings a session over AWDL to the network (`fromDirect`,
     /// `moveToNetworkIfListed`), or, `followBestPath`'s, one over Wi-Fi to the cable that came
-    /// (`toCable`) or one over the cable that went to Wi-Fi (`toWifi`), or brings a session through the
+    /// (`toCable`) or from the Mac's Wi-Fi to its Ethernet (`toEthernet`), one over the cable that went
+    /// to the network, or off the Mac's Ethernet that went (`toWifi`), or brings a session through the
     /// remote door home to the network door once the network lists its Mac (`fromRemote`,
     /// `moveHomeIfListed`, docs/remote-bundle-plan.md §7).
-    private enum MoveKind { case fromDirect, toCable, toWifi, fromRemote }
+    private enum MoveKind { case fromDirect, toCable, toEthernet, toWifi, fromRemote }
     /// A move is under way, or carries on a session whose connection has gone (`sessionDead`): the
     /// automatic reconnect (StreamClient+Remote's `reconnectIfListed`) never runs meanwhile, so it
     /// cannot dial beside the move. Main thread.
@@ -876,6 +927,22 @@ final class StreamClient: ObservableObject {
     private var failedUps: (listing: Double, count: Int)?
     /// The plan's next look: the cable's 2 s, the hysteresis, the pong silence mark.
     private var pathCheck: DispatchWorkItem?
+
+    // The Mac's own Ethernet (DiscoveryPolicy, "The Mac's Ethernet"). Main thread.
+    /// Which Macs' rows say one now, and since when; and those that did not answer this device, since Sill opened: left out
+    /// of a tap's and a reconnect's dial for a while, and tried less and less often by a session.
+    private var ethernets = DiscoveryPolicy.EthernetSightings()
+    private var ethernetMisses = DiscoveryPolicy.EthernetMisses()
+    /// The connection a session is being dialled on at the Mac's Ethernet, until it is ready or gives way.
+    private var ethernetDialing: (connection: NWConnection, dial: DiscoveryPolicy.EthernetDial)?
+    /// What this session's connection was dialled at when that was the Mac's Ethernet, and when it became the session's.
+    private var sessionEthernet: DiscoveryPolicy.EthernetDial?
+    private var sessionSince: Double?
+    /// Its Mac's row has said one this session (DiscoveryPolicy.pathRoute's `offered`).
+    private var ethernetOffered = false
+    /// The sighting the last move to it went to, and the one a move found to reach another Mac, or another launch of Sill.
+    private var ethernetListing: Double?
+    private var refusedEthernet: Double?
     /// After a move without a fence, what the session was watching: the Mac may have counted no
     /// device for a moment (the old connection closed before the new one came), and at zero devices
     /// it stops the stream (a staged window goes home). The new connection's first window list picks
@@ -1049,7 +1116,32 @@ final class StreamClient: ObservableObject {
     /// this connection asked (StatsForNerds.ask), the Mac's last figures (kind 58) with when they came, and the keyframes
     /// this session asked for. Main thread; cleared with the session.
     var hostStats: Int?
+    /// Whether this session's Mac takes part in a Connection Test (`WindowList.connectionTest`, kind 62); nil from a Mac before
+    /// it, with which this device tests its own side. Cleared with the session.
+    @Published var hostConnectionTest: Int?
+    /// Connection Test (docs/connection-test-plan.md), made when its page is first opened.
+    @MainActor private(set) lazy var connectionTester: ConnectionTester = {
+        let tester = ConnectionTester(self)
+        testerStops = { [weak tester] in MainActor.assumeIsolated { tester?.stop() } }
+        testerHears = { [weak tester] stats in MainActor.assumeIsolated { if tester?.running == true { tester?.second(stats) } } }
+        return tester
+    }()
+    /// The session ended; a second closed: nil until the page is first opened. Main thread.
+    private var testerStops: (() -> Void)?
+    private var testerHears: ((LinkStats) -> Void)?
     var statsAsked = false
+    /// The window list's `deviceTakes`, and what this connection's Mac was last told this device takes (kind 65,
+    /// DeviceTakes): everything, as each connection starts. Main thread.
+    private var hostTakes: Int?
+    private var takesSaid = DeviceTakes.everything
+    /// Sill has been away for `BackgroundStay.settle` with nothing keeping it running, and the look that says so.
+    private var leftSill = false
+    private var leaveWork: DispatchWorkItem?
+    /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
+    /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
+    /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
+    @Published var hostTextFocus: Int?
+    var textFocusStopped = false
     var macStats: (figures: MacStats, at: TimeInterval)?
     var keyframeAsks = 0
     @Published var hostProtocol: Int?
@@ -1061,6 +1153,18 @@ final class StreamClient: ObservableObject {
     /// (`WindowList.pinch`: `InputEvent.magnify` and `.rotate`, PinchRouting); nil from a Mac before it,
     /// which is sent neither. Cleared with the session.
     @Published var hostPinch: Int?
+    /// Whether this session's Mac takes a switch of its input source (`WindowList.inputSource`: 1, InputSource), and
+    /// whether its own Caps Lock switches it (`capsLockSwitches`), which Settings' Caps Lock row says (issue #482). Nil
+    /// and false from a Mac before them and while it is locked. Cleared with the session.
+    var hostInputSource: Int?
+    @Published var hostCapsLockSwitches = false
+    /// Both as the hardware keyboard's rules take them.
+    var macSwitching: HardwareKeyMap.Mac {
+        HardwareKeyMap.Mac(takesInputSource: InputSource.macTakes(hostInputSource), capsLockSwitches: hostCapsLockSwitches)
+    }
+    /// Whether this session's Mac takes a press of the function row as its icons say (`WindowList.specialKeys`: 1, SpecialKey);
+    /// nil from a Mac before it and while it is locked, which gets the plain F1 to F12. Cleared with the session.
+    @Published var hostSpecialKeys: Int?
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
     /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
     /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
@@ -1071,6 +1175,11 @@ final class StreamClient: ObservableObject {
     /// Mac that says whether a dictated line break's ⇧Return went to a chat box and types a correction across
     /// one only there; nil from one before it, which is sent no kind 56. Cleared with the session.
     var hostDictatedBreaks: Int?
+    /// Whether this session's Mac says when its apps were last used and updated (`WindowList.appDates`, kind 63): 1 from a
+    /// Mac that does, nil from one before it, whose Last Used and Last Updated the Apps list shows dimmed. And its answers
+    /// in this session, by `AppDates.of`, so the list opened again shows its last order at once. Cleared with the session.
+    @Published var hostAppDates: Int?
+    @Published var appDates: [String: AppDates] = [:]
     /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
     private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
@@ -1081,6 +1190,10 @@ final class StreamClient: ObservableObject {
     /// DesktopPick): 1 from a Mac that does, nil from one before it, whose Bring Windows to the Desktop shows dimmed and
     /// which is sent no kind 54. Cleared with the session.
     @Published var hostDesktopPick: Int?
+    /// Whether this session's Mac starts a device on the Virtual Desktop when its hello asks (`WindowList.desktopStart`,
+    /// DesktopDisplays): 1 from a Mac that does, nil from one before it, whose Start on the Virtual Desktop shows dimmed
+    /// and whose stops the Desktop button counts from the main display. Cleared with the session.
+    @Published var hostDesktopStart: Int?
     /// Whether this session's Mac types a device's password at its own lock screen itself (`WindowList.unlockTyping`,
     /// kind 51, UnlockTyping): 1 from a Mac that does, nil from one before it, which the unlock chip offers nothing
     /// on (UnlockPolicy.hostTypes). Cleared with the session.
@@ -1105,6 +1218,8 @@ final class StreamClient: ObservableObject {
     /// `rectangle.dashed` over "Virtual" on it, and VoiceOver "Virtual Desktop, 3 of 3". Nil from a Mac before it, with its
     /// switch off, or one stop. Cleared with the session.
     @Published var hostDesktopVirtual: Int?
+    /// Whether the Desktop button takes the Mac back from an app in its full screen now (`WindowList.desktopReturns`).
+    @Published var hostDesktopReturns = false
     /// This device's own step (kind 47) waits for the Mac's list that shows where it landed, which VoiceOver
     /// then says ("Display 2 of 3, DELL U2723QE"): the stop shown when the tap went out, and when. Another
     /// device's step moves this button unannounced.
@@ -1129,13 +1244,18 @@ final class StreamClient: ObservableObject {
     /// MicrophoneHub's word: this window is the one, or another of Sill's windows sends the microphone.
     var micChosen = true
     @Published var micOtherWindow = false
-    /// An audio interruption (a call) holds the audio.
-    @Published var micInterrupted = false
-    /// The microphone records and sends now.
+    /// What keeps the microphone from recording though the Mac wants it: a call, or a voice engine that would not start
+    /// (DeviceMicrophone.Hold), and when it is tried again.
+    @Published var micHold = DeviceMicrophone.Hold()
+    /// How often the Mac's word started the recording lately (DeviceMicrophone.Starts). Main thread.
+    var micStarts = DeviceMicrophone.Starts()
+    /// The next look at a call whose end iOS may never say (DeviceMicrophone.Hold.lookEvery).
+    var micLookWork: DispatchWorkItem?
+    /// The microphone is to record and send now (`startMicrophone`), and its engine runs, so it does.
     @Published var micRecording = false
-    /// The voice engine would not start (AudioOutput.onMicrophoneFailed): no microphone until Sill comes back to the
-    /// front or an interruption ends.
-    @Published var micInputFailed = false
+    @Published var micRuns = false
+    /// When it last stopped after it ran (systemUptime): the device's auto-lock counts from it (DeviceMicrophone.lastUse).
+    var micStoppedAt: Double?
     var micCapture: MicrophoneCapture?
     /// Share Camera (kind 46, StreamClient+Camera, docs/camera-plan.md): what this session's Mac takes of the
     /// device's camera (`WindowList.camera`: 1 generation 1, 0 its switch off or Sill Camera not ready; nil from
@@ -1157,6 +1277,18 @@ final class StreamClient: ObservableObject {
     /// device's side of it as the Files rows show it. Cleared with the session.
     @Published var hostSync: Int?
     @Published var syncStatus = DeviceFiles.SyncStatus()
+    /// What the folder's sync did, as the chip says it (SyncNotices, docs/files-sync-plan.md §12): the notice that shows
+    /// now, nil for none; what waits, gathered; and the timer that looks at it again. Main thread.
+    @Published var syncNotice: SyncNotices.Notice?
+    var syncBoard = SyncNotices.Board()
+    var syncBoardLook: DispatchWorkItem?
+    /// The notice whose chip is on the screen, and the last one VoiceOver was told.
+    var syncNoticeOnScreen: Int?
+    var syncNoticeSpoken: Int?
+    #if DEBUG
+    /// The harness's (`-SillSyncNotice`): its notice stays, whatever the board says.
+    var syncNoticeHeld = false
+    #endif
     /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles), kept for
     /// `DeviceFilesCopy.resultLifetime` after it ends.
     @Published var fileOut: OutgoingFiles?
@@ -1185,6 +1317,9 @@ final class StreamClient: ObservableObject {
         files.onDropped = { [weak self] in DispatchQueue.main.async { self?.filesDropped() } }
         files.onIncoming = { [weak self] s in DispatchQueue.main.async { self?.incomingSnapshot(s) } }
         files.onSync = { [weak self] s in DispatchQueue.main.async { if self?.syncStatus != s { self?.syncStatus = s } } }
+        files.onSyncEvents = { [weak self] e in DispatchQueue.main.async { self?.tellSyncBoard { $0.add(e, now: $1) } } }
+        files.onSyncMoving = { [weak self] m in DispatchQueue.main.async { self?.tellSyncBoard { $0.move(m, now: $1) } } }
+        files.onSyncSettled = { [weak self] in DispatchQueue.main.async { self?.tellSyncBoard { $0.settled(now: $1) } } }
         return files
     }()
     /// Why this session's Mac shows nothing of itself (`WindowList.locked`, `offConsole`;
@@ -1212,14 +1347,16 @@ final class StreamClient: ObservableObject {
     }
     /// "Unlocking…"'s timeout.
     private var lockShadeExpiry: DispatchWorkItem?
-    /// The chip "Paste on ‹Mac›" is offered (ClipboardPolicy.offersChip) until it is used, dismissed or
+    /// The chip "Paste on ‹Mac›" is offered (ClipboardPolicy.chipLook) until it is used, dismissed or
     /// its time is up; the stream screen hides it while something is open over the stream.
     @Published var clipboardChip = false
     /// "Sent to ‹Mac›’s clipboard…" or "Too long to send…", for a moment after a Paste.
     @Published var clipboardNote: ClipboardNote?
     /// The stream's recording on this device (#284, docs/recording-plan.md; StreamClient+Recording): its phase and
     /// the light's numbers, and the note after it (its own, never the clipboard's). Main thread.
-    @Published var recording = RecordingStatus()
+    @Published var recording = RecordingStatus() {
+        didSet { if recording.phase != oldValue.phase { updateTakes() } }
+    }
     @Published var recordingNote: RecordingNote?
     /// The recording's recorder, from "1" until its stop; its endings' observers; what its count and its
     /// "Starting…" scheduled (cancelled by a newer generation). Main thread.
@@ -1252,6 +1389,10 @@ final class StreamClient: ObservableObject {
     var clipboardChipShownFor: TimeInterval = 0
     var clipboardChipCountingSince: TimeInterval?
     var clipboardChipAnnounced = false
+    /// The change count the chip was offered for, and the last one's with its time on screen when Sill left or the
+    /// session ended (StreamClient+Clipboard, `settleClipboardChip`).
+    var clipboardChipChange: Int?
+    var clipboardChipSpent: (changeCount: Int, shownFor: Double)?
     var clipboardAppActive = UIApplication.shared.applicationState == .active
     /// A Paste waiting for the pong that says the Mac has read it (ClipboardPolicy.receiptLength), and
     /// its timeout (`receiptWait`).
@@ -1264,21 +1405,19 @@ final class StreamClient: ObservableObject {
     @Published var hostGamepads: Int? { didSet { if hostGamepads != oldValue { gamepadsChanged() } } }
     /// What the Mac makes of this device's controllers (kind 55 type 4): its reason, and each controller's player.
     @Published var padStatus: PadStatus?
-    /// This device's controllers' names by slot (GamepadLink), for Settings' lines.
-    @Published var padNames: [UInt8: String] = [:]
+    /// This device's controllers as Settings lists them (GamepadLink).
+    @Published var padsSeen = GamepadPolicy.Seen()
     /// Sill's window is in front and active, for the controllers (GamepadPolicy.sends). Main thread.
     var gamepadActive = true { didSet { if gamepadActive != oldValue { gamepadsChanged() } } }
     /// Something covers the stream (Settings, the tour, pairing, the drawer, the menus: StreamScreen's takers), for
     /// the controllers. Main thread.
     var gamepadCovered = false { didSet { if gamepadCovered != oldValue { gamepadsChanged() } } }
     /// This device's game controllers (kind 55, StreamClient+Gamepad): read and sent on their own queue.
-    private(set) lazy var gamepads: GamepadLink = {
-        let g = GamepadLink(send: { [weak self] data, taken in self?.link.sendPad(data, taken: taken) ?? false })
-        g.onNames = { [weak self] names in DispatchQueue.main.async { self?.padNames = names } }
-        g.onUse = { [weak self] in DispatchQueue.main.async { self?.gamepadUsed() } }
-        g.onReadings = { [weak self] lines in DispatchQueue.main.async { self?.padReadings.lines = lines } }
-        return g
-    }()
+    private(set) lazy var gamepads: GamepadLink = GamepadLink(
+        send: { [weak self] data, taken in self?.link.sendPad(data, taken: taken) ?? false },
+        onSeen: { [weak self] seen in DispatchQueue.main.async { self?.padsSeen = seen } },
+        onUse: { [weak self] in DispatchQueue.main.async { self?.gamepadUsed() } },
+        onReadings: { [weak self] lines in DispatchQueue.main.async { self?.padReadings.lines = lines } })
     /// The touch controller shows (GamepadPolicy.touchShown; TouchPadLayer). Main thread.
     @Published var touchPadShown = false
     /// The controllers' live readings, for Settings (GamepadLink.onReadings).
@@ -1374,6 +1513,21 @@ final class StreamClient: ObservableObject {
     private var receivedBytes: Int64 = 0
     private var frameAgeSamples: [Double] = []   // ms, one per frame
     private var rttSamples: [Double] = []        // ms, one per pong
+    /// A running Connection Test's ear on this queue; nil at every other time. On `queue`.
+    private var testProbe: ConnectionProbe?
+    func setTestProbe(_ probe: ConnectionProbe?) { queue.async { self.testProbe = probe } }
+    /// One of a Connection Test's own pings: kind 10 as `sendPing`'s, counted by the test. Any thread.
+    func sendTestPing(on c: NWConnection, _ probe: ConnectionProbe) {
+        queue.async {
+            guard c === self.connection, c.state == .ready else { return }
+            let sent = CACurrentMediaTime().bitPattern
+            var v = sent.bigEndian
+            probe.pinged(sent)
+            let message = StreamMessage(kind: .ping, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                        payload: Swift.withUnsafeBytes(of: &v) { Data($0) })
+            c.send(content: message.serialized(), completion: .contentProcessed { _ in })
+        }
+    }
     private var windowOpenedAt = 0.0             // CACurrentMediaTime
     private var windowTimer: DispatchSourceTimer?
     private var pingTimer: DispatchSourceTimer?
@@ -1384,9 +1538,8 @@ final class StreamClient: ObservableObject {
     private static let sampleCeilingMs = 86_400_000.0
 
     // Pointer-move coalescing, all touched on `queue` only.
-    private static let moveInterval = 0.008   // 125 Hz ceiling; a Pencil can report at 120+ Hz
+    private var movePace = FramePace.MovePace()   // 125 Hz ceiling; a Pencil can report at 120+ Hz
     private var pendingMove: (kind: StreamMessageKind, payload: Data)?   // a pointer move, or a Pencil's hover
-    private var lastMoveAt = 0.0              // CACurrentMediaTime
     private var moveFlushScheduled = false
 
     /// DEBUG: saved Macs seeded for this run by `-Sill.savedMacs '<JSON>'`; nothing is written back.
@@ -1400,6 +1553,7 @@ final class StreamClient: ObservableObject {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
         _ = Self.helloBase
+        AppIconNow.refresh()                // iOS's own word for the app icon, which the hello carries too
         #if DEBUG
         // Read from the command line itself: the argument domain drops a value that starts like a
         // property list but is not one, and JSON's "[" is such a start.
@@ -1437,6 +1591,10 @@ final class StreamClient: ObservableObject {
         macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
         macNicknames = MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey))
         #endif
+        // Whether this screen shows HDR, for the hello; again as Sill comes back in front (another display, another screen of
+        // the Duo's).
+        HDRScreen.look()
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in HDRScreen.look() }
         // Picture Smoothing (PictureSmoothing): this device's level, as stored; and again whenever any window's
         // Settings changes it, since it is the device's, not one window's.
         let storedSmoothing = PictureSmoothing.stored(UserDefaults.standard.string(forKey: PictureSmoothing.defaultsKey))
@@ -1475,6 +1633,8 @@ final class StreamClient: ObservableObject {
         observePictureActivation()
         // A call pausing the microphone (StreamClient+Microphone).
         observeMicrophoneInterruptions()
+        // Game Controller's and Touch Controller's switches, turned in another window (StreamClient+Gamepad).
+        observeGamepadSwitches()
     }
 
     // MARK: - The picture's recovery
@@ -1540,11 +1700,9 @@ final class StreamClient: ObservableObject {
             : defaults.bool(forKey: pictureInPictureKey)
     }
 
-    /// This device's switch for Stay Connected in the Background (the Settings panel's This iPad group):
-    /// off unless turned on, as Picture in Picture started, because it keeps the Mac streaming while Sill
-    /// is away. Read as Sill goes to the background (`beginBackgroundGrace`); never sent to the Mac.
-    static let keepInBackgroundKey = "Sill.keepInBackground"
-    static var keepInBackgroundOn: Bool { UserDefaults.standard.bool(forKey: keepInBackgroundKey) }
+    /// This device's switch for Stay Connected in the Background (BackgroundStay): on unless turned off. Read as Sill
+    /// goes to the background (`beginBackgroundGrace`); never sent to the Mac.
+    static var keepInBackgroundOn: Bool { BackgroundStay.on(stored: UserDefaults.standard.object(forKey: BackgroundStay.key)) }
 
     /// This session, as Picture in Picture's offer reads it (PictureInPicturePolicy.qualifies). Main thread.
     var pictureInPictureSession: PictureInPicturePolicy.Session {
@@ -1641,6 +1799,21 @@ final class StreamClient: ObservableObject {
         let running = PictureInPicturePolicy.running(appForeground: !appInBackground, pip: pictureInPictureState)
         guard running != appInForeground else { return }
         appInForeground = running
+        // Nobody sees the picture once Sill has been away for a moment with nothing keeping it running: the Mac stops
+        // sending it (`updateTakes`), and sends a full frame as soon as someone does again.
+        leaveWork?.cancel(); leaveWork = nil
+        if running {
+            leftSill = false
+            updateTakes()
+        } else {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, !self.appInForeground else { return }
+                self.leftSill = true
+                self.updateTakes()
+            }
+            leaveWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + BackgroundStay.settle, execute: work)
+        }
         #if DEBUG
         if appInBackground, Self.pictureInPictureOn {
             print("pip: Sill " + (running ? "runs as in the foreground: Picture in Picture keeps it running" : "is in the background"))
@@ -1649,10 +1822,11 @@ final class StreamClient: ObservableObject {
     }
 
     /// Sill went to the background with a session: the time iOS grants is asked for (`backgroundGrace`).
-    /// None while the device's switch is off (`keepInBackgroundOn`, the default), none without a session,
+    /// None while the device's switch is off (`keepInBackgroundOn`), none without a session,
     /// none while Picture in Picture keeps Sill running anyway (`appInForeground`).
     private func beginBackgroundGrace() {
-        guard Self.keepInBackgroundOn, connected, !appInForeground, backgroundGrace == .invalid else { return }
+        guard BackgroundStay.asks(switchOn: Self.keepInBackgroundOn, connected: connected, runsAnyway: appInForeground,
+                                  asked: backgroundGrace != .invalid) else { return }
         backgroundGrace = UIApplication.shared.beginBackgroundTask(withName: "Keep the Mac's session") { [weak self] in
             // iOS's time is up: the session ends cleanly now, rather than the Mac seeing a silent device
             // later, and its reconnect starts as Sill comes back. Called on the main thread.
@@ -2172,7 +2346,8 @@ final class StreamClient: ObservableObject {
         }
         // This device's own addresses: whether a Wired row's interface carries only link-local ones
         // (the USB cable to the Mac) or a network's (a USB Ethernet adapter), for its word.
-        let own = Self.ownAddresses()
+        let networks = Self.ownNetworks()
+        let own = networks.map { (interface: $0.interface, address: $0.address) }
         // The saved Macs by the Bonjour name each was last reached under, most recently used first:
         // a row whose tag names none of them is the one of its name (DiscoveryPolicy.rowMac).
         let byName = savedMacs.sorted { ($0.lastConnectedAt ?? $0.pairedAt) > ($1.lastConnectedAt ?? $1.pairedAt) }
@@ -2196,13 +2371,26 @@ final class StreamClient: ObservableObject {
                                                homeTLS: saved?.homeTLS == true, debug: Self.debugBuild, method: method,
                                                cable: wired.map { DiscoveryPolicy.carriesOnlyLinkLocal($0, own: own) } ?? false,
                                                newKey: saved?.newKey == true)
+            // The Mac's own Ethernet, which only its record says, to the devices paired with it (EthernetTXT).
+            let key = macID.flatMap { id in savedMacs.first { $0.macID == id }?.recognitionKeyData }
+            let place = key.flatMap { EthernetTXT.open(read?.ethernet, recognitionKey: $0, tag: read?.tag) }.flatMap { $0.usable() ? $0 : nil }
+            let said = DiscoveryPolicy.ethernetDial(place: place.map { (address: $0.address, port: $0.port, link: $0.link) }, direct: row.direct,
+                                                    interfaces: seen.policy, networks: networks)
+            #if DEBUG
+            let ethernet = pathTest?.name == row.name ? pathTest?.ethernetDial : said
+            #else
+            let ethernet = said
+            #endif
             return FoundMac(name: row.name, endpoint: seen.endpoint, route: row.direct ? .direct : .network,
                             macID: macID, savedByName: savedByName, carriesTag: carriesTag, method: method,
                             wired: wired.flatMap { name in seen.interfaces.first { $0.name == name } },
                             wifi: wifi.flatMap { name in seen.interfaces.first { $0.name == name } },
+                            usb: wired.map { DiscoveryPolicy.isUSB($0, own: own) } ?? true,
+                            ethernet: ethernet, ethernetInterface: ethernet.flatMap { e in seen.interfaces.first { $0.name == e.interface } },
                             door: door, homeWord: word, version: read?.version)
         }
         for mac in next where mac.route == .network && paths.wifi[mac.name] != nil { lastWifiRow[mac.name] = mac }
+        ethernets = DiscoveryPolicy.ethernetSightings(ethernets, rows: next.filter { $0.route == .network }.map { ($0.name, $0.ethernet) }, now: now)
         // The moment a saved Mac's network row goes is what holds back its remote dial; the last
         // look while it was listed can be the connect, hours before the loss.
         let networkIDs = Set(next.filter { $0.route == .network }.compactMap(\.macID))
@@ -2225,7 +2413,8 @@ final class StreamClient: ObservableObject {
             let byName = mac.savedByName.map { " (saved Mac \($0) by its name alone)" } ?? ""
             let kept = seen == nil || seen?.record != nil ? ""
                 : seen.flatMap({ records[$0.key] }) == nil ? " (no TXT record)" : " (TXT record kept: this result carries none)"
-            print("discovery: \(mac.name): \(mac.method?.word ?? "no word"), seen on \(named.joined(separator: ", "))\(byName)\(door)\(kept)")
+            let ethernet = mac.ethernet.map { ", its Ethernet at \(DiscoveryPolicy.addressText($0.address))\($0.link == nil ? "" : " and link-local") over \($0.interface)" } ?? ""
+            print("discovery: \(mac.name): \(mac.method?.word ?? "no word"), seen on \(named.joined(separator: ", "))\(ethernet)\(byName)\(door)\(kept)")
         }
         #endif
         macs = next
@@ -2311,7 +2500,27 @@ final class StreamClient: ObservableObject {
 
     /// What the status line calls the Mac we are connected to (or were, if it dropped): its Bonjour
     /// name, its saved name, or the address dialed.
-    var hostName = "Mac"
+    var hostName = "Mac" { didSet { followedRow = nil } }
+
+    /// The name the network lists this session's Mac under now, once that is no longer `hostName` (SessionRow: the Mac got a
+    /// new name while this device streams); nil until then, and again with each session.
+    private var followedRow: String?
+    /// The network row the session's moves look for.
+    private var sessionRowName: String { followedRow ?? hostName }
+
+    /// The session's Mac may be listed under another name than before (`sessionRowName`). A reconnect goes by it too, where
+    /// the row is proven to be the saved Mac's. Main thread.
+    private func followSessionRow() {
+        guard connected, sessionListed else { return }
+        let rows = macs.filter { $0.route == .network }.map { (name: $0.name, macID: $0.macID) }
+        guard let row = SessionRow.find(rows, pinned: sessionPinnedMacID, known: sessionRowName, said: listedMacName),
+              row.name != sessionRowName else { return }
+        #if DEBUG
+        print("path: the network lists this session's Mac as \(row.name) now, no longer \(sessionRowName)\(row.proven ? "" : " (by the name it gives itself)")")
+        #endif
+        followedRow = row.name
+        if row.proven { session?.bonjourName = row.name }
+    }
 
     static func serviceName(of result: NWBrowser.Result) -> String {
         if case .service(let name, _, _, _) = result.endpoint { return name }
@@ -2392,19 +2601,19 @@ final class StreamClient: ObservableObject {
                                         newKey: saved?.newKey == true)
     }
 
-    /// A row's session dial with `trust`: over the row's wired interface first when it says "Wired"
-    /// (`wiredDial`), else as listed. `tried`: rows of the same saved Mac whose pin already failed
-    /// (§7.6). True when it dialed. Main thread.
+    /// A row's session dial with `trust`: over the USB cable first, else to the Mac's Ethernet, else
+    /// over this device's own Ethernet adapter (`firstDial`), else as listed. `tried`: rows of the same
+    /// saved Mac whose pin already failed (§7.6). True when it dialed. Main thread.
     @discardableResult
     func dialRow(_ mac: FoundMac, macID: String?, trust: DiscoveryPolicy.HomeTrust, tagNamed: Bool, tried: [String] = [],
                  tap: Bool = false) -> Bool {
         guard let endpoint = mac.endpoint else { return false }
         let row = HomeRow(id: mac.id, tagNamed: tagNamed, tried: tried, tapped: tap)
-        if let wired = wiredDial(for: mac) {
+        if let first = firstDial(for: mac) {
             #if DEBUG
-            print("dialing \(mac.name) on \(wired.via)")
+            print("dialing \(mac.name) on \(first.via)")
             #endif
-            return connect(to: wired.endpoint, name: mac.name, macID: macID, fallback: endpoint, trust: trust, row: row)
+            return connect(to: first.endpoint, name: mac.name, macID: macID, fallback: endpoint, trust: trust, row: row, ethernet: first.ethernet)
         }
         return connect(to: endpoint, name: mac.name, peerToPeer: mac.direct, macID: macID, trust: trust, row: row)
     }
@@ -2424,6 +2633,47 @@ final class StreamClient: ObservableObject {
         #endif
         guard let wired = mac.wired, case .service(let name, let type, let domain, _)? = mac.endpoint else { return nil }
         return (.service(name: name, type: type, domain: domain, interface: wired), "\(wired.name) (wired)")
+    }
+
+    /// What a network row's Mac is dialled on first for a session, by a tap, a reconnect and a move to the network
+    /// (DiscoveryPolicy.firstDial; Noah, 2026-12-22: "USB > Ethernet > Wi-Fi > Direct > VPN"), and how the DEBUG console
+    /// names it; `ethernet` for a dial of the Mac's Ethernet. The row as listed is the fallback of each; nil for one dialled
+    /// as listed at once. Main thread.
+    func firstDial(for mac: FoundMac) -> (endpoint: NWEndpoint, via: String, ethernet: DiscoveryPolicy.EthernetDial?)? {
+        guard mac.route == .network else { return nil }
+        #if DEBUG
+        if let test = Self.wiredTest { return (test, "\(test) (wired test)", nil) }
+        #endif
+        let held = mac.ethernet.map { ethernetMisses.held($0, now: ProcessInfo.processInfo.systemUptime) } ?? false
+        switch DiscoveryPolicy.firstDial(wired: mac.method == .wired, usb: mac.usb, ethernet: mac.ethernet != nil && !held) {
+        case .usb, .adapter: return wiredDial(for: mac).map { ($0.endpoint, $0.via, nil) }
+        case .ethernet: return ethernetDial(for: mac)
+        case .listed: return nil
+        }
+    }
+
+    /// The Mac's own Ethernet for a row that says one (`FoundMac.ethernet`): one of its two addresses there
+    /// (`EthernetMisses.address`) and its home door's port, on this device's interface to that network, so no VPN takes it (a
+    /// link-local address means nothing without it). Main thread.
+    private func ethernetDial(for mac: FoundMac) -> (endpoint: NWEndpoint, via: String, ethernet: DiscoveryPolicy.EthernetDial?)? {
+        guard mac.route == .network, let e = mac.ethernet, let port = NWEndpoint.Port(rawValue: e.port) else { return nil }
+        let bytes = Data(ethernetMisses.address(e))
+        let via = "\(DiscoveryPolicy.addressText(Array(bytes))) over \(e.interface) (the Mac's Ethernet)"
+        #if DEBUG
+        if let test = pathTest, mac.name == test.name { return test.ethernet.map { ($0, "\(via); path test: \($0)", e) } }
+        #endif
+        guard let interface = mac.ethernetInterface else { return nil }
+        let host: NWEndpoint.Host? = bytes.count == 4 ? IPv4Address(bytes, interface).map { .ipv4($0) }
+                                                      : IPv6Address(bytes, interface).map { .ipv6($0) }
+        return host.map { (.hostPort(host: $0, port: port), via, e) }
+    }
+
+    /// A move up to this device's wired interface (DiscoveryPolicy.pathPlan's `.wired`): the USB cable, or over an Ethernet
+    /// adapter of this device's the Mac's own Ethernet when it is on that very network. Main thread.
+    private func wiredMoveDial(for mac: FoundMac) -> (endpoint: NWEndpoint, via: String, ethernet: DiscoveryPolicy.EthernetDial?)? {
+        if !mac.usb, let e = mac.ethernet, e.interface == mac.wired?.name,
+           !ethernetMisses.held(e, now: ProcessInfo.processInfo.systemUptime), let dial = ethernetDial(for: mac) { return dial }
+        return wiredDial(for: mac).map { ($0.endpoint, $0.via, nil) }
     }
 
     /// Where a session that lost the cable dials its Mac (`followBestPath`'s move down): the row's
@@ -2446,8 +2696,9 @@ final class StreamClient: ObservableObject {
     /// Connects to a Bonjour result's endpoint through the home door, or straight to an address
     /// (DEBUG `-SillConnect`). `name` is what the status line calls the Mac until its window list
     /// brings its own name. `peerToPeer` only for a Mac seen over peer-to-peer Wi-Fi alone. `macID`:
-    /// the saved Mac the row is, when its tag said so. With a `fallback` this is a wired dial
-    /// (`wiredDial`): not ready within DiscoveryPolicy.wiredWait, or unable to go on, it gives way
+    /// the saved Mac the row is, when its tag said so. With a `fallback` this is a first dial
+    /// (`firstDial`): not ready within DiscoveryPolicy.wiredWait (one of the Mac's Ethernet, `ethernet`,
+    /// within `ethernetWait`), or unable to go on, it gives way
     /// to `fallback`, the row as listed, dialled unconstrained (`dialUnconstrained`). `trust`: how
     /// the session speaks to the door (docs/home-pairing-plan.md §7.2): plain, connected at `.ready`
     /// as before; or TLS, pinned as the trust says, and connected at its first window list
@@ -2456,7 +2707,7 @@ final class StreamClient: ObservableObject {
     /// none can be made (the status says so).
     @discardableResult
     func connect(to endpoint: NWEndpoint, name: String, peerToPeer: Bool = false, macID: String? = nil, fallback: NWEndpoint? = nil,
-                 trust: DiscoveryPolicy.HomeTrust = .plain, row: HomeRow? = nil) -> Bool {
+                 trust: DiscoveryPolicy.HomeTrust = .plain, row: HomeRow? = nil, ethernet: DiscoveryPolicy.EthernetDial? = nil) -> Bool {
         // A TLS dial's parameters need this device's key, made now at its first one. A pin refused
         // (-9808) ends the dial as its `.waiting` would have: a Bonjour row's connection never says
         // so itself, it prepares again and again (DeviceTLS.options), and the tap's "Connecting to…"
@@ -2496,10 +2747,11 @@ final class StreamClient: ObservableObject {
         sound.sessionStarted(away: false)   // …and its sound starts afresh (a move's hand-over keeps it)
         microphoneSessionStarted()          // …and its microphone's offers (a move's hand-over keeps the recording)
         hostName = name
-        var bonjourName: String?
-        if case .service(let service, _, _, _) = endpoint { bonjourName = service }
+        // An address of the Mac's own (its Ethernet) goes under its row's Bonjour name, the fallback's.
+        let bonjourName = Self.bonjourName(endpoint) ?? fallback.flatMap(Self.bonjourName)
         session = Session(route: peerToPeer ? .direct : .network, macID: macID, bonjourName: bonjourName, home: trust, row: row,
                           endpoint: endpoint)
+        sessionKeyForgotten() // …and which Mac this is, until its connection shows its key
         goodbye = nil
         status = peerToPeer ? "Connecting to \(name) directly…" : "Connecting to \(name)…"
         #if DEBUG
@@ -2525,7 +2777,7 @@ final class StreamClient: ObservableObject {
                 wasReady = true
                 let direct = peerToPeer && Self.runsPeerToPeer(c.currentPath)
                 let path = c.currentPath
-                let seen = trust.tls ? RemoteTLS.peerFingerprint(c) : nil
+                let seen = trust.tls ? Self.keyShown(on: c, trust: trust) : nil
                 DispatchQueue.main.async {
                     guard self.connection === c else { c.cancel(); return }   // replaced while connecting
                     self.connectedDirectly = direct
@@ -2533,12 +2785,14 @@ final class StreamClient: ObservableObject {
                     // An open door's session keeps the key its first connection saw: every later one pins it,
                     // and so does a reconnect after a tap under its name that sees none (`openKeys`).
                     if let t = self.session?.home { self.session?.home = DiscoveryPolicy.trust(t, readyWith: seen) }
+                    self.sessionKeyKnown(seen)      // before its first message is acted on: which Mac this is
                     if let name = self.session?.bonjourName, let key = DiscoveryPolicy.reconnectKey(lost: self.session?.home) {
                         self.openKeys[name] = key
                     }
                     self.setRoute(from: path, fresh: true)
                     self.pathSignals = PathSignals()
                     self.lastPongAt = ProcessInfo.processInfo.systemUptime
+                    self.sessionCameIn(ethernet)
                     if trust.tls {
                         self.awaitFirstList(c)   // connected at its first window list (`homeSessionReady`)
                     } else {
@@ -2618,10 +2872,12 @@ final class StreamClient: ObservableObject {
                 self.updateDiscovery()
             }
         }
+        ethernetDialing = ethernet.map { (c, $0) }
         if let fallback {
-            DispatchQueue.main.asyncAfter(deadline: .now() + DiscoveryPolicy.wiredWait) { [weak self] in
+            let wait = ethernet == nil ? DiscoveryPolicy.wiredWait : DiscoveryPolicy.ethernetWait
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
                 self?.dialUnconstrained(after: c, fallback, name: name, macID: macID, trust: trust, row: row,
-                                        why: "did not connect in \(DiscoveryPolicy.wiredWait) s")
+                                        why: "did not connect in \(wait) s")
             }
         } else if reconnect != nil {
             // The automatic reconnect's dial (a tap clears `reconnect` first) must get ready. Every
@@ -2663,7 +2919,7 @@ final class StreamClient: ObservableObject {
         cancelHomeAsk(idleStatus: false)
         connected = true
         askedNearby = false
-        connectedAt = Date()
+        sessionClock.began(at: Date())
         pinRefusedRows = []
         status = "Connected to \(name)"
         updateDiscovery()   // stops the nearby browser; the network one keeps running
@@ -2679,16 +2935,17 @@ final class StreamClient: ObservableObject {
         followBestPath()
     }
 
-    /// A wired dial, `c`, that has not connected: cancelled, and `fallback`, the row as listed,
+    /// A first dial, `c`, that has not connected: cancelled, and `fallback`, the row as listed,
     /// dialled unconstrained, as it was before the wired preference, once (it has no fallback of
     /// its own), under the status line the dial showed ("Reconnecting…" stays). Only while `c` is
     /// still the connection and not ready: a tap may have replaced it meanwhile, or it connected at
-    /// the last moment. Main thread.
+    /// the last moment. A Mac's Ethernet that did not answer is remembered (EthernetMisses). Main thread.
     private func dialUnconstrained(after c: NWConnection, _ fallback: NWEndpoint, name: String, macID: String?,
                                    trust: DiscoveryPolicy.HomeTrust, row: HomeRow?, why: String) {
         guard connection === c, !connected, c.state != .ready else { return }
+        if let e = ethernetDialing, e.connection === c { ethernetMisses.missed(e.dial, at: ProcessInfo.processInfo.systemUptime) }
         #if DEBUG
-        print("wired dial \(why); dialing unconstrained")
+        print("\(ethernetDialing?.connection === c ? "the dial of the Mac's Ethernet" : "wired dial") \(why); dialing unconstrained")
         #endif
         let shown = status
         // Cancels `c`, whose .cancelled finds it replaced; the same trust, so never plain for a TLS door.
@@ -2720,7 +2977,7 @@ final class StreamClient: ObservableObject {
         return DeviceTLS.refusing(peerToPeer: false, queue: queue)
     }
 
-    /// This device's hello (kind 23) but for its name: its version, build, protocol and model description, built
+    /// This device's hello (kind 23) but for its name and its app icon: its version, build, protocol and model description, built
     /// once. DEBUG: `-SillHelloVersion <v>` replaces the version, for a host's device floor under test.
     private static let helloBase: Hello = {
         var version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -2748,14 +3005,27 @@ final class StreamClient: ObservableObject {
         // a Mac that takes cameras sends it kind 46's demands; whether the camera ever runs is the switch's.
         hello.camera = CameraCodec.generation
         hello.stats = StatsWire.generation
+        // Connection Test: a Mac that takes part answers its steps with kind 62.
+        hello.connectionTest = ConnectionTestWire.generation
+        // Silence is not sent to it: a sound that wakes its output plays from its start (AudioOutput, AudioPlayout).
+        hello.soundRests = AudioRest.generation
+        // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
+        hello.textFocus = TextFocus.generation
         return hello
     }()
 
     /// The hello for one connection: with this device's own name only when the connection is pinned to a saved
-    /// Mac's key (`pinned`; CustomDeviceName.sent), read as it is made, so a name changed since goes with it.
-    static func helloPayload(pinned: Bool) -> Data {
+    /// Mac's key (`pinned`; CustomDeviceName.sent), and with the app icon this device shows now
+    /// (AppIconNow, issue #495), both read as it is made, so a change since goes with it.
+    /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
+    /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
+    /// `hdr`: this device's screen shows HDR (HDRScreen), so a Mac may send it a 10-bit picture.
+    static func helloPayload(pinned: Bool, starts: Bool = true) -> Data {
         var hello = helloBase
+        if HDRScreen.shows { hello.hdr = HDRWire.generation }
+        if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
+        hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
     }
 
@@ -2768,13 +3038,13 @@ final class StreamClient: ObservableObject {
     /// and each one's fallback; nothing else goes out on it before the hand-over); a remote dial's
     /// winner before it becomes the session's (`adopt`). Never on a pairing connection, whose one
     /// message is kind 19. Older Macs skip it. Any thread.
-    private func sendHello(on c: NWConnection, pinned: Bool) {
-        let payload = Self.helloPayload(pinned: pinned)
+    private func sendHello(on c: NWConnection, pinned: Bool, starts: Bool = true) {
+        let payload = Self.helloPayload(pinned: pinned, starts: starts)
         let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         c.send(content: message.serialized(), completion: .contentProcessed { _ in })
         #if DEBUG
         if let hello = Wire.decode(Hello.self, from: payload) {
-            print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)\(hello.name == nil ? "" : ", with this device's name")")
+            print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)\(hello.name == nil ? "" : ", with this device's name")\(hello.desktopStart == nil ? "" : ", starting on the Virtual Desktop")")
         }
         #endif
     }
@@ -2785,13 +3055,9 @@ final class StreamClient: ObservableObject {
         return false
     }
 
-    /// The saved Mac this session is pinned to (its key on a saved trust at home, or any remote session, which is
-    /// always pinned to a saved record), else nil: what the session's title and the own name sent go by.
-    var sessionPinnedMacID: String? {
-        guard let s = session, let id = s.macID, savedMac(id) != nil else { return nil }
-        if case .remote = s.route { return id }
-        return Self.pinsSavedKey(s.home) ? id : nil
-    }
+    /// The saved Mac this session is with, by the key its connection showed (StreamClient+Trust), else nil: what the
+    /// session's title and the own name sent go by.
+    var sessionPinnedMacID: String? { provenMacID }
 
     /// The session's title again (MacTitles.session): after its window list, and when a nickname changes.
     func retitleSession() {
@@ -2811,8 +3077,9 @@ final class StreamClient: ObservableObject {
     private func moveToNetworkIfListed() {
         moveCheck?.cancel()
         moveCheck = nil
+        followSessionRow()
         guard connected, connectedDirectly, sessionListed, moving == nil, connection != nil,
-              let mac = macs.first(where: { $0.name == hostName && $0.route == .network }) else { return }
+              let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }) else { return }
         // A transfer of files belongs to this connection: the move waits for its end (`filesMovesResume`).
         guard !DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn) else { return }
         let now = ProcessInfo.processInfo.systemUptime
@@ -2834,8 +3101,8 @@ final class StreamClient: ObservableObject {
     /// sent the running stream: no connect screen, no Desktop restart. A network connection that
     /// fails, has not shown its host within 5 s, or reaches another Mac changes nothing: the
     /// session stays direct and the next try waits `moveRetry` (after another Mac, a new listing
-    /// too). A row that says "Wired" is dialled over its wired interface first (`wiredDial`), as a
-    /// tap on it is; the wired connection, not ready within DiscoveryPolicy.wiredWait (2.5 s), or
+    /// too). The row is dialled first as a tap dials it (`firstDial`: the cable, the Mac's Ethernet);
+    /// that connection, not ready within DiscoveryPolicy.wiredWait (2.5 s; `ethernetWait`, 1 s), or
     /// failing or waiting (at once), does not end the move but gives way to the row as listed,
     /// dialled unconstrained with 5 s of its own (`moveUnconstrained`), so a move whose wired dial
     /// did not connect can take up to 7.5 s in all. It is a move up, so `followBestPath` counts its
@@ -2846,11 +3113,11 @@ final class StreamClient: ObservableObject {
         lastMoveAttempt = now
         lastMoveUp = now
         status = "Switching to Wi\u{2011}Fi…"
-        if let wired = wiredDial(for: mac) {
+        if let first = firstDial(for: mac) {
             #if DEBUG
-            print("discovery: moving the session to the network on \(wired.via)")
+            print("discovery: moving the session to the network on \(first.via)")
             #endif
-            startMove(to: wired.endpoint, kind: .fromDirect, fallback: endpoint)
+            startMove(to: first.endpoint, kind: .fromDirect, fallback: endpoint, ethernet: first.ethernet)
         } else {
             #if DEBUG
             print("discovery: moving the session to the network")
@@ -2914,8 +3181,8 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    /// Opens a network connection to the saved Mac's row beside the remote one (the cable first when
-    /// the row says Wired, as a tap dials it), with `trust`, TLS pinned to the saved Mac's key, its
+    /// Opens a network connection to the saved Mac's row beside the remote one (`firstDial`: the cable
+    /// or the Mac's Ethernet first, as a tap dials it), with `trust`, TLS pinned to the saved Mac's key, its
     /// hello first inside TLS (`startMove`), sends it the home viewport, reads it to its window list
     /// and kind 18 (`probeMove`, `moveProbed`), and hands the session over with a fence
     /// (`finishMove`). It counts as a move up for `followBestPath`. Main thread.
@@ -2932,14 +3199,14 @@ final class StreamClient: ObservableObject {
         homeInfo.moveStarted()
         homeMoveViewport = lastViewport.map { v -> Viewport in
             var home = v
-            home.fps = StreamClient.wantedFPS(remote: false)
+            home.fps = StreamClient.wantedFPS()
             return home
         }
-        if let wired = wiredDial(for: mac) {
+        if let first = firstDial(for: mac) {
             #if DEBUG
-            print("remote: moving the session home on \(wired.via)")
+            print("remote: moving the session home on \(first.via)")
             #endif
-            startMove(to: wired.endpoint, kind: .fromRemote, fallback: endpoint)
+            startMove(to: first.endpoint, kind: .fromRemote, fallback: endpoint, ethernet: first.ethernet)
         } else {
             #if DEBUG
             print("remote: moving the session home (the row as listed)")
@@ -3030,8 +3297,10 @@ final class StreamClient: ObservableObject {
     /// the cable), and gives way to `fallback` dialled unconstrained when not ready within
     /// DiscoveryPolicy.wiredWait, or unable to go on (`moveUnconstrained`). A move to the cable has
     /// none (the row as listed could be Wi-Fi again, and never Wi-Fi to Wi-Fi): its wired dial not
-    /// ready within wiredWait, or unable to go on, ends the move (`giveUpMove`). Main thread.
-    private func startMove(to endpoint: NWEndpoint, kind: MoveKind, fallback: NWEndpoint?) {
+    /// ready within wiredWait, or unable to go on, ends the move (`giveUpMove`), and so does one from
+    /// the Mac's Wi-Fi to its Ethernet. `ethernet`: the dial is the Mac's Ethernet's, which has
+    /// `ethernetWait`. Main thread.
+    private func startMove(to endpoint: NWEndpoint, kind: MoveKind, fallback: NWEndpoint?, ethernet: DiscoveryPolicy.EthernetDial? = nil) {
         let refused = WeakConnection()
         let c = NWConnection(to: endpoint, using: moveParameters(kind, refused: refused))
         refused.connection = c
@@ -3041,11 +3310,11 @@ final class StreamClient: ObservableObject {
         // message (inside TLS at a TLS home door). Nothing else goes out on it before the
         // hand-over: what the session sends meanwhile waits in SessionLink (a fence, a hold), which
         // releases it onto `c` only after.
-        sendHello(on: c, pinned: Self.pinsSavedKey(kind == .fromRemote ? homeMoveTrust : session?.home))
-        moving = Move(connection: c, kind: kind)
+        sendHello(on: c, pinned: Self.pinsSavedKey(kind == .fromRemote ? homeMoveTrust : session?.home), starts: false)
+        moving = Move(connection: c, kind: kind, ethernet: ethernet)
         // A move up gives up; a reconnect over the cable (`sessionDead`) has the row as listed for
         // its fallback instead, whose own dial has the move's 5 s.
-        let givesUp = kind == .toCable && !sessionDead
+        let givesUp = (kind == .toCable || kind == .toEthernet) && !sessionDead
         // The move home's first message after the hello, at `.ready` and before the probe: the home
         // viewport, straight to `c` (not through SessionLink: a viewport reorders no input, and the
         // Mac keeps a rate per connection). It is the new connection's first viewport, which the Mac
@@ -3091,13 +3360,14 @@ final class StreamClient: ObservableObject {
         }
         followRoute(of: c)   // from the hand-over on
         c.start(queue: queue)
+        let wait = ethernet == nil ? DiscoveryPolicy.wiredWait : DiscoveryPolicy.ethernetWait
         if let fallback {
-            DispatchQueue.main.asyncAfter(deadline: .now() + DiscoveryPolicy.wiredWait) { [weak self] in
-                self?.moveUnconstrained(after: c, fallback, why: "did not connect in \(DiscoveryPolicy.wiredWait) s")
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                self?.moveUnconstrained(after: c, fallback, why: "did not connect in \(wait) s")
             }
         } else if givesUp {
-            DispatchQueue.main.asyncAfter(deadline: .now() + DiscoveryPolicy.wiredWait) { [weak self] in
-                self?.giveUpMove(c, why: "did not connect in \(DiscoveryPolicy.wiredWait) s")
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                self?.giveUpMove(c, why: "did not connect in \(wait) s")
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
@@ -3116,24 +3386,27 @@ final class StreamClient: ObservableObject {
     /// `c` is still the move's and not ready. Main thread.
     private func moveUnconstrained(after c: NWConnection, _ fallback: NWEndpoint, why: String) {
         guard let move = moving, move.connection === c, c.state != .ready else { return }
+        if let e = move.ethernet { ethernetMisses.missed(e, at: ProcessInfo.processInfo.systemUptime) }
         #if DEBUG
+        let first = move.ethernet == nil ? "the cable" : "the Mac's Ethernet"
         switch move.kind {
-        case .fromRemote: print("remote: the move home's dial on the cable \(why); dialing the row as listed")
-        case .fromDirect: print("discovery: the wired move \(why); moving unconstrained")
-        case .toCable: print("path: the dial on the cable \(why); dialing the row as listed")
-        case .toWifi: print("path: the dial on Wi\u{2011}Fi \(why); dialing the row as listed")
+        case .fromRemote: print("remote: the move home's dial on \(first) \(why); dialing the row as listed")
+        case .fromDirect: print("discovery: the move on \(first) \(why); moving unconstrained")
+        case .toCable, .toEthernet: print("path: the dial on \(first) \(why); dialing the row as listed")
+        case .toWifi: print("path: the dial on \(move.ethernet == nil ? "Wi\u{2011}Fi" : first) \(why); dialing the row as listed")
         }
         #endif
         startMove(to: fallback, kind: move.kind, fallback: nil)   // `moving` from here: `c`'s moveEnded does nothing
         c.cancel()
     }
 
-    /// A move to the cable whose wired dial, `c`, has not connected: the move ends, the session stays
-    /// on Wi-Fi, and `c` is cancelled. Only while `c` is still the move's and not ready. Main thread.
+    /// A move to the cable, or to the Mac's Ethernet, whose dial, `c`, has not connected: the move ends,
+    /// the session stays on Wi-Fi, and `c` is cancelled. Only while `c` is still the move's and not
+    /// ready. Main thread.
     private func giveUpMove(_ c: NWConnection, why: String) {
         guard moving?.connection === c, c.state != .ready else { return }
         #if DEBUG
-        print("path: the dial on the cable \(why)")
+        print("path: the dial on \(moving?.ethernet == nil ? "the cable" : "the Mac's Ethernet") \(why)")
         #endif
         moveEnded(c)   // before the cancel, as at the move's 5 s
         c.cancel()
@@ -3255,7 +3528,7 @@ final class StreamClient: ObservableObject {
                 // Another Mac of this name, on the network while this one is reached over AWDL: the
                 // two share no link, so mDNS renamed neither. Not tried again while that listing lasts.
                 print("move to the network refused: \(hostName) on the network is another Mac")
-                refusedListing = sightings.since[hostName]
+                refusedListing = sightings.since[sessionRowName]
             } else {
                 // Sill relaunched on the Mac, most likely: the session's own connection is to the
                 // launch that went, and the reconnect joins the new one when that connection ends.
@@ -3263,6 +3536,7 @@ final class StreamClient: ObservableObject {
                 // the cable again (DiscoveryPolicy's `refusedCable`).
                 print("path: move refused: \(hostName) there is another Mac, or another launch of Sill")
                 if move.kind == .toCable, !sessionDead { refusedCable = upListing }
+                if move.kind == .toEthernet { refusedEthernet = ethernetListing }
             }
             c.cancel()   // moveEnded, from .cancelled
             return
@@ -3292,10 +3566,13 @@ final class StreamClient: ObservableObject {
             if let row = homeMoveRow { homeMoveRows.refused.insert(row.id) }
         case .fromDirect:
             print("move to the network refused: \(hostName) on the network said goodbye (\(reason))")
-            refusedListing = sightings.since[hostName]
+            refusedListing = sightings.since[sessionRowName]
         case .toCable:
             print("path: move refused: \(hostName) on the cable said goodbye (\(reason))")
             refusedCable = upListing
+        case .toEthernet:
+            print("path: move refused: \(hostName) on its Ethernet said goodbye (\(reason))")
+            refusedEthernet = ethernetListing
         case .toWifi:
             print("path: move refused: \(hostName) on Wi\u{2011}Fi said goodbye (\(reason))")
         }
@@ -3314,6 +3591,7 @@ final class StreamClient: ObservableObject {
     /// Mac's settings come again on this connection (the ledger's rule 7), the Desktop rule starts
     /// over, and the panel gives the first state its two seconds. Main thread.
     private func finishMove(_ c: NWConnection, kind: MoveKind, kept: [(header: StreamHeader, payload: Data)]) {
+        let ethernet = moving?.ethernet
         moving = nil
         // The session this move was for must still run: over AWDL for a move from AWDL (a direct
         // session that ended meanwhile reconnects by itself, to the network row), not over it for
@@ -3325,6 +3603,10 @@ final class StreamClient: ObservableObject {
         // only until the fence's pong (`deliver`), or stops at once without a fence.
         let reconnected = sessionDead
         let fenced = kind != .toWifi && !reconnected
+        // Which Mac this is, by the new connection's own key, before it takes the session over: what the person shares goes
+        // on without a gap, and nothing goes to another Mac.
+        sessionKey = Self.keyShown(on: c, trust: kind == .fromRemote ? homeMoveTrust : session?.home)
+        link.prove(c, provenMacID != nil)
         if fenced {
             let nonce = withUnsafeBytes(of: UInt64.random(in: .min ... .max)) { Data($0) }
             let fencePing = StreamMessage(kind: .ping, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: nonce)
@@ -3380,15 +3662,17 @@ final class StreamClient: ObservableObject {
         sessionDead = false
         pathSignals = PathSignals()
         lastPongAt = ProcessInfo.processInfo.systemUptime
+        sessionCameIn(ethernet)
         setRoute(from: c.currentPath, fresh: true)   // the new connection's, which carries the session now
         status = "Connected to \(hostName)"
         soundAcrossMove = macHasSound
         settings.reset()
+        hdrNotice = HDRNotice()
         settingsProblem = nil
         settingsExpiry?.cancel()
         settingsExpiry = nil
         lastRttMaxMs = nil
-        connectedAt = Date()
+        sessionClock.moved(at: Date())
         lastAutoDesktop = .distantPast
         desktopRecheck?.cancel()           // the new connection's first list decides afresh
         desktopRecheck = nil
@@ -3397,7 +3681,8 @@ final class StreamClient: ObservableObject {
         case .fromRemote: print(reconnected ? "remote: the session carried on over the move home (its remote connection went)" : "remote: the session moved home")
         case .fromDirect: print("discovery: the session moved to the network")
         case .toCable: print(reconnected ? "path: the session carried on over a new connection (the cable's dial)" : "path: the session moved to the cable")
-        case .toWifi: print("path: the session moved to Wi\u{2011}Fi")
+        case .toEthernet: print("path: the session moved to the Mac's Ethernet")
+        case .toWifi: print("path: the session moved to \(ethernet == nil ? "Wi\u{2011}Fi" : "the Mac's Ethernet")")
         }
         #endif
         queue.async {
@@ -3408,7 +3693,7 @@ final class StreamClient: ObservableObject {
         // The Mac keeps a frame rate per connection: this one's viewport is the first thing the new
         // connection carries once the fence is down, and the old one closes half a second after
         // that (`fenceEnded`), so the stream's rate never falls back to the default. After the move
-        // home, the home viewport it already sent at `.ready` (the away one's 60 fps would take the
+        // home, the home viewport it already sent at `.ready` (a lower away rate would take the
         // new connection's rate down, and StreamScreen's re-send on `remoteRoute` up again: two more
         // restarts); through `sendViewport` it becomes `lastViewport`, and the Mac finds it unchanged.
         if let v = kind == .fromRemote ? (homeMoveViewport ?? lastViewport) : lastViewport { sendViewport(v) }
@@ -3416,6 +3701,12 @@ final class StreamClient: ObservableObject {
         // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
         statsAsked = false
         updateStatsAsk()
+        // And what this device takes: the new connection starts with everything.
+        takesSaid = .everything
+        updateTakes()
+        // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
+        textFocusStopped = false
+        updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
         // connection it came on, which the session no longer reads: the menus waiting settle, and
         // the new connection asks for the top level (the same Mac: its menus stay meanwhile).
@@ -3424,6 +3715,12 @@ final class StreamClient: ObservableObject {
         clipboardMoved()
         // And knows a camera's offer per connection: the new one hears it again (StreamClient+Camera).
         cameraMoved()
+        // And this device's game controllers per connection: the list goes again on the new one, or a controller nobody
+        // touches is unplugged from the game 10 s after the old one closes (StreamClient+Gamepad).
+        gamepads.connectionChanged()
+        // Its settings come afresh on this connection too, read by which Mac it is (StreamClient+Trust).
+        settingsAsSent = nil
+        macTrustChanged(always: true)
         if fenced {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.fenceTimeout) { [weak self] in
                 guard let self, let released = self.link.release(old) else { return }
@@ -3466,7 +3763,8 @@ final class StreamClient: ObservableObject {
         moving = nil
         if sessionDead {
             #if DEBUG
-            print(move.kind == .toCable ? "path: the reconnect over the cable did not complete, and the old connection is gone: the session ends"
+            print(move.kind == .toCable || move.kind == .toEthernet
+                  ? "path: the reconnect over the cable did not complete, and the old connection is gone: the session ends"
                   : move.kind == .fromRemote ? "remote: the move home did not complete, and the remote connection is gone: the session ends"
                   : "path: the move to Wi\u{2011}Fi did not complete, and the old connection is gone: the session ends")
             #endif
@@ -3500,15 +3798,23 @@ final class StreamClient: ObservableObject {
             if let listing = upListing {
                 failedUps = (listing, failedUps.map { $0.listing == listing ? $0.count + 1 : 1 } ?? 1)
             }
+            if let e = move.ethernet { ethernetMisses.missed(e, at: ProcessInfo.processInfo.systemUptime) }
             #if DEBUG
             print("path: the move to the cable did not complete (\(failedUps?.count ?? 0) in a row); the session stays on Wi\u{2011}Fi")
+            #endif
+            followBestPath()
+        case .toEthernet:
+            // One that reached another Mac, or was sent away, is no miss: that sighting is not tried again.
+            if let e = move.ethernet, refusedEthernet != ethernetListing { ethernetMisses.missed(e, at: ProcessInfo.processInfo.systemUptime) }
+            #if DEBUG
+            print("path: the move to the Mac's Ethernet did not complete; the session stays on Wi\u{2011}Fi")
             #endif
             followBestPath()
         case .toWifi:
             let released = connection.flatMap { link.unhold($0) }
             closeSoon(released?.close ?? [])
             #if DEBUG
-            print("path: the move to Wi\u{2011}Fi did not complete; the session stays on the cable (\(released?.held ?? 0) held messages went out on it)")
+            print("path: the move to Wi\u{2011}Fi did not complete; the session stays where it was (\(released?.held ?? 0) held messages went out on it)")
             #endif
             followBestPath()
         }
@@ -3540,21 +3846,23 @@ final class StreamClient: ObservableObject {
     private func followBestPath() {
         pathCheck?.cancel()
         pathCheck = nil
+        followSessionRow()
         guard connected, connection != nil, sessionListed else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let input = pathInput(now: now)
         if let move = moving {
-            // A move off the cable whose path has come back meanwhile: the cable works, so the
-            // session stays on it, and what waited goes out on it.
+            // A move off the cable, or off the Mac's Ethernet, whose path has come back meanwhile: it
+            // works, so the session stays on it, and what waited goes out on it.
             guard move.kind == .toWifi, !sessionDead, !DiscoveryPolicy.pathGone(input) else { return }
             moving = nil
             move.connection.cancel()
             let released = connection.flatMap { link.unhold($0) }
             closeSoon(released?.close ?? [])
             #if DEBUG
-            print("path: the cable's path came back: the move to Wi\u{2011}Fi is called off (\(released?.held ?? 0) held messages went out on the cable)")
+            print("path: \(input.route == .ethernet ? "the Mac's Ethernet answers again" : "the cable's path came back"): the move to Wi\u{2011}Fi is called off (\(released?.held ?? 0) held messages went out on it)")
             #endif
-            return
+            // On the Ethernet its pongs are watched on (the plan's next look, below).
+            guard input.route == .ethernet else { return }
         }
         switch DiscoveryPolicy.pathPlan(input) {
         case .stay(let why, let at):
@@ -3570,20 +3878,34 @@ final class StreamClient: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, at - now), execute: work)
             }
         case .moveTo(.wired, let interface):
-            guard let mac = macs.first(where: { $0.name == hostName && $0.route == .network }), let wired = wiredDial(for: mac) else { return }
+            guard let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }), let wired = wiredMoveDial(for: mac) else { return }
             // A move up while a transfer of files runs waits for its end; a path gone never waits.
             guard !DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn) else { return }
             #if DEBUG
             lastKept = nil
             print(input.upFailures > 0 ? "path: the cable is still listed: moving the session to \(interface) again (\(input.upFailures) did not complete)"
                   : "path: the cable appeared: moving the session to \(interface)")
-            print("path: dialing \(hostName) on \(wired.via)")
+            print("path: dialing \(sessionRowName) on \(wired.via)")
             #endif
             lastMoveUp = now
             upListing = input.wiredSince
-            startMove(to: wired.endpoint, kind: .toCable, fallback: nil)
+            startMove(to: wired.endpoint, kind: .toCable, fallback: nil, ethernet: wired.ethernet)
+        case .moveTo(.ethernet, _) where input.route == .wifi:
+            // Up from the Mac's Wi-Fi to its Ethernet, by the cable's own move: made before the old one breaks, so
+            // the picture goes on through it (a keyframe comes with the new connection).
+            guard let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }), let dial = ethernetDial(for: mac) else { return }
+            guard !DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn) else { return }
+            #if DEBUG
+            lastKept = nil
+            print("path: the Mac's Ethernet is there\(input.ethernetFailures > 0 ? " (\(input.ethernetFailures) dials of it did not answer)" : ""): moving the session to \(dial.via)")
+            #endif
+            lastMoveUp = now
+            ethernetListing = input.ethernetSince
+            startMove(to: dial.endpoint, kind: .toEthernet, fallback: nil, ethernet: dial.ethernet)
+        case .moveTo(.ethernet, let interface):   // down, off the cable
+            _ = moveToWifi(interface, now: now, ethernet: true, why: "the cable went away: moving to the Mac's Ethernet over \(interface)")
         case .moveTo(.wifi, let interface):
-            _ = moveToWifi(interface, now: now, why: "the cable went away: moving to Wi\u{2011}Fi on \(interface)")
+            _ = moveToWifi(interface, now: now, why: "\(input.route == .ethernet ? "the Mac's Ethernet" : "the cable") went away: moving to Wi\u{2011}Fi on \(interface)")
         case .reconnectNow(let method, let interface):
             if !reconnectNow(method, interface, now: now) { endSession() }
         case .moveTo(.direct, _):
@@ -3601,31 +3923,56 @@ final class StreamClient: ObservableObject {
 
     /// The session as DiscoveryPolicy.pathPlan reads it. Main thread.
     private func pathInput(now: Double) -> DiscoveryPolicy.PathInput {
-        let listing = paths.wiredSince[hostName]
-        return DiscoveryPolicy.PathInput(now: now, route: connectedDirectly ? .direct : route, dead: sessionDead,
+        let listing = paths.wiredSince[sessionRowName]
+        let ethernet = ethernets.dial[sessionRowName], miss = ethernet.flatMap { ethernetMisses.each[$0] }
+        if ethernet != nil { ethernetOffered = true }
+        let way = DiscoveryPolicy.pathRoute(route, onEthernet: onMacEthernet, offered: ethernetOffered)
+        return DiscoveryPolicy.PathInput(now: now, route: connectedDirectly ? .direct : way, dead: sessionDead,
                                          pathReported: pathSignals.reported, pathHinted: pathSignals.hinted, lastPong: lastPongAt,
-                                         wired: paths.wired[hostName], wiredSince: listing,
-                                         wifi: DiscoveryPolicy.freshWifi(paths, name: hostName, now: now),
+                                         wired: paths.wired[sessionRowName], wiredSince: listing,
+                                         wifi: DiscoveryPolicy.freshWifi(paths, name: sessionRowName, now: now),
                                          lastUp: lastMoveUp, lastDown: lastMoveDown, refusedCable: refusedCable,
                                          upFailures: failedUps.map { $0.listing == listing ? $0.count : 0 } ?? 0,
-                                         remote: session?.route.isRemote ?? false)
+                                         remote: session?.route.isRemote ?? false,
+                                         ethernet: ethernet?.interface, ethernetSince: ethernets.since[sessionRowName],
+                                         refusedEthernet: refusedEthernet, ethernetFailures: miss?.count ?? 0,
+                                         lastEthernetMiss: miss?.at, sessionSince: sessionSince)
     }
 
-    /// Moves the session off the cable to Wi-Fi: the Mac's network row, or the last one that listed
-    /// it on Wi-Fi while the browser lists none for a moment (DiscoveryPolicy.wifiFresh), dialled on
-    /// its Wi-Fi interface (`wifiDial`). From now on what this device sends waits (`holdSends`) and
-    /// goes out on the new connection first. False when there is no row to dial. Main thread.
-    private func moveToWifi(_ interface: String, now: Double, why: String) -> Bool {
-        let listed = macs.first { $0.name == hostName && $0.route == .network && paths.wifi[hostName] != nil }
-        guard let mac = listed ?? lastWifiRow[hostName], let old = connection, let dial = wifiDial(for: mac) else { return false }
+    /// The session's connection came in at the Mac's Ethernet: as the Mac says (kind 16, which only it can tell), and until
+    /// that is here by what was dialled. Main thread.
+    private var onMacEthernet: Bool {
+        settings.host?.cameInOn.map { $0 == HostSettingsState.CameIn.ethernet } ?? (sessionEthernet != nil)
+    }
+
+    /// A connection became the session's (ready, or handed a move): `ethernet`, the Mac's Ethernet it was dialled at, which
+    /// then answers, nil for any other. Main thread.
+    private func sessionCameIn(_ ethernet: DiscoveryPolicy.EthernetDial?) {
+        ethernetDialing = nil
+        sessionEthernet = ethernet
+        sessionSince = ProcessInfo.processInfo.systemUptime
+        if let ethernet { ethernetMisses.answered(ethernet) }
+    }
+
+    /// Moves the session off the cable, or off the Mac's Ethernet, to Wi-Fi: the Mac's network row, or the
+    /// last one that listed it on Wi-Fi while the browser lists none for a moment (DiscoveryPolicy.wifiFresh),
+    /// dialled on its Wi-Fi interface (`wifiDial`), or, off the cable, at the Mac's Ethernet when its row says
+    /// one (`ethernet`), the row as listed then the fallback. From now on what this device sends waits
+    /// (`holdSends`) and goes out on the new connection first. False when there is no row to dial. Main thread.
+    private func moveToWifi(_ interface: String, now: Double, ethernet: Bool = false, why: String) -> Bool {
+        let listed = macs.first { $0.name == sessionRowName && $0.route == .network && paths.wifi[sessionRowName] != nil }
+        guard let mac = listed ?? lastWifiRow[sessionRowName], let old = connection else { return false }
+        var dial = wifiDial(for: mac).map { (endpoint: $0.endpoint, via: $0.via, fallback: $0.fallback, ethernet: DiscoveryPolicy.EthernetDial?.none) }
+        if ethernet, let e = ethernetDial(for: mac) { dial = (e.endpoint, e.via, mac.endpoint, e.ethernet) }
+        guard let dial else { return false }
         #if DEBUG
         lastKept = nil
         print("path: \(why)")
-        print("path: dialing \(hostName) on \(dial.via)")
+        print("path: dialing \(sessionRowName) on \(dial.via)")
         #endif
         lastMoveDown = now
         holdSends(old)
-        startMove(to: dial.endpoint, kind: .toWifi, fallback: dial.fallback)
+        startMove(to: dial.endpoint, kind: .toWifi, fallback: dial.fallback, ethernet: dial.ethernet)
         return true
     }
 
@@ -3638,15 +3985,16 @@ final class StreamClient: ObservableObject {
     /// session back to the cable 2 s later. False when there is no row to dial. Main thread.
     private func reconnectNow(_ method: DiscoveryPolicy.Method, _ interface: String, now: Double) -> Bool {
         switch method {
-        case .wifi:
-            return moveToWifi(interface, now: now, why: "the cable went away with the connection: reconnecting over Wi\u{2011}Fi on \(interface) now")
+        case .wifi, .ethernet:
+            return moveToWifi(interface, now: now, ethernet: method == .ethernet,
+                              why: "the path went away with the connection: reconnecting over Wi\u{2011}Fi on \(interface) now")
         case .wired:
-            guard let mac = macs.first(where: { $0.name == hostName && $0.route == .network }), let wired = wiredDial(for: mac),
+            guard let mac = macs.first(where: { $0.name == sessionRowName && $0.route == .network }), let wired = wiredDial(for: mac),
                   let fallback = mac.endpoint, let old = connection else { return false }
             #if DEBUG
             lastKept = nil
             print("path: the connection went away, the cable did not: reconnecting over it on \(interface) now")
-            print("path: dialing \(hostName) on \(wired.via), then the row as listed")
+            print("path: dialing \(sessionRowName) on \(wired.via), then the row as listed")
             #endif
             lastMoveUp = now
             holdSends(old)
@@ -3678,6 +4026,7 @@ final class StreamClient: ObservableObject {
     /// words that goodbye deserves rather than after a dial to a Mac that is going). Main thread.
     private func rescue(from c: NWConnection) -> Bool {
         guard connected, sessionListed, goodbye == nil else { return false }
+        followSessionRow()
         // The remote connection went while the move home is under way (the hotspot dropped as the
         // home Wi-Fi joined): the move carries the session, without a fence (nothing sent on a dead
         // connection comes back). What the device sends waits from this moment: unlike a move to
@@ -3692,18 +4041,21 @@ final class StreamClient: ObservableObject {
             #endif
             return true
         }
+        // A move off the cable, or off the Mac's Ethernet, is under way: it carries the session, whatever the plan would say
+        // now (on the Ethernet, that the Mac still says it has one).
+        if let move = moving, move.kind == .toWifi {
+            sessionDead = true
+            #if DEBUG
+            print("path: the old connection is gone too; the move to Wi\u{2011}Fi under way carries the session")
+            #endif
+            return true
+        }
         let now = ProcessInfo.processInfo.systemUptime
         var input = pathInput(now: now)
         input.dead = true
         guard case .reconnectNow(let method, let interface) = DiscoveryPolicy.pathPlan(input) else { return false }
         sessionDead = true
         if let move = moving {
-            if move.kind == .toWifi {
-                #if DEBUG
-                print("path: the old connection is gone too; the move to Wi\u{2011}Fi under way carries the session")
-                #endif
-                return true
-            }
             moving = nil   // a move to the cable cannot be, over the cable; one from AWDL neither
             move.connection.cancel()
         }
@@ -3779,6 +4131,9 @@ final class StreamClient: ObservableObject {
         if pathTest?.muted == true { return }
         #endif
         lastPongAt = max(lastPongAt, at)
+        // The Mac's Ethernet answers again while the session leaves it for its silence (`ethernetSilence`: this device's own
+        // Wi-Fi was silent): it stays (`followBestPath` calls the move off).
+        if moving?.kind == .toWifi, !sessionDead, onMacEthernet { followBestPath() }
     }
 
     /// Forgets what the session knew of its path (a new session, or none). Main thread.
@@ -3792,6 +4147,12 @@ final class StreamClient: ObservableObject {
         upListing = nil
         refusedCable = nil
         failedUps = nil
+        ethernetDialing = nil
+        sessionEthernet = nil
+        sessionSince = nil
+        ethernetOffered = false
+        ethernetListing = nil
+        refusedEthernet = nil
         resumeSource = nil
         #if DEBUG
         lastKept = nil
@@ -3852,7 +4213,10 @@ final class StreamClient: ObservableObject {
     /// cable, its own `fe80::…%en14` address reads "Wired" and `fe80::…%en0` "Wi-Fi" (the scope),
     /// so the route word changes at each hand-over as it would. A `cable=` that never answers
     /// (192.0.2.1:9), refuses (127.0.0.1:1), accepts and says nothing, or is another synthetic host
-    /// (another launch) makes each move to the cable fail its way. `direct` makes the session count
+    /// (another launch) makes each move to the cable fail its way. `ethernet=HOST:PORT` (where a dial of
+    /// the Mac's own Ethernet goes) with the events `+ethernet` and `-ethernet` (the row says one, or no longer): a session
+    /// dialled at `ethernet=` counts as on it (its host's kind 16 says so too under SILL_TEST_ETHERNET), and `mute` after
+    /// it is the Mac's Ethernet cable pulled, which iOS never hears of. `direct` makes the session count
     /// as one over AWDL (as `-SillMoveTest` does), so the row is where the move from AWDL takes it
     /// once listed for 2 s: behind delay proxies, a move to the cable can then land while that
     /// move's fence is still up.
@@ -3862,7 +4226,9 @@ final class StreamClient: ObservableObject {
         let name: String
         let wifi: NWEndpoint
         let cable: NWEndpoint
+        let ethernet: NWEndpoint?
         var cableListed = false
+        var ethernetListed = false
         var wifiListed = true
         var muted = false
 
@@ -3874,11 +4240,16 @@ final class StreamClient: ObservableObject {
             if wifiListed { interfaces.append(DiscoveryPolicy.Interface(name: Self.wifiName, type: .wifi)) }
             return interfaces.isEmpty ? nil : (name, wifi, interfaces)
         }
+
+        /// The Mac's Ethernet as its row says it now; its address is one of documentation's, `ethernet` where a dial goes.
+        var ethernetDial: DiscoveryPolicy.EthernetDial? {
+            ethernetListed && wifiListed && ethernet != nil ? DiscoveryPolicy.EthernetDial(address: [192, 0, 2, 7], port: 9, interface: Self.wifiName) : nil
+        }
     }
 
     private func beginPathTest(name: String, spec: String) {
         guard pathTest == nil else { return }
-        var wifi: NWEndpoint?, cable: NWEndpoint?
+        var wifi: NWEndpoint?, cable: NWEndpoint?, ethernet: NWEndpoint?
         var events: [(at: Double, what: String)] = []
         var direct = false
         for token in spec.split(separator: " ").map(String.init) {
@@ -3888,6 +4259,8 @@ final class StreamClient: ObservableObject {
                 wifi = Self.address(String(token.dropFirst(5)))
             } else if token.hasPrefix("cable=") {
                 cable = Self.address(String(token.dropFirst(6)))
+            } else if token.hasPrefix("ethernet=") {
+                ethernet = Self.address(String(token.dropFirst(9)))
             } else if let colon = token.firstIndex(of: ":"), let at = Double(token[..<colon]) {
                 events.append((at, String(token[token.index(after: colon)...])))
             }
@@ -3896,8 +4269,9 @@ final class StreamClient: ObservableObject {
             print("path test: needs wifi=HOST:PORT and cable=HOST:PORT")
             return
         }
-        pathTest = PathTest(name: name, wifi: wifi, cable: cable)
-        print("path test: \(name) listed on \(PathTest.wifiName) (dialled at \(wifi)); its cable dialled at \(cable)")
+        pathTest = PathTest(name: name, wifi: wifi, cable: cable, ethernet: ethernet)
+        print("path test: \(name) listed on \(PathTest.wifiName) (dialled at \(wifi)); its cable dialled at \(cable)"
+              + (ethernet.map { "; its Ethernet at \($0)" } ?? ""))
         if direct {
             connectedDirectly = true
             print("path test: this session counts as direct")
@@ -3927,6 +4301,10 @@ final class StreamClient: ObservableObject {
             if onCable, let c = connection { c.forceCancel() }   // its .cancelled reaches connectionLost
         case "close":
             connection?.forceCancel()   // its .cancelled reaches connectionLost
+        case "+ethernet":
+            test.ethernetListed = true
+        case "-ethernet":
+            test.ethernetListed = false
         case "-row":
             test.cableListed = false
         case "mute":
@@ -4050,7 +4428,7 @@ final class StreamClient: ObservableObject {
 
     /// A remote dial's winner, already `.ready` and pinned (StreamClient+Remote): the session
     /// connection from now on. `connected` waits for its first window list. Main thread.
-    func adopt(_ c: NWConnection, session s: Session) {
+    func adopt(_ c: NWConnection, session s: Session, key: Data) {
         if let old = connection {
             connection = nil
             old.cancel()
@@ -4092,7 +4470,9 @@ final class StreamClient: ObservableObject {
         // The winner is `.ready` already: its hello goes out before anything the session sends,
         // which only starts once it is `connection`.
         sendHello(on: c, pinned: true)   // a remote session is always pinned to a saved Mac's key
+        sessionKeyForgotten()
         connection = c
+        sessionKeyKnown(key)             // the winner's, checked against its pin as the handshake ran
         queue.async { [weak self] in
             self?.startMeasuring(c, remote: true)
             self?.startReading(c)
@@ -4336,23 +4716,36 @@ final class StreamClient: ObservableObject {
         firstListDeadline?.cancel()
         firstListDeadline = nil
         session = nil
+        sessionKeyForgotten()
         goodbye = nil
         notice = nil
         hostVersion = nil
         hostProtocol = nil
         hostGestures = nil
         hostStats = nil
+        if hostConnectionTest != nil { hostConnectionTest = nil }
+        testerStops?()
         statsAsked = false
+        hostTakes = nil
+        takesSaid = .everything
+        hostTextFocus = nil
+        textFocusStopped = false
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil
+        hostInputSource = nil
+        hostSpecialKeys = nil
+        hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
         padStatus = nil
         hostKeyRepeat = nil
         hostDictatedBreaks = nil
+        hostAppDates = nil
+        appDates = [:]
         hostRecordings = nil
         hostDesktopPick = nil
+        hostDesktopStart = nil
         hostUnlockTyping = nil
         unlockAnswer = nil
         macBattery = nil
@@ -4360,6 +4753,7 @@ final class StreamClient: ObservableObject {
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
         hostDesktopVirtual = nil
+        hostDesktopReturns = false
         desktopStepSentFrom = nil
         keepDesktopStep(nil)
         remoteRoute = nil
@@ -4406,6 +4800,8 @@ final class StreamClient: ObservableObject {
         queue.async { [weak self] in self?.lockListed = false; self?.offConsoleListed = false; self?.unlockWaitsForKeyframe = false }
         active = .none
         thumbnails = [:]
+        thumbnailData = [:]
+        waitingThumbnails = [:]
         icons = [:]
         apps = []
         videoSize = .zero
@@ -4421,9 +4817,10 @@ final class StreamClient: ObservableObject {
         lastKeyframeAskAt = nil
         // Nothing of a Mac's settings outlives its connection: the next one sends them afresh.
         settings.reset()
+        hdrNotice = HDRNotice()
         soundAcrossMove = nil
         settingsProblem = nil
-        connectedAt = nil
+        sessionClock.ended()
         settingsExpiry?.cancel()
         settingsExpiry = nil
         lastRttMaxMs = nil
@@ -4485,6 +4882,15 @@ final class StreamClient: ObservableObject {
     /// Only the button: this device's own Desktop requests and a gesture's go through `select`, so nothing
     /// steps by itself. VoiceOver says where a step lands once the Mac's list shows it.
     func tapDesktop() {
+        // Back from an app in the Mac's full screen, which streams or shows on the Desktop: only the button says so, never a
+        // pick of the Desktop (one before a swipe must leave the Mac where it is). No step, so nothing is kept on the button.
+        if hostDesktopReturns {
+            noteAction()
+            choicesSent += 1
+            onCaretMayMove?()
+            sendAfterInput(.nextDisplay, Data())
+            return
+        }
         // From what the button shows, a step still kept included: a second tap goes on from the first.
         let shown = desktopStops
         guard let hold = DesktopDisplays.stepHold(desktopStreams: active == .desktop, displays: shown.displays, current: shown.current,
@@ -4526,7 +4932,25 @@ final class StreamClient: ObservableObject {
     var desktopButton: DesktopDisplays.Button {
         let shown = desktopStops
         return DesktopDisplays.button(displays: shown.displays, current: shown.current, names: shown.names,
-                                      desktopStreams: active == .desktop, virtual: shown.virtual)
+                                      desktopStreams: active == .desktop, virtual: shown.virtual,
+                                      virtualFirst: virtualDesktopFirst(shown.virtual), returns: hostDesktopReturns)
+    }
+
+    /// Start on the Virtual Desktop, this device's own switch (its Settings, Picture and Display), off unless turned on.
+    static var startsOnVirtualDesktop: Bool {
+        let d = UserDefaults.standard
+        return d.object(forKey: DesktopDisplays.startKey) == nil ? DesktopDisplays.startDefaultOn : d.bool(forKey: DesktopDisplays.startKey)
+    }
+
+    /// Whether the Desktop button counts from the Virtual Desktop (stop `virtual`): that switch on, and a Mac that takes it.
+    func virtualDesktopFirst(_ virtual: Int?) -> Bool {
+        DesktopDisplays.virtualFirst(on: Self.startsOnVirtualDesktop, host: hostDesktopStart, virtual: virtual)
+    }
+
+    /// The switch turned in Settings: stored, and the Desktop button drawn again in its order at once.
+    func setStartsOnVirtualDesktop(_ on: Bool) {
+        objectWillChange.send()
+        UserDefaults.standard.set(on, forKey: DesktopDisplays.startKey)
     }
 
     /// A window list's stops: the button follows them; after this device's own step, the first list that
@@ -4536,6 +4960,7 @@ final class StreamClient: ObservableObject {
         if hostDesktopDisplay != list.desktopDisplay { hostDesktopDisplay = list.desktopDisplay }
         if hostDesktopDisplayNames != list.desktopDisplayNames { hostDesktopDisplayNames = list.desktopDisplayNames }
         if hostDesktopVirtual != list.desktopVirtual { hostDesktopVirtual = list.desktopVirtual }
+        if hostDesktopReturns != (list.desktopReturns == true) { hostDesktopReturns = list.desktopReturns == true }
         // This device's own step, kept on the button: let go once the Mac shows it; until then nothing is said either
         // (a list from while the Virtual Desktop is made names another stop).
         if let hold = desktopStepHold {
@@ -4548,7 +4973,7 @@ final class StreamClient: ObservableObject {
         desktopStepSentFrom = nil
         // The stop's own words, as VoiceOver reads the button: "Virtual Desktop, 3 of 3" on the Virtual Desktop's.
         let face = DesktopDisplays.button(displays: count, current: shown, names: list.desktopDisplayNames, desktopStreams: true,
-                                          virtual: list.desktopVirtual)
+                                          virtual: list.desktopVirtual, virtualFirst: virtualDesktopFirst(list.desktopVirtual))
         UIAccessibility.post(notification: .announcement,
                              argument: face.accessibilityValue ?? DesktopDisplays.value(shown, of: count, names: list.desktopDisplayNames))
     }
@@ -4603,8 +5028,10 @@ final class StreamClient: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 
-    /// The bar's long-press menu: close, minimize or full-screen a window on the Mac.
+    /// The bar's long-press menu: close, minimize or full-screen a window on the Mac. The yellow light of one in the Dock
+    /// brings it back (MinimizedWindow.light): the pick that a tap on its thumbnail is, which every Mac that lists it takes.
     func command(_ action: WindowCommand.Action, window id: UInt32) {
+        if action == .minimize, windows.first(where: { $0.id == id })?.minimized == true { pick(window: id); return }
         noteAction()
         onCaretMayMove?()
         sendAfterInput(.windowCommand, Wire.encode(WindowCommand(id: id, action: action)))
@@ -4614,7 +5041,7 @@ final class StreamClient: ObservableObject {
 
     /// `windows` in the device's arrangement: arranged ones first, the rest in the host's order.
     var orderedWindows: [WindowInfo] {
-        let byID = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
+        let byID = WindowsByID.first(windows, id: \.id)
         let arranged = windowOrder.compactMap { byID[$0] }
         let rest = windows.filter { !windowOrder.contains($0.id) }
         return arranged + rest
@@ -4691,6 +5118,22 @@ final class StreamClient: ObservableObject {
         link.send(message.serialized())
     }
 
+    /// Tells the Mac what this device takes of the stream now, when that changed (kind 65): at each list, after a move,
+    /// and wherever `takesNow` can change. A Mac from before it is told nothing and sends everything. Main thread.
+    func updateTakes() {
+        guard let next = DeviceTakes.next(hostSays: hostTakes, said: takesSaid, now: takesNow) else { return }
+        takesSaid = next
+        send(.deviceTakes, payload: Wire.encode(next))
+        #if DEBUG
+        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")
+        #endif
+    }
+
+    /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
+    private var takesNow: DeviceTakes {
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
+    }
+
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
     /// (kind 46 type 1) through `link.send`, kept in order across a move's fence; a frame (type 2) through
     /// `link.sendCamera`, refused rather than kept at a fence or a hold; the uplink the camera's pacing reads.
@@ -4718,6 +5161,10 @@ final class StreamClient: ObservableObject {
         // (`pinch`, PinchRouting): an older Mac could not decode it. The surfaces ask first; this is the last word.
         switch event {
         case .magnify, .rotate: guard PinchRouting.macTakes(hostPinch) else { return }
+        // Nor a switch of its input source, but to one that says it takes it (`inputSource`, InputSource).
+        case .inputSource: guard InputSource.macTakes(hostInputSource) else { return }
+        // Nor a key of the function row as its icon says (`specialKeys`, SpecialKey).
+        case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { return }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -4728,9 +5175,11 @@ final class StreamClient: ObservableObject {
             DeviceIdleTimer.shared.used()      // the person is at the device: auto-lock held off again (PR #230)
             PictureInPictureHub.shared.used(self)   // with several windows, the one used last offers it (#291)
             MicrophoneHub.shared.used(self)         // …and sends the microphone
+            displayView.clock.used()                // the screen's full rate, and with it the touches' (FrameClock)
         }
         // A click or a key from any view: what the input view remembers of what was typed goes (#138).
         if TextInputRules.movesCaret(event) { onCaretMayMove?() }
+        textFieldInput(event)       // Keyboard for Text Fields
         #if DEBUG
         // The tour takes every touch and the keyboard while it shows, and holds back the pointer's
         // move to a new frame's middle, so nothing should get here then; the one case expected is a
@@ -4751,20 +5200,20 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), at
-    /// most one per `moveInterval`; one that comes sooner waits, replacing any that waited.
+    /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), as
+    /// often as `movePace` lets it; one that comes sooner waits, replacing any that waited.
     private func sendLatest(_ kind: StreamMessageKind, _ payload: Data) {
         let now = CACurrentMediaTime()
-        let due = lastMoveAt + Self.moveInterval
-        if now >= due {
+        let wait = movePace.wait(at: now)
+        if wait <= 0 {
             pendingMove = nil
-            lastMoveAt = now
+            movePace.went(at: now)
             send(kind, payload)
         } else {
             pendingMove = (kind, payload)   // replaces any older pending move
             if !moveFlushScheduled {
                 moveFlushScheduled = true
-                queue.asyncAfter(deadline: .now() + (due - now)) { [weak self] in
+                queue.asyncAfter(deadline: .now() + wait) { [weak self] in
                     guard let self else { return }
                     self.moveFlushScheduled = false
                     self.flushPendingMove()
@@ -4838,7 +5287,7 @@ final class StreamClient: ObservableObject {
     private func flushPendingMove() {
         guard let move = pendingMove else { return }
         pendingMove = nil
-        lastMoveAt = CACurrentMediaTime()
+        movePace.went(at: CACurrentMediaTime())
         send(move.kind, move.payload)
     }
 
@@ -4871,6 +5320,7 @@ final class StreamClient: ObservableObject {
         #endif
         let payload = Wire.encode(input)
         let place = input.samples?.last.map { CGPoint(x: $0.x, y: $0.y) }
+        if input.phase == PenInput.up { onTextField?(.click(place)) }       // Keyboard for Text Fields
         let latestOnly = input.phase == PenInput.hover
         queue.async { [weak self] in
             guard let self else { return }
@@ -5048,6 +5498,8 @@ final class StreamClient: ObservableObject {
         case .scrollGesture(let phase, let x, let y): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll's \(phase)")
         case .text: pointerNote(.other, "text")
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
+        case .inputSource: pointerNote(.other, "a keyboard switch")
+        case .specialKey(let name, _): pointerNote(.other, "the \(name) key")
         case .magnify(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a pinch's \(phase)")
         case .rotate(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a turn's \(phase)")
         }
@@ -5195,6 +5647,20 @@ final class StreamClient: ObservableObject {
     /// On the network queue.
     private func handle(_ header: StreamHeader, _ data: Data) {
         receivedBytes += Int64(StreamMessage.headerLength + data.count)
+        // What only a Mac this device paired with may say (its files, its copies, its wish for the camera…) is dropped
+        // here from any other, whatever it says of itself (MacTrust.into).
+        guard MacTrust.hears(header.kind, proven: link.proven) else {
+            #if DEBUG
+            if MacTrust.into(header.kind) == .proven {
+                print("trust: a message of kind \(header.kind.rawValue) not heard: this Mac is not one this device paired with")
+            }
+            #endif
+            return
+        }
+        #if DEBUG
+        LatencyTest.shared?.heard(header, bytes: data.count)       // -SillLatency: the Mac's clock beside this one
+        #endif
+        testProbe?.heard(header, bytes: data.count)
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -5232,7 +5698,7 @@ final class StreamClient: ObservableObject {
             // The recording takes every frame as it came, before the display's own waits (Picture in Picture's
             // pause, a flushed layer, a locked Mac's blank): docs/recording-plan.md, rule 5.
             recordingTap?.frame(data, stamp: header.timestamp, isKeyframe: header.isKeyframe, arrival: arrival)
-            onFrame?(data, header.isKeyframe)
+            onFrame?(data, header.isKeyframe, header.timestamp)
         case .windowList:
             guard let list = Wire.decode(WindowList.self, from: data) else { return }
             let from = connection
@@ -5271,14 +5737,23 @@ final class StreamClient: ObservableObject {
                 self.sessionHost = list.launchID
                 if self.hostVersion != list.hostVersion { self.hostVersion = list.hostVersion }
                 self.hostStats = list.stats
+                if self.hostConnectionTest != list.connectionTest { self.hostConnectionTest = list.connectionTest }
                 self.updateStatsAsk()
+                self.hostTakes = list.deviceTakes
+                self.updateTakes()
+                self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
+                self.hostInputSource = list.inputSource
+                if self.hostSpecialKeys != list.specialKeys { self.hostSpecialKeys = list.specialKeys }
+                if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
+                if self.hostAppDates != list.appDates { self.hostAppDates = list.appDates }
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
+                if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
                 if self.hostUnlockTyping != list.unlockTyping { self.hostUnlockTyping = list.unlockTyping }
                 if self.macBattery != list.macBattery { self.macBattery = list.macBattery }
                 self.desktopStopsChanged(list)
@@ -5328,22 +5803,30 @@ final class StreamClient: ObservableObject {
                     let loads = WindowOrderKeys.loads(was: self.listedMacName, now: list.macName)
                     self.listedMacName = list.macName
                     // The Mac renamed while connected keeps its order (WindowOrderKeys); a new session loads it.
-                    if loads { self.loadWindowOrder() } else { self.persistWindowOrder() }
+                    if loads { self.loadWindowOrder() } else {
+                        self.persistWindowOrder()
+                        // Its row may have been listed under the new name before this list said it.
+                        self.moveToNetworkIfListed()
+                        self.followBestPath()
+                    }
                 }
                 self.retitleSession()
                 let previous = self.active
-                self.windows = list.windows
-                self.active = list.active
+                // Under Settings only what changed (`underSettings`).
+                if !self.underSettings || self.windows != list.windows { self.windows = list.windows }
+                if !self.underSettings || self.active != list.active { self.active = list.active }
                 // Forget thumbnails for windows that are gone.
                 let live = Set(list.windows.map(\.id))
-                self.thumbnails = self.thumbnails.filter { live.contains($0.key) }
+                if !self.underSettings || !self.thumbnails.keys.allSatisfy(live.contains) {
+                    self.thumbnails = self.thumbnails.filter { live.contains($0.key) }
+                }
                 // The first list after a move without a fence: if the Mac stopped the stream meanwhile,
                 // what this device was watching is picked again (`resumeSource`).
                 if let resume = self.resumeSource {
                     self.resumeSource = nil
                     if list.active == .none {
                         var pick = resume
-                        if case .window(let id) = resume, !list.windows.contains(where: { $0.id == id }) { pick = .desktop }
+                        if case .window(let id) = resume, !list.windows.contains(where: { $0.id == id && $0.minimized != true }) { pick = .desktop }
                         #if DEBUG
                         print("path: nothing streams on the new connection: picking \(pick) again")
                         #endif
@@ -5363,7 +5846,7 @@ final class StreamClient: ObservableObject {
                     switch previous {
                     case .none: watched = .nothing
                     case .desktop: watched = .desktop
-                    case .window(let id): watched = .window(listed: list.windows.contains { $0.id == id })
+                    case .window(let id): watched = .window(listed: list.windows.contains { $0.id == id && $0.minimized != true })
                     }
                     switch DiscoveryPolicy.autoDesktop(watched: watched, sinceLastAuto: Date().timeIntervalSince(self.lastAutoDesktop),
                                                        choseSinceLastAuto: self.choicesSent != self.choicesAtLastAuto) {
@@ -5386,7 +5869,7 @@ final class StreamClient: ObservableObject {
                         let wait = 2 + Double(self.lastRttMaxMs ?? 0) / 1000
                         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
                             guard let self, self.connected, self.active == .none, self.choicesSent == choices,
-                                  !self.windows.contains(where: { $0.id == id }) else { return }
+                                  !self.windows.contains(where: { $0.id == id && $0.minimized != true }) else { return }
                             self.askForDesktopByItself()
                         }
                     case .leave:
@@ -5397,7 +5880,12 @@ final class StreamClient: ObservableObject {
         case .thumbnail:
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
                   let image = UIImage(data: jpeg) else { return }
-            DispatchQueue.main.async { self.thumbnails[windowID] = image }
+            DispatchQueue.main.async {
+                // The same picture again (a Mac before 0.7.1 sends each anew): nothing to draw.
+                guard self.thumbnails[windowID] == nil || self.thumbnailData[windowID] != jpeg else { return }
+                self.thumbnailData[windowID] = jpeg
+                self.showThumbnail(image, of: windowID)
+            }
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }
@@ -5405,6 +5893,14 @@ final class StreamClient: ObservableObject {
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps }
+        case .appDates:
+            // The Mac's answer to the Apps list's ask (`askForAppDates`).
+            guard let answer = AppDates.read(data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from, self.appDates[answer.of] != answer else { return }
+                self.appDates[answer.of] = answer
+            }
         case .dictatedBreak:
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
             // for the stream's input view.
@@ -5426,6 +5922,9 @@ final class StreamClient: ObservableObject {
             }
         case .macPointer:
             receivePointer(data)
+        case .textFocus:
+            // Whether the cursor on the Mac stands in a text field, and whether this device's tap was in it.
+            receiveTextFocus(data)
         case .audio:
             // The Mac's sound: a format, or packets (StreamClient+Audio, AudioOutput).
             receiveAudio(header, data)
@@ -5438,6 +5937,9 @@ final class StreamClient: ObservableObject {
                 guard self.connection === from, self.statsAsked else { return }
                 self.macStats = (figures, ProcessInfo.processInfo.systemUptime)
             }
+        case .connectionTest:
+            // Connection Test: the Mac's answers and its padding, to the running test alone.
+            testProbe?.came(data)
         case .hostSettings:
             guard let state = Wire.decode(HostSettingsState.self, from: data) else { return }
             let from = connection
@@ -5457,6 +5959,10 @@ final class StreamClient: ObservableObject {
             let sent = Double(bitPattern: data.readBigEndianUInt64())
             let rtt = (CACurrentMediaTime() - sent) * 1000
             if rtt.isFinite, rtt >= 0 { rttSamples.append(min(rtt, Self.sampleCeilingMs)) }
+            testProbe?.ponged(sent.bitPattern, ms: rtt)
+            #if DEBUG
+            LatencyTest.shared?.wentRound(rtt / 1000)
+            #endif
             // For DiscoveryPolicy.pongSilence: over a cable the browser no longer lists, no pong means
             // no path.
             let at = ProcessInfo.processInfo.systemUptime
@@ -5470,7 +5976,8 @@ final class StreamClient: ObservableObject {
             let key = from.flatMap { RemoteTLS.peerFingerprint($0) }
             DispatchQueue.main.async {
                 guard self.connection === from else { return }
-                self.receiveMacInfo(signed, endpoint: from?.endpoint, connectionKey: key)
+                let name = from.map(\.endpoint).flatMap(Self.bonjourName) ?? (self.sessionEthernet == nil ? nil : self.session?.bonjourName)
+                self.receiveMacInfo(signed, bonjourName: name, connectionKey: key)
             }
         case .unlockTyping:
             // The Mac's answer to this device's Unlock (kind 51, UnlockModel): typed at its lock screen, or why not.
@@ -5596,7 +6103,8 @@ final class StreamClient: ObservableObject {
                               soundBehindMs: audio.map { $0.behindMs ?? -1 }, soundLate: audio?.late,
                               jitterMs: StatsForNerds.jitter(rttSamples),
                               videoBytes: Int(bytesPerSecond.rounded()),
-                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes)
+                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes,
+                              pace: takePace?(elapsed))
         frameCounter = 0
         videoBytesCounter = 0
         keyframeCounter = 0
@@ -5607,6 +6115,8 @@ final class StreamClient: ObservableObject {
         DispatchQueue.main.async {
             guard self.connection === c else { return }   // torn down meanwhile: stay nil
             self.linkStats = stats
+            self.secondClosed(stats)
+            self.testerHears?(stats)
             if let rtt = stats.rtt {
                 self.lastRttMaxMs = rtt.max   // for the settings timeout
                 self.recentRttMedians = Array((self.recentRttMedians + [rtt.median]).suffix(5))
@@ -5697,15 +6207,19 @@ extension StreamClient {
     }
 
     /// A state from the Mac: a broadcast, or the answer to one of this device's picks. Main thread.
-    private func receiveSettings(_ state: HostSettingsState) {
+    func receiveSettings(_ sent: HostSettingsState) {
         #if DEBUG
         let linkBefore = settings.host?.link
         #endif
+        // As it came, for when this device learns, or forgets, which Mac this is; then as this Mac may be believed.
+        settingsAsSent = sent
+        let state = MacTrust.heard(sent, proven: !macUnproven)
         let refused = settings.receive(state)
-        if let fps = state.stream?.fps { sound.setStreamFPS(fps) }
+        if let fps = state.stream?.fps { sound.setStreamFPS(fps); displayView.streamRate = fps }
         microphoneStateChanged(state.microphone)
         // Share Camera: this connection's word on the camera (StreamClient+Camera).
         cameraStateChanged(state.camera)
+        hdrNotice.heard(state.hdr)
         if state.answering != nil { settingsProblem = nil }
         if !refused.isEmpty { settingsRefusals += 1 }
         scheduleSettingsExpiry()
@@ -5714,7 +6228,8 @@ extension StreamClient {
         // Bring Windows to the Desktop starts as the Mac's Open Apps on the Virtual Desktop was, the first time a Mac says it
         // (DesktopPick.seed): off where the person had turned that off.
         let d = UserDefaults.standard
-        if let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey), macApps: state.settings.virtualDesktopApps) {
+        if !macUnproven,      // kept for good, so only on the word of a Mac this device paired with
+           let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey), macApps: state.settings.virtualDesktopApps) {
             d.set(first, forKey: DesktopPick.switchKey)
             d.set(true, forKey: DesktopPick.seededKey)
         }
@@ -5748,11 +6263,12 @@ extension StreamClient {
     /// state carries it. Keyed by the Bonjour name this connection was made to, which is what the
     /// policy compares with the browsers' results, not the window list's Mac name: Bonjour renames
     /// a registration that clashes ("Mac (2)") while the window list still says "Mac", and that Mac
-    /// would then look missing from the network at every launch. A connection by address
+    /// would then look missing from the network at every launch. A connection to the Mac's own Ethernet goes
+    /// under its row's name; one by address
     /// (-SillConnect) has no such name and teaches nothing, and neither do the DEBUG mock's answers
     /// (no connection). Main thread.
     private func rememberDirectWireless(_ state: HostSettingsState) {
-        guard let c = connection, case .service(let name, _, _, _) = c.endpoint else { return }
+        guard let c = connection, let name = Self.bonjourName(c.endpoint) ?? (sessionEthernet == nil ? nil : session?.bonjourName) else { return }
         let next = DiscoveryPolicy.remember(directWirelessMacs, mac: name, directWireless: state.settings.directWireless)
         guard next != directWirelessMacs else { return }
         directWirelessMacs = next

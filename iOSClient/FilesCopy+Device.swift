@@ -182,7 +182,7 @@ enum DeviceFilesCopy {
     /// The chip's first line for a transfer from the Mac.
     static func incomingTitle(_ i: IncomingFiles, mac: String, device: String) -> String {
         switch i.phase {
-        case .picking: return "Choose files on \(mac)"
+        case .picking: return i.inPicture ? "Choose the files on \(mac)’s picture" : "Choose files on \(mac)"
         case .asking: return "\(mac) wants to send you \(what(i.names)) (\(FilesCopy.size(i.total)))."
         case .receiving: return "Receiving \(what(i.names)) from \(mac)"
         case .done(let kept):
@@ -225,16 +225,16 @@ enum DeviceFilesCopy {
         return true
     }
 
-    /// Whether its end is a warning: anything stopped but this device's own Cancel.
+    /// Whether its end is a warning: anything stopped but this device's own Cancel and the Open panel's (nothing chosen).
     static func incomingWarns(_ i: IncomingFiles) -> Bool {
-        if case .stopped(let reason, _, let byPeer, _) = i.phase { return !(reason == FileReason.cancelled.rawValue && !byPeer) }
-        return false
+        guard case .stopped(let reason, _, let byPeer, _) = i.phase, reason != FileReason.nothingChosen.rawValue else { return false }
+        return !(reason == FileReason.cancelled.rawValue && !byPeer)
     }
 
     /// What VoiceOver is told as a transfer from the Mac is offered, starts, ends or stops.
     static func incomingAnnouncement(_ i: IncomingFiles, mac: String, device: String) -> String? {
         switch i.phase {
-        case .picking: return "Choose files on \(mac)."
+        case .picking: return incomingTitle(i, mac: mac, device: device) + "."
         case .asking: return "\(mac) wants to send you \(what(i.names))."
         case .receiving: return "Receiving \(what(i.names)) from \(mac)."
         case .done, .stopped: return incomingEndShown(i) ? incomingTitle(i, mac: mac, device: device) : nil
@@ -326,6 +326,9 @@ struct IncomingFiles: Equatable {
     let asked: Bool
     /// Where kept files go: Documents › From ‹Mac› (SillDocuments), for Show and Save to Photos.
     var folder: URL?
+    /// `picking`: the Mac said its Open panel is in the picture this device shows (`FileTransfer.inPicture`); else it is on
+    /// the Mac's own screen, or an older Mac said nothing.
+    var inPicture = false
 
     var isOver: Bool {
         switch phase {

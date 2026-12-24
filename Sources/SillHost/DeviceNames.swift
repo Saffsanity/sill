@@ -175,6 +175,14 @@ package enum DeviceNames {
 
     // MARK: Writing the trust list
 
+    /// How often a device's change of its own name counts, in seconds: it names itself in every report, so a name that
+    /// came too soon counts with a later one, and a device that sends another each time neither fills the log nor has the
+    /// list told to every other device each second (the security review of 2026-12-21, finding 10).
+    package static let hearEvery: Double = 10
+    package static func hearsChange(last: Double?, now: Double) -> Bool {
+        last.map { now < $0 || now - $0 >= hearEvery } ?? true
+    }
+
     /// A device that changes its name often costs one keychain write a minute at most: the record changes in
     /// memory at once, and is written this long after the last write of its key (0: now).
     package static let writeEvery: Double = 60

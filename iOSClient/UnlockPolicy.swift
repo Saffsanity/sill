@@ -8,8 +8,9 @@ import CoreGraphics
 /// UnlockTyping): the Mac types it at its own lock screen only if its own witnesses say, at that moment, that the
 /// screen is locked, and answers what became of it. Only to a Mac that says it does (`WindowList.unlockTyping`, left
 /// out unless its own switch, Let devices unlock this Mac, is on), only on a session the Mac says is paired, and only
-/// over TLS pinned to the saved Mac's key (`verified`). Pure, so `Tests/checks/unlock-policy` can check every rule
-/// and word.
+/// to the Mac this device paired with and keeps the password for, by the key its own connection showed (`verified`:
+/// MacTrust.proven, the one rule for everything of this device's own). Pure, so `Tests/checks/unlock-policy` can check
+/// every rule and word.
 enum UnlockPolicy {
     /// The longest password kept (characters). macOS takes far longer ones; a field this size is a typo.
     static let maxLength = 256
@@ -61,6 +62,20 @@ enum UnlockPolicy {
         case lockedOut
     }
 
+    /// An answer that is dear to ask for, asked once and kept until it may have changed (`lookAgain`): the views read
+    /// `availability` at every redraw, and each reading made a new LAContext and asked the system, on the main thread.
+    struct Kept<Value> {
+        private var value: Value?
+        init() {}
+        mutating func get(_ ask: () -> Value) -> Value {
+            if let value { return value }
+            let now = ask()
+            value = now
+            return now
+        }
+        mutating func lookAgain() { value = nil }
+    }
+
     /// Whether this device can keep a password at all (LocalAuthentication's answer, `UnlockPasswordStore`).
     enum Availability: Equatable {
         case ready(Method)
@@ -83,7 +98,7 @@ enum UnlockPolicy {
 
     /// What the button shows, if anything. Only this session's own locked screen (the Mac streams its lock screen;
     /// off console nothing typed reaches it), only a session the Mac says is paired (`sessionPaired`; nil from a host
-    /// from before it counts as not), only over TLS pinned to this saved Mac's key (`verified`), only a Mac that types
+    /// from before it counts as not), only the saved Mac itself by its key (`verified`, MacTrust.proven), only a Mac that types
     /// the password itself (`hostTypes`), only with a password kept. Not while an answer is awaited; after a typing,
     /// nothing until `retryAfter`, then `stillLocked`. A locked-out Face ID says so instead of offering.
     static func offer(screenLocked: Bool, sessionPaired: Bool?, verified: Bool, hostTypes: Bool, saved: Bool,
@@ -144,14 +159,6 @@ enum UnlockPolicy {
     /// may have unlocked or the session moved meanwhile).
     static func mayType(screenLocked: Bool, sessionPaired: Bool?, verified: Bool, hostTypes: Bool) -> Bool {
         screenLocked && sessionPaired == true && verified && hostTypes
-    }
-
-    /// Whether the session is with the saved Mac itself: its connection speaks TLS (`plain` false: a DEBUG build's
-    /// plain door has no key) and its signed kind 18 is signed by the key that connection showed and names a saved Mac
-    /// with that key (`macInfoSaved`), the one the password is kept for (`sameMac`). A Mac's own claim that the session
-    /// is paired is not enough: a look-alike could make it, and the password must reach only the real Mac.
-    static func verified(plain: Bool, macInfoSaved: Bool, sameMac: Bool) -> Bool {
-        !plain && macInfoSaved && sameMac
     }
 
     /// The phase once the Mac answered `token` with `result` (UnlockTyping.Result's raw value): typed, the button waits

@@ -103,6 +103,12 @@ public enum StreamMessageKind: UInt8 {
                              // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
                              // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
                              // connection whose hello said `stats` 1 or more and that subscribed with no stop since
+    // Connection Test (ConnectionTestWire.swift, docs/connection-test-plan.md), 62: the lowest number free in the claims of
+    // 2026-12-23 (59 is held). Older readers map it to `.unknown` and skip it.
+    case connectionTest = 62 // both ways, its type in the first byte: 1 a device's step (JSON Ask), 2 the host's answer
+                             // (JSON Answer), 3 padding for the speeds, only within such a step. Only to a host whose
+                             // window list, or a device whose hello, says `connectionTest` 1 or more; only while a person
+                             // runs the test. Never a person (DisplayWake)
     // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
     // Older hosts map it to `.unknown` and skip it.
     case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
@@ -123,7 +129,9 @@ public enum StreamMessageKind: UInt8 {
     case nextDisplay = 47    // device → host, empty payload: the Desktop button tapped while the Desktop
                              // streams, so the Desktop moves to the Mac's next stop (DesktopDisplays: the
                              // main display first, then each display to its right, wrapping). Only to a host
-                             // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
+                             // whose window list says `desktopDisplays` 2 or more, or `desktopReturns`: then, a window
+                             // streaming or not, the Mac goes back from an app in its full screen to the desktop it
+                             // was picked from, and the Desktop shows (the host's DesktopReturn); else ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
     // A hovering Pencil's pointer over an app's own cursor (Viewport.swift's CursorKind). 50, not the 46 it was
@@ -148,7 +156,10 @@ public enum StreamMessageKind: UInt8 {
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
     //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
-    //   62–249    free
+    //   62        Connection Test (`connectionTest`, a case above since branch connection-test)
+    //   63        the apps' dates (`appDates`, a case below)
+    //   65        what a device takes of the stream now (`deviceTakes`, a case below)
+    //   66–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -185,6 +196,24 @@ public enum StreamMessageKind: UInt8 {
                              // and a correction across such a break, typed only in that field. Only to a host
                              // whose window list says `dictatedBreaks` 1 or more; a host sends it only in answer
                              // to one
+    // Text focus (TextFocus.swift; issues #310 and #470), the number pull request #500 took on 2026-12-09. Older readers
+    // map it to `.unknown` and skip it.
+    case textFocus = 64      // both ways: host → device JSON TextFocus, whether the cursor on the Mac stands in a text
+                             // field (`editable`, `secure`) and, to the device whose own click was in one, `tap`; only to
+                             // a device whose hello says `textFocus` 1 or more. Device → host JSON TextFocusAsk, its
+                             // switch off (`{"stop":true}`) or on again (`{}`), only to a host whose window list says
+                             // `textFocus` 1 or more. Never a person (DisplayWake)
+    // When the Mac's apps were last used and last updated (AppDates.swift; Noah, 2026-12-23), 63: the lowest number free in
+    // the handoff's KINDS-IN-FLIGHT (62 is the Connection Test's). Older readers map it to `.unknown` and skip it.
+    case appDates = 63       // both ways: device → host JSON AppDatesAsk, sent while its Apps list is open and sorted by
+                             // Last Used or Last Updated, only to a host whose window list says `appDates` 1 or more; host →
+                             // that device JSON AppDates, only in answer to one. Refused and withheld while the Mac is
+                             // locked, as the app list is. Never a person (DisplayWake)
+    // What a device takes of the stream now (DeviceTakes.swift), 65: the lowest number free on 2026-12-23 (57 and 59 are
+    // held, 62 the Connection Test's, 63 the apps' dates). Older hosts map it to `.unknown` and skip it.
+    case deviceTakes = 65    // device → host: JSON DeviceTakes — no sound while it is muted, no picture while nobody can see
+                             // it (`{"sound":false}`, `{"picture":false}`), `{}` everything again. Only to a host whose
+                             // window list says `deviceTakes` 1 or more. Never a person (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 
@@ -252,12 +281,16 @@ public struct StreamMessage {
         return d
     }
 
+    /// A header's timestamp as every reader may count with it: seconds since 1970, or 0 for what is no time at all (not a
+    /// number, endless, or thousands of years away), which no Sill sends and whole-number arithmetic would stop at.
+    static func time(_ ts: Double) -> Double { ts.isFinite && abs(ts) < 1e11 ? ts : 0 }
+
     public static func parseHeader(_ data: Data) -> StreamHeader? {
         guard data.count >= headerLength else { return nil }
         // A kind this build does not know is skipped by the reader, not a reason to stop reading:
         // an older device must keep working against a newer host and the other way round.
         let kind = StreamMessageKind(rawValue: data[data.startIndex]) ?? .unknown
-        let ts = Double(bitPattern: data.readBigEndian(UInt64.self, at: 1))
+        let ts = time(Double(bitPattern: data.readBigEndian(UInt64.self, at: 1)))
         let key = data[data.startIndex + 9] == 1
         let len = Int(data.readBigEndian(UInt32.self, at: 10))
         return StreamHeader(kind: kind, timestamp: ts, isKeyframe: key, payloadLength: len)

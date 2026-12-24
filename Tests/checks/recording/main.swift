@@ -245,7 +245,7 @@ check(C.footnote(mac: "Studio", device: "iPad", macShowsIt: true, soundRow: .sho
 check(C.footnote(mac: nil, device: "iPhone", macShowsIt: false, soundRow: .dimmed)
       == "Saves what the Mac shows as a video in Files › On My iPhone › Sill › Sill Recordings, without Sill’s controls or the Mac’s "
       + "pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included. The Mac "
-      + "runs an older Sill, so its menu won’t say that this iPhone is recording. Turn on Send Audio above to record the Mac’s sound.",
+      + "runs an older Sill, so its menu won’t say that this iPhone is recording. To record the Mac’s sound, turn on Send Audio under Sound, Camera and Microphone.",
       "an older Mac, Send Audio off")
 check(!C.footnote(mac: "M", device: "iPad", macShowsIt: true, soundRow: .hidden).contains("Send Audio"), "no Send Audio sentence without sound")
 check(C.noSpace(device: "iPad") == "There isn’t enough space on this iPad to record. Free up some space first.", "no space")
@@ -951,6 +951,21 @@ check(namesDocuments([("A.swift", "let u = URL.documentsDirectory"), ("B.swift",
       "the rule finds each way of naming Documents")
 let namers = namesDocuments(iosFiles.map { ($0, source("iOSClient/" + $0)) })
 check(namers == ["SillDocuments.swift"], "only SillDocuments names the Documents directory: \(namers)")
+/// The lines of `text` that hold `word` outside `#if DEBUG` … `#endif` (its `#else` counts as outside).
+func released(_ word: String, in text: String) -> [String] {
+    var open: [Bool] = [], out: [String] = []
+    for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        let l = line.trimmingCharacters(in: .whitespaces)
+        if l.hasPrefix("#if") { open.append(l == "#if DEBUG") }
+        else if l.hasPrefix("#else"), !open.isEmpty { open[open.count - 1] = false }
+        else if l.hasPrefix("#endif"), !open.isEmpty { open.removeLast() }
+        else if !l.hasPrefix("//"), l.contains(word), !open.contains(true) { out.append(l) }
+    }
+    return out
+}
+check(released("x", in: "x1\n#if DEBUG\nx2\n#if os(iOS)\nx3\n#endif\n#else\nx4\n#endif\n// x5\nx6") == ["x1", "x4", "x6"], "the rule finds what a released build has")
+check(source("iOSClient/SillDocuments.swift").contains("static var keyboardLog")
+        && iosFiles.allSatisfy { released("keyboardLog", in: source("iOSClient/" + $0)).isEmpty }, "the keyboard's record is a development build's alone")
 for f in ["RecordingPolicy.swift", "RecordingClock.swift", "RecordedSound.swift", "SillDocuments.swift"] {
     let imports = source("iOSClient/" + f).split(separator: "\n").filter { $0.hasPrefix("import ") }.map(String.init)
     check(imports == ["import Foundation"], "\(f) imports Foundation alone: \(imports)")

@@ -1565,7 +1565,8 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
     an error is `connectionLost`.
 - **Frame rate:** `Viewport.fps` is at most 60 when the route is remote and the label is a VPN or the
   internet (`StreamClient+Viewport.wantedFPS(remote:)`). A LAN device at 120 beside it still keeps
-  the shared stream at 120.
+  the shared stream at 120. Since 2026-12-22 unless this device's High Frame Rate Away is on (#561, off by
+  default; `StreamFrameRate.wanted`), which asks for the screen's rate, up to 120, there too.
 - **The automatic Desktop wait** after a watched window closes becomes 2 s plus the worst recent RTT
   (StreamClient.swift:754).
 - **Pings** stay at 0.25 s. The settings pick timeout stays `max(4 s, 4 × RTT)` (:911).

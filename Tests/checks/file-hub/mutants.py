@@ -61,6 +61,13 @@ M = [
     ("a closed pick's late answer offered", F, "            guard let p = pick, p.id == id, p.transfer == transfer else { return }",
      "            if let p = pick, p.id != id || p.transfer != transfer { return }"),
     ("a lock leaves the panel up", F, "            if pick != nil { closePick(reason, tellPeer: tellPeer) }\n", ""),
+    # Where the pick's panel is, and its time (2026-12-22).
+    ("another device told of the panel", F, "            guard pick?.id == id, pick?.transfer == transfer else { return }\n", "            guard pick != nil else { return }\n"),
+    ("the panel said in the picture whatever it is", F, "sendMessage(.picking(transfer: transfer, inPicture: inPicture), connection)",
+     "sendMessage(.picking(transfer: transfer, inPicture: true), connection)"),
+    ("any pick ended for another's", F, "guard let p = pick, p.id == ObjectIdentifier(connection), p.transfer == transfer else { return }", "guard pick != nil else { return }"),
+    ("the panel's time said as nothing chosen", F, "self.closePick(.tookTooLong, tellPeer: true)", "self.closePick(.nothingChosen, tellPeer: true)"),
+    ("the panel's time without its words", F, "let message = reason == .tookTooLong ? FilesCopy", "let message = reason == .dark ? FilesCopy"),
     # Sill's menu (#417's defects): each transfer as it shows it, Stop Transfer, a package zipped, a dark pick.
     ("a package sent unzipped", F, "guard allowed, kinds.contains(.package),", "guard allowed, false,"),
     ("a package zipped for what the rules refuse", F, "guard allowed, kinds.contains(.package),", "guard true, kinds.contains(.package),"),
@@ -76,5 +83,9 @@ M = [
     ("files received without their folder", F, "folder: names == nil ? nil : i.store.destination)", "folder: nil)"),
     ("a device's transfer not shown as it starts", F, "        if incoming[id] === i, i.receiver.takesParts { publish(i, id: id, .moving) }\n        running()", "        running()"),
     ("an app read as a package", F, "        if v.isApplication == true || v.contentType?.conforms(to: .application) == true { return .app }\n", ""),
+    # A device's listings of the Sill Folder, a second apart (the security review of 2026-12-21).
+    ("listings as fast as they come", F, "        let wait = folderSync.listWait(id, now: now)\n", "        let wait = 0.0\n"),
+    ("the first listing that waits kept, not the newest", F, "        let first = listings.updateValue((t, arrived), forKey: id) == nil\n", "        let first = listings[id] == nil\n        if first { listings[id] = (t, arrived) }\n"),
+    ("a listing that waits never looked at", F, "        guard first else { return }\n        queue.asyncAfter", "        guard !first else { return }\n        queue.asyncAfter"),
 ]
 sys.exit(0 if module.mutate("file-hub", M, sys.argv[1]) else 1)

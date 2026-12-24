@@ -27,6 +27,9 @@ struct ChatHarness {
     /// reach into a line that was sent or ran.
     var strayBackspaces = 0
     var personBackspace = false
+    /// An edit wrote on lines the Mac has for good (DictatedLines) since the last forget: the document says them
+    /// as revised, the Mac as first typed.
+    var rewrote = false
     /// The Mac's side of kind 56 (DictatedBreaks.swift): the asks sent and not yet answered, the field that has
     /// the Mac's keyboard (its number), whether ⇧Return is a new line there, and the guarded edits it dropped.
     var asks: [Int] = []
@@ -107,21 +110,24 @@ struct ChatHarness {
     }
 
     mutating func insertDictated(_ text: String, at now: Double) {
+        // After a forget this may be the finished text of the phrase the Mac's caret was moved away from
+        // (DictatedLines.init(left:)): the document says it whole, the Mac was typed the rest.
+        if composition.sent.isEmpty { rewrote = true }
         apply(gate.insertDictated(text, into: &composition, at: now))
     }
 
     mutating func forgetTyped() {
         guard !sendingTyped else { return }
-        if gate.hasPendingReturn {
+        if gate.due != nil {
             apply(gate.flushPendingAsHard(in: &composition))
         }
-        defer { transcript = "" }
+        defer { transcript = ""; rewrote = false }
         guard !composition.sent.isEmpty || composition.isComposing else { return }
         apply(gate.forget(in: &composition))
     }
 
     mutating func commitComposition() {
-        if gate.hasPendingReturn {
+        if gate.due != nil {
             apply(gate.flushPendingAsHard(in: &composition))
         }
         guard composition.isComposing else { return }
@@ -133,7 +139,25 @@ struct ChatHarness {
     }
 
     mutating func replace(_ range: NSRange, with text: String, taken: Int? = nil, at now: Double) {
-        apply(gate.replace(range, with: text, taken: taken ?? composition.generation, in: &composition, at: now))
+        let generation = taken ?? composition.generation, old = transcript, had = dropped + guardedTyped
+        var flushed = composition
+        if gate.hasPendingReturn { _ = flushed.insert("\n") }
+        let crosses = gate.enabled && flushed.refusal(range, with: text, taken: generation) == .final
+        apply(gate.replace(range, with: text, taken: generation, in: &composition, at: now))
+        if crosses { rewrote = true }
+        // Not one letter up to the last line break that was final changes on the Mac, whatever the edit.
+        if crosses, dropped + guardedTyped == had, let end = old.lastIndex(where: { $0 == "\n" || $0 == "\t" }) {
+            if !transcript.hasPrefix(old[...end]) { finalChanged += 1 }
+        }
+    }
+
+    /// Edits that changed what was final.
+    var finalChanged = 0
+    /// Whether the Mac has what the device holds: all of it, or after an edit on lines that were final, all after
+    /// them.
+    var agrees: Bool {
+        if rewrote { return finalChanged == 0 && transcript.hasSuffix(normalizeBreaks(composition.afterFence)) }
+        return transcript == normalizeBreaks(composition.sent)
     }
 
     mutating func select(_ range: NSRange) {
@@ -390,10 +414,10 @@ do {
     t.insert("echo one\necho two", at: 1.0)
     check(t.submitted == ["echo one"] && t.draft == "echo two", "Terminal: the first line ran at the dictated break")
     t.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
-    check(t.submitted == ["echo one"] && t.draft == "echo two" && t.strayBackspaces == 0,
-          "Terminal: a correction across the break is refused: nothing is typed or run a second time",
+    check(t.submitted == ["echo one"] && t.draft == "echo two." && t.strayBackspaces == 0,
+          "Terminal: a correction across the break changes the last line alone: nothing is typed or run a second time",
           detail: "ran=\(t.submitted) line=\(t.draft.debugDescription) stray=\(t.strayBackspaces)")
-    t.replace(NSRange(location: 9, length: 8), with: "echo 2", at: 1.6)
+    t.replace(NSRange(location: 9, length: 9), with: "echo 2", at: 1.6)
     check(t.submitted == ["echo one"] && t.draft == "echo 2" && t.strayBackspaces == 0,
           "Terminal: a correction after the last break still goes")
 
@@ -404,8 +428,8 @@ do {
     ts.insert("\n", at: 1.010)
     ts.insert("echo two", at: 1.020)
     ts.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
-    check(ts.submitted == ["echo one"] && ts.draft == "echo two" && ts.strayBackspaces == 0,
-          "Terminal, streamed: a correction across the break is refused")
+    check(ts.submitted == ["echo one"] && ts.draft == "echo two." && ts.strayBackspaces == 0,
+          "Terminal, streamed: a correction across the break changes the last line alone")
 
     // Multi-line marked text committed, then corrected across its break.
     var tm = ChatHarness()
@@ -416,12 +440,17 @@ do {
     check(tm.submitted == ["ls"] && tm.draft == "pwd" && tm.strayBackspaces == 0,
           "Terminal: a composition's break is final once committed")
 
-    // The cost in a chat box: the same polish is not sent, and the draft keeps its first words.
+    // In a chat box that did not say it is one: the lines before the break keep their first words, the last is polished.
     var c = ChatHarness()
     c.insert("echo one\necho two", at: 1.0)
     c.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
-    check(c.submitted.isEmpty && c.draft == "echo one\necho two",
-          "chat box: a correction across a dictated break is not sent (the switch off refuses it too)")
+    check(c.submitted.isEmpty && c.draft == "echo one\necho two.",
+          "chat box: of a correction across a dictated break only the last line's part goes")
+    var co = ChatHarness()
+    co.gate.enabled = false
+    co.insert("echo one\necho two", at: 1.0)
+    co.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
+    check(co.submitted == ["echo one"] && co.draft == "echo two", "the switch off refuses it whole, as before")
 }
 
 // 9. Whole-document correction & Korean cross-fence retype after an already-submitted hard Return.
@@ -560,7 +589,7 @@ outer: for session in 0..<5_000 {
         }
         if !h.gate.hasPendingReturn && !h.composition.isComposing {
             let expected = normalizeBreaks(h.composition.sent)
-            if h.transcript != expected {
+            if !h.agrees {
                 randomFailure = "session \(session) step \(step): the Mac has \(h.transcript.debugDescription), the device \(expected.debugDescription)"
                 break outer
             }
@@ -686,7 +715,7 @@ do {
     t.insert("echo one\necho two", at: 1.0)
     t.answer()
     t.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
-    check(t.submitted == ["echo one"] && t.draft == "echo two" && t.strayBackspaces == 0 && t.guardedTyped == 0,
+    check(t.submitted == ["echo one"] && t.draft == "echo two." && t.strayBackspaces == 0 && t.guardedTyped == 0,
           "Terminal (the Mac says no): nothing is typed or run a second time")
     var o = ChatHarness()
     o.insert("one\ntwo", at: 1.0)
@@ -889,7 +918,7 @@ asking: for session in 0..<3_000 {
             askFailure = "session \(session) step \(step): a correction was guarded in Terminal"
             break asking
         }
-        if !h.gate.hasPendingReturn && !h.composition.isComposing && normalizeBreaks(h.composition.sent) != h.transcript {
+        if !h.gate.hasPendingReturn && !h.composition.isComposing && !h.agrees {
             askFailure = "session \(session) step \(step): the Mac has \(h.transcript.debugDescription), the device \(normalizeBreaks(h.composition.sent).debugDescription)"
             break asking
         }

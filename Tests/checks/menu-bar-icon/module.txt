@@ -1,0 +1,5 @@
+Sources/SillMenuBar/MenuBarIcon.swift
+Sources/SillMenuBar/StatusGlyph.swift
+Sources/SillHost/DeviceIconWatch.swift
+Sources/StreamProtocol/Compatibility.swift
+iOSClient/AppIconChoice.swift

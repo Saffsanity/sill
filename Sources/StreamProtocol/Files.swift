@@ -61,6 +61,10 @@ public enum FileOp: String, CaseIterable, Sendable {
     case cancel
     /// A device asks for the Mac's Open panel (Get Files from ‹Mac›…), only to a host that says `files` 2.
     case pick
+    /// Mac → device: the Open panel for the device's pick is up, and whether it is in the picture the device shows
+    /// (`inPicture`) or on the Mac's own screen alone. Only in answer to that device's `pick`; a device before it ignores
+    /// the op and goes on saying to choose on the Mac.
+    case picking
     /// The Sill Folder (docs/files-sync-plan.md §5), device → Mac: its folder's listing (`folder`, `entries`,
     /// `skipped`), only to a host whose list says `sync` 1. A build before it ignores the op.
     case syncList
@@ -83,6 +87,9 @@ public enum FileReason: String, CaseIterable, Sendable {
     /// panel would not be in the device's picture either (FilesMenu.pickPlace). Sent with its words in `message`, which a
     /// device from before it shows as they are.
     case dark
+    /// A device's Get Files whose Open panel nobody used in FilePolicy.panelLimit. Sent with its words in `message`, as
+    /// `dark` is.
+    case tookTooLong
 }
 
 /// Kind 49, both ways: one JSON shape for every message of a transfer but its bytes (docs/files-plan.md
@@ -125,6 +132,8 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     public var drop: Point?
     /// Mac → device: these answer the device's own pick, so it takes them without asking.
     public var asked: Bool?
+    /// `picking`: the Open panel is in the picture the device shows. False or nil: on the Mac's own screen alone.
+    public var inPicture: Bool?
     public var accept: Bool?
     public var file: UInt32?
     public var offset: UInt64?
@@ -154,6 +163,9 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     public var held: [String]?
     /// `syncPlan`: how many of the Mac's files could not be read now and were left out of the round.
     public var unreadable: Int?
+    /// `syncPlan`: the Mac's own steps this round did there (what the device's changes became: a folder made, a rename, a
+    /// removal), for the device's notices (SyncNotices.macSteps). A device before it reads none.
+    public var did: [SyncStep]?
     /// `syncList`: how deep the device listed (SyncPaths.maxDepth: folders inside it too, docs/files-sync-plan.md §11),
     /// only from a device whose hello said `sync` 2 to a host whose list said 2. Nil: the top level alone, as every
     /// device before.
@@ -177,12 +189,16 @@ public struct FileTransfer: Codable, Hashable, Sendable {
         t.depth = depth > 1 ? depth : nil
         return t
     }
-    /// The Mac's plan for the device's side.
-    public static func syncPlan(steps: [SyncStep], skipped: Int, unreadable: Int = 0) -> FileTransfer {
+    /// The Mac's plan for the device's side, and what the Mac did on its own (`did`): left out when it would not fit in the
+    /// message with the plan, which must always go.
+    public static func syncPlan(steps: [SyncStep], skipped: Int, unreadable: Int = 0, did: [SyncStep] = []) -> FileTransfer {
         var t = FileTransfer(op: FileOp.syncPlan.rawValue)
         t.steps = steps; t.skipped = skipped
         t.unreadable = unreadable > 0 ? unreadable : nil
-        return t
+        guard !did.isEmpty else { return t }
+        var full = t
+        full.did = did
+        return full.payload == nil ? t : full
     }
     /// The Mac refuses a listing (its switch, the lock, the pairing, a round still running).
     public static func syncRefused(_ reason: FileReason) -> FileTransfer {
@@ -230,6 +246,11 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     }
     public static func pick(transfer: UInt32) -> FileTransfer {
         FileTransfer(op: FileOp.pick.rawValue, transfer: transfer)
+    }
+    public static func picking(transfer: UInt32, inPicture: Bool) -> FileTransfer {
+        var t = FileTransfer(op: FileOp.picking.rawValue, transfer: transfer)
+        t.inPicture = inPicture
+        return t
     }
 
     /// Its JSON, or nil when that would be more than `maxPayload` (never sent).

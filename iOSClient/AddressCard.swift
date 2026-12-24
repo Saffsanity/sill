@@ -22,6 +22,9 @@ struct AddressCard: View {
     @FocusState private var focus: Field?
     enum Field: Hashable { case address }
 
+    /// The Mac as its row names it: this device's own name for it (Rename…), "Mac mini (2)" for the second of that name.
+    private var name: String { client.displayName(mac.macID) }
+
     init(client: StreamClient, layout: ConnectLayout, mac: SavedMac, close: @escaping () -> Void, editing: Binding<Bool>) {
         self.client = client
         self.layout = layout
@@ -33,13 +36,14 @@ struct AddressCard: View {
         if UserDefaults.standard.bool(forKey: "SillAddressAdded") {
             _added = State(initialValue: "mac.example.net")
         } else if let raw = UserDefaults.standard.string(forKey: "SillAddressProblem") {
+            let name = client.displayName(mac.macID)
             switch raw {
             case "address": _problem = State(initialValue: .address)
             case "zone": _problem = State(initialValue: .zone)
             case "notkeepable": _problem = State(initialValue: .notKeepable)
-            case "full": _problem = State(initialValue: .full(mac.name))
-            case "missing": _problem = State(initialValue: .missing(mac.name))
-            default: _problem = State(initialValue: .alreadyDialed(mac.name))
+            case "full": _problem = State(initialValue: .full(name))
+            case "missing": _problem = State(initialValue: .missing(name))
+            default: _problem = State(initialValue: .alreadyDialed(name))
             }
         }
         #endif
@@ -50,7 +54,7 @@ struct AddressCard: View {
             words
             if let added {
                 // "Its": the Mac named just before; its own addresses come first in every dial.
-                Label("Added \(added) to \(mac.name). It’s tried after its own addresses.",
+                Label("Added \(added) to \(name). It’s tried after its own addresses.",
                       systemImage: "checkmark.circle.fill")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.text)
@@ -75,15 +79,15 @@ struct AddressCard: View {
 
     @ViewBuilder private var words: some View {
         if editing && (layout.compactPortrait || layout.short) {
-            Text("Type an address that reaches \(mac.name).")
+            Text("Type an address that reaches \(name).")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
         } else {
-            Text("Reach \(mac.name) without pairing again.")
+            Text("Reach \(name) without pairing again.")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("An address your VPN or the internet reaches, like 100.101.102.103 or mac.example.net. No code needed: Sill still checks it’s \(mac.name).")
+            Text("An address your VPN or the internet reaches, like 100.101.102.103 or mac.example.net. No code needed: Sill still checks it’s \(name).")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -120,7 +124,7 @@ struct AddressCard: View {
             added = address
             problem = nil
             // The line below is a Label, which VoiceOver does not speak by itself (§7.8).
-            AccessibilityNotification.Announcement("Added to \(mac.name).").post()
+            AccessibilityNotification.Announcement("Added to \(name).").post()
         }
     }
 

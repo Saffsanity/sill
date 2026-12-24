@@ -428,17 +428,19 @@ let unlock = body(coord, "        if !now.locked {\n            lookAtDisplays()
 check(unlock.contains("releaseHeadlessDisplayIfDone()") && unlock.contains("arrangeMain()"),
       "A: an unlock looks again and releases Sill's display when a real screen works")
 check(body(coord, "    private func lockChanged() async {", 6000).contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
-let polled = body(coord, "    private func catalogPolled() {", 400)
+let polled = body(coord, "    private func catalogPolled() {", 800)
 check(polled.contains("WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }"), "A: the 2 s poll catches a lid the notification missed")
-let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 600)
+let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 1000)
 if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: "self.lookAtVirtualDesktop()") {
     check(a.lowerBound < v.lowerBound, "the arrangement put back before the Virtual Desktop's never-main rule reads the main display")
 } else { check(false, "the reconfiguration callback arranges and looks at the Virtual Desktop") }
 check(reconfig.contains("self.lookAtLid()"), "a display change is looked at by the lid's rule")
 check(body(coord, "    private func watchLid() {", 600).contains("LidWatcher {"), "the lid's notification is watched")
 check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        restoreMain()"), "Quit puts the arrangement back")
-check(coord.contains("return CGCompleteDisplayConfiguration(config, .forAppOnly).rawValue"),
-      "the arrangement for this app only: macOS puts it back when Sill exits or crashes")
+check(coord.contains("private static func configureOrigins(_ origins: [UInt32: CGPoint], remember: Bool = false) -> Int32 {")
+      && coord.contains("return CGCompleteDisplayConfiguration(config, remember ? .permanently : .forAppOnly).rawValue")
+      && coord.contains("let code = Self.configureOrigins(shifted)\n") && coord.contains("Self.configureOrigins(back)\n"),
+      "the lid's arrangement for this app only: macOS puts it back when Sill exits or crashes (only MainDisplay's is kept)")
 check(body(coord, "        case .lock(let line):", 200).contains("privacy.lockForLid(line)"), "the lock through the privacy lock")
 check(body(privacy, "    func lockForLid(_ line: String) {", 600).contains("locker.lock {"), "the privacy lock's locker (Sill.app alone locks)")
 check(watcher.contains("static let clamshellStateChange: UInt32 = 0xE003_4100"), "kIOPMMessageClamshellStateChange's value")

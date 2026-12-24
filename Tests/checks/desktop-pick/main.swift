@@ -214,6 +214,24 @@ check(bring(&mac, 8, to: vdD, fill: false, home: true, homes: &homes) == .refuse
 check(bring(&mac, 99, to: monD, fill: true, home: false, homes: &homes) == .gone, "no frame: gone")
 mac.frames[9] = onMon; mac.fixed.insert(9)
 check(bring(&mac, 9, to: monD, fill: true, home: false, homes: &homes) == .stayed(DB.centred(onMon.size, in: monArea)), "there already, cannot resize: centred there")
+// A window Fill the Desktop leaves at its own size, and one at its largest, never jump to the area's corner.
+do {
+    var m = Mac(), h = VA.Homes()
+    m.frames[1] = onMain
+    let one = DB.bring(1, 1, to: monD, area: monArea, screens: screens, fill: true, takesFill: false, keepsHome: false, on: &m, homes: &h)
+    check(one == .moved(from: onMain, to: DB.centred(onMain.size, in: monArea)) && m.puts == 1, "its zoom button off, though it could be sized: moved once, centred at its own size")
+    let two = DB.bring(1, 1, to: monD, area: monArea, screens: screens, fill: true, takesFill: false, keepsHome: false, on: &m, homes: &h)
+    check(two == .stayed(DB.centred(onMain.size, in: monArea)) && m.puts == 1, "and picked again: not touched")
+    m.frames[2] = onMon; m.fixed.insert(2)
+    let was = m.puts
+    check(bring(&m, 2, to: monD, fill: true, home: false, homes: &h) == .stayed(DB.centred(onMon.size, in: monArea)) && m.puts == was + 1, "there already, takes no size: put once, in the middle")
+    check(bring(&m, 2, to: monD, fill: true, home: false, homes: &h) == .stayed(DB.centred(onMon.size, in: monArea)) && m.puts == was + 1, "and picked again: not moved")
+    m.frames[3] = onMon; m.maxSize[3] = CGSize(width: 900, height: 700)
+    _ = bring(&m, 3, to: monD, fill: true, home: false, homes: &h)
+    let largest = m.puts, at = m.frames[3]
+    check(at == DB.centred(CGSize(width: 900, height: 700), in: monArea), "held to a largest size: in the middle at it")
+    check(bring(&m, 3, to: monD, fill: true, home: false, homes: &h) == .stayed(at!) && m.puts == largest && m.frames[3] == at, "and picked again: not moved")
+}
 mac.frames[10] = r(0, 38, 1512, 944)
 let wentFit = bring(&mac, 10, to: vdD, fill: false, home: true, homes: &homes)
 check(wentFit == .moved(from: r(0, 38, 1512, 944), to: r(4072, 25, 1218, 775)) && VA.fitted(r(0, 38, 1512, 944), to: vdArea),
@@ -246,6 +264,121 @@ check(!DB.looksAgain(fill: nil, waited: true, elapsed: 1, wait: 30), "no more on
 check(!DB.looksAgain(fill: true, waited: false, elapsed: 1, wait: 30), "no more once no longer waited for")
 check(!DB.looksAgain(fill: true, waited: true, elapsed: 30, wait: 30) && !DB.looksAgain(fill: true, waited: true, elapsed: -1, wait: 30),
       "no more past the wait, nor on a clock gone back")
+// An app without a window on screen is not asked: nothing it says could add one.
+func listed(_ pid: Int32, layer: Int = 0, alpha: Double? = 1) -> [String: Any] {
+    var w: [String: Any] = [kCGWindowOwnerPID as String: NSNumber(value: pid), kCGWindowLayer as String: NSNumber(value: layer)]
+    if let alpha { w[kCGWindowAlpha as String] = NSNumber(value: alpha) }
+    return w
+}
+check(!DB.onScreen(7, in: []) && !DB.onScreen(7, in: [listed(8), listed(9)]), "no window of the app on screen: it is not asked")
+check(DB.onScreen(7, in: [listed(8), listed(7)]), "a window of its own: it is")
+check(DB.onScreen(7, in: [listed(7, alpha: nil)]), "one whose alpha the list leaves out counts, as the look takes it")
+check(!DB.onScreen(7, in: [listed(7, layer: 25), listed(7, alpha: 0)]), "a menu bar item or a window not seen: nothing a look would take")
+// A look waits a second for an app busy launching, so it never runs on the main thread, where every device's input runs
+// (review-071-host, 1): in the coordinator, each ask of an app's windows goes through AppReach, which refuses the main thread.
+// (A minimized window's own thumbnail picked, `bringOutOfDock`, asks for that one window of a running app: another call.)
+check(DB.lookTimeout >= 0.5 && DB.lookTimeout <= 1, "an app slow to answer has up to a second")
+do {
+    let args = CommandLine.arguments
+    func lines(_ i: Int, _ path: String) -> [String] {
+        ((try? String(contentsOfFile: args.count > i ? args[i] : path, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+    }
+    let coordinator = lines(1, "Sources/SillHost/StreamCoordinator.swift"), reach = lines(2, "Sources/SillHost/AppWindows.swift")
+    let asks = coordinator.filter { l in ["WindowSizer.appWindows(", "WindowSizer.unminimize(pid:", "AppReach.bring("].contains { l.contains($0) } && !l.contains("///") }
+    check(asks.count == 3 && asks.allSatisfy { $0.contains("await AppReach.run(on: ") }, "the coordinator asks an app for its windows off the main thread only (\(asks.count) places)")
+    check(reach.contains { $0.contains("dispatchPrecondition(condition: .notOnQueue(.main))") }, "and AppReach never runs on it")
+}
+// An app that was not running is opened hidden, and shown once its window is where it goes.
+do {
+    typealias H = DB.Hidden
+    var h = H(opened: 100)
+    check(h.look(at: 100.1, hidden: false, launched: false, knowsWindow: false) == .wait, "listed before it is marked hidden: not taken as shown")
+    check(h.look(at: 100.5, hidden: true, launched: false, knowsWindow: false) == .wait, "still launching: waited for")
+    check(h.look(at: 101, hidden: true, launched: true, knowsWindow: false) == .wait, "launched, no window yet: waited for")
+    check(h.look(at: 103.9, hidden: true, launched: true, knowsWindow: false) == .wait, "and for three seconds from then")
+    check(h.look(at: 104, hidden: true, launched: true, knowsWindow: false) == .showAndAsk, "then shown and asked for a window")
+    var own = H(opened: 100)
+    check(own.look(at: 100.6, hidden: false, launched: true, knowsWindow: true, onScreen: true) == .shown,
+          "one that came forward by itself, a window of its on a screen, is nobody's to show")
+    var unhid = H(opened: 100)
+    check(unhid.look(at: 101, hidden: true, launched: true, knowsWindow: false) == .wait && unhid.look(at: 101.1, hidden: false, launched: true, knowsWindow: false) == .shown,
+          "nor one hidden and shown again on the Mac")
+    // Noah's Calculator, 2026-12-24 01:14:54.774, as macOS logged it: ready at +0.348 s, its window made at +0.407 s, both
+    // before macOS says it is hidden. It was taken as shown there, and left hidden until he tapped again 12 s later.
+    var calculator = H(opened: 54.774)
+    check([(54.88, false), (54.98, false), (55.08, false), (55.18, true), (55.28, true)].allSatisfy {
+        calculator.look(at: $0.0, hidden: false, launched: $0.1, knowsWindow: false) == .wait
+    } && calculator.look(at: 55.38, hidden: true, launched: true, knowsWindow: false) == .wait && calculator.wasHidden,
+          "launched a moment before macOS says it is hidden: still Sill's to show, not taken as shown")
+    var early = H(opened: 100)
+    check(early.look(at: 100.2, hidden: false, launched: false, knowsWindow: false, onScreen: true) == .wait, "a splash up while it still launches: waited for")
+    var never = H(opened: 100)
+    check(never.look(at: 101, hidden: false, launched: true, knowsWindow: false) == .wait && never.look(at: 103.9, hidden: false, launched: true, knowsWindow: false) == .wait
+            && never.look(at: 104, hidden: false, launched: true, knowsWindow: false) == .showAndAsk, "one that never hides and shows no window: asked for one after three seconds")
+    var panel = H(opened: 100)
+    check(panel.look(at: 101, hidden: true, launched: true, knowsWindow: true) == .wait, "an Open panel or a splash: a moment for the window after it")
+    check(panel.look(at: 101.9, hidden: true, launched: true, knowsWindow: true) == .wait && panel.look(at: 102, hidden: true, launched: true, knowsWindow: true) == .show,
+          "then shown, a second after it came, with nothing more asked")
+    var splash = H(opened: 100)
+    _ = splash.look(at: 101, hidden: true, launched: false, knowsWindow: true)
+    check(splash.look(at: 101.5, hidden: true, launched: true, knowsWindow: false) == .wait
+            && splash.look(at: 102.2, hidden: true, launched: true, knowsWindow: true) == .wait
+            && splash.look(at: 103.1, hidden: true, launched: true, knowsWindow: true) == .wait
+            && splash.look(at: 103.2, hidden: true, launched: true, knowsWindow: true) == .show, "a splash gone: the next window's second starts anew")
+    var bare = H(opened: 100)
+    _ = bare.look(at: 101, hidden: true, launched: true, knowsWindow: false)
+    _ = bare.look(at: 101.5, hidden: true, launched: true, knowsWindow: true)
+    check(bare.look(at: 102, hidden: true, launched: true, knowsWindow: false) == .wait && bare.look(at: 104.5, hidden: true, launched: true, knowsWindow: false) == .wait
+            && bare.look(at: 105, hidden: true, launched: true, knowsWindow: false) == .showAndAsk, "a window gone again: three seconds without one start anew")
+    var slow = H(opened: 100)
+    check(slow.look(at: 109.9, hidden: true, launched: false, knowsWindow: false) == .wait && slow.look(at: 110, hidden: true, launched: false, knowsWindow: false) == .show,
+          "never hidden past ten seconds, launched or not")
+    var clock = H(opened: 100)
+    check(clock.look(at: 99, hidden: true, launched: false, knowsWindow: false) == .show, "nor on a clock gone back")
+    // Any app at all, 20,000 launches: hidden no longer than the ten seconds and one look.
+    var g = SystemRandomNumberGenerator(), tooSoon = 0, longest = 0.0, ways: [String: Int] = [:]
+    for _ in 0..<20_000 {
+        let launched = Double.random(in: 0...15, using: &g), window = Double.random(in: 0...20, using: &g), itself = Double.random(in: 0...40, using: &g)
+        let late = Double.random(in: 0...0.5, using: &g)
+        var h = H(opened: 0), t = 0.0
+        while true {
+            t += Double.random(in: 0.1...1.1, using: &g)      // a look, its answer waited for up to a second
+            // Said hidden up to half a second after it launched, as macOS does; shown by itself: with its window on a screen.
+            let hidden = t < itself && t >= launched + late
+            let step = h.look(at: t, hidden: hidden, launched: t >= launched, knowsWindow: t >= window, onScreen: t >= itself && t >= window)
+            if step == .shown, t < itself { tooSoon += 1 }
+            if step != .wait { ways["\(step)", default: 0] += 1; if step != .shown { longest = max(longest, t) }; break }
+            if t > 60 { break }
+        }
+    }
+    check(tooSoon == 0, "and none taken as shown before it showed (\(tooSoon))")
+    check(longest <= H.most + 1.11 && ["show", "showAndAsk", "shown"].allSatisfy { (ways[$0] ?? 0) > 500 }, "20,000 launches, each ended in time (\(longest) s at the most, \(ways))")
+}
+// Another tap while it opens: nothing opened, shown or asked for twice.
+check(DB.underWay(asked: 0, hidden: true, running: true) && DB.underWay(asked: 9.9, hidden: true, running: true), "opened hidden and not shown yet: under way, however long")
+check(DB.underWay(asked: 4.9, hidden: false, running: true) && !DB.underWay(asked: 5, hidden: false, running: true), "asked for a window: under way for five seconds, then asked again")
+check(DB.underWay(asked: 2.9, hidden: true, running: false) && !DB.underWay(asked: 3, hidden: true, running: false), "not running after three seconds (it quit, or never came): opened again")
+check(!DB.underWay(asked: nil, hidden: true, running: true) && !DB.underWay(asked: -1, hidden: true, running: true), "not waited for, or a clock gone back: not under way")
+// Which first: forward, or its place.
+check(DB.forwardFirst(.there(1), hidden: false), "on the Desktop shown already: forward before it is filled, so it never goes behind the window in front")
+check(!DB.forwardFirst(.move(1), hidden: false) && !DB.forwardFirst(.there(1), hidden: true) && !DB.forwardFirst(.none, hidden: false),
+      "from another display, or hidden: its place first, so it shows only there")
+// Fill the Desktop: as a double click on the title bar.
+check(DB.takesFill(sizeSettable: true, zoomEnabled: true) && DB.takesFill(sizeSettable: nil, zoomEnabled: nil) && DB.takesFill(sizeSettable: true, zoomEnabled: nil),
+      "a window that can be sized, or does not say, fills")
+check(!DB.takesFill(sizeSettable: false, zoomEnabled: true) && !DB.takesFill(sizeSettable: true, zoomEnabled: false) && !DB.takesFill(sizeSettable: false, zoomEnabled: nil),
+      "one of one size, or with its zoom button off, does not")
+check(DB.fills(CGSize(width: 1512, height: 930), mainArea) && !DB.fills(CGSize(width: 1512, height: 700), mainArea) && !DB.fills(CGSize(width: 700, height: 944), mainArea),
+      "filling: nine tenths of the area each way (a terminal rounds to its letters)")
+check(DB.movedLine(app: "Zoom", to: "the Virtual Desktop", from: r(623, 365, 1314, 710), now: r(2604, 85, 1314, 710), filled: true, ownSize: true, fitted: false, device: "iPhone")
+      .hasSuffix("(2604,85,1314×710), in the middle at its own size (it does not fill a screen).")
+      && DB.thereLine(app: "Calculator", on: "the main display", filled: true, ownSize: true, device: "iPhone").hasSuffix("for iPhone, in the middle at its own size (it does not fill a screen)."),
+      "the lines of one that keeps its own size")
+check(DB.askedLine(app: "Safari", to: "the main display", device: "iPhone")
+      == "Desktop: Safari runs without a window; asked it for one for iPhone, as a click in the Dock does; it comes to the main display when it appears.", "the asked line")
+check(DB.underWayLine(app: "Calculator", to: "the main display", device: "iPhone")
+      == "Desktop: Calculator picked again by iPhone while it opens; its first window still comes to the main display.", "the picked again line")
+check(DB.shownLine(app: "Preview", device: "iPad mini") == "Desktop: Preview made no window to bring while hidden; shown as macOS opens it for iPad mini.", "the line of one shown as it is")
 check(DB.openingLine(app: "Notes", to: "the main display", device: "iPhone") == "Desktop: opening Notes for iPhone; its first window comes to the main display when it appears.",
       "the opening line")
 check(DB.unminimizedLine(app: "Notes", device: "iPhone").hasPrefix("Desktop: Notes's window back from the Dock for iPhone"), "the Dock's line")
@@ -281,6 +414,23 @@ check(t.appear(VA.TestApps.bundleID("Notes"))
 check(t.bringToDesktop(window: 4242, app: nil, target: mon, screens: stops, fill: true, device: "iPad mini", homes: &saidHomes) == nil
       && t.bringToDesktop(window: nil, app: "me.saffer.sill.test.nobody", target: mon, screens: stops, fill: true, device: "iPad mini", homes: &saidHomes) == nil,
       "said: a window or an app it does not have: nothing")
+
+// One of one size, and one running without a window.
+if var t = VA.TestApps.parse("Calculator:closed:230x408@200,150:1:fixed;Maps:open:900x600@40,60:fixed;Safari:bare:1100x700@200,150:1") {
+    check(t.app(window: 9001)?.fixed == true && t.app(window: 9003)?.bare == true && t.app(window: 9003)?.open == false && t.mac.frames.keys.sorted() == [9002],
+          "said: of one size, open or not running; running without a window")
+    _ = t.appear(VA.TestApps.bundleID("Calculator"))
+    let c = t.bringToDesktop(window: nil, app: VA.TestApps.bundleID("Calculator"), target: mon, screens: stops, fill: true, device: "iPhone", homes: &saidHomes)
+    check(c?.line == "Desktop: Calculator's window moved to Studio for iPhone, from (200,150,230×408) to (2677,533,230×408), in the middle at its own size (it does not fill a screen). (TEST ONLY: said; nothing moved or activated.)",
+          "said: a calculator, not filled: \(c?.line ?? "nil")")
+    let again = t.bringToDesktop(window: nil, app: VA.TestApps.bundleID("Calculator"), target: mon, screens: stops, fill: true, device: "iPhone", homes: &saidHomes)
+    check(again?.line.contains("is on Studio already; brought forward for iPhone, in the middle at its own size") == true && t.mac.frames[9001] == r(2677, 533, 230, 408),
+          "said: and picked again, where it is")
+    let maps = t.bringToDesktop(window: 9002, app: nil, target: mon, screens: stops, fill: false, device: "iPhone", homes: &saidHomes)
+    check(maps?.line.contains("own size") == false && t.mac.frames[9002]?.size == CGSize(width: 900, height: 600), "said: Fill the Desktop off: nothing said of its size")
+} else { check(false, "said: the apps of one size parse") }
+check(VA.TestApps.parse("A:closed:10x10@0,0:1:full") == nil && VA.TestApps.parse("A:bare:never") == nil && VA.TestApps.parse("A:open:10x10@0,0:fixed:x") == nil,
+      "said: nothing else after a closed app's seconds")
 
 // MARK: 20,000 random windows brought
 

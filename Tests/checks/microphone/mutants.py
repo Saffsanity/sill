@@ -8,6 +8,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MP = "MicrophonePolicy.swift"
 MW = "Microphone.swift"
 MUTANTS = [
+    ("no time kept for an offer's grace", MP, "{ sessions.isEmpty && offers.isEmpty }", "{ sessions.isEmpty }"),
+    ("no time kept for a session", MP, "{ sessions.isEmpty && offers.isEmpty }", "{ offers.isEmpty }"),
+    ("time kept with nothing to count", MP, "{ sessions.isEmpty && offers.isEmpty }", "{ false }"),
     # The wire.
     ("kind 48 as 250", "StreamMessage.swift", "case microphone = 48", "case microphone = 250"),
     ("the end as type 4", MW, "public static let typeEnd: UInt8 = 3", "public static let typeEnd: UInt8 = 4"),
@@ -28,7 +31,15 @@ MUTANTS = [
     ("offers taken while refused", "HostSettings.swift", "public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse].contains(state) }", "public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse, Self.refused].contains(state) }"),
     ("the list's microphone never kept", "Switcher.swift", "    public var microphone: Int?\n", "    public var microphone: Int? { get { nil } set {} }\n"),
     ("the card's session one off", MP, "            return id\n        }\n\n        // MARK: Events", "            return id + 1\n        }\n\n        // MARK: Events"),
-    ("the sign says another word", MP, 'public static let light = "Microphone"', 'public static let light = "Mic"'),
+    # Mic in the key row.
+    ("heard not spoken", MP, 'on ? (heard ? "On. \\(mac) hears this microphone." : "On") : "Off"', 'on ? "On" : "Off"'),
+    ("the key's state turned round", MP, 'on ? (heard ? "On. \\(mac) hears this microphone." : "On") : "Off"', 'on ? "Off" : (heard ? "On. \\(mac) hears this microphone." : "On")'),
+    ("Mic at a Mac whose switch is off", MP, "let list = d.list, list >= MicrophoneCodec.generation else { return false }", "d.list != nil else { return false }"),
+    ("Mic at a locked Mac", MP, "guard d.connected, !d.locked, let list = d.list, list", "guard d.connected, let list = d.list, list"),
+    ("Mic without a session", MP, "guard d.connected, !d.locked, let list = d.list, list", "guard !d.locked, let list = d.list, list"),
+    ("Mic on an unpaired device", MP, "MicrophoneState.notReady?, MicrophoneState.unpaired?: return false", "MicrophoneState.notReady?: return false"),
+    ("Mic before Sill Microphone is set up", MP, "MicrophoneState.notReady?, MicrophoneState.unpaired?: return false", "MicrophoneState.unpaired?: return false"),
+    ("Mic only while Share Microphone is on", MP, "        guard d.connected, !d.locked, let list = d.list, list", "        guard d.switchOn, d.connected, !d.locked, let list = d.list, list"),
     # The device.
     ("offers without the permission", MP, "d.switchOn && d.permission == .granted && macTakes(d)", "d.switchOn && macTakes(d)"),
     ("offers from a window not chosen", MP, "macTakes(d) && d.chosen && (d.state", "macTakes(d) && (d.state"),
@@ -53,7 +64,12 @@ MUTANTS = [
     ("a state while locked", MP, "guard let s = sessions[id], unlocked else { return nil }", "guard let s = sessions[id] else { return nil }"),
     ("twice the sound a second", MP, "public static let maxSoundPerSecond = 1.5", "public static let maxSoundPerSecond = 3.0"),
     ("eleven offers a second", MP, "public static let maxOffersPerSecond = 10", "public static let maxOffersPerSecond = 11"),
-    ("seven epochs a minute", MP, "public static let maxEpochsPerMinute = 6", "public static let maxEpochsPerMinute = 7"),
+    ("thirty-one epochs a minute", MP, "public static let maxEpochsPerMinute = 30", "public static let maxEpochsPerMinute = 31"),
+    ("six epochs a minute, as before", MP, "public static let maxEpochsPerMinute = 30", "public static let maxEpochsPerMinute = 6"),
+    ("a refusal's epochs judged after it", MP, "            s.epochTimes.removeAll { now - $0 >= 60 }\n            if f.isEpoch { s.epochTimes.append(now) }\n",
+     "            if f.isEpoch { s.epochTimes.removeAll { now - $0 >= 60 }; s.epochTimes.append(now) }\n"),
+    ("epochs never forgotten", MP, "            s.epochTimes.removeAll { now - $0 >= 60 }\n", ""),
+    ("plain offers counted as epochs", MP, "            if f.isEpoch { s.epochTimes.append(now) }\n", "            s.epochTimes.append(now)\n"),
     ("refused for no time", MP, "sessions[id]?.refusedUntil = now + Self.refusedFor", "sessions[id]?.refusedUntil = now"),
     ("packets of any epoch", MP, "guard let s = sessions[id], s.epoch?.format.epoch == epoch else", "guard let s = sessions[id] else"),
     ("an end from any session of the device", MP, "guard let key = sessions[id]?.key, offers[key]?.session == id else { break }\n                out += withdraw(key, why: .stopped, at: now)", "guard let key = sessions[id]?.key else { break }\n                out += withdraw(key, why: .stopped, at: now)"),

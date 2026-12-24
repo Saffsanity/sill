@@ -12,7 +12,7 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
 typealias T = MicrophoneTestHook
 
 check(T.sinkVariable == "SILL_TEST_MIC_SINK" && T.appVariable == "SILL_TEST_MIC_APP" && T.setupVariable == "SILL_TEST_MIC_SETUP"
-      && T.logVariable == "SILL_TEST_MIC_LOG", "the four variables' names")
+      && T.logVariable == "SILL_TEST_MIC_LOG" && T.engineVariable == "SILL_TEST_MIC_ENGINE", "the five variables' names")
 // Nothing set: nothing, and no line (every other output stays as it was).
 var r = T.read(testHost: true, environment: [:])
 check(r.hook == nil && r.line == nil, "no variable: no hook, no line")
@@ -37,8 +37,14 @@ for bad in ["speaker", "file:", "FILE:/x", "files:/x", "file/x", "dry ", "file:"
     check(rb.hook == nil && rb.line?.hasSuffix("ignored: it takes dry, or file:PATH.") == true, "\(bad.prefix(20)) refused")
 }
 check(T.parseSink("file:" + String(repeating: "a", count: 1024)) != nil, "a path of 1,024 bytes is taken")
+// Its engine changes its configuration after each start (2026-12-22): one of four ways, said in the line; else as before.
+for (value, engine) in [("runs", T.Engine.runs), ("stops", .stops), ("keepsStopping", .keepsStopping), ("stands", .stands)] {
+    let re = T.read(testHost: true, environment: ["SILL_TEST_MIC_SINK": "dry", "SILL_TEST_MIC_ENGINE": value])
+    check(re.hook?.engine == engine && re.line?.hasSuffix("; an app always uses it; its engine's configuration changes after each start (\(value)).") == true, "\(value): \(re.line ?? "")")
+}
+check(T.read(testHost: true, environment: ["SILL_TEST_MIC_SINK": "dry", "SILL_TEST_MIC_ENGINE": "stop"]).hook == T.Hook(sink: .dry, appFile: nil, setupFile: nil, log: false), "anything else: none")
 // The others need the sink.
-for v in [T.appVariable, T.setupVariable, T.logVariable] {
+for v in [T.appVariable, T.setupVariable, T.engineVariable, T.logVariable] {
     let ro = T.read(testHost: true, environment: [v: "1"])
     check(ro.hook == nil && ro.line == "\(v) ignored: it needs SILL_TEST_MIC_SINK.", "\(v) alone: one line")
 }

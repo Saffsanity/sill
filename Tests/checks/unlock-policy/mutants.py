@@ -8,6 +8,8 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/UnlockPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    ("U91 asked at every redraw", '            let now = ask()\n            value = now\n            return now', '            return ask()'),
+    ("U92 never asked again", '        mutating func lookAgain() { value = nil }', '        mutating func lookAgain() {}'),
     ("U80 still locked at 5 s with a Mac that follows", 'if follows { return now - at >= followWait ? .stillLocked : nil }', 'if follows { return now - at >= retryAfter ? .stillLocked : nil }'),
     ("U81 the Mac's still locked not said", 'case .macStillLocked: return .stillLocked', 'case .macStillLocked: return nil'),
     ("U82 unlocking said as still locked", 'case .macUnlocking(let at): return now - at >= followWait ? .stillLocked : nil', 'case .macUnlocking: return .stillLocked'),
@@ -28,9 +30,6 @@ MUTANTS = [
     ('U56 no answer waited for', 'guard case .waiting(_, let at) = phase, now - at >= answerWait else { return phase }', 'guard case .waiting = phase else { return phase }'),
     ('U57 the wait 3 s', 'static let answerWait: TimeInterval = 4', 'static let answerWait: TimeInterval = 3'),
     ('U58 offered to a session not verified (a look-alike gets the password)', 'guard screenLocked, sessionPaired == true, verified, hostTypes, saved else { return nil }', 'guard screenLocked, sessionPaired == true, hostTypes, saved else { return nil }'),
-    ('U59 verified on a plain connection', '!plain && macInfoSaved && sameMac', 'macInfoSaved && sameMac'),
-    ("U60 verified by the Mac's word alone", '!plain && macInfoSaved && sameMac', '!plain && sameMac'),
-    ('U61 verified for another saved Mac', '!plain && macInfoSaved && sameMac', '!plain && macInfoSaved'),
     ('U62 mayType without verified', 'screenLocked && sessionPaired == true && verified && hostTypes', 'screenLocked && sessionPaired == true && hostTypes'),
     ("U63 mayType for a Mac that doesn't type it", 'screenLocked && sessionPaired == true && verified && hostTypes', 'screenLocked && sessionPaired == true && verified'),
     ('U64 offered without Face ID set up', 'case .none, .notEnrolled, .noPasscode: return nil', 'case .none, .notEnrolled, .noPasscode: break'),

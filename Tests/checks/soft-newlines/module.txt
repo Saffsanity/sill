@@ -2,4 +2,5 @@ flags: -package-name sill
 Sources/StreamProtocol/*.swift
 iOSClient/KeyChords.swift
 iOSClient/TextComposition.swift
+iOSClient/DictatedLines.swift
 iOSClient/SoftNewlines.swift

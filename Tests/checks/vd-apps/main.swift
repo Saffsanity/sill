@@ -189,6 +189,10 @@ check(mac.wins[9]?.own == r(800, 400, 600, 400), "back: window 9, moved on the M
 check(mac.wins[10]?.own.map { DesktopWindowLedger.isOn($0, vdD, among: screens) } == true, "back: window 10, its app's 5 points and all, on it again")
 // …and goes again: window 1 home again, window 9 (on the Mac) forgotten.
 var book2 = DesktopWindowLedger.Book<Int>()
+// Under a window in full screen no list has the others: it is asked out first, then every one of them goes.
+let covered = VA.uncovered([(id: CGWindowID(9), w: 9)], then: [1, 9, 7].map { (id: CGWindowID($0), w: $0) })
+check(covered.map(\.id) == [9, 1, 7] && covered.map(\.w) == [9, 1, 7], "out of full screen first: it, then the others the list has then, each once")
+check(VA.uncovered([(id: CGWindowID(9), w: 9)], then: [(id: CGWindowID, w: Int)]()).map(\.id) == [9], "one on no list for a moment is kept")
 let again = VA.moveAllOut([1, 7].map { (id: CGWindowID($0), w: $0) }, homes: &homes, area: vdArea, mainArea: mainArea, on: &mac, into: &book2)
 check(again.home == 1 && mac.wins[1]?.own == r(356, 210, 800, 600) && Set(homes.frames.keys) == [1],
       "again: window 1 back where it was before it was ever opened there; the rest forgotten (\(again))")
@@ -248,9 +252,15 @@ check(VA.pickedLine(app: "Numbers", why: .fullScreen) == "Virtual Desktop: Numbe
 check(VA.expiredLine(app: "Pages", seconds: 30) == "Virtual Desktop: Pages showed no window within 30 s; one it opens later stays where macOS puts it.",
       "the wait's line")
 check(VA.goneBeforeLine(app: "Pages") == "Virtual Desktop: it went before Pages's window came; that window stays where macOS puts it.", "gone before its window")
+check(VA.lookedAwayLine(app: "Pages") == "Virtual Desktop: no device looks at it any more; Pages's window stays where macOS put it.",
+      "the devices look elsewhere as its window comes, at none of the Desktop's stops")
 
 // MARK: TEST ONLY: a test host's said apps (SILL_TEST_VD_APPS)
 
+do {
+    let f = VA.TestApps.parse("A:open:10x10@0,0:nofull;B:open:10x10@0,0:stays;C:open:10x10@0,0")
+    check(f?.mac.noFullScreen == [9001] && f?.mac.stays == [9002] && f?.mac.fullScreen == [], "test apps: one without full screen, one that says yes and stays")
+}
 let spec = "Notes:closed:1100x700@200,150:1.5; Mail:open:1600x1000@40,60;Pages:closed:never;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3"
 let said = VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": spec], testHost: true, on: true)
 check(said.apps?.apps.map(\.name) == ["Notes", "Mail", "Pages", "Keynote", "Numbers"] && said.apps?.wait == 3, "test apps: five and the wait")
@@ -280,12 +290,24 @@ if let t = said.apps {
     check(VA.bring(9002, 9002, virtualDesktop: vdD, area: r(1512, 33, 1218, 767), screens: screens, on: &m.mac, homes: &homes3)
           == .moved(r(1512, 33, 1218, 767)), "test apps: the said window brought over through the same rule, made to fit")
 }
+// One of one size, and one running without a window (Noah's Calculator and Dock cases, 2026-12-24).
+if var t = VA.TestApps.parse("Calculator:closed:230x408@200,150:1:fixed;Maps:open:900x600@40,60:fixed;Safari:bare:1100x700@200,150:2") {
+    check(t.apps.map(\.fixed) == [true, true, false] && t.apps.map(\.bare) == [false, false, true] && t.apps.map(\.open) == [false, true, false]
+          && t.app("me.saffer.sill.test.safari")?.after == 2 && t.mac.fixed == [9002], "test apps: of one size, and running without a window")
+    check(!t.mac.put(9002, at: r(100, 100, 1000, 700)) && t.mac.frames[9002] == r(100, 100, 900, 600)
+          && t.mac.setSize(9002, CGSize(width: 1000, height: 700)) == .refused(-25200) && t.mac.put(9002, at: r(5, 6, 900, 600)) && t.mac.frames[9002] == r(5, 6, 900, 600),
+          "test apps: one of one size takes a place and no other size")
+    check(t.appear("me.saffer.sill.test.safari") && t.mac.frames[9003] == r(200, 150, 1100, 700), "test apps: one without a window shows one when asked")
+} else { check(false, "test apps: of one size, or without a window: parsed") }
+check(VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": "Safari:bare:1100x700@200,150:2"], testHost: true, on: true).line?.hasPrefix("Test apps: Safari (without a window) said") == true,
+      "test apps: one without a window, said so")
 check(VA.TestApps.asBeforeLine(app: "Notes") == "Test apps: Notes picked as before: its first window would stream alone (TEST ONLY: nothing opened or picked).",
       "test apps: picked as before, said")
 for bad in ["Notes", "Notes:open", "Notes:open:1100x700", "Notes:open:0x700@1,1", "Notes:open:1100x700@a,1", "Notes:open:1100x700@1,1:bounce",
             "Notes:closed:never:2", "Notes:closed:1100x700@200,150", "Notes:closed:1100x700@200,150:61", "Notes:closed:1100x700@200,150:-1",
             "No tes:open:1100x700@1,1", "Notes:open:1100x700@1,1;notes:open:1100x700@1,1", "wait=0;Notes:closed:never", "wait=121;Notes:closed:never",
-            "wait=3", "Notes:shut:never", ":open:1100x700@1,1", "Notes:open:1100x700@1,1,2"] {
+            "wait=3", "Notes:shut:never", ":open:1100x700@1,1", "Notes:open:1100x700@1,1,2",
+            "Notes:closed:1100x700@200,150:1:full", "Notes:bare:never", "Notes:bare:1100x700@200,150"] {
     check(VA.TestApps.parse(bad) == nil, "test apps: \(bad) refused whole")
 }
 check(VA.TestApps.read(environment: [:], testHost: true, on: true).apps == nil && VA.TestApps.read(environment: [:], testHost: true, on: true).line == nil,

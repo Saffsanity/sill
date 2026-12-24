@@ -36,6 +36,8 @@ it keeps it, one past it removes it 5 s after ("no device has shown it for 5 s; 
 2 s after that makes it again once the spacing's 3 s allow; with Darken this Mac's screen on (its dry run), the last
 device leaving while it shows the Virtual Desktop holds the dark until it has gone, and the screen lights a second
 later, never before it; with --virtual-desktop-wait=30 it is kept past 5 s.
+Every host here has --virtual-desktop-only-while-shown (Settings' Remove it when no device shows it), the rule until
+2026-12-24: that the Virtual Desktop stays while a device that showed it is connected is stays.py's.
 Each host is killed at the end; nothing is posted, warped or captured.
 
     Scripts/desktop-check/live.py OUT
@@ -235,10 +237,10 @@ def virtual(out):
     """The Virtual Desktop on two test hosts (phase 2b), nothing made: see the docstring."""
     lock = os.path.join(out, "vd.lock"); open(lock, "w").write("0")
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3", "SILL_TEST_LOCKED_FILE": lock}
-    h = Host(out, "vd", env, args=["--virtual-desktop"])
+    h = Host(out, "vd", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         verdict(bool(h.all(r"^Test Virtual Desktop: this host can have it .* its grace 3 s\.")), "VD: the host says the hook and its 3 s grace")
-        verdict(bool(h.all(r"^Virtual Desktop on for this run \(Resolution: Match the device, Refresh Rate: Match the device\): ")),
+        verdict(bool(h.all(r"^Virtual Desktop on for this run \(Resolution: Match the device, Refresh Rate: Automatic\): ")),
                 "VD: --virtual-desktop's line, the device's size and rate")
         # A: two steps (DELL, then the Virtual Desktop), its turn held (a line after 1 s), back (nothing: the display has
         # that size), a turn and back within the settle (no line), a step away (its grace), back onto it (made again), a
@@ -268,9 +270,9 @@ def virtual(out):
     verdict(steps[:2] == ["Desktop: display 2 of 3 (DELL U2723QE)", "Desktop: display 3 of 3 (Virtual Desktop)"],
             f"VD: a step past the screens lands on it: {steps[:2]}")
     made = vd_lines(h, 4.5, 6.5)
-    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 60 Hz" in made[0][2]
+    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 120 Hz" in made[0][2]
             and "for iPad mini (its picture: 1133×744 pt)" in made[0][2],
-            f"VD: made (said) at the device's space (Full Screen's) grown to 800 points, 60 Hz: {made or said(h, 4.5, 6.5)}")
+            f"VD: made (said) at the device's space (Full Screen's) grown to 800 points, 120 Hz: {made or said(h, 4.5, 6.5)}")
     on_vd = streams(h, 4.5, 7)
     # Its size in points, as every test stop's test pattern (the capture scale's 1× on a test host; probe of 6329077e).
     verdict(bool(on_vd) and on_vd[0][:2] == (3, "Virtual Desktop") and on_vd[0][2] == "1218×800" and on_vd[0][3] == 60,
@@ -281,7 +283,7 @@ def virtual(out):
     # end, passed already). A turn and back within the settle: nothing.
     follows = h.all(r"^Virtual Desktop: iPad mini (turned|hid|showed|shows|'s picture)", 5, 15.5)
     def took(l):
-        m = re.search(r"followed in place in (\d+) ms: (\d+×\d+) pt @2× at 60 Hz\.$", l)
+        m = re.search(r"followed in place in (\d+) ms: (\d+×\d+) pt @2× at 120 Hz\.$", l)
         return (int(m.group(1)), m.group(2)) if m else None
     got = [(round(t, 1), took(l)) for t, l in follows]
     verdict(len(follows) == 2 and 8.8 <= follows[0][0] <= 10.8 and took(follows[0][1]) is not None and took(follows[0][1])[1] == "800×1218"
@@ -335,7 +337,7 @@ def virtual(out):
         link = next((re.search(r"(sill://pair\S+)", l).group(1) for _, l in h2.lines if re.search(r"sill://pair\S+", l)), None)
         idp, idu = os.path.join(out, "vdp.idP"), os.path.join(out, "vdp.idU")
         if link:
-            pair = subprocess.run([sys.executable, "-I", CLIENT, h2.port, "2", "none", f"--pair-url={link}", f"--identity={idp}"],
+            pair = subprocess.run([sys.executable, "-I", CLIENT, h2.port, "2", "none", f"--pair-url={link}", f"--identity={idp}", "--device=Paired iPad"],
                                   capture_output=True, text=True, timeout=30, env={**os.environ, **BASE_ENV})
             open(os.path.join(out, "vdp-pair.client.log"), "w").write(pair.stdout + pair.stderr)
         # U (from 3.2 s, after the pairing above, for 2 s) leaves before P turns it on (at 6 s): the switch is the Mac's, so
@@ -375,7 +377,7 @@ def in_place(out):
     """The follow in place where a step fails, another device, the backing (TEST ONLY knobs: SILL_TEST_VD_STEPS)."""
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3",
            "SILL_TEST_VD_STEPS": "switch-refused"}
-    h = Host(out, "vd-in", env, args=["--virtual-desktop"])
+    h = Host(out, "vd-in", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # P, an iPad mini with Full Screen on: onto it (made at 1218×800, its backing 4096×4096), turned at 7 (the switch
         # refused: back to the room), gone at 10. Q, an iPhone with Full Screen on its side, at 11: its Desktop back on the
@@ -394,7 +396,7 @@ def in_place(out):
     verdict(bool(h.all(r"^Test Virtual Desktop: its said display's steps: switch-refused \(SILL_TEST_VD_STEPS\)")),
             "VD in place: the host says its said display's steps")
     made = vd_lines(h, 3, 6)
-    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 60 Hz" in made[0][2],
+    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 120 Hz" in made[0][2],
             f"VD in place: made for the iPad mini: {made or said(h, 3, 6)}")
     back = h.all(r"^Virtual Desktop: iPad mini turned; ", 6, 11)
     verdict(len(back) == 1 and "not followed in place: macOS refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in " in back[0][1]
@@ -419,7 +421,7 @@ def in_place(out):
     verdict(len([x for x in vd_lines(h) if x[1] == "made"]) == 1, f"VD in place: made once, never again: {vd_lines(h)}")
 
     env = dict(env); env["SILL_TEST_VD_STEPS"] = "switch-refused,stuck"
-    h = Host(out, "vd-stuck", env, args=["--virtual-desktop"])
+    h = Host(out, "vd-stuck", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         p, rp = client(h, out, "vdstuck-p", 16, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--device=iPad mini",
                                                  "--next-display@1", "--next-display@3", "--view-after=744x1133,744x1133@6"], 1)
@@ -432,7 +434,7 @@ def in_place(out):
             "1218×800 pt @2×; removed it: the next one is made at 800×1218 pt." in gone[0][2] and "(TEST ONLY: none was made.)" in gone[0][2],
             f"VD stuck: the way back never landed: removed, never left at 1x: {gone or said(h, 6, 13)}")
     again = [x for x in vd_lines(h, 6, 18) if x[1] == "made"]
-    verdict(len(again) == 1 and bool(gone) and again[0][0] - gone[0][0] >= 2.95 and "800×1218 pt @2× at 60 Hz" in again[0][2],
+    verdict(len(again) == 1 and bool(gone) and again[0][0] - gone[0][0] >= 2.95 and "800×1218 pt @2× at 120 Hz" in again[0][2],
             f"VD stuck: made again at the turn by the Desktop that shows its stop, 3 s after: {again}")
     on_up = [x for x in streams(h, 12, 18) if x[1] == "Virtual Desktop"]
     verdict(bool(on_up) and on_up[-1][2] == "800×1218", f"VD stuck: the Desktop on it, upright: {on_up}")
@@ -443,7 +445,7 @@ def the_space(out):
     """Rule A (Noah, 2026-11-24): the space the device's picture has, with its controls and without, at the make and as it
     changes; and the iPhone held upright after the iPad (rule B: the backing holds it)."""
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3"}
-    h = Host(out, "vd-space", env, args=["--virtual-desktop"])
+    h = Host(out, "vd-space", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # P, an iPad mini on its side with its controls showing (its pane under the bar, 1117×618; its room, the screen,
         # 1133×744): onto it at 3 (made at 1446×800); Full Screen on at 6 (the panel is the room: 1218×800) and off at 8;
@@ -471,7 +473,7 @@ def the_space(out):
         m = re.search(r"followed in place in (\d+) ms: " + re.escape(size) + r" pt @2× at (60|120) Hz\.$", l)
         return int(m.group(1)) if m else None
     made = vd_lines(h, 3, 6)
-    verdict(len(made) == 1 and made[0][1] == "made" and "1446×800 pt @2× at 60 Hz" in made[0][2]
+    verdict(len(made) == 1 and made[0][1] == "made" and "1446×800 pt @2× at 120 Hz" in made[0][2]
             and "for iPad mini (its picture: 1117×618 pt)" in made[0][2],
             f"VD space: made at the space with the controls showing, no bars (1117×618 → 1446×800): {made or said(h, 3, 6)}")
     on = [x for x in streams(h, 3, 6.9) if x[1] == "Virtual Desktop"]
@@ -528,7 +530,7 @@ def the_iphone(out):
     line at 744 points (short-1x, a Mac where macOS draws it elsewhere): the make falls back to the size that works at
     once, one line, and a follow in place too."""
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3"}
-    h = Host(out, "vd-phone", env, args=["--virtual-desktop"])
+    h = Host(out, "vd-phone", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # P, an iPhone 15 Pro held upright with Full Screen (393×793, 1179×2379 px), from 1 s on the host's clock: onto it at
         # 3 (589×1189); on its side with Full Screen at 7 (734×393: 1101×589 after 1 s, in one step, as P3 saw it on a
@@ -583,7 +585,7 @@ def the_iphone_refused(out):
     to the size that works at once, and a follow in place to another such size lands at 1x, its 2x mode never listed,
     falls back, then follows the size that works; never without a desktop."""
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3", "SILL_TEST_VD_STEPS": "short-1x"}
-    h = Host(out, "vd-phone-1x", env, args=["--virtual-desktop"])
+    h = Host(out, "vd-phone-1x", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # Q, the iPhone upright with Full Screen: onto it at 3 (589×1189 asked, came up at its pixels, 1178×2378 @1×: made
         # again at 800×1614); on its side with Full Screen at 7 (1101×589 asked in place after 1 s: at 2202×1178 @1×, its 2x
@@ -622,7 +624,7 @@ def custom_sizes(out):
     verdict(r.returncode == 2 and "That’s more than Sill sends to iPad Pro 13-inch: up to 5504 × 4128 at 120 Hz" in r.stdout,
             f"VD custom: the CLI refuses 7680 × 4320 at 120 Hz with the ceiling's sentence: exit {r.returncode}, {r.stdout.strip()[:200]!r}")
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3", "SILL_TEST_ENCODER": "widest=4096,fps=31"}
-    h = Host(out, "vd-custom", env, args=["--virtual-desktop=5120x2880@1:60"])
+    h = Host(out, "vd-custom", env, args=["--virtual-desktop=5120x2880@1:60", "--virtual-desktop-only-while-shown"])
     try:
         # P, an iPad Pro 13-inch (its screen 2064×2752 at 2x) from 1 s: onto the Virtual Desktop at 3; Q, an iPhone SE (750×1334
         # at 2x, 60 Hz) from 8 to 14, showing the same Desktop; P gone at 19. Each names itself in its hello first, as a device
@@ -661,7 +663,7 @@ def the_wait(out):
     """Settings' wait (HostConfig.virtualDesktopWait, the CLI's --virtual-desktop-wait), no SILL_TEST_VD_GRACE: see the
     docstring. One host at the default 5 s with --darken=any's dry run (one made-up screen to cover), one at 30 s."""
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_PRIVACY_DISPLAYS": "1"}
-    h = Host(out, "vdwait", env, args=["--virtual-desktop", "--darken=any"])
+    h = Host(out, "vdwait", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown", "--darken=any"])
     try:
         # A: onto it (two steps), away at 8 and back at 12 (within 5 s), away at 16 for good (removed 5 s later), back onto
         # it at 23 (2 s after the removal: the spacing's 3 s), and gone at 30 while it shows the Virtual Desktop.
@@ -696,7 +698,7 @@ def the_wait(out):
     verdict(all(b2 - b1 >= 2.95 for b1, b2 in zip(changes, changes[1:])), f"VD wait: never two changes within 3 s: {[round(t, 1) for t in changes]}")
 
     h2 = Host(out, "vdwait30", {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1"},
-              args=["--virtual-desktop", "--virtual-desktop-wait=30"])
+              args=["--virtual-desktop", "--virtual-desktop-only-while-shown", "--virtual-desktop-wait=30"])
     try:
         b, rb = client(h2, out, "vdwait30-b", 12, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--device=iPad mini",
                                                    "--next-display@2", "--next-display@3", "--next-display@5"], 1)

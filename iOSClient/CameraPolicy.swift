@@ -24,6 +24,36 @@ enum CameraPolicy {
         return camera >= CameraCodec.generation ? .enabled : .disabled
     }
 
+    /// The other camera: what the key row's Flip changes Camera: Front | Back to.
+    static func other(_ position: String) -> String {
+        CameraCodec.position(position) == CameraCodec.positionBack ? CameraCodec.positionFront : CameraCodec.positionBack
+    }
+
+    // MARK: Upright, and mirrored if asked
+
+    /// Mirror Camera (Noah, 2026-12-23: "add the ability to flip the cameras image off by default as a toggle in settings"):
+    /// off unless turned on, either camera's, this device's own, never sent.
+    static let mirrorDefaultOn = false
+
+    /// Sets how the capture turns the camera's pictures: level by the angle iOS gives for how the device is held (`horizon`,
+    /// AVCaptureDevice.RotationCoordinator; nil: none yet), and mirrored left to right while Mirror Camera is on. The angle is
+    /// the same either way: the data output turns the pictures themselves, and `isVideoMirrored` mirrors "the video flowing
+    /// through the connection … about its vertical axis" (AVCaptureSession.h), so the turned picture, whose up stays up; a
+    /// mirror before the turn would want the angle's opposite. Called as the capture starts, as the device turns and as the
+    /// switch moves; only what differs is set, since each change has iOS build its capture's pipeline again.
+    static func turn(_ c: CameraConnection, horizon: CGFloat?, mirror: Bool) {
+        // iOS chooses the mirroring itself until told not to, and throws at a choice made while it does.
+        if c.automaticallyAdjustsVideoMirroring { c.automaticallyAdjustsVideoMirroring = false }
+        if c.isVideoMirroringSupported, c.isVideoMirrored != mirror { c.isVideoMirrored = mirror }
+        if let horizon, c.videoRotationAngle != horizon, c.isVideoRotationAngleSupported(horizon) { c.videoRotationAngle = horizon }
+    }
+
+    /// Whether the key row has Camera (PhoneKeyRow, ShareKeys): while this Mac takes this device's camera, its switch on, Sill
+    /// Camera ready and this device paired (`state`, kind 16's word), whatever Share Camera says here.
+    static func offersKey(row: Row, state: String?) -> Bool {
+        row == .enabled && state != CameraState.off && state != CameraState.notReady && state != CameraState.unpaired
+    }
+
     // MARK: Offering and capturing
 
     /// The iOS side's pressure (AVCaptureDevice.SystemPressureState.Level), in order.
@@ -49,7 +79,30 @@ enum CameraPolicy {
         /// Sill's own pairing scanner shows.
         var scanner = false
         var pressure: Pressure = .nominal
+
+        /// iOS's word on the capture session, taken in: true when it changed something, and the camera is decided afresh.
+        /// `.running` clears the interruptions as their end does: iOS says an end only to a session that still ran, and
+        /// Sill may have stopped it meanwhile (the Mac's app let the camera go), so without it the next start had the
+        /// camera on, its green dot lit, and every picture held back as "Another app is using the camera".
+        @discardableResult
+        mutating func heard(_ said: Said) -> Bool {
+            let was = self
+            switch said {
+            case .running, .interruptionEnded: busy = false; multitasking = false
+            case .busy: busy = true
+            case .multitasking: multitasking = true
+            }
+            return self != was
+        }
     }
+
+    /// What iOS says happened to the capture session (`Device.heard`): it runs, its pictures coming; another app or a call
+    /// took the camera; the iPad shares its screen; an interruption ended.
+    enum Said: Equatable { case running, busy, multitasking, interruptionEnded }
+
+    /// How long after a camera that would not open, or a capture session that stopped on an error, it is tried again:
+    /// never at once, or an error that comes back at each start keeps the device busy for nothing.
+    static let retryAfter: Double = 1
 
     /// The device offers its camera (type 1 without a pause, or with one) while the person's switch is on
     /// (turned on since Sill launched), the Mac's list says `camera` 1 or more, the session is connected, and
@@ -256,20 +309,13 @@ enum CameraPolicy {
         return now - (lastDemandedAt ?? -.infinity) >= 1
     }
 
-    // MARK: The chip
+    // MARK: What the Mac's client line hears
 
-    /// The indicator (App Review 2.5.14: a clear sign whenever the camera runs): "Camera" and who uses it while
-    /// frames go, "Camera Paused" while the Mac wants it and it pauses, nothing otherwise. In Full Screen, the
-    /// camera symbol alone.
-    enum Chip: Equatable {
-        case none
-        case on(app: String?)
-        case paused
-    }
-
-    static func chip(offering: Bool, state: CameraState?, capturing: Bool) -> Chip {
-        guard offering, state?.wanted == true else { return .none }
-        return capturing ? .on(app: state?.app) : .paused
+    /// The stream's last second goes into ClientStats only while the camera runs for the Mac, and its pause only while the
+    /// Mac wants it and it pauses. Until 2026-12-22 the second went on for good once the camera had run, so the Mac's log read
+    /// "camera 4 fps" for minutes after Share Camera was off (the last, cut-off second of a camera that had run at 30).
+    static func reports(offering: Bool, state: CameraState?, capturing: Bool, pause: String?) -> (second: Bool, pause: String?) {
+        (capturing, offering && state?.wanted == true ? pause : nil)
     }
 
     // MARK: The words
@@ -281,19 +327,22 @@ enum CameraPolicy {
         static let front = "Front"
         static let back = "Back"
         static let openSettings = "Open Settings"
-        static let chipTitle = "Camera"
-        static let chipPaused = "Camera Paused"
-        static let chipStop = "Stop"
-        static let chipStopLabel = "Stop sharing the camera"
-        static let chipFullScreenLabel = "Camera on"
-        static let chipPausedLabel = "Camera paused."
+        static let mirror = "Mirror Camera"
 
-        /// The chip's second line: "FaceTime on Mac mini", or "On" when the app is not known.
-        static func chipDetail(app: String?, mac: String) -> String { app.map { "\($0) on \(mac)" } ?? "On" }
+        /// The footnote for Mirror Camera, under the camera's own while the row shows.
+        static func mirrorFootnote(mac: String) -> String {
+            "Mirror Camera flips the camera’s picture left to right, for an app on \(mac) that shows it backwards. "
+                + "In a call, the others see it flipped too."
+        }
 
-        /// VoiceOver's words for the chip while the camera runs.
-        static func chipLabel(app: String?, mac: String) -> String {
-            app.map { "Camera on. \($0) on \(mac) is using it." } ?? "Camera on. An app on \(mac) is using it."
+        /// The state VoiceOver reads after "Share Camera" on the key row's Camera; `capturing`: the camera runs for ‹Mac› now.
+        static func keySpoken(on: Bool, capturing: Bool, app: String?, mac: String) -> String {
+            on ? (capturing ? "On. \(app ?? "An app") on \(mac) is using this camera." : "On") : "Off"
+        }
+
+        /// VoiceOver's name for the key row's Flip, `position` the camera chosen now: the one a tap changes to.
+        static func flip(position: String) -> String {
+            CameraPolicy.other(position) == CameraCodec.positionBack ? "Switch to Back Camera" : "Switch to Front Camera"
         }
 
         /// The footnote under the row: the Mac's word (kind 16's camera), the pause, or what the switch does.
@@ -315,7 +364,7 @@ enum CameraPolicy {
             if state?.state == CameraState.unpaired { return "Pair this \(device) with \(mac) to share its camera." }
             guard switchOn else {
                 return "Lets apps on \(mac), such as FaceTime or Zoom, use this \(device)’s camera as “Sill Camera”. "
-                    + "The camera turns on only while one of them uses it, and Sill shows when it’s on."
+                    + "The camera turns on only while one of them uses it, and a green dot shows when it’s on."
             }
             switch pause {
             case CameraFormat.denied?: return "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill."
@@ -339,6 +388,16 @@ enum CameraPolicy {
         /// The settings button beside a refusal's footnote.
         static func showsOpenSettings(pause: String?) -> Bool { pause == CameraFormat.denied }
     }
+}
+
+/// What `CameraPolicy.turn` sets of the camera's connection: AVCaptureConnection's own names (CameraCapture), so the check
+/// can stand in one that turns and mirrors as Apple's says it does.
+protocol CameraConnection: AnyObject {
+    var automaticallyAdjustsVideoMirroring: Bool { get set }
+    var isVideoMirroringSupported: Bool { get }
+    var isVideoMirrored: Bool { get set }
+    var videoRotationAngle: CGFloat { get set }
+    func isVideoRotationAngleSupported(_ videoRotationAngle: CGFloat) -> Bool
 }
 
 /// The device's send budget for the camera (docs/camera-plan.md §6.2): its frames share the session's TCP

@@ -5,3 +5,5 @@ Sources/StreamProtocol/*.swift
 Sources/SillAudio/*.swift
 iOSClient/MicrophoneSender.swift
 iOSClient/MicrophoneCapture.swift
+iOSClient/MicrophoneLevel.swift
+iOSClient/MicrophoneMeter.swift

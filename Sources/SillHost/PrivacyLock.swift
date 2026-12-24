@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import StreamProtocol
 
@@ -15,11 +14,12 @@ import StreamProtocol
 /// `PrivacyPolicy.tick` on a main-actor Task (the CLI's dispatchMain drains the main queue on a worker thread, so
 /// nothing here assumes isolation), reading the gate (`SessionLock.shared.gate`, which any thread may read, through
 /// `PrivacyPolicy.mac`) and, at a wait's end, this Mac's displays (`PrivacyPolicy.typesAt`, or a test host's
-/// SILL_TEST_PRIVACY_DISPLAYS). The clock is ContinuousClock's, which keeps counting while the Mac sleeps: a wait
-/// that spans a sleep ends at the first tick after the wake.
+/// SILL_TEST_PRIVACY_DISPLAYS) with what a device needs to get in again on a Mac with no screen (`wayBack`, the
+/// coordinator's). The clock is ContinuousClock's, which keeps counting while the Mac sleeps: a wait that spans a sleep
+/// ends at the first tick after the wake.
 @MainActor
 final class PrivacyLock {
-    private var state: PrivacyPolicy.State
+    private var state: PrivacyPolicy.State { didSet { LeftBehind.owes(state.owed) } }
     private let locker: ScreenLocker
     private let status: HostStatus
     private let gate: LockGate
@@ -29,6 +29,11 @@ final class PrivacyLock {
     private let testWait: Double?
     /// The lines `start` prints: a test host's hooks, then the switch when it is on.
     let startLines: [String]
+    /// Rule 10 on a Mac with no screen: what a device needs to get in again, from the coordinator, which makes Sill's
+    /// displays (set at its init; until then nothing is known to be missing). Never asked while this Mac has a screen.
+    var wayBack: @MainActor () -> PrivacyPolicy.WayBack = { PrivacyPolicy.WayBack() }
+    /// TEST ONLY: the displays of a test host whose list is a script (SILL_TEST_HEADLESS); nil: this Mac's.
+    var testRoles: @MainActor () -> [DesktopDisplays.Role]? = { nil }
     private var ticking: Task<Void, Never>?
     private let origin = ContinuousClock.now
 
@@ -49,7 +54,7 @@ final class PrivacyLock {
         self.gate = gate
         testDisplays = hooks.displays
         startLines = hooks.lines + (on ? [PrivacyPolicy.Words.startLine(wait, drop: grace, sleeps: sleeps, onlyAway: onlyAway, dry: !real)] : [])
-        publish(display: on ? hasDisplay() : nil)
+        publish(display: on ? typesAt() : nil)
     }
 
     // MARK: Inputs
@@ -57,13 +62,14 @@ final class PrivacyLock {
     /// The server's count of registered sessions changed.
     func sessions(_ count: Int) {
         run(state.sessions(count, at: now()))
-        if count > 0, state.on { publish(display: hasDisplay()) }
+        if count > 0, state.on { publish(display: typesAt()) }
     }
 
     /// A registered session ended, just before its count (`sessions`): whether it was a dropped connection
-    /// (DarkenPolicy.dropped of StreamServer's Departure), whose wait is at least 30 s whatever Wait before locking says.
-    func departed(dropped: Bool) {
-        state.departed(dropped: dropped)
+    /// (DarkenPolicy.dropped of StreamServer's Departure), whose wait is at least 30 s whatever Wait before locking says,
+    /// and whether its device was paired as it left (rule 10: on a Mac with no screen only such a device gets in again).
+    func departed(dropped: Bool, paired: Bool) {
+        state.departed(dropped: dropped, paired: paired)
     }
 
     /// A session registered (after its count): away from home or not (ClientRoute.isAway).
@@ -85,7 +91,7 @@ final class PrivacyLock {
         actions += state.setSparesUnlockHere(spares, at: now())
         guard !actions.isEmpty || on != wasOn else { return }
         run(actions)
-        if on != wasOn { publish(display: on ? hasDisplay() : nil) }
+        if on != wasOn { publish(display: on ? typesAt() : nil) }
     }
 
     /// A settled unlock, as the darkening tells it (run 9; DarkenPolicy's `unlockedHere`): at the Mac itself, or from a
@@ -100,16 +106,21 @@ final class PrivacyLock {
         tick()
     }
 
+    /// Sill opened itself again (Reopener.launched) while this lock was owed: the devices the last one had dropped now.
+    func takeOver(away: Bool) {
+        run(state.takeOver(away: away, at: now()))
+    }
+
     /// Sill is quitting: nothing locks from now on (a wait under way says so).
     func quit() {
         run(state.quit())
     }
 
     /// Settings › Devices opened: whether this Mac has a display to type its password at, again (a monitor plugged
-    /// in or out since), for its warning.
+    /// in or out since, a switch or a permission changed), for its warning.
     func lookAtDisplays() {
         guard state.on else { return }
-        publish(display: hasDisplay())
+        publish(display: typesAt())
     }
 
     /// The closed lid's lock (LidLock.Watch, Noah's "Closing the Mac lid should lock the mac even if Sill is connected"):
@@ -174,7 +185,7 @@ final class PrivacyLock {
 
     private func tick() {
         let mac = PrivacyPolicy.mac(gate.reading, established: gate.established)
-        run(state.tick(at: now(), mac: mac, display: hasDisplay()))
+        run(state.tick(at: now(), mac: mac, display: typesAt()))
     }
 
     // MARK: Readings
@@ -185,30 +196,25 @@ final class PrivacyLock {
         return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
     }
 
-    /// Rule 10: an online display whose role is a screen (DesktopDisplays.role), or a test host's count.
-    private func hasDisplay() -> Bool {
-        if let testDisplays { return testDisplays > 0 }
-        var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return false }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetOnlineDisplayList(count, &ids, &count) == .success else { return false }
-        let roles = ids.prefix(Int(count)).map {
-            DesktopDisplays.role(vendor: CGDisplayVendorNumber($0), product: CGDisplayModelNumber($0), madeByStage: false)
-        }
-        return PrivacyPolicy.typesAt(roles)
+    /// Rule 10: the displays online now by their roles (DesktopDisplays.role), with the way back in on a Mac with no
+    /// screen; or a test host's count.
+    private func typesAt() -> PrivacyPolicy.Display {
+        if let testDisplays { return testDisplays > 0 ? .screen : .nowhere(.cannotMake) }
+        let roles = testRoles() ?? WindowCatalog.onlineDisplayIDs().map { WindowCatalog.role(of: $0, madeByStage: false) }
+        return PrivacyPolicy.typesAt(roles, back: wayBack())
     }
 
     /// The status Settings › Devices and Sill.app's App Nap hold read. `display`: a fresh look at the displays,
     /// nil to keep the last one.
-    private func publish(display: Bool?) {
+    private func publish(display: PrivacyPolicy.Display?) {
         let s = state
         status.update {
             var p = $0.privacyLock
             p.on = s.on
             p.pending = s.pending
             p.failure = s.failure
-            if let display { p.noDisplay = !display }
-            if !s.on { p.noDisplay = false }
+            if let display { p.noDisplay = display.why }
+            if !s.on { p.noDisplay = nil }
             $0.privacyLock = p
         }
     }

@@ -4,7 +4,7 @@ import StreamProtocol
 // The keys this device sends for a shortcut: the Spotlight key's ⌘Space, the clipboard's ⌘V after a
 // Paste (paste right away), the portrait key row's keys with whatever is latched (held down from the
 // touch to the release: `HeldCap`), a latched ⌘, ⌃ or ⌥ on the software keyboard (a latched shift with
-// its return or tab too), the modifiers the portrait trackpad holds down around a click or a drag, and a
+// its return, tab, digits, marks and space too: `RowTyping`), the modifiers the portrait trackpad holds down around a click or a drag, and a
 // hardware keyboard's keys (Esc also through a key command, and on a Mac running the iPad app the ⌘
 // shortcuts too, #129, each sent once whichever channel UIKit uses; the letters, digits and the rest too
 // while the Mac types them: `KeyTyping`). One place, so each goes out the way a keyboard sends it: a
@@ -256,6 +256,13 @@ enum KeyChord {
 /// release the press's end missed still lets the key up); a cap activated with no touch (VoiceOver,
 /// Switch Control, Voice Control, Full Keyboard Access) sends its whole press at once, as every cap did
 /// before. The latching modifiers, the Keyboard cap and Spotlight are taps, as before.
+///
+/// One finger's tap is one press whatever order its action and its press are told in. In a row that slides
+/// (`PhoneKeyStrip`) the scroll view keeps a touch back until it knows it is no slide, so a quick tap has lifted by
+/// then: the Button sends its action first, and the press after it, begun and ended at once (a tap on Noah's iPhone
+/// Duo sent ⌃→ twice, 2026-12-24). The action finds no touch and sends the whole press; the press told within
+/// `latePress` of it is that same tap's and sends nothing, nor does its end. A finger held on a cap there goes down
+/// once the scroll view lets it, and is held as anywhere else.
 struct HeldCap {
     /// The cap whose key is down on the Mac, with the modifiers it went down with.
     private(set) var down: (usage: UInt16, modifiers: KeyModifiers)?
@@ -266,11 +273,19 @@ struct HeldCap {
     /// How long after the finger leaves a cap its Button's action counts as the touch's own: SwiftUI
     /// sends it as the press ends, just before or just after.
     static let actionWindow = 0.5
+    /// When each cap's action last sent a whole press, until that tap's own press is told late (once each).
+    private var sentWhole: [UInt16: Double] = [:]
+    /// How long after its action a quick tap's press may still be told: 1 to 3 ms on Noah's Duo, 37 ms where the
+    /// action's own work drew the row again first (a latch spent), and four times that for a busy moment. No other
+    /// touch can be told so soon: a finger takes some 50 ms to lift and land again, and the scroll view then keeps it
+    /// back about 150 ms more. Were one taken for it all the same, its action would still send its press.
+    static let latePress = 0.15
 
     /// A finger landed on cap `usage` at `time` (systemUptime) with `latched` latched: the cap held
     /// before it comes up, then this cap's key goes down with `latched`; nothing when this cap is down
-    /// already.
+    /// already, or when the touch is a quick tap's told late, whose action has sent its press (`latePress`).
     mutating func touchDown(_ usage: UInt16, latched: KeyModifiers, at time: Double) -> [InputEvent] {
+        if let sent = sentWhole.removeValue(forKey: usage), time - sent <= Self.latePress { return [] }
         touches[usage] = Touch(endedAt: nil)
         if down?.usage == usage { return [] }
         let before = releaseAll()
@@ -289,12 +304,13 @@ struct HeldCap {
 
     /// Cap `usage`'s action at `time`: after a touch, nothing (its key went down and up with it), or the
     /// up of the press if its end was not told yet: the action comes with the release; with no touch, the
-    /// whole press with `latched`.
+    /// whole press with `latched`, the cap held before it coming up first, as at a touch.
     mutating func activated(_ usage: UInt16, latched: KeyModifiers, at time: Double) -> [InputEvent] {
         if let touch = touches.removeValue(forKey: usage), time - (touch.endedAt ?? time) <= Self.actionWindow {
             return down?.usage == usage ? touchUp(usage, at: time) : []
         }
-        return KeyChord.press(usage, with: latched)
+        sentWhole[usage] = time
+        return releaseAll() + KeyChord.press(usage, with: latched)
     }
 
     /// Whether what a cap sent spent the latch: a key went down with it (a touch's down, a whole press).
@@ -335,6 +351,8 @@ struct ForwardedKeys {
     /// The keys whose press a key command had sent already (`pressed` swallowed it): their up is
     /// swallowed too, never handed to the text system.
     private(set) var swallowed: Set<UInt16> = []
+    /// The modifiers' own keys the Hyper key holds down (`hyper`).
+    private var hyperKeys: [UInt16] = []
 
     /// The keys the text system never delivers, which go to the Mac as keys whatever is held: the
     /// arrows, escape, forward delete, home, end, page up and down, F1 to F12, and ⌘, ⌃ and ⌥
@@ -479,7 +497,24 @@ struct ForwardedKeys {
         var ups: [InputEvent] = []
         while let usage = down.last, let up = ended(usage) { ups.append(up) }
         swallowed.removeAll()
+        hyperKeys.removeAll()
         return ups
+    }
+
+    /// The Hyper key going down or up (Caps Lock where it is one, HardwareKeyMap; issue #549): the own keys of
+    /// `modifiers`, down together as a keyboard presses all four, and up in reverse. One the keyboard holds down itself
+    /// stays its own, down and up.
+    mutating func hyper(_ modifiers: KeyModifiers, down isDown: Bool) -> [InputEvent] {
+        guard isDown else {
+            defer { hyperKeys.removeAll() }
+            return hyperKeys.reversed().compactMap { ended($0) }
+        }
+        return modifiers.keys.compactMap { key in
+            guard !down.contains(key.usage) else { return nil }
+            down.append(key.usage)
+            hyperKeys.append(key.usage)
+            return .key(hidUsage: key.usage, down: true, modifiers: held)
+        }
     }
 
     /// iPadOS took a key's press for its own switch between keyboards (⌃Space with keyboards in two

@@ -152,7 +152,7 @@ extension StreamClient {
         case .failure(.zone): return .zone
         case .failure: return .address
         }
-        let name = savedMac(macID)?.name ?? "This Mac"
+        let name = savedMac(macID) == nil ? "This Mac" : displayName(macID)     // as its row and the card name it
         switch SavedMacs.addingTyped(RemoteDialPolicy.address(for: parsed), to: macID, in: savedMacs,
                                      allowLoopback: Self.keepsLoopback, now: Date().timeIntervalSince1970) {
         case .added(let list):
@@ -246,6 +246,7 @@ extension StreamClient {
         savedSightings.leftAt[macID] = nil
         setGroup(nil, for: macID)
         setNickname(nil, for: macID)
+        storeFavorites(FavoriteApps.moving(from: macID, to: nil, in: favoriteApps))
         removePreview(for: macID)
         UnlockPasswordStore.remove(macID: macID)            // its password for the lock screen goes too
         persistSavedMacs()
@@ -264,6 +265,7 @@ extension StreamClient {
     func carryGroup(from old: String, to new: String) {
         storeGroups(ConnectionList.carryingGroup(from: old, to: new, in: macGroups))
         storeNicknames(MacTitles.carrying(from: old, to: new, in: macNicknames))
+        storeFavorites(FavoriteApps.moving(from: old, to: new, in: favoriteApps))
     }
 
     private func storeGroups(_ next: [String: String]) {
@@ -563,7 +565,7 @@ extension StreamClient {
         print("remote: \(w.candidate.key) is ready (\(route.phrase)); waiting for the window list")
         #endif
         let c = w.connection
-        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why))
+        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why), key: w.fingerprint)
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.connection === c, !self.connected else { return }
             self.connectionLost(c, end: .noWindowList)
@@ -587,7 +589,7 @@ extension StreamClient {
         connected = true
         remoteRoute = r
         askedNearby = false
-        connectedAt = Date()
+        sessionClock.began(at: Date())
         status = "Connected to \(hostName)"
         if case .paired = pairing { pairing = .idle }
         resetLiveness()
@@ -951,7 +953,8 @@ extension StreamClient {
     /// otherwise (unsigned, signed by another key, or on a plain connection, which has none) it is
     /// shown in the panel's Away from home group and never saved: a Mac's kind 18 replayed on
     /// another Mac's connection names nothing, renames nothing, and makes nothing "Paired".
-    func receiveMacInfo(_ signed: SignedMacInfo, endpoint: NWEndpoint?, connectionKey: Data?) {
+    /// `bonjourName`: the name this connection was made to, nil for an address and through the remote door.
+    func receiveMacInfo(_ signed: SignedMacInfo, bonjourName: String?, connectionKey: Data?) {
         if macInfoAt == nil { macInfoAt = Date() }
         guard let (info, fingerprint) = signed.verified(),
               DiscoveryPolicy.macInfoNamesSession(signer: fingerprint, connectionKey: connectionKey) else {
@@ -981,7 +984,7 @@ extension StreamClient {
                                       now: Date().timeIntervalSince1970) ?? savedMacs[i]
         // The Bonjour name of a network or Direct connection to it: how a host without the tag is
         // still recognised.
-        if case .service(let name, _, _, _)? = endpoint { mac.bonjourName = name }
+        if let bonjourName { mac.bonjourName = bonjourName }
         #if DEBUG
         if mac.rememberedAddresses != savedMacs[i].rememberedAddresses {
             let now = Date().timeIntervalSince1970

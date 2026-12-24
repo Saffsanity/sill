@@ -23,6 +23,10 @@ final class PadHub: @unchecked Sendable {
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var statusSent: [ObjectIdentifier: PadStatus] = [:]
     private var timer: DispatchSourceTimer?
+    /// Each element as it changes, in the log, while its defaults key is set (PadWatch); looked at once a second.
+    private var watch = PadWatch()
+    private var watching = false
+    private var watchLookedAt = -Double.infinity
     /// The players as one line for Sill's Settings and log ("1 iPad (Xbox Wireless Controller)"), at each change.
     var onPlayers: (([GamepadHostPolicy.Player]) -> Void)?
     /// The switch as a test host's SILL_TEST_PADS sets it (`off` turns it off), else nil: the Mac's own.
@@ -119,8 +123,10 @@ final class PadHub: @unchecked Sendable {
                     apply(policy.update(GamepadHostPolicy.Mac(on: policy.mac.on, canMake: false, lock: policy.mac.lock), now: now))
                     return
                 }
-            case .report(let n, let state): pads.report(n, state)
-            case .remove(let n): playersChanged = true; pads.remove(n)
+            case .report(let n, let state):
+                pads.report(n, state)
+                said(n, state)
+            case .remove(let n): playersChanged = true; pads.remove(n); watch.forget(n)
             case .line(let l): print(l)
             case .refused(let why): Stats.shared.bump("pad.refused.\(why.rawValue)")
             case .rateDropped: Stats.shared.bump("pad.rate")
@@ -129,6 +135,18 @@ final class PadHub: @unchecked Sendable {
         if playersChanged { onPlayers?(policy.players) }
         tell()
         updateTimer()
+    }
+
+    /// The report's changes in the log while PadWatch's key is set, never while this Mac is locked or another user's.
+    private func said(_ number: Int, _ state: PadState) {
+        let t = now
+        if t - watchLookedAt >= 1 {
+            watchLookedAt = t
+            let on = UserDefaults.standard.bool(forKey: PadWatch.key)
+            if on != watching { watching = on; watch = PadWatch() }
+        }
+        guard watching, policy.mac.lock == .unlocked else { return }
+        for line in watch.lines(number, state, as: pads.identity(number), now: t) { print(line) }
     }
 
     /// Each device that reads type 4 told what changed for it.

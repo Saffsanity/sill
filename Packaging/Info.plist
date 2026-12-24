@@ -41,7 +41,7 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Sill lists the apps on your external drives in the Apps list on your iPhone and iPad.</string>
+	<string>Sill lists the apps on your external drives in the Apps list on your iPhone and iPad, and saves the files they send in the folder you chose, if it’s on one of these drives.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Sill silences this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved.</string>
 	<key>NSSupportsAutomaticTermination</key>

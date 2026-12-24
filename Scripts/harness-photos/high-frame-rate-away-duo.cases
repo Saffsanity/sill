@@ -1,0 +1,18 @@
+# High Frame Rate Away (#561; docs/steps/2026-12-22-hfr-away.md) on the agents' Duo (iOS 27.1): its row on Connection and
+# Security with its footnote and its warning, off and on, the first screen's footnote away, and what a link that cannot
+# carry it is offered. `-SillScreenFPS 120`: the simulator's 60 Hz screen counts as a 120 Hz one.
+#   Scripts/harness-photos.sh Scripts/harness-photos/high-frame-rate-away-duo.cases
+# Open flat, upright: the inner display.
+flat-off          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120 -SillSettingsScroll awayrate
+flat-on           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120 -SillSettingsScroll awayrate -Sill.highFrameRateAway 1
+flat-first-off    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120
+flat-first-on     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120 -Sill.highFrameRateAway 1
+flat-behind-on    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase linklow -SillScreenFPS 120 -Sill.highFrameRateAway 1
+flat-line-on      -SillLayout 669x951 -SillHinge flat -SillSettingsCase linklow -SillScreenFPS 120 -Sill.highFrameRateAway 1
+# At home, where the warning counts with the quality away from home; and a 60 Hz screen, which has no row.
+flat-home-off     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase awayhome -SillScreenFPS 120 -SillSettingsScroll awayrate
+flat-no-row       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase away -SillSettingsPage connection
+# Closed: the cover, upright, and at a large type.
+cover-off         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120 -SillSettingsScroll awayrate --pose=closed-upright
+cover-on          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120 -SillSettingsScroll awayrate -Sill.highFrameRateAway 1 --pose=closed-upright
+cover-on-ax3      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase away -SillScreenFPS 120 -SillSettingsScroll awayrate -Sill.highFrameRateAway 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright

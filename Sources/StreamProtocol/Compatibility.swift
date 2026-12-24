@@ -119,6 +119,9 @@ public struct Hello: Codable, Sendable, Equatable {
     /// ["aac-eld"]). Nil from a device that plays none, every device before 2026-09-27: a host sends
     /// it no kind 43 (Audio.swift).
     public var audio: [String]?
+    /// 1 from a device that plays the start of a sound whole after a silence that was not sent (`AudioRest.generation`,
+    /// Audio.swift). Nil from every device before: a host sends it the silence too. Set after the initializer.
+    public var soundRests: Int?
     /// 1 from a device that shows a Mac's off-console view (`WindowList.offConsoleView`, LockedMac.viewGeneration;
     /// docs/off-console-plan.md): a host sends it the view's list. Nil from every device before: a host sends
     /// it the locked list without windows, as Sill for Mac 0.6.0 does.
@@ -141,6 +144,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// device's own switch took (it sends kind 54 while that is on). Nil from every device before (Sill 0.7.x): a host
     /// keeps Open Apps on the Virtual Desktop for it. Set after the initializer, whose parameters stay as they were.
     public var desktopPick: Int?
+    /// 1 from a device whose Start on the Virtual Desktop is on as it connects (`DesktopDisplays.startGeneration`): a host
+    /// that says `desktopStart` too starts it there when nothing streams yet (DesktopDisplays.startsOnVirtual). Left out with
+    /// the switch off, on a connection a running session moves to, and by every device before; a host before it skips the
+    /// key and starts the device on the main display. Set after the initializer, as `desktopPick`.
+    public var desktopStart: Int?
     /// 1 from a device that takes the Sill Folder's messages (SyncPolicy.generation; docs/files-sync-plan.md §5): a
     /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
     /// device before: a host sends it none of them. 2 (SyncPolicy.folders, §11): it also lists folders inside it, and
@@ -152,12 +160,49 @@ public struct Hello: Codable, Sendable, Equatable {
     /// no kind 55. Said whatever the device's own Game Controller switch says; set after the initializer.
     public var gamepads: Int?
 
+    /// 1 from a device that has the Connection Test (kind 62, ConnectionTestWire.swift): a host answers its steps with kind 62.
+    /// Nil from every device before it: a host sends it none. Set after the initializer.
+    public var connectionTest: Int?
+    /// 1 from a device that takes editable focus (kind 64, TextFocus.swift). Nil from every older device:
+    /// a host sends it no kind 64. Said whatever the device's own Keyboard for Text Fields says (TextFocusAsk).
+    public var textFocus: Int?
+
+    /// 1 from a device whose screen shows HDR (`HDRWire.generation`, HDR.swift): a host may send it a 10-bit picture. Nil from
+    /// one whose screen can't, and from every device before it: while one is connected, every device gets the 8-bit picture.
+    /// Set after the initializer.
+    public var hdr: Int?
+
+    /// The app icon this device shows on its Home Screen, by its name in Sill's Settings there ("original",
+    /// "retroSunshine": AppIconChoice's raw value; issue #495): Sill for Mac's menu bar icon can match it. Display only,
+    /// and only from a paired key. A string, never an enum: a Mac reads a name it does not know as the original's
+    /// (`AppIconName.clean`, MenuBarIcon). `ClientStats.appIcon` says it again each second, so a change during a session,
+    /// the only time Settings offers one, reaches the Mac too. Nil from every device before it, which changes nothing on
+    /// the Mac, and a host before it skips the key. Set after the initializer.
+    public var appIcon: String?
+
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
-                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil) {
+                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil,
+                textFocus: Int? = nil) {
         self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device
         self.audio = audio
         self.offConsoleView = offConsoleView
         self.files = files
         self.name = name
+        self.textFocus = textFocus
+    }
+}
+
+/// The name of a device's app icon as it travels (`Hello.appIcon`, `ClientStats.appIcon`). A device sends one of its own
+/// choices' raw values; a host takes any name of that form, for an icon a later device may add, and nothing else.
+public enum AppIconName {
+    /// The longest name a host takes; the longest today is 13 letters.
+    public static let limit = 40
+
+    /// A device's name for its icon when it is one: 1 to `limit` ASCII letters and digits. Nil for anything else (none
+    /// sent, a space, a slash, a newline that would forge a line of the log), which a host takes as nothing said.
+    public static func clean(_ said: String?) -> String? {
+        guard let said, (1...limit).contains(said.utf8.count),
+              said.utf8.allSatisfy({ (0x30...0x39).contains($0) || (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) }) else { return nil }
+        return said
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SillHostCore
+import StreamProtocol
 
 /// The app's settings: the host's knobs (`config`) and a few facts the UI remembers, all in
 /// UserDefaults (the bundle's domain, me.saffer.sill.mac; the bare SillMenuBar binary's is
@@ -43,6 +44,8 @@ final class HostSettings {
         static let maxFPS = "maxFPS", captureScale = "captureScale", bitrate = "bitrate"
         static let awayBitrate = "awayBitrate", awayCaptureScale = "awayCaptureScale"
         static let prioritizeSpeed = "prioritizeSpeed", virtualDisplay = "virtualDisplay", directWireless = "directWireless"
+        /// Whether Direct Wireless is used (DirectUse): since when not, and that its hint was answered.
+        static let directUnusedSince = "directUnusedSince", directHintAnswered = "directHintAnswered"
         static let remoteAccess = "remoteAccess", remotePort = "remotePort", internetAccess = "internetAccess"
         static let remoteAddressName = "remoteAddressName", remoteDevicesSeen = "remoteDevicesSeen"
         static let settingsTab = "settingsTab", permissionsOnboardingDismissed = "permissionsOnboardingDismissed"
@@ -66,13 +69,18 @@ final class HostSettings {
         static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
+        static let fillPicture = "fillPicture"
+        /// HDR (HostConfig.hdr, a trial): "off", "hlg" or "pq".
+        static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
+        static let virtualDesktopOnlyWhileShown = "virtualDesktopOnlyWhileShown"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
         static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let deviceMicrophone = "deviceMicrophone"
         static let deviceCamera = "deviceCamera"
+        static let cameraFillsUpright = "cameraFillsUpright"
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
@@ -83,6 +91,9 @@ final class HostSettings {
         static let deviceControllers = "deviceControllers"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
         static let terminalPairing = "terminalPairing"
+        /// The menu bar icon (issue #495): whether it matches the last device's app icon, the one chosen here, and what
+        /// each paired device said.
+        static let menuBarIconFollows = "menuBarIconFollows", menuBarIcon = "menuBarIcon", deviceIcons = "deviceIcons"
     }
 
     var config: HostConfig {
@@ -92,6 +103,27 @@ final class HostSettings {
             onChange?()
         }
     }
+    /// Whether Direct Wireless Connection is used (DirectUse), for the hint that it isn't. Written only once the app runs
+    /// (`noteDirectUse`), so a preview changes nothing.
+    private(set) var directUse: DirectUse {
+        didSet {
+            guard directUse != oldValue else { return }
+            if let since = directUse.unusedSince { defaults.set(since.timeIntervalSince1970, forKey: Key.directUnusedSince) } else { defaults.removeObject(forKey: Key.directUnusedSince) }
+            defaults.set(directUse.answered, forKey: Key.directHintAnswered)
+        }
+    }
+    var directHintDue: Bool { config.directWireless && directUse.hintDue(now: Date()) }
+
+    /// The setting as it is now: at launch, and after every change of `config`.
+    func noteDirectUse() { directUse.setting(on: config.directWireless, now: Date()) }
+    /// A device is connected directly.
+    func directUsed() { directUse.used(now: Date()) }
+    /// The hint's buttons.
+    func answerDirectHint(turnOff: Bool) {
+        directUse.answered = true
+        if turnOff { config.directWireless = false }
+    }
+
     /// Called after `config` changed and was saved, on the main actor, before the assignment returns.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
@@ -188,6 +220,51 @@ final class HostSettings {
             print(TerminalPairing.Log.switchLine(on: terminalPairing))
         }
     }
+    /// "Match the menu bar icon to your iPhone or iPad" (Settings › General; issue #495): the menu bar shows the drawing of
+    /// the app icon the paired device that connected last has on its Home Screen (MenuBarIcon.shown). On by default; a Mac
+    /// no device has told its icon shows the original, as ever. Turned off with nothing chosen here yet, the drawing on
+    /// show stays: it changes only when the person picks one.
+    var menuBarIconFollows: Bool {
+        didSet {
+            guard menuBarIconFollows != oldValue else { return }
+            defaults.set(menuBarIconFollows, forKey: Key.menuBarIconFollows)
+            if !menuBarIconFollows, menuBarIconChosen == nil {
+                menuBarIconChosen = MenuBarIcon.shown(follows: true, chosen: nil, devices: deviceIcons)   // tells the menu bar
+            } else {
+                onMenuBarIconChange?()
+            }
+        }
+    }
+    /// The icon chosen here, shown while it does not follow; nil until one is.
+    var menuBarIconChosen: MenuBarIcon? {
+        didSet {
+            guard menuBarIconChosen != oldValue else { return }
+            defaults.set(menuBarIconChosen?.rawValue, forKey: Key.menuBarIcon)
+            onMenuBarIconChange?()
+        }
+    }
+    /// What each paired device last said of its app icon, the last one at the end. For the drawing alone, never trust.
+    private(set) var deviceIcons: DeviceIcons {
+        didSet {
+            guard deviceIcons != oldValue else { return }
+            defaults.set(deviceIcons.saved, forKey: Key.deviceIcons)
+            onMenuBarIconChange?()
+        }
+    }
+    /// The drawing the menu bar shows now.
+    var menuBarIcon: MenuBarIcon { MenuBarIcon.shown(follows: menuBarIconFollows, chosen: menuBarIconChosen, devices: deviceIcons) }
+    /// The menu bar's drawing may have changed (StatusItemController, which draws it only when it has).
+    @ObservationIgnored var onMenuBarIconChange: (@MainActor () -> Void)?
+
+    /// A paired device said its app icon, at connect or as it changed (StreamCoordinator.onDeviceIcon).
+    func deviceIconHeard(_ icon: String, from keyPrefix: String, paired: Set<String>) {
+        deviceIcons.heard(icon, from: keyPrefix, paired: paired)
+    }
+
+    /// Drops the icon of a device that was removed.
+    func forgetDeviceIcon(_ keyPrefix: String) {
+        deviceIcons.forget(keyPrefix)
+    }
 
     /// Under Darken this Mac's screen (Settings › Devices; docs/privacy-mode-plan.md, part 2): only while a device is
     /// away from home (on by default) or whenever one is connected. Kept while darkening is off, so turning it on again
@@ -283,6 +360,10 @@ final class HostSettings {
             // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
             // open on the Virtual Desktop while it shows it; a saved key wins.
             Key.virtualDesktopApps: base.virtualDesktopApps,
+            // On, like the CLI (issue #518): an app that can't go as small as the picture fills it; a saved key wins.
+            Key.fillPicture: base.fillPicture,
+            // Off, like the CLI, until Noah has compared HLG and PQ; a word it does not know reads as off.
+            Key.hdr: base.hdr.rawValue,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
@@ -292,6 +373,8 @@ final class HostSettings {
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
             Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
+            // Off, like the CLI (Noah, 2026-12-24): it stays while a device that showed it is connected.
+            Key.virtualDesktopOnlyWhileShown: base.virtualDesktopOnlyWhileShown,
             // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
             // and the lock spares a visit unlocked here at the Mac (with darkening on).
             Key.darkenCoversDrops: base.darkenCoversDrops,
@@ -306,12 +389,15 @@ final class HostSettings {
             // Off, like the CLI's (which has no camera at all): Use iPhone and iPad cameras installs Sill Camera into
             // macOS, so it starts off, and off asks macOS nothing (docs/camera-plan.md §10).
             Key.deviceCamera: base.deviceCamera,
+            Key.cameraFillsUpright: base.cameraFillsUpright,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
             // On: it asks for this Mac's password, and a Mac nobody can see could not turn it on (TerminalPairing).
             Key.terminalPairing: true,
+            // On (issue #495): nothing changes in the menu bar until a paired device with another icon connects.
+            Key.menuBarIconFollows: true,
         ])
-        config = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
+        var saved = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
                             bitrate: defaults.integer(forKey: Key.bitrate),
                             awayBitrate: defaults.integer(forKey: Key.awayBitrate),
@@ -358,13 +444,25 @@ final class HostSettings {
                             deviceMicrophone: defaults.bool(forKey: Key.deviceMicrophone),
                             // Use iPhone and iPad cameras (Settings › Streaming; docs/camera-plan.md §10): the Mac's
                             // alone, never set by a device.
-                            deviceCamera: defaults.bool(forKey: Key.deviceCamera)).validated()
+                            deviceCamera: defaults.bool(forKey: Key.deviceCamera),
+                            cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
+        saved.virtualDesktopOnlyWhileShown = defaults.bool(forKey: Key.virtualDesktopOnlyWhileShown)
+        saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
+        saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
+        config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
+        let unusedSince = defaults.double(forKey: Key.directUnusedSince)
+        directUse = DirectUse(unusedSince: unusedSince > 0 ? Date(timeIntervalSince1970: unusedSince) : nil,
+                              answered: defaults.bool(forKey: Key.directHintAnswered))
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
         terminalPairing = defaults.bool(forKey: Key.terminalPairing)
+        menuBarIconFollows = defaults.bool(forKey: Key.menuBarIconFollows)
+        // A name saved by a later Sill for Mac that this one has no drawing of: nothing chosen.
+        menuBarIconChosen = defaults.string(forKey: Key.menuBarIcon).flatMap(MenuBarIcon.init(rawValue:))
+        deviceIcons = DeviceIcons(saved: defaults.stringArray(forKey: Key.deviceIcons) ?? [])
         settingsTab = defaults.string(forKey: Key.settingsTab).flatMap(SettingsTab.init(rawValue:)) ?? .general
         permissionsOnboardingDismissed = defaults.bool(forKey: Key.permissionsOnboardingDismissed)
         askedScreenRecording = defaults.bool(forKey: Key.askedScreenRecording)
@@ -410,12 +508,17 @@ final class HostSettings {
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
+        if config.hdr != old.hdr { defaults.set(config.hdr.rawValue, forKey: Key.hdr) }
+        if config.fillPicture != old.fillPicture { defaults.set(config.fillPicture, forKey: Key.fillPicture) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
+        }
+        if config.virtualDesktopOnlyWhileShown != old.virtualDesktopOnlyWhileShown {
+            defaults.set(config.virtualDesktopOnlyWhileShown, forKey: Key.virtualDesktopOnlyWhileShown)
         }
         if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
         if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }
@@ -428,6 +531,7 @@ final class HostSettings {
         }
         if config.deviceMicrophone != old.deviceMicrophone { defaults.set(config.deviceMicrophone, forKey: Key.deviceMicrophone) }
         if config.deviceCamera != old.deviceCamera { defaults.set(config.deviceCamera, forKey: Key.deviceCamera) }
+        if config.cameraFillsUpright != old.cameraFillsUpright { defaults.set(config.cameraFillsUpright, forKey: Key.cameraFillsUpright) }
     }
 
     // MARK: Remote devices seen (display only)

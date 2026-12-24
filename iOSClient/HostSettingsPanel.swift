@@ -27,7 +27,7 @@ import StreamProtocol
 /// revised it on 2026-10-27), with Mute right under it (this device's own of the Mac's sound, off by
 /// default, `StreamClient.soundMuted`, while the Mac has sound, on or off; Noah, 2026-10-27). Errors show
 /// inline, never in alerts. After the Mac's settings come the device's own groups: This iPad (or
-/// iPhone), whose switches are preferences here and send nothing to the Mac (Picture in Picture,
+/// iPhone), whose switches are local preferences (High Frame Rate Away, Picture in Picture,
 /// `StreamClient.pictureInPictureKey`, where iOS has it, #291; Larger Picture,
 /// `StreamClient.largerPictureKey`,
 /// on an iPhone without a hinge whose picture it makes larger, `largerPictureOffered`; Hide Thumbnails While
@@ -74,21 +74,29 @@ struct HostSettingsPanel: View {
     /// pane's content keeps clear of it. The window's (StreamScreen's `deviceInsets`; in the harness its fake
     /// screen's), since a reader that ignores an edge reports no inset there, this pane's own included.
     var bottomInset: CGFloat = 0
+    /// The row it opens at, on its menu's page (StreamScreen's `openSettings(at:)`); nil: the first screen, as ever.
+    var startRow: SettingsMenus.Row? = nil
+    @State private var startRowSeen = false
 
     /// Full Screen's row: whether a hide can start now (FullScreenPolicy.hideAllowed, the panel itself not
     /// counted), whether Sill's window covers the screen (FullScreenPolicy.offered: the footnote says why the
     /// row is dimmed when it does not), and the hide.
     struct FullScreenRow {
         let offered: Bool
-        let coversScreen: Bool
+        /// The words under it (FullScreenPolicy.Copy.rowNote).
+        let note: String
         let hide: () -> Void
     }
 
-    @AccessibilityFocusState private var headerFocused: Bool
+    /// Where VoiceOver goes as the pane or a page opens, and as a page closes: the first screen's title (the Mac's name), the
+    /// page's, or the menu it was opened from.
+    enum HeaderFocus: Hashable { case first, page, menu(SettingsMenus.Page) }
+    @AccessibilityFocusState private var headerFocus: HeaderFocus?
     /// Two seconds on this connection and still no state: the Mac runs a Sill without settings.
     @State private var olderMac = false
-    /// Bumped when Low Power Mode toggles, so the frame rate note is read again.
-    @State private var powerState = 0
+    /// Bumped when Low Power Mode or the screen's mode changes, so the frame rate rows update.
+    @State private var frameRateRevision = 0
+    @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's switch for three-finger gestures (docs/trackpad-gestures-plan.md §8): on unless
     /// turned off, read by `StreamClient.sendGesture` at each gesture, never sent.
     @AppStorage(StreamClient.gesturesKey) private var gesturesOn = true
@@ -106,6 +114,9 @@ struct HostSettingsPanel: View {
     /// turned off; StreamClient reads them at each pick.
     @AppStorage(DesktopPick.switchKey) private var bringWindows = DesktopPick.defaultOn
     @AppStorage(DesktopPick.fillKey) private var bringFill = DesktopPick.fillDefaultOn
+    /// Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22): this device's own, off unless turned on; its hello
+    /// asks the Mac for it as it connects, and its Desktop button counts from the Virtual Desktop.
+    @AppStorage(DesktopDisplays.startKey) private var startOnVirtual = DesktopDisplays.startDefaultOn
     /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
     /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
     @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
@@ -119,15 +130,19 @@ struct HostSettingsPanel: View {
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
-    /// This device's switch for Stay Connected in the Background: off unless turned on, read by
+    /// This device's switch for Stay Connected in the Background (BackgroundStay): on unless turned off, read by
     /// StreamClient as Sill goes to the background (`keepInBackgroundOn`), never sent.
-    @AppStorage(StreamClient.keepInBackgroundKey) private var keepInBackground = false
+    @AppStorage(BackgroundStay.key) private var keepInBackground = BackgroundStay.defaultOn
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// This device's Function Keys (#297; PhoneKeyRow.functionKeysKey) and Standard Function Keys under it
+    /// (FunctionKey.standardKey): both off unless turned on, read by the key row, never sent.
+    @AppStorage(PhoneKeyRow.functionKeysKey) private var functionKeys = PhoneKeyRow.functionKeysDefault
+    @AppStorage(FunctionKey.standardKey) private var standardFunctionKeys = FunctionKey.standardDefault
     /// Dictated Line Breaks (#437, PR #440; SoftNewlines.switchKey): off unless turned on, read by the input view
     /// at each edit, never sent; line breaks in dictated text go to the Mac as ⇧Return.
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
@@ -152,6 +167,9 @@ struct HostSettingsPanel: View {
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
+    /// This device's Even Motion (docs/frame-pacing-plan.md): on unless turned off, never sent; every window's picture hears of
+    /// a change at once (FrameClock.setEven).
+    @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
     private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
@@ -176,9 +194,14 @@ struct HostSettingsPanel: View {
         _ = storedThumbnailHold
         return ThumbnailHold.seconds(stored: UserDefaults.standard.object(forKey: ThumbnailHold.key))
     }
+    /// This device's Keyboard for Text Fields (TextFieldKeyboard): off unless turned on, read by the stream screen at each
+    /// tap; a change tells the Mac to go on looking or to stop.
+    @AppStorage(TextFieldKeyboard.key) private var textFieldKeyboard = TextFieldKeyboard.defaultOn
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
     /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// This device's Keyboard When Apps Opens (AppsKeyboard): off unless turned on, read as the Apps list opens, never sent.
+    @AppStorage(AppsKeyboard.key) private var appsKeyboard = AppsKeyboard.defaultOn
     /// This device's switch for Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off
     /// unless turned on, read by the on-screen trackpad at each move of its pointer, never sent.
     @AppStorage(StreamZoom.FollowPointer.key) private var followPointer = StreamZoom.FollowPointer.defaultOn
@@ -188,9 +211,6 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
-    /// This device's Trackpad Speed (`TrackpadSpeed`, issue #86): Normal unless changed, read by the trackpad as
-    /// each stroke begins, never sent.
-    @AppStorage(TrackpadSpeed.defaultsKey) private var trackpadSpeedRaw = TrackpadSpeed.standard.rawValue
     /// Custom name for this device in Paired Devices and the Mac's menu bar (issue #118).
     /// This device's own name in Sill (issue #118, PR #199; CustomDeviceName): stored under `Sill.customDeviceName`
     /// only when the field is committed (Return, or leaving it), never each keystroke, so a Mac never hears "S",
@@ -203,6 +223,8 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.shareCameraKey) private var shareCamera = false
     /// Camera: Front | Back under it while it is on: front unless chosen, remembered.
     @AppStorage(StreamClient.cameraPositionKey) private var cameraPosition = CameraCodec.positionFront
+    /// Mirror Camera under that: the pictures left to right, off unless turned on (CameraPolicy.mirrorDefaultOn).
+    @AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -213,6 +235,9 @@ struct HostSettingsPanel: View {
     @Environment(\.duoEnvironment) private var duoEnvironment
     /// Around the Camera (CameraCorner): the style around the Duo's cover camera, this device's own, never sent.
     @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
+    @AppStorage(CoverTurning.key) private var hingeDownOnly = CoverTurning.defaultOn
+    /// Hide Aa When It Can’t Be Used (AaButton): off unless turned on, this device's own, never sent.
+    @AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
     /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
@@ -225,13 +250,42 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
     @AppStorage(StreamClient.photosAutoSaveKey) private var photosAutoSave = false
     @AppStorage(StreamClient.syncFolderKey) private var syncFolder = false
+    /// Under it: Show Sync Notices, on unless turned off, and Include This iPhone’s Changes, off unless turned on.
+    @AppStorage(StreamClient.syncNoticesKey) private var syncNotices = true
+    @AppStorage(StreamClient.syncOwnNoticesKey) private var syncOwnNotices = false
     /// Photos' add-only access was refused as the switch went on: the footnote says where to allow it.
     @State private var photosDenied = false
     /// The menu's page that shows (SettingsMenus), or nil for the first screen, where Settings opens each time (the
     /// pane is made afresh at each opening). DEBUG `-SillSettingsPage` or `-SillSettingsScroll` open on a page.
     @State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart
+    /// This opening of Settings (SettingsPaneKey), and where the open page's rows were left through a turn or a fold; the first
+    /// screen's place outlives the pane (`SettingsPlaceKeeper.first`).
+    @State private var opening = UUID()
+    @State private var pagePlace = SettingsPlaceKeeper()
+    /// The pages over a menu's (SettingsMenus.Deep: Connection Test, then All Figures), the last on top, and where each one's
+    /// rows were left.
+    @State private var deep: [SettingsMenus.Deep] = HostSettingsPanel.deepAtStart
+    @State private var testPlace = SettingsPlaceKeeper()
+    @State private var figuresPlace = SettingsPlaceKeeper()
+    private var firstPlace: SettingsPlaceKeeper { SettingsPlaceKeeper.first(of: client) }
     /// Reduce Motion: a page fades in and out instead of sliding.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if DEBUG
+    /// `-SillSettingsGo`'s `scroll` (SettingsHarness): what the rows scroll to, a menu's row or a group's; and its `swipe`,
+    /// how far a finger holds the page drawn back.
+    @State private var harnessScroll: AnyHashable?
+    @State private var harnessPull: CGFloat?
+    /// Its `turn`: the stream screen the pane is laid out for instead of the one it is on.
+    @State private var harnessScreen: (size: CGSize, fold: FoldInfo)?
+    #endif
+    /// A finger's hold on a page for a harness photo (DEBUG `-SillSettingsGo`'s `swipe`; nil in Release).
+    private var heldPull: CGFloat? {
+        #if DEBUG
+        return harnessPull
+        #else
+        return nil
+        #endif
+    }
 
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
@@ -248,9 +302,9 @@ struct HostSettingsPanel: View {
     }
     /// DEBUG `-SillSettingsScroll <key>`: Settings opens on the page of the key's row and scrolls to it, so a photo of
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
-    /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
-    /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
-    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
+    /// `speed`, `commands`, `hold`, `textfields`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
+    /// `vdesk`, `fill` (Fill the Picture, under Virtual Display), `bring`, `keys`, `camera`, `cameracorner`, `aa`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
+    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `evenmotion`, `tour`, `stats`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
     /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
@@ -311,20 +365,22 @@ struct HostSettingsPanel: View {
     var body: some View {
         GeometryReader { geo in
             // The safe area beside the stream screen, by the sensor housing of an iPhone on its side or the Duo's
-            // cover's camera: this reader's own, which follows a turn in the same layout as the scroll views that
-            // reach into it (`part`'s `ignoresSafeArea`); leading and trailing, as the layout counts from the
-            // leading edge.
-            let layout = SettingsPane.Layout(size: geo.size, bottomInset: bottomInset,
+            // cover's camera: this reader's own, which follows a turn in the same layout as the pager that covers it;
+            // leading and trailing, as the layout counts from the leading edge.
+            #if DEBUG
+            let size = harnessScreen?.size ?? geo.size, fold = harnessScreen?.fold ?? duoFold
+            #else
+            let size = geo.size, fold = duoFold
+            #endif
+            let layout = SettingsPane.Layout(size: size, bottomInset: bottomInset,
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
-                                             fold: duoFold, rightToLeft: layoutDirection == .rightToLeft)
-            // The first screen or a menu's page (SettingsMenus): a page comes in from the trailing edge over the first
-            // screen as it goes out at the leading one, and back the other way, as a navigation's push and pop; a fade
-            // under Reduce Motion. Only the first screen and a page ever swap, so each has one edge.
-            ZStack {
-                arranged(layout)
-                    .id(page)
-                    .transition(reduceMotion ? .opacity : .move(edge: page == nil ? .leading : .trailing))
-            }
+                                             fold: fold, rightToLeft: layoutDirection == .rightToLeft)
+            // The first screen, and a menu's page over it (SettingsPager), across the whole width, the insets beside the
+            // stream screen too: taken here, where nothing moves, so no width inside follows where a page is.
+            SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { pageOver(layout, $0) },
+                          width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
+                          nests: page == .connection, covered: !deep.isEmpty)
+                .ignoresSafeArea(edges: .horizontal)
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -342,9 +398,8 @@ struct HostSettingsPanel: View {
         // On a page, VoiceOver's escape gesture goes back to the first screen, as it does in a navigation; there, it
         // closes Settings. Done, Esc and ⌘. close it from anywhere.
         .accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }
-        // A swipe in from the leading edge goes back a page (SettingsBackSwipe), before anything else a stroke there
-        // might do: it holds nothing back, and nothing else in Settings takes a swipe across.
-        .background(SettingsBackSwipe(active: page != nil, back: goBack))
+        // Settings closed: a test it runs is over (its picture would come back to a screen that shows it).
+        .onDisappear { if !deep.isEmpty { client.connectionTester.stop() } }
         // Esc on a hardware keyboard closes it, with priority over the text and focus systems, as the
         // tour's and the pairing overlay's do: SwiftUI's `.cancelAction` shortcut on Done (kept for
         // ⌘.) does not ask for priority (docs/hardware-keyboard-plan.md §1).
@@ -362,12 +417,35 @@ struct HostSettingsPanel: View {
             }
             .ignoresSafeArea()
         }
-        .onAppear { headerFocused = true }
-        // VoiceOver goes to the new page's title (the Mac's name on the first screen).
-        .onChange(of: page) { _, _ in
+        .onAppear {
+            #if DEBUG
+            Moves.step("rows made")
+            #endif
+            // Opened at a row: its menu's page at once, with no motion of its own under the pane's.
+            if let startRow, page == nil, let its = SettingsMenus.page(of: startRow) {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { page = its }
+            }
+            headerFocus = page == nil ? .first : .page
+        }
+        #if DEBUG
+        .task { await SettingsHarness.run(harnessStep) }
+        #endif
+        // VoiceOver goes to the new page's title, and back to the menu it came from.
+        .onChange(of: page) { old, new in
+            if new == nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
-                headerFocused = true
+                if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
+            }
+        }
+        // The same for Connection Test's pages.
+        .onChange(of: deep) { old, new in
+            guard page != nil, old != new else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
+                headerFocus = .page
             }
         }
         // A refused change: the control has already gone back to the Mac's value, and the reason
@@ -386,7 +464,10 @@ struct HostSettingsPanel: View {
             if !Task.isCancelled { olderMac = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
-            powerState += 1
+            frameRateRevision += 1
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIScreen.modeDidChangeNotification).receive(on: RunLoop.main)) { _ in
+            frameRateRevision += 1
         }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification).receive(on: RunLoop.main)) { _ in
             voiceOver = Self.voiceOverRunning
@@ -404,20 +485,22 @@ struct HostSettingsPanel: View {
     /// below it. Nothing on the fold's band. Each part is laid out on its page (`page(macScroll)`, the whole
     /// screen in one column) and its scroll view goes on into the safe area beside the screen, so it takes a drag
     /// anywhere on the pane (`macScroll`, `deviceScroll`); the header, the rows and Disconnect keep to their
-    /// column inside it (`inColumn`, and the scroll view's content margins).
-    @ViewBuilder private func arranged(_ l: SettingsPane.Layout) -> some View {
+    /// column inside it (`inColumn`, and the scroll view's content margins). `page`: a menu's page, or nil for the
+    /// first screen; both are there while a page is over the first screen (SettingsPager).
+    @ViewBuilder private func arranged(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil) -> some View {
         let macPage = l.page(l.macScroll), devicePage = l.page(l.deviceScroll)
         let edges = l.systemEdgeEffectHidden
         // What this screen holds (SettingsMenus): the first screen's rows or the page's, the Mac's and this device's.
         // Disconnect ends the first screen alone; a page ends with its rows.
-        let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)
+        let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)
         let foot = page == nil
+        let screen = SettingsScreen(place: page == nil ? firstPlace : deep == nil ? pagePlace : deep == .test ? testPlace : figuresPlace, layout: SettingsPaneKey(opening: opening, l))
         switch l.arrangement {
         case .oneColumn:
             VStack(spacing: 0) {
-                header(words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
                 rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
-                             systemEdges: edges) {
+                             screen: screen, systemEdges: edges) {
                     rows(content.mac)
                     rows(content.device)
                 }
@@ -428,14 +511,15 @@ struct HostSettingsPanel: View {
             // The book pose: the header across both pages, each page's scroll view up to the fold's band.
             let sides = content.aroundFold
             VStack(spacing: 0) {
-                header(words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                header(page, deep, words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
                 HStack(alignment: .top, spacing: devicePage.minX - macPage.maxX) {
                     rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
-                                 systemEdges: edges) {
+                                 screen: screen, systemEdges: edges) {
                         rows(sides.leading)
                     }
                     .frame(width: macPage.width)
-                    part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, systemEdges: edges) { rows(sides.trailing) }
+                    part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, page: devicePage, screen: screen,
+                         systemEdges: edges) { rows(sides.trailing) }
                         .frame(width: devicePage.width)
                 }
             }
@@ -445,30 +529,52 @@ struct HostSettingsPanel: View {
             let sides = content.aroundFold
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
-                    header(words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                    header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
                     rowsWithFoot(foot, footBottom: l.footBottom, bottom: 0, column: l.mac, scroll: l.macScroll, page: macPage,
-                                 systemEdges: edges) {
+                                 screen: screen, systemEdges: edges) {
                         rows(sides.leading)
                     }
                 }
                 .frame(width: macPage.width, height: macPage.height)
                 .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
-                part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, systemEdges: edges) { rows(sides.trailing) }
+                part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, page: devicePage, screen: screen,
+                     systemEdges: edges) { rows(sides.trailing) }
                     .frame(width: devicePage.width, height: devicePage.height)
                     .paneAt(x: devicePage.minX, y: devicePage.minY, in: l.size)
             }
         }
     }
 
+    /// A menu's page; Connection and Security with the test over it, and All Figures over that, each in a pager of its own.
+    private func pageOver(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page) -> AnyView {
+        guard page == .connection else { return AnyView(spanned(l, page)) }
+        func pager(_ under: AnyView, _ i: Int, over: AnyView?, nests: Bool) -> AnyView {
+            AnyView(SettingsPager(page: deep.count > i ? deep[i] : nil, first: under, over: deep.count > i ? over : nil,
+                                  width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack,
+                                  nests: nests, covered: deep.count > i + 1))
+        }
+        let figures = pager(AnyView(spanned(l, page, .test)), 1, over: AnyView(spanned(l, page, .figures)), nests: false)
+        return pager(AnyView(spanned(l, page)), 0, over: figures, nests: true)
+    }
+
+    /// `arranged` in the pager's width: the stream screen's between the insets beside it.
+    private func spanned(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil) -> some View {
+        arranged(l, page, deep)
+            .padding(.leading, -l.span.x)
+            .padding(.trailing, l.span.x + l.span.width - l.size.width)
+    }
+
     /// The first screen's rows with Disconnect under them (`withDisconnect`), or a page's alone in their scroll view
     /// (`part`), `bottom` kept under them where the scroll view reaches the screen's bottom edge.
     @ViewBuilder private func rowsWithFoot<Content: View>(_ foot: Bool, footBottom: CGFloat, bottom: CGFloat, column: CGRect,
-                                                          scroll: CGRect, page: CGRect, systemEdges: SettingsPane.Edges,
+                                                          scroll: CGRect, page: CGRect, screen: SettingsScreen,
+                                                          systemEdges: SettingsPane.Edges,
                                                           @ViewBuilder _ content: () -> Content) -> some View {
         if foot {
-            withDisconnect(footBottom: footBottom, column: column, scroll: scroll, page: page, systemEdges: systemEdges, content)
+            withDisconnect(footBottom: footBottom, column: column, scroll: scroll, page: page, screen: screen,
+                           systemEdges: systemEdges, content)
         } else {
-            part(bottom: bottom, column: column, scroll: scroll, systemEdges: systemEdges, content)
+            part(bottom: bottom, column: column, scroll: scroll, page: page, screen: screen, systemEdges: systemEdges, content)
         }
     }
 
@@ -478,23 +584,30 @@ struct HostSettingsPanel: View {
     /// fold), so it never sits in that room or on the fold: the rows fit only if it is left under Disconnect too.
     /// The rows and Disconnect in `column`, on the part's `page`; the rows' scroll view, where they scroll, is
     /// `scroll` (`part`).
-    private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
-                                               systemEdges: SettingsPane.Edges,
-                                               @ViewBuilder _ content: () -> Content) -> some View {
+    @ViewBuilder private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
+                                                            screen: SettingsScreen, systemEdges: SettingsPane.Edges,
+                                                            @ViewBuilder _ content: () -> Content) -> some View {
         let rows = content()
         let x = column.minX - page.minX
-        return ViewThatFits(in: .vertical) {
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) { rows }
-                    .padding(.top, ScrollEdgeFade.height)
-                    .dynamicTypeSize(...Self.largestRowType)
-                    .inColumn(x: x, width: column.width)
-                foot.inColumn(x: x, width: column.width)
-                Spacer(minLength: footBottom)
-            }
-            VStack(spacing: 0) {
-                part(bottom: 0, column: column, scroll: scroll, systemEdges: systemEdges) { rows }
-                foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
+        let scrolling = VStack(spacing: 0) {
+            part(bottom: 0, column: column, scroll: scroll, page: page, screen: screen, systemEdges: systemEdges) { rows }
+            foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
+        }
+        // Rows that scrolled as Settings was closed are not made a second time to see whether they fit: making both is most of the
+        // wait before an opening's first frame (docs/full-rate-plan.md, "Before the first frame").
+        if screen.place.start(screen.scrolling(scroll)).scrolls {
+            scrolling
+        } else {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) { rows }
+                        .padding(.top, ScrollEdgeFade.height)
+                        .dynamicTypeSize(...Self.largestRowType)
+                        .inColumn(x: x, width: column.width)
+                    foot.inColumn(x: x, width: column.width)
+                    Spacer(minLength: footBottom)
+                }
+                scrolling
             }
         }
     }
@@ -503,18 +616,22 @@ struct HostSettingsPanel: View {
     /// spans `scroll` (SettingsPane.Layout's: the part's page, the whole screen in one column, out to the screen's
     /// edges through the safe area beside it), and the rows keep to `column` inside it, so a drag beside them
     /// scrolls them too (Noah, 2026-11-23: "on iPad in landscape, you have to touch the middle 3rd of the display
-    /// to scroll instead of anywhere on the screen"). The pane lays the scroll view out on its page and
-    /// `ignoresSafeArea` takes it on to the screen's edge wherever the page meets one: inside, no safe area is
-    /// left, so the column's place is measured from `scroll`'s leading edge, as the scroll view's content margins.
+    /// to scroll instead of anywhere on the screen"). The scroll view is laid out on its `page` and as wide as
+    /// `scroll`, on to the screen's edge wherever the page meets one: the pager has taken the safe area there, so none is
+    /// left inside, and the column's place is measured from `scroll`'s leading edge, as the scroll view's content
+    /// margins. Every width is said, none found (2026-12-22): found by `ignoresSafeArea`, it followed where a page was as it
+    /// slid, and a row that asked for more than its column moved the whole page beside its place (Touch and Trackpad on
+    /// the Duo's cover, 13 pt).
     /// Its indicator is at its trailing edge, as in a system list whose rows keep a readable width. `bottom`: the
     /// room kept under the rows where the scroll view reaches the screen's bottom edge (the home indicator's), so
     /// they scroll under it and their last line rests above it. Its edges fade (`ScrollEdgeFade`), so a row cut by
     /// the header, Disconnect or the fold reads as scrolled away; the rows begin under the top's fade. iOS's own
     /// scroll edge effect stays off it at `systemEdges` (SettingsPane.Layout's `systemEdgeEffectHidden`: every
     /// edge), so the fade is the only one it has (`SystemEdgeEffect`).
-    private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, systemEdges: SettingsPane.Edges,
+    private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect, screen: SettingsScreen,
+                                     systemEdges: SettingsPane.Edges,
                                      @ViewBuilder _ content: () -> Content) -> some View {
-        let rows = content()
+        let rows = content(), screen = screen.scrolling(scroll)
         // The column as the scroll view's content margins at its sides, not as padding round the rows: the scroll
         // view lays the rows out at the column's width and places them, pixel for pixel as when it was the column's
         // width wherever the column falls on whole points (the book pose, an upright iPhone, the cover); padded,
@@ -526,18 +643,29 @@ struct HostSettingsPanel: View {
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { rows }
+                    .frame(width: column.width, alignment: .leading)
                     .padding(.top, ScrollEdgeFade.height)
+                    .coordinateSpace(.named(SettingsPlaceKeeper.rows))
             }
             .scrollIndicatorsFlash(onAppear: true)
             .scrollBounceBehavior(.basedOnSize)
             .modifier(StartAnchor(atEnd: Self.startsAtEnd))
+            .settingsStart(screen)
             .contentMargins([.leading, .bottom, .trailing], margins, for: .scrollContent)
             .modifier(SystemEdgeEffect(hidden: systemEdges))
             .modifier(ScrollEdgeFade())
             .modifier(ScrollAreaOutline())
-            .ignoresSafeArea(edges: .horizontal)
+            .frame(width: scroll.width)
+            .padding(.leading, scroll.minX - page.minX)
+            .padding(.trailing, page.maxX - scroll.maxX)
             .dynamicTypeSize(...Self.largestRowType)
-            .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
+            // Where the person left these rows, through a turn, a fold or a closing (SettingsPlaceKeeper).
+            .environment(\.settingsScreen, screen)
+            .settingsPlace(screen, reader)
+            .onAppear { if let id = startRow ?? Self.startsAt, startRow == nil || !startRowSeen { reader.scrollTo(id, anchor: .top) } }
+            #if DEBUG
+            .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
+            #endif
         }
     }
 
@@ -545,10 +673,10 @@ struct HostSettingsPanel: View {
 
     /// `words`: how wide the Mac's name and lines may be (the book pose: the leading page's column, so they keep
     /// off the fold); nil: the row's room beside Done.
-    private func header(words: CGFloat?) -> some View {
+    private func header(_ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil, words: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let page {
-                pageHeader(page, words: words)
+                pageHeader(page, deep, words: words)
             } else {
                 headerRow(words: words)
             }
@@ -569,44 +697,47 @@ struct HostSettingsPanel: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($headerFocused)
+                    .accessibilityFocused($headerFocus, equals: .first)
                 if let state = client.settings.host {
-                    VStack(alignment: .leading, spacing: 1) {
-                        // Wraps rather than cutting the bitrate off at larger text sizes; each
-                        // value keeps its unit (no-break spaces), and a wrap falls after a "·".
-                        // It ends in how this device's connection reaches the Mac, the connect
-                        // screen's word; "Direct" is the old "Connected directly" line.
-                        Text(Self.readout(state.stream, route: client.route))
-                            .fixedSize(horizontal: false, vertical: true)
-                        // Its own line: beside the numbers it never fit the panel's width, and it
-                        // is what confirms the Virtual Display switch took effect.
-                        if state.stream?.onVirtualDisplay == true {
-                            Text("On the virtual display")
-                        }
-                        // From afar, how, with the round trip (it needs no clock agreement between
-                        // the two devices, unlike frame age); the readout above then ends in the
-                        // bitrate. Wraps like the readout (larger text on the outer display cut it
-                        // off), after a "·" as the readout does, and never inside the route: its
-                        // spaces are no-break ones, as on the Mac's card (at xxLarge on the outer
-                        // display it read "Connected through" / "Tailscale · 48 ms").
-                        if let r = remoteRoute {
-                            Text("Connected \(r.phrase.replacingOccurrences(of: " ", with: "\u{00A0}"))\u{00A0}· \(Self.rttText(client.linkStats))")
+                    // The round trip follows the client's closed seconds; nothing else of the panel does.
+                    EachSecond(second: client.linkSecond) { second in
+                        VStack(alignment: .leading, spacing: 1) {
+                            // Wraps rather than cutting the bitrate off at larger text sizes; each
+                            // value keeps its unit (no-break spaces), and a wrap falls after a "·".
+                            // It ends in how this device's connection reaches the Mac, the connect
+                            // screen's word; "Direct" is the old "Connected directly" line.
+                            Text(Self.readout(state.stream, route: client.route))
                                 .fixedSize(horizontal: false, vertical: true)
+                            // Its own line: beside the numbers it never fit the panel's width, and it
+                            // is what confirms the Virtual Display switch took effect.
+                            if state.stream?.onVirtualDisplay == true {
+                                Text("On the virtual display")
+                            }
+                            // From afar, how, with the round trip (it needs no clock agreement between
+                            // the two devices, unlike frame age); the readout above then ends in the
+                            // bitrate. Wraps like the readout (larger text on the outer display cut it
+                            // off), after a "·" as the readout does, and never inside the route: its
+                            // spaces are no-break ones, as on the Mac's card (at xxLarge on the outer
+                            // display it read "Connected through" / "Tailscale · 48 ms").
+                            if let r = remoteRoute {
+                                Text("Connected \(r.phrase.replacingOccurrences(of: " ", with: "\u{00A0}"))\u{00A0}· \(Self.rttText(second))")
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            // Away from home (docs/remote-bundle-plan.md §5.8): which quality this
+                            // connection's Mac runs for it, from the Mac's word. Its own line, wrapping
+                            // like the readout; the quality kept whole.
+                            if let line = AwayCopy.headerLine(state.away) {
+                                Text(line.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
-                        // Away from home (docs/remote-bundle-plan.md §5.8): which quality this
-                        // connection's Mac runs for it, from the Mac's word. Its own line, wrapping
-                        // like the readout; the quality kept whole.
-                        if let line = AwayCopy.headerLine(state.away) {
-                            Text(line.text)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(Palette.muted)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
+                                                               rttMs: second?.rtt?.median)
+                                            + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
                     }
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Palette.muted)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
-                                                           rttMs: client.linkStats?.rtt?.median)
-                                        + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
                 }
                 // A locked Mac's lists have no windows while it shows nothing of itself (its LockPolicy,
                 // docs/locked-mac-plan.md): why, under the readout, its own element for VoiceOver.
@@ -631,46 +762,14 @@ struct HostSettingsPanel: View {
         .dynamicTypeSize(...Self.largestPinnedType)
     }
 
-    /// A menu's page's header (SettingsMenus): "‹ Settings", back to the first screen, over the page's name as its
-    /// title, with Done beside the title, which closes Settings from here as from the first screen. The header's
-    /// insets, type and Done are the first screen's.
-    private func pageHeader(_ page: SettingsMenus.Page, words: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // A 44 pt tall tap area without moving the words, as Done's.
-            Button(action: goBack) {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left").font(.body.weight(.semibold))
-                    Text(SettingsMenus.back)
-                }
-                .padding(.vertical, 11)
-                .padding(.horizontal, 4)
-                .contentShape(Rectangle())
-            }
-            .padding(.vertical, -11)
-            .padding(.horizontal, -4)
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.accent)
-            .font(.body)
-            .accessibilityLabel(SettingsMenus.back)
-            .accessibilityHint(SettingsMenus.backHint)
-            // ⌘[ goes back, as in a browser or Files.
-            .keyboardShortcut("[", modifiers: .command)
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(page.title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(2)
-                    .frame(maxWidth: words, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($headerFocused)
-                Spacer(minLength: 8)
-                doneButton
-            }
-        }
-        .padding(.horizontal, SettingsPane.Layout.headerInset)
-        .padding(.top, 16)
-        .padding(.bottom, 4)
-        .dynamicTypeSize(...Self.largestPinnedType)
+    /// A menu's page's header (SettingsPageHeader): "‹ Settings", back to the first screen, with Done, over the page's name.
+    /// The header's insets, type and Done are the first screen's.
+    private func pageHeader(_ page: SettingsMenus.Page, _ deep: SettingsMenus.Deep?, words: CGFloat?) -> some View {
+        SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, back: goBack) { doneButton }
+            .padding(.horizontal, SettingsPane.Layout.headerInset)
+            .padding(.top, 16)
+            .padding(.bottom, 4)
+            .dynamicTypeSize(...Self.largestPinnedType)
     }
 
     /// Done: closes Settings from the first screen or a page. A 44 pt tall tap area (the word alone is about 42×22)
@@ -690,23 +789,91 @@ struct HostSettingsPanel: View {
         .keyboardShortcut(.cancelAction)
     }
 
-    /// Opens a menu's page (SettingsMenus), sliding it in.
+    /// Opens a menu's page (SettingsMenus), sliding it in over the first screen, which keeps its place.
     private func open(_ p: SettingsMenus.Page) {
         client.noteAction()
+        firstPlace.opens(p)
+        pagePlace.forget()
         withAnimation(pageMotion) { page = p }
+    }
+
+    /// Connection Test, from its row or from the slow link's warning on the first screen, which opens its menu's page under it.
+    private func openTest() {
+        client.noteAction()
+        testPlace.forget()
+        if page == nil { firstPlace.opens(.connection); pagePlace.forget() }
+        withAnimation(pageMotion) { page = .connection; deep = [.test] }
+    }
+
+    private func openFigures() {
+        client.noteAction()
+        figuresPlace.forget()
+        withAnimation(pageMotion) { deep = [.test, .figures] }
+    }
+
+    /// DEBUG `-SillSettingsDeep test|figures`, with `-SillSettingsPage connection`: open there, for a harness photo.
+    private static var deepAtStart: [SettingsMenus.Deep] {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "SillSettingsDeep").flatMap(SettingsMenus.Deep.init(rawValue:)) {
+        case .test?: return [.test]
+        case .figures?: return [.test, .figures]
+        case nil: return []
+        }
+        #else
+        return []
+        #endif
+    }
+
+    /// Connection Test's row, first on Connection and Security.
+    @ViewBuilder private var connectionTestRow: some View {
+        Rows {
+            MenuRow(title: ConnectionTest.Words.title,
+                    lines: [ConnectionTest.Words.rowNote(.device(device, mac: mac))]) { openTest() }
+        }
+        .padding(.bottom, 12)
+    }
+
+    private var testTop: some View { testRows(.top) }
+    private var testParts: some View { testRows(.parts) }
+    private var testMore: some View { testRows(.more) }
+    private var figuresFirst: some View { testRows(.figuresFirst) }
+    private var figuresRest: some View { testRows(.figuresRest) }
+    private func testRows(_ group: ConnectionTestRows.Group) -> some View {
+        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac,
+                           frameRates: SettingsChoices.frameRates(offered: client.settings.host?.frameRates), openFigures: openFigures)
     }
 
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.
     private func goBack() {
         guard page != nil else { return }
         client.noteAction()
+        if let top = deep.last {
+            if top == .test { client.connectionTester.stop() }
+            withAnimation(pageMotion) { _ = deep.removeLast() }
+            return
+        }
         withAnimation(pageMotion) { page = nil }
     }
 
-    /// A page's motion: a full page's push (0.35 s), or a fade under Reduce Motion.
-    private var pageMotion: Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: SettingsPane.openSeconds, bounce: 0)
+    #if DEBUG
+    /// One of `-SillSettingsGo`'s steps (SettingsHarness), by the path a finger's takes.
+    private func harnessStep(_ step: SettingsHarness.Step) {
+        switch step {
+        case .open(let p): open(p)
+        case .back: goBack()
+        case .scrollToMenu(let p): harnessScroll = AnyHashable(p)
+        case .scrollToRow(let r): harnessScroll = AnyHashable(r)
+        case .swipe(let share): harnessPull = share
+        case .lift: harnessPull = nil
+        case .roll(let seconds): FullRate.roll(seconds)
+        case .touch: SettingsTouch.say()
+        case .turn(let size, let fold): harnessScreen = (size, fold)
+        }
     }
+    #endif
+
+    /// A page's motion: the pane's own, or a fade under Reduce Motion.
+    private var pageMotion: Animation { reduceMotion ? .easeOut(duration: 0.2) : .settingsMove }
 
     /// Disconnect, in Leave's old place of honour: the bar's last slot is Settings now.
     private var foot: some View {
@@ -746,12 +913,22 @@ struct HostSettingsPanel: View {
             // The link cannot carry the quality (the Mac's own judgement, docs/remote-bundle-plan.md
             // §6.7): what it recommends, with a button that picks it. From an older Mac, which
             // judges nothing, the round-trip test away from home as before.
-            if let callout = AwayCopy.callout(link: state.link, away: state.away, mac: mac) {
+            // A stream made fast by High Frame Rate Away: 60 fps first, this device's own switch, before a lower quality.
+            if let callout = AwayCopy.callout(link: state.link, away: state.away, mac: mac, rateFromSwitch: client.rateFromSwitch) {
                 Callout(text: callout.text, button: callout.button.map { b in
-                    Callout.Action(title: b.title, spoken: b.spoken) { client.changeSettings(b.change) }
-                })
+                    Callout.Action(title: b.title, spoken: b.spoken) {
+                        if let change = b.change { client.changeSettings(change) } else { highFrameRateAway = false; client.noteAction() }
+                    }
+                }, test: openTest)
             } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
-                Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.")
+                Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.", test: openTest)
+            }
+            // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
+            if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
+                Callout(text: HDRWords.noticeTitle(hdr.runs, rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
+                        levers: HDRLeverButtons(curve: hdr.runs, rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+                                                                                                      paired: state.takesVirtualDesktop),
+                                                leading: true) { client.changeSettings($0.change) })
             }
         }
     }
@@ -767,13 +944,18 @@ struct HostSettingsPanel: View {
     /// these rows set away from home or at home, and that a change applies to every device and restarts the stream.
     @ViewBuilder private var stream: some View {
         if let state = client.settings.host, let shown = client.settings.displayed {
+            let notes = SettingsLook.shown.notes
+            let away = AwayCopy.footnote(state.away, mac: mac, remoteAccessOn: client.macInfo?.remoteAccess == true)
             streamRows(shown)
-            Footnote(text: streamFooter)
+            if notes.contains(.quality) { Footnote(text: streamFooter) }
             // Which quality these rows set, away from home or at home.
-            if let note = AwayCopy.footnote(state.away, mac: mac, remoteAccessOn: client.macInfo?.remoteAccess == true) {
-                Footnote(text: note, top: 0)
+            if let away { Footnote(text: away, top: notes.contains(.quality) ? 0 : 6) }
+            if notes.contains(.applies) { Footnote(text: appliesToEveryDevice, top: 0) }
+            if notes.contains(.now) { Footnote(text: qualityNow(shown), top: away == nil ? 6 : 0) }
+            // Why the card's Full Screen row is dimmed, in the looks that have it there.
+            if SettingsLook.shown.fullScreenInCard, let fullScreen, fullScreen.note != FullScreenPolicy.Copy.footnote {
+                Footnote(text: fullScreen.note, top: 0)
             }
-            Footnote(text: appliesToEveryDevice, top: 0)
         }
     }
 
@@ -834,11 +1016,24 @@ struct HostSettingsPanel: View {
                 .disabled(unavailable)
                 .accessibilityHint(state.virtualDisplayNote ?? "")
                 .rowFrame()
+                // Fill the Picture (issue #518), right under it: how a window that can't get as small as the picture
+                // shows, on the virtual display or where it is. No row for a Mac without it.
+                if let fills = shown.fillPicture {
+                    RowDivider()
+                    Toggle(isOn: binding(fills) { HostSettingsChange.fillPicture($0) }) {
+                        RowTitle(title: FillPictureWords.row, since: client.settings.pendingSince(.fillPicture))
+                    }
+                    .rowFrame()
+                }
             }
             if let note = state.virtualDisplayNote {
                 Footnote(text: note, warning: true)
             } else {
-                Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered."
+                         + (client.bringsToDesktop ? " \(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead." : ""))
+            }
+            if let fills = shown.fillPicture {
+                Footnote(text: FillPictureWords.footnote(on: fills), top: 0)
             }
         }
     }
@@ -885,6 +1080,27 @@ struct HostSettingsPanel: View {
             if shown.virtualDesktopApps != nil, !DesktopPick.offered(host: client.hostDesktopPick) {
                 Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
             }
+        }
+    }
+
+    /// Color, HDR (a trial; HDRWords has every sentence), right under the Virtual Desktop: SDR, HLG or PQ, for every device,
+    /// from a paired one alone (the ledger's rule 11), whether the Virtual Desktop is on or not, since the Mac's own HDR screens
+    /// follow it too. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
+    /// connected device's can't, a line says so and the choice is kept.
+    @ViewBuilder private var hdrRow: some View {
+        if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr {
+            let paired = state.takesVirtualDesktop
+            let choice = HDRChoice.read(word)
+            Rows {
+                AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
+                    ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) })
+                }
+                .disabled(!paired)
+            }
+            if choice.isOn, let other = state.hdr?.without {
+                Footnote(text: HDRWords.without(SafeText.label(other)), warning: true)
+            }
+            Footnote(text: HDRWords.footnote(mac: mac))
         }
     }
 
@@ -969,6 +1185,28 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22), after the note that closes the Mac's rows and right
+    /// above Bring Windows to the Desktop: this device's own, off unless turned on. Dimmed while the Virtual Desktop is off,
+    /// its footnote saying it needs it, and for a Mac that does not take it (`hostDesktopStart` nil), with one line. No row
+    /// for a Mac without the Virtual Desktop.
+    @ViewBuilder private var startOnVirtualRow: some View {
+        if let vdesk = client.settings.displayed?.virtualDesktop {
+            let offered = DesktopDisplays.startOffered(host: client.hostDesktopStart)
+            let footnote = VirtualDesktopWords.startFootnote(virtualDesktopOn: vdesk, mac: mac)
+            Rows {
+                Toggle(isOn: Binding(get: { startOnVirtual }, set: { client.setStartsOnVirtualDesktop($0) })) {
+                    Text(VirtualDesktopWords.startRow).foregroundStyle(Palette.text)
+                }
+                .disabled(!offered || !vdesk)
+                .accessibilityHint(!offered ? DesktopPick.needsNewerMac(mac: mac) : vdesk ? "" : footnote)
+                .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+                .rowFrame()
+            }
+            if !offered { Footnote(text: DesktopPick.needsNewerMac(mac: mac), warning: true) }
+            Footnote(text: footnote, top: offered ? 6 : 0)
+        }
+    }
+
     /// Bring Windows to the Desktop, and under it while it is on, Fill the Desktop (DesktopPick): this device's own, both on
     /// unless turned off. Dimmed, with one line, for a Mac that does not take kind 54 (`hostDesktopPick` nil). Turning the
     /// first one either way marks it as the person's, so a Mac's old Open Apps on the Virtual Desktop no longer sets it.
@@ -1008,6 +1246,7 @@ struct HostSettingsPanel: View {
         let shown = client.settings.displayed
         h.macSettings = client.settings.host != nil && shown != nil
         h.virtualDesktop = shown?.virtualDesktop != nil
+        h.hdr = shown?.hdr != nil && HDRScreen.shows
         h.directWireless = shown?.directWireless != nil
         h.awayFromHome = client.macInfo != nil
         h.macHasSound = client.macHasSound
@@ -1015,6 +1254,7 @@ struct HostSettingsPanel: View {
         h.iPad = device == "iPad"
         h.pencilRowsUnder = PencilSettings(pressure: pencilOn).showsRowsUnder(hostPencil: client.hostPencil)
         h.pictureInPicture = PictureInPicture.supported
+        h.fastScreen = offersHighFrameRateAway
         h.largerPicture = offersLargerPicture
         h.hideThumbnails = PhoneKeyboardLift.offered(phoneArrangement: DuoLayout.phoneArrangement)
         h.arrowKeys = PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement)
@@ -1036,7 +1276,14 @@ struct HostSettingsPanel: View {
     /// harness's `-SillSettingsScroll` scrolls to.
     private func rows(_ list: [SettingsMenus.Row]) -> some View {
         ForEach(list, id: \.self) { row in
-            rowView(row).id(row)
+            // One view whatever a group holds (a card and its footnotes), so it has one place (SettingsMark).
+            VStack(alignment: .leading, spacing: 0) { rowView(row) }
+                #if DEBUG
+                .modifier(SettingsRuler())
+                #endif
+                .id(row)
+                // The menus tell theirs one by one.
+                .modifier(SettingsMark(row == .menus ? nil : .row(row)))
         }
     }
 
@@ -1045,6 +1292,9 @@ struct HostSettingsPanel: View {
     /// were one view's type (the Swift runtime's type decoder overflowed the main thread's stack; the 16 MB stack and
     /// the getters fixed it: docs/steps/2026-12-20-build-b.md); each getter here is a group of rows, never a page.
     private func rowView(_ row: SettingsMenus.Row) -> AnyView {
+        #if DEBUG
+        if SettingsTry.plain { return AnyView(RoundedRectangle(cornerRadius: 12).fill(Palette.control).frame(height: 132).padding(.bottom, 12)) }
+        #endif
         switch row {
         case .notices: return AnyView(notices)
         case .stream: return AnyView(stream)
@@ -1056,10 +1306,13 @@ struct HostSettingsPanel: View {
         case .deviceHeading: return AnyView(deviceHeading)
         case .virtualDisplay: return AnyView(virtualDisplay)
         case .virtualDesktop: return AnyView(virtualDesktop)
+        case .hdr: return AnyView(hdrRow)
         case .prioritizeSpeed: return AnyView(prioritizeSpeed)
         case .appliesNote: return AnyView(appliesNote)
+        case .startOnVirtual: return AnyView(startOnVirtualRow)
         case .bringWindows: return AnyView(bringWindowsRows)
         case .smoothing: return AnyView(smoothingRow)
+        case .evenMotion: return AnyView(evenMotionRow)
         case .largerPicture: return AnyView(largerPictureRow)
         case .startInFullScreen: return AnyView(startInFullScreenRow)
         case .shake: return AnyView(shakeRow)
@@ -1075,6 +1328,7 @@ struct HostSettingsPanel: View {
         case .thumbnailHold: return AnyView(thumbnailHoldRow)
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
+        case .textFields: return AnyView(textFieldsRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
         case .keys: return AnyView(keys)
@@ -1085,39 +1339,57 @@ struct HostSettingsPanel: View {
         case .syncFolder: return AnyView(syncRows)
         case .camera: return AnyView(cameraRows)
         case .recording: return AnyView(recordingRows)
+        case .connectionTest: return AnyView(connectionTestRow)
+        case .testTop: return AnyView(testTop)
+        case .testParts: return AnyView(testParts)
+        case .testMore: return AnyView(testMore)
+        case .figuresFirst: return AnyView(figuresFirst)
+        case .figuresRest: return AnyView(figuresRest)
         case .directWireless: return AnyView(directWireless)
         case .sillHostNote: return AnyView(sillHostNote)
         case .awayFromHome: return AnyView(awayFromHome)
         case .name: return AnyView(nameRow)
         case .keepInBackground: return AnyView(keepInBackgroundRow)
+        case .highFrameRateAway: return AnyView(highFrameRateAwayRow)
         case .unlock: return AnyView(unlockRow)
         case .appIcon: return AnyView(appIcon)
         case .cameraCorner: return AnyView(cameraCorner)
+        case .hingeDown: return AnyView(hingeDownRow)
+        case .hideAa: return AnyView(hideAaRow)
         case .tour: return AnyView(tour)
         case .thanks: return AnyView(thanks)
         }
     }
 
     /// "More Settings" and its card (Noah, 2026-12-21): each menu that shows here (SettingsMenus.menus), its name, what
-    /// its page holds here in a line under it in the footnotes' colour, and a chevron; a tap opens its page.
+    /// its page holds here in a line under it in the footnotes' colour, and a chevron; a tap opens its page. The heading,
+    /// the lines and the cards are the look's (SettingsLook).
     @ViewBuilder private var menus: some View {
         let h = here
         let shown = SettingsMenus.menus(h)
-        Text(SettingsMenus.moreSettings)
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(Palette.muted)
-            .padding(.horizontal, 14)
-            .padding(.top, 6)
-            .padding(.bottom, 6)
-            .accessibilityAddTraits(.isHeader)
-        Rows {
-            ForEach(shown, id: \.self) { p in
-                if p != shown.first { RowDivider() }
-                MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }
-            }
+        let look = SettingsLook.shown
+        if look.heading {
+            Text(SettingsMenus.moreSettings)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
         }
-        // A group's gap before the version, which a footnote gives elsewhere.
-        .padding(.bottom, 12)
+        // A group's gap under each card, which a footnote gives elsewhere.
+        ForEach(look.cards(shown), id: \.self) { card in
+            Rows {
+                ForEach(card, id: \.self) { p in
+                    if p != card.first { RowDivider() }
+                    MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }
+                        .id(p)
+                        .accessibilityFocused($headerFocus, equals: .menu(p))
+                        .modifier(SettingsMark(.menu(p)))
+                }
+            }
+            .padding(.bottom, 12)
+        }
     }
 
     /// "This iPad" ("This iPhone") over this device's rows, on a page that has the Mac's rows first.
@@ -1191,6 +1463,33 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Hinge Down When Sideways (CoverTurning): the closed iPhone Duo turned sideways only with the hinge at the bottom, on
+    /// unless turned off; on the Duo alone. The app's root hears the change (CoverTurningKeeper).
+    @ViewBuilder private var hingeDownRow: some View {
+        if duoEnvironment.hinge != .unknown {
+            Rows {
+                Toggle(isOn: $hingeDownOnly) {
+                    Text(CoverTurning.Copy.rowTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: hingeDownOnly) { client.noteAction() }
+            }
+            Footnote(text: CoverTurning.Copy.footnote)
+        }
+    }
+
+    /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23): on every device, last on Look; the bar follows at once.
+    @ViewBuilder private var hideAaRow: some View {
+        Rows {
+            Toggle(isOn: $hidesAa) {
+                Text(AaButton.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: hidesAa) { client.noteAction() }
+        }
+        Footnote(text: AaButton.Copy.footnote)
+    }
+
     /// The last line, after Take the Tour's footnote (Noah, 2026-11-11: "at the bottom of settings";
     /// docs/version-label-plan.md): this app's version and build, "Sill 0.6.2 (1400)" (VersionLine),
     /// in the footnotes' size, colour and inset, the gap between groups above it (the footnote's own)
@@ -1225,8 +1524,8 @@ struct HostSettingsPanel: View {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        UIPasteboard.general.string = DictationRecord.text(
-            header: "Dictation record: Sill \(version) (\(build)), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)")
+        StreamClient.copyFromSill(DictationRecord.text(
+            header: "Dictation record: Sill \(version) (\(build)), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)"))
     }
     #endif
 
@@ -1248,27 +1547,32 @@ struct HostSettingsPanel: View {
     /// never touch. Full Screen is on the first screen, after Frame Rate (Noah, 2026-12-21: "full screen should not be
     /// a drop-down box but a button"); the other two on Picture and Display.
     @ViewBuilder private var fullScreenButton: some View {
-        if let fullScreen {
-            Rows {
-                Button(action: fullScreen.hide) {
-                    HStack(spacing: 10) {
-                        Text(FullScreenPolicy.Copy.rowTitle)
-                            .foregroundStyle(fullScreen.offered ? Palette.accent : Palette.muted)
-                        Spacer(minLength: 8)
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .foregroundStyle(fullScreen.offered ? Palette.accent : Palette.muted)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!fullScreen.offered)
-                .accessibilityHint(FullScreenPolicy.Copy.rowHint)
-                .rowFrame()
-            }
-            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+        // Not here in the looks that have it in the everyday card, while that card shows.
+        if let fullScreen, !(SettingsLook.shown.fullScreenInCard && client.settings.host != nil) {
+            Rows { fullScreenRow(fullScreen) }
+            // The look's words for the way back; why it is dimmed, or what is in its way (FullScreenPolicy.Copy.rowNote), as they are.
+            Footnote(text: fullScreen.note == FullScreenPolicy.Copy.footnote
+                     ? SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote) : fullScreen.note)
         }
+    }
+
+    private func fullScreenRow(_ fullScreen: FullScreenRow) -> some View {
+        Button(action: fullScreen.hide) {
+            HStack(spacing: 10) {
+                Text(FullScreenPolicy.Copy.rowTitle)
+                    .foregroundStyle(fullScreen.offered ? Palette.accent : Palette.muted)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .foregroundStyle(fullScreen.offered ? Palette.accent : Palette.muted)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!fullScreen.offered)
+        .accessibilityHint(FullScreenPolicy.Copy.rowHint)
+        .rowFrame()
     }
 
     /// Start in Full Screen (#416): each connection hides the controls once the picture comes. Off by default.
@@ -1327,15 +1631,28 @@ struct HostSettingsPanel: View {
             }
             RowDivider()
             AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
-                // A Mac-held value such as 90 selects no segment, as on the Mac. 30 only on a Mac that takes it (#489:
-                // HostSettingsState.frameRates); an older one would refuse it.
-                Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
-                    ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
+                // As wide as its words where that fits; on a screen too narrow for four of them, as wide as the row. The
+                // priority: beside the title it is offered all the room there is, not its share with the spacer.
+                ViewThatFits(in: .horizontal) {
+                    ratePicker(shown).fixedSize()
+                    ratePicker(shown)
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
+                .layoutPriority(1)
+            }
+            if SettingsLook.shown.fullScreenInCard, let fullScreen {
+                RowDivider()
+                fullScreenRow(fullScreen)
             }
         }
+    }
+
+    /// A Mac-held value such as 75 selects no segment, as on the Mac. 30 and 90 only on a Mac that takes them (#489:
+    /// HostSettingsState.frameRates); an older one would refuse them.
+    private func ratePicker(_ shown: StreamSettings) -> some View {
+        Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
+            ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
+        }
+        .pickerStyle(.segmented)
     }
 
     /// Quality's menu. The row shows the quality's name alone ("Extreme"; "12 Mbps" for a bitrate set by hand on
@@ -1446,8 +1763,8 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var microphoneRows: some View {
         if case .shown(let enabled, let footnote) = client.microphoneRow {
             Rows {
-                Toggle(isOn: Binding(get: { microphoneSwitch.on || microphoneSwitch.asking },
-                                     set: { on in client.noteAction(); microphoneSwitch.set(on) })) {
+                Toggle(isOn: Binding(get: { client.sharesMicrophone || microphoneSwitch.asking },      // for this Mac (SharedWith)
+                                     set: { on in client.noteAction(); client.shareMicrophone(on) })) {
                     HStack(spacing: 8) {
                         Text(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
                         BetaTag()
@@ -1573,22 +1890,6 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// This device's own group, after the Mac's: recording the stream first (#284, `recordingRows`), then Picture
-    /// in Picture where iOS has it (#291); Full Screen and Shake to
-    /// Show Controls while the Mac's settings do not show; on an iPhone Larger Picture and Hide Thumbnails While
-    /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
-    /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
-    /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
-    /// trackpad), Trackpad Speed (#86, TrackpadSpeed), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
-    /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
-    /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
-    /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
-    /// follows it. After the Mac's rows because it is the least changed, and the compact halves' 259 pt show the
-    /// Mac's rows first. For every Mac: each changes only what this device sends (a drag being the left button's
-    /// down, moves and up), which every Sill for Mac takes. The switches reach nothing on the Mac but the
-    /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
-    /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
-    /// `gestures`, the Desktop first while a window streams).
     /// The Name field committed: the cleaned name stored, or the key removed for an empty one (the default); the
     /// next stats report carries it to a paired Mac within a second.
     private func commitName() {
@@ -1599,6 +1900,22 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// This device's own group, after the Mac's: recording the stream first (#284, `recordingRows`), then Picture
+    /// in Picture where iOS has it (#291) and High Frame Rate Away on faster screens. Full Screen and Shake to
+    /// Show Controls while the Mac's settings do not show; on an iPhone Larger Picture and Hide Thumbnails While
+    /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
+    /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
+    /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
+    /// trackpad), Trackpad Speed (#86, TrackpadSpeed), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
+    /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
+    /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
+    /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
+    /// follows it. After the Mac's rows because it is the least changed, and the compact halves' 259 pt show the
+    /// Mac's rows first. For every Mac: each changes only what this device sends (a drag being the left button's
+    /// down, moves and up), which every Sill for Mac takes. The clipboard switch subscribes or stops, and
+    /// High Frame Rate Away sets this device's viewport request. A gesture row, activated by VoiceOver, Voice Control or Switch
+    /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
+    /// `gestures`, the Desktop first while a window streams).
     /// This ‹device›'s rows, each group its own getter, drawn behind an `AnyView` of its own (`rowView`): with every row
     /// in one builder the type was deep enough that making it overflowed the main thread's stack when Settings opened
     /// (an iPhone Duo on iOS 27.3, 2026-12-20: SIGSEGV in the Swift runtime's type decoder under `thisDevice.getter`).
@@ -1624,6 +1941,9 @@ struct HostSettingsPanel: View {
             }
             .rowFrame()
         }
+        // Done, Esc and the way back to the first screen take the field away with the keyboard still in it, and a view
+        // being removed is not promised its `onChange`: what was typed is kept as the row goes.
+        .onDisappear(perform: commitName)
         Footnote(text: CustomDeviceName.Copy.footnote(device: device)
                  + (client.connected && client.sessionPinnedMacID == nil ? " " + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : ""))
     }
@@ -1662,12 +1982,12 @@ struct HostSettingsPanel: View {
         Footnote(text: StatsForNerds.Copy.footnote(device: device))
     }
 
-    /// Stay Connected in the Background: about leaving Sill with a session. Off unless turned on, on every iPhone and
+    /// Stay Connected in the Background: about leaving Sill with a session. On unless turned off, on every iPhone and
     /// iPad.
     @ViewBuilder private var keepInBackgroundRow: some View {
         Rows {
             Toggle(isOn: $keepInBackground) {
-                Text(Self.keepInBackgroundTitle).foregroundStyle(Palette.text)
+                Text(BackgroundStay.title).foregroundStyle(Palette.text)
             }
             .padding(.vertical, 6)          // two lines on a narrow iPhone
             .rowFrame()
@@ -1678,7 +1998,31 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: Self.keepInBackgroundFooter(mac: mac))
+        Footnote(text: BackgroundStay.footnote(mac: mac))
+    }
+
+    /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
+    /// device's screen shows more than 60 fps. Off unless turned on; it changes what this device asks for alone. Under
+    /// it what it asks for, then what it costs in data and steadiness (Noah, 2026-12-22), in the panel's warning footnote
+    /// from the moment it is on.
+    @ViewBuilder private var highFrameRateAwayRow: some View {
+        Rows {
+            Toggle(isOn: $highFrameRateAway) {
+                Text(StreamFrameRate.awayTitle).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: highFrameRateAway) { _, _ in client.noteAction() }
+        }
+        Footnote(text: StreamFrameRate.awayFootnote(device: device))
+        Footnote(text: StreamFrameRate.awayWarning(bitrate: bitrateAway), warning: highFrameRateAway, top: 0)
+    }
+
+    /// The quality High Frame Rate Away's warning counts with, per 60 fps: away, the one this connection sets; at home,
+    /// the Mac's quality away from home, else (a Mac with one quality for both) the one it runs; nil before the Mac says.
+    private var bitrateAway: Int? {
+        let shown = client.settings.displayed?.bitrate
+        guard client.remoteRoute?.capsFrameRateByDefault != true else { return shown }
+        return client.settings.host?.away?.awayBitrate ?? shown
     }
 
     @ViewBuilder private var smoothingRow: some View {
@@ -1697,6 +2041,22 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: PictureSmoothing.footnote)
+        if PictureSmoothing.stored(smoothingRaw).usesOwnRenderer, client.hdrPicture.isOn { Footnote(text: HDRWords.smoothing, top: 0) }
+    }
+
+    /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, where its screen is faster than 60 Hz.
+    @ViewBuilder private var evenMotionRow: some View {
+        Rows {
+            Toggle(isOn: $evenMotion) {
+                Text(EvenMotion.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: evenMotion) { _, on in
+                FrameClock.setEven(on)
+                client.noteAction()
+            }
+        }
+        Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)
     }
 
     @ViewBuilder private var largerPictureRow: some View {
@@ -1707,8 +2067,26 @@ struct HostSettingsPanel: View {
                 }
                 .rowFrame()
             }
-            Footnote(text: Self.largerPictureFooter)
+            Footnote(text: Self.largerPictureFooter(brings: client.bringsToDesktop))
         }
+    }
+
+    /// Keyboard for Text Fields (issues #310 and #470, TextFieldKeyboard). Dimmed, with one line, for a Mac that does not
+    /// say where taps land (`hostTextFocus` nil).
+    @ViewBuilder private var textFieldsRow: some View {
+        let offered = TextFocus.hostSays(client.hostTextFocus)
+        Rows {
+            Toggle(isOn: $textFieldKeyboard) {
+                Text(TextFieldKeyboard.Copy.title).foregroundStyle(Palette.text)
+            }
+            .disabled(!offered)
+            .accessibilityHint(offered ? "" : TextFieldKeyboard.Copy.olderMac(mac: mac))
+            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+            .rowFrame()
+            .onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }
+        }
+        if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac), top: offered ? 6 : 0)
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard
@@ -1761,9 +2139,10 @@ struct HostSettingsPanel: View {
                     .padding(.bottom, -6)
                     .accessibilityHidden(true)      // announced as it came
             }
-            Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway,
-                                                         images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
-                                                         mac: mac, device: device))
+            Footnote(text: client.macUnproven && clipboardOn ? ClipboardPolicy.Copy.unpairedFootnote(mac: mac, device: device)
+                     : ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway,
+                                                     images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
+                                                     mac: mac, device: device))
         }
     }
 
@@ -1811,18 +2190,13 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var trackpadSpeedRow: some View {
         // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
-        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; Normal, the
-        // default, is the movement before it. On every device, since the trackpad below the picture shows wherever a
-        // portrait layout does; after Touch Mode, the row that makes the picture a trackpad.
+        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; a slider with its
+        // number (TrackpadSpeedRow), 1.0×, the default, the movement before the setting. On every device, since the
+        // trackpad below the picture shows wherever a portrait layout does; after Touch Mode, the row that makes the
+        // picture a trackpad.
         Rows {
-            AdaptiveRow(title: TrackpadSpeed.rowTitle, since: nil) {
-                Picker(TrackpadSpeed.rowTitle, selection: Binding(get: { TrackpadSpeed.stored(trackpadSpeedRaw) },
-                                                                  set: { trackpadSpeedRaw = $0.rawValue })) {
-                    ForEach(TrackpadSpeed.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-            }
+            TrackpadSpeedRow { client.noteAction() }
+                .rowFrame()
         }
         Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
     }
@@ -1925,7 +2299,7 @@ struct HostSettingsPanel: View {
                  + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
     }
 
-    /// Game Controller (GamepadPolicy): the switch, then what the Mac said or each controller with its player.
+    /// Game Controller (GamepadPolicy): the switch, then each controller with its player and what the Mac said.
     @ViewBuilder private var gameController: some View {
         Rows {
             Toggle(isOn: $gameControllerOn) {
@@ -1934,7 +2308,7 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
-        GameControllerNote(client: client, readings: client.padReadings, on: gameControllerOn || touchControllerOn,
+        GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
                            device: device, mac: mac)
         // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
@@ -1945,11 +2319,13 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
-        Footnote(text: GamepadPolicy.touchFootnote(mac: mac))
+        // Why no game has it yet, while it is on, then what it does.
+        TouchControllerNote(client: client, on: touchControllerOn, mac: mac)
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
+    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
     /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
@@ -1973,6 +2349,16 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
+        functionKeyRows
+        // Keyboard When Apps Opens (AppsKeyboard), on every device.
+        Rows {
+            Toggle(isOn: $appsKeyboard) {
+                Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+            .rowFrame()
+        }
+        Footnote(text: AppsKeyboard.Copy.footnote)
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
@@ -2016,6 +2402,29 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
         }
+        // Use Option as ⌘ and Caps Lock (HardwareKeyMap, issues #549 and #482): while a hardware keyboard is attached.
+        HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches)
+    }
+
+    /// Function Keys (#297, FunctionKeys.swift), on every device, off unless turned on, and while it is on and the Mac takes
+    /// what the icons show, Standard Function Keys. The words say what a tap does with this Mac: a locked one, whose list
+    /// offers nothing, is not taken for an older one.
+    @ViewBuilder private var functionKeyRows: some View {
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys) || client.lockWhy != nil
+        Rows {
+            Toggle(isOn: $functionKeys) {
+                Text(FunctionKey.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            if functionKeys, macTakes {
+                RowDivider()
+                Toggle(isOn: $standardFunctionKeys) {
+                    Text(FunctionKey.Copy.standardTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+        }
+        Footnote(text: FunctionKey.Copy.footnote(on: functionKeys, macTakes: macTakes, standard: standardFunctionKeys, mac: mac))
     }
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
@@ -2050,15 +2459,16 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Files from the Mac (docs/files-plan.md §9): Get Files from ‹Mac›… (the Mac's Open panel, in the stream) and
-    /// the two receiving switches, shown only where the Mac gives files (FilePolicy.deviceGets), enabled while this
+    /// Files from the Mac (docs/files-plan.md §9): Get Files from ‹Mac›… (the Mac's Open panel, in the picture, so Settings
+    /// closes) and the two receiving switches, shown only where the Mac gives files (FilePolicy.deviceGets), enabled while this
     /// session may ask; the transfer's line while one runs, and the footnote. They move into settings-pane's
     /// whole-screen pane (#393) with the rest of This ‹device›.
     @ViewBuilder private var receiveRows: some View {
         let getting = client.filesGetting
         if getting != .hidden {
             Rows {
-                filesButton(DeviceFilesCopy.getFiles(mac: mac), systemImage: "arrow.down.doc", enabled: getting == .yes) { client.getFiles() }
+                // Settings closes: the Mac's Open panel comes up in the picture under it.
+                filesButton(DeviceFilesCopy.getFiles(mac: mac), systemImage: "arrow.down.doc", enabled: getting == .yes) { client.getFiles(); close() }
                 RowDivider()
                 Toggle(isOn: $askBeforeReceiving) {
                     Text(DeviceFilesCopy.askBeforeTitle).foregroundStyle(Palette.text)
@@ -2093,7 +2503,8 @@ struct HostSettingsPanel: View {
     }
 
     /// The Sill Folder (docs/files-sync-plan.md): Sync the Sill Folder, off unless turned on, and its line (what the Mac
-    /// says, where the folder is, the last round). Shown wherever the Mac says anything of it, or is older (what to update).
+    /// says, where the folder is, the last round); under it while it is on, Show Sync Notices (§12), and under that Include
+    /// This iPhone’s Changes. Shown wherever the Mac says anything of it, or is older (what to update).
     @ViewBuilder private var syncRows: some View {
         if let state = client.syncState {
             Rows {
@@ -2102,9 +2513,30 @@ struct HostSettingsPanel: View {
                 }
                 .rowFrame()
                 .onChange(of: syncFolder) { _, _ in client.updateFilesContext() }
+                if syncFolder { syncNoticeRows }
             }
             Footnote(text: SyncCopy.deviceLine(state, mac: mac),
                      warning: state == .unreadable || { if case .refused = state { return true }; return false }())
+            if syncFolder {
+                Footnote(text: SyncNotices.footnote(on: syncNotices, own: syncOwnNotices, mac: mac, device: device))
+            }
+        }
+    }
+
+    @ViewBuilder private var syncNoticeRows: some View {
+        RowDivider()
+        Toggle(isOn: $syncNotices) {
+            Text(SyncNotices.switchTitle).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+        .onChange(of: syncNotices) { _, _ in client.tellSyncBoard() }
+        if syncNotices {
+            RowDivider()
+            Toggle(isOn: $syncOwnNotices) {
+                Text(SyncNotices.ownTitle(device: device)).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: syncOwnNotices) { _, _ in client.tellSyncBoard() }
         }
     }
 
@@ -2145,11 +2577,25 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Mirror Camera (Noah, 2026-12-23), under Camera: Front | Back while Share Camera is on, a getter of its own as that is.
+    private var cameraMirrorRow: some View {
+        Toggle(isOn: $cameraMirrored) {
+            Text(CameraPolicy.Copy.mirror).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+        .onChange(of: cameraMirrored) { _, _ in
+            client.noteAction()
+            client.cameraMirrorChanged()
+        }
+    }
+
     @ViewBuilder private var cameraRows: some View {
         let row = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
+        // On, and on for this window's Mac (SharedWith); `shareCamera` read so the row follows the switch from anywhere.
+        let sharing = shareCamera && client.sharesCamera
         if row != .hidden {
             Rows {
-                Toggle(isOn: $shareCamera) {
+                Toggle(isOn: Binding(get: { sharing }, set: { on in client.noteAction(); client.shareCamera(on) })) {
                     HStack(spacing: 8) {
                         Text(CameraPolicy.Copy.row).foregroundStyle(Palette.text)
                         BetaTag()
@@ -2159,18 +2605,16 @@ struct HostSettingsPanel: View {
                 .accessibilityLabel("\(CameraPolicy.Copy.row), beta")
                 .accessibilityInputLabels([CameraPolicy.Copy.row])
                 .rowFrame()
-                .onChange(of: shareCamera) { _, _ in
-                    client.noteAction()
-                    client.cameraSwitchChanged()
-                }
-                if shareCamera, row == .enabled {
+                if sharing, row == .enabled {
                     RowDivider()
                     cameraPositionRow
+                    RowDivider()
+                    cameraMirrorRow
                 }
             }
-            Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: shareCamera, state: client.cameraState,
+            Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: sharing, state: client.cameraState,
                                                       pause: client.cameraLook.pause, mac: mac, device: device))
-            if shareCamera, CameraPolicy.Copy.showsOpenSettings(pause: client.cameraLook.pause) {
+            if sharing, CameraPolicy.Copy.showsOpenSettings(pause: client.cameraLook.pause) {
                 Button(CameraPolicy.Copy.openSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
@@ -2180,6 +2624,9 @@ struct HostSettingsPanel: View {
                 .padding(.horizontal, 14)
                 .padding(.top, -6)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if sharing, row == .enabled {
+                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))
             }
         }
     }
@@ -2214,19 +2661,17 @@ struct HostSettingsPanel: View {
     /// The Mac's window list said it takes the gestures (`WindowList.gestures`).
     private var macTakesGestures: Bool { (client.hostGestures ?? 0) >= TrackpadGesture.generation }
 
-    /// Stay Connected in the Background's title and footnote: what it keeps, and that the Mac keeps
-    /// streaming meanwhile, which is why it starts off.
-    static let keepInBackgroundTitle = "Stay Connected in the Background"
-    static func keepInBackgroundFooter(mac: String) -> String {
-        "Go to the Home Screen or another app for a moment and the session stays up, so you come back to the same window. "
-            + "\(mac) keeps streaming while you’re away, until iOS ends Sill’s time in the background, after about 30 seconds."
-    }
     /// Under Larger Picture's switch: that it is a window's picture (the Desktop, which Aa never
     /// resizes, keeps the thumbnails: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`), what
     /// it gives up, where windows come from instead, that the Mac fits a window to the taller picture
     /// once Aa sets its text size (or on the virtual display), and that a change applies as the panel
-    /// closes (StreamScreen's `largerPictureHeld`).
-    static let largerPictureFooter = "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings."
+    /// closes (StreamScreen's `largerPictureHeld`). With Bring Windows to the Desktop on (`brings`) every pick comes to
+    /// the Desktop, so no window streams by itself and the switch does nothing: it says so.
+    static func largerPictureFooter(brings: Bool) -> String {
+        "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. "
+            + (brings ? "\(DesktopPick.row) is on, so windows come to the Desktop and this changes nothing."
+                      : "Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings.")
+    }
 
     /// This iPad's switches for the Apple Pencil, under the gestures' footnote and in the same group (an
     /// iPhone has no Pencil, so none there; they move into the whole-screen Settings pane with the rest
@@ -2332,6 +2777,7 @@ struct HostSettingsPanel: View {
     private static func spoken(_ route: DiscoveryPolicy.Method) -> String {
         switch route {
         case .wired: return "connected by cable"
+        case .ethernet: return "connected over Ethernet"   // never this device's own link's word (DiscoveryPolicy.Method)
         case .wifi: return "connected over Wi-Fi"
         case .direct: return "connected directly"
         }
@@ -2359,29 +2805,40 @@ struct HostSettingsPanel: View {
     /// to it by itself), so it cannot come back until it does. Once the switch shows off (turned
     /// off here or on the Mac, with this connection still up for that moment) the warning is moot.
     private func directFooter(on: Bool) -> String {
-        var text = "Lets devices reach \(mac) without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, streaming over Wi\u{2011}Fi can stutter."
+        var text = "Lets devices reach \(mac) without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, \(mac)’s Wi\u{2011}Fi can be slower."
         if on, client.connectedDirectly { text += " This \(device) is connected directly: turning this off disconnects it." }
         return text
     }
 
-    /// Under the stream rows: what Quality counts and what its top presets need (the Mac's
-    /// Settings › Streaming says the same). A frame rate limit above what this screen shows changes
-    /// nothing for it, which is worth saying on a 60 Hz device; away from home this device asks
-    /// for 60 fps.
+    /// The preference is useful on screens that can show more than 60 fps, even while Low Power Mode is on. Even Motion is offered there too.
+    private var offersHighFrameRateAway: Bool {
+        _ = frameRateRevision
+        return EvenMotion.offered(screen: StreamClient.screenMaximumFPS())
+    }
+
+    /// Under the stream rows, describe the device's request separately from the Mac's limit.
     private var streamFooter: String {
-        _ = powerState
-        var text = "Quality is per 60 fps; a 120 fps stream gets twice as much. " + QualityPreset.fastLinkNote
-        let away = client.awayCapsFrameRate
-        let wanted = StreamClient.wantedFPS(remote: away)
-        guard wanted < 120 else { return text }
-        if away, StreamClient.wantedFPS() > wanted {
-            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends."
-        } else if ProcessInfo.processInfo.isLowPowerModeEnabled, StreamClient.screenMaximumFPS() >= 120 {
-            text += " Low Power Mode holds this \(device) to \(wanted) fps."
-        } else {
-            text += " This \(device) shows up to \(wanted) fps."
+        "Quality is per 60 fps; a 120 fps stream gets twice as much. " + QualityPreset.fastLinkNote + (rateNote(under: 120).map { " " + $0 } ?? "")
+    }
+
+    /// What this device asks for where that is less than `fps`, and why; nil where it is not.
+    private func rateNote(under fps: Int) -> String? {
+        _ = frameRateRevision
+        let wanted = StreamClient.wantedFPS(route: client.remoteRoute, highFrameRateAway: highFrameRateAway)
+        guard wanted < fps else { return nil }
+        if offersHighFrameRateAway, ProcessInfo.processInfo.isLowPowerModeEnabled {
+            return "Low Power Mode holds this \(device) to \(wanted) fps."
+        } else if offersHighFrameRateAway, client.remoteRoute?.capsFrameRateByDefault == true, !highFrameRateAway {
+            return "Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends; High Frame Rate Away, in Connection and Security, asks for more."
         }
-        return text
+        return "This \(device) shows up to \(wanted) fps."
+    }
+
+    /// The one footnote of the looks that have one (SettingsLook.qualityNow).
+    private func qualityNow(_ shown: StreamSettings) -> String {
+        SettingsLook.qualityNow(fps: shown.maxFPS, fastLink: shown.bitrate >= QualityPreset.ultra.rawValue,
+                                fastLinkNote: QualityPreset.fastLinkNote, showsNote: rateNote(under: shown.maxFPS),
+                                applies: appliesToEveryDevice)
     }
 }
 
@@ -2399,20 +2856,25 @@ private struct Rows<Content: View>: View {
 
 /// One of the first screen's menus (SettingsMenus): its name, what its page holds here in a line under it in the
 /// footnotes' size and colour, and a chevron, as the Sponsors and Contributors row has it. One button for VoiceOver,
-/// read as its name and its line, with a hint.
+/// read as its name and all its page holds, with a hint.
 private struct MenuRow: View {
     let title: String
-    let summary: String
+    /// Under the name (SettingsLook.lines): nothing, one text on as many lines as it takes, or, of several, the first that
+    /// fits on one.
+    let lines: [String]
     let action: () -> Void
+    /// Measured afresh when the text size changes, as `AdaptiveRow` is.
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Palette.text)
-                    if !summary.isEmpty {
-                        Text(summary)
+                    if let whole = lines.first {
+                        words
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
+                            .accessibilityLabel(whole)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -2431,18 +2893,32 @@ private struct MenuRow: View {
         .accessibilityHint(SettingsMenus.menuHint)
         .rowFrame()
     }
+
+    @ViewBuilder private var words: some View {
+        if lines.count > 1 {
+            ViewThatFits(in: .horizontal) { ForEach(lines, id: \.self) { Text($0) } }.id(typeSize)
+        } else {
+            Text(lines.first ?? "")
+        }
+    }
 }
 
 /// A page's way back by a swipe in from the leading edge, as in a navigation (Settings' menus, docs/settings-pane-plan.md,
 /// "Menus"). A pan on the window, beside every other recognizer: it holds none back and cancels no touch, so a drag on
 /// the rows still scrolls them. It begins only for a stroke full screen's `EdgeSwipe` takes as a swipe in, one finger
 /// that landed within its band of the leading edge (24 pt, or the safe area there where wider) and set off toward the
-/// trailing one no steeper than 45°, and at the lift goes back by `EdgeReveal`'s rule (a third of the width, 80 pt at
-/// most, or a flick; back toward the edge springs back). Right to left, the edges swap. Listening only while a page
+/// trailing one no steeper than 45°; the page then comes with the finger (`moved`, SettingsPager), as full screen's controls
+/// do, and at the lift goes back by `EdgeReveal`'s rule (a third of the width, 80 pt at most, or a flick) or to its place
+/// (`settle`: less, or back toward the edge). Once it is a swipe the stroke is nothing else: a row's press or the rows'
+/// scroll that began with it ends there. Right to left, the edges swap. Listening only while a page
 /// shows (`active`); off the window as the pane goes. Full screen's own swipe in (RevealEdgePan) listens only while the
 /// controls are hidden, which they never are under Settings.
-private struct SettingsBackSwipe: UIViewRepresentable {
+struct SettingsBackSwipe: UIViewRepresentable {
     let active: Bool
+    /// How far the page has come with the finger, 0…1 of the width.
+    let moved: (Double) -> Void
+    /// Let go too soon: the page goes back to its place.
+    let settle: () -> Void
     let back: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -2453,6 +2929,8 @@ private struct SettingsBackSwipe: UIViewRepresentable {
     }
     func updateUIView(_ anchor: Anchor, context: Context) {
         context.coordinator.active = active
+        context.coordinator.moved = moved
+        context.coordinator.settle = settle
         context.coordinator.back = back
     }
     static func dismantleUIView(_ anchor: Anchor, coordinator: Coordinator) { coordinator.detach() }
@@ -2474,6 +2952,8 @@ private struct SettingsBackSwipe: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var active = false
+        var moved: (Double) -> Void = { _ in }
+        var settle: () -> Void = {}
         var back: () -> Void = {}
         private var pan: UIPanGestureRecognizer?
 
@@ -2507,6 +2987,8 @@ private struct SettingsBackSwipe: UIViewRepresentable {
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard active, let pan = g as? UIPanGestureRecognizer, let view = pan.view else { return false }
+            // A sheet over the pane (the thank-you page, the pickers) shares its window: a stroke there is the sheet's.
+            guard (view as? UIWindow)?.rootViewController?.presentedViewController == nil else { return false }
             let edge = leading(view)
             let now = pan.location(in: view), moved = pan.translation(in: view)
             var rule = EdgeSwipe()
@@ -2520,11 +3002,39 @@ private struct SettingsBackSwipe: UIViewRepresentable {
         }
 
         @objc private func panned(_ pan: UIPanGestureRecognizer) {
-            guard pan.state == .ended, active, let view = pan.view else { return }
+            guard active, let view = pan.view else { return }
             let edge = leading(view)
-            if EdgeReveal.finishes(translation: Double(pan.translation(in: view).x * edge.sign),
-                                   velocity: Double(pan.velocity(in: view).x * edge.sign), width: Double(view.bounds.width)) {
-                back()
+            let travel = Double(pan.translation(in: view).x * edge.sign), width = Double(view.bounds.width)
+            switch pan.state {
+            case .began:
+                takeStroke(from: pan, in: view)
+                moved(EdgeReveal.progress(translation: travel, width: width))
+            case .changed:
+                moved(EdgeReveal.progress(translation: travel, width: width))
+            case .ended:
+                if EdgeReveal.finishes(translation: travel, velocity: Double(pan.velocity(in: view).x * edge.sign), width: width) {
+                    back()
+                } else {
+                    settle()
+                }
+            case .cancelled, .failed:
+                settle()
+            default:
+                break
+            }
+        }
+
+        /// The stroke is the swipe's from here: whatever under the finger had begun to follow it (a row's press, which would
+        /// act at the lift, the rows' scroll) is cancelled, by UIKit's own way of cancelling one, turning it off and on.
+        private func takeStroke(from pan: UIPanGestureRecognizer, in window: UIView) {
+            let now = pan.location(in: window), moved = pan.translation(in: window)
+            var under = window.hitTest(CGPoint(x: now.x - moved.x, y: now.y - moved.y), with: nil)
+            while let view = under, view !== window {
+                for other in view.gestureRecognizers ?? [] where other.isEnabled && other.numberOfTouches > 0 {
+                    other.isEnabled = false
+                    other.isEnabled = true
+                }
+                under = view.superview
             }
         }
     }
@@ -2766,6 +3276,54 @@ private struct ClipboardPasteRow: View {
     }
 }
 
+/// A hardware keyboard's own rows, the last of the Keys group (issues #549 and #482; HardwareKeyMap): Use Option as ⌘,
+/// off unless chosen, and Caps Lock, Automatic unless chosen otherwise, each with what the choice does under it. This
+/// device's own, never sent; read by the stream's input view as each key goes down. Shown while a hardware keyboard is
+/// attached, or where one of the two was changed, so it can always be changed back. On a Mac running the iPad app Caps
+/// Lock is that Mac's (CapsLockUse.acting), so its row is not there.
+private struct HardwareKeyRows: View {
+    let mac: String
+    let device: String
+    let onAMac: Bool
+    /// The Mac's own Caps Lock switches its input source.
+    let macSwitches: Bool
+    @AppStorage(OptionAsCommand.key) private var storedOption = OptionAsCommand.standard.rawValue
+    @AppStorage(CapsLockUse.key) private var storedCapsLock = CapsLockUse.standard.rawValue
+    @ObservedObject private var keyboards = HardwareKeyboardMonitor.shared
+
+    private var option: OptionAsCommand { .stored(storedOption) }
+    private var capsLock: CapsLockUse { .stored(storedCapsLock) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if keyboards.attached || option != .standard || capsLock != .standard {
+                Rows {
+                    AdaptiveRow(title: OptionAsCommand.Copy.title, since: nil) {
+                        Picker(OptionAsCommand.Copy.title, selection: Binding(get: { option }, set: { storedOption = $0.rawValue })) {
+                            ForEach(OptionAsCommand.allCases, id: \.self) { Text(OptionAsCommand.Copy.choice($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                }
+                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? "This Mac" : "This \(device)"))
+                if !onAMac {
+                    Rows {
+                        AdaptiveRow(title: CapsLockUse.Copy.title, since: nil) {
+                            Picker(CapsLockUse.Copy.title, selection: Binding(get: { capsLock }, set: { storedCapsLock = $0.rawValue })) {
+                                ForEach(CapsLockUse.allCases, id: \.self) { Text(CapsLockUse.Copy.choice($0, device: device)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                    }
+                    Footnote(text: CapsLockUse.Copy.footnote(capsLock, mac: mac, device: device, macSwitches: macSwitches))
+                }
+            }
+        }
+    }
+}
+
 /// A hairline between rows, inset like the system's.
 private struct RowDivider: View {
     var body: some View {
@@ -2796,17 +3354,29 @@ private struct PendingSpinner: View {
 
 /// A group's footer: small, muted, from the leading edge; orange with a warning sign for a problem.
 /// `top` 0 continues the footer above it.
-/// Game Controller's footnote: what the Mac said, or each controller with its player and, live, what it reads
-/// (PadReadings, ten times a second while Settings shows).
+/// Game Controller's footnote: each controller with its player and, live, what it reads (PadReadings, ten times a second
+/// while Settings shows), then why no game has them (GamepadPolicy.footnote).
 private struct GameControllerNote: View {
     @ObservedObject var client: StreamClient
     @ObservedObject var readings: PadReadings
-    let on: Bool
+    let pads: Bool
+    let touch: Bool
     let device: String
     let mac: String
     var body: some View {
-        Footnote(text: GamepadPolicy.footnote(on: on, device: device, mac: mac, hostGamepads: client.hostGamepads,
-                                              status: client.padStatus?.why, controllers: client.gamepadLines(readings: readings.lines)))
+        Footnote(text: GamepadPolicy.footnote(on: GamepadPolicy.noteOn(pads: pads, touch: touch, waiting: client.controllersWaiting),
+                                              device: device, mac: mac, waiting: client.controllersWaiting,
+                                              controllers: client.gamepadLines(pads: pads, readings: readings.lines)))
+    }
+}
+
+/// Touch Controller's footnote (GamepadPolicy.touchFootnote).
+private struct TouchControllerNote: View {
+    @ObservedObject var client: StreamClient
+    let on: Bool
+    let mac: String
+    var body: some View {
+        Footnote(text: GamepadPolicy.touchFootnote(on: on, mac: mac, waiting: client.controllersWaiting))
     }
 }
 
@@ -2840,6 +3410,10 @@ private struct Callout: View {
     }
     let text: String
     var button: Action? = nil
+    /// A slow link's: opens Connection Test.
+    var test: (() -> Void)? = nil
+    /// HDR's ways out when the encoder can't hold the rate (HDRLever).
+    var levers: HDRLeverButtons? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -2861,6 +3435,19 @@ private struct Callout: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.control))
                 .accessibilityLabel(button.spoken)
             }
+            if let test {
+                Button(action: test) {
+                    Text(ConnectionTest.Words.fromWarning)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.accent)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.control))
+            }
+            if let levers { levers }
         }
         .font(.footnote)
         .padding(12)
@@ -2901,7 +3488,15 @@ private extension View {
 /// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
 private struct ScrollEdgeFade: ViewModifier {
     static let height: CGFloat = 12
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        #if DEBUG
+        if SettingsTry.unfaded { content } else { faded(content) }
+        #else
+        faded(content)
+        #endif
+    }
+
+    private func faded(_ content: Content) -> some View {
         content.mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
@@ -3006,4 +3601,11 @@ extension EnvironmentValues {
         get { self[LargerPictureOfferedKey.self] }
         set { self[LargerPictureOfferedKey.self] = newValue }
     }
+}
+
+/// What shows a figure of the client's last second (`StreamClient.linkSecond`), drawn again as each closes, alone.
+private struct EachSecond<Content: View>: View {
+    @ObservedObject var second: StreamClient.LinkSecond
+    @ViewBuilder let content: (StreamClient.LinkStats?) -> Content
+    var body: some View { content(second.stats) }
 }

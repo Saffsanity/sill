@@ -1070,6 +1070,7 @@ let B3steps = "Desktop shows Mac mini’s screens: tap it again for the next one
 let B3virtual = "Desktop shows Mac mini’s screens, the Virtual Desktop last: tap it again for the next."
 let B3stepsVO = "Desktop shows Mac mini’s screens: choose it again for the next one."
 let B3virtualVO = "Desktop shows Mac mini’s screens, the Virtual Desktop last: choose it again for the next."
+let B3virtualFirst = "Desktop shows Mac mini’s screens, the Virtual Desktop first: tap it again for the next."
 let G1 = "Full Screen hides Sill’s controls. Swipe in from the left edge to bring them back."
 let G1VO = "Full Screen hides Sill’s controls. The Show Controls action, or the escape gesture, brings them back."
 let G2 = "Disconnect is at the bottom of Settings.", G3 = "Take the Tour and What’s New are in About and Help."
@@ -1201,6 +1202,8 @@ check(barL.rows.map(\.symbol) == ["hand.point.up.left", "filemenu.and.selection"
 check(texts(words(.bar, L, features: with { $0.desktopStops = 1; $0.virtualDesktopStop = false })) == [B1, B2, B3one], "one screen: Desktop shows it")
 check(texts(words(.bar, L, features: with { $0.virtualDesktopStop = false })) == [B1, B2, B3steps], "three screens: a tap steps")
 check(texts(words(.bar, L, features: with { $0.desktopStops = 1 })) == [B1, B2, B3one], "the Virtual Desktop's stop needs two stops or more")
+check(!allOn.virtualDesktopFirst && texts(words(.bar, L, features: with { $0.virtualDesktopFirst = true })) == [B1, B2, B3virtualFirst]
+      && count(B3virtualFirst) == count(B3virtual), "Start on the Virtual Desktop on: it is the first, in as many words")
 check(texts(words(.bar, L, features: with { $0.menus = false })) == [B1, B3virtual], "no Menus button on screen: no Menus row")
 check(texts(words(.bar, P)) == [B1, B2, B3virtual] && texts(words(.bar, F, device: "iPhone")) == [B1, B2, B3virtual], "the same in the halves and on a phone")
 check(barL.hint == "In the bar at the top, from the windows to Desktop." && words(.bar, P).hint == "In the bar below the picture, from the windows to Desktop.", "bar's hints")

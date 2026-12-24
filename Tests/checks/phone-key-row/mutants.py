@@ -1,5 +1,5 @@
-"""Mutants of PhoneKeyRow.swift (iOSClient, issue #287, PR #315): each changes it in one place and must make
-the check (main.swift, compiled with PhonePortraitLayout.swift as it is) fail. usage: mutants.py"""
+"""Mutants of PhoneKeyRow.swift (iOSClient, issues #287 and #297): each changes it in one place (or two, for a swap) and must
+make the check (main.swift, compiled with PhonePortraitLayout.swift as it is) fail. usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -8,72 +8,130 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/PhoneKeyRow.swift")
 LAYOUT = os.path.join(ROOT, "iOSClient/PhonePortraitLayout.swift")
 orig = open(SRC).read()
-WIDTH = "max(0, (rowWidth - CGFloat(whole) * gap) / (CGFloat(whole) + PhoneKeyRow.peek))"
-LOOP = "while whole > 1, Self.capWidth(whole: whole, rowWidth: rowWidth, gap: gap) < PhoneKeyRow.minCapWidth {"
-CONTENT = "var content: CGFloat { CGFloat(count) * capWidth + CGFloat(max(0, count - 1)) * gap }"
+STOPS_F = "stride(from: count - PhoneKeyRow.functions, to: count, by: whole).map { min($0, last) }"
+BROUGHT = "brought.append(max(0, end - whole))"
+STILL = "if let next, next <= start { break }"
+FITS = "let fits = Int(((rowWidth + gap + 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))"
+REST = "return way >= turn ? rests[next] : rests[here]"
 MUTANTS = [
-    # K1 the switch.
+    # K1 the switches.
     ("M1 Arrow Keys on by default", "static let arrowKeysDefault = false", "static let arrowKeysDefault = true"),
-    ("M2 the switch under another key", "static let arrowKeysKey = \"Sill.arrowKeys\"", "static let arrowKeysKey = \"Sill.arrowKey\""),
-    ("M3 offered on an iPad", "static func offered(phoneArrangement: Bool) -> Bool { phoneArrangement }",
+    ("M2 Arrow Keys under another key", "static let arrowKeysKey = \"Sill.arrowKeys\"", "static let arrowKeysKey = \"Sill.arrowKey\""),
+    ("M3 Arrow Keys offered on an iPad", "static func offered(phoneArrangement: Bool) -> Bool { phoneArrangement }",
         "static func offered(phoneArrangement: Bool) -> Bool { true }"),
+    ("M4 Function Keys on by default", "static let functionKeysDefault = false", "static let functionKeysDefault = true"),
+    ("M5 Function Keys under another key", "static let functionKeysKey = \"Sill.functionKeys\"", "static let functionKeysKey = \"Sill.fKeys\""),
     # K2 the caps.
-    ("M4 five caps that name a key", "static let named = 6", "static let named = 5"),
-    ("M5 two arrows", "static let arrows = 4", "static let arrows = 2"),
-    ("M6 the arrows whatever the switch", "static func capCount(arrowKeys: Bool) -> Int { arrowKeys ? named + arrows : named }",
-        "static func capCount(arrowKeys: Bool) -> Int { named + arrows }"),
-    ("M7 the arrows only with the switch off", "static func capCount(arrowKeys: Bool) -> Int { arrowKeys ? named + arrows : named }",
-        "static func capCount(arrowKeys: Bool) -> Int { arrowKeys ? named : named + arrows }"),
-    ("M8 the row scrolls with the switch off", "static func scrolls(arrowKeys: Bool) -> Bool { arrowKeys }",
-        "static func scrolls(arrowKeys: Bool) -> Bool { true }"),
-    ("M9 the arrows start at shift", "static var firstArrow: Int { named }", "static var firstArrow: Int { named - 1 }"),
-    # K3 the row that scrolls.
-    ("M10 caps down to 40 pt", "static let minCapWidth: CGFloat = 44", "static let minCapWidth: CGFloat = 40"),
-    ("M11 seven whole at most", "static let maxWhole = 6", "static let maxWhole = 7"),
-    ("M12 five whole at most", "static let maxWhole = 6", "static let maxWhole = 5"),
-    ("M13 half of the next cap shows", "static let peek: CGFloat = 0.6", "static let peek: CGFloat = 0.5"),
-    ("M14 a gap short in the row", WIDTH, "max(0, (rowWidth - CGFloat(whole - 1) * gap) / (CGFloat(whole) + PhoneKeyRow.peek))"),
-    ("M15 no peek in the row", WIDTH, "max(0, (rowWidth - CGFloat(whole) * gap) / CGFloat(whole))"),
-    ("M16 never fewer whole (the old 37 pt caps at 320 pt)", LOOP,
-        "while whole > 1, Self.capWidth(whole: whole, rowWidth: rowWidth, gap: gap) < 0 {"),
-    ("M17 a cap of exactly 44 pt dropped", LOOP,
-        "while whole > 1, Self.capWidth(whole: whole, rowWidth: rowWidth, gap: gap) <= PhoneKeyRow.minCapWidth {"),
-    ("M18 two fewer at a time", "                whole -= 1\n", "                whole -= 2\n"),
-    # K4 its ends.
-    ("M19 the content without its gaps", CONTENT, "var content: CGFloat { CGFloat(count) * capWidth }"),
-    ("M20 a gap too many in the content", CONTENT, "var content: CGFloat { CGFloat(count) * capWidth + CGFloat(count) * gap }"),
-    ("M21 it scrolls a cap past its end", "var maxScroll: CGFloat { max(0, content - rowWidth) }",
-        "var maxScroll: CGFloat { max(0, content - rowWidth + capWidth) }"),
-    ("M22 a cap's place without the gaps", "CGFloat(index) * (capWidth + gap) - scrolled", "CGFloat(index) * capWidth - scrolled"),
-    # K5 the fades.
-    ("M23 the fade without the gap", "var fadeWidth: CGFloat { PhoneKeyRow.peek * capWidth + gap }",
-        "var fadeWidth: CGFloat { PhoneKeyRow.peek * capWidth }"),
-    ("M24 the fade past half the row", "rowWidth > 0 ? min(0.5, fadeWidth / rowWidth) : 0", "rowWidth > 0 ? fadeWidth / rowWidth : 0"),
-    ("M25 a fade on a row of no width", "rowWidth > 0 ? min(0.5, fadeWidth / rowWidth) : 0", "min(0.5, fadeWidth / rowWidth)"),
-    ("M26 the leading edge fades at rest", "func fadesLeading(scrolled: CGFloat) -> Bool { scrolled > 0.5 }",
-        "func fadesLeading(scrolled: CGFloat) -> Bool { scrolled >= 0 }"),
-    ("M27 the leading edge fades late", "func fadesLeading(scrolled: CGFloat) -> Bool { scrolled > 0.5 }",
-        "func fadesLeading(scrolled: CGFloat) -> Bool { scrolled > 1.5 }"),
-    ("M28 the trailing edge fades at the end", "func fadesTrailing(scrolled: CGFloat) -> Bool { scrolled < maxScroll - 0.5 }",
-        "func fadesTrailing(scrolled: CGFloat) -> Bool { scrolled <= maxScroll }"),
-    ("M29 the trailing edge never fades", "func fadesTrailing(scrolled: CGFloat) -> Bool { scrolled < maxScroll - 0.5 }",
-        "func fadesTrailing(scrolled: CGFloat) -> Bool { scrolled < 0 }"),
-    ("M30 the end where the trailing edge fades", "func atEnd(scrolled: CGFloat) -> Bool { !fadesTrailing(scrolled: scrolled) }",
-        "func atEnd(scrolled: CGFloat) -> Bool { fadesTrailing(scrolled: scrolled) }"),
-    ("M31 the end once scrolled at all", "func atEnd(scrolled: CGFloat) -> Bool { !fadesTrailing(scrolled: scrolled) }",
-        "func atEnd(scrolled: CGFloat) -> Bool { fadesLeading(scrolled: scrolled) }"),
-    # K6 VoiceOver.
-    ("M32 back to tab", "static func voiceOverFocus(atEnd: Bool) -> Int { atEnd ? 0 : firstArrow }",
-        "static func voiceOverFocus(atEnd: Bool) -> Int { atEnd ? 1 : firstArrow }"),
-    ("M33 on to the right arrow", "static func voiceOverFocus(atEnd: Bool) -> Int { atEnd ? 0 : firstArrow }",
-        "static func voiceOverFocus(atEnd: Bool) -> Int { atEnd ? 0 : firstArrow + arrows - 1 }"),
-    ("M34 the action's words swapped", "static func scrollAction(atEnd: Bool) -> String { atEnd ? showModifiers : showArrows }",
-        "static func scrollAction(atEnd: Bool) -> String { atEnd ? showArrows : showModifiers }"),
-    ("M35 the action's words changed", "static let showArrows = \"Show the arrow keys\"", "static let showArrows = \"Show arrows\""),
-    # K7 the words.
-    ("M36 the switch named otherwise", "static let title = \"Arrow Keys\"", "static let title = \"Arrows\""),
-    ("M37 the group named otherwise", "static let group = \"Keys\"", "static let group = \"Key Row\""),
-    ("M38 the footnote without the swipe", " Swipe the row to reach them.\"", "\""),
+    ("M6 five caps that name a key", "static let named = 6", "static let named = 5"),
+    ("M7 two arrows", "static let arrows = 4", "static let arrows = 2"),
+    ("M8 F1 to F10", "static let functions = 12", "static let functions = 10"),
+    ("M9 F1 to F12 before the arrows", "(arrowKeys ? [.arrows] : []) + (functionKeys ? [.functions] : [])",
+        "(functionKeys ? [.functions] : []) + (arrowKeys ? [.arrows] : [])"),
+    ("M10 the arrows with Function Keys", "(arrowKeys ? [.arrows] : [])", "(arrowKeys || functionKeys ? [.arrows] : [])"),
+    ("M11 Function Keys alone never slides", "{ arrowKeys || functionKeys || !toggles.isEmpty }", "{ arrowKeys || !toggles.isEmpty }"),
+    ("M12 the row slides only with both", "{ arrowKeys || functionKeys || !toggles.isEmpty }", "{ arrowKeys && functionKeys || !toggles.isEmpty }"),
+    # K3 the row that slides.
+    ("M13 caps down to 40 pt", "static let minCapWidth: CGFloat = 44", "static let minCapWidth: CGFloat = 40"),
+    ("M14 fewer than six whole on a narrow screen", "min(count, most, max(least, fits))", "min(count, most, fits)"),
+    ("M15 six at the most, however wide the row", "min(count, most, max(least, fits))", "min(count, most, least)"),
+    ("M16 more whole than there are caps", "max(1, min(count, most, max(least, fits)))", "max(1, max(least, fits))"),
+    ("M17 the last cap's own gap counted", FITS, "let fits = Int(((rowWidth + 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))"),
+    ("M18 a cap of exactly 44 pt dropped", FITS, "let fits = Int(((rowWidth + gap - 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))"),
+    ("M19 a peek of the next cap, as before", "capWidth = max(0, (rowWidth - CGFloat(whole - 1) * gap) / CGFloat(whole))",
+        "capWidth = max(0, (rowWidth - CGFloat(whole) * gap) / (CGFloat(whole) + 0.6))"),
+    ("M20 a gap too many in the row", "(rowWidth - CGFloat(whole - 1) * gap)", "(rowWidth - CGFloat(whole) * gap)"),
+    # K4 where it rests.
+    ("M21 the arrows at the leading edge", BROUGHT, "brought.append(group == .arrows ? start : max(0, end - whole))"),
+    ("M22 no rest for the arrows", BROUGHT, "if group != .arrows { brought.append(max(0, end - whole)) }"),
+    ("M23 F1 not at the leading edge", STOPS_F, "stride(from: count - PhoneKeyRow.functions + 1, to: count, by: whole).map { min($0, last) }"),
+    ("M24 the next group overlaps by one", STOPS_F, "stride(from: count - PhoneKeyRow.functions, to: count, by: whole - 1).map { min($0, last) }"),
+    ("M25 the last group past the row's end", STOPS_F, "Array(stride(from: count - PhoneKeyRow.functions, to: count, by: whole))"),
+    ("M26 F1's group alone", STOPS_F, "[min(count - PhoneKeyRow.functions, last)]"),
+    ("M27 a rest twice", "{ if $0.last != $1 { $0.append($1) } }", "{ $0.append($1) }"),
+    ("M28 the rests without the gaps", "stops.map { CGFloat($0) * (capWidth + gap) }", "stops.map { CGFloat($0) * capWidth }"),
+    ("M29 the content without its gaps", "CGFloat(count) * capWidth + CGFloat(max(0, count - 1)) * gap }", "CGFloat(count) * capWidth }"),
+    ("M30 it slides a cap past its end", "max(0, content - rowWidth) }", "max(0, content - rowWidth + capWidth) }"),
+    # K5 how a slide ends.
+    ("M31 half of the way turns the row", "static let turn: CGFloat = 1.0 / 3", "static let turn: CGFloat = 1.0 / 2"),
+    ("M32 a hard flick to the end", REST, "return way >= 2 ? (next > here ? rests[rests.count - 1] : rests[0]) : way >= turn ? rests[next] : rests[here]"),
+    ("M33 a slide ends where the finger's speed takes it", REST, "return way >= turn ? to : rests[here]"),
+    ("M34 every slide turns the row", REST, "return rests[next]"),
+    ("M35 no slide turns it", REST, "return rests[here]"),
+    ("M36 back only from most of the way", REST, "return way >= (next > here ? turn : 0.9) ? rests[next] : rests[here]"),
+    ("M37 a slide always goes on", "let next = to > rests[here] ? here + 1 : here - 1", "let next = here + 1"),
+    # K6 the fade and the dots.
+    ("M38 the first dot always", "rests.indices.min { abs(rests[$0] - scrolled) < abs(rests[$1] - scrolled) } ?? 0", "0"),
+    ("M39 the farthest rest's dot", "rests.indices.min { abs(rests[$0]", "rests.indices.max { abs(rests[$0]"),
+    ("M40 the edges fade at rest", "return min(1, abs(rests[stop(scrolled: scrolled, rests: rests)] - scrolled) / fadeWidth)",
+        "return min(1, 0.5 + abs(rests[stop(scrolled: scrolled, rests: rests)] - scrolled) / fadeWidth)"),
+    ("M41 a fade past whole", "return min(1, abs(rests[", "return min(9, abs(rests["),
+    ("M42 the fade 24 pt long", "static let fadeWidth: CGFloat = 12", "static let fadeWidth: CGFloat = 24"),
+    # K7 VoiceOver.
+    ("M43 the action to the group's last cap", "return (cap, stop ?? cap)", "return (cap + group.caps - 1, stop ?? cap)"),
+    ("M44 the arrows' action where the row never rests", "stops.first { $0 <= cap && cap + group.caps <= $0 + whole }", "cap"),
+    ("M45 a group the row has not, at its start", "guard let i = groups.firstIndex(of: group) else { return nil }", "guard let i = groups.firstIndex(of: group) else { return (0, 0) }"),
+    ("M46 every group offered everywhere", "return stop > reach.cap || reach.cap + group.caps > stop + whole", "return true"),
+    ("M46b a group cut at the end not offered", "return stop > reach.cap || reach.cap + group.caps > stop + whole", "return stop > reach.cap"),
+    ("M46c the function keys offered from among them", "if group == .functions { return stop < reach.stop }", "if group == .functions { return stop != reach.stop }"),
+    ("M46d the last rest with the group", "stops.first { $0 <= cap", "stops.last { $0 <= cap"),
+    ("M47 the arrows' and the modifiers' words swapped", ["case .modifiers: return \"Show the modifier keys\"", "case .arrows: return \"Show the arrow keys\""],
+        ["case .modifiers: return \"Show the arrow keys\"", "case .arrows: return \"Show the modifier keys\""]),
+    # K11 Mic and Camera.
+    ("M52 Camera before Mic", "(microphone ? [.microphone] : []) + (camera ? [.camera, .flip] : [])", "(camera ? [.camera, .flip] : []) + (microphone ? [.microphone] : [])"),
+    ("M53 both or neither", "(microphone ? [.microphone] : []) + (camera ? [.camera, .flip] : [])", "(microphone && camera ? [.microphone, .camera, .flip] : [])"),
+    ("M54 after the arrows", "(toggles.isEmpty ? [] : [.toggles(toggles)]) + (arrowKeys ? [.arrows] : [])", "(arrowKeys ? [.arrows] : []) + (toggles.isEmpty ? [] : [.toggles(toggles)])"),
+    ("M55 the row with one of them never slides", "arrowKeys || functionKeys || !toggles.isEmpty }", "arrowKeys || functionKeys }"),
+    ("M56 a rest of their own always", STILL, ""),
+    ("M57 no rest of their own", STILL, "if case .toggles = group { break }"),
+    ("M58 none beside the arrows, in view there or not", STILL, "if next != nil { break }"),
+    ("M59 the arrows before them on the inner display", "groups(toggles: toggles, arrowKeys: true, functionKeys: false) + (spotlight ? [.spotlight] : [])",
+        "[.modifiers, .arrows] + (toggles.isEmpty ? [] : [.toggles(toggles)]) + (spotlight ? [.spotlight] : [])"),
+    ("M59b Spotlight before the arrows", "groups(toggles: toggles, arrowKeys: true, functionKeys: false) + (spotlight ? [.spotlight] : [])",
+        "groups(toggles: toggles, arrowKeys: false, functionKeys: false) + (spotlight ? [.spotlight] : []) + [.arrows]"),
+    ("M59c the arrows only with Arrow Keys", "groups(toggles: toggles, arrowKeys: true, functionKeys: false) +", "groups(toggles: toggles, arrowKeys: false, functionKeys: false) +"),
+    ("M59d Keyboard slides away", "groups(toggles: toggles, arrowKeys: true, functionKeys: false) + (spotlight ? [.spotlight] : [])",
+        "groups(toggles: toggles, arrowKeys: true, functionKeys: false) + [.tools(spotlight: spotlight)]"),
+    ("M59e Spotlight always", "(spotlight ? [.spotlight] : []) + (functionKeys", "[.spotlight] + (functionKeys"),
+    ("M59f the halves' own caps in another order", "[.modifiers, .arrows, .tools(spotlight: spotlight)] }", "[.modifiers, .tools(spotlight: spotlight), .arrows] }"),
+    ("M60 more than twelve beside Keyboard", "least: whole, most: whole)", "least: whole, most: whole + 1)"),
+    ("M60b eleven at the least", "max(PhoneKeyRow.functions, [own, arrows]", "max(PhoneKeyRow.functions - 1, [own, arrows]"),
+    ("M60i twelve at the most, → out of sight", "[own, arrows].first(where: holds) ?? 0", "0"),
+    ("M60j Spotlight never in the first view", "[own, arrows].first(where: holds)", "[arrows].first(where: holds)"),
+    ("M60k Spotlight or nothing more", "[own, arrows].first(where: holds)", "[own].first(where: holds)"),
+    ("M60l F1 beside the rest", "let own = count - (groups.last == .functions ? PhoneKeyRow.functions : 0)", "let own = count"),
+    ("M60m narrower still", "static let narrow: CGFloat = 40", "static let narrow: CGFloat = 37"),
+    ("M60n Keyboard's room not counted", "CGFloat(caps + 1) * PhoneKeyRow.narrow", "CGFloat(caps) * PhoneKeyRow.narrow"),
+    ("M60o the arrows counted with Spotlight", "own - (groups.contains(.spotlight) ? 1 : 0)", "own - 0"),
+    ("M60c as far apart as ever", "let close = min(gap, max(room, PhoneKeyRow.leastGap))", "let close = gap"),
+    ("M60d always as close as can be", "let close = min(gap, max(room, PhoneKeyRow.leastGap))", "let close = min(gap, PhoneKeyRow.leastGap)"),
+    ("M60e caps against each other", "static let leastGap: CGFloat = 5", "static let leastGap: CGFloat = 0"),
+    ("M60f farther apart on an iPad", "let close = min(gap, max(", "let close = max(0, max("),
+    ("M60g Keyboard narrower than the rest", "strip = Strip(rowWidth: max(0, rowWidth - cap - close)", "strip = Strip(rowWidth: max(0, rowWidth - cap)"),
+    ("M60h no most", "min(count, most, max(least, fits))", "min(count, max(least, fits))"),
+    ("M61 Spotlight's cap always counted", "case .tools(let spotlight): return spotlight ? 2 : 1", "case .tools: return 2"),
+    ("M61b Spotlight's own cap counted twice", "case .spotlight: return 1", "case .spotlight: return 2"),
+    ("M61c an arrow taken for a key that has a name", "return (0..<caps).map(Cap.arrow)", "return (0..<caps).map(Cap.named)"),
+    ("M61d Spotlight before Keyboard", "return spotlight ? [.keyboard, .spotlight] : [.keyboard]", "return spotlight ? [.spotlight, .keyboard] : [.keyboard]"),
+    ("M61e Spotlight said as Keyboard", "return \"Show the Spotlight key\"", "return \"Show the keyboard key\""),
+    ("M62 another word", "case .microphone: return \"Mic\"", "case .microphone: return \"Microphone\""),
+    ("M63 the microphone's action for both", "toggles == [.microphone] ? \"Show the microphone key\"", "toggles.contains(.microphone) ? \"Show the microphone key\""),
+    # K12 Flip.
+    ("M64 no Flip", "camera ? [.camera, .flip] : []", "camera ? [.camera] : []"),
+    ("M65 Flip without Camera", "(camera ? [.camera, .flip] : [])", "(camera ? [.camera] : []) + [.flip]"),
+    ("M66 Flip before Camera", "camera ? [.camera, .flip] : []", "camera ? [.flip, .camera] : []"),
+    ("M67 Flip live whatever Share Camera says", "{ toggle != .flip || sharing }", "{ true }"),
+    ("M68 Flip never live", "{ toggle != .flip || sharing }", "{ toggle != .flip }"),
+    ("M69 Camera grey while it is off, so never on again", "{ toggle != .flip || sharing }", "{ toggle == .microphone || sharing }"),
+    ("M70 all three grey", "{ toggle != .flip || sharing }", "{ sharing }"),
+    ("M71 another reason", "\"Turn on Share Camera to switch cameras.\"", "\"Dimmed\""),
+    ("M73 Flip's word", "case .flip: return \"Flip\"", "case .flip: return \"Camera\""),
+    ("M74 Camera and Flip said as Mic too", "toggles.contains(.microphone) ? \"Show the microphone and camera keys\" : \"Show the camera keys\"", "\"Show the microphone and camera keys\""),
+    # K8 the halves.
+    ("M48 the second page without the gap", "var rests: [CGFloat] { [0, rowWidth + gap] }", "var rests: [CGFloat] { [0, rowWidth] }"),
+    # K9 the words.
+    ("M49 the switch named otherwise", "static let title = \"Arrow Keys\"", "static let title = \"Arrows\""),
+    ("M50 the group named otherwise", "static let group = \"Keys\"", "static let group = \"Key Row\""),
+    ("M51 the footnote without the swipe", " Swipe the row to reach them.\"", "\""),
 ]
 # The check must pass on the rule as it is first: a check that fails anyway catches every mutant for nothing.
 base = os.path.join(OUT, "unmutated")
@@ -82,10 +140,13 @@ if c.returncode != 0 or subprocess.run([base], capture_output=True, text=True, t
     print("the check fails on the rule as it is: no mutant can be judged"); print(f"0 of {len(MUTANTS)} mutants caught"); sys.exit(1)
 caught = 0
 for name, old, new in MUTANTS:
-    if orig.count(old) != 1:
-        print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
+    pairs = list(zip(old, new)) if isinstance(old, list) else [(old, new)]
+    if any(orig.count(o) != 1 for o, _ in pairs):
+        print(f"{name}: NOT APPLIED (pattern found {[orig.count(o) for o, _ in pairs]} times)"); continue
     src = os.path.join(OUT, "PhoneKeyRow.swift")
-    open(src, "w").write(orig.replace(old, new, 1))
+    text = orig
+    for o, n in pairs: text = text.replace(o, n, 1)
+    open(src, "w").write(text)
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
     c = subprocess.run(["swiftc", "-O", src, LAYOUT, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
