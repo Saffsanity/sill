@@ -120,7 +120,9 @@ for raw in 0...255 {
 // and DisplayWake never sees it in generation 1.
 // 58, Stats for Nerds' ask (branch stats-nerds, 2026-12-21): not one either, the switch's and never a person at the
 // picture. 64, text focus (#500): from a device its own switch alone, never a person at the picture (the tap was a kind 8).
-eq(kinds, 46, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// 65, whether a device takes the picture and the sound now (#628): not one, a device says it by itself, above all as
+// its person leaves.
+eq(kinds, 47, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
@@ -130,7 +132,8 @@ for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), 
                     (56, "a dictated line break's ask or correction, after the dictation's own kind 8"),
                     (48, "the device's microphone, whose sound comes by itself"),
                     (58, "Stats for Nerds' ask (the switch's, never a person at the picture)"),
-                    (64, "text focus' ask (the switch's; the tap it is about is a kind 8)")] as [(UInt8, String)] {
+                    (64, "text focus' ask (the switch's; the tap it is about is a kind 8)"),
+                    (65, "whether it takes the picture and the sound now (said by itself, above all as its person leaves)")] as [(UInt8, String)] {
     let kind = Kind(rawValue: raw)!
     eq(fresh.activity(msg(kind), at: 100), nil, "never kind \(raw), \(what)")
     eq(fresh.activity(msg(kind, tap), at: 100), nil, "never kind \(raw), whatever input rides with it")
