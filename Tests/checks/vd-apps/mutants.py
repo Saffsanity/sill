@@ -2,7 +2,7 @@
 VirtualDesktopWords.swift (Sources/StreamProtocol): each changes one of them in one place, is compiled with the check
 (main.swift; DesktopWindowLedger.swift and WindowRestore.swift too, unmutated) and must make it fail. A mutant that does
 not compile is not counted as caught.
-usage: mutants.py"""
+usage: mutants.py [U1 T16 …]   (only those, by their first word)"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -92,6 +92,9 @@ MUTANTS = [
     ("M4 home counted unmoved", "apps", "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book) { home += 1 }",
      "            _ = goHome(id, w, home: frame, area: area, on: &a, into: &book); home += 1"),
     ("M5 the count of all, not the rest", "apps", "        return (n.moved, n.of, home)", "        return (n.moved + home, n.of + home, home)"),
+    ("U1 the one in full screen twice", "apps", "        full + then.filter { t in !full.contains { $0.id == t.id } }", "        full + then"),
+    ("U2 the one in full screen lost", "apps", "        full + then.filter { t in !full.contains { $0.id == t.id } }", "        then"),
+    ("U3 those under it lost", "apps", "        full + then.filter { t in !full.contains { $0.id == t.id } }", "        full"),
     # The wait
     ("W1 the wait ends a moment late", "apps", "            let out = asked.filter { now - $0.value.at >= seconds }.keys.sorted()",
      "            let out = asked.filter { now - $0.value.at > seconds }.keys.sorted()"),
@@ -123,6 +126,8 @@ MUTANTS = [
     ("T6 refuses never said", "apps", "                        case \"refuses\": app.refuses = true", "                        case \"refuses\": break"),
     ("T7 a word not known taken", "apps", "                        case \"full\": app.fullScreen = true\n                        default: return nil",
      "                        case \"full\": app.fullScreen = true\n                        default: break"),
+    ("T16 no full screen never said", "apps", "                        case \"nofull\": app.noFullScreen = true", "                        case \"nofull\": break"),
+    ("T17 stays never said", "apps", "            if a.stays { stays.insert(a.id) }\n", ""),
     ("T8 no app at all taken", "apps", "            guard !t.apps.isEmpty else { return nil }\n", ""),
     ("T9 the open ones not on screen", "apps", "            for a in t.apps where a.open { t.mac.show(a) }\n", ""),
     ("T10 a frame of no size taken", "apps", "guard wh.count == 2, xy.count == 2, wh[0] > 0, wh[1] > 0,", "guard wh.count == 2, xy.count == 2,"),
@@ -138,6 +143,7 @@ MUTANTS = [
     # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
     ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
 ]
+if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[0].split()[0] in sys.argv[1:]]
 caught = 0
 for name, key, old, new in MUTANTS:
     src = open(FILES[key]).read()

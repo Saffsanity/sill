@@ -372,7 +372,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   forward as a click would), `FullScreenPick` (Noah's option A of 2026-12-21, on
   trial, in ONE place, `way`: a picked window in the Mac's full screen streams as
   it is, where it is; its picture, when that is made again, how a window's Space
-  is brought back, `Coming`; pure, the same check), `DesktopReturn` (the Desktop
+  is brought back, `Coming`; pure, the same check), `FullScreenWhere` (Noah,
+  2026-12-24: Full Screen from a device goes to the display the Desktop shows; the
+  way, `way`; moved there and made full screen, or back where it was, `bring`; the
+  lines; TEST ONLY `TestApps.pressFullScreen`; the coordinator's
+  `fullScreenOnShown`, off the main thread through `AppReach.fullScreen`; pure,
+  `Tests/checks/full-screen-where`), `DesktopReturn` (the Desktop
   button back from an app in the Mac's full screen, Noah 2026-12-23: which
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
@@ -1531,6 +1536,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window), its
   launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
   where they were as the Virtual Desktop goes.
+  `Scripts/desktop-check/fullscreen.py OUT` (TEST ONLY; Full Screen on the display shown, kind 15, 2026-12-24) runs it on
+  one test host with the same said apps: in full screen and out where a window is on the display shown, moved to a
+  monitor's stop or the Virtual Desktop first from another, refused and undone, back where it was as the Virtual Desktop goes.
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
