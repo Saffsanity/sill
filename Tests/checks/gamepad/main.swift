@@ -883,14 +883,22 @@ for (name, w, h, top, foot, sides) in [("SE", 375.0, 667.0, 20.0, 0.0, 0.0), ("1
 for side in [L.Style.upright, .side(.row)] {
     for w in stride(from: 180.0, through: 700, by: 40) { for h in stride(from: 120.0, through: 280, by: 20) {
         let size = CGSize(width: w, height: h), keep = insets(3, 2, 8, 0)
-        checkClear(L.controls(size: size, insets: keep, style: side), area: CGRect(x: 2, y: 3, width: w - 2, height: h - 11), least: false, "\(side), \(Int(w))×\(Int(h))")
+        let cs = L.controls(size: size, insets: keep, style: side)
+        checkClear(cs, area: CGRect(x: 2, y: 3, width: w - 2, height: h - 11), least: false, "\(side), \(Int(w))×\(Int(h))")
+        // Still its own arrangement: View at the end of the shoulders' row on its side, by the middle upright.
+        if w >= 460, let view = cs.first(where: { $0.kind == .button(.view) }), let lb = cs.first(where: { $0.kind == .button(.leftShoulder) }) {
+            let after = view.frame.minX - lb.frame.maxX
+            check(side == .upright ? after > 10.5 : after <= 10.5 && abs(view.center.y - lb.center.y) < 0.5, "\(side), \(Int(w))×\(Int(h)): View where it belongs (\(after))")
+        }
     }}
 }
 do {
-    let fold = CGRect(x: 230, y: 0, width: 40, height: 150), size = CGSize(width: 500, height: 150)
-    let cs = L.controls(size: size, fold: fold)
-    checkClear(cs, area: CGRect(origin: .zero, size: size), least: false, "a short place with a fold")
-    for c in cs { check(!c.frame.intersects(fold), "a short place: \(c.label) off the fold") }
+    let size = CGSize(width: 500, height: 150)
+    for fold in [CGRect(x: 230, y: 0, width: 40, height: 150), CGRect(x: 180, y: 0, width: 140, height: 150)] {
+        let cs = L.controls(size: size, fold: fold)
+        checkClear(cs, area: CGRect(origin: .zero, size: size), least: false, "a short place with a fold \(fold.width) across")
+        for c in cs { check(!c.frame.intersects(fold), "a short place with a fold \(fold.width) across: \(c.label) off it") }
+    }
     check(L.controls(size: CGSize(width: 40, height: 30)).isEmpty, "nothing where no thumb could use it")
 }
 // Upright the line is under View and Menu, or, where those took the middle, between the shoulders on the wider iPhones; else

@@ -28,7 +28,8 @@ LB and Menu on RB; in the mini's half window R3 touched X and A ran into the hom
 ## Checked
 
 `Tests/checks/gamepad`: 18,042 iPad windows, the seven windows of the photos and the Pro's by name, nine iPhones both ways.
-Mutants: 15 new, 2 whose pattern moved. PortraitStreamScreen.swift typechecked against the iOS SDK, debug and release.
+Mutants: 15 new and 2 whose pattern moved, all
+caught. PortraitStreamScreen.swift typechecked against the iOS SDK, debug and release.
 
 ## Not checked
 
