@@ -173,6 +173,20 @@ do {
     while t < 2.4 { check(p.tick(now: t).isEmpty, "and none is let go after it"); t += 0.1 }
     check(reports(p.tick(now: 2.5)).count == 1, "silence it listens to for a second counts again")
 }
+// And when no state was waiting (the device went silent in that very time), the silence is only put off by the time nobody listened: the
+// button goes a second later, not many. The last state heard before the clock stood still, then one read as it moved again, before its first tick.
+for heard in [0.28, 1.47] {
+    var p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    for k in 0...(heard < 0.3 ? 2 : 3) { _ = p.tick(now: Double(k) / 10) }
+    _ = p.took(states(PadState(slot: 0, held: [.up])), from: ipad, now: heard)
+    if heard < 0.3 { _ = p.tick(now: 0.3) }
+    check(p.tick(now: 1.48).isEmpty, "the clock moves again: a button heard at \(heard) stays held")
+    var t = 1.5
+    while t < 2.4 { check(p.tick(now: t).isEmpty, "heard at \(heard): held at \(t), under a second of silence listened to"); t += 0.1 }
+    let e = p.tick(now: 2.5)
+    check(reports(e).count == 1 && reports(e)[0].1.isNeutral, "heard at \(heard), then nothing: let go a second after the clock moved again")
+}
 
 // MARK: Leaving, the grace, pairing removed
 

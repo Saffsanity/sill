@@ -32,7 +32,8 @@ MUTANTS = [
     ("one away keeps its place from a fifth", P, "let unused = players.first(where: \\.away) { effects", "let unused = players.first(where: { _ in false }) { effects"),
     ("a move without a controller loses it", P, "        players[i].goneAt = nil\n        guard !players[i].away", "        guard !players[i].away"),
     ("silence nobody listened to counts, as until 2026-12-24", P, "if let last = tickedAt, now - last > Self.stall {", "if let last = tickedAt, false, now > last {"),
-    ("a stall forgets the silence for good", P, "min(now, players[i].heardAt + (now - last))", "players[i].heardAt + 10 * (now - last)"),
+    ("a stall puts the silence off ten times as long", P, "min(now, players[i].heardAt + (now - last))", "players[i].heardAt + 10 * (now - last)"),
+    ("a state read as a stall ends counts as heard later than now", P, "min(now, players[i].heardAt + (now - last))", "players[i].heardAt + (now - last)"),
     ("a reconnect makes a new player", P, "if let i = players.firstIndex(where: { $0.key == key && $0.slot == slot }) {\n            players[i].session = session",
      "if let i = players.firstIndex(where: { $0.session == session && $0.slot == slot }) {\n            players[i].session = session"),
     ("a reconnect keeps the grace", P, "            players[i].goneAt = nil\n", ""),
@@ -143,7 +144,9 @@ MUTANTS = [
     # Steam, which goes by a connection macOS always calls Virtual (Noah, 2026-12-24)
     ("xboxboth sends Bluetooth's alone, as xbox: Steam reads nothing", I, "case .xboxboth: return XboxCableReports.both(for: state, last: last, quiet: quiet, count: &count)", "case .xboxboth: return [XboxReports.report(for: state)]"),
     ("the Bluetooth report as it is: Steam makes packets of it", I, "var out = [bluetooth(for: state)]", "var out = [XboxReports.report(for: state)]"),
-    ("the left stick's x for the controller itself", I, "low & 0x0F != 0 && low & 0xD0 == 0", "low & 0xD0 == 0"),
+    # Not here: x's low four bits let be 0 (`low & 0xD0 == 0` alone). Nothing can tell: the packet is then for the controller itself, command 1,
+    # which Steam's library ignores there too (HIDAPI_GIP_DispatchPacket: "Ignore this packet", or no case for it), and macOS reads the x no further off.
+    ("the left stick's x and y each moved as the other's", I, "[(1, passedOver), (3, coversReport)]", "[(1, coversReport), (3, passedOver)]"),
     ("the left stick's x a packet to answer", I, "low & 0x0F != 0 && low & 0xD0 == 0", "low & 0x0F != 0 && low & 0xC0 == 0"),
     ("the left stick's x a part of a long packet", I, "low & 0x0F != 0 && low & 0xD0 == 0", "low & 0x0F != 0 && low & 0x50 == 0"),
     ("the left stick's y a packet too short", I, "low < 0x80 && Int(low) + 4 >= XboxReports.reportLength", "low < 0x80"),
