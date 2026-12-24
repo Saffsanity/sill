@@ -142,6 +142,7 @@ MUTANTS = [
     # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
     ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
 ]
+if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[0].split()[0] in sys.argv[1:]]   # only those, by their first word
 caught = 0
 for name, key, old, new in MUTANTS:
     src = open(FILES[key]).read()
