@@ -223,13 +223,14 @@ extension ConnectionTestNote {
         var m = ConnectionTest.Side()
         m.link = weak ? "wifi" : "ethernet"; m.router = weak ? trips(22, 90, 140) : trips(0.8, 1, 1.4); m.directWireless = weak; m.firewall = "allows"
         if weak { m.band = "5"; m.wifi = 6; m.channel = 36; m.width = 80; m.rate = 72; m.signal = -78; m.noise = -92 } else { m.speed = 1000; m.wifiOn = true }
-        m.lowPower = false; m.heat = "normal"; m.online = true; m.model = "Mac16,10"; m.system = "27.3"; m.app = "0.8.0"
+        m.lowPower = false; m.heat = "normal"; m.online = true; m.model = "Mac16,10"; m.system = "27.3"; m.app = "0.8.0 (41)"
         r.mac = m
         r.between.trips = weak ? trips(26, 90, 148, 50) : trips(4.2, 6, 9.1, 50); r.between.busy = trips(5, 9, 11.7, 40)
         r.between.down = weak ? 61 : 412; r.between.up = weak ? 48 : 365; r.between.resent = weak ? 2.4 : 0.1
         r.picture.width = 2804; r.picture.height = 1700; r.picture.fps = 120; r.picture.mbps = 80; r.picture.bitrate = 40_000_000
         r.picture.sent = 120; r.picture.shown = weak ? 91 : 119.9; r.picture.encodeMs = 3.1; r.picture.encodeMaxMs = 5.6
         r.picture.toScreen = weak ? 58 : 19; r.picture.give = 2; r.picture.lead = 8
+        r.picture.encoded = 120; r.picture.arrived = r.picture.shown
         return ConnectionTestNote(report: r, device: "Kitchen iPhone")
     }
 }

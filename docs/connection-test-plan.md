@@ -21,12 +21,52 @@ figure for those who want them. Built as suggested while Noah slept (2026-12-23)
 |---|---|---|---|---|
 | This iPhone | the link, Wi-Fi's generation, iOS's own word for it (iOS 26 on), 20 pings to the router, Low Power Mode, heat, VPN | Network framework, ICMP | 10 ms, nine in ten under 25, 1 of 20 lost; "good" | 30 ms, 60, 3 of 20; "moderate" |
 | The Mac | the link and its speed; Wi-Fi's band, channel, width, rate, signal, noise; the pings; Direct Wireless; the firewall; heat | CoreWLAN, what the host knows, ICMP | the same; -67 dBm | the same; -75 dBm |
-| Between them | 50 round trips in 5 s, again while the picture runs; the speed each way in 2 s; the share TCP sent again | kind 10, kind 62's padding on the stream's own connection, Apple's transfer report | 10 ms at home, 40 away; the Quality needs under half | 30 and 90 ms; 70% |
-| The picture | 8 s of a moving page at the stream's size, rate and Quality: the encoder's time, frames sent and shown, the time from the Mac drawing it to this screen | `ConnectionTestPicture` into the running encoder; LatencyCode in its corner | 97% of the frames shown | 90% |
+| Between them | 50 round trips in 5 s, again while the picture runs; the speed each way in 2 s; the share TCP sent again | kind 10, kind 62's padding on the stream's own connection, Apple's transfer report | 10 ms at home, 40 away; nine in ten under 25, 90 away; the Quality needs under half | 30 and 90 ms; 60 and 180; 70% |
+| The picture | 8 s of a moving page at the stream's size, rate and Quality, a new picture for each frame: the encoder's time, frames sent, encoded, arrived and shown, the time from the Mac drawing it to this screen, all over its steady seconds | `ConnectionTestPicture` into the running encoder; LatencyCode in its corner | 97% of the frames shown | 90% |
 | Internet | whether iOS and macOS say they are online | NWPath | both | not judged at home |
 
 First thresholds, to be set from real runs. The whole is the worst part; the one named is the cause (a machine's link before the way
 between them before the picture). A router that answers no pings, and any figure not known, is not judged.
+
+### What lasts, and what does not
+
+An encoder that had a still picture is slow at first. Noah's Mac (Mac14,9), 2026-12-24, from Sill.log: 23 ms a frame at 2804×1700 and
+12 at 1958×1224 as motion begins, 7 ms and 119 of 120 frames once it has lasted. The host gives such a slow session a new one
+(EncoderSlowState), after 1.4 s of motion at the soonest: its rule wants 45 frames in each half of its last 2 s. (The log's "out of
+83 captured" is that window's average, still at its beginning: 1.4 s of 120 a second over 2 s. The test's picture always changed 120
+times a second; its Sent was 120.0.) In his UFO test the encoder grew quick without a new session, within 2.5 s of the first motion.
+
+The picture's bytes were held to 100 MB, which at Extreme and 120 fps (300 Mbps) is 2 seconds: the first runs measured nothing but
+that beginning, and said Poor and "Choose Standard resolution". Now:
+- 8 s at every Quality at home (300 MB at most, said before the test starts). The test still takes about 20 s.
+- **Steady**: the whole seconds that began 3 s or more after the picture did, at least two of them; the middle one of them is what is
+  said and judged (one bad second among them is a figure, "slowest second", and no verdict). Both sides do so by one rule
+  (`ConnectionTest.pace`), each with its own seconds.
+- The first whole second is told apart, "96 fps in the first second", where it had under nine tenths of what lasts.
+- A picture too short to be steady (away from home above 16 Mbps) counts if its first second came whole; else it is not judged: "It
+  ran too briefly to judge."
+
+### What each line of advice needs
+
+No line without a measured cost, and none the figures contradict. A cost of the way: round trips over the limits above, half or more of
+the speed needed, or frames lost between the Mac's encoder and this device (`wayCosts`). The picture's limit (`limit`) is whichever
+loses the most frames: the Mac's encoder, the way, or this device's screen.
+
+| Line | Needs |
+|---|---|
+| Plug the Mac in, or check its cable | a cost of the way, and the Mac's router pings or its signal past their limits (for Test This Mac…, those alone) |
+| Turn off Direct Wireless | it is on, the Mac is on Wi-Fi, and the Mac's router is slow to it, round trips are long or jumpy, or frames are lost on the way |
+| Move the device closer, or a better signal, or its cable | a cost of the way, and its router pings past their limits or iOS's "moderate" or "minimal"; iOS's word alone is only a figure |
+| Let it cool down | hot, and it is what limits the picture (or no picture was measured) |
+| Choose a lower Quality by name, 90 or 60 fps, the cable | the Quality needs over 70% of what gets through, or over half with frames lost on the way; 90 only where that fits by the same share, and the Mac takes it |
+| Restart the router; replug the cable; move closer to the Mac | round trips past their limits with neither machine's link to blame; by the way the two connect |
+| Standard resolution, Prioritize Encoding Speed, 60 fps | the Mac's encoder makes the fewest of the frames, and a frame takes longer than its share; only what is not on already |
+| 90 fps, before those | the same at 120 fps, of a Mac that takes 90, whose frame took no longer than 11.1 ms and which made 90 of them a second |
+| Test again when the Mac is less busy | the same with quick frames |
+| Choose a lower Quality | frames lost on the way though the speed is plenty |
+| Low Power Mode off, 60 fps | on the machine that limits the picture |
+| Let Sill through the firewall | the Mac's firewall keeps Sill out |
+| Look at the internet connection | a side is not online, and the session needs the internet |
 
 Not to be had: an iPhone's signal, band and channel (iOS gives them to no ordinary app), and any network's name (it needs location
 access, which Sill does not ask for).
@@ -34,7 +74,7 @@ access, which Sill does not ask for).
 ## What it costs, and what it never does
 
 - Only when tapped: no timer, monitor or socket otherwise (`StreamClient.testProbe` is nil, `ConnectionTestTurn` has no owner).
-- At most 300 MB at home, over the person's own network; 25 MB away, and on cellular data it asks first. Stop, leaving the page,
+- At most 500 MB at home (100 for each speed, 300 for the picture at the highest Quality), over the person's own network; 25 MB away, and on cellular data it asks first. Stop, leaving the page,
   closing Settings and a lost session end it at once.
 - Nothing leaves the network: no page is loaded, no server asked. The privacy policy stays as it is.
 - No encoder of its own. While another device is connected, the Mac is locked, a recording, a file, the camera or the microphone

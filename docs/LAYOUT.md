@@ -118,7 +118,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
   words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`.
   `ConnectionTest.swift` — the Connection Test (docs/connection-test-plan.md): what one test measured (`Report`), what it means (the
-  verdicts' limits, the weak spot, the quality that fits), how much it may send and take (`Limits`), a burst's speed; with
+  verdicts' limits, the weak spot, the quality that fits), how much it may send and take (`Limits`), the picture's steady seconds (`pace`), what limits it (`limit`), a burst's speed; with
   `ConnectionTestWords.swift` (every word both apps show of it, the figures and the copied text), `ConnectionTestWire.swift` (kind 62's
   three messages and `ConnectionTestTurn`, the Mac's rule of one test at a time) and `RouterPing.swift` (the router's address and the
   pings to it); `Tests/checks/connection-test`. `LatencyCode.swift`: the time as black and white squares in a picture, drawn and read
