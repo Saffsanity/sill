@@ -13,8 +13,8 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// The running stream, or the one being started. Set, read and taken under `streamLock`: its frames and its stop
     /// come on ScreenCaptureKit's threads, a start and a stop on the coordinator's.
     private var current: SCStream?
-    /// The start being waited for, and how to fail it (a stop of its stream meanwhile). Under `streamLock`.
-    private var starting: (stream: SCStream, fail: (Error) -> Void)?
+    /// The start being waited for, how to fail it, and any stop received before startup commits. Under `streamLock`.
+    private var starting: (stream: SCStream, fail: (Error) -> Void, stopError: Error?)?
     private let streamLock = NSLock()
     private let queue = DispatchQueue(label: "sill.capture", qos: .userInteractive)
     var onFrame: ((CVPixelBuffer, CMTime) -> Void)?
@@ -71,11 +71,13 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         // Register before starting: a stop error that arrives during start must not be swallowed
         // by the identity check in didStopWithError. It fails the start (`starting`).
-        streamLock.withLock { current = stream }
         framesSeen = 0
         do {
             try await AnswerWithin.wait(seconds: Self.startAnswer, what: "a start") { (answer: @escaping (Result<Void, Error>) -> Void) in
-                self.streamLock.withLock { self.starting = (stream, { answer(.failure($0)) }) }
+                self.streamLock.withLock {
+                    self.current = stream
+                    self.starting = (stream, { answer(.failure($0)) }, nil)
+                }
                 stream.startCapture { error in if let error { answer(.failure(error)) } else { answer(.success(())) } }
             } late: { result, behind in
                 // Answered after the wait gave up on it: a stream that started then is stopped, and none of its frames
@@ -83,6 +85,14 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 if case .success = result { stream.stopCapture { _ in } }
                 print("Capture: ScreenCaptureKit answered a start \(AnswerWithin.words(CaptureRestart.tenths(behind))) late; "
                       + (Self.succeeded(result) ? "that stream was stopped." : "it had failed."))
+            }
+            try streamLock.withLock {
+                // The start callback can win AnswerWithin just before the delegate reports a stop.
+                // Check the stream and commit startup under the same lock the delegate uses.
+                guard let starting, starting.stream === stream else { throw CancellationError() }
+                if let error = starting.stopError { throw error }
+                guard current === stream else { throw CancellationError() }
+                self.starting = nil
             }
         } catch {
             streamLock.withLock {
@@ -92,7 +102,6 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             lastStartFailure = error
             throw error
         }
-        streamLock.withLock { if starting?.stream === stream { starting = nil } }
         lastStartFailure = nil
         let crop = sourceRect.map { String(format: " sourceRect (%.0f,%.0f,%.0f,%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
         print("Capture started: \(width)×\(height) @\(fps) fps, cursor \(showsCursor ? "in" : "out"), filter \(filter.contentRect.size) scale \(filter.pointPixelScale)"
@@ -154,7 +163,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             guard current === stream else { return (false, nil) }
             current = nil
             guard let s = starting, s.stream === stream else { return (true, nil) }
-            starting = nil
+            starting?.stopError = error
             return (true, s.fail)
         }
         let which = !taken ? "replaced" : fail != nil ? "starting" : "current"
