@@ -621,7 +621,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
   words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR, a trial, 2026-12-23: which Macs can,
   which of its screens are HDR now, when it runs, when a display of Sill's is made anew for it, the capture's and the encoder's settings, where white is, when
-  the encoder can't hold the rate; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`,
+  the encoder can't hold the rate, and a captured frame that names another curve than it would be called; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`,
   and which devices show HDR, the list of the LCD ones and the net for a newer model, its `HDRDevices.swift`; pure,
   `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
@@ -2120,7 +2120,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
   Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's three-way control, SDR, HLG
-  and PQ, the HDR trial: HLG and PQ in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
+  and PQ, the HDR trial: the choices the Mac offers, SDR and PQ, HLG and PQ in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
   compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
@@ -2140,12 +2140,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
-  `HDRPicture` (the HDR trial: the curve a stream's format says, and an ordinary picture of an HDR frame for a tile),
+  `HDRPicture` (the HDR trial: the curve a stream's format says, an ordinary picture of an HDR frame for a tile, and what light a frame holds),
+  `HDRCompare` (DEBUG, `-SillHDRCompare`: the device's own drawing beside the stream, or beside itself; the picture is
+  `Scripts/hdr-check/ComparePicture.swift`, its frames in `HDRTestFrames`),
   `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
   device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
   `HDRTest` (DEBUG, `-SillHDRTest` and `-SillHDRLog`: whether the screen goes over white for Sill, with no Mac in it), its steps, picture and
   verdict in `HDRTestPlan` (pure, `Tests/checks/hdr`), the pictures it is held against, with nothing of Sill's in them, in `HDRTestReferences`
-  (an image, Metal, a video written on the device in iOS's player and in iOS's layer), its frames in `HDRTestFrames` (written by `Scripts/hdr-check/run.sh --write`),
+  (Metal, and a video written on the device in iOS's layer), its frames in `HDRTestFrames` (written by `Scripts/hdr-check/run.sh --write`),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each

@@ -701,6 +701,13 @@ check(VirtualDisplay.methodProblem(cls: "NSObject", selector: VirtualDisplay.hdr
       "a class without it is a reason why no HDR display can be made")
 check(vdSource.contains("            hdr ? try Runtime.newMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: refreshHz, transferFunction: hdrTransferFunction)\n")
       && vdSource.contains("        self.hdr = hdr\n"), "every mode of an HDR display has HDR's transfer function, and no other display's")
+// And it is a reference display, where this macOS has that: before its modes are set, in every list of settings it is given.
+check(VirtualDisplay.referenceAPI.cls == "CGVirtualDisplaySettings" && VirtualDisplay.referenceAPI.selector == "setIsReference:" && VirtualDisplay.referenceAPI.encoding == "v@:B",
+      "a reference display's method and its types")
+check(!VirtualDisplay.privateAPISurface.contains { $0.selector == VirtualDisplay.referenceAPI.selector }, "nor is that a part of what every display needs")
+check(VirtualDisplay.isReference == (VirtualDisplay.methodProblem(cls: "CGVirtualDisplaySettings", selector: "setIsReference:", encoding: "v@:B") == nil), "asked of this macOS: \(VirtualDisplay.isReference)")
+check(vdSource.contains("        if hdr, isReference { try Runtime.setBool(settings, referenceAPI.selector, true) }\n        try Runtime.setObject(settings, \"setModes:\", made as NSArray)"),
+      "every HDR display is made a reference one, and no other")
 check(vdSource.contains("guard displayID != 0, modesListed.contains(size) else { return false }"),
       "switchMode moves only to a mode the display was made with (or given since)")
 // The follow in place's calls (probes P2b and P2c): applySettings: with the list at the rate asked, the size asked for now

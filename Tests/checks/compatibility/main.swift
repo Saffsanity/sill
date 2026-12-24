@@ -860,6 +860,8 @@ toHLG.hdr = "hlg"
 check(toHLG.applied(to: light).hdr == "hlg" && HostSettingsChange(maxFPS: 60).applied(to: light).hdr == "pq", "applied(to:) lays hdr over the settings, and keeps it when the change has none")
 check(!toHLG.isEmpty && json(toHLG) == #"{"hdr":"hlg","token":8}"#, "kind 17 with it alone is not empty: \(json(toHLG))")
 check(Wire.decode(OldChange.self, from: Wire.encode(toHLG)) == OldChange(token: 8), "an older host reads it as an empty change")
+check(json(HDRState(choices: ["off", "pq"])) == #"{"choices":["off","pq"]}"# && Wire.decode(HDRState.self, from: Data(#"{"running":"pq"}"#.utf8))?.choices == nil,
+      "the choices a Mac offers, as words; none said by an earlier trial build")
 check(json(HDRState(running: "pq")) == #"{"running":"pq"}"# && json(HDRState(running: "hlg", without: "iPad mini", keepsUpAt: 90)) == #"{"keepsUpAt":90,"running":"hlg","without":"iPad mini"}"#,
       "kind 16's hdr under its wire names")
 check(HDRState(running: "later").runs == .off && HDRState(running: "hlg").runs == .hlg, "a curve this device does not know reads as none")

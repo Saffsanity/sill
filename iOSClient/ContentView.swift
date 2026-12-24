@@ -27,6 +27,8 @@ struct ContentView: View {
             FrameTestView(cases: cases)     // -SillFrameTest: what this device's screen shows of 120 fps, with no Mac
         } else if HDRTest.asked {
             HDRTestView(client: client)     // -SillHDRTest: whether this device's screen goes over white for Sill, with no Mac
+        } else if let right = HDRCompare.alone {
+            HDRCompareView(right: right)    // -SillHDRCompare 2: one picture in two halves that say another brightness, with no Mac
         } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.

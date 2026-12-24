@@ -181,7 +181,18 @@ for name, old, new, *where in MUTANTS:
                         os.path.join(ROOT, "iOSClient/FrameCushion.swift"), os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
+    # The check itself takes a second. One that has not ended in a minute is run once more: on 2026-12-24 a mutant (P5) stood still for
+    # ten minutes and ended the whole run, and by itself ended at once. One that does not end twice never passes the check.
+    r = None
+    for _ in range(2):
+        try:
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=60)
+            break
+        except subprocess.TimeoutExpired: pass
+    if r is None:
+        caught += 1
+        print(f"{name}: caught (it did not end, twice)")
+        continue
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

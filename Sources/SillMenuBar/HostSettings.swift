@@ -70,7 +70,7 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let fillPicture = "fillPicture"
-        /// HDR (HostConfig.hdr, a trial): "off", "hlg" or "pq".
+        /// HDR (HostConfig.hdr, a trial): "off" or "pq"; an earlier trial build's "hlg" is taken as "pq".
         static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"

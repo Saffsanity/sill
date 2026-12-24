@@ -17,15 +17,25 @@ import VideoToolbox
 /// - **One encoder serves every device** (Noah, 2026-12-22: "all get today's picture"): HDR runs only while every connected
 ///   device's hello said its screen shows it. One that has said nothing yet is waited for (`helloWait`), and is sent no
 ///   10-bit frame meanwhile (StreamServer).
-/// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): a display made
-///   with transfer function 1 tells its apps there is room for 5 times white; one switched to it later goes on telling them
-///   1.00, and an app at 8 times white draws plain white. So a change between off and on makes the Virtual Desktop anew
+/// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): a display
+///   switched to HDR later goes on telling its apps there is no room over white, and an app at 8 times white draws plain
+///   white. So a change between off and on makes the Virtual Desktop anew
 ///   (`VirtualDesktopLife.Why.hdr`); between HLG and PQ only the stream starts again. A window's display follows the same
 ///   rule, made anew by the switch that starts its stream again.
+/// - **It is a reference display** (VirtualDisplay.referenceAPI). Measured 2026-12-24 (hdr-display6), an HDR video of 203, 1,000 and
+///   4,000 nits as macOS puts it on the display: 204, 1,004 and 3,972 captured. On an HDR display that is not one, macOS tones
+///   the video down to 5 times white first: 137, 496 and 496, or 83, 237 and 496 for a video that says how bright it gets.
+///   What an app draws over white by itself comes whole on either, and ordinary white is at 100 nits on both, so nothing ordinary
+///   changes: an HDR video's own white (203 nits) is twice as bright as a white page beside it, as on a Mac screen with that room.
+/// - **SDR or PQ, no HLG** (`HDRChoice.offered`). macOS does make HLG frames, unlabelled (no primaries, no curve): the same page
+///   captured both ways reads the same light within 0.02 of white. But its HLG ends at 377 nits (ordinary white at 0.75, no
+///   screen gamma), so on a reference display an HDR video's 400, 1,000 and 4,000 nits all come out alike.
 /// - **White.** macOS captures an ordinary app's white at 100 nits in PQ, which is where Apple's video convention has it
 ///   (CAEDRMetadata.h, AVFoundation), so Sill scales nothing: PQ's code for white is 0.508. In HLG Sill also takes macOS's
 ///   own place for it, 0.7489 measured; the standard's is 0.75. Measured on Sill's own HDR display alone: where macOS puts
 ///   the white of a real HDR screen, whose own white may be 200 nits or 500, Scripts/hdr-screen.swift says on a Mac with one.
+/// - **What is brighter than the device's screen** is the device's to fit: iOS's own tone mapping, by the room its screen has at that
+///   moment (its brightness slider) and by the light fields the stream carries (`peakNits`). Sill cuts and scales nothing.
 enum HDRPolicy {
     // MARK: Whether this Mac can
 
@@ -40,8 +50,9 @@ enum HDRPolicy {
     /// (`maximumExtended…`), which is 1.00 until something bright shows and moves with the brightness.
     static let leastRoom = 1.2
     static func isHDR(room: Double) -> Bool { room.isFinite && room >= leastRoom }
-    /// What the apps on an HDR display of Sill's are told (macOS 27.3.1, whatever the device's own screen).
-    static let sillsRoom = 5.0
+    /// How many times white PQ's light fields say an HDR display of Sill's shows (`peakNits` has why). Not what it can show: its
+    /// apps are told 10.00, and a video's 4,000 nits come whole.
+    static let sillsSaid = 5.0
 
     // MARK: When it runs
 
@@ -72,8 +83,8 @@ enum HDRPolicy {
             case .screen(let room): return HDRPolicy.isHDR(room: room)
             }
         }
-        /// How many times white what it shows can be.
-        var room: Double { if case .screen(let room) = self { return room } else { return sillsRoom } }
+        /// How many times white the stream says what it shows can be (`peakNits`).
+        var said: Double { if case .screen(let room) = self { return room } else { return sillsSaid } }
     }
 
     struct Seen: Equatable {
@@ -174,8 +185,8 @@ enum HDRPolicy {
     /// Pro, 2804×1700; with two inside 118 to 119 in every form), and which has the screen treat each frame differently,
     /// wrong for a desktop.
     /// `must`: without it the picture would be wrong, so an encoder that refuses it is not used; the others are only hints.
-    /// `room`: how many times white what streams can be (Shown.room), which PQ's light fields say.
-    static func encoderProperties(_ c: HDRChoice, room: Double = sillsRoom) -> [(key: CFString, value: CFTypeRef, must: Bool)] {
+    /// `room`: how many times white the stream says it can be (Shown.said), in PQ's light fields.
+    static func encoderProperties(_ c: HDRChoice, room: Double = sillsSaid) -> [(key: CFString, value: CFTypeRef, must: Bool)] {
         guard c.isOn else { return [] }
         var p: [(key: CFString, value: CFTypeRef, must: Bool)] = [
             (kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main10_AutoLevel, true),
@@ -193,13 +204,14 @@ enum HDRPolicy {
     }
 
     private static func bigEndian(_ v: [Int], bytes: Int) -> Data { Data(v.flatMap { n in (0 ..< bytes).reversed().map { UInt8((n >> ($0 * 8)) & 255) } }) }
-    /// The brightest the stream can be, in nits, white at 100: what the apps on its display are told. 500 on a display of
-    /// Sill's, 5 times white (macOS 27.3.1, whatever the device's own screen; there is no way to tell macOS another number,
-    /// docs/steps/2026-12-23-hdr-trial.md); a real screen's own room, but never over `mostRoom`.
-    /// Said as it is, not as HDR10's usual 1000: Apple's tone mapping takes this number for the stream's brightest and makes
-    /// room for it, so on a screen with less room than that ordinary white itself goes darker (Core Image, 2026-12-23, `mostRoom`
-    /// has the numbers; on a screen with only twice white's room, 53 in 100 with 1000 said and 74 with 500). What an app draws
-    /// past it all the same is cut off on the device. The device reads both from each keyframe, with no field of the wire.
+    /// The brightest the stream says it gets, in nits, white at 100: 500 on a display of Sill's, a real screen's own room, never
+    /// over `mostRoom`. A cue for the device's tone mapping, not a limit of Sill's: brighter light is sent as it is.
+    /// The number is a trade. Apple's tone mapping makes room for what is said, so where the screen has less, everything goes
+    /// darker, ordinary white too; and what is over it is shown as bright as it, all alike. Core Image, 2026-12-24, on a screen
+    /// with 3 times white's room (Noah's iPhone Duo at full brightness said 2.9): white at 92 in 100 with 500 said, 79 with 800, 72 with
+    /// 1,000, 57 with 4,000; with 4,000 said 1,000, 2,000 and 4,000 nits still differ, with 1,000 or less they do not. 500 is what Noah saw
+    /// that night ("Seems really bright", the steps told apart up to the last one or two, which is more than Core Image shows of 500), and a desktop is mostly white pages. Whether his
+    /// iPhone goes by the number at all: `-SillHDRCompare 2`. The device reads both from each keyframe, with no field of the wire.
     static func peakNits(room: Double) -> Int { Int((min(max(room.isFinite ? room : 1, 1), mostRoom) * 100).rounded()) }
     /// 8 times white: the most an iPhone's screen says it goes to. A MacBook Pro's 16 said as it is would darken white itself
     /// where the device has less room (Core Image, 2026-12-23, on a screen with four times white's room: white at 77 in 100
@@ -249,11 +261,25 @@ enum HDRPolicy {
         }
     }
 
+    /// What is wrong with a captured frame's own word on its curve (its transfer function's name; nil for none), when it is not the
+    /// one asked for: sent on, the stream would call it what it is not. Macs name PQ's; they leave HLG's out, whose light is right.
+    static func wrongCurve(_ c: HDRChoice, said: String?) -> String? {
+        guard c.isOn, said != transfer(c) as String, !(c == .hlg && said == nil) else { return nil }
+        return "macOS's frames say \(said ?? "no curve") where \(HDRWords.name(c)) was asked for"
+    }
+
     // MARK: The lines (Sill.log), and the TEST ONLY hook
 
     static func words(_ c: HDRChoice) -> String { c.isOn ? "HDR (\(HDRWords.name(c)), 10-bit)" : "the 8-bit picture" }
-    static func refusedLine(_ what: String) -> String { "HDR: \(what); the picture stays SDR until HLG or PQ is chosen again." }
-    static func displayRefusedLine(_ what: String) -> String { "HDR: \(what); Sill's displays stay SDR until HLG or PQ is chosen again." }
+    static func refusedLine(_ what: String) -> String { "HDR: \(what); the picture stays SDR until HDR is chosen again." }
+    static func displayRefusedLine(_ what: String) -> String { "HDR: \(what); Sill's displays stay SDR until HDR is chosen again." }
+    /// As an HDR display of Sill's is up: `room`, how many times white macOS tells its apps it goes to (10.00 as a reference
+    /// display, 5.00 as one that is not; 1.00 would mean they draw no HDR at all), nil before macOS lists its screen.
+    static func displayLine(_ what: String, id: UInt32, reference: Bool, room: Double?) -> String {
+        "HDR: \(what) is an HDR display (id \(id)), "
+            + (reference ? "a reference display" : "not a reference display, which this macOS can't make: HDR videos are toned down on it") + ": "
+            + (room.map { String(format: "macOS tells its apps there is room for %.2f times white", $0) } ?? "macOS does not list its screen yet") + "."
+    }
     /// As a stream of one of the Mac's own screens, or of a window on it, starts while HLG or PQ is chosen: what macOS says of
     /// that screen, and what it streams in; nil for a display of Sill's, whose own line says it.
     static func screenLine(_ shown: Shown, runs: HDRChoice) -> String? {
