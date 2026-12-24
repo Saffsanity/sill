@@ -2501,7 +2501,16 @@ struct HostSettingsPanel: View {
 
     private func filesButton(_ title: String, systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
+            // Every symbol in a box as wide as the widest of them, Send Photos', at every text size, so that the words
+            // of these rows begin on one line.
+            Label {
+                Text(title)
+            } icon: {
+                ZStack(alignment: .centerFirstTextBaseline) {
+                    Image(systemName: "photo.on.rectangle").hidden()
+                    Image(systemName: systemImage)
+                }
+            }
                 .foregroundStyle(enabled ? Palette.accent : Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
