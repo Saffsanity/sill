@@ -44,3 +44,6 @@ While Settings is used, every second's figures and every window's picture also d
 
 Only a device says the rate: a simulator's screen is 60 Hz. Measured there (queued): Sill's work for a frame, the time from the
 tap to the first, and whether SwiftUI draws at each of 120 beats a second.
+
+GitHub's run failed on two checks that came with the base, `mac-ethernet` (it did not compile without FrameCushion.swift) and
+`recording` (the keyboard's development record named Documents itself). Both were already fixed in 7619cda23, cherry-picked here.
