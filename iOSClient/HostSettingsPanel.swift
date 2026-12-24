@@ -1925,7 +1925,7 @@ struct HostSettingsPanel: View {
                     #endif
                 }
             }
-            Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
+            Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac, device: device))
         }
     }
 
