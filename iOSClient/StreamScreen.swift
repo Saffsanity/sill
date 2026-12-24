@@ -1266,6 +1266,18 @@ struct StreamScreen: View {
                 client.cameraLook = CameraLook(offering: on, capturing: on)
             }
         }
+        // `-SillActiveAt '<s> <desktop|none|window ID>[; …]'`: what the mock streams changes at those seconds, as the Mac's
+        // window list would say (Hide Aa When It Can’t Be Used, AaButton: the bar as the button goes and comes).
+        for step in (defaults.string(forKey: "SillActiveAt") ?? "").split(separator: ";") {
+            let parts = step.split(separator: " ")
+            let source: StreamSource? = parts.count != 2 ? nil : parts[1] == "desktop" ? .desktop : parts[1] == "none" ? StreamSource.none
+                : UInt32(parts[1]).map { .window($0) }
+            guard parts.count == 2, let at = Double(parts[0]), let source, defaults.string(forKey: "SillLayout") != nil, !defaults.bool(forKey: "SillLive") else {
+                print("harness: -SillActiveAt: “\(step.trimmingCharacters(in: .whitespaces))” is not “<s> <desktop|none|window ID>” in the mock; skipped")
+                continue
+            }
+            after(at) { print("harness: \(parts[1]) streams"); client.active = source }
+        }
         guard live else { return }
         client.runSoundArguments()
         // `-SillDesktopTapAt <s>[,<s>…]` (live): the Desktop button tapped at those seconds, as a finger does
@@ -1317,18 +1329,6 @@ struct StreamScreen: View {
                 print("harness: Aa set to " + (off ? "Off" : TextScale.title(at: scale!)) + " at " + Self.points(CGFloat(time)) + " s")
                 textScale = off ? nil : scale
             }
-        }
-        // `-SillActiveAt '<s> <desktop|none|window ID>[; …]'`: what the mock streams changes at those seconds, as the Mac's
-        // window list would say (Hide Aa When It Can’t Be Used, AaButton: the bar as the button goes and comes).
-        for step in (defaults.string(forKey: "SillActiveAt") ?? "").split(separator: ";") {
-            let parts = step.split(separator: " ")
-            let source: StreamSource? = parts.count != 2 ? nil : parts[1] == "desktop" ? .desktop : parts[1] == "none" ? StreamSource.none
-                : UInt32(parts[1]).map { .window($0) }
-            guard parts.count == 2, let at = Double(parts[0]), let source, defaults.string(forKey: "SillLayout") != nil, !defaults.bool(forKey: "SillLive") else {
-                print("harness: -SillActiveAt: “\(step.trimmingCharacters(in: .whitespaces))” is not “<s> <desktop|none|window ID>” in the mock; skipped")
-                continue
-            }
-            after(at) { print("harness: \(parts[1]) streams"); client.active = source }
         }
         // `-SillSmoothingAt '<s> <level>[; <s> <level>…]'`: Picture Smoothing set at those seconds (automatic,
         // none, low, medium, high), as its row in Settings sets it (PictureSmoothing.store).
