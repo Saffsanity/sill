@@ -23,7 +23,7 @@ CODE = [
     ("C13 past the bottom", "place.y + bottom <= Double(p.height)", "bottom <= Double(p.height)"),
     ("C14 runs of any length", "abs(Double(starts[i + 1] - starts[i]) - side) > max(3, side / 4) { return nil }", "starts[i + 1] <= starts[i] { return nil }"),
     ("C15 runs all but equal", "> max(3, side / 4)", "> 0.4"),
-    ("C16 the place where the line met it", "while top > 0, Double(y - top) < side + 2, alternates(top - 1) { top -= 1 }", "if top > side { _ = alternates(top) }; top += 0"),
+    ("C16 the place where the line met it", "while top > 0, Double(y - top) < side + 2, alternates(top - 1) { top -= 1 }", "_ = alternates(top); top += 0"),
     ("C17 the first ruler ends the search", "if dark, runs > columns, let place = place(p, starts, y: y), let reading = read(p, at: place) { return (place, reading) }",
      "if dark, runs > columns, let place = place(p, starts, y: y) { return read(p, at: place).map { (place, $0) } }"),
     ("C18 every hundredth line", "stride(from: 2, to: p.height, by: 4)", "stride(from: 2, to: p.height, by: 100)"),
@@ -52,11 +52,11 @@ MATH = [
     ("M19 what was shown before it was drawn", "guard took > -c.error, took < longest", "guard took < longest"),
     ("M20 what came seconds later", "guard took > -c.error, took < longest", "guard took > -c.error"),
     ("M21 the parts of what was left out", "kept.compactMap(part)", "s.pictures.compactMap(part)"),
-    ("M22 the wait for the refresh counted twice", "stamp - p.drawn - $0", "stamp - p.drawn"),
+    ("M22 the wait for the refresh left in", "stamp - p.drawn - $0", "stamp - p.drawn - 0 * $0"),
     ("M23 the way on two clocks", "way.append(f.arrived - c.here(f.stamp))", "way.append(f.arrived - f.stamp)"),
     ("M24 decoding from the Mac", "p.arrived.map { d - $0 }", "p.arrived.map { _ in d - p.drawn }"),
     ("M25 to the screen from arriving", "toScreen: each { p in p.decoded.map { p.shown - $0 } }", "toScreen: each { p in p.arrived.map { p.shown - $0 } }"),
-    ("M26 the way not taken off", "all.typical - m - $0.typical", "all.typical - m"),
+    ("M26 the way not taken off", "all.typical - m - $0.typical", "all.typical - m - 0 * $0.typical"),
     ("M27 the Mac's part to its refresh alone", "s.pictures.compactMap { p in p.stamp.map { $0 - p.drawn } }", "s.pictures.compactMap { p in p.stamp.map { $0 - p.drawn - (p.toRefresh ?? 0) } }"),
     ("M28 the seconds from no beginning", "bySecond[Int((p.shown - s.pictures[0].shown).rounded(.down)), default: []]", "bySecond[0, default: []]"),
     ("M29 the least error", "error = max(error, c.error)", "error = min(error, c.error)"),
@@ -68,6 +68,7 @@ MATH = [
     ("M35 the click on the wrong clock", "$0.1.here($0.0.answer.clicked) - $0.0.touch.up", "$0.0.answer.clicked - $0.0.touch.up"),
     ("M36 a clock set not said", "moved ? \"The clocks", "!moved ? \"The clocks"),
     ("M37 what was not read not said", "if r.unread > 0 {", "if r.unread > 1_000 {"),
+    ("M38 the last round trip", ".round = min(seconds[Int(at.rounded(.down))]?.round ?? .infinity, took)", ".round = took"),
 ]
 only = sys.argv[1:]
 caught = ran = 0

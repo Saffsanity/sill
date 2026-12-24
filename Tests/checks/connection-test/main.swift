@@ -182,6 +182,11 @@ if let r = Wire.decode(T.Report.self, from: wild)?.cleaned() {
     check("a wild report reads, with nothing of it shown", r.device.router == nil && r.mac?.router == nil && r.between.trips == nil && r.between.down == nil && r.between.up == nil
           && r.picture.sent == nil && r.picture.fps == nil && r.picture.mbps == nil && r.at == 0 && !all.contains { $0.contains("Noah") || $0.contains("HomeNet") || $0.contains("e+") || $0.contains("99999") }, all)
 } else { check("a wild report decodes", false) }
+check("a band and a cellular kind by their names alone", { () -> Bool in
+    var s = T.Side(); s.link = "cellular"; s.cellular = "HomeNet"; s.band = "Noah"
+    var known = s; known.cellular = "LTE"; known.band = "2.4"
+    return s.cleaned().cellular == nil && s.cleaned().band == nil && known.cleaned() == known
+}())
 check("a report cleaned is the same report", good.cleaned() == good && weak.cleaned() == weak && away.cleaned() == away && cable.cleaned() == cable)
 check("nor is an answer: eight seconds at most", { () -> Bool in
     guard case .answer(let a)? = Wire62Message(#"{"test":1,"to":"picture","seconds":1e200,"mbps":1e300}"#), case .answer(let b)? = Wire62Message(#"{"test":1,"to":"picture","seconds":9000}"#) else { return false }
@@ -205,6 +210,11 @@ check("a burst's speed is its steady one", burst.mbps.map { abs($0 - 400) < 1 } 
 check("and its last quarter second's", burst.now(at: 102).map { abs($0 - 400) < 1 } == true)
 var quick = T.Burst(); quick.came(65_536, at: 1)
 check("one piece says nothing", quick.mbps == nil && T.Burst().mbps == nil)
+// 100 MB in 47 ms, as the loopback gate has it: past any cable, and still a speed.
+var rush = T.Burst(); for i in 0..<1526 { rush.came(65_536, at: 5 + Double(i) * 0.047 / 1525) }
+check("a very quick burst has its speed", rush.mbps.map { abs($0 - 17_011) < 60 } == true, rush.mbps as Any)
+var moment = T.Burst(); for i in 0..<9 { moment.came(65_536, at: 5 + Double(i) / 1000) }
+check("eight thousandths of a second say nothing", moment.mbps == nil, moment.mbps as Any)
 
 // MARK: The Mac's turn
 
@@ -246,6 +256,9 @@ check("a piece fits what a Mac takes in one message", L.piece < StreamMessage.ma
 check("no two pieces alike", Wire62.padding(now: 5) != pad)
 check("what is none", Wire62.Message.parse(Data()) == nil && Wire62.Message.parse(Data([9, 1])) == nil && Wire62.Message.parse(Data([1]) + Data("[".utf8)) == nil
       && Wire62.Message.parse(Data([1]) + Data(repeating: 32, count: 20_000)) == nil)
+let short = Data(#"{"test":1,"step":"start"}"#.utf8)
+check("one too large is not read, sound as it is", Wire62.Message.parse(Data([1]) + short + Data(repeating: 32, count: 100)) != nil
+      && Wire62.Message.parse(Data([1]) + short + Data(repeating: 32, count: Wire62.maxJSON)) == nil)
 check("an ask of a later device", Wire62.Message.parse(Data([1]) + Data(#"{"test":1,"step":"dance","new":true}"#.utf8)).map { if case .ask(let a) = $0 { return Wire62.Step(rawValue: a.step ?? "") == nil }; return false } == true)
 check("only to one that said it", Wire62.takes(1) && Wire62.takes(2) && !Wire62.takes(nil) && !Wire62.takes(0))
 check("a report as text is small", Wire62.payload(ask).count < 4096, Wire62.payload(ask).count)

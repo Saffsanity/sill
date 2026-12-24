@@ -21,3 +21,11 @@ Found and decided:
 Not known until a real device runs it: whether iOS answers pings to the router under the Local Network permission, what the
 generation reads on Wi-Fi 7 (Apple's list ends at 6), whether 2 s is long enough for a steady speed on slow links, and every
 threshold.
+
+**The first run's results (2026-12-23, evening).** The loopback gate failed one line of 33: the speed up came without a figure. The
+burst's 100 MB were through in 47 ms, and `Burst` said nothing under 50. It now speaks from 10 ms on. GitHub's run failed three
+checks: `display-wake` wants each new kind decided (62 is no person at the picture: tapped in Settings, and the Mac's screen shows
+none of it), and `lid-lock` and `windows-by-id` needed the third test tree's correction, picked from there. Mutants: three of this
+check's got through (two wanted a case; the third, a step twice, was a guard the order already is, now gone), two of `compatibility`
+were a stale pair a merge had left beside its successor, and nine of `latency` were #614's own, uncaught or not compiling since it
+was written: each now has its case.
