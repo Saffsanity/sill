@@ -25,5 +25,5 @@ itself: the window's own button, where it is, as before.
 **Why this branch and not #591's**: the button's code (`press`) is #591's, but the fix also stands on `AppReach` and the Dock's
 windows, which other unmerged branches have; only test-build-071-fixes-4 has them together.
 
-**Verified**: see the pull request's description. **Only a real Mac shows**: macOS making a window full screen on a display
+**Verified**: see pull request #639. **Only a real Mac shows**: macOS making a window full screen on a display
 it was just moved to, the Virtual Desktop's Space following in the picture, a sheet's refusal, how long the slide takes.
