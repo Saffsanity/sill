@@ -1,6 +1,7 @@
 import Foundation
 import ScreenCaptureKit
 import CoreMedia
+import StreamProtocol
 
 /// Runs one ScreenCaptureKit stream (a window or a display) and hands out 420f pixel buffers.
 /// The coordinator stops and restarts it whenever the client picks a different source.
@@ -58,18 +59,19 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// `displayHz`: the refresh rate of the display the content is on (nil when not known). Frames are asked for sooner
     /// than one frame's time apart (`StreamRate.captureInterval`), or the capture gives fewer than `fps`: 107 of 120. On a
     /// display of Sill's own (`sillsDisplay`) faster than `fps`, of the refreshes it gives every second or fourth goes on
-    /// (`CappedFrames`), evenly; a faster one of the Mac's own is asked for `fps` a second and no more.
+    /// (`CappedFrames`), evenly, in HDR as in SDR; a faster one of the Mac's own is asked for `fps` a second and no more.
+    ///
+    /// `hdr`: 10-bit frames in that curve, from a display made as an HDR one; off: today's 420f in sRGB
+    /// (HDRPolicy.captureConfiguration).
     func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, displayHz: Double? = nil, sillsDisplay: Bool = false, showsCursor: Bool,
-               sourceRect: CGRect? = nil, scaleWords: String? = nil) async throws {
-        let config = SCStreamConfiguration()
+               sourceRect: CGRect? = nil, scaleWords: String? = nil, hdr: HDRChoice = .off) async throws {
+        let config = HDRPolicy.captureConfiguration(hdr)
         config.width = width
         config.height = height
-        config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         config.minimumFrameInterval = CMTime(value: Int64((StreamRate.captureInterval(rate: fps, displayHz: displayHz, sills: sillsDisplay) * 1_000_000).rounded()),
                                              timescale: 1_000_000)
         config.queueDepth = CappedFrames.buffers(rate: fps, displayHz: displayHz, sills: sillsDisplay)   // headroom: a wedged encoder may keep one buffer forever
         config.showsCursor = showsCursor
-        config.colorSpaceName = CGColorSpace.sRGB
         if let sourceRect {
             config.sourceRect = sourceRect
             config.ignoreShadowsDisplay = true                 // the crop is the window's frame; its shadow would be clipped anyway
@@ -107,13 +109,20 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         lastStartFailure = nil
         let crop = sourceRect.map { String(format: " sourceRect (%.0f,%.0f,%.0f,%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
         print("Capture started: \(width)×\(height) @\(fps) fps, cursor \(showsCursor ? "in" : "out"), filter \(filter.contentRect.size) scale \(filter.pointPixelScale)"
-              + crop + (scaleWords.map { ", " + $0 } ?? "") + ", " + StreamRate.captureWords(rate: fps, displayHz: displayHz, sills: sillsDisplay))
+              + crop + (hdr.isOn ? ", \(HDRPolicy.words(hdr))" : "") + (scaleWords.map { ", " + $0 } ?? "") + ", " + StreamRate.captureWords(rate: fps, displayHz: displayHz, sills: sillsDisplay))
         onStarted?()
     }
 
     private static func succeeded(_ result: Result<Void, Error>) -> Bool {
         if case .success = result { return true }
         return false
+    }
+
+    /// A 10-bit frame's colours as macOS tagged them, for the first frame's line; nothing for today's.
+    private static func colours(_ pb: CVPixelBuffer) -> String {
+        guard CVPixelBufferGetPixelFormatType(pb) == HDRPolicy.pixelFormat else { return "" }
+        func tag(_ key: CFString) -> String { (CVBufferCopyAttachment(pb, key, nil) as? String) ?? "none" }
+        return ", 10-bit, \(tag(kCVImageBufferColorPrimariesKey)), \(tag(kCVImageBufferTransferFunctionKey)), \(tag(kCVImageBufferYCbCrMatrixKey))"
     }
 
     private var framesSeen = 0
@@ -159,7 +168,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             // (DisplayNumbers, issue #357).
             let from = (attachments.first?[.screenRect] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
                 .map { String(format: " from (%.0f,%.0f %.0f×%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
-            print("Capture: first frame \(CVPixelBufferGetWidth(pixelBuffer))×\(CVPixelBufferGetHeight(pixelBuffer))\(from)")
+            print("Capture: first frame \(CVPixelBufferGetWidth(pixelBuffer))×\(CVPixelBufferGetHeight(pixelBuffer))\(from)" + Self.colours(pixelBuffer))
         }
         // Its presentation time is the refresh it was shown at: what the cap counts by.
         frames.came(pixelBuffer, CMSampleBufferGetPresentationTimeStamp(sampleBuffer))

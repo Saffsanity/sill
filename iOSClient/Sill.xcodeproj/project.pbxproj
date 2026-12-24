@@ -119,6 +119,7 @@
 		A1000001000000000000AE01 /* VersionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE01 /* VersionLabel.swift */; };
 		A1000001000000000000B154 /* ThanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C154 /* ThanksPage.swift */; };
 		A1000001000000000000B155 /* Thanks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C155 /* Thanks.swift */; };
+		A1000001000000000000AD53 /* ColorSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD53 /* ColorSegments.swift */; };
 		A1000001000000000000A5E1 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5E1 /* SettingsPane.swift */; };
 		A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64A /* TextFieldKeyboard.swift */; };
 		A1000001000000000000A64B /* TextFieldKeyboardLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64B /* TextFieldKeyboardLink.swift */; };
@@ -136,6 +137,12 @@
 		A1000001000000000000AB51 /* UnlockPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FB51 /* UnlockPolicy.swift */; };
 		A1000001000000000000A014 /* DiscoveryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F014 /* DiscoveryPolicy.swift */; };
 		A1000001000000000000A7E1 /* MacTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7E1 /* MacTrust.swift */; };
+		A1000001000000000000AD51 /* HDRPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD51 /* HDRPicture.swift */; };
+		A1000001000000000000AD52 /* HDRNoticeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD52 /* HDRNoticeCard.swift */; };
+		A1000001000000000000AD54 /* HDRTestPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD54 /* HDRTestPlan.swift */; };
+		A1000001000000000000AE97 /* HDRTestReferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE97 /* HDRTestReferences.swift */; };
+		A1000001000000000000AD55 /* HDRTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD55 /* HDRTest.swift */; };
+		A1000001000000000000AD56 /* HDRTestFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD56 /* HDRTestFrames.swift */; };
 		A1000001000000000000A7E2 /* StreamClient+Trust.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7E2 /* StreamClient+Trust.swift */; };
 		A1000001000000000000A015 /* SessionLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F015 /* SessionLink.swift */; };
 		A1000001000000000000A190 /* MicrophoneSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F190 /* MicrophoneSender.swift */; };
@@ -293,6 +300,7 @@
 		A1000001000000000000FE01 /* VersionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionLabel.swift; sourceTree = "<group>"; };
 		A1000001000000000000C154 /* ThanksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThanksPage.swift; sourceTree = "<group>"; };
 		A1000001000000000000C155 /* Thanks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Thanks.swift; path = ../Sources/SillMenuBar/Thanks.swift; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000FD53 /* ColorSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSegments.swift; path = ../Sources/SillMenuBar/ColorSegments.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F5E1 /* SettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64A /* TextFieldKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboard.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64B /* TextFieldKeyboardLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboardLink.swift; sourceTree = "<group>"; };
@@ -310,6 +318,12 @@
 		A1000001000000000000FB51 /* UnlockPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnlockPolicy.swift; sourceTree = "<group>"; };
 		A1000001000000000000F014 /* DiscoveryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryPolicy.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7E1 /* MacTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTrust.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD51 /* HDRPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRPicture.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD52 /* HDRNoticeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRNoticeCard.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD54 /* HDRTestPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestPlan.swift; sourceTree = "<group>"; };
+		A1000001000000000000FE97 /* HDRTestReferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestReferences.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD55 /* HDRTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTest.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD56 /* HDRTestFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestFrames.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7E2 /* StreamClient+Trust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Trust.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F015 /* SessionLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionLink.swift; sourceTree = "<group>"; };
 		A1000001000000000000F190 /* MicrophoneSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneSender.swift; sourceTree = "<group>"; };
@@ -453,6 +467,7 @@
 				A1000001000000000000FE01 /* VersionLabel.swift */,
 				A1000001000000000000C154 /* ThanksPage.swift */,
 				A1000001000000000000C155 /* Thanks.swift */,
+				A1000001000000000000FD53 /* ColorSegments.swift */,
 				A1000001000000000000F5E1 /* SettingsPane.swift */,
 				A1000001000000000000F64A /* TextFieldKeyboard.swift */,
 				A1000001000000000000F64B /* TextFieldKeyboardLink.swift */,
@@ -479,6 +494,12 @@
 				A1000001000000000000F012 /* HostSettingsLedger.swift */,
 				A1000001000000000000F014 /* DiscoveryPolicy.swift */,
 				A1000001000000000000F7E1 /* MacTrust.swift */,
+				A1000001000000000000FD51 /* HDRPicture.swift */,
+				A1000001000000000000FD52 /* HDRNoticeCard.swift */,
+				A1000001000000000000FD54 /* HDRTestPlan.swift */,
+				A1000001000000000000FE97 /* HDRTestReferences.swift */,
+				A1000001000000000000FD55 /* HDRTest.swift */,
+				A1000001000000000000FD56 /* HDRTestFrames.swift */,
 				A1000001000000000000F7E2 /* StreamClient+Trust.swift */,
 				A1000001000000000000F015 /* SessionLink.swift */,
 				A1000001000000000000F190 /* MicrophoneSender.swift */,
@@ -731,6 +752,7 @@
 				A1000001000000000000AE01 /* VersionLabel.swift in Sources */,
 				A1000001000000000000B154 /* ThanksPage.swift in Sources */,
 				A1000001000000000000B155 /* Thanks.swift in Sources */,
+				A1000001000000000000AD53 /* ColorSegments.swift in Sources */,
 				A1000001000000000000A5E1 /* SettingsPane.swift in Sources */,
 				A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */,
 				A1000001000000000000A64B /* TextFieldKeyboardLink.swift in Sources */,
@@ -757,6 +779,12 @@
 				A1000001000000000000A012 /* HostSettingsLedger.swift in Sources */,
 				A1000001000000000000A014 /* DiscoveryPolicy.swift in Sources */,
 				A1000001000000000000A7E1 /* MacTrust.swift in Sources */,
+				A1000001000000000000AD51 /* HDRPicture.swift in Sources */,
+				A1000001000000000000AD52 /* HDRNoticeCard.swift in Sources */,
+				A1000001000000000000AD54 /* HDRTestPlan.swift in Sources */,
+				A1000001000000000000AE97 /* HDRTestReferences.swift in Sources */,
+				A1000001000000000000AD55 /* HDRTest.swift in Sources */,
+				A1000001000000000000AD56 /* HDRTestFrames.swift in Sources */,
 				A1000001000000000000A7E2 /* StreamClient+Trust.swift in Sources */,
 				A1000001000000000000A015 /* SessionLink.swift in Sources */,
 				A1000001000000000000A190 /* MicrophoneSender.swift in Sources */,

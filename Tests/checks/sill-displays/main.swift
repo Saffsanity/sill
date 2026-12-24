@@ -38,6 +38,8 @@ check(Set(SillDisplayRole.allCases.map { "\($0.vendor)/\($0.product)/\($0.serial
 // second display of one identity; vendor and product, which say the role, stay.
 check(stage.serial(beside: 0) == stage.serial && desktop.serial(beside: 0) == desktop.serial, "the first has the role's own serial")
 check(Set(SillDisplayRole.allCases.flatMap { r in (0..<3).map { r.serial(beside: $0) } }).count == 6, "three of each role, six serials")
+check(desktop.serial(beside: 0, hdr: true) != desktop.serial && Set((0..<3).flatMap { [desktop.serial(beside: $0), desktop.serial(beside: $0, hdr: true)] }).count == 6,
+      "an HDR display is another one to macOS, whatever stands beside it")
 // The guard's marker names the role, and the next launch reads it (DisplayMakeGuard.parse, launchLine).
 let when = Date(timeIntervalSince1970: 1_800_000_000)
 for role in SillDisplayRole.allCases {
@@ -71,8 +73,8 @@ for f in hostFiles where f != "VirtualDisplay.swift" {
 check(makers == ["SillDisplays.swift 1", "VirtualDisplaySelfTest.swift 1"],
       "a display made only in SillDisplays.make and the self test: \(makers)")
 check(manager.contains("d = try VirtualDisplay(name: role.name, widthPt: widthPt, heightPt: heightPt, scale: scale, refreshHz: refreshHz,\n"
-                       + "                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside), otherModes: otherModes,\n"
-                       + "                                   backing: backing)"),
+                       + "                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside, hdr: hdr), otherModes: otherModes,\n"
+                       + "                                   backing: backing, hdr: hdr)"),
       "SillDisplays.make makes each display with its role's identity, and the modes and backing it is asked for")
 // The guard for #380 around every make: the marker written with the make's number, and taken back by that make's own end
 // alone (DisplayMakeGuard.Store): it threw, it never came up, its display went, or Sill has lived with it.
@@ -97,7 +99,7 @@ check(occurrences("await displays.waitUntilUp(", stageSource) == 1 && occurrence
       && !stageSource.contains(".waitUntilOnline(") && !coordinator.contains(".waitUntilOnline("), "every display is waited for where its number is looked at")
 check(manager.contains("        while let other = await sharingOnceNumbered(d, as: role) {\n            guard DisplayNumbers.again(after: count), mayMake() else {"),
       "one more is made while it shares, as often as the rule says, and never on a Mac locked meanwhile")
-check(manager.contains("backing: d.backing, beside: count) else {"), "at the same size, rate and backing, with a serial of its own")
+check(manager.contains("backing: d.backing, beside: count, hdr: d.hdr) else {"), "at the same size, rate and backing, HDR as it was, with a serial of its own")
 check(manager.contains("            sharers[role, default: []].append(d)\n            (d, count) = (next, count + 1)\n") && !manager.contains("            d.destroy()\n            (d, count)"),
       "the one that shares stays until the next is up: the number goes by how many are there")
 check(manager.contains("        dropSharers(role)\n        guard let d = made.removeValue(forKey: role) else {") && manager.contains("        dropSharers(role)\n        goes(role)\n        handler()"),
@@ -162,7 +164,7 @@ check(coordinator.contains("let said = testHeadlessMade && headlessDisplay == ni
 // The Virtual Desktop (phase 2b's commit 8): the same role's display, made, waited for, listed and removed there.
 check(coordinator.contains("made = try displays.make(.desktop, widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, refreshHz: Double(hz),"),
       "the Virtual Desktop is made by SillDisplays, as the Desktop's display")
-check(coordinator.contains("refreshHz: Double(hz),\n                                     backing: (backing.wide, backing.high))")
+check(coordinator.contains("refreshHz: Double(hz),\n                                     backing: (backing.wide, backing.high), hdr: hdr)")
       && coordinator.contains("let backing = VirtualDesktopSize.backing(made: asked, follows: follows)"),
       "the Virtual Desktop is made with the backing its follow in place needs (VirtualDesktopSize.backing)")
 // Rule A (Noah, 2026-11-24): its size is the space the device's picture has, the viewport's panel, as the stage fits a

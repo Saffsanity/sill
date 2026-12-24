@@ -367,9 +367,31 @@ do {
     var refused = h; refused.answering = 3
     check(u.receive(refused) == [.fillPicture, .maxFPS] && u.displayed?.fillPicture == false, "refused: back, and reported")
     check(HostSettingsChange(virtualDisplay: true).fields == [.virtualDisplay] && HostSettingsChange.fillPicture(true).fields == [.fillPicture]
-          && SettingsField.allCases.count == 10, "ten settings, each its own field")
+          && SettingsField.allCases.count == 11, "eleven settings, each its own field")
     check(HostSettingsChange.fillPicture(true).adding(.fillPicture(false)).fillPicture == false
           && HostSettingsChange.fillPicture(false).adding(HostSettingsChange(maxFPS: 60)).fillPicture == false, "adding: the newer pick's, and kept beside another's")
+}
+// HDR, the eleventh field (a trial): optional (a Mac that can't stream it does not report it), a paired session's alone.
+do {
+    // On a paired session, so that rule 9 alone holds it back and not rule 11.
+    var without = st(base); without.sessionPaired = true
+    var l = SettingsLedger(); _ = l.receive(dec(HostSettingsState.self, enc(without))!)
+    check(l.pick(.hdr("pq"), token: 1, now: 0) == nil && l.pending.isEmpty, "rule 9: HDR against a Mac that does not report it sends nothing")
+    var can = base; can.hdr = "off"
+    for paired in [nil, false] as [Bool?] {
+        var s = st(can); s.sessionPaired = paired
+        var u = SettingsLedger(); _ = u.receive(dec(HostSettingsState.self, enc(s))!)
+        check(u.pick(.hdr("pq"), token: 1, now: 0) == nil && u.displayed?.hdr == "off", "rule 11: HDR on a session not said to be paired sends nothing")
+    }
+    var s = st(can); s.sessionPaired = true
+    var u = SettingsLedger(); _ = u.receive(dec(HostSettingsState.self, enc(s))!)
+    check(u.pick(.hdr("off"), token: 1, now: 0) == nil, "a pick of what shows sends nothing")
+    var wants = HostSettingsChange(token: 2); wants.hdr = "hlg"
+    check(u.pick(.hdr("hlg"), token: 2, now: 0) == wants && u.displayed?.hdr == "hlg" && u.pendingSince(.hdr) == 0, "exactly its field, shown at once")
+    s.answering = 2
+    check(u.receive(s) == [.hdr] && u.displayed?.hdr == "off", "refused: back, and reported")
+    check(HostSettingsChange.hdr("pq").fields == [.hdr] && HostSettingsChange.hdr("pq").adding(.hdr("off")).hdr == "off"
+          && HostSettingsChange.hdr("pq").adding(HostSettingsChange(maxFPS: 60)).hdr == "pq", "its own field; adding: the newer pick's, and kept beside another's")
 }
 // Send Audio, the seventh field (optional: a host without sound does not report it; `base` is one).
 do {   // rule 9: a host without sound is never sent it
@@ -413,7 +435,7 @@ do {   // wire shapes and tolerance
     print("     state:  " + String(data: enc(st(base)), encoding: .utf8)!)
     encoder.outputFormatting = []
     check(String(data: enc(HostSettingsChange(bitrate: 1)), encoding: .utf8) == #"{"bitrate":1}"#, "nil fields are left out of the JSON")
-    let newer = #"{"settings":{"maxFPS":60,"bitrate":8000000,"captureScale":1,"prioritizeSpeed":true,"virtualDisplay":false,"hdr":true},"persistent":false,"virtualDisplayAvailable":false,"softwareEncoder":false,"editable":false,"stream":{"width":1,"height":2,"fps":60,"mbps":8,"onVirtualDisplay":false,"codec":"x"},"answering":3}"#
+    let newer = #"{"settings":{"maxFPS":60,"bitrate":8000000,"captureScale":1,"prioritizeSpeed":true,"virtualDisplay":false,"later":true},"persistent":false,"virtualDisplayAvailable":false,"softwareEncoder":false,"editable":false,"stream":{"width":1,"height":2,"fps":60,"mbps":8,"onVirtualDisplay":false,"codec":"x"},"answering":3}"#
     check(dec(HostSettingsState.self, Data(newer.utf8))?.answering == 3, "a newer host's extra keys are ignored")
     check(dec(HostSettingsChange.self, Data(#"{"bitrate":8000000}"#.utf8))?.token == nil, "a change without a token decodes (test clients)")
     check(dec(HostSettingsChange.self, Data(#"{"token":2,"bitrate":8000000,"sharpen":3}"#.utf8))?.bitrate == 8_000_000, "a newer device's extra keys are ignored")

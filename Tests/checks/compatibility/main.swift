@@ -847,6 +847,28 @@ check(fillOff.applied(to: filling).fillPicture == false && HostSettingsChange(ma
       && fillOff.applied(to: filling).virtualDisplay == true, "applied(to:) lays fillPicture over the settings, and keeps it when the change has none")
 check(Wire.decode(OldChange.self, from: Wire.encode(fillOff)) == OldChange(token: 7), "an older host reads it as an empty change")
 
+// HDR (a trial, HDR.swift): the hello's `hdr`, kind 16's `settings.hdr` and `hdr`, kind 17's `hdr`: optional all, left out by
+// a side without them, skipped by an older one.
+var light = filling
+check(light.hdr == nil && !json(light).contains("hdr"), "settings from a Mac that can't stream HDR carry none")
+light.hdr = "pq"
+check(json(light).contains(#""hdr":"pq""#) && Wire.decode(StreamSettings.self, from: Wire.encode(light)) == light, "kind 16's settings carry hdr and round-trip")
+check(Wire.decode(SettingsBeforeFill.self, from: Wire.encode(light)) == SettingsBeforeFill(maxFPS: 120, virtualDisplay: true, virtualDesktopApps: true),
+      "a device from before it reads the settings and skips hdr")
+var toHLG = HostSettingsChange(token: 8)
+toHLG.hdr = "hlg"
+check(toHLG.applied(to: light).hdr == "hlg" && HostSettingsChange(maxFPS: 60).applied(to: light).hdr == "pq", "applied(to:) lays hdr over the settings, and keeps it when the change has none")
+check(!toHLG.isEmpty && json(toHLG) == #"{"hdr":"hlg","token":8}"#, "kind 17 with it alone is not empty: \(json(toHLG))")
+check(Wire.decode(OldChange.self, from: Wire.encode(toHLG)) == OldChange(token: 8), "an older host reads it as an empty change")
+check(json(HDRState(running: "pq")) == #"{"running":"pq"}"# && json(HDRState(running: "hlg", without: "iPad mini", keepsUpAt: 90)) == #"{"keepsUpAt":90,"running":"hlg","without":"iPad mini"}"#,
+      "kind 16's hdr under its wire names")
+check(HDRState(running: "later").runs == .off && HDRState(running: "hlg").runs == .hlg, "a curve this device does not know reads as none")
+var plainHello = Hello(appVersion: "1.0")
+check(!json(plainHello).contains("hdr") && !HDRWire.deviceTakes(plainHello.hdr), "a hello without it: no 10-bit picture")
+plainHello.hdr = HDRWire.generation
+check(json(plainHello).contains(#""hdr":1"#) && HDRWire.deviceTakes(Wire.decode(Hello.self, from: Wire.encode(plainHello))?.hdr) && HDRWire.deviceTakes(2) && !HDRWire.deviceTakes(0),
+      "a hello with it, and a later generation: a 10-bit picture")
+
 // A window in the Mac's own full screen (issues #422, #457): the window list says so of it, true or nothing, set after the
 // initializer. Additive: an older host's window decodes with it nil and an older device's reader skips it. And what a
 // device makes of it: the green light's words and picture, and VoiceOver's.
