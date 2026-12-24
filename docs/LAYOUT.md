@@ -2436,6 +2436,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `basicsSince`, 2; `upgraded`: 0.6's memory keeps its basics and owes What's
   New, an older one or none shows the basics once more), what a session decided
   and the reconnect's, a rotation mid-run, the crease, where the card goes,
+  whether its shadow would fall on what it points at (`shades`: then none),
   every word, with `TourFeatures`, what this Mac and this device have, the
   switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift,
   FullScreenPolicy, TouchMode and AppIconChoice, Trackpad mode's picture card
@@ -2465,7 +2466,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `keepsDecodedPicture`; whether Disconnect asks the Mac for a keyframe
   first, `freshPicture`, every Mac whatever version it says; group names,
   `Sill.macGroups`, and the sections' order; a superseded record's group; the
-  pictures' file names; pure, with KeyframeRecovery's spacing,
+  pictures' file names; the tiles' places, `tileFrames`, a row's all as tall as
+  its tallest, drawn by ContentView's `TileGrid`; pure, with KeyframeRecovery's spacing,
   `Tests/checks/connection-list`; pbxproj AF01/FF01). ConnectScreen draws them
   (the switch beside the title, the tiles, a saved Mac's Group menu and New
   Group…), StreamClient+Remote keeps them (`savePreview` with complete file
