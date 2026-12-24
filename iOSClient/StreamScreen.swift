@@ -3965,8 +3965,7 @@ struct AppDrawer: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 18))
                 .foregroundStyle(Palette.muted)
-            TextField("", text: $search,
-                      prompt: Text("Search apps on \(client.macName)").foregroundColor(Palette.muted))
+            TextField("", text: $search)
                 .font(.system(size: 15))
                 .foregroundStyle(Palette.text)
                 .textFieldStyle(.plain)
@@ -3975,6 +3974,21 @@ struct AppDrawer: View {
                 .submitLabel(.search)
                 .accessibilityLabel("Search apps on this Mac")
                 .focused($searchFocused)
+                // Its placeholder, whole or shorter, never cut short: the sort button takes some of its room (a phone in
+                // Display Zoom, a Mac of a long name).
+                .background(alignment: .leading) {
+                    if search.isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            Text("Search apps on \(client.macName)")
+                            Text("Search apps")
+                        }
+                        .font(.system(size: 15))
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
         }
         .frame(height: 48)
         .padding(.horizontal, 14)
