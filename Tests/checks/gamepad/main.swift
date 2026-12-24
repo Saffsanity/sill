@@ -713,7 +713,18 @@ let held: [Held] = [
     Held(name: "an iPhone SE sideways", window: CGSize(width: 667, height: 375), safe: insets(0, 0, 0, 0), layout: narrowBar, place: CGRect(x: 8, y: 86, width: 651, height: 281)),
     Held(name: "an iPad sideways", window: CGSize(width: 1366, height: 1024), safe: insets(32, 0, 20, 0), layout: wideBar, place: CGRect(x: 8, y: 126, width: 1350, height: 890)),
     Held(name: "an iPad upright", window: CGSize(width: 1024, height: 1366), safe: insets(32, 0, 20, 0), layout: halves, place: CGRect(x: 14, y: 857, width: 996, height: 487)),
-    Held(name: "an iPad's narrow window", window: CGSize(width: 507, height: 1024), safe: insets(32, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 716, width: 479, height: 292))]
+    Held(name: "an iPad's narrow window", window: CGSize(width: 507, height: 1024), safe: insets(32, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 716, width: 479, height: 292)),
+    // The windows of the photos of 2026-12-24 (safe area 24 over, 20 under): under half of them the controller had 156 and 201
+    // points of height, and its controls lay on one another. The picture gives it 290 (347 across) and 224 (533 across).
+    Held(name: "an iPad mini's narrowest window", window: CGSize(width: 375, height: 744), safe: insets(24, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 438, width: 347, height: 290)),
+    Held(name: "an iPad Pro's narrowest window", window: CGSize(width: 375, height: 834), safe: insets(24, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 528, width: 347, height: 290)),
+    Held(name: "an iPad mini's half window", window: CGSize(width: 561, height: 744), safe: insets(24, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 504, width: 533, height: 224)),
+    // As it was: it fits under half of it.
+    Held(name: "an iPad Pro's half window", window: CGSize(width: 600, height: 834), safe: insets(24, 0, 20, 0), layout: halves, place: CGRect(x: 14, y: 587, width: 572, height: 225)),
+    Held(name: "an iPad mini upright", window: CGSize(width: 744, height: 1133), safe: insets(24, 0, 20, 0), layout: halves, place: CGRect(x: 14, y: 737, width: 716, height: 374)),
+    Held(name: "an iPad mini sideways", window: CGSize(width: 1133, height: 744), safe: insets(24, 0, 20, 0), layout: wideBar, place: CGRect(x: 8, y: 118, width: 1117, height: 618)),
+    Held(name: "an iPad Pro upright", window: CGSize(width: 834, height: 1210), safe: insets(24, 0, 20, 0), layout: halves, place: CGRect(x: 14, y: 775, width: 806, height: 413)),
+    Held(name: "an iPad Pro sideways", window: CGSize(width: 1210, height: 834), safe: insets(24, 0, 20, 0), layout: wideBar, place: CGRect(x: 8, y: 118, width: 1194, height: 708))]
 for h in held { for side in L.Side.allCases {
     let shown = h.stands(hidden: false, side), full = h.stands(hidden: true, side), cs = shown.controls
     let sideways: Bool
@@ -798,10 +809,89 @@ do {
     tall.layout = .halves(controls: 180, side: 14, foot: 22, aspect: 0.7)
     check(tall.stands(hidden: false, .row).rect.minY > 700, "a tall picture's trackpad begins lower")
     // The line that says why no game has it has room in every pose of the Duo and on an iPad.
-    for name in ["the Duo open flat, sideways", "the Duo's book pose", "the Duo open flat, upright", "the Duo's laptop pose", "the cover upright", "the cover sideways", "an iPad sideways", "an iPad upright"] {
+    for name in ["the Duo open flat, sideways", "the Duo's book pose", "the Duo open flat, upright", "the Duo's laptop pose", "the cover upright", "the cover sideways", "an iPad sideways", "an iPad upright",
+                 "an iPad mini's narrowest window", "an iPad Pro's narrowest window", "an iPad mini's half window"] {
         let s = stands(name).1
         check(R.note(controls: s.controls, fold: s.fold, style: s.style) != nil, "\(name): room for the line")
     }
+}
+
+// MARK: No control on another, in any window (the photos of 2026-12-24)
+
+/// Every control there once, inside `area` and off every other. `least`: at its least size or larger, the usual gap apart.
+func checkClear(_ cs: [L.Control], area: CGRect, least: Bool, _ what: String) {
+    check(cs.count == 15, "\(what): every control (\(cs.count))")
+    for c in cs {
+        check(area.insetBy(dx: -0.01, dy: -0.01).contains(c.frame), "\(what): \(c.label) inside (\(c.frame) in \(area))")
+        check(c.hit.width >= L.minHit && c.hit.height >= L.minHit, "\(what): \(c.label) 44 points to the touch")
+        check(L.control(at: c.center, in: cs).map { cs[$0].kind } == c.kind, "\(what): a touch on \(c.label) takes it")
+    }
+    for i in cs.indices { for j in cs.indices where j > i {
+        check(L.apart(cs[i], cs[j]) >= (least ? L.tightGap - 0.5 : 2), "\(what): \(cs[i].label) off \(cs[j].label) (\(L.apart(cs[i], cs[j])))")
+    }}
+    if least, cs.count == 15 { check(cs[3].radius >= L.Sizes.least.face && cs[0].radius >= L.Sizes.least.stick, "\(what): none under its least size (\(cs[3].radius), \(cs[0].radius))") }
+}
+func checkClear(_ s: R.Standing, least: Bool, _ what: String) {
+    checkClear(s.controls, area: CGRect(x: s.insets.left, y: s.insets.top, width: s.rect.width - s.insets.left - s.insets.right,
+                                        height: s.rect.height - s.insets.top - s.insets.bottom), least: least, what)
+}
+/// The layout a window of an iPad's gets (DuoLayout.of: upright under 600 points across the narrow halves; on its side under 560
+/// tall the lower bar), with `top` and `foot` of safe area.
+func padWindow(_ w: CGFloat, _ h: CGFloat, top: CGFloat = 24, foot: CGFloat = 20) -> R.Standing {
+    let size = CGSize(width: w, height: h - top)
+    let layout = size.width > size.height ? (size.height < 560 ? narrowBar : wideBar) : (size.width < 600 ? narrowHalves : halves)
+    return R.standing(R.Screen(size: size, hidden: false, safe: insets(top, 0, foot, 0)), layout)
+}
+// Every window an iPad can give Sill, 320 points across to a large iPad's whole screen: at its least size or larger in every one
+// 650 points tall or taller (an iPad's shortest screen is 744) and in every one on its side 384 or taller; in a shorter one
+// smaller, never on one another.
+var windows = 0, smallest: CGFloat = 99
+for w in stride(from: 320.0, through: 1376, by: 11) { for h in stride(from: 400.0, through: 1376, by: 16) {
+    for (top, foot) in [(24.0, 20.0), (32, 25), (0, 0)] {
+        let s = padWindow(w, h, top: top, foot: foot), before = failures
+        checkClear(s, least: w > h - top ? h >= 384 : h >= 650, "an iPad's window, \(Int(w))×\(Int(h)), \(Int(top)) over, \(Int(foot)) under")
+        smallest = min(smallest, s.controls.count > 3 ? s.controls[3].radius : 0)
+        windows += 1
+        if failures > before + 5 { break }
+    }
+}}
+print("gamepad: \(windows) iPad windows, the smallest face button \((2 * smallest).rounded()) points across")
+// Where the picture gives way: only on an iPad, only where the controller needs it, and never more than that.
+for (name, w, h, side, controls) in [("the mini's narrowest", 375.0, 720.0, 14.0, 204.0), ("the mini's half", 561, 720, 14, 204), ("the Pro's half", 600, 810, 14, 180),
+                                     ("the mini upright", 744, 1109, 14, 180), ("a short one", 450, 460, 14, 204)] {
+    let size = CGSize(width: w, height: h), natural = DuoPosture.portraitSplit(size, .inferred, aspect: 1.6, controls: controls)
+    let split = R.halves(natural, size: size, fold: .inferred, controls: controls, side: side), room = h - split.controls - controls, need = R.leastRoom(width: w - 2 * side)
+    check(split.picture == split.controls && split.picture <= natural.picture && split.picture >= 100, "\(name): the picture no larger than half, no smaller than a strip (\(split))")
+    check(split == natural ? room >= need : (abs(room - need) < 1.01 || split.picture == 100), "\(name): the room the controller needs and no more (\(room), \(need))")
+    for fold in [FoldInfo.known(nil), .known(CGRect(x: 0, y: h / 2 - 20, width: w, height: 40))] {
+        check(R.halves(natural, size: size, fold: fold, controls: controls, side: side) == natural, "\(name): on the Duo the halves split where its hinge says")
+    }
+}
+check(R.leastRoom(width: 300) == 290 && R.leastRoom(width: 350) == 290 && R.leastRoom(width: 420) == 224 && R.leastRoom(width: 900) == 224 && R.leastRoom(width: 385) == 257, "the room by the place's width")
+// The narrowest window's picture is nearly all an iPhone's of its width has across it (16:10: 240 points with its margins).
+check(padWindow(375, 744).rect.minY + 16 - 204 >= 226, "the mini's narrowest window: the picture keeps 226 points")
+// Every iPhone, upright (the keyboard down) and on its side.
+for (name, w, h, top, foot, sides) in [("SE", 375.0, 667.0, 20.0, 0.0, 0.0), ("13 mini", 375, 812, 50, 34, 50), ("16e", 390, 844, 47, 34, 47), ("16", 393, 852, 59, 34, 59),
+                                       ("17", 402, 874, 62, 34, 62), ("Air", 420, 912, 68, 34, 68), ("14 Plus", 428, 926, 47, 34, 47), ("16 Plus", 430, 932, 59, 34, 59),
+                                       ("17 Pro Max", 440, 956, 62, 34, 62)] {
+    let up = R.standing(R.Screen(size: CGSize(width: w, height: h - top), hidden: false, safe: insets(top, 0, foot, 0)), upright)
+    checkClear(up, least: true, "iPhone \(name) upright")
+    let across = R.Screen(size: CGSize(width: h - 2 * sides, height: w), hidden: false, safe: insets(0, sides, foot == 0 ? 0 : 21, sides))
+    checkClear(R.standing(across, narrowBar), least: true, "iPhone \(name) on its side")
+}
+// Smaller than everything's least, either way: the whole arrangement smaller, its parts still apart and inside, off the fold.
+for side in [L.Style.upright, .side(.row)] {
+    for w in stride(from: 180.0, through: 700, by: 40) { for h in stride(from: 120.0, through: 280, by: 20) {
+        let size = CGSize(width: w, height: h), keep = insets(3, 2, 8, 0)
+        checkClear(L.controls(size: size, insets: keep, style: side), area: CGRect(x: 2, y: 3, width: w - 2, height: h - 11), least: false, "\(side), \(Int(w))×\(Int(h))")
+    }}
+}
+do {
+    let fold = CGRect(x: 230, y: 0, width: 40, height: 150), size = CGSize(width: 500, height: 150)
+    let cs = L.controls(size: size, fold: fold)
+    checkClear(cs, area: CGRect(origin: .zero, size: size), least: false, "a short place with a fold")
+    for c in cs { check(!c.frame.intersects(fold), "a short place: \(c.label) off the fold") }
+    check(L.controls(size: CGSize(width: 40, height: 30)).isEmpty, "nothing where no thumb could use it")
 }
 // Upright the line is under View and Menu, or, where those took the middle, between the shoulders on the wider iPhones; else
 // Settings alone says it.

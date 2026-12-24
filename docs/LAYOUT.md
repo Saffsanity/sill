@@ -2401,7 +2401,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the picture and the
   trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
   `TouchPadRoom` (pure: where the touch controller stands on every screen, the same in and out of Full Screen, what it
-  keeps clear of there, from edge to edge on the Duo's cover but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
+  keeps clear of there, from edge to edge on the Duo's cover but for the camera, how much an iPad's small window gives it, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
   `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it is on,
   `TouchPadView` its UIKit view; the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the

@@ -148,16 +148,34 @@ enum TouchPadLayout {
     /// Every control in an area of `size` in `style`, clear of `insets` and of `fold` (the Duo's fold down the middle in the
     /// book pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
     /// rows as `Style.rows`, `margins` in their order (TouchPadRoom says which). Everything fits from 375 by 220 points
-    /// (350 by 260, 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
-    /// fit short); in a smaller one, the least, tight, as it falls.
+    /// (350 by 260, 290 by 280), and every real area but a very small iPad window's is larger: TouchPadRoom.halves sees to
+    /// that in an iPad's window. In a smaller one the whole arrangement is drawn smaller (`shrunk`): never one control on
+    /// another, never one outside the area.
     static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
                          style: Style = .upright) -> [Control] {
         // First with the sticks no more than a third of the way in (two thumbs' room between them, as the sketch's), then
         // wherever they fit.
         controls(size: size, insets: insets, fold: fold, margins: margins, style: style, roomyOnly: true)
             ?? controls(size: size, insets: insets, fold: fold, margins: margins, style: style, roomyOnly: false)
-            ?? arrange(.least, rows: Rows(stacked: false, viewBetween: false), style: style, margin: tightMargin, gap: tightGap,
-                       size: size, insets: insets, fold: fold, force: true) ?? []
+            ?? shrunk(size: size, insets: insets, fold: fold, margins: margins, style: style)
+    }
+
+    /// The arrangement for an area too small for the least sizes: that of the nearest larger area of the same shape that
+    /// holds them, drawn down to this one. Each touch still takes 44 points where no neighbour is nearer (`control(at:in:)`).
+    /// Nothing in an area no thumb could use (under a quarter of the least).
+    static func shrunk(size: CGSize, insets: Insets, fold: CGRect?, margins: [Margin], style: Style) -> [Control] {
+        for step in 1...60 {
+            let k = 1 + CGFloat(step) * 0.05
+            let larger = Insets(top: insets.top * k, left: insets.left * k, bottom: insets.bottom * k, right: insets.right * k)
+            let band = fold.map { CGRect(x: $0.minX * k, y: $0.minY * k, width: $0.width * k, height: $0.height * k) }
+            guard let cs = controls(size: CGSize(width: size.width * k, height: size.height * k), insets: larger, fold: band,
+                                    margins: margins, style: style, roomyOnly: false) else { continue }
+            return cs.map { c in
+                let frame = CGRect(x: c.frame.minX / k, y: c.frame.minY / k, width: c.frame.width / k, height: c.frame.height / k)
+                return Control(kind: c.kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: c.label, round: c.round)
+            }
+        }
+        return []
     }
 
     /// The largest arrangement that fits with the sticks no more than a third of the way in (`roomyOnly`), or anywhere they
@@ -181,12 +199,12 @@ enum TouchPadLayout {
     /// closer than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons or past the middle
     /// or onto the fold.
     static func arrange(_ z: Sizes, rows: Rows, style: Style = .upright, margin m: CGFloat, gap g: CGFloat, size: CGSize,
-                        insets: Insets, fold: CGRect?, roomy: Bool = false, force: Bool = false) -> [Control]? {
+                        insets: Insets, fold: CGRect?, roomy: Bool = false) -> [Control]? {
         // View and Menu leave the top only where nothing else fits, never for the sticks' room.
         if roomy && rows.viewBetween { return nil }
         let left = insets.left + m, right = size.width - insets.right - m
         let top = insets.top + m, bottom = size.height - insets.bottom - m
-        guard right - left > 0, bottom - top > 0 else { return force ? [] : nil }
+        guard right - left > 0, bottom - top > 0 else { return nil }
         let h = bottom - top
         // The middle the two sides keep clear of: the fold's band, or the area's middle.
         let mid = fold?.midX ?? (left + right) / 2
@@ -227,7 +245,7 @@ enum TouchPadLayout {
         }
         var outerY = max(highest, level)
         while least(outerY) > limit && outerY - 4 >= highest { outerY -= 4 }
-        guard force || (stickY >= outerY && least(outerY) <= limit) else { return nil }
+        guard stickY >= outerY && least(outerY) <= limit else { return nil }
         // About a quarter of the area in where there is room, as a controller's are; on its side never more than two gaps
         // past the least, so a large iPad's stay by its corners.
         let quarter = (right - left) * 0.27
@@ -267,7 +285,7 @@ enum TouchPadLayout {
         out.append(circle(.button(.view), CGPoint(x: viewX, y: smallY), z.small, "View"))
         out.append(circle(.button(.menu), CGPoint(x: menuX, y: smallY), z.small, "Menu"))
         let area = CGRect(x: left, y: top, width: right - left, height: h)
-        if !force { guard fits(out, area: area, gap: g) else { return nil } }
+        guard fits(out, area: area, gap: g) else { return nil }
         // L3 and R3, last: the first place round the sticks that has room for both.
         func clicks(_ angle: CGFloat) -> [Control] {
             let away = z.stick + g + z.small, dx = away * cos(angle * .pi / 180), dy = away * sin(angle * .pi / 180)
@@ -279,7 +297,7 @@ enum TouchPadLayout {
             guard two[0].frame.maxX <= clearLeft - g / 2, two[1].frame.minX >= clearRight + g / 2 else { continue }
             if fits(out + two, area: area, gap: g) { return out + two }
         }
-        return force ? out + clicks(clickAngles[0]) : nil
+        return nil
     }
 
     /// Where L3 may sit round the left stick, in the order tried, in degrees from the way to the middle, up: at the stick's
