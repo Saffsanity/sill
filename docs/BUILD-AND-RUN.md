@@ -561,7 +561,10 @@ answers `shown`), `-SillOverlayCode <digits>` (Pair This iPad…'s ask, then
 that code, on a TLS session at home) and `-SillNoAutoDesktop 1` (the device
 never picks the Desktop by itself: a live gate streams nothing); `xcrun
 simctl openurl <udid> 'sill://pair…'` shows the link's confirmation after the
-system's "Open in Sill?". `-Sill.directWirelessMacs '("Mac mini")'` (seeds the
+system's "Open in Sill?"; `'sill://connect?mac=<Mac ID>'` opens a saved Mac (#431), and with
+`&open=virtual` or `&open=last` what a widget chose (QuickOpenPolicy; the log says `quick open: …`).
+Sill's widgets and its control (the SillWidgets extension, built and embedded with the Sill scheme) can
+be seen only on a Home Screen, Lock Screen or Control Center: harness photos cannot show them. `-Sill.directWirelessMacs '("Mac mini")'` (seeds the
 device's memory of Macs with Direct Wireless on for one run; `'()'` empties it),
 `-SillConnect 127.0.0.1:PORT`
 (connect by address, also in the normal app: the only way to reach the

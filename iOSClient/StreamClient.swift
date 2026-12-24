@@ -204,6 +204,15 @@ final class StreamClient: ObservableObject {
     /// A sill://pair link from outside the app (Camera, Messages, simctl openurl): never acted on
     /// until the person confirms it.
     @Published var pendingLink: PairLink?
+    @Published var connectionLinkPrompt: ConnectionLinkPrompt?
+    /// A confirmed target waiting for local discovery or for Disconnect to finish.
+    var pendingConnectionLinkMacID: String?
+    /// What a widget or the control chose to open on that Mac, waiting on its session's lists (QuickOpenPolicy,
+    /// `quickOpenNow`). A pick of the person's own ends it.
+    var pendingQuickOpen: QuickOpenPolicy.Pending?
+    /// The window this device watched last on each saved Mac (QuickOpenPolicy.LastWindow), in the app's own
+    /// defaults: what a widget's Last Window opens (StreamClient+QuickOpen).
+    var lastWindows = QuickOpenPolicy.decodeLastWindows(UserDefaults.standard.string(forKey: QuickOpenPolicy.lastWindowsKey))
 
     // Pairing at home (StreamClient+Home.swift). Published on main.
     /// The ask a tap on a row that pairs first made, and what the Mac answered; the home card
@@ -841,7 +850,7 @@ final class StreamClient: ObservableObject {
 
     // Sessions and reconnecting (main thread; StreamClient+Remote.swift).
     /// Why a remote dial was made: its failure copy and its retries depend on it.
-    enum DialReason: Equatable { case tap, automatic, connectRemotely, afterPairing, launchArgument }
+    enum DialReason: Equatable { case tap, automatic, connectRemotely, afterPairing, launchArgument, connectionLink }
 
     /// The current connection's facts: set when it starts, cleared when it ends.
     struct Session {
@@ -1242,6 +1251,8 @@ final class StreamClient: ObservableObject {
         sound.onRouteMuted = { [weak self] in self?.headphonesOut() }
         // The picture's window going away and coming back (KeyframeRecovery).
         observePictureActivation()
+        // The widgets' and the control's list of saved Macs, for a device that paired before they came.
+        publishWidgetMacs()
     }
 
     // MARK: - The picture's recovery
@@ -1729,6 +1740,7 @@ final class StreamClient: ObservableObject {
     func discoveryChanged() {
         recomputeMacs()
         updateDiscovery()
+        continueConnectionLink()
         reconnectIfListed()
         moveToNetworkIfListed()
         followBestPath()
@@ -1972,6 +1984,8 @@ final class StreamClient: ObservableObject {
     /// the saved Mac's addresses through the remote door. At home the row's door decides the rest
     /// (`dial`): a pinned session, the ask, a session on an open door, a plain one, or nothing.
     func connect(to mac: FoundMac) {
+        pendingConnectionLinkMacID = nil
+        pendingQuickOpen = nil
         #if DEBUG
         if mockDiscovery {
             switch mac.route {
@@ -3692,6 +3706,8 @@ final class StreamClient: ObservableObject {
     /// meanwhile the stream screen stays, and a second tap does nothing. A Mac from before kind 44 skips
     /// the ask: its picture is the keyframe kept, 300 ms later.
     func disconnect() {
+        pendingConnectionLinkMacID = nil
+        pendingQuickOpen = nil
         guard freshPictureWait == nil else { return }
         switch freshPictureOnLeaving() {
         case .stored:
@@ -3712,6 +3728,7 @@ final class StreamClient: ObservableObject {
         c?.cancel()
         tearDown(status: Self.lookingOnNetwork)
         updateDiscovery()
+        continueConnectionLink()
     }
 
     /// Disconnect waiting for its keyframe (`waitForFreshKeyframe`): the wait's token. Main thread.
@@ -4039,6 +4056,7 @@ final class StreamClient: ObservableObject {
     /// answers with a fresh window list. It counts for the tour as something happening.
     func select(_ source: StreamSource) {
         noteAction()
+        pendingQuickOpen = nil      // the person's pick ends a widget's (QuickOpenPolicy)
         request(source)
     }
 
@@ -4047,6 +4065,7 @@ final class StreamClient: ObservableObject {
     /// Only the button: this device's own Desktop requests and a gesture's go through `select`, so nothing
     /// steps by itself. VoiceOver says where a step lands once the Mac's list shows it.
     func tapDesktop() {
+        pendingQuickOpen = nil      // the person's pick ends a widget's (QuickOpenPolicy)
         guard DesktopDisplays.tapSendsNext(desktopStreams: active == .desktop, displays: hostDesktopDisplays,
                                            current: hostDesktopDisplay) else {
             select(.desktop)
@@ -4094,6 +4113,34 @@ final class StreamClient: ObservableObject {
         // Layout harness (mock, no connection): show the pick locally so taps can be checked.
         if connection == nil { DispatchQueue.main.async { self.active = source } }
         #endif
+    }
+
+    /// A widget's or the control's open (QuickOpenPolicy) against the latest list of its Mac's session: true when it
+    /// asked for a source, and the auto Desktop then leaves this list alone. Main thread.
+    @discardableResult
+    func quickOpenNow() -> Bool {
+        guard let pending = pendingQuickOpen, sessionListed, session?.macID == pending.macID else { return false }
+        let list = QuickOpenPolicy.List(active: active, windows: windows, displays: hostDesktopDisplays,
+                                        shown: hostDesktopDisplay, virtual: hostDesktopVirtual)
+        let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: lastWindows[pending.macID],
+                                                    now: ProcessInfo.processInfo.systemUptime)
+        pendingQuickOpen = next
+        #if DEBUG
+        if action != .none || next == nil { print("quick open: \(pending.choice.rawValue): \(action)\(next == nil ? ", done" : "")") }
+        #endif
+        switch action {
+        case .none:
+            return false
+        case .select(let source):
+            request(source)
+            return true
+        case .stepDesktop:
+            // The Desktop button's step (tapDesktop), not the person's: VoiceOver says where it lands.
+            choicesSent += 1
+            desktopStepSentFrom = (hostDesktopDisplay, Date())
+            sendAfterInput(.nextDisplay, Data())
+            return false
+        }
     }
 
     /// The Desktop on this device's own initiative (DiscoveryPolicy.autoDesktop): a connection's first
@@ -4810,6 +4857,10 @@ final class StreamClient: ObservableObject {
                         return
                     }
                 }
+                // The window watched, kept for a widget's Last Window; then a widget's or the control's open
+                // (QuickOpenPolicy), which goes before the auto Desktop when it asks for a source itself.
+                self.rememberLastWindow(list)
+                if self.quickOpenNow() { return }
                 // The device starts on the Desktop, never on an empty panel (DiscoveryPolicy.autoDesktop):
                 // on the first list of a connection, again when the Mac stopped the Desktop it streamed
                 // (its capture stopped: issue #69), and when the window being watched has closed. Not
