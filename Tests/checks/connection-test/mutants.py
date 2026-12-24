@@ -37,6 +37,8 @@ MUTANTS = [
     ("the picture without its limit", R, "return min(picture, max(1, (bits / (Double(max(mbps, 1)) * 1_000_000)).rounded(.down)))", "return picture"),
     ("a megabyte always waits", R, "min(1 << 20, max(4 * piece, Int(bytesPerSecond * 0.05)))", "1 << 20"),
     ("a burst's slow beginning counted", R, "let from = began + min(0.5, (last.at - began) / 4)", "let from = began"),
+    ("a very quick burst says nothing", R, "static let least = 0.01", "static let least = 0.05"),
+    ("a moment is a speed", R, "static let least = 0.01", "static let least = 0.0"),
     ("the ninth of ten is the worst", R, "* 0.9).rounded(.up)", "* 1.0).rounded(.up)"),
     # The copied text's privacy.
     ("the model copied as it came", R, "s.model = Self.cleanModel(model); ", ""),
@@ -59,7 +61,7 @@ MUTANTS = [
     ("minutes promised", W, "let mb = Limits.most(away: away) / 1_000_000\n            return away ?", "let mb = Limits.most(away: false) / 1_000_000\n            return away ?"),
     # The Mac's turn.
     ("two tests at once", M, "if let owner, owner != who, !expired(now) { return false }", ""),
-    ("a step again", M, "!expired(now), !done.contains(step) else", "!expired(now) else"),
+    ("a step again", M, "(order.firstIndex(of: $0) ?? 0) < i })", "(order.firstIndex(of: $0) ?? 0) <= i })"),
     ("another test's step", M, "guard owner == who, self.test == test, ", "guard owner == who, "),
     ("another device's step", M, "guard owner == who, self.test == test, ", "guard self.test == test, "),
     ("refused speeds done anyway", M, "case .down, .up: guard speedSkip == nil else { return false }", "case .down, .up: break"),

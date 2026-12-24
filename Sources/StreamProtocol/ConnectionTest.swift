@@ -391,6 +391,7 @@ public enum ConnectionTest {
         private var began: Double?
         private var marks: [(at: Double, bytes: Int)] = []
         public private(set) var bytes = 0
+        static let least = 0.01
         public init() {}
         public static func == (a: Burst, b: Burst) -> Bool { a.bytes == b.bytes && a.began == b.began }
 
@@ -401,9 +402,10 @@ public enum ConnectionTest {
             marks.append((at, bytes))
         }
 
-        /// Mb/s over the burst but its first half second (a quarter, of a shorter one); nil for too little to say.
+        /// Mb/s over the burst but its first half second (a quarter, of a shorter one); nil for too little to say. A hundredth of
+        /// a second is enough: a burst ends at 100 MB, which the quickest cable carries in less than a twentieth.
         public var mbps: Double? {
-            guard let began, let last = marks.last, last.at - began >= 0.05 else { return nil }
+            guard let began, let last = marks.last, last.at - began >= Self.least else { return nil }
             let from = began + min(0.5, (last.at - began) / 4)
             guard let start = marks.last(where: { $0.at <= from }), last.at > start.at, last.bytes > start.bytes else { return nil }
             return ConnectionTest.tenth(Double(last.bytes - start.bytes) * 8 / (last.at - start.at) / 1_000_000)

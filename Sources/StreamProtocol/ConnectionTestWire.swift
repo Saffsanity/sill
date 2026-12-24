@@ -136,7 +136,8 @@ public struct ConnectionTestTurn<Owner: Equatable>: Equatable {
 
     /// A later step of the running test, once each and in order, `up` before its `upEnd`; false: ignored.
     public mutating func takes(_ step: Step, from who: Owner, test: Int, now: Double) -> Bool {
-        guard owner == who, self.test == test, !expired(now), !done.contains(step) else { return false }
+        guard owner == who, self.test == test, !expired(now) else { return false }
+        // Every step done comes before this one: never one again, never one back.
         let order = Step.allCases
         guard let i = order.firstIndex(of: step), done.allSatisfy({ (order.firstIndex(of: $0) ?? 0) < i }) else { return false }
         switch step {

@@ -134,6 +134,16 @@ do {
     check(k.plane { Code.read($0, at: .init(x: 20, y: 40, side: 20)) } == nil, "a square down: not read")
     check(k.plane { Code.read($0, at: .init(x: 200, y: 20, side: 20)) } == nil && k.plane { Code.read($0, at: .init(x: 20, y: 100, side: 20)) } == nil
           && k.plane { Code.read($0, at: .init(x: -5, y: 20, side: 20)) } == nil, "past the edge: nothing, and no crash")
+    // A few pixels cut off, though every square's middle is there: not read either.
+    for (w, h, what) in [(17 * 20 + 16, 7 * 20, "right"), (17 * 20 + 40, 5 * 20 + 16, "bottom")] {
+        var cut = Image(w, h, fill: 235)
+        cut.draw(r, x: 20, y: 20, side: 20)
+        check(cut.plane { Code.read($0, at: .init(x: 20, y: 20, side: 20)) } == nil, "cut off at the \(what): not read")
+    }
+    // The first row's runs not as long as each other, though every square's middle is right: no code's row.
+    var uneven = k
+    for y in 20..<40 { for x in 140..<146 { uneven.set(x, y, 235) } }
+    check(uneven.plane { Code.read($0, at: .init(x: 20, y: 20, side: 20)) } == r && uneven.plane { Code.find($0) } == nil, "runs of 26 and 14 among 20s: not taken for a code")
     // Each square in turn neither black nor white: nothing is guessed.
     for c in 0..<17 { for l in 1..<5 {
         var m = k
@@ -159,6 +169,8 @@ do {
     let e = c.estimate(at: 10)
     check(near(e?.offset, -990.002) && near(e?.error, 0.002 + 0.00025), "the quickest less half the round trip: \(String(describing: e))")
     check(near(e?.here(1000), 9.998) && near(e?.there(9.998), 1000), "there and back")
+    c.heard(stamp: 1000.2, at: 10.9); c.wentRound(0.050, at: 10.9)
+    check(c.estimate(at: 10) == e, "nor does a slow one in the same second")
     c.heard(stamp: 1001, at: 11.5); c.wentRound(0.050, at: 11.5)
     check(c.estimate(at: 11) == e, "a slow one changes nothing")
     c.heard(stamp: 1000.5, at: 10.499); c.wentRound(0.002, at: 12)
@@ -220,6 +232,10 @@ do {
           "its parts: \(String(describing: r))")
     check(near(r?.error, 0.00025) && r?.seconds == [40] && r?.unread == 2, "the error, the second, what was not read")
     check(LatencyMath.macPart(s) == 20, "the Mac's part")
+    var odd = s
+    odd.pictures.append(Picture(drawn: 3, toRefresh: 0.5, stamp: 3.9, arrived: 4, decoded: 5, shown: 5.5))
+    let o = LatencyMath.result(odd, clock: c)
+    check(o?.whole == r?.whole && o?.toRefresh == r?.toRefresh && o?.mac == r?.mac && o?.decode == r?.decode && o?.toScreen == r?.toScreen, "one left out takes its parts with it: \(String(describing: o))")
     check(r.map(LatencyMath.lines) == ["By hand: 40.0 ms from drawn to shown (95 in 100 under 40.0, worst 40.0; 1 pictures, 2 not read)",
                                        "   to the Mac's refresh 4.0 · captured and encoded 16.0 (9.0 of it from capture to encoded) · on its way 1.0 (worst 1.0) · decoded 11.0 · to the screen 8.0"], "its words: \(r.map(LatencyMath.lines) ?? [])")
     // The same by iOS's layer, which says nothing of the frame.
@@ -280,6 +296,8 @@ do {
                                        "   to the click on the Mac 20.0 · to the answer drawn 6.0 · to shown 40.0"], "its words: \(t.map(LatencyMath.lines) ?? [])")
     check(LatencyMath.pair(touches, [Answer(clicked: 510, drawn: 510.01, shown: 10.05)], clock: c).isEmpty, "a click long after any finger: not its answer")
     check(LatencyMath.pair(touches, [Answer(clicked: 500.9, drawn: 500.91, shown: 0.95)], clock: c).isEmpty, "a click before any finger")
+    // A second finger down and up between the click and its answer's showing: the first one's answer still.
+    check(LatencyMath.pair([touches[0], Touch(down: 1.11, up: 1.13)], [answers[0]], clock: c).map(\.touch) == [touches[0]], "a finger that lifted after the click: not its answer")
     check(LatencyMath.pair([touches[0]], [answers[0], Answer(clicked: 501.2, drawn: 501.21, shown: 1.25)], clock: c).count == 1, "a finger answers once")
     check(LatencyMath.taps([], clock: c) == nil, "no taps: nothing")
 }
