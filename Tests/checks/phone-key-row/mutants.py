@@ -105,7 +105,7 @@ MUTANTS = [
     ("M60c as far apart as ever", "let close = min(gap, max(room, PhoneKeyRow.leastGap))", "let close = gap"),
     ("M60d always as close as can be", "let close = min(gap, max(room, PhoneKeyRow.leastGap))", "let close = min(gap, PhoneKeyRow.leastGap)"),
     ("M60e caps against each other", "static let leastGap: CGFloat = 5", "static let leastGap: CGFloat = 0"),
-    ("M60f farther apart on an iPad", "let close = min(gap, max(", "let close = max(0, max("),
+    ("M60f farther apart on an iPad", "let close = min(gap, max(room, PhoneKeyRow.leastGap))", "let close = max(0, max(room, PhoneKeyRow.leastGap))"),
     ("M60g Keyboard narrower than the rest", "strip = Strip(rowWidth: max(0, rowWidth - cap - close)", "strip = Strip(rowWidth: max(0, rowWidth - cap)"),
     ("M60h no most", "min(count, most, max(least, fits))", "min(count, max(least, fits))"),
     ("M61 Spotlight's cap always counted", "case .tools(let spotlight): return spotlight ? 2 : 1", "case .tools: return 2"),
