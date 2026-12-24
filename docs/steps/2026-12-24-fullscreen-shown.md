@@ -1,4 +1,4 @@
-**Full Screen from a device goes to the display the device is shown (2026-12-24, branch `fullscreen-shown` from test-build-071-fixes-4 at 5590de9a8).**
+**Full Screen from a device goes to the display the device is shown (2026-12-24, branch `fullscreen-shown`, pull request #639 into main).**
 
 Noah, 2026-12-24, whole: "Also the "Fullscreen" toggle should fullscreen on the display that is being shown to the user, not
 the display the window is currently on. Had a weird issue with that." Sill.log had it (0.7.1 (3214), 01:35): his iPhone Duo
@@ -22,12 +22,13 @@ itself: the window's own button, where it is, as before.
   left to macOS and their homes forgotten. The one in full screen is now asked out first, then all of them go
   (`VirtualDesktopApps.uncovered`).
 
-**Why this branch and not #591's**: the button's code (`press`) is #591's, but the fix also stands on `AppReach` and the Dock's
-windows, which other unmerged branches have; only test-build-071-fixes-4 has them together.
-
-**Verified**: see pull request #639. **Only a real Mac shows**: macOS making a window full screen on a display
+**Verified**: on main (c325b0cff merged in without a conflict; it holds the old tree this branch stood on, and #636):
+`full-screen-where` (51 checks, its 32 mutants caught, one of them, a filled window, only since a case of its own was added),
+`vd-apps` (128, its five new mutants caught), `desktop-pick` (180), `full-screen`, `full-screen-windows`, `full-rate`,
+`virtual-desktop` and `repo-rules` pass, and the host, the CLI and Sill for Mac type-check. Queued
+(next/fullscreen-shown/hold-main.zsh, its output hold-main.log): both release builds, the loopback gates fullscreen (new), bring,
+apps and live, and run-all. **Only a real Mac shows**: macOS making a window full screen on a display
 it was just moved to, the Virtual Desktop's Space following in the picture, a sheet's refusal, how long the slide takes.
 
-**With `apps-open` (2026-12-24, #636 at 6a75ac63d)**, which changed the same function: merged in here, so the two pull requests no longer
-conflict. `AppReach.bring` keeps its order there (forward first, where the window is on that Desktop already); bringing an app
+**With `apps-open` (2026-12-24, #636 at 6a75ac63d)**, which changed the same function: merged in here, and in main since. `AppReach.bring` keeps its order there (forward first, where the window is on that Desktop already); bringing an app
 forward is this branch's `forward(pid:)`, which Full Screen uses too. The test apps have both branches' words.

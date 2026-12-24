@@ -91,6 +91,7 @@ check(m.leaveFullScreen(1) && m.frames[1] == VA.placed(onMonitor, from: area(mon
       "out of full screen: still on the display it was made full screen on, at the place picking it there gives")
 m = mac(onVD)
 check(go(&m, to: monitor) == .shown(from: onVD) && m.frames[1] == monitor, "to the monitor, when that is shown")
+check(m.leaveFullScreen(1) && m.frames[1]?.size == onVD.size, "one smaller than that display: its own size there once out of full screen, never filled")
 m = mac { $0.mute = [1] }
 check(go(&m) == .shown(from: onMonitor), "an app that does not say whether it has full screen: asked")
 m = mac { $0.none = [1] }
