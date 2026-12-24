@@ -189,6 +189,10 @@ check(mac.wins[9]?.own == r(800, 400, 600, 400), "back: window 9, moved on the M
 check(mac.wins[10]?.own.map { DesktopWindowLedger.isOn($0, vdD, among: screens) } == true, "back: window 10, its app's 5 points and all, on it again")
 // …and goes again: window 1 home again, window 9 (on the Mac) forgotten.
 var book2 = DesktopWindowLedger.Book<Int>()
+// Under a window in full screen no list has the others: it is asked out first, then every one of them goes.
+let covered = VA.uncovered([(id: CGWindowID(9), w: 9)], then: [1, 9, 7].map { (id: CGWindowID($0), w: $0) })
+check(covered.map(\.id) == [9, 1, 7] && covered.map(\.w) == [9, 1, 7], "out of full screen first: it, then the others the list has then, each once")
+check(VA.uncovered([(id: CGWindowID(9), w: 9)], then: [(id: CGWindowID, w: Int)]()).map(\.id) == [9], "one on no list for a moment is kept")
 let again = VA.moveAllOut([1, 7].map { (id: CGWindowID($0), w: $0) }, homes: &homes, area: vdArea, mainArea: mainArea, on: &mac, into: &book2)
 check(again.home == 1 && mac.wins[1]?.own == r(356, 210, 800, 600) && Set(homes.frames.keys) == [1],
       "again: window 1 back where it was before it was ever opened there; the rest forgotten (\(again))")
@@ -253,6 +257,10 @@ check(VA.lookedAwayLine(app: "Pages") == "Virtual Desktop: no device looks at it
 
 // MARK: TEST ONLY: a test host's said apps (SILL_TEST_VD_APPS)
 
+do {
+    let f = VA.TestApps.parse("A:open:10x10@0,0:nofull;B:open:10x10@0,0:stays;C:open:10x10@0,0")
+    check(f?.mac.noFullScreen == [9001] && f?.mac.stays == [9002] && f?.mac.fullScreen == [], "test apps: one without full screen, one that says yes and stays")
+}
 let spec = "Notes:closed:1100x700@200,150:1.5; Mail:open:1600x1000@40,60;Pages:closed:never;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3"
 let said = VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": spec], testHost: true, on: true)
 check(said.apps?.apps.map(\.name) == ["Notes", "Mail", "Pages", "Keynote", "Numbers"] && said.apps?.wait == 3, "test apps: five and the wait")
