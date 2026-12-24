@@ -2542,7 +2542,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from the Mac's stamps: the floor, the anchor, the Mac clock's steps, the stop) with
   `RecordingTimeline` (the recorder's order of things: parts, the chain, the clock and the sound
   together, as actions StreamRecorder carries out; A285/F285) and `RecordedSound` (the movie's sound
-  track from the Mac's packets: segments, joins, gaps, overlaps, silence; A286/F286).
+  track from the Mac's packets: segments, joins, gaps, overlaps, silence; A286/F286) with
+  `SoundDecoder` (the recorder's one decoder, the newest epoch's; #643, notlikki's #644).
   `SillDocuments` is the one owner of Documents, which Files shows (Sill Recordings,
   `completeUnlessOpen`; the files work adds its folder there): no other file of the app names the
   Documents directory, and `Tests/checks/recording` fails if one does (A289/F289).
