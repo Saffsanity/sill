@@ -2041,8 +2041,13 @@ struct ConnectScreen: View {
                     Text(title(mac))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Palette.text)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                        // Up to two lines, and a name too long for those cut in its middle, so that its end shows: Macs
+                        // named alike ("Noah's MacBook Pro", "Noah's MacBook Air") differ at the end. Always the lines
+                        // it wants, never fewer for a height a rounding short.
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let word = mac.word {
                         Text(word)
                             .font(.system(size: 12))
