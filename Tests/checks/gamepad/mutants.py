@@ -1,4 +1,4 @@
-"""Mutants of GamepadPolicy.swift, TouchPadLayout.swift and TouchPadRoom.swift (iOSClient): each changes one in one place, is compiled with the check by build.sh
+"""Mutants of GamepadPolicy.swift, TouchPadLayout.swift, TouchPadRoom.swift and TouchPadTrackpad.swift (iOSClient): each changes one in one place, is compiled with the check by build.sh
 and must make the check fail. usage: mutants.py WORKTREE"""
 import concurrent.futures, os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
@@ -264,6 +264,22 @@ MUTANTS += [(F, *m) for m in [
     ("on its side the line on View", "inRow ? max(view.maxX, dpad.maxX)", "inRow ? dpad.maxX"),
     ("on its side the line on the sticks", "min(stick.minY, inRow ? .infinity : view.minY)", "stick.midY"),
     ("on its side the line on the shoulders", ": max(lb.maxX, dpad.maxX),", ": dpad.maxX - 60,"),
+]]
+# The trackpad in the middle (a mockup's; nothing in the app uses it yet).
+K = "iOSClient/TouchPadTrackpad.swift"
+MUTANTS += [(K, *m) for m in [
+    ("the pad nearer the controls", "static let margin: CGFloat = 12", "static let margin: CGFloat = 8"),
+    ("the pad as wide as an iPad's middle", "static let widest: CGFloat = 520", "static let widest: CGFloat = 2000"),
+    ("a pad too small to use", "static let least = CGSize(width: 120, height: 88)\n    static let leastArea: CGFloat = 10_000", "static let least = CGSize(width: 60, height: 40)\n    static let leastArea: CGFloat = 1_000"),
+    ("the pad's thin tail kept", "guard width > 0 else { return run }", "guard width > 1_000 else { return run }"),
+    ("the pad across the fold", "wall(fold.maxX + grown)", "wall(fold.minX + grown)"),
+    ("the pad's sides never the same", "guard fold == nil, let even = best(even: true) else", "guard fold == nil, let even = best(even: false) else"),
+    ("the pad wider again below its widest", "return own + [c.center.y < height ? .wall(x: x, from: top, to: c.center.y) : .wall(x: x, from: c.center.y, to: foot)]", "return own"),
+    ("a tab's corners forgotten", "return [CGPoint(x: f.minX, y: f.minY), CGPoint(x: f.maxX, y: f.minY), CGPoint(x: f.minX, y: f.maxY), CGPoint(x: f.maxX, y: f.maxY)].map { .circle($0, grown) }\n            + ", "return "),
+    ("the pad's hollows bulge", "clockwise: !outward)", "clockwise: outward)"),
+    ("the pad's corners cut", "if to - from > 1e-3 { pieces.append(", "if to - from > 4 { pieces.append("),
+    ("the plain pad tucked in too", "let heights = form == .plain ? [box.minY] : ", "let heights = "),
+    ("the pad short of the controls' foot", "foot = box.maxY - corner", "foot = box.maxY - corner - 40"),
 ]]
 # MUTANTS_ONLY=<text>: only the mutants of the file whose path holds it (a re-run after a change to that file alone).
 if os.environ.get("MUTANTS_ONLY"):

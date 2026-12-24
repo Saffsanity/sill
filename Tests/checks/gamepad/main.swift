@@ -979,5 +979,110 @@ do {
     t.cancelAll()
     check(t.touches.isEmpty && t.state(slot: 0, controls: cs) == PadState(slot: 0), "cancelled: neutral")
 }
+// MARK: The trackpad in the middle (TouchPadTrackpad): only the room the controls leave
+
+typealias T = TouchPadTrackpad
+/// Points along the outline of `s`, about `step` apart, each piece's ends among them.
+func along(_ s: T.Shape, step: CGFloat = 4) -> [CGPoint] {
+    s.pieces.flatMap { piece -> [CGPoint] in
+        switch piece {
+        case .line(let a, let b):
+            let n = max(1, Int(L.distance(a, b) / step))
+            return (0...n).map { CGPoint(x: a.x + (b.x - a.x) * CGFloat($0) / CGFloat(n), y: a.y + (b.y - a.y) * CGFloat($0) / CGFloat(n)) }
+        case .arc(let c, let r, let from, let to, _):
+            let n = max(2, Int(abs(to - from) * r / step))
+            return (0...n).map { let t = from + (to - from) * CGFloat($0) / CGFloat(n); return CGPoint(x: c.x + r * cos(t), y: c.y + r * sin(t)) }
+        }
+    }
+}
+/// Every rule of the pad `s` among the controls `cs`; `what` names it.
+func checkPad(_ s: T.Shape, _ cs: [L.Control], fold: CGRect?, _ what: String) {
+    let line = along(s), box = cs.reduce(cs[0].frame) { $0.union($1.frame) }.insetBy(dx: -0.01, dy: -0.01)
+    // Of a size to use, or not there.
+    check(s.bounds.width >= 120 && s.bounds.height >= 88 && s.area >= 10_000, "\(what): the pad of a size to use (\(s.bounds), \(s.area))")
+    check(s.bounds.width <= 520.01, "\(what): the pad no wider than two thumbs reach (\(s.bounds.width))")
+    // 12 points from everything drawn of every control, and inside their own box, which is inside the area and its safe area.
+    for c in cs {
+        let near = line.map { L.beyond(c, $0) }.min()!
+        check(near >= 11.99, "\(what): the pad 12 points off \(c.label) (\(near))")
+        check(!s.contains(c.center), "\(what): the pad not under \(c.label)")
+    }
+    check(line.allSatisfy { box.contains($0) }, "\(what): the pad inside the controls' own box (\(s.bounds) in \(box))")
+    if let fold { check(line.allSatisfy { $0.x >= fold.maxX + 11.99 }, "\(what): the pad right of the fold (\(s.bounds.minX))") }
+    // One closed line, no step and no kink in it.
+    for (i, piece) in s.pieces.enumerated() {
+        let end = along(T.Shape(pieces: [piece])).last!, start = along(T.Shape(pieces: [s.pieces[(i + 1) % s.pieces.count]])).first!
+        check(L.distance(end, start) < 0.01, "\(what): the outline joined at \(end), \(start)")
+    }
+    // Widest at one height, and never wider again above or below it; nowhere narrower than a finger but at its rounded ends.
+    var widths: [CGFloat] = []
+    let b = s.bounds
+    for y in stride(from: b.minY + 1, to: b.maxY, by: 3) {
+        let xs = stride(from: b.minX, through: b.maxX, by: 1).filter { s.contains(CGPoint(x: $0, y: y)) }
+        if let first = xs.first, let last = xs.last {
+            check(CGFloat(xs.count) >= last - first, "\(what): the pad in one piece at \(y)")
+            widths.append(last - first)
+            if y > b.minY + 28, y < b.maxY - 28 { check(last - first >= 42, "\(what): room for a finger at \(y) (\(last - first))") }
+        }
+    }
+    let widest = widths.firstIndex(of: widths.max()!)!
+    check(zip(widths[...widest], widths[...widest].dropFirst()).allSatisfy { $1 >= $0 - 2 } && zip(widths[widest...], widths[widest...].dropFirst()).allSatisfy { $1 <= $0 + 2 },
+          "\(what): the pad widest at one height (\(widths))")
+    // The area as counted, against a grid's.
+    let counted = stride(from: b.minY + 1, to: b.maxY, by: 2).reduce(0) { n, y in n + stride(from: b.minX + 1, to: b.maxX, by: 2).filter { s.contains(CGPoint(x: $0, y: y)) }.count }
+    check(abs(CGFloat(counted) * 4 - s.area) < s.area * 0.04, "\(what): the area (\(s.area), counted \(counted * 4))")
+}
+/// Whether the two sides of `s` are each other's mirror about `middle`.
+func even(_ s: T.Shape, _ middle: CGFloat) -> Bool { along(s).allSatisfy { p in let q = CGPoint(x: 2 * middle - p.x, y: p.y); return along(s, step: 1).contains { L.distance($0, q) < 1.5 } } }
+// Every iPhone iOS 27 runs on, by its screen and its safe area upright (the top) and on its side, both ways; the Duo and the iPads above.
+let phones: [(String, CGSize, CGFloat, CGFloat)] = [
+    ("iPhone SE", CGSize(width: 375, height: 667), 20, 0), ("iPhone 12 and 13 mini", CGSize(width: 375, height: 812), 50, 50), ("iPhone 11 Pro", CGSize(width: 375, height: 812), 44, 44),
+    ("iPhone 12, 13, 14, 16e, 17e", CGSize(width: 390, height: 844), 47, 47), ("iPhone 14 Pro, 15, 16", CGSize(width: 393, height: 852), 59, 59),
+    ("iPhone 16 Pro, 17, 18 Pro", CGSize(width: 402, height: 874), 62, 62), ("iPhone 11", CGSize(width: 414, height: 896), 48, 48), ("iPhone 11 Pro Max", CGSize(width: 414, height: 896), 44, 44),
+    ("iPhone Air", CGSize(width: 420, height: 912), 68, 68), ("iPhone 12 and 13 Pro Max, 14 Plus", CGSize(width: 428, height: 926), 47, 47),
+    ("iPhone 14 Pro Max, 15 and 16 Plus", CGSize(width: 430, height: 932), 59, 59), ("iPhone 16, 17 and 18 Pro Max", CGSize(width: 440, height: 956), 62, 62)]
+let everywhere = held + phones.flatMap { name, size, top, side -> [Held] in
+    [Held(name: "\(name) upright", window: size, safe: insets(top, 0, side > 0 ? 34 : 0, 0), layout: upright, place: .zero),
+     Held(name: "\(name) sideways", window: CGSize(width: size.height, height: size.width), safe: insets(0, side, side > 0 ? 21 : 0, side), layout: narrowBar, place: .zero)]
+}
+let padless = ["an iPhone SE upright", "iPhone SE upright", "the cover upright, nothing read"]
+for h in everywhere {
+    let s = h.stands(hidden: false, .row), cs = s.controls, pad = T.shape(controls: cs, fold: s.fold)
+    check((pad == nil) == padless.contains(h.name), "\(h.name): \(padless.contains(h.name) ? "no room for the pad" : "the pad") (\(pad.map { "\($0.bounds)" } ?? "none"))")
+    guard let pad else { continue }
+    checkPad(pad, cs, fold: s.fold, h.name)
+    check(T.shape(controls: h.stands(hidden: true, .row).controls, fold: s.fold) == pad, "\(h.name): the pad stays in Full Screen")
+    let middle = (cs[11].center.x + cs[12].center.x) / 2, sideways = s.style != .upright
+    if sideways, s.fold == nil { check(even(pad, middle), "\(h.name): both sides of the pad the same") }
+    // On its side it runs down between the sticks and up between View and Menu, level with the highest and the lowest control.
+    if sideways {
+        check(abs(pad.bounds.minY - cs[11].frame.minY) <= 4 && pad.bounds.maxY >= cs[0].frame.maxY - 1, "\(h.name): the pad as tall as the controls (\(pad.bounds))")
+    } else {
+        check(pad.bounds.minY >= cs[11].frame.maxY + 11.99, "\(h.name): the pad under View and Menu")
+    }
+    // The plain one: no larger, and widest at its top.
+    if let plain = T.shape(controls: cs, fold: s.fold, form: .plain) {
+        checkPad(plain, cs, fold: s.fold, "\(h.name), plain")
+        check(plain.area <= pad.area + 1, "\(h.name): the plain pad no larger (\(plain.area), \(pad.area))")
+        if sideways { check(plain.bounds.minX >= cs[11].frame.maxX + 11.99 || s.fold != nil, "\(h.name): the plain pad between View and Menu alone") }
+    }
+}
+// In every size the arrangements are checked in, upright and on its side: the pad by every rule, or none.
+var padSwept = 0, pads = 0
+for style in [L.Style.upright, .side(.row)] {
+    for w in stride(from: 325.0, through: 1400, by: 75) { for h in stride(from: 240.0, through: 1000, by: 95) {
+        let size = CGSize(width: w, height: h), cs = L.controls(size: size, style: style), before = failures
+        padSwept += 1
+        if let pad = T.shape(controls: cs) { pads += 1; checkPad(pad, cs, fold: nil, "the pad, \(style), \(Int(w))×\(Int(h))") }
+        if w >= 500 { check(T.shape(controls: cs) != nil, "\(style), \(Int(w))×\(Int(h)): room for the pad") }
+        if failures > before + 20 { break }
+    }}
+}
+print("gamepad: the trackpad checked in \(padSwept) sizes, there in \(pads)")
+for (name, width, height) in [("iPhone 14 Pro, 15, 16 sideways", 382.0, 250.0), ("the cover sideways", 332, 308), ("the Duo open flat, sideways", 520, 288)] {
+    let s = everywhere.first { $0.name == name }!.stands(hidden: false, .row), b = T.shape(controls: s.controls)!.bounds
+    check(abs(b.width - width) < 2 && abs(b.height - height) < 2, "\(name): the pad as the mockup has it (\(b))")
+}
+check(T.shape(controls: []) == nil, "no controls, no pad")
 print(failures == 0 ? "gamepad: all \(checks) checks passed" : "gamepad: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

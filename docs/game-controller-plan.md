@@ -249,6 +249,12 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   and Menu move from the top to between the D-pad and the face buttons, level with them. Checked over every real area (the Duo's poses, iPhones from
   the SE to the Pro Max, iPads) and every size from 375 by 220 points (350 by 260, 290 by 280) up: inside the area and its safe
   area, nothing within 8 points of anything else, every point of a control taking it.
+- **A trackpad in the middle (2026-12-24; Noah: "add a touchpad in the center of the controller", then "a trackpad fit for the
+  area left in the center of the current controller", "trapezoidal shapes with curves to maximize area. Make it transparent of
+  course"): a mockup only, waiting for his answer.** Nothing in the app draws it or gives it a touch. Its outline is computed
+  (`TouchPadTrackpad.shape`) from the controls as they stand, none of which moves: the largest trapezoid with curved sides, 12
+  points off everything drawn of every control. An iPhone SE upright has no room for it. `Scripts/trackpad-mockup/build.sh
+  OUT.html` draws the page: every iPhone, the Duo's poses, iPads, the sizes, his questions.
 
 ## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")
 
