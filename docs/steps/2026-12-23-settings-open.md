@@ -47,3 +47,22 @@ tap to the first, and whether SwiftUI draws at each of 120 beats a second.
 
 GitHub's run failed on two checks that came with the base, `mac-ethernet` (it did not compile without FrameCushion.swift) and
 `recording` (the keyboard's development record named Documents itself). Both were already fixed in 7619cda23, cherry-picked here.
+
+Third part, 2026-12-24. Noah, with both parts and every animation's rate (docs/full-rate-plan.md) on his Duo: "The only things that
+really don't [feel like 120] are opening and closing settings and opening and closing menus within settings", and "touch takes a second
+to start working when switching panels … Only when switching to the main settings". The count there: 57 to 59 places a second beside a
+screen at 104 to 113 Hz, 64 frames for a "0.35 s" move, 55 to 98 ms before the first.
+
+- Why 58: SwiftUI's animations go on only at its own display link's ticks, and it asks that link for 120 only for a view moving fast in
+  the layout, never for a geometry effect (disassembled; docs/full-rate-plan.md, "Why 58"). `FastClock` in the beat's place.
+- The touches: `AnyTransition.lettingGo`, on a menu's page and on everything else in the app that can be touched and leaves.
+- The tail: `Settling`, the same spring over at 0.45 s.
+- `MoveCount` says main's work whichever turn of the run loop did it, refreshes with nothing new, SwiftUI's steps, what it asks. New
+  harness step `touch`; one argument for each suspect (docs/BUILD-AND-RUN.md, `-SillFullRateClock`).
+- Checks: full-rate 36 rules and 49 cases (10 new text mutants, 5 compiled), settings-look (E18 to E20), settings-pane.
+
+Learned: a view that leaves by an effect with `ignoredByLayout()` is touched where it stood, all of its transition long.
+
+Verified without a device or a simulator: both configurations typecheck; the three checks; the 39 text mutants of full-rate. The
+builds, the other mutants, the touches on the simulator and the photos at rest: queued, see the handoff's
+next/settings-open/PROGRESS.md. The rate itself: only Noah's Duo says.
