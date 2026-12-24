@@ -526,13 +526,13 @@ extension ConnectionTester {
         case "weak":
             m.link = "wifi"; m.speed = nil; m.band = "5"; m.wifi = 6; m.channel = 36; m.width = 80; m.rate = 72; m.signal = -78; m.noise = -92
             m.router = trips(22, 90, 140); m.directWireless = true; m.wifiOn = nil
-            r.between.trips = trips(26, 90, 148, 50); r.between.down = 61; r.between.up = 48; r.picture.shown = 91; r.picture.arrived = 91; r.picture.toScreen = 58
+            r.between.trips = trips(26, 90, 148, 50); r.between.busy = trips(27, 88, 148, 40); r.between.down = 61; r.between.up = 48; r.picture.shown = 91; r.picture.arrived = 91; r.picture.toScreen = 58
         case "cable":
             r.device.link = "cable"; r.device.speed = 480; r.device.wifi = nil; r.device.quality = nil; r.device.router = nil
             m.link = "cable"; m.speed = 480; m.router = nil; r.between.trips = trips(1, 1.2, 2, 50); r.between.down = 336; r.between.up = 318
         case "away":
             r.between.away = true; r.device.link = "cellular"; r.device.cellular = "5G"; r.device.wifi = nil; r.device.router = nil; r.device.vpn = true
-            r.between.trips = trips(38, 60, 80, 50); r.between.down = 23; r.between.up = 9
+            r.between.trips = trips(38, 60, 80, 50); r.between.busy = trips(37, 60, 80, 38); r.between.down = 23; r.between.up = 9
             r.picture.bitrate = 4_000_000; r.picture.fps = 60; r.picture.mbps = 4; r.picture.sent = 60; r.picture.encoded = 60; r.picture.arrived = 60; r.picture.shown = 60; r.picture.toScreen = 71
         case "streaming":
             r.speedSkip = "streaming"; r.pictureSkip = "streaming"; r.between.down = nil; r.between.up = nil; r.between.resent = nil
