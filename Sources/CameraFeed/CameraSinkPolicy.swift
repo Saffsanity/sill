@@ -74,6 +74,25 @@ package enum CameraSinkPolicy {
         }
     }
 
+    /// How long after macOS's word a Sill Camera that no program lists is taken as one macOS will not start by itself: a
+    /// kept one is then replaced (CameraExtensionPolicy, `notStarting`). Well past a Mac that is still starting up.
+    package static let notStartingWait: Double = 30
+
+    package enum Missing: Equatable {
+        /// Listed, not known, or too soon to say.
+        case no
+        /// Say that it didn't start.
+        case say
+        /// Say so, and that macOS does not start it by itself.
+        case notStarting
+    }
+
+    /// What a fresh program's answer `elapsed` seconds after macOS's word means for a Sill Camera that is not there.
+    package static func missing(listed: Bool?, elapsed: Double) -> Missing {
+        guard listed == false, elapsed >= deviceWait - 0.05 else { return .no }
+        return elapsed >= notStartingWait ? .notStarting : .say
+    }
+
     /// Whether Sill, whose own list lacks Sill Camera after `looks` looks since it was last found missing, asks a fresh
     /// program again whether it is listed (which would mean Sill's list is stale): at the 1st, 2nd, 4th, 8th… look.
     package static func asksWhetherStale(looks: Int) -> Bool { looks > 0 && looks & (looks - 1) == 0 }

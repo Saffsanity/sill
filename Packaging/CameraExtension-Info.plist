@@ -29,6 +29,8 @@
 	<string>14.0</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Sill is free and open source.</string>
+	<key>SillCameraRevision</key>
+	<string>1</string>
 	<key>NSSystemExtensionUsageDescription</key>
 	<string>Sill Camera lets apps on this Mac, such as FaceTime and Zoom, use the camera of an iPhone or iPad that shares it with Sill.</string>
 </dict>

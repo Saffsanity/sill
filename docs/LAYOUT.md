@@ -1102,7 +1102,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
   `deviceWait`; `refusalWords`); since 2026-12-21 (docs/camera-plan.md §22) `Screen`, which lets Sill feed
   only while this account is on the Mac's screen and has been back 3 s, and `Call` and `Calls`, the name and
-  the 5 s bound of every CoreMediaIO call, with the lines of both; pure, `Tests/checks/camera-app`.
+  the 5 s bound of every CoreMediaIO call, with the lines of both; `missing`, when a Sill Camera no program lists is said
+  not to have started; pure, `Tests/checks/camera-app`.
 - `Sources/SillCameraExtension/` — Sill Camera, the Core Media I/O camera extension
   (docs/camera-plan.md §6.4, §7, §9): `main.swift` (`CMIOExtensionProvider.startService`, the run
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
@@ -1187,7 +1188,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   step 8): `CameraExtensionState` (`CameraExtensionPolicy`: what Sill asks macOS for, macOS's
   answers, Settings › Streaming's "Camera and Microphone (beta)" section, its words, buttons and log
   lines, the TEST ONLY dry run's script, and Settings › Permissions' two rows, Sill Camera and Camera
-  (`extensionRow`, `cameraRow`, `RowCopy`; drawn by SettingsPanes' `CameraPermissionRow`, Camera's access read by
+  (`extensionRow`, `extensionExplanation`, `cameraRow`, `RowCopy`; whether an installed Sill Camera of another build is kept
+  or replaced, `keeps`, by the two stamps, `stamp(of:version:among:)`, and a kept one that does not start replaced once,
+  `notStarting`; the menu's line for one macOS did not start, `menuNotice`; docs/camera-plan.md §25; drawn by SettingsPanes' `CameraPermissionRow`, Camera's access read by
   PermissionsModel's `camera`, never asked); pure, `Tests/checks/camera-app`), `CameraExtensionManager`
   (main actor: carries the policy out with `SystemCameraExtension`, OSSystemExtensionRequest, only for
   Sill.app's own code in /Applications with Sill Camera inside and the install entitlement, or with the
@@ -1279,7 +1282,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `check_signature` reads every slice; with `SILL_CAMERA_EXTENSION=1` it also builds
   Sill Camera and embeds it at `Contents/Library/SystemExtensions/me.saffer.sill.mac.camera.systemextension`
   with `Packaging/CameraExtension-Info.plist` (SYSX, Core Media I/O's Mach service name
-  `9B2KKVM937.me.saffer.sill.mac.camera`, the app's version and build) and
+  `9B2KKVM937.me.saffer.sill.mac.camera`, the app's version and build, and `SillCameraStamp`, the hash of what it is
+  built from, by `Scripts/camera-stamp.sh` (docs/camera-plan.md §25; `Tests/checks/camera-stamp`), worked out again and
+  compared once it is signed; `SillCameraRevision` there is raised to replace Sill Camera on purpose) and
   `Packaging/SillCameraExtension.entitlements` (the App Sandbox, that app group, and read-only access to
   /Applications, `CameraFeedPolicy.readableFolder`, where it checks its feeder's program), signed
   before the app; the app asks for `com.apple.developer.system-extension.install` only when its
@@ -1431,7 +1436,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/camera-check/package.sh [--universal] [--keep] [OUT]` is P1
   (docs/camera-plan.md §13.4): Sill.app with Sill Camera inside, built by make-app.sh into OUT
   (`.build/camera-check` by default) and signed ad hoc, checked (the extension's place, its
-  Info.plist, the Mach service name inside its app group, both entitlements, both signatures, the
+  Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
   app's seal over it, the slices), then removed; never in /Applications, never activated or run. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
