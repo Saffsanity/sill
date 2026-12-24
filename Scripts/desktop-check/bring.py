@@ -4,7 +4,8 @@ test host, nothing opened, moved, picked or activated. A synthetic CLI host (the
 with SILL_TEST_DISPLAYS' two stops (Built-in Retina Display, DELL U2723QE), the Virtual Desktop only said
 (SILL_TEST_VIRTUAL_DESKTOP, its grace 3 s) and test apps only said (SILL_TEST_VD_APPS: bundle IDs me.saffer.sill.test.<name>,
 which no app has; their windows a stand-in the host's own rules move): Mail, open on the main display; Notes, not running,
-its first window 1.5 s after it is asked for; Keynote, whose window refuses to move; Numbers, in full screen.
+its first window 1.5 s after it is asked for; Calculator, not running, of one size, its window 2 s after; Safari, running
+without a window, one 1 s after it is asked; Keynote, whose window refuses to move; Numbers, in full screen.
 
 - An iPad mini whose hello says desktopPick 1 (a device with the switch) is told desktopPick 1 in its list. On the main
   display it brings Mail (filling): on it already, filled there. Stepped to the DELL: Mail's thumbnail (its own size) moves
@@ -14,6 +15,9 @@ its first window 1.5 s after it is asked for; Keynote, whose window refuses to m
   is not this device's any more). Nothing is picked throughout: the Desktop streams, one stream per stop.
 - An older iPad (no desktopPick in its hello, as Sill 0.7.x) launches Notes on the Virtual Desktop: Open Apps on the
   Virtual Desktop moves it over as before.
+- An iPhone on the DELL opens Calculator and picks it twice more while it opens: opened once, the other two said so; its
+  window comes there in the middle at its own size, never filling it, and picked again stays there. Safari, running without
+  a window, is asked for one, never said to come back from the Dock.
 - Both leave: the Virtual Desktop goes after its grace, Mail and Notes back where they were (the DELL).
 
     Scripts/desktop-check/bring.py OUT
@@ -26,7 +30,7 @@ _spec = importlib.util.spec_from_file_location("desktop_live", os.path.join(HERE
 live = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(live)
 Host, client, verdict, streams = live.Host, live.client, live.verdict, live.streams
 
-APPS = "Mail:open:1600x1000@40,60;Notes:closed:1100x700@200,150:1.5;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3"
+APPS = "Mail:open:1600x1000@40,60;Notes:closed:1100x700@200,150:1.5;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;Calculator:closed:230x408@200,150:2:fixed;Safari:bare:1100x700@200,150:1;wait=3"
 ENV = {"SILL_TEST_DISPLAYS": live.VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3", "SILL_TEST_VD_APPS": APPS}
 IPAD = ["--fps=60", "--panel=1133x744", "--room=1133x744"]
 SAID = r" \(TEST ONLY: said; nothing moved or activated\.\)$"
@@ -40,6 +44,37 @@ def bring(t, window=None, app=None, fill=True):
 
 def launch(app, t):
     return f'--raw7={{"bundleID":"me.saffer.sill.test.{app.lower()}"}}@{t:g}'
+
+
+def taps(out):
+    """Noah's Calculator, 2026-12-24: picked again while it opens, of one size, and an app running without a window."""
+    h = Host(out, "taps", ENV, args=["--virtual-desktop"])
+    c = 1.0
+    try:
+        a, ra = client(h, out, "taps-a", 14, ["desktop", *IPAD, "--device=iPhone", "--desktop-pick", "--next-display@1.5",
+                                              bring(3, app="Calculator"), bring(3.6, app="Calculator"), bring(4.2, app="Calculator"),
+                                              bring(6.5, app="Calculator"), bring(8, app="Safari"), bring(8.4, app="Safari"),
+                                              bring(10.5, app="Safari")], c)
+        a.join()
+    finally:
+        h.stop()
+
+    def count(n, pattern, after, before, what):
+        got = h.all(pattern, c + after, c + before)
+        verdict(len(got) == n, f"{what}: {got or [l for _, l in h.all(r'^Desktop: ', c + after - 0.5, c + before + 0.5)][:4]}")
+
+    own = r", in the middle at its own size \(it does not fill a screen\)\."
+    opened = r" \(TEST ONLY: said; nothing opened\.\)$"
+    count(1, r"^Desktop: opening Calculator for iPhone; its first window comes to DELL U2723QE when it appears\." + opened, 3, 12, "Calculator opened once")
+    count(2, r"^Desktop: Calculator picked again by iPhone while it opens; its first window still comes to DELL U2723QE\." + opened, 3.5, 5, "two more taps, each said so")
+    count(1, r"^Desktop: Calculator's window moved to DELL U2723QE for iPhone, from \(200,150,230×408\) to \(\d+,\d+,230×408\)" + own + SAID, 4.5, 6, "its window: there once, at its own size")
+    count(1, r"^Desktop: Calculator's window is on DELL U2723QE already; brought forward for iPhone" + own + SAID, 6.4, 7.5, "picked once it is there: forward, as it is")
+    count(1, r"^Desktop: Safari runs without a window; asked it for one for iPhone, as a click in the Dock does; it comes to DELL U2723QE when it appears\." + opened, 8, 12, "Safari asked for a window once")
+    count(1, r"^Desktop: Safari picked again by iPhone while it opens", 8.3, 9.2, "and picked again meanwhile: said so")
+    count(1, r"^Desktop: Safari's window moved to DELL U2723QE for iPhone, .* filling it\." + SAID, 8.8, 10.2, "its window: there, filling it")
+    count(1, r"^Desktop: Safari's window is on DELL U2723QE already; brought forward for iPhone, filling it\." + SAID, 10.4, 11.5, "picked once more: forward")
+    count(0, r"back from the Dock|showed no window", 0, 1e9, "nothing said to come from the Dock, no wait ended without its window")
+    verdict(ra.get("exit") == 0, "the iPhone's session ends cleanly")
 
 
 def main(out):
@@ -63,7 +98,7 @@ def main(out):
         verdict(len(got) == 1, f"{what}: {got or [l for _, l in h.all(r'^(Desktop|Virtual Desktop|Test apps)', c + after - 0.5, c + before + 0.5)][:4]}")
         return got
 
-    verdict(bool(h.all(r"^Test apps: Mail \(open\), Notes \(closed\), Keynote \(open\), Numbers \(open\) said")), "the host says the hook")
+    verdict(bool(h.all(r"^Test apps: Mail \(open\), Notes \(closed\), Keynote \(open\), Numbers \(open\), Calculator \(closed\), Safari \(without a window\) said")), "the host says the hook")
     verdict("desktopPick=1" in ra.get("out", ""), "the list says desktopPick 1")
     one(r"^Desktop: Mail's window is on (Built-in Retina Display|the main display) already; brought forward for iPad mini, filling it\." + SAID, 1.5, 2.5,
         "Mail on the main display already: forward, filled")
@@ -93,6 +128,7 @@ def main(out):
     verdict(ra.get("exit") == 0 and "EXPECT ok" in ra.get("out", ""), "the device's last list: on the Virtual Desktop's stop")
     verdict(rb.get("exit") == 0, "the older iPad's session ends cleanly")
     verdict(not h.all(r"Launch failed|CGWarp|warp", 0, 1e9), "nothing launched or warped")
+    taps(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1
