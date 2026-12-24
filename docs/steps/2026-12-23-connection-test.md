@@ -48,3 +48,12 @@ a measured cost ("Move the iPhone closer to the router." came of iOS's "moderate
 line's: docs/connection-test-plan.md. The Mac says its build too. The four runs are cases of the check.
 
 Not this branch's: in ordinary use too, motion after a still picture has its first 1.4 to 2.5 s at 45 to 100 frames of 120 on this Mac.
+
+**The first run with the 8 s picture (2026-12-24, 01:56): every figure right, and still Fair.** 120 of 120 frames, 4.8 ms, nothing to
+do, and "Fair. Extreme at 120 fps needs 300 Mbps, and 500 get through.": the speed was judged by its share alone, half or more of it
+needed. Now no verdict is lowered by a figure that cost the picture nothing; the table is docs/connection-test-plan.md, "What lowers a
+verdict". The same look at the others found one more: round trips that jump only while the picture is still, as a dozing radio makes
+them, said "motion may stutter" of motion that had just been measured.
+
+The 500 looked like the test's own ceiling, and is not: the Mac kept 499.7 down and 507.1 up; the speed's code is the one that read 621
+and 848 that night; pings waited up to 130 ms behind the burst, so its sender was never short of data. It is the Wi-Fi at that moment.
