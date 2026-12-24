@@ -349,6 +349,22 @@ public enum ConnectionTest {
         }.max { $0.rawValue < $1.rawValue }
     }
 
+    /// The Frame Rate to go down to where no lower quality fits: the fastest of `rates` (those the Mac takes) under the running
+    /// one and over 60 at which the running quality fits what got through, by the same share as `fits`; else 60.
+    public static func rateThatFits(_ r: Report, of rates: [Int]) -> Int {
+        guard let bitrate = r.picture.bitrate, let fps = r.picture.fps, let down = r.between.down else { return 60 }
+        return rates.filter {
+            $0 > 60 && $0 < fps && Double(bitrate) * Double($0) / 60 <= down * 1_000_000 * LimitsOfFit.most
+        }.max() ?? 60
+    }
+
+    /// The fastest of `rates` under the running one and over 60 that the Mac's encoder held by this test's own figure: a frame
+    /// took it no longer than there is for one at that rate (11.1 ms at 90 fps). Nil when none, or the figure is not known.
+    public static func rateTheEncoderHolds(_ r: Report, of rates: [Int]) -> Int? {
+        guard let e = r.picture.encodeMs, e > 0, let fps = r.picture.fps else { return nil }
+        return rates.filter { $0 > 60 && $0 < fps && e <= 1000 / Double($0) }.max()
+    }
+
     /// The Mac's own Wi-Fi carried the test, which Direct Wireless Connection takes off its channel for moments.
     public static func directWirelessCosts(_ r: Report) -> Bool {
         r.mac?.directWireless == true && r.mac?.link == Link.wifi.rawValue

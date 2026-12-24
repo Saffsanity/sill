@@ -7420,8 +7420,8 @@ package final class StreamCoordinator {
     private static func screenHz(_ v: Viewport) -> Int? { v.screen.flatMap { ViewportBounds.screen($0) }?.hz }
 
     /// Noah, 2026-12-20: a change of the rate the Virtual Desktop should have reaches the display that exists, shown or not
-    /// (VirtualDesktopSize.rateStep). Since 2026-12-23 no limit and no rate a device asks changes it (the stream alone is held:
-    /// EvenCap), so this is a device with a faster screen that comes, that one gone for its wait (ScreensLeft), or the person's
+    /// (VirtualDesktopSize.rateStep). Since 2026-12-23 a limit or a rate a device asks changes it only where it does not
+    /// divide the screen's (a limit of 90 on 120 Hz, and back); any other holds the stream alone (EvenCap), so this is mostly a device with a faster screen that comes, that one gone for its wait (ScreensLeft), or the person's
     /// choice of a Refresh Rate. A lower rate in place (RateInPlace): the same display, its windows where they are, the Desktop's capture
     /// restarted once only if its rate changes with it. A higher one by making it again (`remakeVirtualDesktop`): apps on it
     /// would go on drawing at the old rate. Nothing while locked, nor while a make, a removal,
@@ -8677,7 +8677,7 @@ package final class StreamCoordinator {
         // The camera's word for this connection (CameraReceiver), while the list says `camera`.
         if cameraAdvertised != nil { state.camera = cameraStates[id] }
         state.virtualDesktopState = virtualDesktopState(target: t, snapshot: s, viewport: viewports[id])
-        state.frameRates = SettingsChoices.maxFPS     // 30 too (#489): a device offers it only to a Mac that says so
+        state.frameRates = SettingsChoices.maxFPS     // 30 (#489) and 90 too: a device offers them only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
         state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)

@@ -640,7 +640,8 @@ struct ContentView: View {
 ///   one through Tailscale or over the internet (the 60 fps request, the slow-link callout), and
 ///   `-SillScreenFPS 120` makes the simulator's screen count as a 120 Hz one (also in the mock: High
 ///   Frame Rate Away's row shows, and with `-Sill.highFrameRateAway 1`, this device's own switch, not a
-///   harness argument, the mock's away and link cases stream at 120).
+///   harness argument, the mock's away and link cases stream at 120; `-SillFrameRate <fps>` is the mock
+///   Mac's Frame Rate, for photos of its row.
 /// * `-Sill.directWirelessMacs '("Mac mini")'` — not a harness argument either: the device's saved
 ///   memory of Macs seen with Direct Wireless on, which a launch argument sets for one run (`'()'`
 ///   empties it), in the normal app and under `-SillLive 1`. Unlike `-Sill.savedMacs`, what the

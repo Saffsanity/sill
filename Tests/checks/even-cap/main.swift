@@ -62,7 +62,7 @@ func ms(_ s: Double) -> String { String(format: "%.2f ms", s * 1000) }
 
 // MARK: Steady motion: a change on every refresh
 
-for (rate, hz, every) in [(120, 120.0, 1), (60, 120.0, 2), (30, 120.0, 4), (24, 120.0, 5), (60, 60.0, 1), (30, 60.0, 2),
+for (rate, hz, every) in [(120, 120.0, 1), (60, 120.0, 2), (30, 120.0, 4), (24, 120.0, 5), (60, 60.0, 1), (30, 60.0, 2), (90, 90.0, 1),
                           (60, 119.88, 2), (30, 119.88, 4), (30, 59.94, 2), (60, 59.94, 1)] {
     var cap = EvenCap(rate: rate, displayHz: hz, sills: true)
     // Ten minutes, the times up to a tenth of a refresh early or late, deliveries up to a quarter of one late.

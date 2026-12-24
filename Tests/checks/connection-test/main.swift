@@ -110,11 +110,27 @@ let low = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 4; $0.picture
 check("nothing lower than Low", T.fits(low) == nil && W.advice(low, phone).first?.hasPrefix("Use the USB cable") == true, W.advice(low, phone))
 let fast = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 10 }
 check("then 60 fps first", W.advice(fast, phone).first?.hasPrefix("Choose 60 fps: ") == true)
+// 90 fps (2026-12-24), from a Mac that takes it: only where the test's own figures say it would do.
+let phone90 = V.device("iPhone", mac: "Mac mini", frameRates: SettingsChoices.maxFPS)
+check("90 fps where that fits the link: 6 of the 7 Mbps there are at most", W.advice(fast, phone90).first?.hasPrefix("Choose 90 fps: Low at 120 fps needs 8 Mbps") == true, W.advice(fast, phone90))
+let faster = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 8.5 }
+check("…else 60", W.advice(faster, phone90).first?.hasPrefix("Choose 60 fps: ") == true && T.rateThatFits(fast, of: [30, 60, 120]) == 60, W.advice(faster, phone90))
+check("a lower quality still comes first", W.advice(slow, phone90) == W.advice(slow, phone))
 check("a quality that fits: at most 70% of what gets through, never a higher one", T.fits(slow) == .balanced && T.fits(good) == .high
       && T.fits(with { $0.between.down = 71.5 }) == .high && T.fits(with { $0.between.down = 71.3 }) == .balanced)
 let encoder = with { $0.picture.shown = 60; $0.picture.encodeMs = 15.2 }
 check("an encoder too slow", W.answer(encoder, phone) == "Only 60 of 120 frames a second reach the screen."
       && W.advice(encoder, phone) == ["Choose Standard resolution, or turn on Prioritize Encoding Speed: Mac mini takes 15 ms for a frame."], W.advice(encoder, phone))
+let ninety = with { $0.picture.shown = 96; $0.picture.encodeMs = 10.4 }
+check("an encoder too slow for 120 that holds 90", W.advice(ninety, phone90) == ["Choose 90 fps, or Standard resolution: Mac mini takes 10 ms for a frame."], W.advice(ninety, phone90))
+check("…from a Mac without 90: as before", W.advice(ninety, phone).first?.hasPrefix("Choose Standard resolution, or turn on") == true)
+check("…one too slow for 90: as before", W.advice(encoder, phone90) == W.advice(encoder, phone))
+check("the edge: 1000 / 90 ms", T.rateTheEncoderHolds(with { $0.picture.encodeMs = 11.1 }, of: SettingsChoices.maxFPS) == 90
+      && T.rateTheEncoderHolds(with { $0.picture.encodeMs = 11.2 }, of: SettingsChoices.maxFPS) == nil)
+check("at 90 already, no 90 again", W.advice(with { $0.picture.fps = 90; $0.picture.sent = 90; $0.picture.shown = 70; $0.picture.encodeMs = 12 }, phone90).first?.hasPrefix("Choose Standard") == true
+      && T.rateTheEncoderHolds(with { $0.picture.fps = 90; $0.picture.encodeMs = 10 }, of: SettingsChoices.maxFPS) == nil)
+check("the copied text and the Mac say the same", W.copyText(ninety, when: "", frameRates: SettingsChoices.maxFPS).contains("Choose 90 fps, or Standard resolution: the Mac takes 10 ms")
+      && !W.copyText(ninety, when: "").contains("90 fps") && W.advice(ninety, V.mac(device: "Kitchen iPhone", kind: "iPhone", frameRates: SettingsChoices.maxFPS)).first?.hasPrefix("Choose 90 fps") == true)
 check("Low Power Mode is named only where the picture suffers", W.advice(with { $0.device.lowPower = true }, phone).isEmpty
       && W.advice(with { $0.device.lowPower = true; $0.picture.shown = 60 }, phone).contains("Turn off Low Power Mode on this iPhone."))
 check("hot", W.answer(with { $0.device.heat = "critical" }, phone) == "This iPhone is hot, which slows it down.")

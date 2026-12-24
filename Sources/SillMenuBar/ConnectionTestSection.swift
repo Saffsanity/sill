@@ -102,7 +102,7 @@ struct ConnectionTestResult: View {
 
     private typealias Words = ConnectionTest.Words
     private var report: ConnectionTest.Report { note.report }
-    private var viewer: ConnectionTest.Viewer { .mac(device: note.device, kind: ConnectionTest.Viewer.kind(ofModel: report.device.model)) }
+    private var viewer: ConnectionTest.Viewer { .mac(device: note.device, kind: ConnectionTest.Viewer.kind(ofModel: report.device.model), frameRates: SettingsChoices.maxFPS) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -118,7 +118,7 @@ struct ConnectionTestResult: View {
             HStack {
                 Button(copied ? Words.copied : Words.copy) {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Words.copyText(report, when: Self.stamp(report)), forType: .string)
+                    NSPasteboard.general.setString(Words.copyText(report, when: Self.stamp(report), frameRates: SettingsChoices.maxFPS), forType: .string)
                     copied = true
                 }
                 .help(Words.copyNote)

@@ -14,6 +14,9 @@ captured.
   Desktop that still shows its stop makes it again at 120 Hz once the spacing's 3 s allow.
 - An iPad mini that says its 60 Hz screen: made at 60, untouched by a limit of 30 and 120. An iPhone Duo in Low Power Mode, asking 60
   and saying its 120 Hz screen, joins: removed and made again at 120. It leaves: nothing for the grace's 5 s, then 60 in place.
+- An iPhone Duo's 120 Hz screen, the Frame Rate at 90 (2026-12-24), which does not divide 120: the display from 120 to 90 in place, the
+  Desktop at 90 fps with one restart; the limit 60: made again at 120, the Desktop at 60; 90 again: 90 in place. (The software
+  encoder let run at 120, SILL_TEST_SOFTWARE_ENCODER=120; only the rates asked for are read, not the frames a second.)
 - A host whose said display refuses a rate (SILL_TEST_VD_STEPS=rate-refused): 100 to 75 the same way, made again at 75.
 
     Scripts/desktop-check/rate.py OUT
@@ -123,6 +126,32 @@ def main(out):
     early = touched(h4, 13, 21); down = rate_lines(h4, 21, 25)
     verdict(not early, f"screens: the iPhone gone: nothing within the wait: {early}")
     verdict(len(down) == 1 and "60 Hz now (was 120 Hz)" in down[0], f"screens: then 60 Hz in place: {down or said(h4, 21, 27)}")
+
+    h5 = Host(out, "vdrate-90", {**ENV, "SILL_TEST_SOFTWARE_ENCODER": "120"}, args=["--virtual-desktop"])
+    try:
+        # On it at 2 and 3; the limit 90 at 8, 60 at 13, 90 again at 21; gone at 27.
+        f, rf = client(h5, out, "vdrate-f", 26, ["desktop", "--fps=120", "--panel=935x567", "--room=935x567", "--screen=2007x2853@3:phone:120Hz",
+                                                 "--device=iPhone Duo", "--next-display@1", "--next-display@2", "--set=maxFPS=90@7",
+                                                 "--set=maxFPS=60@12", "--set=maxFPS=90@20"], 1)
+        f.join()
+        h5.at(28)
+    finally:
+        h5.stop()
+    made = [x for x in vd_lines(h5, 2, 7.9) if x[1] == "made"]
+    verdict(len(made) == 1 and " at 120 Hz" in made[0][2], f"90: made at 120 for a 120 Hz screen, the limit at 120: {made or said(h5, 2, 7)}")
+    down = rate_lines(h5, 8, 13)
+    verdict(len(down) == 1 and "90 Hz now (was 120 Hz)" in down[0], f"90: the limit 90: 90 Hz in place: {down or said(h5, 8, 13)}")
+    got = on_vd(h5, 8, 13)
+    verdict(len(got) == 1 and got[0][3] == 90, f"90: …the Desktop restarted once, at 90 fps: {got}")
+    gone = [x for x in vd_lines(h5, 13, 17) if x[1] == "removed"]
+    verdict(len(gone) == 1 and gone[0][2].startswith("Virtual Desktop: 120 Hz from now on (it is at 90 Hz, which its apps would keep drawing at); "),
+            f"90: the limit 60, every second refresh of 120: removed, said: {gone or said(h5, 13, 17)}")
+    again = [x for x in vd_lines(h5, 13, 21) if x[1] == "made"]
+    verdict(len(again) == 1 and " at 120 Hz" in again[0][2], f"90: …made again at 120: {again or said(h5, 13, 21)}")
+    slow = on_vd(h5, 13, 21)
+    verdict(bool(slow) and slow[-1][3] == 60, f"90: …the Desktop on it at 60 fps: {slow}")
+    down, got = rate_lines(h5, 21, 27), on_vd(h5, 21, 27)
+    verdict(len(down) == 1 and "90 Hz now (was 120 Hz)" in down[0] and bool(got) and got[-1][3] == 90, f"90: 90 again: in place, 90 fps: {down} {got}")
 
     env = dict(ENV); env["SILL_TEST_VD_STEPS"] = "rate-refused"
     h3 = Host(out, "vdrate-refused", env, args=["--virtual-desktop"])
