@@ -36,5 +36,13 @@ Found by the main session in Noah's own Sill.log: five falls since midnight, eac
 - **A native tab switched in full screen** is followed about a second later than before. The picture shows it at once all the same
   (the whole app is captured there).
 - **#639** (`fullscreen-shown`) touches the same area and not the same lines: `git merge-tree` of the two is clean.
+- **The first hold** (at 7ab7b066a): the release build; `stall-check` 45 of 45, `desktop-check` 116 of 116, `capture-check` 32 of
+  34; 51 of the check's 52 compiled mutants.
+  - `capture-check`'s two failures ("locked: the try at its time not made", "no fourth try") are the gate's, not this change's. Since
+    #533 (2026-12-15, `CaptureRestart.lockStops`) a Desktop whose capture stopped is tried again while this Mac's own lock
+    screen may stream; the gate, last changed on 2026-11-29, still wants the lock to end those tries. It streams the
+    Desktop, and nothing here touches a Desktop's start or `CaptureRestart`. By reading; the run on main is queued.
+  - The mutant missed (W6): a window picked after one that was given up, off every list at the catalog's first look at it, would not have been
+    waited for. The code was right; the check has the case now, and W5, W6, W7 and W18, which touch it, are caught.
 - **Not proved:** no window was put in full screen and nothing was captured. What the device shows during the slide, and that the
   window rests as judged, is Noah's try (the pull request's steps).
