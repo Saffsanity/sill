@@ -83,3 +83,6 @@ the microphone or the camera stops (2 s is assumed). The disc with the cover the
 the lens). A small picture pinched larger under the bar can reach under the disc. Mirror Camera and Flip on a real
 camera: Apple's headers do not say in so many words that the turn comes before the mirroring; if it does not, a phone held upright
 sends a picture on its head with Mirror Camera on, and the angle's opposite is the fix (one line in `CameraPolicy.turn`).
+
+GitHub's run failed on two checks that came with the base, `mac-ethernet` (it did not compile without FrameCushion.swift) and
+`recording` (the keyboard's development record named Documents itself). Both were already fixed in 7619cda23, cherry-picked here.
