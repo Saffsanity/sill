@@ -214,7 +214,7 @@ check(own.contains("guard !synthetic, active == .desktop, lockAllowed.actsOnWind
       "only while the Desktop shows, on a Mac that takes it, for a window not in full screen; asked again after the wait")
 check(own.contains("await AppReach.run(on: AppReach.picks, { AppReach.fullScreen(ask) })"), "off the main thread, in its turn among the picks")
 check(own.contains("if target.virtual, virtualDesktopBounds() != nil { desktopHomes.brought(id, from: from) }"), "on the Virtual Desktop its home is kept, while that is there")
-let full = part(reach, from: "    static func fullScreen(_ ask: Ask)", to: "    /// An app Sill opened hidden shows")
+let full = part(reach, from: "    static func fullScreen(_ ask: Ask)", to: "    /// A hidden app shows, waited for")
 check(full.contains("case .whereItIs: return nil") && full.contains("case .cannot: return .stayed(.notMoved)") && full.contains("if case .shown = came { _ = forward("),
       "the way decides, and only one in full screen there comes to the front")
 
