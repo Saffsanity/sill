@@ -1286,10 +1286,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before the app; the app asks for `com.apple.developer.system-extension.install` only when its
   profile grants it, and then `com.apple.security.device.camera` too (passed by name by the
   profile check, which no profile grants), with `NSCameraUsageDescription` in every camera build
-  (docs/camera-plan.md §17, V2: feeding Sill Camera may count as using a camera); off by default
-  until the portal's System Extension capability exists;
+  (docs/camera-plan.md §17, V2: feeding Sill Camera may count as using a camera); off by default,
+  on in release.yml, nightly.yml and ci.yml since 2026-12-24;
   `SILL_APP_OUT` builds the bundle into another folder, never with `--install`; `release.sh`'s
-  `check_signature` checks Sill Camera's slices too when a build carries it);
+  `check_signature` checks Sill Camera's slices too when a build carries it, and `require_parts` stops a
+  release and a nightly before Apple is asked when it is not inside, or a slice of the app lacks
+  `com.apple.developer.system-extension.install`, `com.apple.security.device.camera` or
+  `com.apple.developer.hid.virtual.device`; `Tests/checks/release-parts`);
   `Scripts/release.sh`
   (M6) makes the downloads from it:
   `make-app.sh --release`, `make-dmg.sh --prepare` (the image's tool and
@@ -1306,13 +1309,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the image too, from the app before stapling, signed with the same identity.
   It refuses to start, before building, without a
   Developer ID Application identity (`SILL_SIGN_IDENTITY`, checked against the
-  keychain) or the profile, or on a HEAD without the tag v‹version› (the
+  keychain) or the notary profile, without `SILL_CAMERA_EXTENSION=1` or a provisioning profile that
+  grants what Sill Camera and the game controllers need, or on a HEAD without the tag v‹version› (the
   update check's), or with `SILL_RELEASE_TAG` (the release workflow sets it)
   not `v<CFBundleShortVersionString>` or naming another commit, or on a HEAD
   that isn't an ancestor of `origin/main` (a release is tagged on main's line,
   so a nightly's build number orders it; `--check-tag` checks only these), and
-  `--dry-run` stops before notarytool (the profile and
-  the tag only warned about: it sets `SILL_RELEASE_DRY_RUN=1`, with which
+  `--dry-run` stops before notarytool (the profile,
+  the tag and a missing part only warned about: it sets `SILL_RELEASE_DRY_RUN=1`, with which
   `make-app.sh --release` builds an untagged commit); it refuses a build
   without Assets.car and AppIcon.icns. `--publish` makes the GitHub Release in
   `SILL_RELEASE_REPO` (default Saffsanity/sill, the only repository the update
@@ -1433,7 +1437,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/camera-plan.md §13.4): Sill.app with Sill Camera inside, built by make-app.sh into OUT
   (`.build/camera-check` by default) and signed ad hoc, checked (the extension's place, its
   Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
-  app's seal over it, the slices), then removed; never in /Applications, never activated or run. `Scripts/audio/` is the
+  app's seal over it, the slices), then removed; never in /Applications, never activated or run; ci.yml runs it with
+  `--universal`. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
   files with `main.swift`: fake frames, the test tone, both doors on

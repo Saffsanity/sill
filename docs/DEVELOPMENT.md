@@ -3497,14 +3497,17 @@ and refuses to start unless origin has the tag and it names HEAD (gh would
 otherwise make the tag from the default branch); a `SILL_RELEASE_REPO` other
 than Saffsanity/sill gets a warning, since no Sill.app offers a release
 published there. It needs
-`SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)'` and
+`SILL_CAMERA_EXTENSION=1`, `SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)'` and
 `SILL_NOTARY_PROFILE` (a profile saved with `xcrun notarytool
 store-credentials sill-notary`), and refuses to start without them. Give
 both on the release command itself, never in your shell profile: `make-app.sh`
 signs every build with `SILL_SIGN_IDENTITY` when it is set, `--install`
 included. `--dry-run` needs only the identity, makes the zip and a disk image
 signed with it, and stops before anything goes to Apple; it builds any
-commit, and only warns that HEAD lacks the tag.
+commit, and only warns that HEAD lacks the tag. A release and a nightly also
+stop before anything goes to Apple when Sill Camera isn't inside the app or the
+app lacks the entitlements to install it, feed it or make game controllers (the
+profile's: docs/release-checklist.md, part 1 §5); a dry run warns.
 `Scripts/make-dmg.sh --sign - .build/Sill.app /tmp/Sill.dmg` makes an ad hoc
 image of any build, to look at its window. The window is 660 x 432 points: its
 picture (`design/DMGBackground.svg`, 660 x 400, white to every edge) and
@@ -3548,7 +3551,8 @@ part 1 §7); its public key goes into `UpdateManifest.releaseKeys`.
 Developer ID provisioning profile, git-ignored) and signs with
 `Packaging/SillRelease.entitlements`, so Sill keeps its key and paired devices
 in the data-protection keychain, as 0.4.0 and later do; without the profile it
-builds on the login keychain and says so, and a Mac updating from 0.4.0 or
+builds on the login keychain and says so, a build for trying out only:
+`release.sh` refuses to release one, since a Mac updating from 0.4.0 or
 later would get a new key and pair every device again
 (docs/release-checklist.md, Part 1 §5).
 The release workflow (`.github/workflows/release.yml`) runs on a pushed tag
@@ -3615,7 +3619,8 @@ Nightlies (`.github/workflows/nightly.yml`; docs/release-checklist.md,
 `SILL_NIGHTLY` is `true`) and by hand, from main only: both builds run in the
 environment `nightly`, which holds the nine secrets. `Scripts/release.sh
 --nightly --publish` builds main's head as a release, universal as releases
-are since 0.6.0 (`SILL_UNIVERSAL=1`; make-app.sh takes `SILL_RELEASE_NIGHTLY=1`
+are since 0.6.0 (`SILL_UNIVERSAL=1`) and with Sill Camera inside
+(`SILL_CAMERA_EXTENSION=1`, as release.yml's; make-app.sh takes `SILL_RELEASE_NIGHTLY=1`
 for an untagged HEAD), as `Sill-nightly-<yyyymmdd>-<sha7>.dmg` and `.zip` on the
 rolling pre-release `nightly` (the seven newest kept, never "latest");
 `release-ios.sh --build-number <commit count>` uploads the iOS build, and
