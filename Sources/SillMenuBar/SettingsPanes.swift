@@ -920,7 +920,7 @@ struct VirtualDesktopSection: View {
             }
             if snapshot.hdrAvailable, let hdr {
                 // The Virtual Desktop's or not: the Mac's own HDR screens follow it too.
-                LabeledContent(HDRWords.row) { ColorSegments(choice: hdr) }
+                LabeledContent(HDRWords.row) { ColorSegments(choice: hdr, choices: HDRChoice.offered) }
             }
             LabeledContent("Status") {
                 HStack(spacing: 8) {

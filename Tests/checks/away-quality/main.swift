@@ -464,6 +464,7 @@ do {
     }
     check(standard.applying(change("pq")) == pq && standard.applyingAway(change("pq")) == pq && pq.applying(change("off")) == standard
           && pq.applying(HostSettingsChange(maxFPS: 60)).hdr == .pq, "it moves no other knob, and a change without it leaves it")
+    check(standard.applying(change("hlg")) == pq && pq.applying(change("hlg")) == pq, "HLG, which no Mac offers, from an earlier trial build: PQ")
 }
 
 // Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;

@@ -181,7 +181,7 @@ final class StatsSampler: ObservableObject {
                 f.room = HDRWords.room(now: room.now, most: room.most)
                 #if DEBUG
                 // -SillHDRLog: what the frames hold, beside what the screen gives, for one screenshot.
-                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most) + " · picture up to \(client.displayView.brightest.map(HDRTestPlan.times) ?? "?")×" }
+                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most) + " · picture " + (client.displayView.light.map(HDRPicture.words) ?? "not measured yet") }
                 #endif
             }
         }

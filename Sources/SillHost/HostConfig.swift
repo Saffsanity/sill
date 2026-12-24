@@ -298,12 +298,12 @@ package struct HostConfig: Equatable, Sendable {
     /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
     package var fillPicture = true
 
-    /// HDR (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in HLG or
-    /// PQ, while every connected device's screen shows HDR. Off in both `standard` and `app` until Noah has compared the
-    /// two. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=hlg|pq`) and from a paired device's
+    /// HDR (a trial, branch hdr-trial; HDRPolicy): today's 8-bit picture, or a 10-bit one in PQ, while every connected
+    /// device's screen shows HDR; HLG is kept as PQ while it is not offered (`HDRChoice.asOffered`), whoever sets it. Off in
+    /// both `standard` and `app`. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=pq`) and from a paired device's
     /// Settings, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`). A change makes the Virtual
     /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
-    package var hdr = HDRChoice.off
+    package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }
 
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,

@@ -5,9 +5,9 @@ SILL_TEST_DISPLAYS' two stops, the Virtual Desktop only said (SILL_TEST_VIRTUAL_
 encodes its test pattern in 10 bits. A device whose screen shows HDR is a client whose hello says hdr 1 (--hdr); each client
 reads the profile (main, main10) from the parameter sets it was sent.
 
-- toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. HLG chosen: the Virtual Desktop goes and
-  is made again as an HDR one 3 s later, and the picture is 10-bit. PQ: the display stays, the stream alone starts again. Off:
-  made again as it was, today's picture. The Mac's main screen, in between, is never 10-bit.
+- toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. PQ chosen: the Virtual Desktop goes and
+  is made again as an HDR one 3 s later, and the picture is 10-bit. HLG, which no Mac offers (an earlier trial build's device may
+  send it): PQ already, so nothing changes. Off: made again as it was, today's picture. The Mac's main screen, in between, is never 10-bit.
 - mixed: PQ chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
   the display stays, the joiner is sent no 10-bit parameter set, and both are told who is in the way. It leaves: 10-bit again.
 - without: a device that can't show it, alone: today's picture on an ordinary display.
@@ -44,17 +44,17 @@ def changes(h, after=0.0, before=1e9): return [w for _, w, _ in live.vd_lines(h,
 
 
 def toggles(out):
-    h = Host(out, "hdr-toggles", {**ENV, "SILL_TEST_HDR": "hlg@6,pq@14,off@19"}, args=["--virtual-desktop"])
+    h = Host(out, "hdr-toggles", {**ENV, "SILL_TEST_HDR": "pq@6,hlg@14,off@19"}, args=["--virtual-desktop"])
     try:
         a, ra = client(h, out, "hdr-toggles-a", 26, [*IPAD, "--device=iPhone Duo", "--hdr", "--expect=hdr=off,hdrRunning=none,profile=main"], 1); a.join()
     finally:
         h.stop()
     s = streamed(h)
     verdict(streamed(h, 0, 6)[-1:] and streamed(h, 0, 6)[-1][1:] == ("Virtual Desktop", "8-bit"), f"toggles: off: today's picture: {streamed(h, 0, 6)}")
-    hlg = streamed(h, 6, 14)
-    verdict(hlg and hlg[-1][1:] == ("Virtual Desktop", "HLG") and changes(h, 6, 14) == ["removed", "made"], f"toggles: HLG: made anew, then 10-bit: {hlg} {live.said(h, 6, 14)}")
-    pq = streamed(h, 14, 19)
-    verdict([x[1:] for x in pq] == [("Virtual Desktop", "PQ")] and changes(h, 14, 19) == [], f"toggles: PQ: one restart, the display kept: {pq}")
+    pq = streamed(h, 6, 14)
+    verdict(pq and pq[-1][1:] == ("Virtual Desktop", "PQ") and changes(h, 6, 14) == ["removed", "made"], f"toggles: PQ: made anew, then 10-bit: {pq} {live.said(h, 6, 14)}")
+    hlg = streamed(h, 14, 19)
+    verdict(hlg == [] and changes(h, 14, 19) == [], f"toggles: HLG, not offered: PQ still, no restart: {hlg}")
     off = streamed(h, 19)
     verdict(off and off[-1][1:] == ("Virtual Desktop", "8-bit") and changes(h, 19) == ["removed", "made"], f"toggles: off: made anew, today's picture: {off}")
     verdict(all(c == "8-bit" for _, stop, c in s if stop != "Virtual Desktop"), f"toggles: the Mac's own screens never 10-bit: {s}")

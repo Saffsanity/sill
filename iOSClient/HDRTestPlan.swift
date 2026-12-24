@@ -8,7 +8,7 @@ import Foundation
 /// Pure: no UIKit (Tests/checks/hdr, Scripts/hdr-check).
 enum HDRTestPlan {
     enum Step: Int, CaseIterable {
-        case bare, sill, stream, streamHLG, timed, own, metal, file, player
+        case bare, sill, stream, streamHLG, timed, metal, file
 
         var name: String {
             switch self {
@@ -17,19 +17,17 @@ enum HDRTestPlan {
             case .stream: return "Sill's picture in the stream's screen"
             case .streamHLG: return "Sill's picture, HLG"
             case .timed: return "Sill's frames, each with its time"
-            case .own: return "An HDR image"
             case .metal: return "Light drawn straight to the screen"
             case .file: return "A video file's frames in iOS's video layer"
-            case .player: return "A video file in iOS's video player"
             }
         }
 
         /// Nothing of Sill's is in it: made and shown as Apple documents it.
-        var isReference: Bool { rawValue >= Step.own.rawValue }
+        var isReference: Bool { rawValue >= Step.metal.rawValue }
     }
 
     /// The boxes of the second part, by their numbers from 1; nil is the plain one, white at its brightest, which can't shine.
-    static let boxes: [Step?] = [.stream, .sill, .streamHLG, .bare, .timed, nil, .own, .metal, .file, .player]
+    static let boxes: [Step?] = [.stream, .sill, .streamHLG, .bare, .timed, nil, .metal, .file]
 
     /// Seconds a picture shows alone, how long it goes on once the screen has room, and how long the screen is waited for to lose it.
     static let shows = 3.0, afterRoom = 1.0, rests = 2.8, leastRest = 0.5
@@ -70,8 +68,8 @@ enum HDRTestPlan {
         let number = moved || shone.isEmpty ? "" : " iOS's number is wrong here: it says 1× while HDR shows."
         if shone.isEmpty {
             if moved { return "iOS says the screen has room, and nothing shone. Run it again, the brightness at the middle." }
-            return lowPower ? "Nothing gets room over white, iOS's own video neither: Low Power Mode is on."
-                : "Nothing gets room over white in Sill's app, iOS's own video neither. If HDR shines in another app now, it is something of this app as a whole, or this test: not proven to be the iPhone."
+            return lowPower ? "Nothing gets room over white, iOS's own light neither: Low Power Mode is on."
+                : "Nothing gets room over white in Sill's app, iOS's own light neither. If HDR shines in another app now, it is something of this app as a whole, or this test: not proven to be the iPhone."
         }
         if !shone.contains(where: \.isReference) { return "Sill's picture shines and no reference does: the references are broken, not Sill." + number }
         if !shone.contains(where: { !$0.isReference }) {

@@ -8,7 +8,7 @@ import VideoToolbox
 
 /// `-SillHDRTest 1` (Noah, 2026-12-23: "I can't see the HDR in the right square"): whether this device's screen goes over white
 /// for Sill, with no Mac and no network in it, and what stands in the way if not. The letters HDR at 4 times white in a white
-/// square, by Sill's own frames and view and by four references with nothing of Sill's in them, each set up as Apple documents it
+/// square, by Sill's own frames and view and by two references with nothing of Sill's in them, each set up as Apple documents it
 /// (HDRTestReferences.swift). First one after another with the most room iOS says it gave the screen, in half a minute; then all in
 /// boxes beside a plain one, for a person to tap those that shine. What that means stays on the screen for one screenshot, and
 /// prints as "hdrtest: …". `-SillHDRTestTap 1,4` taps for the harness. DEBUG builds only.
@@ -89,29 +89,29 @@ enum HDRTest {
         return sample
     }
 
-    /// With `-SillHDRLog 1`: how many times white the brightest of a stream's keyframe is, by a decoder of the test's own, so a
-    /// picture that came with nothing over white is told from a screen that shows none of it. On `measures`; -1 for none.
-    static func brightest(_ frame: Data, _ format: CMVideoFormatDescription) -> Double {
+    /// With `-SillHDRLog 1`: the light of a stream's keyframe, by a decoder of the test's own, so a picture that came with nothing
+    /// over white is told from a screen that shows none of it. On `measures`; nil for none.
+    static func light(_ frame: Data, _ format: CMVideoFormatDescription) -> HDRPicture.Light? {
         let curve = HDRPicture.curve(format)
         var session: VTDecompressionSession?
         let wants = [kCVPixelBufferPixelFormatTypeKey: HDRPicture.decodedFormat] as CFDictionary
         guard curve.isOn, let sample = sample(frame, format),
               VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil, imageBufferAttributes: wants,
-                                           outputCallback: nil, decompressionSessionOut: &session) == noErr, let session else { return -1 }
+                                           outputCallback: nil, decompressionSessionOut: &session) == noErr, let session else { return nil }
         defer { VTDecompressionSessionInvalidate(session) }
-        var top = -1.0
+        var light: HDRPicture.Light?
         VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { _, _, image, _, _ in
-            if let image { top = HDRPicture.brightest(image, curve: curve) }
+            if let image { light = HDRPicture.light(image, curve: curve) }
         }
         VTDecompressionSessionWaitForAsynchronousFrames(session)
-        return top
+        return light
     }
     static let measures = DispatchQueue(label: "sill.hdrlog", qos: .utility)
 
     /// A stream's line, once a second while its picture is HDR (HEVCDisplayView.followScreen).
     @MainActor static func look(_ view: HEVCDisplayView) {
         guard !asked, view.showsHDR else { return }
-        print("hdr: brightest in the frames \(view.brightest.map(HDRTestPlan.times) ?? "not measured yet")× white; \(screens(view.window)); \(device(view)); \(layers(view.layer)); \(parents(view))")
+        print("hdr: in the frames: \(view.light.map(HDRPicture.words) ?? "not measured yet"); \(screens(view.window)); \(device(view)); \(layers(view.layer)); \(parents(view))")
     }
 }
 
@@ -256,7 +256,7 @@ final class HDRTestRun: ObservableObject {
             try? await Task.sleep(for: .seconds(1))
             say("\(ClientStatsReporter.hardwareIdentifier), iOS \(UIDevice.current.systemVersion). \(HDRTest.device(stage)).")
             say(HDRTest.screens(stage.window))
-            if file == nil { say("The test's video could not be written: its two references show nothing.") }
+            if file == nil { say("The test's video could not be written: its reference shows nothing.") }
             var readings: [HDRTestPlan.Step: HDRTestPlan.Reading] = [:]
             for next in HDRTestPlan.Step.allCases {
                 let before = await rest()
@@ -310,7 +310,7 @@ final class HDRTestRun: ObservableObject {
     private func ask(_ stage: HDRTestStage.Stage, client: StreamClient) async -> Double {
         var pictures: [HDRTestPicture] = []
         for (i, step) in HDRTestPlan.boxes.enumerated() {
-            let made = step == nil ? HDRTestPicture(view: HDRTestReferences.still(plain: true)) : make(step!, client: client)
+            let made = step == nil ? HDRTestPicture(view: HDRTestReferences.plain()) : make(step!, client: client)
             guard let picture = made else { continue }
             pictures.append(picture)
             if step != .stream { views[i + 1] = picture.view }
@@ -334,10 +334,8 @@ final class HDRTestRun: ObservableObject {
 
     private func make(_ step: HDRTestPlan.Step, client: StreamClient) -> HDRTestPicture? {
         switch step {
-        case .own: return .init(view: HDRTestReferences.still(plain: false))
         case .metal: return HDRTestReferences.metal()
         case .file: return file.map(HDRTestReferences.frames)
-        case .player: return file.map(HDRTestReferences.player)
         case .bare, .timed, .sill, .stream, .streamHLG: break
         }
         let raw = step == .streamHLG ? HDRTestFrames.hlg : HDRTestFrames.pq

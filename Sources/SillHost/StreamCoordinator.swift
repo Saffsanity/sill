@@ -1434,6 +1434,15 @@ package final class StreamCoordinator {
             Task { @MainActor in await self?.captureStopped(error) }
         }
         capture.onStarted = { [weak self] in Task { @MainActor in self?.captureRestartStarted() } }
+        // HDR: the first frame of a capture says another curve than the stream would, so it is no HDR to send.
+        capture.onWrongCurve = { [weak self] what in
+            Task { @MainActor in
+                guard let self, self.config.hdr.isOn, !self.hdrRefused else { return }
+                self.hdrRefused = true
+                print(HDRPolicy.refusedLine(what))
+                self.lookAtHDR()        // nothing while the start is still awaited: its end looks again
+            }
+        }
         // Status for the menu bar app. The server's callbacks hop here from its network queue; the
         // stats tick runs on the main queue, which under the CLI's dispatchMain is drained by a
         // worker thread, so it hops too instead of assuming main-actor isolation (that traps).
@@ -4459,7 +4468,7 @@ package final class StreamCoordinator {
         let displayHz = shownHz(source, picture: picture, staged: sourceRect != nil)
         let shown = hdrShown(source) ?? HDRPolicy.Shown.none
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
-                                  software: useSoftwareEncoder, hdr: hdr, room: shown.room)
+                                  software: useSoftwareEncoder, hdr: hdr, room: shown.said)
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
                 guard let enc else { return }
@@ -6322,7 +6331,9 @@ package final class StreamCoordinator {
         }
         let came = VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: newDisplay.currentScale)
         if await notKeptAtMake(asked, came: came, works: works) { return }
-        if hdr { print("HDR: the Virtual Desktop is an HDR display (id \(newDisplay.displayID)): \(Self.headroomWords(newDisplay.displayID)).") }
+        if hdr {
+            print(HDRPolicy.displayLine("the Virtual Desktop", id: newDisplay.displayID, reference: VirtualDisplay.isReference, room: VirtualStage.room(of: newDisplay.displayID)))
+        }
         let cameHz = CGDisplayCopyDisplayMode(newDisplay.displayID).map { Int($0.refreshRate.rounded()) }.flatMap { $0 > 0 ? $0 : nil } ?? hz
         _ = await displays.waitUntilListed(newDisplay, as: .desktop, timeout: 3)
         guard headlessDisplay === newDisplay, !shuttingDown else { return }
@@ -6384,7 +6395,7 @@ package final class StreamCoordinator {
     private func hdrShown(on id: CGDirectDisplayID) -> HDRPolicy.Shown? {
         if desktopOnSills(id) { return .sills(hdr: (testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr) == true) }
         if testHDR { return .screen(room: testRooms[id] ?? 1) }
-        return VirtualStage.screen(for: id).map { .screen(room: Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue)) }
+        return VirtualStage.room(of: id).map { .screen(room: $0) }
     }
 
     /// The display window `id` is staged on now.
@@ -6598,13 +6609,6 @@ package final class StreamCoordinator {
         print(HDRPolicy.displayRefusedLine("the Virtual Desktop could not be made as an HDR display (\(why))"))
         hdrDisplayRefused = true
         await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
-    }
-
-    /// How much brighter than white macOS says a display goes, for the log: 5.00 as measured; 1.00 would mean its apps draw
-    /// no HDR at all.
-    private static func headroomWords(_ id: CGDirectDisplayID) -> String {
-        guard let screen = VirtualStage.screen(for: id) else { return "macOS does not list its screen yet" }
-        return String(format: "macOS tells its apps there is room for %.2f times white", screen.maximumPotentialExtendedDynamicRangeColorComponentValue)
     }
 
     /// The size that works for viewport `v`'s space when macOS does not keep an iPhone's pixel-for-pixel one: the 800-point
@@ -8536,7 +8540,12 @@ package final class StreamCoordinator {
         if cameraAdvertised != nil { state.camera = cameraStates[id] }
         state.virtualDesktopState = virtualDesktopState(target: t, snapshot: s, viewport: viewports[id])
         // HDR, only from a Mac that can: a device shows its row for no other.
-        if hdrMacCan { state.hdr = s.hdr } else { state.settings.hdr = nil }
+        if hdrMacCan {
+            state.hdr = s.hdr
+            state.hdr?.choices = HDRChoice.offered.map(\.rawValue)
+        } else {
+            state.settings.hdr = nil
+        }
         state.frameRates = SettingsChoices.maxFPS     // 30 too (#489): a device offers it only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }

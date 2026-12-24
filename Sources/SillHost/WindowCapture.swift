@@ -25,6 +25,9 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// A start answered: the stream runs (CaptureRestart counts how long). Called before `start` returns, off the main
     /// actor.
     var onStarted: (() -> Void)?
+    /// The first frame of an HDR capture names another curve than the one asked for (HDRPolicy.wrongCurve), in words; that
+    /// frame and the capture's others are not used. Called on the capture's queue.
+    var onWrongCurve: ((String) -> Void)?
     /// Why the last start failed (ScreenCaptureKit's error, or AnswerWithin.NoAnswer); nil after one that answered, or
     /// once forgotten (`forgetStartFailure`). Written by `start`, read by the coordinator after awaiting it.
     private(set) var lastStartFailure: Error?
@@ -79,6 +82,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         // by the identity check in didStopWithError. It fails the start (`starting`).
         streamLock.withLock { current = stream }
         framesSeen = 0
+        (asked, wrong) = (hdr, false)
         do {
             try await AnswerWithin.wait(seconds: Self.startAnswer, what: "a start") { (answer: @escaping (Result<Void, Error>) -> Void) in
                 self.streamLock.withLock { self.starting = (stream, { answer(.failure($0)) }) }
@@ -119,6 +123,8 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     private var framesSeen = 0
+    /// The curve the capture was asked for, and whether its first frame named another (`onWrongCurve`).
+    private var asked = HDRChoice.off, wrong = false
     /// Held by the type: `SCStreamConfiguration.backgroundColor` is unowned(unsafe) and would not keep
     /// a temporary alive.
     private static let black = CGColor(gray: 0, alpha: 1)
@@ -162,7 +168,12 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             let from = (attachments.first?[.screenRect] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
                 .map { String(format: " from (%.0f,%.0f %.0f×%.0f)", $0.minX, $0.minY, $0.width, $0.height) } ?? ""
             print("Capture: first frame \(CVPixelBufferGetWidth(pixelBuffer))×\(CVPixelBufferGetHeight(pixelBuffer))\(from)" + Self.colours(pixelBuffer))
+            if let what = HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, nil) as? String) {
+                wrong = true
+                onWrongCurve?(what)
+            }
         }
+        guard !wrong else { return }
         onFrame?(pixelBuffer, CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
     }
 

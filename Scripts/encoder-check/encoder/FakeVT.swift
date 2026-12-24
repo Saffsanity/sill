@@ -12,7 +12,7 @@ import QuartzCore
 /// HDR's stand-ins (the HDR trial): every encoder here is an 8-bit one, which asks for none of its properties.
 enum HDRChoice { case off }
 enum HDRPolicy {
-    static let sillsRoom = 5.0
+    static let sillsSaid = 5.0
     static func encoderProperties(_ c: HDRChoice, room: Double) -> [(key: CFString, value: CFTypeRef, must: Bool)] { [] }
 }
 

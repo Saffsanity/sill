@@ -267,6 +267,7 @@ MUTANTS = [
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
     # Fill the Picture (issue #518; HostConfig.fillPicture): on by default, any device's to set.
     ("AQ-H1 HDR on by default", H + "HostConfig.swift", "package var hdr = HDRChoice.off", "package var hdr = HDRChoice.pq"),
+    ("AQ-H8 HLG kept though not offered", H + "HostConfig.swift", " { didSet { hdr = hdr.asOffered } }", ""),
     ("AQ-H2 HDR not reported", H + "DeviceSettings.swift", "        settings.hdr = hdr.rawValue\n", ""),
     ("AQ-H3 HDR from any session", H + "DeviceSettings.swift", "        if let v = c.hdr {\n            if !paired {", "        if let v = c.hdr {\n            if false {"),
     ("AQ-H4 HDR on a Mac that can't", H + "DeviceSettings.swift", "v != HDRChoice.off.rawValue, !hdrAvailable {", "false {"),

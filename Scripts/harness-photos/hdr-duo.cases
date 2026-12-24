@@ -4,6 +4,7 @@
 #   Scripts/harness-photos.sh Scripts/harness-photos/hdr-duo.cases
 hdr-cover-sdr         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdroff -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
 hdr-cover-pq          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrpq -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
+# hdrhlg: a trial build's Mac that offers all three.
 hdr-cover-hlg         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrhlg -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
 hdr-cover-other       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrother -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
 hdr-cover-no-vd       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrnovd -SillHDRScreen 1 -SillSettingsScroll hdr --pose=closed-upright
@@ -18,7 +19,9 @@ notice-flat           -SillLayout 669x951 -SillHinge flat -SillActive desktop -S
 notice-open-sideways  -SillLayout 951x669 -SillHinge flat -SillActive desktop -SillSettingsCase hdrbehind -SillHDRScreen 1
 notice-settings       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase hdrbehind -SillHDRScreen 1 --pose=closed-upright
 # The HDR test (-SillHDRTest, HDRTest.swift; it takes the whole screen, whatever -SillLayout says): a picture alone, the boxes to tap, and
-# its end after box 1's tap. The simulator has no room over white and writes no video: the figures say 1.0 and boxes 9 and 10 are empty.
+# its end after box 1's tap. The simulator has no room over white and writes no video: the figures say 1.0 and box 8 is empty.
 hdr-test-picture      -SillLayout device -SillHDRTest 1 --wait=5
 hdr-test-boxes        -SillLayout device -SillHDRTest 1 --wait=42
 hdr-test-end          -SillLayout device -SillHDRTest 1 -SillHDRTestTap 1 --wait=50 --log
+# One picture in two halves that say another brightness (-SillHDRCompare 2): right way up, whole, no gap at the middle.
+hdr-compare-alone     -SillLayout device -SillHDRCompare 2 --wait=5
