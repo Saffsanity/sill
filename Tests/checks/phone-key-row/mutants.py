@@ -111,7 +111,7 @@ MUTANTS = [
     ("M61 Spotlight's cap always counted", "case .tools(let spotlight): return spotlight ? 2 : 1", "case .tools: return 2"),
     ("M61b Spotlight's own cap counted twice", "case .spotlight: return 1", "case .spotlight: return 2"),
     ("M61c an arrow taken for a key that has a name", "return (0..<caps).map(Cap.arrow)", "return (0..<caps).map(Cap.named)"),
-    ("M61d Spotlight before Keyboard", "return spotlight ? [.keyboard, .spotlight] : [.keyboard]", "return spotlight ? [.spotlight, .keyboard] : [.keyboard]"),
+    ("M61d Keyboard before Spotlight", "return spotlight ? [.spotlight, .keyboard] : [.keyboard]", "return spotlight ? [.keyboard, .spotlight] : [.keyboard]"),
     ("M61e Spotlight said as Keyboard", "return \"Show the Spotlight key\"", "return \"Show the keyboard key\""),
     ("M62 another word", "case .microphone: return \"Mic\"", "case .microphone: return \"Microphone\""),
     ("M63 the microphone's action for both", "toggles == [.microphone] ? \"Show the microphone key\"", "toggles.contains(.microphone) ? \"Show the microphone key\""),
@@ -128,6 +128,18 @@ MUTANTS = [
     ("M74 Camera and Flip said as Mic too", "toggles.contains(.microphone) ? \"Show the microphone and camera keys\" : \"Show the camera keys\"", "\"Show the microphone and camera keys\""),
     # K8 the halves.
     ("M48 the second page without the gap", "var rests: [CGFloat] { [0, rowWidth + gap] }", "var rests: [CGFloat] { [0, rowWidth] }"),
+    # K13 Keyboard, last on every page.
+    ("M75 no Keyboard on F1 to F12's page", "keyboard = max(0, min(there, max(room - keys * PhoneKeyRow.minCapWidth, room / (keys + 1))))", "keyboard = 0"),
+    ("M76 Keyboard an F key's width there", "keyboard = max(0, min(there, max(room - keys * PhoneKeyRow.minCapWidth, room / (keys + 1))))", "keyboard = max(0, room / (keys + 1))"),
+    ("M77 Keyboard as wide as ever, whatever the F keys get", "min(there, max(room - keys * PhoneKeyRow.minCapWidth, room / (keys + 1)))", "there"),
+    ("M78 Keyboard gives way to nothing", "max(room - keys * PhoneKeyRow.minCapWidth, room / (keys + 1))", "room - keys * PhoneKeyRow.minCapWidth"),
+    ("M79 Keyboard wider than on the row's own page", "min(there, max(room", "max(there, max(room"),
+    ("M80 the F keys as far apart as ever", "let close = min(gap, max((rowWidth - there - keys * PhoneKeyRow.minCapWidth) / keys, PhoneKeyRow.leastGap))", "let close = gap"),
+    ("M81 always as close as can be", "let close = min(gap, max((rowWidth - there - keys * PhoneKeyRow.minCapWidth) / keys, PhoneKeyRow.leastGap))", "let close = min(gap, PhoneKeyRow.leastGap)"),
+    ("M82 a gap short in the line", "cap = max(0, (room - keyboard) / keys)", "cap = max(0, (room + close - keyboard) / keys)"),
+    ("M83 the row's own gaps not counted", "let there = max(0, (rowWidth - (caps - 1) * gap) / caps)", "let there = max(0, rowWidth / caps)"),
+    ("M84 a word from edge to edge", "static let wordAir: CGFloat = 3", "static let wordAir: CGFloat = 0"),
+    ("M85 a word that never shrinks", "static let wordShrink: CGFloat = 0.8", "static let wordShrink: CGFloat = 1"),
     # K9 the words.
     ("M49 the switch named otherwise", "static let title = \"Arrow Keys\"", "static let title = \"Arrows\""),
     ("M50 the group named otherwise", "static let group = \"Keys\"", "static let group = \"Key Row\""),
