@@ -529,7 +529,7 @@ All of them live in `RecordingPolicy.Copy` (device) and `StatusText` and `Record
   - During the count: "Cancel Recording".
   - Dimmed while nothing streams, with the hint "Pick a window or the Desktop first.".
 - **The switch:** "Record Sound".
-- **The footnote** (sentences joined as they apply): "Saves what ‹Mac› shows as a movie in Files › On My ‹iPad› ›
+- **The footnote** (sentences joined as they apply): "Saves what ‹Mac› shows as a video in Files › On My ‹iPad› ›
   Sill › Sill Recordings, without Sill’s controls or ‹Mac›’s pointer, until you delete it or Sill. Everything on the
   screen is recorded, its lock screen and what you type included."
   - Then one of: "While it records, Sill’s menu on ‹Mac› says so." or "‹Mac› runs an older Sill, so its menu won’t
@@ -551,7 +551,7 @@ All of them live in `RecordingPolicy.Copy` (device) and `StatusText` and `Record
 top row when Stop was tapped there):
 
 - "Saved to Files › Sill Recordings."
-- "Saved 3 movies to Files › Sill Recordings, one for each picture size."
+- "Saved 3 videos to Files › Sill Recordings, one for each picture size."
 - "Your recording was saved when Sill left the screen. It’s in Files › Sill Recordings."
 - "Recording stopped: this ‹iPad› is almost out of space. What was recorded is in Files › Sill Recordings."
 - "There isn’t enough space on this ‹iPad› to record. Free up some space first."

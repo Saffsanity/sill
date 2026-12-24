@@ -26,12 +26,25 @@ Options of harness-photos.sh:
 A CASES file has one photo a line: a name, then the app's launch arguments, as a shell would split
 them; `--wait=S` among them sets that photo's wait, `--pose=NAME` the Duo's pose (Tests/duorig's:
 flat-portrait by default, so the inner display shows the app at 669x951 points; closed-upright and
-closed-side photograph the cover) and `--appearance=light|dark` the simulator's appearance for that
+closed-side photograph the cover, closed-side-hinge-up the cover on its other side, the hinge at the top),
+`--then=STEP[,STEP...]` what is done to the Duo after that with the app running, each step a pose or orient:O or hinge:DEG
+(Tests/duorig's), three seconds apart, the photo after the last, and `--appearance=light|dark` the simulator's appearance for that
 photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
-on; `#` starts a comment.
+on; `--then=S:WHAT`, as many as a sequence takes and in their order, what happens to the Duo while that launch goes on:
+S seconds after the step before, a pose (`--then=5:laptop`, Tests/duorig's, which settles for 3 s), a hinge angle
+(`--then=1:hinge=179`, 174 as an app reads it), `do=keyboard|fullscreen|swipe`, what a finger would do on the mock's
+stream screen (HarnessDo: a notification inside the simulator, no touch), or `photo`, a photo between (NAME.1.png,
+NAME.2.png, ...; not compared), the case's own photo `--wait` seconds after the last step, with `-SillLayout device` so that the app sees the hinge and
+the turns; `--log` the app's console beside the photo (NAME.log);
+`--battery=20[,charging|charged|discharging]` the battery iOS draws in its status bar;
+`--cpu=S`, after the photo, the app's CPU time over the next S seconds as a share of one core (`ps`'s
+cumulative time of the app's process, read twice: Stats for Nerds' overlay against the switch off, docs/stats-plan.md),
+a line "NAME: CPU P% of a core over S s" in the output; `#` starts a comment. With a case that has
+-SillHardwareKeyboard 0 the simulator is first told that it has no hardware keyboard, so its software keyboard shows.
 Scripts/harness-photos/example.cases has some.
 
     duo-landscape-drawer  -SillLayout 951x669 -SillHinge flat -SillDrawer 1
+    duo-bent-and-back     -SillLayout device --then=2:do=fullscreen --then=1:laptop --then=1:flat-portrait --then=1:do=swipe --log
 
 The rules it keeps itself (and refuses to run otherwise):
 - It runs inside the heavy lock: through ~/Downloads/sill-handoff/tools/heavy.sh (SILL_HEAVY to name
@@ -55,6 +68,7 @@ and bin/pixeldiff. The photos and report go to --out.
 """
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -73,9 +87,11 @@ DEVICES = {
 }
 DUO_SIZES = {"951x669", "669x951", "466x678", "678x466"}
 # The Duo's poses (Tests/duorig) and the display each shows: the cover is "primary", the inner "primary-1".
-DUO_POSES = {"closed-upright": "primary", "closed-side": "primary", "flat-portrait": "primary-1",
+DUO_POSES = {"closed-upright": "primary", "closed-side": "primary", "closed-side-hinge-up": "primary", "flat-portrait": "primary-1",
              "flat-landscape": "primary-1", "laptop": "primary-1", "book": "primary-1"}
 DUO_DEFAULT_POSE = "flat-portrait"
+HARNESS_DOES = {"keyboard", "fullscreen", "swipe"}         # HarnessDo's (iOSClient/HarnessDevice.swift)
+DUO_STEP = re.compile(r"orient:(portrait|pud|landscape-left|landscape-right|faceup|facedown)|hinge:(\d{1,2}|1[0-7]\d|180)")
 BUNDLE = "me.saffer.sill"
 # The disk floor: 25 GB unless SILL_DISK_FLOOR_GB says the day's (the orchestrator's DISK-FLOOR.txt, which Noah sets).
 FLOOR_GB = int(os.environ.get("SILL_DISK_FLOOR_GB", "25"))
@@ -293,14 +309,48 @@ def read_cases(path, default_wait, device):
         words = shlex.split(line, comments=True)
         if not words:
             continue
-        name, args, wait, pose, look = words[0], [], default_wait, None, None
+        name, args, wait, pose, look, cpu, battery = words[0], [], default_wait, None, None, None, None
+        steps, log = [], False
         for w in words[1:]:
             if w.startswith("--wait="):
                 wait = float(w.split("=", 1)[1])
+            elif w.startswith("--cpu="):
+                cpu = float(w.split("=", 1)[1])
+                if not 1 <= cpu <= 120:
+                    die(f"{path}:{n}: {name}: --cpu is 1 to 120 seconds")
+            elif w.startswith("--battery="):
+                level, _, state = w.split("=", 1)[1].partition(",")
+                battery = (level, state or "discharging")
+                if not level.isdigit() or not 0 <= int(level) <= 100 or battery[1] not in ("charging", "charged", "discharging"):
+                    die(f"{path}:{n}: {name}: --battery is 0 to 100, then ,charging or ,charged or ,discharging")
             elif w.startswith("--appearance="):
                 look = w.split("=", 1)[1]
                 if look not in ("light", "dark"):
                     die(f"{path}:{n}: {name}: --appearance is light or dark, not {look!r}")
+            elif w.startswith("--then=") and not re.match(r"--then=[\d.]+:", w):
+                # The short form: poses, orient:O and hinge:DEG with commas, one after the other, the first 2 s in.
+                then = w.split("=", 1)[1].split(",")
+                bad = [t for t in then if t not in DUO_POSES and not DUO_STEP.fullmatch(t)]
+                if bad or device != "duo":
+                    die(f"{path}:{n}: {name}: --then is the Duo's, of poses, orient:O and hinge:DEG, not {bad}")
+                steps += [(0 if i else 2, "step:" + t) for i, t in enumerate(then)]
+            elif w.startswith("--then="):
+                after, _, what = w.split("=", 1)[1].partition(":")
+                try:
+                    after = float(after)
+                except ValueError:
+                    after = -1
+                angle = what[len("hinge="):] if what.startswith("hinge=") else None
+                does = what[len("do="):] if what.startswith("do=") else None
+                if not 0 <= after <= 60 or not (what in DUO_POSES or what == "photo" or does in HARNESS_DOES
+                                               or (angle is not None and angle.isdigit() and int(angle) <= 180)):
+                    die(f"{path}:{n}: {name}: --then is SECONDS: and a pose, hinge=DEGREES, photo or "
+                        f"do={'|'.join(sorted(HARNESS_DOES))}, not {w!r}")
+                if device != "duo":
+                    die(f"{path}:{n}: {name}: --then is the Duo's")
+                steps.append((after, what))
+            elif w in ("--log", "--log=1"):
+                log = True
             elif w.startswith("--pose="):
                 pose = w.split("=", 1)[1]
                 if pose not in DUO_POSES:
@@ -322,7 +372,9 @@ def read_cases(path, default_wait, device):
         if device != "duo" and (layout in DUO_SIZES or "-SillHinge" in args):
             die(f"{path}:{n}: {name}: refused on the iPad (iOS 27.0): a Duo size or -SillHinge is photographed "
                 "on the Duo, iOS 27.1, only (Noah, 2026-10-27): --device duo")
-        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look))
+        if log and cpu:
+            die(f"{path}:{n}: {name}: --cpu and --log are not for one case (the console holds the launch)")
+        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look, cpu, battery, steps, log))
     if not cases:
         die(f"{path}: no cases")
     names = [c[0] for c in cases]
@@ -333,12 +385,43 @@ def read_cases(path, default_wait, device):
 
 # ---------------------------------------------------------------------------------- the photos
 
+def rig(udid, *command):
+    tool = os.path.join(TOOL_ROOT, "Tests/duorig/run.sh")
+    if not os.path.exists(tool):
+        die(f"no {tool}: the Duo's poses need Tests/duorig")
+    run([tool, udid, *command], timeout=120)
+
+
 def set_pose(udid, pose):
     """The Duo folded or opened with Tests/duorig (the tool's own copy), which waits for it to settle."""
-    rig = os.path.join(TOOL_ROOT, "Tests/duorig/run.sh")
-    if not os.path.exists(rig):
-        die(f"no {rig}: the Duo's poses need Tests/duorig")
-    run([rig, udid, "pose", pose], timeout=120)
+    rig(udid, "pose", pose)
+
+
+def shoot(udid, path, pose):
+    """A photo of the display that pose shows."""
+    display = ["--display=" + DUO_POSES[pose]] if pose else []
+    run(["xcrun", "simctl", "io", udid, "screenshot", "--type=png", *display, path])
+
+
+STATUS_BATTERY = ("100", "charged")
+
+
+def status_bar(udid, battery):
+    """The simulator's status bar: 9:41, Wi-Fi, and iOS's battery at (level, state)."""
+    run(["xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState",
+         battery[1], "--batteryLevel", battery[0], "--wifiBars", "3"], check=False)
+
+
+def do_step(udid, step, pose):
+    """One step of --then's short form, and a pose that shows the display it leaves lit: the cover when closed (duorig's
+    hinge 0), else the inner."""
+    if step in DUO_POSES:
+        set_pose(udid, step)
+        return step
+    what, value = step.split(":")
+    rig(udid, what, value)
+    time.sleep(3)
+    return pose if what == "orient" else ("closed-upright" if value == "0" else "flat-portrait")
 
 
 def photograph(udid, app, cases, folder, blank):
@@ -347,25 +430,100 @@ def photograph(udid, app, cases, folder, blank):
     run(["xcrun", "simctl", "install", udid, app])
     exe = pixeldiff()
     current = None
-    for name, args, wait, pose, look in cases:
+    shown = STATUS_BATTERY
+    for name, args, wait, pose, look, cpu, battery, steps, log in cases:
+        # iOS's own battery in the status bar, as this case says it (else full on its charger, as every photo has it).
+        if (battery or STATUS_BATTERY) != shown:
+            shown = battery or STATUS_BATTERY
+            status_bar(udid, shown)
         # The appearance before the launch, so the app starts in it (it stays for the cases after this one).
         if look and look != appearance(udid):
             run(["xcrun", "simctl", "ui", udid, "appearance", look])
-        run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE, *args])
+        launch = ["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE, *args]
+        console = None
+        if log:
+            # The app's console in a terminal of its own (its lines come as they are printed), into a file.
+            console = subprocess.Popen([*launch[:3], "--console-pty", *launch[3:]], stdin=subprocess.DEVNULL,
+                                       stdout=open(os.path.join(folder, f"{name}.log"), "w"), stderr=subprocess.STDOUT)
+            time.sleep(1.5)
+        else:
+            launched = run(launch)
         # The app is in front before the Duo folds: closing over the Home Screen puts it to sleep.
         if pose and pose != current:
             set_pose(udid, pose)
             current = pose
+        # The sequence: the Duo folded, bent or turned while this launch goes on.
+        between = 0
+        for after, what in steps:
+            time.sleep(after)
+            if what == "photo":
+                between += 1
+                shoot(udid, os.path.join(folder, f"{name}.{between}.png"), pose)
+            elif what.startswith("do="):
+                run(["xcrun", "simctl", "spawn", udid, "notifyutil", "-p", "me.saffer.sill.harness." + what.split("=", 1)[1]])
+            elif what.startswith("hinge="):
+                rig(udid, "hinge", what.split("=", 1)[1])
+                current = None
+            elif what.startswith("step:"):
+                # The pose whose display is lit after it: the cover's when closed, else the inner's.
+                pose = do_step(udid, what[len("step:"):], pose)
+                current = None
+            else:
+                set_pose(udid, what)
+                current = pose = what
         time.sleep(wait)
         path = os.path.join(folder, f"{name}.png")
-        display = ["--display=" + DUO_POSES[pose]] if pose else []
-        run(["xcrun", "simctl", "io", udid, "screenshot", "--type=png", *display, path])
+        shoot(udid, path, pose)
         if subprocess.run([exe, "--uniform", path], capture_output=True).returncode == 0:
             blank.append(path)
             say(f"  {name}: {path}: BLANK (one colour: the app was not on that display, or not drawn yet)")
         else:
             say(f"  {name}: {path}" + (f" ({pose})" if pose else "") + (f" ({look})" if look else ""))
+        if cpu:
+            say(f"  {name}: CPU {cpu_share(launched.stdout, cpu)}")
+        if console:
+            run(["xcrun", "simctl", "terminate", udid, BUNDLE], check=False)
+            try:
+                console.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                console.kill()
     run(["xcrun", "simctl", "terminate", udid, BUNDLE], check=False)
+
+
+def cpu_seconds(pid):
+    """The process's cumulative CPU time in seconds (`ps -o time=`, [[dd-]hh:]mm:ss.cc), or None."""
+    r = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True)
+    text = r.stdout.strip()
+    if r.returncode != 0 or not text:
+        return None
+    days, _, rest = text.rpartition("-")
+    seconds = 0.0
+    for part in rest.split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds + (int(days) * 86400 if days else 0)
+
+
+def cpu_share(launch_output, seconds):
+    """The app's CPU over the next `seconds`, from `simctl launch`'s "BUNDLE: PID"."""
+    try:
+        pid = int(launch_output.strip().rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        return "not measured (no pid in simctl's answer)"
+    before, t0 = cpu_seconds(pid), time.time()
+    time.sleep(seconds)
+    after, t1 = cpu_seconds(pid), time.time()
+    if before is None or after is None:
+        return "not measured (the process went)"
+    return f"{100 * (after - before) / (t1 - t0):.2f}% of a core over {t1 - t0:.0f} s"
+
+
+
+def software_keyboard(udid):
+    """The booted simulator draws its software keyboard again, as a fresh one does: once iOS there has seen a hardware
+    keyboard (Tests/keyrig's keys, Device Hub) it keeps every software keyboard off the screen for good, and a case that
+    asks for one (-SillHardwareKeyboard 0) showed the button lit over no keyboard (2026-12-21)."""
+    for key in ("HardwareKeyboardLastSeen", "AutomaticMinimizationEnabled"):
+        run(["xcrun", "simctl", "spawn", udid, "defaults", "write", "com.apple.keyboard.preferences", key, "-bool", "false"], check=False)
 
 
 def appearance(udid):
@@ -390,7 +548,7 @@ def pixeldiff():
 def compare(cases, base_dir, new_dir, out, tolerance):
     exe = pixeldiff()
     lines, same = [], 0
-    for name, _, _, _, _ in cases:
+    for name, *_ in cases:
         a, b = os.path.join(base_dir, f"{name}.png"), os.path.join(new_dir, f"{name}.png")
         diff = os.path.join(out, "differences", f"{name}.png")
         os.makedirs(os.path.dirname(diff), exist_ok=True)
@@ -482,8 +640,9 @@ def photos(argv):
             die("refused: another simulator booted meanwhile; stopping")
         # The appearance the simulator had, put back at the end when a case changed it.
         look = appearance(udid) if any(c[4] for c in cases) else None
-        run(["xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState",
-             "charged", "--batteryLevel", "100", "--wifiBars", "3"], check=False)
+        if any("-SillHardwareKeyboard 0" in " ".join(c[1]) for c in cases):
+            software_keyboard(udid)
+        status_bar(udid, STATUS_BATTERY)
         for commit, app in apps:
             say(f"photographing {commit[:12]} on {sim['name']}")
             photograph(udid, app, cases, os.path.join(out, commit[:12]), blank)

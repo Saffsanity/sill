@@ -85,6 +85,10 @@ struct TextComposition: Equatable {
     /// this is not typed again, and text that does not would change what is final, and sends nothing.
     /// Empty but right after such a deletion; the next edit, and a new selection, end it.
     private(set) var retype = ""
+    /// What the Mac still has after the fence while it is behind the document (`stand`): dictation took its phrase
+    /// back, and the Mac's goes with the finished text that replaces it, as one edit (`catchUp`; DictatedLines).
+    /// Nil, as always with Dictated Line Breaks off, when the Mac has what the document has there.
+    private(set) var behind: String?
 
     /// Past this many characters, the tail is due a trim (`wantsTrim`): only a long stretch of typing or
     /// dictation with no click, key or pick in it gets there.
@@ -210,6 +214,46 @@ struct TextComposition: Equatable {
         return nil
     }
 
+    /// Whether a correction of `range` with `text` changes anything before `position` (UTF-16, into `sent`):
+    /// its first change falls before it. What `refusal` asks of the fence, asked of another place.
+    func changes(before position: Int, _ range: NSRange, with text: String) -> Bool {
+        let units = sent.utf16
+        return !replacing(range, with: text).utf16.starts(with: units.prefix(min(max(position, 0), units.count)))
+    }
+
+    /// Dictated Line Breaks (`SoftNewlines.Gate`): the Mac said that the line breaks typed since `to` went to a
+    /// field where ⇧Return is a new line and nothing more (a chat box), so what lies before them is not final
+    /// after all: the fence goes back from `at` to `to`. Only while the fence is still at `at` (nothing typed
+    /// since made more final) and `to` is no later; true when it went back.
+    @discardableResult
+    mutating func reopen(at: Int, to: Int) -> Bool {
+        guard fence == at, to >= 0, to <= at else { return false }
+        fence = to
+        return true
+    }
+
+    /// Dictated Line Breaks (`DictatedLines.rewriting`): the document becomes `new`, whose first units, up to `fence`,
+    /// stand for what the Mac has for good, whatever they say; the Mac is as it was until `catchUp`.
+    mutating func stand(_ new: String, fence: Int) {
+        behind = afterFence
+        sent = new
+        self.fence = fence
+        marked = nil
+        markedSelection = NSRange(location: 0, length: 0)
+        selection = nil
+        retype = ""
+    }
+
+    /// The Mac is brought to the document after a `stand`: backspaces over what differs after the fence, then the rest.
+    mutating func catchUp() -> [Output] { behind == nil ? [] : commit(sent) }
+
+    /// The document from `start` (UTF-16) on, and its range.
+    func text(from start: Int) -> String { String(decoding: sent.utf16.dropFirst(start), as: UTF16.self) }
+    func toEnd(from start: Int) -> NSRange { NSRange(location: start, length: max(sent.utf16.count - start, 0)) }
+
+    /// What the Mac has after the fence.
+    var afterFence: String { behind ?? String(decoding: sent.utf16.dropFirst(fence), as: UTF16.self) }
+
     /// The Mac's caret is about to move some other way (a click, an arrow, a shortcut, a pick): what is
     /// being composed goes to the Mac first, as it stands, where the caret still is, as a text field keeps
     /// a composition when a tap moves its caret; then what was sent is forgotten, nothing of it is final
@@ -217,7 +261,7 @@ struct TextComposition: Equatable {
     /// the composition was lost: told that the document changed, iPadOS's input method dropped it at the
     /// next key.
     mutating func forget() -> [Output] {
-        let out = unmark()
+        let out = catchUp() + unmark()
         sent = ""
         generation += 1
         selection = nil
@@ -226,8 +270,9 @@ struct TextComposition: Equatable {
         return out
     }
 
-    /// The tail is past `limit` and nothing is being composed: the input view trims it at its next turn.
-    var wantsTrim: Bool { marked == nil && sent.count > Self.limit }
+    /// The tail is past `limit`, nothing is being composed and the Mac is not behind: the input view trims it at its
+    /// next turn.
+    var wantsTrim: Bool { marked == nil && behind == nil && sent.count > Self.limit }
 
     /// The tail's last `keep` characters are kept, when it wants a trim, and the fence with them (at their
     /// start when it fell in what was cut). Every offset moves: the input view tells the text system, as
@@ -301,8 +346,9 @@ struct TextComposition: Equatable {
         markedSelection = NSRange(location: 0, length: 0)
         let from = keepsFinal(new) ? fence : 0
         let units = Array(sent.utf16), newUnits = Array(new.utf16)
-        let old = Array(String(utf16CodeUnits: Array(units[from...]), count: units.count - from))
+        let old = Array(behind ?? String(utf16CodeUnits: Array(units[from...]), count: units.count - from))
         let now = Array(String(utf16CodeUnits: Array(newUnits[from...]), count: newUnits.count - from))
+        behind = nil
         var common = 0
         while common < old.count, common < now.count, old[common] == now[common] { common += 1 }
         var out: [Output] = []
@@ -324,6 +370,8 @@ enum TextInputRules {
     static let control: UInt64 = 1 << 18
     static let option: UInt64 = 1 << 19
     static let command: UInt64 = 1 << 20
+    /// Capitals are on (Caps Lock's state, not its key).
+    static let capsLock: UInt64 = 1 << 16
     /// Space's HID usage.
     static let space: UInt16 = 0x2C
 
@@ -334,13 +382,15 @@ enum TextInputRules {
     /// view forgets it (`TextComposition.forget`, what is composed going first), and a correction
     /// dictation makes later never backspaces where the caret is now. Typing leaves it: text, a backspace
     /// among it, and a Return or a Tab typed as text, which keeps what was typed and makes what came
-    /// before it final instead (`endOfReturnOrTab`, `TextComposition.fence`). Moves, scrolls and every up
-    /// leave it too.
+    /// before it final instead (`endOfReturnOrTab`, `TextComposition.fence`). Moves, scrolls, every up and
+    /// a switch of the input source leave it too.
     static func movesCaret(_ event: InputEvent) -> Bool {
         switch event {
         case .pointer(let action, _, _): return action == .leftDown || action == .rightDown
         case .key(_, let down, _): return down
-        case .text, .scroll, .scrollGesture, .magnify, .rotate: return false
+        // The function row as its icons say (SpecialKey): Spotlight's panel, Mission Control and dictation take the typing.
+        case .specialKey(let name, _): return ["spotlight", "missionControl", "dictation"].contains(name)
+        case .text, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: return false
         }
     }
 
@@ -435,10 +485,14 @@ enum KeyTyping: Equatable {
     /// gives none: the Mac then types only if every keyboard set up, Emoji and dictation aside, would have
     /// it type), `composing` (marked text), `latched` (a modifier latched on the key row) and `macRepeats`
     /// (the session's Mac repeats a held key: `WindowList.keyRepeat` 1 or more).
+    /// `switching`: a press that switches keyboards on iPadOS (⌃Space, Caps Lock) went down and iPadOS has
+    /// not yet said the keyboard changed (`KeyboardSwitchWait`), so `inputMode` may still be the one before
+    /// it: iPadOS's text system types, which already has the new keyboard, so the first letters after a
+    /// switch to Zhuyin or Pinyin reach its input method instead of the Mac as Latin keys.
     static func of(inputMode: String?, keyboards: @autoclosure () -> [String], composing: Bool, latched: Bool,
-                   macRepeats: Bool) -> KeyTyping {
+                   macRepeats: Bool, switching: Bool = false) -> KeyTyping {
         if composing { return .composing }
-        if !macRepeats || latched { return .text }
+        if !macRepeats || latched || switching { return .text }
         if let inputMode { return typesOnMac(inputMode) ? .keys : .text }
         let set = keyboards().filter(TextInputRules.isKeyboard)
         return !set.isEmpty && set.allSatisfy(typesOnMac) ? .keys : .text
@@ -454,6 +508,11 @@ enum KeyTyping: Equatable {
         return lang.script?.identifier == "Latn" && !composingLatin.contains(lang.languageCode?.identifier ?? "")
     }
 
+    /// Whether a keyboard composes in the Latin alphabet (`composingLatin`): a Latin letter it types may still change.
+    static func composesLatin(_ language: String) -> Bool {
+        composingLatin.contains(Locale.Language(identifier: language).languageCode?.identifier ?? "")
+    }
+
     /// The languages written in the Latin alphabet whose iPadOS keyboards have an input method of their own
     /// that composes what is typed (its input manager says it composes text, TextInput's doesComposeText, in
     /// the iOS 27.0 simulator runtime's TextInput bundles): Vietnamese (Telex, VNI and VIQR) and Hawaiian.
@@ -461,4 +520,183 @@ enum KeyTyping: Equatable {
     /// leaves to iPadOS (Chinese, Cantonese, Japanese, Korean, Thai, Burmese, Tamil, Cherokee, Ainu, and the
     /// Indic, Arabic, Urdu and Cree transliteration keyboards), but Turkish's, which is the plain one.
     static let composingLatin: Set<String> = ["vi", "haw"]
+}
+
+/// A keyboard switch on iPadOS that has gone down but not yet arrived. iPadOS switches keyboards (⌃Space, Caps
+/// Lock with "Caps Lock to switch to/from Latin") in its text system, which takes the press after the input
+/// view hands it on, and says so a moment later (UITextInputMode.currentInputModeDidChangeNotification); until
+/// then the input view's `textInputMode` is still the keyboard before. Judged by it, the letters typed right
+/// after a switch from English to Zhuyin or Pinyin went to the Mac as Latin keys, never reaching the input
+/// method. While a switch waits, KeyTyping is `.text`: the text system, which has the new keyboard, types them.
+///
+/// But a key the text system has is no key held down on the Mac, which so never repeats it. So the wait is over at the
+/// first word of what the press did:
+///   - iPadOS says the keyboard changed (`changed`): 0.8 to 1.1 s after the press in the simulators, once its list of
+///     keyboards has faded. `limit` seconds are waited at most.
+///   - A Caps Lock that turned capitals on or off (`key`): the next key's caps lock flag says so. iPadOS's event server
+///     turns that state with each press of Caps Lock, but never while Caps Lock is its switch between keyboards (its
+///     `_lock_handleKeyEvent:fromSender:dispatcher:bypassCapsLockChecks:`, read in the iOS 27.1 runtime), so a press that
+///     changed it switched no keyboard, and the keyboard is the one `textInputMode` says.
+///   - The text system typed a Latin letter as it is (`typed`): the switch went to a Latin keyboard, before iPadOS says
+///     so. That letter, still down, goes to the Mac as the key in place of its text, so it repeats too if it is held.
+/// And no key overtakes one the text system was given and has yet to type (`waiting`).
+///
+/// Times are seconds of system uptime (UIPress.timestamp, ProcessInfo.systemUptime). Pure: Foundation only,
+/// checked in Tests/checks/text-composition, and with the Mac's own key repeat in Tests/checks/keyboard-switch.
+struct KeyboardSwitchWait: Equatable {
+    /// The longest a switch is waited for: twice the simulator's 0.8 to 1 s.
+    static let limit: Double = 2.0
+    /// Caps Lock's HID usage.
+    static let capsLock: UInt16 = 0x39
+    /// How long after Caps Lock went down a key's flags may still be from before iPadOS dealt with it: its text system
+    /// takes a press 20 to 90 ms after the view hands it on (the simulator), and until then UIKit has capitals on for a
+    /// Caps Lock that switches, too.
+    static let settles: Double = 0.1
+    /// The longest the text system takes to type a key it was given: twice the simulator's 20 to 90 ms.
+    static let patience: Double = 0.2
+    /// How long after a key it shares with the Mac came up (`typed`) the text system may still type it once more.
+    static let echo: Double = 0.3
+
+    /// When the last switch's press went down, while iPadOS has not said the keyboard changed.
+    private(set) var since: Double?
+    /// Only Caps Lock is waited for, which may have made capitals and switched nothing (`key`).
+    private var capsLockAlone = false
+    /// Whether capitals were on at the last key; nil before one, and after others had the keyboard.
+    private var capitals: Bool?
+    /// The switch went to a Latin keyboard (`typed`), which iPadOS has yet to say.
+    private(set) var latin = false
+    /// The keys the text system was given while it had to be, and has not typed yet, first pressed first.
+    private var given: [Given] = []
+    /// Those of them that went on to the Mac as keys: down there and in the text system both.
+    private var shared: [Given] = []
+
+    private struct Given: Equatable {
+        var usage: UInt16
+        /// What it types, if that tells which keyboard typed it (`gave`).
+        var letter: String?
+        /// When it went down, and came up.
+        var at: Double
+        var upAt: Double?
+    }
+
+    /// Whether a hardware key's press may switch keyboards on iPadOS: ⌃Space as iPadOS's own switch
+    /// (TextInputRules.isKeyboardSwitch), or Caps Lock alone (caps lock aside, as it is a state) with keyboards
+    /// in two languages or more set up, one of them not typing the Latin alphabet directly (Zhuyin, Pinyin,
+    /// Japanese…: `KeyTyping.typesOnMac`), which it switches to and from when "Caps Lock to switch to/from
+    /// Latin" is on; with Latin keyboards alone it only turns capitals on. The keyboards are asked for only for
+    /// those two keys.
+    static func maySwitch(usage: UInt16, modifiers: UInt64, keyboards languages: @autoclosure () -> [String]) -> Bool {
+        let held = TextInputRules.shift | TextInputRules.control | TextInputRules.option | TextInputRules.command
+        if usage == capsLock, modifiers & held == 0 {
+            let set = Set(languages().filter(TextInputRules.isKeyboard))
+            return set.count >= 2 && set.contains { !KeyTyping.typesOnMac($0) }
+        }
+        return TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers, keyboards: languages())
+    }
+
+    /// A press that may switch keyboards went down at `time`; `capsLock`: it was Caps Lock. A Caps Lock pressed while
+    /// ⌃Space is waited for ends nothing by its capitals.
+    mutating func pressed(at time: Double, capsLock: Bool) {
+        capsLockAlone = capsLock && (capsLockAlone || !waiting(at: time))
+        since = time
+        latin = false
+        given = []
+        shared.removeAll { $0.upAt != nil }
+    }
+
+    /// iPadOS said the keyboard changed: `textInputMode` is the new one.
+    mutating func changed() { since = nil; latin = false }
+
+    /// Any key going down, with UIKit's flags, before who types it is asked: whether capitals are on, but by a modifier's
+    /// own key, whose flags UIKit does not bring up to date. Turned since the key before Caps Lock, that press made
+    /// capitals and switched no keyboard: nothing is waited for.
+    mutating func key(_ usage: UInt16, modifiers: UInt64, at time: Double) {
+        guard usage != Self.capsLock, !(0xE0...0xE7).contains(usage) else { return }
+        let now = modifiers & TextInputRules.capsLock != 0
+        if capsLockAlone, let since {
+            guard time - since >= Self.settles else { return }
+            if now != (capitals ?? false) { self.since = nil }
+        }
+        capitals = now
+    }
+
+    /// Whether the text system is to have the keys at `time`: a switch pressed less than `limit` ago (a time before the
+    /// press, another clock's, counts as not waiting), of which nothing has said what it did; or a key given to it then and
+    /// not typed yet, which the next key would overtake on its way to the Mac.
+    func waiting(at time: Double) -> Bool {
+        (recent(at: time) && !latin) || given.contains { time >= $0.at && time - $0.at < Self.patience }
+    }
+
+    /// Whether the text system has a Latin keyboard, though `textInputMode` may still be the one before: the Mac types.
+    func inLatin(at time: Double) -> Bool { recent(at: time) && latin }
+
+    /// Whether a press that may switch keyboards went down less than `limit` ago, and iPadOS has not said the keyboard
+    /// changed: a change it says now is that press's.
+    func recent(at time: Double) -> Bool {
+        guard let since else { return false }
+        let elapsed = time - since
+        return elapsed >= 0 && elapsed < Self.limit
+    }
+
+    // MARK: What the text system types meanwhile
+
+    /// A key went to the text system at `time` because of this wait, and of nothing else, with the characters UIKit has for
+    /// it (UIKey.characters). Only a letter key alone can tell which keyboard types it: every keyboard types digits and
+    /// points, and a Chinese one capitals, as they are. With a keyboard set up that composes in the Latin alphabet
+    /// (Vietnamese, Hawaiian) not even a letter does.
+    mutating func gave(_ usage: UInt16, characters: String, modifiers: UInt64, at time: Double, keyboards languages: @autoclosure () -> [String]) {
+        guard usage != Self.capsLock, !(0xE0...0xE7).contains(usage) else { return }        // they type nothing
+        let any = TextInputRules.shift | TextInputRules.control | TextInputRules.option | TextInputRules.command | TextInputRules.capsLock
+        var letter: String?
+        if (0x04...0x1D).contains(usage), modifiers & any == 0, !languages().contains(where: KeyTyping.composesLatin) {
+            // UIKit may still have the keyboard before the switch: for another script's character, a US keyboard's there.
+            let latin = characters.unicodeScalars.count == 1 && characters.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
+            letter = latin ? characters : String(UnicodeScalar(UInt8(usage - 0x04) + 97))
+        }
+        given.append(Given(usage: usage, letter: letter, at: time))
+    }
+
+    /// The text system dealt with a key without typing one: an input method composes, so none of the letters given to it
+    /// comes out as it is (`composes`), or it deleted.
+    mutating func dealt(composes: Bool) {
+        if !given.isEmpty { given.removeFirst() }
+        if composes { for i in given.indices { given[i].letter = nil } }
+    }
+
+    /// What becomes of text the text system typed, with nothing composed.
+    enum Typed: Equatable {
+        /// It goes to the Mac as text.
+        case text
+        /// In its place this key goes down on the Mac: it is still held, on a Latin keyboard.
+        case key(UInt16)
+        /// Nothing goes: the text system typed a key once more that the Mac has as a key and repeats itself.
+        case again
+    }
+
+    /// The text system typed `text`, with nothing composed: the first letter given to it, as it is, says the keyboard
+    /// switched to is a Latin one, so no word is waited for any more. Another letter than that key's says nothing: a
+    /// French keyboard has A where an English one has Q.
+    mutating func typed(_ text: String, at time: Double) -> Typed {
+        given.removeAll { time - $0.at >= Self.patience }
+        shared.removeAll { $0.upAt.map { time - $0 >= Self.echo } ?? false }
+        if shared.contains(where: { $0.letter == text }) { return .again }
+        guard let i = given.firstIndex(where: { $0.letter != nil }), given[i].letter == text else { dealt(composes: false); return .text }
+        let key = given[i]
+        given.removeSubrange(...i)          // a key before it typed nothing
+        if recent(at: time) { latin = true }
+        guard key.upAt == nil else { return .text }
+        shared.append(key)
+        return .key(key.usage)
+    }
+
+    /// A key came up: whether the text system must hear it although the Mac had it as a key (`typed`).
+    mutating func released(_ usage: UInt16, at time: Double) -> Bool {
+        for i in given.indices where given[i].usage == usage && given[i].upAt == nil { given[i].upAt = time }
+        guard let i = shared.firstIndex(where: { $0.usage == usage && $0.upAt == nil }) else { return false }
+        shared[i].upAt = time
+        return true
+    }
+
+    /// The stream let go of the keyboard: capitals may turn while others have it, and no release comes of what is down.
+    mutating func letGo() { capitals = nil; given = []; shared = [] }
 }

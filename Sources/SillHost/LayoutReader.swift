@@ -1,0 +1,59 @@
+import Foundation
+import Carbon.HIToolbox
+
+/// The Mac's keyboard layout as LayoutKeys' table, and whether an input method is in use, read with Text Input
+/// Sources on the main actor (Sill.app's main thread runs the run loop that keeps them current; the CLI has none,
+/// so its reading may lag a change of input source: a developer tool). Read once per text a device sends; the
+/// table is made again only when the layout's ID changes (the first read in a process takes about 50 ms, later
+/// ones well under a millisecond: docs/steps/2026-12-15-typed-keys.md).
+///
+/// The layout is TISCopyCurrentKeyboardLayoutInputSource's: the plain layout in use, or an input method's own
+/// ASCII-capable layout, which is what a password field types with while an input method is selected.
+@MainActor
+final class LayoutReader {
+    private var layoutID: String?
+    private var table: [Character: LayoutKeys.Press] = [:]
+
+    /// The table of the layout in use now.
+    func current() -> [Character: LayoutKeys.Press] {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return [:] }
+        let id = Self.string(source, kTISPropertyInputSourceID) ?? ""
+        if id == layoutID { return table }
+        layoutID = id
+        table = Self.read(source)
+        return table
+    }
+
+    /// An input method is the Mac's input source now: the selected keyboard input source is not a plain layout.
+    func inputMethod() -> Bool {
+        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+              let type = Self.string(source, kTISPropertyInputSourceType) else { return false }
+        return type != (kTISTypeKeyboardLayout as String)
+    }
+
+    private static func read(_ source: TISInputSource) -> [Character: LayoutKeys.Press] {
+        guard let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return [:] }
+        let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
+        let kind = UInt32(LMGetKbdType())
+        return data.withUnsafeBytes { buffer -> [Character: LayoutKeys.Press] in
+            guard let layout = buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return [:] }
+            return LayoutKeys.table { key, shift, option in
+                var dead: UInt32 = 0
+                var length = 0
+                var units = [UniChar](repeating: 0, count: 4)
+                // UCKeyTranslate's modifier state: Carbon's shiftKey (0x200) and optionKey (0x800), shifted right by 8.
+                let state: UInt32 = (shift ? 0x02 : 0) | (option ? 0x08 : 0)
+                let status = UCKeyTranslate(layout, key, UInt16(kUCKeyActionDown), state, kind, 0,
+                                            &dead, units.count, &length, &units)
+                // A dead key types nothing and leaves its state set: left out, whatever it would make.
+                guard status == noErr, dead == 0, length > 0 else { return nil }
+                return String(utf16CodeUnits: units, count: length)
+            }
+        }
+    }
+
+    private static func string(_ source: TISInputSource, _ key: CFString) -> String? {
+        guard let raw = TISGetInputSourceProperty(source, key) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
+    }
+}

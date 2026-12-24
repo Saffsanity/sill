@@ -559,13 +559,46 @@ let lidClose = replay(screens: [.mac(at: 0, active: 1, online: 1, lidClosed: fal
 check(near(lidClose.made, 52) && lidClose.makes == 1,
       "the lid closed, nothing attached, the sleep said but the stand-in drawing: made as before (\(String(describing: lidClose.made)))")
 
+// #517 (0.7.0, a MacBook Pro on macOS 27.2, from the reporter's Sill.log, seconds after 14:12:40): on power, the lid closed,
+// nothing attached. Its own screen stays online but dark ("1 online, 0 active, 1 asleep, 0 Sill's, 0 macOS's stand-in"),
+// macOS said the screens slept; the iPhone's connect woke them (DisplayWake: a return) and the screen worked for macOS's
+// grace, ten seconds, then went dark again, and macOS slept the Mac for its lid. 0.7.0 counted the dark screen as asleep,
+// not gone, and made nothing ("the screen is asleep, not gone; none made"); a closed lid's own screen is gone unless macOS
+// may not sleep (Noah's test of 2026-11-12, 01:05, `disablesleep`: "1 online, 1 active", streamed from it, nothing made).
+func lidShut(at: Double, ownActive: Bool, said: Bool, sleepDisabled: Bool = false) -> Screens {
+    let counts = HDP.countsAsScreen(builtIn: true, lidClosed: true, sleepDisabled: sleepDisabled) ? 1 : 0
+    return Screens(at: at, real: HDP.realDisplays(active: ownActive ? counts : 0, online: counts, lidClosed: true),
+                   list: ["b:real:\(ownActive ? "active" : "asleep")"], asleep: HDP.screensAsleep(said: said, active: ownActive ? 1 : 0))
+}
+let shut517 = replay(screens: [lidShut(at: 0, ownActive: false, said: true), lidShut(at: 4.8, ownActive: true, said: false),
+                               lidShut(at: 14.4, ownActive: false, said: false), lidShut(at: 30, ownActive: false, said: true)],
+                     cameBack: [4.8], onConsole: { _ in true }, wanted: 4.9, until: 60)
+check(near(shut517.made, 6.8) && shut517.makes == 1 && shut517.released == nil,
+      "#517: the lid closed, nothing attached: Sill's display two seconds after the connect's wake, inside macOS's grace, and kept (\(String(describing: shut517.made)), \(shut517.makes))")
+let caseD = replay(screens: [lidShut(at: 0, ownActive: true, said: false, sleepDisabled: true),
+                             lidShut(at: 40, ownActive: false, said: true, sleepDisabled: true),
+                             lidShut(at: 50, ownActive: true, said: false, sleepDisabled: true)],
+                   cameBack: [50], onConsole: { _ in true }, wanted: 1, until: 70)
+check(caseD.made == nil, "the lid closed with sleep disabled (Noah's 2026-11-12 case D): its working screen counts, asleep or awake; nothing made")
+check(HDP.countsAsScreen(builtIn: true, lidClosed: true, sleepDisabled: false) == false, "a closed lid's own screen: gone")
+check(HDP.countsAsScreen(builtIn: true, lidClosed: true, sleepDisabled: true) == true, "…unless macOS may not sleep: a screen")
+check(HDP.countsAsScreen(builtIn: true, lidClosed: false, sleepDisabled: false) == true, "the lid open: its screen counts, asleep or not")
+check(HDP.countsAsScreen(builtIn: false, lidClosed: true, sleepDisabled: false) == true, "a monitor with the lid closed: counts (asleep, not gone)")
+check(HDP.countsAsScreen(builtIn: false, lidClosed: false, sleepDisabled: true) == true, "a monitor, the lid open: counts")
+check(HDP.asleepNotGone(lidClosed: true, online: HDP.countsAsScreen(builtIn: true, lidClosed: true, sleepDisabled: false) ? 1 : 0, active: 0) == nil,
+      "#517: no \"asleep, not gone\" line for a closed lid's own screen")
+
 // TEST ONLY: SILL_TEST_HEADLESS, a test host's scripted list, and who takes it (not SILL_TEST_DISPLAYS, the Desktop's stops').
 let parsed = HDP.testHeadlessList("real\nreal asleep # a comment\nstandin\nstandin asleep\nlid closed\nscreens asleep\nbogus line\n# real\n")
 check(parsed.displays == [HDP.TestDisplay(kind: .real, active: true), HDP.TestDisplay(kind: .real, active: false),
                           HDP.TestDisplay(kind: .standIn, active: true), HDP.TestDisplay(kind: .standIn, active: false)]
-      && parsed.lidClosed && parsed.screensAsleep,
+      && parsed.lidClosed && parsed.screensAsleep && !parsed.sleepDisabled,
       "the scripted list: a screen, one asleep, the stand-in working and dark, the lid closed, the screens asleep; comments and the rest left out")
-check(HDP.testHeadlessList("").displays.isEmpty && !HDP.testHeadlessList("").lidClosed && !HDP.testHeadlessList("").screensAsleep,
+let parsedOwn = HDP.testHeadlessList("builtin asleep\nbuiltin\nsleep disabled\n")
+check(parsedOwn.displays == [HDP.TestDisplay(kind: .real, active: false, builtIn: true), HDP.TestDisplay(kind: .real, active: true, builtIn: true)]
+      && parsedOwn.sleepDisabled && !parsedOwn.lidClosed, "the scripted list: the Mac's own screen dark and working, sleep disabled (#517)")
+check(HDP.testHeadlessList("").displays.isEmpty && !HDP.testHeadlessList("").lidClosed && !HDP.testHeadlessList("").screensAsleep
+      && !HDP.testHeadlessList("").sleepDisabled,
       "an empty file: no display, the lid open, the screens awake")
 check(!HDP.testHeadlessList("real\n# screens asleep\n").screensAsleep, "the screens' line commented out: awake")
 check(HDP.testHeadless(environment: ["SILL_TEST_HEADLESS": "/tmp/d"], testHost: true).path == "/tmp/d", "a test host takes the file")

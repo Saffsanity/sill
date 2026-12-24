@@ -12,7 +12,9 @@ MUTANTS = {
     "S1 the band's edge left out": ("else if x > band { verdict = .notASwipe(.outsideBand) }", "else if x >= band { verdict = .notASwipe(.outsideBand) }"),
     "S2 no band": ("else if x > band { verdict = .notASwipe(.outsideBand) }", "else if false { verdict = .notASwipe(.outsideBand) }"),
     "S3 a narrower band": ("    static let band: Double = 24\n", "    static let band: Double = 16\n"),
-    "S4 the left inset ignored": ("static func reach(leftInset: Double) -> Double { max(band, leftInset) }", "static func reach(leftInset: Double) -> Double { band }"),
+    "S4 the left inset ignored": ("-> Double { onControl ? 0 : max(band, leftInset) }", "-> Double { onControl ? 0 : band }"),
+    "S20 a thumb on a control held for the swipe in": ("-> Double { onControl ? 0 : max(band, leftInset) }", "-> Double { max(band, leftInset) }"),
+    "S21 a control's edge the usual band": ("-> Double { onControl ? 0 : max(band, leftInset) }", "-> Double { onControl ? band : max(band, leftInset) }"),
     "S5 beside another finger": ("if !alone { verdict = .notASwipe(.secondTouch) } else if", "if false { verdict = .notASwipe(.secondTouch) } else if"),
     "S6 judged sooner": ("    static let judgeAfter: Double = 8\n", "    static let judgeAfter: Double = 4\n"),
     "S7 judged later": ("    static let judgeAfter: Double = 8\n", "    static let judgeAfter: Double = 12\n"),
@@ -130,6 +132,20 @@ MUTANTS = {
     "T11 a move leaves the connection's time": ("    mutating func moved(at now: Date) { connectedAt = now }", "    mutating func moved(at now: Date) {}"),
     "T12 a new session keeps the last one's start": ("    mutating func began(at now: Date) { connectedAt = now; beganAt = now }", "    mutating func began(at now: Date) { connectedAt = now; beganAt = beganAt ?? now }"),
     "T13 a session's end forgotten": ("    mutating func ended() { self = SessionClock() }", "    mutating func ended() { connectedAt = nil }"),
+    # A window smaller for a moment, and a hide that did not start (#472).
+    "W1 a window smaller for a moment brings them back": ("        return hidden && smallerFor < windowBears\n", "        return false\n"),
+    "W2 a window smaller for good does not": ("        return hidden && smallerFor < windowBears\n", "        return hidden\n"),
+    "W3 a smaller window counts while they show": ("        return hidden && smallerFor < windowBears\n", "        return smallerFor < windowBears\n"),
+    "W4 ten seconds": ("    static let windowBears: Double = 2.5\n", "    static let windowBears: Double = 10\n"),
+    "W5 the moment's end left out": ("        return hidden && smallerFor < windowBears\n", "        return hidden && smallerFor <= windowBears\n"),
+    "W6 a window that covers does not": ("        guard let smallerFor else { return true }\n", "        guard let smallerFor else { return hidden }\n"),
+    "Y1 something open refused in silence": ("            case nil: return \"Close what’s open over the picture first.\"\n", "            case nil: return nil\n"),
+    "Y2 a line over the tour": ("            case .tour?, .pairing?: return nil\n", "            case .tour?, .pairing?: return notOffered\n"),
+    "Y3 the locked Mac not named": ("return \"Full Screen works once \\(mac) is unlocked.\"", "return \"Full Screen works once your Mac is unlocked.\""),
+    "Y4 the link's line taken for the window": ("            case .linkLine?: return \"Full Screen works again once the connection keeps up.\"\n", "            case .linkLine?: return notOffered\n"),
+    "Y6 a gray row without its reason": ("{ reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }", "{ reason == .window ? notOffered : footnote }"),
+    "Y7 a row that works with a reason": ("{ reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }", "{ refusedLine(reason, mac: mac) ?? footnote }"),
+    "Y5 the note without its reason": ("(\\(reason?.rawValue ?? \"something is open over the picture\"))", "(something is open over the picture)"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

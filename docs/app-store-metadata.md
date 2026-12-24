@@ -758,6 +758,15 @@ that declared the mode for AirPlay and Picture in Picture (Apple Developer Forum
 - Picture in Picture (Settings > This iPad, off by default): leaving the app floats the Mac's live picture in iOS's Picture in Picture window, with the Mac's sound if Send Audio is on. The audio background mode is declared for this alone; nothing plays in the background otherwise. To try: turn it on, stream a window, swipe home.
 ```
 
+Since 0.7.1 Stay Connected in the Background (Settings > Connection and Security) is on by default (Noah,
+2026-12-22). Nothing in these notes said otherwise, and the line above stays true: it asks iOS once for time as the
+app leaves with a session (`beginBackgroundTask`, about 30 seconds at most, no background mode), the Mac's sound stops
+as the app leaves, and the session is closed when the time ends. If App Review asks:
+
+```text
+- Stay Connected in the Background (Settings > Connection and Security, on by default): when the user leaves the app with a session open, the app asks iOS for the usual finite background time (beginBackgroundTask) so a short trip to another app returns to the same window. The session closes when that time ends. No background mode is used and no audio plays.
+```
+
 Nothing else about it changes App Store Connect: no new privacy manifest entry (it uses no
 required-reason API beyond UserDefaults and `systemUptime`, declared already), nothing new collected
 (App Privacy, section 4), no new data sent (site/privacy.html lists what goes between the devices and

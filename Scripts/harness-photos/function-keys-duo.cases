@@ -1,0 +1,32 @@
+# Function Keys and the snapping key row (issue #297; PhoneKeyRow, FunctionKeys) on the agents' Duo (iOS 27.1), its inner
+# display open flat upright, the fake screens at their own size: an iPhone 17 Pro's 402x874, an SE's 375x667, Display
+# Zoom's 320x568, the Duo's cover; then the inner display upright and its laptop pose, an iPad's compact window; Settings.
+#   Scripts/harness-photos.sh Scripts/harness-photos/function-keys-duo.cases
+# Both switches off, their default: the six caps, as before.
+off-402               -SillLayout 402x874 -SillSafeArea 62,0,34,0
+# Function Keys alone, at rest, at F1 and at the end; with Arrow Keys too, at the arrows and at F1.
+fn-402                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.functionKeys 1
+fn-402-f1             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.functionKeys 1 -SillKeyScroll functions
+fn-402-end            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.functionKeys 1 -SillKeyScroll end
+both-402-arrows       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.functionKeys 1 -Sill.arrowKeys 1 -SillKeyScroll arrows
+both-375-f1           -SillLayout 375x667 -SillSafeArea 20,0,0,0 -Sill.functionKeys 1 -Sill.arrowKeys 1 -SillKeyScroll functions
+fn-320-end            -SillLayout 320x568 -SillSafeArea 20,0,0,0 -Sill.functionKeys 1 -SillKeyScroll end
+# Arrow Keys alone snaps the same way.
+arrows-402            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1
+arrows-402-end        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -SillKeyScroll end
+# The iPhone Duo's cover: its row reaches the screen's edge, eight whole caps.
+cover-f1              -SillLayout 466x678 -SillHinge closed -Sill.functionKeys 1 -Sill.arrowKeys 1 -SillKeyScroll functions --pose=closed-upright
+cover-rest            -SillLayout 466x678 -SillHinge closed -Sill.functionKeys 1 -Sill.arrowKeys 1 --pose=closed-upright
+# What a tap sends is the brighter line: the F key itself with Standard Function Keys, and for a Mac before 0.7.1.
+cover-standard        -SillLayout 466x678 -SillHinge closed -Sill.functionKeys 1 -Sill.standardFunctionKeys 1 -SillKeyScroll functions --pose=closed-upright
+# The halves: the row as it was, and F1 to F12 as its second page: open flat, the laptop pose, an iPad's narrow window.
+inner-rest            -SillLayout 669x951 -SillHinge flat -Sill.functionKeys 1
+inner-f1              -SillLayout 669x951 -SillHinge flat -Sill.functionKeys 1 -SillKeyScroll functions
+laptop-f1             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.functionKeys 1 -SillKeyScroll functions
+laptop-keyboard-f1    -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.functionKeys 1 -SillKeyScroll functions -SillHardwareKeyboard 0 -SillKeyboardToggle 2 --wait=7
+pad-compact-f1        -SillLayout 500x710 -SillIdiom pad -Sill.functionKeys 1 -SillKeyScroll functions
+# Settings › Keyboard and Dictation › Keys: off, on, the other way round, an older Mac.
+settings-off          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys --wait=5
+settings-on           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -Sill.functionKeys 1 --wait=5
+settings-standard     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -Sill.functionKeys 1 -Sill.standardFunctionKeys 1 --wait=5
+settings-older        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -Sill.functionKeys 1 -SillSpecialKeys 0 --wait=5

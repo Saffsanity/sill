@@ -31,6 +31,8 @@ struct Trackpad: View {
     /// Whether a finger stroke that began at this time says nothing: the hand that holds the Pencil
     /// rests here while it draws on the picture above (`StreamClient.fingersSilent`).
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    /// The hint at its foot: hidden while the touch controller lies over the pad (TouchPadLayer).
+    var hintShown = true
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
@@ -41,15 +43,17 @@ struct Trackpad: View {
             TrackpadView(send: send, setPointer: setPointer, feed: feed, onFingers: onFingers,
                          latched: latched, onModifiersConsumed: onModifiersConsumed, locked: locked,
                          verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent)
-            VStack {
-                Spacer(minLength: 0)
-                Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
-                    .multilineTextAlignment(.center)
+            if hintShown {
+                VStack {
+                    Spacer(minLength: 0)
+                    Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(18)
+                .allowsHitTesting(false)
             }
-            .padding(18)
-            .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(shape)
@@ -231,10 +235,11 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// (`handleTwoFingerTap`). Cleared as the next stroke's first finger lands.
     private var pinchedThisStroke = false
 
-    /// How far the pointer travels for a full swipe across the pad. The client does not know the
-    /// Mac's size, so a real trackpad's pt-for-pt acceleration is not available to copy; 1.25
-    /// frames per swipe lands close enough to reach any corner in one comfortable stroke.
-    private static let travel: CGFloat = 1.25
+    /// How far the pointer travels for a full swipe across the pad: Trackpad Speed (`TrackpadSpeed`, issue #86; 1.25
+    /// frames per swipe at 1.0×, the default and the pad's constant before it). The client does not know the Mac's
+    /// size, so a real trackpad's pt-for-pt acceleration is not available to copy. Read at each move, as Follow the
+    /// Pointer's switch is, so the slider in Settings is felt at once, by a stroke under way too.
+    private var speed: TrackpadSpeed { TrackpadSpeed.stored(UserDefaults.standard.string(forKey: TrackpadSpeed.defaultsKey)) }
 
     // One-finger pointer motion: the tracker, from touch-down.
 
@@ -394,8 +399,8 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // fingers put it. Only pointer motion: the pad's two-finger scroll is the same either way.
         let following = followsPointer
         let zoom = picture.zoom()
-        let step = StreamZoom.FollowPointer.padStep(CGPoint(x: dx / bounds.width * Self.travel,
-                                                            y: dy / ySpan * Self.travel),
+        // Trackpad Speed (TrackpadSpeed, #86), as it stands now: the finger's travel as fractions of the frame.
+        let step = StreamZoom.FollowPointer.padStep(speed.step(dx: dx, dy: dy, width: bounds.width, ySpan: ySpan),
                                                     zoom: zoom, on: following)
         pad.move(dx: Double(step.x), dy: Double(step.y))
         // The sprite first, since it is the feedback the finger is waiting for; then the picture, which
@@ -573,7 +578,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // this view is torn down mid-coast.
         let send = self.send
         momentum.start(
-            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor),
+            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
             onBegin: { send(.scrollGesture(.momentumBegan, x: at.x, y: at.y)) },
             onStep: { [weak self] step in
                 // Converted to frame fractions exactly as live two-finger deltas are.

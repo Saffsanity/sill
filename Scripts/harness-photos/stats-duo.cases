@@ -1,0 +1,57 @@
+# Stats for Nerds (docs/stats-plan.md, docs/steps/2026-12-21-stats-nerds.md): the strip and the panel in every pose on
+# the agents' Duo (iOS 27.1): an iPhone upright and on its side, the Duo closed upright and on its side, as a book, as a
+# laptop, open flat, an iPad's size drawn scaled (no iPad runtime on this Mac), Full Screen; an older Mac, a Mac with a
+# battery, the recording's light kept off, light appearance, the Settings row; then the overlay's CPU against the
+# switch off (the figures changing once a second, -SillStatsTick 1; no stream in the harness).
+#   Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main
+phone-up-strip      -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillStats compact
+phone-up-panel      -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillStats full
+phone-side-strip    -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillStats compact --pose=flat-landscape
+phone-side-panel    -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillStats full --pose=flat-landscape
+cover-up-strip      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillStats compact
+cover-up-panel      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillStats full
+cover-side-strip    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillStats compact
+cover-side-panel    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillStats full
+book-strip          -SillLayout 951x669 -SillHinge half --pose=book -SillStats compact
+book-panel          -SillLayout 951x669 -SillHinge half --pose=book -SillStats full
+laptop-strip        -SillLayout 669x951 -SillHinge half --pose=laptop -SillStats compact
+laptop-panel        -SillLayout 669x951 -SillHinge half --pose=laptop -SillStats full
+flat-up-panel       -SillLayout 669x951 -SillHinge flat -SillStats full
+flat-side-strip     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats compact
+flat-side-panel     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full
+ipad-up-strip       -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillStats compact
+ipad-up-panel       -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillStats full
+fullscreen-strip    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillStats compact
+fullscreen-panel    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillStats full
+phone-fullscreen    -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillFullScreen 1 -SillStats full
+older-mac           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac old
+mac-battery         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac battery
+# The longest rows (docs/frame-pace-plan.md): the USB cable's speed, why the rate and the target are what they are, the
+# time to the screen with Picture Smoothing, frames skipped and dropped.
+cable-flat-side     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac cable
+cable-cover-up      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillStats full -SillStatsMac cable
+cable-cover-side    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillStats full -SillStatsMac cable
+cable-phone-up      -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillStats full -SillStatsMac cable
+recording-light     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats compact -SillRecording on
+panel-light         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full --appearance=light
+settings-row        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll stats --wait=5 --appearance=dark
+settings-row-on     -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll stats -statsForNerds 1 --wait=5
+# On the test build (branch stats-on-build): the touch controller on (-SillTouchPad 1), whose triggers and sticks take
+# every corner, so the strip goes under the left triggers and the panel into a band between the controls; the cover's
+# camera corner with the Mac's battery under the pill.
+tp-phone-side-strip -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillTouchPad 1 -SillStats compact --pose=flat-landscape
+tp-phone-side-panel -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillTouchPad 1 -SillStats full --pose=flat-landscape
+tp-cover-side-strip -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillStats compact
+tp-cover-side-panel -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillStats full
+tp-cover-up-panel   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillStats full
+tp-book-strip       -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad 1 -SillStats compact
+tp-book-panel       -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad 1 -SillStats full
+tp-flat-side-panel  -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillStats full
+tp-fullscreen-panel -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillTouchPad 1 -SillStats full
+tp-ipad-up-panel    -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillTouchPad 1 -SillStats full
+cover-up-battery    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillStats full
+cover-side-battery  -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillStats full
+# The CPU: the same screen with the switch off, the strip and the panel, the figures changing once a second.
+cpu-off             -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStatsTick 1 --wait=6 --cpu=30
+cpu-strip           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats compact -SillStatsTick 1 --wait=6 --cpu=30
+cpu-panel           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsTick 1 --wait=6 --cpu=30

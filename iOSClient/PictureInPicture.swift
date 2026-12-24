@@ -89,6 +89,7 @@ final class PictureInPicture: NSObject {
         forgetIfUnused()
         guard on != offered else { return }
         offered = on
+        client?.pictureInPictureOffered = on      // Picture Smoothing feeds the system's layer too while offered
         if on, controller == nil { makeController() }
         controller?.canStartPictureInPictureAutomaticallyFromInline = on
         holdSession(on || state.active)
