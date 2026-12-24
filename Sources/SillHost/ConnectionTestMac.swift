@@ -69,6 +69,11 @@ enum ConnectionTestMac {
         return s
     }
 
+    /// Sill for Mac's version with its build, "0.7.1 (3197)", as a device says its own; nil from a host that has none.
+    static func app(_ version: String?) -> String? {
+        version.map { $0 + ((Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).map { " (\($0))" } ?? "") }
+    }
+
     static func heat(_ t: ProcessInfo.ThermalState) -> String {
         switch t {
         case .nominal: return "normal"

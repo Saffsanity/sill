@@ -153,13 +153,15 @@ try:
     d.ask("picture")
     t0, a = d.answer("picture", 4)
     seconds = (a or {}).get("seconds", 0)
-    gate("whole: the picture begins, and says for how long", a is not None and 1 <= seconds <= 8, a)
+    gate("whole: the picture begins, and says for how long", a is not None and seconds == 8, a)
     before = len(d.frames)
     t1, a = d.answer("picture", seconds + 5, count=2)
     p = (a or {}).get("picture", {})
     gate(f"whole: it ends in time ({(t1 or 0) - (t0 or 0):.1f} s)", t1 is not None and seconds - 1 < t1 - t0 < seconds + 2)
     gate("whole: what the Mac put in, about the stream's rate", p.get("fps") and 0.7 * p["fps"] <= p.get("sent", 0) <= 1.05 * p["fps"], p)
     gate("whole: the encoder's time a frame", 0 < p.get("encodeMs", 0) <= p.get("encodeMaxMs", 0), p)
+    gate(f"whole: what its encoder made in the steady seconds, no more than went in ({p.get('encoded')} of {p.get('sent')})", 0 < p.get("encoded", 0) <= p.get("sent", 0), p)
+    gate("whole: the first second's time apart, and the settings that advice looks at", p.get("firstMs", 0) > 0 and isinstance(p.get("standard"), bool) and p.get("prioritized") is True, p)
     came = len([f for f in d.frames[before:] if f[0] <= t1]) / max(t1 - t0, 1) if t1 else 0
     gate(f"whole: its frames came ({came:.0f} a second)", came > 5, came)
     report = {"at": 0, "device": {"model": "Someone's iPhone", "link": "wifi"}, "between": {"down": 400, "trips": {"middle": 1, "most": 1, "worst": 2, "jitter": 0, "sent": 50, "lost": 0}},
