@@ -144,7 +144,7 @@ struct SettingsPlaceMemory {
 /// Settings opened again as it was closed, the same size and arrangement: each of its scroll views begins where its rows stood.
 ///
 /// Until 2026-12-24 the rows were scrolled to their place as the pane appeared, and every opening that did it ran at half the
-/// screen's rate from its first frame to its last (Noah's iPhone Duo: 8 of 8, and none of the 4 that had nowhere to go back to;
+/// screen's rate from its first frame to its last (Noah's iPhone Duo: 7 of 7, and none of the 3 that had nowhere to go back to;
 /// docs/full-rate-plan.md, "Why every opening after a menu's page was slow"). So the scroll view is made at its place, as a share
 /// of how far its rows go, and nothing is scrolled while the pane comes up. A turn or a fold meanwhile lays the rows out anew:
 /// that is SettingsPlaceMemory's, by the row.

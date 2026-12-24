@@ -58,7 +58,7 @@ Noah's iPhone Duo with `FastClock`, the inner screen on its side: closes, pages 
 SwiftUI's steps 8.3 ms. Every opening after the first visit to a menu's page: 56 to 60, steps 16.7 ms from its first frame to its last.
 
 What those openings did and the others did not is one line of the same console, just before each of them: "settings: back to
-SettingsPlace(…)", 8 of 8, and none of the 4 fast ones. Once a menu was opened, or the rows were scrolled, Settings puts its rows back
+SettingsPlace(…)", 7 of 7, and none of the 3 fast ones. Once a menu was opened, or the rows were scrolled, Settings puts its rows back
 where they were as it comes up (`SettingsPlaceKeeper.restore`), with `ScrollViewReader.scrollTo` as the pane appears; even where the
 rows stood at their top and nothing had to move. So:
 

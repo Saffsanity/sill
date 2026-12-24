@@ -68,7 +68,7 @@ builds, the other mutants, the touches on the simulator and the photos at rest: 
 next/settings-open/PROGRESS.md. The rate itself: only Noah's Duo says.
 
 Fourth part, 2026-12-24. The third on Noah's Duo (Debug, hdr-on-fixes-4 with c5f9490b4): Settings' first openings, every close but one
-and every page at 99 to 119 a second; every opening after the first visit to a menu's page at 56 to 60 (8 of 8). One close, right after
+and every page at 99 to 119 a second; every opening after the first visit to a menu's page at 56 to 60 (7 of 7). One close, right after
 a long scroll, 67.
 
 - Cause, by the console: those openings, and only those, scrolled the rows back to their place as the pane appeared
