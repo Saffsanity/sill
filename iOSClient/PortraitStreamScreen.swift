@@ -1390,16 +1390,20 @@ struct KeyRow: View {
         functionTimers[key]?.cancel()
         functionTimers[key] = nil
         guard down else {
-            functionCaps.touchUp(key, at: ProcessInfo.processInfo.systemUptime).forEach(send)
+            let ups = functionCaps.touchUp(key, at: ProcessInfo.processInfo.systemUptime)
+            note("\(key.name)'s press ended", ups)
+            ups.forEach(send)
             functionsHeld.remove(key)
             return
         }
         let touch = functionCaps.touchDown(key)
+        note("\(key.name)'s press began")
         functionTimers[key] = Task { @MainActor in
             try? await Task.sleep(for: .seconds(FunctionCaps.holdSeconds))
             guard !Task.isCancelled, let events = functionCaps.holdElapsed(key, touch: touch, press: hold, latched: latched) else { return }
             functionsHeld.insert(key)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()     // an iPhone's, as a modifier's lock has it
+            note("\(key.name) held", events)
             sendFunction(events)
         }
     }
@@ -1408,7 +1412,9 @@ struct KeyRow: View {
     private func functionActivated(_ key: FunctionKey, _ presses: (tap: FunctionKey.Press, hold: FunctionKey.Press?)) {
         guard presses.hold != nil else { activate(key.usage); return }
         functionsHeld.remove(key)
-        sendFunction(functionCaps.activated(key, press: presses.tap, latched: latched, at: ProcessInfo.processInfo.systemUptime))
+        let events = functionCaps.activated(key, press: presses.tap, latched: latched, at: ProcessInfo.processInfo.systemUptime)
+        note("\(key.name)'s action", events)
+        sendFunction(events)
     }
 
     private func sendFunction(_ events: [InputEvent]) {
@@ -1428,19 +1434,44 @@ struct KeyRow: View {
     /// latched, which is spent, or its key up.
     private func touch(_ usage: UInt16, down: Bool) {
         let now = ProcessInfo.processInfo.systemUptime
-        guard down else { heldCap.touchUp(usage, at: now).forEach(send); return }
+        guard down else {
+            let ups = heldCap.touchUp(usage, at: now)
+            note("key \(usage)'s press ended", ups)
+            ups.forEach(send)
+            return
+        }
         let events = heldCap.touchDown(usage, latched: latched, at: now)
+        note("key \(usage)'s press began", events)
         events.forEach(send)
         if HeldCap.spendsLatch(events) { spendLatch() }
     }
 
     /// Escape's, tab's or an arrow's action: nothing after a finger's touch (its key went down and up
-    /// with it; or its up, if the press's end was not told yet); from VoiceOver, Switch Control, Voice
-    /// Control or a keyboard, or where the caps do not hold (`capsHold`), the whole press, as `tap`.
+    /// with it; or its up, if the press's end was not told yet); from a quick tap in a row that slides, whose
+    /// press is told after it (`HeldCap.latePress`), from VoiceOver, Switch Control, Voice Control or a
+    /// keyboard, or where the caps do not hold (`capsHold`), the whole press, as `tap`.
     private func activate(_ usage: UInt16) {
         let events = heldCap.activated(usage, latched: latched, at: ProcessInfo.processInfo.systemUptime)
+        note("key \(usage)'s action", events)
         events.forEach(send)
         if HeldCap.spendsLatch(events) { spendLatch() }
+    }
+
+    /// DEBUG `-SillKeyRowLog 1`: a console line for each thing a held cap is told (its press begun, its press ended, its
+    /// action), in the order told, with what is latched and locked then and what the cap sends for it.
+    private func note(_ told: @autoclosure () -> String, _ events: [InputEvent] = []) {
+        #if DEBUG
+        guard UserDefaults.standard.bool(forKey: "SillKeyRowLog") else { return }
+        let sent = events.map { event -> String in
+            switch event {
+            case .key(let usage, let down, let modifiers): return "\(usage)\(down ? "↓" : "↑")/\(modifiers)"
+            case .specialKey(let name, let modifiers): return "\(name)/\(modifiers)"
+            default: return "?"
+            }
+        }
+        print(String(format: "keyrow: %.3f ", ProcessInfo.processInfo.systemUptime) + told()
+              + "; latched \(latched.rawValue), locked \(locked.rawValue); sends [\(sent.joined(separator: " "))]")
+        #endif
     }
 
     /// What a tap on each cap does (escape, tab and the arrows: a whole press at once, as an assistive
@@ -1451,7 +1482,9 @@ struct KeyRow: View {
             press(usage)
         case .modifier(_, let flag, _):
             // The release after a hold that locked the cap is the hold's own, not a tap (ModifierHold).
-            guard modifierHold.activated(flag, at: ProcessInfo.processInfo.systemUptime) else { return }
+            let isTap = modifierHold.activated(flag, at: ProcessInfo.processInfo.systemUptime)
+            note("modifier \(flag.rawValue)'s action, " + (isTap ? "a tap" : "its hold's end"))
+            guard isTap else { return }
             (latched, locked) = ModifierLock.tapped(flag, latched: latched, locked: locked)
         case .keyboard:
             toggleKeyboard()
@@ -1542,9 +1575,11 @@ struct KeyRow: View {
         lockTimers[flag.rawValue] = nil
         guard down else {
             modifierHold.touchUp(flag, at: ProcessInfo.processInfo.systemUptime)
+            note("modifier \(flag.rawValue)'s press ended")
             return
         }
         let touch = modifierHold.touchDown(flag)
+        note("modifier \(flag.rawValue)'s press began")
         lockTimers[flag.rawValue] = Task { @MainActor in
             try? await Task.sleep(for: .seconds(ModifierLock.holdSeconds))
             guard !Task.isCancelled, modifierHold.holdElapsed(flag, touch: touch) else { return }
@@ -1564,6 +1599,7 @@ struct KeyRow: View {
     private func lock(_ flag: KeyModifiers) {
         if !locked.contains(flag) { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
         (latched, locked) = ModifierLock.held(flag, latched: latched, locked: locked)
+        note("modifier \(flag.rawValue) locks")
     }
 
     /// escape, tab and the arrows: down and up, carrying whatever is latched, and the latch is
@@ -1613,7 +1649,8 @@ private struct KeyboardToggleFrame: View {
 /// slides sideways, as the thumbnails above it do, laid out by `PhoneKeyRow.Strip`: as many whole caps as fit at 44 pt or
 /// wider, and never a cut one at rest (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on the screen
 /// moves (PhonePortraitLayout's `keys`). A cap goes down only once the scroll view has let the touch be a press, so a slide
-/// that starts on a cap should slide and send nothing; a quick tap is still one press (HeldCap's `activated`). VoiceOver:
+/// that starts on a cap should slide and send nothing; a quick tap has lifted by then, so its action is told before its
+/// press, and is one press all the same (HeldCap's `latePress`). VoiceOver:
 /// every cap's actions ("Show the arrow keys") take the row to each of its other groups, and VoiceOver to its first cap
 /// (#293's action). The halves' one line with Mic or Camera is the same strip. DEBUG: `-SillKeyScroll
 /// toggles|arrows|functions|end` starts it there.
