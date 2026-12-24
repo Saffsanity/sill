@@ -1,4 +1,4 @@
-**A window that leaves the Mac's full screen goes on streaming, instead of the device falling to the Desktop (2026-12-24, branch `fullscreen-exit` from main at c325b0c).**
+**A window that leaves the Mac's full screen goes on streaming, instead of the device falling to the Desktop (2026-12-24, branch `fullscreen-exit` from main at c325b0c; PR #649).**
 
 Found by the main session in Noah's own Sill.log: five falls since midnight, each with "Could not start streaming
 ‹app› — : … The stream is nil."
