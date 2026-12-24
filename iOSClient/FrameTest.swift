@@ -65,9 +65,9 @@ enum FrameTest {
                  "wifi/bare/look", "wifi/even/lead12/look"].map { "2804x1700@120/" + $0 }.joined(separator: ","),
         // The screen at the stream's rate (docs/frame-pacing-plan.md): 60 on a screen of 120 and of 60, and with the hand's 120
         // in between; 75 on 120 (the rule), asked for 80, and for 75, which no screen has by Apple's table; 30, and with the
-        // hand's 60 in between; 120.
+        // hand's 60 in between; 120; then 90 on 120 (the rule), without Even Motion, and asked for 90, which no screen has either.
         "rates": ["60/wifi/even/ask120", "60/wifi", "60/wifi/even", "60/wifi/even/hand/full", "75/wifi/even", "75/wifi/even/ask80", "75/wifi/even/ask75",
-                  "30/wifi/even", "30/wifi/even/hand", "120/wifi/even"].map { "2804x1700@" + $0 }.joined(separator: ","),
+                  "30/wifi/even", "30/wifi/even/hand", "120/wifi/even", "90/wifi/even", "90/wifi", "90/wifi/even/ask90"].map { "2804x1700@" + $0 }.joined(separator: ","),
         "touches": "touch/none,touch",
     ]
 

@@ -625,7 +625,7 @@ private struct StreamingPane: View {
         Form {
             Section {
                 Picker("Frame rate limit", selection: $settings.config.maxFPS) {
-                    ForEach(SettingsChoices.maxFPS, id: \.self) { Text("\($0) fps").tag($0) }   // 30 too since 0.7.1 (#489)
+                    ForEach(SettingsChoices.maxFPS, id: \.self) { Text("\($0) fps").tag($0) }   // 30 too since 0.7.1 (#489), and 90 (2026-12-24)
                 }
                 .pickerStyle(.segmented)
                 Picker("Quality", selection: $settings.config.bitrate) {

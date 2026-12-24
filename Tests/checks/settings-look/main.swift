@@ -374,6 +374,8 @@ func now(_ fps: Int, _ fastLink: Bool, _ shows: String?) -> String {
 }
 check("nothing to say of what is chosen: only that every device gets it", now(60, false, nil) == applies && now(30, false, nil) == applies)
 check("120 fps, shown: the rate it takes", now(120, false, nil) == "At 120 fps the stream gets twice Quality’s rate. " + applies)
+check("90 fps, shown: half as much again, by the bits it really gets", now(90, false, nil) == "At 90 fps the stream gets one and a half times Quality’s rate. " + applies)
+check("a rate set by hand on the Mac: no share claimed", now(100, false, nil) == "At 100 fps the stream gets more than Quality’s rate. " + applies)
 check("120 fps, not shown here: what this device shows instead", now(120, false, "This iPhone shows up to 60 fps.") == "This iPhone shows up to 60 fps. " + applies)
 check("a quality that needs the cable: that", now(60, true, nil) == fast + " " + applies)
 check("all of it, in order", now(120, true, "This iPhone shows up to 60 fps.") == fast + " This iPhone shows up to 60 fps. " + applies)

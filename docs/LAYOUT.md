@@ -1550,9 +1550,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
   where a capture of it puts white.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's own rate, Noah, 2026-12-20 and 2026-12-22) runs it
-  on four test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
+  on five test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
   device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;
-  the Desktop alone restarted; an external screen's 100 Hz, 75 in place, back to 120 by making it again; and a said
+  the Desktop alone restarted; an external screen's 100 Hz, 75 in place, back to 120 by making it again;
+  the Frame Rate at 90 for a 120 Hz screen, 90 in place and 120 again for 60; and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/desktop-check/even.py OUT` (TEST ONLY; EvenCap, 2026-12-23) runs it on one test host whose pattern moves on every
   refresh of a 120 Hz stop (SILL_TEST_PATTERN_HZ): the limit at 120, 60, 30 and 60, the frames taken in each second and the

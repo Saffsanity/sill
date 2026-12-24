@@ -179,7 +179,7 @@ package struct HostConfig: Equatable, Sendable {
     /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
     package var virtualDesktopSize: String
     /// Its refresh rate: 0 (Automatic, the default: the fastest device's screen's, VirtualDesktopSize.rate), or 24 to 120 Hz
-    /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60 and 120, or one typed), whatever the Frame Rate limit, which
+    /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60, 90 and 120, or one typed), whatever the Frame Rate limit, which
     /// holds what is sent; anything else is Automatic (`validated`).
     package var virtualDesktopHz: Int
     /// Use iPhone and iPad cameras (docs/camera-plan.md §10): a paired device whose Share Camera is on may

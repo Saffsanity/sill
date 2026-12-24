@@ -394,6 +394,11 @@ check(evenAt(60, [(2, 1), (5, 2), (6, 3)]) == Even(repeats: 1, longest: 25), "on
 check(evenAt(60, [(2, 1), (6, 3)]) == Even(repeats: 2, macs: 2, longest: 33.3), "one the Mac never made leaves two: \(evenAt(60, [(2, 1), (6, 3)]))")
 check(evenAt(60, [(2, 1), (7, 3)]) == Even(repeats: 3, macs: 2, longest: 41.7), "and the third is not the Mac's: \(evenAt(60, [(2, 1), (7, 3)]))")
 check(evenAt(75, [(2, 1), (3, 2), (5, 3), (6, 4), (8, 5)]) == Even(longest: 16.7), "75 on 120: one and two in turn, no repeat: \(evenAt(75, [(2, 1), (3, 2), (5, 3), (6, 4), (8, 5)]))")
+check(evenAt(90, [(2, 1), (3, 2), (4, 3), (6, 4), (7, 5), (8, 6)]) == Even(longest: 16.7), "90 on 120: one, one and two in turn, no repeat: \(evenAt(90, [(2, 1), (3, 2), (4, 3), (6, 4), (7, 5), (8, 6)]))")
+check(evenAt(90, [(2, 1), (3, 2), (6, 3), (7, 4)]) == Even(repeats: 1, longest: 25), "…a refresh more than that is one: \(evenAt(90, [(2, 1), (3, 2), (6, 3), (7, 4)]))")
+check(evenAt(90, [(2, 1), (4, 3)]).macs == 0 && evenAt(90, [(2, 1), (5, 3)]) == Even(repeats: 1, macs: 1, longest: 25), "…and one the Mac never made is the Mac's: \(evenAt(90, [(2, 1), (5, 3)]))")
+check(FramePace.Evenness.share(1) == 1 && FramePace.Evenness.share(2) == 2 && FramePace.Evenness.share(4) == 4 && FramePace.Evenness.share(1.998) == 2 && FramePace.Evenness.share(4.0 / 3) == 2
+      && FramePace.Evenness.share(1.6) == 2 && FramePace.Evenness.share(80.0 / 75) == 1, "a frame's share: a rhythm's two, a rare hitch none")
 check(evenAt(60, [(2, 1), (5, 2)], period: false) == Even(), "with no word of the stream's rate, 60 has no rhythm of the screen's")
 check(evenAt(60, (1...40).map { (Double(4 * $0), Double(2 * $0)) }).repeats == 8, "a film of 30 in a stream of 60: until it is known for one")
 
@@ -750,7 +755,7 @@ func look(rate: Double, even: Bool, phases: Int = 40, screen: (Double) -> Double
         var seen: [(refresh: Int, stamp: Double)] = []
         for f in shown { if seen.last?.refresh == f.refresh { seen.removeLast(); out.unseen += 1 }; seen.append(f) }
         for (a, b) in zip(seen, seen.dropFirst()) where a.stamp > 1 {
-            let stayed = grid[b.refresh].at - grid[a.refresh].at, share = max(1, (1 / rate / grid[a.refresh].interval).rounded()) * grid[a.refresh].interval
+            let stayed = grid[b.refresh].at - grid[a.refresh].at, share = max(1, (1 / rate / grid[a.refresh].interval + 0.2).rounded()) * grid[a.refresh].interval
             if stayed > share + 0.001 { out.long += 1 }
             out.longest = max(out.longest, stayed)
             lags.append(grid[a.refresh].at - a.stamp)
@@ -770,6 +775,7 @@ func row(_ rate: Double, _ hz: Double, _ even: Bool) -> Look {
 }
 let sixty = [row(60, 60, false), row(60, 60, true), row(60, 120, false), row(60, 120, true)]
 let seventyFive = [row(75, 60, true), row(75, 80, true), row(75, 120, true)]
+let ninety = [row(90, 60, true), row(90, 80, true), row(90, 120, false), row(90, 120, true)]
 let thirty = [row(30, 30, false), row(30, 30, true), row(30, 60, true), row(30, 120, true)]
 let oneTwenty = row(120, 120, true)
 check(sixty[1].unseen < 0.05 && sixty[1].long < 0.1 && sixty[1].longest < 34 && sixty[0].long > 2, "60 on 60 is as even as on 120 with Even Motion, and not without: \(sixty)")
@@ -777,6 +783,9 @@ check(thirty[1].unseen < 0.05 && thirty[1].long < 0.1, "30 on 30 too: \(thirty)"
 check(oneTwenty.unseen < 0.05, "120 as before: \(oneTwenty)")
 check(seventyFive[2].longest < 26 && seventyFive[2].long < 0.5 && seventyFive[1].long > 4 && seventyFive[1].spread > seventyFive[2].spread + 2 && seventyFive[0].unseen > 10,
       "75: on 120 no frame stays too long, on 80 five a second do, on 60 fifteen are never seen: \(seventyFive)")
+
+check(ninety[3].unseen < 0.05 && ninety[3].long < 0.5 && ninety[3].longest < 26 && ninety[1].unseen > 8 && ninety[0].unseen > 25,
+      "90: on 120 every frame is seen, for one or two refreshes; on 80 ten a second are not, on 60 thirty: \(ninety)")
 
 // The hand's rate in between, as the frame test's `hand`: 1.3 s of every 1.8. The change itself must cost nothing.
 func handed(_ rest: Double, _ hand: Double) -> (Double) -> Double { { t in t.truncatingRemainder(dividingBy: 1.8) < 0.5 ? rest : hand } }

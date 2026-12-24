@@ -27,6 +27,8 @@ check(says(rule(120), 120, nil), "an iPhone Duo's 120 with nothing in the way: 1
 check(says(rule(120, 120, 120), 120, nil), "on a 120 Hz display (the Virtual Desktop made at it, a ProMotion screen): 120, held by nothing")
 check(says(rule(120, 60, 60), 60, .limit), "Frame Rate at 60 on a 60 Hz display: 60, held by the setting")
 check(says(rule(120, 60, 120), 60, .limit), "Frame Rate at 60 on a 120 Hz display, as the Virtual Desktop always is: held by the setting")
+check(says(rule(120, 90, 120), 90, .limit) && says(rule(120, 90, 90), 90, .limit), "Frame Rate at 90 on a 120 Hz display, and on the Virtual Desktop at 90 with it: held by the setting")
+check(says(rule(120, 90, 60), 60, .display) && says(rule(60, 90, 120), 60, nil), "…on a 60 Hz monitor: the display's 60; for a 60 Hz device: what it asks")
 check(says(rule(120, 30), 30, .limit), "Frame Rate at 30: 30, held by the setting")
 check(says(rule(120, 120, 60), 60, .display), "a 60 Hz monitor: 60, held by the display")
 check(says(rule(120, 120, 59.94), 60, .display), "a 59.94 Hz one: 60, held by the display")
@@ -169,6 +171,12 @@ for (rate, hz) in [(60, 75.0), (90, 120.0), (24, 60.0), (60, 144.0)] {
     let old = delivered(interval: 1 / Double(rate), displayHz: hz, late: R.late)
     check(got > Double(rate) * 0.985 && got < Double(rate) * 1.015 && got >= old,
           "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got)) (the old way \(String(format: "%.1f", old)))")
+}
+// The limit from 120 to 90 on the Virtual Desktop: the capture starts at 90 while the display is still at 120, which then follows
+// in place with no second restart: as asked then, it gives every refresh of 90.
+do {
+    let got = delivered(interval: R.captureInterval(rate: 90, displayHz: 120, sills: true), displayHz: 90, late: R.late)
+    check(got > 90 * 0.998 && got < 90 * 1.002 && R.every(rate: 90, displayHz: 90, sills: true) == 1, "asked for 90 on 120 Hz, the display at 90 since: \(String(format: "%.1f", got))")
 }
 all("never over the rate asked by more than a twentieth or so (a rate just under the display's takes every refresh) where it does not divide the display's, nor over what the display shows, for any rate and display") {
     for rate in stride(from: 24, through: 120, by: 6) { for hz in [30.0, 50, 59.94, 60, 75, 100, 120, 144] {

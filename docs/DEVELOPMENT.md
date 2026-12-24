@@ -104,8 +104,8 @@ docs/settings-window-plan.md: one constraint in `SettingsWindowController`,
 its arithmetic in `SettingsWindowFit`, checked by
 `Tests/checks/settings-window`).
 
-Quality is the stream's bitrate per 60 fps (a 120 fps stream gets twice as
-much): Low 4 Mbps (for a slow link away from home), Efficient 8, Balanced 15
+Quality is the stream's bitrate per 60 fps (a 90 fps stream gets half as much
+again, a 120 fps one twice as much): Low 4 Mbps (for a slow link away from home), Efficient 8, Balanced 15
 (the default, and the command-line host's), High 25, Pro 40, Ultra 80 and
 Extreme 150. Ultra and Extreme need the
 USB cable or very fast Wi-Fi; if the picture lags (the device's frame age in
@@ -585,7 +585,8 @@ P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
 540 on its side and 866 × 540 upright, the picture scaled; the size that works
 if macOS does not keep it), refreshing as fast as the fastest connected
 device's own screen (120 Hz, or 60 with only 60 Hz screens; 120 for a device that does
-not say) at every Frame Rate limit, unless another Refresh Rate was chosen (lowered in
+not say) at every Frame Rate limit but 90, which does not divide 120 and has it
+refresh at 90 (back to 120 by making it again), unless another Refresh Rate was chosen (lowered in
 place, for a faster device that left once it has been away as long as the display itself
 waits; made again to be higher, about 3 seconds of the main display; the limit holds what is sent: of 120 refreshes every second or every fourth
 is taken, exactly, `EvenCap`), or the main display's mode,

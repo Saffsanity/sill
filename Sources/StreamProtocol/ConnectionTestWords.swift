@@ -19,18 +19,23 @@ public extension ConnectionTest {
         public var onDevice: Bool
         /// "iOS" or "iPadOS".
         public var system: String
+        /// The Frame Rates the Mac takes, so that none is advised which its rows do not have (HostSettingsState.frameRates).
+        public var frameRates = SettingsChoices.maxFPSBefore080
 
         /// On the device: `kind` is "iPhone" or "iPad".
-        public static func device(_ kind: String, mac: String) -> Viewer {
-            Viewer(device: "This \(kind)", mac: mac, deviceInside: "this \(kind)", macInside: mac, onDevice: true, system: system(kind))
+        public static func device(_ kind: String, mac: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
+            Viewer(device: "This \(kind)", mac: mac, deviceInside: "this \(kind)", macInside: mac, onDevice: true, system: system(kind),
+                   frameRates: frameRates)
         }
         /// In Sill for Mac, with the device's name there.
-        public static func mac(device: String, kind: String) -> Viewer {
-            Viewer(device: device, mac: "This Mac", deviceInside: device, macInside: "this Mac", onDevice: false, system: system(kind))
+        public static func mac(device: String, kind: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
+            Viewer(device: device, mac: "This Mac", deviceInside: device, macInside: "this Mac", onDevice: false, system: system(kind),
+                   frameRates: frameRates)
         }
         /// The copied text's: no name of either.
-        public static func nobody(_ kind: String) -> Viewer {
-            Viewer(device: kind, mac: "Mac", deviceInside: "the \(kind)", macInside: "the Mac", onDevice: false, system: system(kind))
+        public static func nobody(_ kind: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
+            Viewer(device: kind, mac: "Mac", deviceInside: "the \(kind)", macInside: "the Mac", onDevice: false, system: system(kind),
+                   frameRates: frameRates)
         }
         private static func system(_ kind: String) -> String { kind == "iPad" ? "iPadOS" : "iOS" }
         /// The device's kind by its model identifier: "iPad" for one of those, else "iPhone".
@@ -367,7 +372,7 @@ public extension ConnectionTest {
                 if let fits = fits(r) {
                     add((out.isEmpty ? "Choose \(fits.name): " : "Until then, choose \(fits.name): ") + why)
                 } else if (r.picture.fps ?? 0) > 60 {
-                    add("Choose 60 fps: " + why)
+                    add("Choose \(rateThatFits(r, of: v.frameRates)) fps: " + why)
                 } else {
                     add((cable ? "Try another USB cable: " : "Use the USB cable, or a faster network: ") + why)
                 }
@@ -383,7 +388,10 @@ public extension ConnectionTest {
                 case .mac:
                     let why = "\(v.macInside) keeps up with \(whole(encoded)) of \(whole(sent)) frames a second."
                     if let e = r.picture.encodeMs, let fps = r.picture.fps, e > 1000 / Double(max(fps, 1)) {
-                        let ways = [r.picture.standard == true ? nil : "choose Standard resolution", r.picture.prioritized == true ? nil : "turn on Prioritize Encoding Speed"].compactMap { $0 }
+                        // A rate this Mac was measured to hold first, and then no switch that costs something of the picture.
+                        let holds = rateTheEncoderHolds(r, of: v.frameRates)
+                        let ways = (holds.map { ["choose \($0) fps", r.picture.standard == true ? nil : "Standard resolution"] }
+                            ?? [r.picture.standard == true ? nil : "choose Standard resolution", r.picture.prioritized == true ? nil : "turn on Prioritize Encoding Speed"]).compactMap { $0 }
                         let how = !ways.isEmpty ? ways.joined(separator: ", or ") : fast ? "choose 60 fps" : nil
                         if let how { add(how.prefix(1).uppercased() + how.dropFirst() + ": " + why) }
                     } else {
@@ -518,10 +526,10 @@ public extension ConnectionTest {
         // MARK: Copy Results
 
         /// Every figure as text, for a bug report: no name of a person, a machine or a network, and no address. `when` is the
-        /// test's time as the caller writes it.
-        public static func copyText(_ r: Report, when: String) -> String {
+        /// test's time as the caller writes it, `frameRates` the viewer's.
+        public static func copyText(_ r: Report, when: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> String {
             let clean = r.cleaned()
-            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model))
+            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)
             var lines = ["Sill Connection Test", when, "Overall: \(headline(clean)). \(answer(clean, v))"]
             for s in figures(clean, v) {
                 lines += ["", "\(s.title): \(word(s.verdict))"] + s.rows.map { "\($0.name): \($0.value)" }
