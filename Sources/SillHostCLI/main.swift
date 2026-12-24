@@ -234,6 +234,14 @@ if noVirtualDesktopApps { config.virtualDesktopApps = false }
 // is made wider or taller until it fills the picture. A device can turn it off and on for the run.
 if CommandLine.arguments.contains("--no-fill-picture") { config.fillPicture = false }
 
+// `SillHost --hdr=sdr|pq`: Color, as Settings has it: the Virtual Desktop as an HDR display, it and the Mac's own HDR screens streamed in 10 bits while every connected
+// device's screen shows HDR (a trial; HostConfig.hdr, HDRPolicy). SDR without it ("off", its wire word, is taken too), as in Sill.app (Settings › Displays). A
+// paired device can change it for the run. A value it doesn't know ends it with one line.
+if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--hdr=") }) {
+    guard let choice = HDRChoice.typed(String(flag.dropFirst("--hdr=".count))) else { print(HDRWords.typed); exit(2) }
+    config.hdr = choice
+}
+
 // `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
 // (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
 // after no device shows it; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
