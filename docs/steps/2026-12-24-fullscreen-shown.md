@@ -27,3 +27,7 @@ windows, which other unmerged branches have; only test-build-071-fixes-4 has the
 
 **Verified**: see pull request #639. **Only a real Mac shows**: macOS making a window full screen on a display
 it was just moved to, the Virtual Desktop's Space following in the picture, a sheet's refusal, how long the slide takes.
+
+**With `apps-open` (2026-12-24, #636 at 6a75ac63d)**, which changed the same function: merged in here, so the two pull requests no longer
+conflict. `AppReach.bring` keeps its order there (forward first, where the window is on that Desktop already); bringing an app
+forward is this branch's `forward(pid:)`, which Full Screen uses too. The test apps have both branches' words.
