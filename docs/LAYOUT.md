@@ -1033,10 +1033,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   unpaired one; it imports live.py's host and client. `Scripts/desktop-check/bring.py OUT` (TEST ONLY; Bring Windows to
   the Desktop, kind 54, 2026-12-15) runs it on one test host with the same said apps: a device whose hello says
   `desktopPick` brings windows to the main display, a monitor's stop and the Virtual Desktop (there already and filled,
-  moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window), its
+  moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window; on a second
+  host one picked again while it opens, one of one size, one running without a window), its
   launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
-  where they were as the Virtual Desktop goes; and on a second host (2026-12-24) an app picked again while it opens, one of
-  one size and one running without a window.
+  where they were as the Virtual Desktop goes.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said

@@ -5852,7 +5852,7 @@ package final class StreamCoordinator {
         let start = CFAbsoluteTimeGetCurrent(), asked = desktopLaunches.asked[bundleID]?.at
         Task { @MainActor in
             // Asked for afresh meanwhile: that ask has its own looks.
-            func ours() -> Bool { self.desktopLaunches.asked[bundleID].map { $0.at == asked } ?? true }
+            @MainActor func ours() -> Bool { self.desktopLaunches.asked[bundleID].map { $0.at == asked } ?? true }
             while !self.shuttingDown, ours(),
                   DesktopBring.looksAgain(fill: self.bringFills[bundleID], waited: self.desktopLaunches.asked[bundleID] != nil,
                                           elapsed: CFAbsoluteTimeGetCurrent() - start, wait: wait) {
