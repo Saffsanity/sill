@@ -56,8 +56,9 @@ raising the rate after the first frame helps only in part.
 - One place against two in a real stream to an iPhone Duo over the cable, 120 and 300 Mbit/s, before the expected rate
   changed: 94 to 98 encoded of 120, against 119 to 121 of 119 to 121 at 8.3 ms.
 - Checks, run again after main was merged: `hevc-level` 129 and 44 of 44 mutants, `encoder-slowstate` 2,819 (35 of 35 mutants
-  before the merge, which changed nothing it reads), `encoder-mailbox` 96,700. Its mutants were rewritten when the closing
-  rule was taken out and are still to be run.
+  before the merge, which changed nothing it reads), `encoder-mailbox` 96,700. Its mutants, rewritten when the closing
+  rule was taken out: 37 of 38 on 2026-12-23. The one that lived changed nothing that can happen (a second guard: one frame
+  has just come out, so there is room), so mutants.py names it as left out and has another of the same line, caught.
 
 **Not verified**
 - Any other Mac: Intel, M1, M3, M4. The three seconds and the 60,000 were found on one M2 Pro. Any macOS but 27.3.1.

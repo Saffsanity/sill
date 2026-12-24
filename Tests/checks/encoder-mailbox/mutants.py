@@ -4,6 +4,10 @@
 # fail on every one. Encoder-free: a mutant binary that links VideoToolbox is refused, not run.
 # usage: Tests/checks/encoder-mailbox/mutants.py [path to EncoderMailbox.swift]
 #        (or Tests/checks/encoder-mailbox/run.sh --mutants)
+#
+# Left out as equivalent: `returned` without its `insides.count < limit`. Never more than `limit` are inside (`admit` lets
+# one in only below it, and main.swift's `invariants` looks at that at every step), and `returned` has just taken one out,
+# so the count is below `limit` whenever that line is reached: no case can tell the two apart. The guard stays as a second one.
 import subprocess, sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.abspath(os.path.join(here, '..', '..', '..'))
@@ -27,8 +31,8 @@ mutants = [
      "        waiting = frame\n", "        if waiting == nil { waiting = frame }\n"),
     ("a mailbox of one lets a second frame in",
      "if insides.count < limit { return .goesIn(id: letIn(now: now)) }", "if insides.count < 2 { return .goesIn(id: letIn(now: now)) }"),
-    ("the waiting frame let in beside two inside",
-     "guard insides.count < limit, let frame = waiting else { return .freed }", "guard let frame = waiting else { return .freed }"),
+    ("the waiting frame let in only once nothing is inside",
+     "guard insides.count < limit, let frame = waiting else { return .freed }", "guard insides.isEmpty, let frame = waiting else { return .freed }"),
     ("the waiting frame never taken on a return",
      "guard insides.count < limit, let frame = waiting else { return .freed }", "guard insides.count < limit, let frame = waiting, false else { return .freed }"),
     ("a dead session drained at teardown",
