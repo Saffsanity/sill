@@ -12,8 +12,9 @@ get random stuff warping to your desktop 30 seconds later"; VirtualDesktopLife's
   it goes 3 s later. On a second host the iPhone is there while the iPad shows it: the iPad gone, it stays for the
   iPhone's 6 s more, and goes 3 s after that one left.
 - A paired iPad that looks at another stop drops, and is back 1.5 s later on another connection: it holds it still.
-- An iPad that takes nothing any more, as one gone from the network, is dropped by the Mac, and holds it no more: gone 3 s
-  after that.
+- A paired iPad at the remote door (loopback counted as a VPN, SILL_TEST_REMOTE_ORIGIN) goes silent, as one gone from the
+  network: the Mac drops it after 8 s, and it holds it no more: gone 3 s after that. (At home a stopped reader is never found
+  on loopback: the kernel's buffers take its frames for minutes, Scripts/privacy-check/darken.py.)
 - The switch on (--virtual-desktop-only-while-shown): stepped away, gone 3 s later though the iPad stays, in the words before.
 - A rate and a size that ask for another display wait until a device shows it anew: a 120 Hz iPhone joins while the iPad
   looks elsewhere: nothing goes; the iPad back on it: made again at 120 Hz. A turn macOS refuses in place (SILL_TEST_VD_STEPS=
@@ -25,13 +26,14 @@ get random stuff warping to your desktop 30 seconds later"; VirtualDesktopLife's
 
     /usr/local/bin/python3 Scripts/desktop-check/stays.py OUT     # a python3 whose OpenSSL has TLS 1.3 (the paired iPad)
 
-Needs .build/release/SillHost. Exits 1 when a verdict fails."""
+Needs .build/release/SillHost. A case that fails while its host's software encoder stalled (a busy Mac: "returned nothing for",
+and a tap in that restart is ignored, as a second quick one is) runs once more, said so. Exits 1 when a verdict fails."""
 import importlib.util, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("desktop_live", os.path.join(HERE, "live.py"))
 live = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(live)
-Host, client, verdict, streams, vd_lines, said = live.Host, live.client, live.verdict, live.streams, live.vd_lines, live.said
+client, verdict, streams, vd_lines, said = live.client, live.verdict, live.streams, live.vd_lines, live.said
 
 ENV = {"SILL_TEST_DISPLAYS": live.VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3"}
 ROOM = ["--fps=60", "--panel=1133x744", "--room=1133x744"]
@@ -45,13 +47,26 @@ def step(*times):
     return [f"--next-display@{t:g}" for t in times]
 
 
+class Host(live.Host):
+    """live.py's host, which says whether the software encoder stalled in a case (main runs that one once more)."""
+    def stop(self):
+        super().stop()
+        if self.all(r"^Encoder .* returned nothing for"): live.busy = True
+
+
 def made(h, after=0.0, before=1e9): return [(round(t, 1), l) for t, w, l in vd_lines(h, after, before) if w == "made"]
 def gone(h, after=0.0, before=1e9): return [(round(t, 1), l) for t, w, l in vd_lines(h, after, before) if w == "removed"]
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for case in (one, two, drops, silent, only_while_shown, waits_for_it, monitor, apps): case(out)
+    for case in (one, two, drops, silent, only_while_shown, waits_for_it, monitor, apps):
+        before, live.busy = len(live.verdicts), False
+        case(out)
+        if live.busy and not all(ok for ok, _ in live.verdicts[before:]):
+            print(f"note {case.__name__}: its encoder stalled on a busy Mac; once more", flush=True)
+            del live.verdicts[before:]
+            case(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1
@@ -72,7 +87,7 @@ def one(out):
         h.stop()
     first = made(h, 2, 5)
     verdict(len(first) == 1, f"stays: made (said) as the iPad steps onto it: {first or said(h, 2, 5)}")
-    seen = [x[1] for x in streams(h, 2, 12)]
+    seen = [x[1] for x in streams(h, 2, 12.9)]
     verdict("Built-in Retina Display" in seen[1:] and seen[-1:] == ["Virtual Desktop"], f"stays: away to the main display for 5 s, and back on it: {seen}")
     verdict(not gone(h, 0, 32.9) and len(made(h)) == 1,
             f"stays: the same display through a step away, 5 s of nothing streaming and a lock, 28 s in all: {said(h, 5, 32.9)}")
@@ -138,30 +153,45 @@ def drops(out):
 
 
 def silent(out):
-    h = Host(out, "stays-silent", ENV, args=["--virtual-desktop"])
+    remote = os.path.join(out, "silent.remote"); os.makedirs(remote, exist_ok=True); os.chmod(remote, 0o700)
+    h = Host(out, "stays-silent", {**ENV, "SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_REMOTE_ORIGIN": "vpn"}, args=["--remote", "--virtual-desktop"])
+    ident = os.path.join(out, "silent.id")
+    door = None
     try:
-        # On it at 3, away at 5, reads nothing from 7; the client itself would stay until 41.
-        a, _ = client(h, out, "stays-silent-a", 40, IPAD + step(1, 2, 4) + ["--stop-read@6"], 1)
-        a.join()
+        for _ in range(50):
+            h.at(live.time.time() - h.start + 0.1)
+            door = next((m for _, l in list(h.lines) for m in [re.match(r"Remote access for this run on port (\d+) .*Pair with .* or (sill://pair\S+)$", l)] if m), None)
+            if door: break
+        if door:
+            pair = subprocess.run([sys.executable, "-I", live.CLIENT, door.group(1), "1", "none", f"--identity={ident}", f"--pair-url={door.group(2)}"],
+                                  capture_output=True, text=True, timeout=30, env={**os.environ, **live.BASE_ENV})
+            open(os.path.join(out, "silent-pair.client.log"), "w").write(pair.stdout + pair.stderr)
+            # On it 2 s into its session, away at 5; from 6 it neither reads nor pings; the client itself would stay until 30.
+            h.port = door.group(1)
+            a, _ = client(h, out, "stays-silent-a", 30, IPAD + ["--tls", f"--identity={ident}"] + step(1, 2, 5) + ["--stop-ping@6", "--stop-read@6"],
+                          live.time.time() - h.start + 0.5)
+            a.join()
     finally:
         h.stop()
-    end, dropped = gone(h), h.all(r"^Client .*dropping")
-    verdict(len(end) == 1 and end[0][1] == GONE and 10 <= end[0][0] <= 38, f"silent: a device the Mac drops holds it no more: {end or said(h)} {dropped}")
+    end, dropped = gone(h), h.all(r"^Client silent for \d+ s, dropping")
+    verdict(bool(door) and len(made(h)) == 1 and len(dropped) == 1, f"silent: a paired iPad at the remote door, on it once, dropped as silent: {made(h) or said(h)} {dropped}")
+    verdict(len(dropped) == 1 and len(end) == 1 and end[0][1] == GONE and dropped[0][0] + 1.8 <= end[0][0] <= dropped[0][0] + 4.5,
+            f"silent: a device the Mac drops holds it no more: gone 3 s after that: {end or said(h)}")
 
 
 def only_while_shown(out):
     h = Host(out, "only-shown", ENV, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
-        # On it at 3, away at 5; back on it at 12, gone at 15.
-        a, _ = client(h, out, "only-shown-a", 14, IPAD + step(1, 2, 4, 10.5, 11), 1)
+        # On it at 3, away at 7; back on it at 14, gone at 18.
+        a, _ = client(h, out, "only-shown-a", 17, IPAD + step(1, 2, 6, 12, 13), 1)
         a.join()
-        h.at(20)
+        h.at(23)
     finally:
         h.stop()
     verdict(bool(h.all(r"^The Virtual Desktop goes when no device shows it, for this run, though its device stays connected\.$")), "the switch on: the CLI says so")
     ends = gone(h)
     words = "Virtual Desktop: no device has shown it for 3 s; removed it. (TEST ONLY: none was made.)"
-    verdict(len(ends) == 2 and ends[0][1] == words and 7.5 <= ends[0][0] <= 9.5 and ends[1][1] == words and 17.3 <= ends[1][0] <= 19.5 and len(made(h)) == 2,
+    verdict(len(ends) == 2 and ends[0][1] == words and 9.3 <= ends[0][0] <= 11.8 and ends[1][1] == words and 20.3 <= ends[1][0] <= 22.8 and len(made(h)) == 2,
             f"the switch on: gone 3 s after the step away though the iPad stays, made again as it is back, and gone after it left: {ends or said(h)}")
 
 
