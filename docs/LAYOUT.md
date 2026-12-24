@@ -671,7 +671,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   carries, `encoderNote`; TEST ONLY SILL_TEST_ENCODER; pure,
   `Tests/checks/virtual-desktop`),
   `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
-  the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
+  it stays while a device that has shown it is connected, `stays`, `Holders` (Noah, 2026-12-24), or, with Remove it when no
+  device shows it (HostConfig.virtualDesktopOnlyWhileShown), only while one does; a new size taken as one shows it anew,
+  `Refit`; the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
   it is never removed for that, the main place is given back, `handBack`, `handsBackAtMake`, `staysInstead`, #576, #535;
   its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP),
@@ -1073,7 +1075,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
   `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
   `--darken-voiceover=lock|pass` and `--darken-speakers=silence|play` (with `--synthetic` only: a dry run);
-  `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
+  `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait) and `--virtual-desktop-only-while-shown` (any host).
 - `Sources/CameraFeed/` — `CameraFeedPolicy` (docs/camera-plan.md §6.4), Sill Camera's
   rules as one reducer: its formats (NV12 `420v`, 1280×720 then 1920×1080, 15 to 30 fps), the
   state Sill for Mac says (`off`, `unavailable`, `waiting`, a device's name and pause; JSON, a
@@ -1134,8 +1136,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   General's switch and picker) + `MenuBarIconPreviews` (glyphs-1x.png, glyphs-2x.png and the section's states;
   `Scripts/menu-icon-check/live.py OUT`, TEST ONLY: from a paired test device's hello to the bare app's status item on
   loopback), `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
-  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Open apps on the Virtual
-  Desktop, Keep it after no device shows it (5 or 30 seconds, 2026-11-29; greyed while off), Resolution and
+  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Remove it when no
+  device shows it (off by default, 2026-12-24), Keep it after your device disconnects, or with that on after no device
+  shows it (5 or 30 seconds, 2026-11-29; both greyed while off), Resolution and
   Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
   pixels, Retina, a rate of 24 to 120 Hz, refused with VirtualDesktopBudget's sentence over the largest budget among
   the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the
@@ -1545,10 +1548,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
-  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, a trial, 2026-12-23) runs it on five test hosts
+  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, a trial, 2026-12-23) runs it on six test hosts
   with `SILL_TEST_HDR`, their test pattern in 10 bits: the choice changed, an HDR screen beside an ordinary one, a device without HDR joining and leaving, one
   alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
   where a capture of it puts white.
+  `Scripts/desktop-check/stays.py OUT` (TEST ONLY; Noah, 2026-12-24) runs it on ten test hosts (under a minute each): the
+  Virtual Desktop kept through steps away, a pick, a lock and a monitor's going while its device is connected, who holds it
+  with two devices, one that drops and comes back or falls silent, a rate and a size that wait for a device to show it, an
+  app whose window comes once the device looks elsewhere, and the switch back to the rule before, which the other gates here
+  run with; it imports live.py's host and client.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's own rate, Noah, 2026-12-20 and 2026-12-22) runs it
   on five test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
   device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;

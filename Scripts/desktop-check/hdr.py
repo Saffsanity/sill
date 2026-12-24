@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TEST ONLY: HDR (a trial, branch hdr-trial; the host's HDRPolicy) on five loopback test hosts, under
+"""TEST ONLY: HDR (a trial, branch hdr-trial; the host's HDRPolicy) on six loopback test hosts, under
 half a minute each, nothing made or captured. Each is a synthetic CLI host (the software encoder, no router, no screen) with
 SILL_TEST_DISPLAYS' two stops, the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP) and SILL_TEST_HDR: it says it can, and
 encodes its test pattern in 10 bits. A device whose screen shows HDR is a client whose hello says hdr 1 (--hdr); each client
@@ -8,6 +8,8 @@ reads the profile (main, main10) from the parameter sets it was sent.
 - toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. HLG chosen: the Virtual Desktop goes and
   is made again as an HDR one 3 s later, and the picture is 10-bit. PQ: the display stays, the stream alone starts again. Off:
   made again as it was, today's picture. The Mac's main screen, in between, is never 10-bit.
+- held: HLG chosen while the device looks at the main screen: the Virtual Desktop it holds (2026-12-24) stays as it is, no window
+  moved; the device back on it: made anew, 10-bit.
 - mixed: PQ chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
   the display stays, the joiner is sent no 10-bit parameter set, and both are told who is in the way. It leaves: 10-bit again.
 - without: a device that can't show it, alone: today's picture on an ordinary display.
@@ -61,6 +63,20 @@ def toggles(out):
     verdict(profiles(ra) == ["main", "main10", "main"] and "EXPECT ok" in ra.get("out", ""), f"toggles: what the device was sent: {profiles(ra)}")
     t = [x for x, _, _ in live.vd_lines(h)]
     verdict(all(b - a >= 2.95 for a, b in zip(t, t[1:])), f"toggles: never two changes of the display within 3 s: {[round(x, 1) for x in t]}")
+
+
+def held(out):
+    h = Host(out, "hdr-held", {**ENV, "SILL_TEST_HDR": "hlg@9"}, args=["--virtual-desktop"])
+    try:
+        # On it from the start; the main screen from 6; HLG at 9; past the second screen and on it again at 13.5.
+        a, ra = client(h, out, "hdr-held-a", 22, [*IPAD, "--device=iPhone Duo", "--hdr", "--next-display@5", "--next-display@12", "--next-display@12.5",
+                                                  "--expect=hdr=hlg,hdrRunning=hlg,profile=main10"], 1); a.join()
+    finally:
+        h.stop()
+    verdict(changes(h, 0, 13) == ["made"], f"held: HLG chosen while no device shows it: it stays: {live.said(h, 0, 13)}")
+    back = streamed(h, 13)
+    verdict(back and back[-1][1:] == ("Virtual Desktop", "HLG") and changes(h, 13, 22.5) == ["removed", "made"], f"held: shown again: made anew, 10-bit: {back} {live.said(h, 13)}")
+    verdict("EXPECT ok" in ra.get("out", ""), f"held: what the device was sent: {profiles(ra)}")
 
 
 def mixed(out):
@@ -125,7 +141,7 @@ def cannot(out):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for run in (toggles, mixed, without, screens, cannot): run(out)
+    for run in (toggles, held, mixed, without, screens, cannot): run(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1

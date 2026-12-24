@@ -594,10 +594,12 @@ a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
 Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
 the picture scaled, and a picture wider than this Mac's encoder takes is scaled
-to fit it) (taken the next time it is made); kept while a device shows it and
-5 s after (Settings › Displays' Keep it after no device shows it: 5 or 30 seconds,
-5 by default; the CLI's --virtual-desktop-wait=5|30), while locked until the
-unlock; removed at once off console or when turned off; at most one make or
+to fit it) (taken as a device shows it anew); kept while a device that has shown it is
+connected, whatever that device shows now, and 5 s after (Settings › Displays'
+Keep it after your device disconnects: 5 or 30 seconds, 5 by default; the CLI's
+--virtual-desktop-wait=5|30), or, with Remove it when no device shows it on (off
+by default; --virtual-desktop-only-while-shown), only while a device shows it and
+that wait after; while locked until the unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
 screen. The windows on it move to the main display as it goes and come back as
 it returns (Accessibility; memory only), and Quit moves them first. It follows
@@ -622,7 +624,7 @@ mini turned; followed in place in 650 ms: 800×1218 pt @2× at 120 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
-980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 5 s; moved 3
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: the devices that showed it have been gone for 5 s; moved 3
 windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
 windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
 while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3

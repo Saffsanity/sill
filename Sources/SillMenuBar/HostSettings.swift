@@ -73,6 +73,7 @@ final class HostSettings {
         /// HDR (HostConfig.hdr, a trial): "off", "hlg" or "pq".
         static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
+        static let virtualDesktopOnlyWhileShown = "virtualDesktopOnlyWhileShown"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
         static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
@@ -372,6 +373,8 @@ final class HostSettings {
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
             Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
+            // Off, like the CLI (Noah, 2026-12-24): it stays while a device that showed it is connected.
+            Key.virtualDesktopOnlyWhileShown: base.virtualDesktopOnlyWhileShown,
             // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
             // and the lock spares a visit unlocked here at the Mac (with darkening on).
             Key.darkenCoversDrops: base.darkenCoversDrops,
@@ -443,6 +446,7 @@ final class HostSettings {
                             // alone, never set by a device.
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera),
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
+        saved.virtualDesktopOnlyWhileShown = defaults.bool(forKey: Key.virtualDesktopOnlyWhileShown)
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
         config = saved
@@ -512,6 +516,9 @@ final class HostSettings {
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
+        }
+        if config.virtualDesktopOnlyWhileShown != old.virtualDesktopOnlyWhileShown {
+            defaults.set(config.virtualDesktopOnlyWhileShown, forKey: Key.virtualDesktopOnlyWhileShown)
         }
         if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
         if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }

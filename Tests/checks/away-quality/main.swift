@@ -539,6 +539,29 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// Remove the Virtual Desktop when no device shows it (Noah, 2026-12-24: "a toggle that is off by default, meaning it gets the
+// new behavior"; HostConfig.virtualDesktopOnlyWhileShown), the Mac's alone like its wait: off in `standard` and `app`, named in
+// the log's line both ways, kept by `validated`, never moved by a device's change, and moving no other knob.
+do {
+    check(!standard.virtualDesktopOnlyWhileShown && !HostConfig.app.virtualDesktopOnlyWhileShown, "standard and app: the Virtual Desktop stays while its device is connected")
+    var only = standard
+    only.virtualDesktopOnlyWhileShown = true
+    eq(standard.changes(to: only), "virtual desktop removed when no device shows it off → on", "changes: the switch on")
+    eq(only.changes(to: standard), "virtual desktop removed when no device shows it on → off", "changes: and off")
+    check(only.validated().virtualDesktopOnlyWhileShown && !standard.validated().virtualDesktopOnlyWhileShown, "validated keeps it either way")
+    for on in [true, false] {
+        var change = HostSettingsChange(token: 1, maxFPS: 60, virtualDisplay: true)
+        change.virtualDesktop = on
+        change.virtualDesktopApps = on
+        check(only.applying(change).virtualDesktopOnlyWhileShown && only.applyingAway(change).virtualDesktopOnlyWhileShown
+              && !standard.applying(change).virtualDesktopOnlyWhileShown && !standard.applyingAway(change).virtualDesktopOnlyWhileShown,
+              "a device's change never moves it, at home or away (\(on))")
+    }
+    check(only != standard, "a change of it alone is a change")
+    only.virtualDesktopOnlyWhileShown = false
+    check(only == standard, "it moves no other knob")
+}
+
 // A Mac with no screen's display (PR #200, issues #61 and #298), the Mac's alone: on in `standard` and `app` (Noah on #61: a
 // Mac with its lid closed or no monitor gets a display of its own; the gate also needs the AppKit loop), its switch in
 // Settings › Virtual Display and the CLI's --no-headless-display (Noah, 2026-11-18: a toggle wherever it makes sense), named

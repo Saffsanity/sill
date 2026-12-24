@@ -6,7 +6,7 @@ test apps only said (SILL_TEST_VD_APPS: bundle IDs me.saffer.sill.test.<name>, w
 the host's own rules move): Notes, not running, its first window 1.5 s after a launch; Mail, open, larger than the Virtual
 Desktop; Pages, which never shows a window (the wait 3 s); Keynote, whose window refuses to move; Numbers, in full screen.
 
-- The apps host (--virtual-desktop): an iPad mini steps onto the Virtual Desktop and opens each from its Apps list (kind 7):
+- The apps host (--virtual-desktop, and --virtual-desktop-only-while-shown so that it goes as the iPad steps away): an iPad mini steps onto the Virtual Desktop and opens each from its Apps list (kind 7):
   Notes opened there, its window moved onto it when it comes; Mail's moved over and made to fit; Keynote's and Numbers's
   picked as before, said; Mail again: on it already, forward; Pages: no window within its wait, said; nothing picked, the
   Desktop on the Virtual Desktop throughout. Stepped away: Notes picked as before (the device shows another stop); the
@@ -73,7 +73,7 @@ def main(out):
 
 
 def apps_host(out):
-    h = Host(out, "apps", ENV, args=["--virtual-desktop"])
+    h = Host(out, "apps", ENV, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     c = 1.0   # the client starts 1 s after the host: its times below are the host's less this
     try:
         a, ra = client(h, out, "apps-a", 30, ["desktop", *IPAD, "--device=iPad mini", "--next-display@2", "--next-display@4",
