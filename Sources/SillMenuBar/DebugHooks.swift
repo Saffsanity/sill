@@ -25,7 +25,7 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, deviceCamera, cameraFillsUpright,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=off|hlg|pq, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -430,6 +430,7 @@ enum DebugHooks {
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "fillPicture": config.fillPicture = flag
+        case "hdr": if let c = HDRChoice(rawValue: value) { config.hdr = c } else { print("SillSetAfter: hdr=off, hlg or pq") }
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
@@ -545,7 +546,7 @@ enum DebugHooks {
             let section = Form {
                 VirtualDesktopSection(on: .constant(sample.on), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
-                                      tryAgain: nil, known: sample.known, draft: sample.draft)
+                                      tryAgain: nil, known: sample.known, hdr: .constant(sample.status.hdr.runs), draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -1126,7 +1127,19 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
+        // Color, HDR's row (a trial), on a Mac that can stream it: SDR, and HLG and PQ on an iPhone Duo.
+        var hdrOff = available
+        hdrOff.hdrAvailable = true
+        var hdrShowing = showing
+        hdrShowing.hdrAvailable = true
+        hdrShowing.hdr = HDRState(running: "pq")
+        hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
+        var hdrHLG = hdrShowing
+        hdrHLG.hdr = HDRState(running: "hlg")
         return [
+            ("hdr-sdr", true, .short, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hlg", true, .short, "device", 0, hdrHLG, true, [], nil),
+            ("hdr-pq", true, .short, "device", 0, hdrShowing, true, [], nil),
             ("off", false, .short, "device", 0, available, true, [], nil),
             ("on", true, .short, "device", 0, available, true, [], nil),
             ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),

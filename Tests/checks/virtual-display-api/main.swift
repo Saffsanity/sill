@@ -690,14 +690,23 @@ check(vdSource.contains("let maxPx = Self.maxPixels(modes, scale: scale, atLeast
       && vdSource.contains("\"setMaxPixelsWide:\", UInt32(maxPx.wide))") && vdSource.contains("\"setMaxPixelsHigh:\", UInt32(maxPx.high))"),
       "init sizes the descriptor's maximum for every mode it lists and the backing asked for, and keeps it")
 check(vdSource.contains("let modes = Self.modeList(asked: ModeSize(width: widthPt, height: heightPt), others: otherModes)")
-      && vdSource.contains("let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz)"),
+      && vdSource.contains("let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)"),
       "init lists the asked mode and the others, and applies them all")
+// An HDR display (the HDR trial): its one more method, asked for apart from the surface, so a macOS without it makes every
+// other display as before; the display HDR from its first settings on, through every later list of modes.
+check(VirtualDisplay.hdrAPI.cls == "CGVirtualDisplayMode" && VirtualDisplay.hdrAPI.selector == "initWithWidth:height:refreshRate:transferFunction:"
+      && VirtualDisplay.hdrAPI.encoding == "@@:IIdI" && VirtualDisplay.hdrTransferFunction == 1, "HDR's method, its types and the value measured")
+check(!VirtualDisplay.privateAPISurface.contains { $0.selector.contains("transferFunction") }, "HDR's method is no part of what every display needs")
+check(VirtualDisplay.methodProblem(cls: "NSObject", selector: VirtualDisplay.hdrAPI.selector, encoding: VirtualDisplay.hdrAPI.encoding) != nil,
+      "a class without it is a reason why no HDR display can be made")
+check(vdSource.contains("            hdr ? try Runtime.newMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: refreshHz, transferFunction: hdrTransferFunction)\n")
+      && vdSource.contains("        self.hdr = hdr\n"), "every mode of an HDR display has HDR's transfer function, and no other display's")
 check(vdSource.contains("guard displayID != 0, modesListed.contains(size) else { return false }"),
       "switchMode moves only to a mode the display was made with (or given since)")
 // The follow in place's calls (probes P2b and P2c): applySettings: with the list at the rate asked, the size asked for now
 // its first; the switch only to the size at the display's scale, a mode usable for the desktop first; nothing asked when
 // none is listed; its code given back.
-check(vdSource.contains("let rate = newRate ?? refreshHz\n        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate)")
+check(vdSource.contains("let rate = newRate ?? refreshHz\n        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)")
       && vdSource.contains("        modesListed = list\n        widthPt = list[0].width\n        heightPt = list[0].height\n        refreshHz = rate\n"),
       "applyModes sends the rate asked (else the one it has) and keeps the list, the size and the rate it took")
 check(vdSource.contains("$0.width == size.width && $0.height == size.height && $0.pixelWidth == size.width * scale")

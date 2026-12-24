@@ -5,6 +5,7 @@ import CoreGraphics
 import ImageIO
 import CoreText
 import ScreenCaptureKit
+import StreamProtocol
 
 /// `SillHost --synthetic`: a moving test pattern stands in for ScreenCaptureKit, so the encoder,
 /// its software fallback and the network path can be exercised without Screen Recording.
@@ -60,6 +61,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     private var frameIndex = 0
     private var fps = 60
     private var startedAt: TimeInterval = 0
+    private var tenBit: HDRTestFrame?
     /// The pattern's frames held to the stream's rate, the refresh rate they are stamped at and the first one's time, under
     /// SILL_TEST_PATTERN_HZ. On `queue`.
     private var capped: CappedFrames?
@@ -77,7 +79,8 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     private var feed: DisplayFeed?
 
     /// `displayHz` and `sills`: the display the pattern stands for, its refresh rate and whether it is Sill's own.
-    func start(width: Int, height: Int, fps: Int, displayHz: Double? = nil, sills: Bool = false) {
+    /// `hdr` (TEST ONLY, SILL_TEST_HDR): each frame drawn as ever, then turned into a 10-bit one in that curve (HDRTestFrame).
+    func start(width: Int, height: Int, fps: Int, displayHz: Double? = nil, sills: Bool = false, hdr: HDRChoice = .off) {
         if let id = Self.fromDisplay {
             let feed = DisplayFeed { [weak self] pb, pts in self?.onFrame?(pb, pts) }
             self.feed = feed
@@ -93,12 +96,13 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         let picture = Self.picturePath.flatMap { SyntheticPicture(path: $0, width: width, height: height) }
         if let path = Self.picturePath, picture == nil { print("Synthetic capture: \(path) did not load; the pattern instead (SILL_TEST_PATTERN)") }
         let drawn = label.flatMap { SyntheticLabel(text: $0, frameHeight: height) }
+        let tenBit = hdr.isOn ? HDRTestFrame(width: width, height: height, hdr: hdr) : nil
         let hz = Self.patternAtDisplay ? displayHz : Self.patternHz, sills = Self.patternAtDisplay ? sills : true
         let capped = hz.map { CappedFrames(rate: fps, displayHz: $0, sills: sills, queue: queue) { [weak self] in self?.onFrame?($0, $1) } }
         // What the capture gives of a display that draws at every refresh: each where each is asked for, else the stream's rate.
         let given = hz.flatMap { StreamRate.every(rate: fps, displayHz: $0, sills: sills) == nil ? nil : $0 } ?? Double(fps)
         queue.async { [weak self] in
-            self?.capped = capped; self?.refreshHz = hz; self?.firstTick = nil
+            self?.capped = capped; self?.refreshHz = hz; self?.firstTick = nil; self?.tenBit = tenBit
             self?.pool = pool; self?.frameIndex = 0; self?.fps = fps; self?.picture = picture; self?.drawnLabel = drawn
             self?.startedAt = ProcessInfo.processInfo.systemUptime
         }   // ordered before the timer's first tick
@@ -108,7 +112,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         timer.resume()
         self.timer = timer
         print("Synthetic capture: \(width)×\(height) @\(fps) fps" + (Self.noise ? ", a square of noise (SILL_TEST_PATTERN)" : "")
-              + (picture != nil ? ", a picture (SILL_TEST_PATTERN)" : "")
+              + (picture != nil ? ", a picture (SILL_TEST_PATTERN)" : "") + (tenBit != nil ? ", \(HDRPolicy.words(hdr))" : "")
               + (Self.stillAfter.map { ", still from \($0) s on (SILL_TEST_STILL_AFTER)" } ?? "")
               + (hz.map { ", drawn at \(Int($0.rounded())) Hz (SILL_TEST_PATTERN_HZ), " + StreamRate.captureWords(rate: fps, displayHz: $0, sills: sills) } ?? ""))
     }
@@ -123,8 +127,10 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     }
 
     /// A pattern's frame on its way: through the cap under SILL_TEST_PATTERN_HZ, stamped with the refresh it stands for (the
-    /// tick's time on that rate's grid, as ScreenCaptureKit stamps a display's); else straight to the encoder.
-    private func deliver(_ pb: CVPixelBuffer) {
+    /// tick's time on that rate's grid, as ScreenCaptureKit stamps a display's); else straight to the encoder. In 10 bits first,
+    /// where the stream is HDR (`tenBit`): the cap holds an HDR frame as any.
+    private func deliver(_ drawn: CVPixelBuffer) {
+        guard let pb = tenBit.map({ $0.convert(drawn) }) ?? drawn else { Stats.shared.bump("syn.noBuffer"); return }
         let now = CMClockGetTime(CMClockGetHostTimeClock())
         guard let capped, let hz = refreshHz else {
             Stats.shared.bump("cap.complete")
@@ -175,6 +181,58 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         drawnLabel?.draw(into: pb)
         CVPixelBufferUnlockBaseAddress(pb, [])
         deliver(pb)
+    }
+}
+
+/// TEST ONLY (SILL_TEST_HDR): the 8-bit test pattern as a 10-bit frame in an HDR curve, its greys where a Mac's capture puts
+/// them (HDRPolicy: white 255 is ordinary white, at `HDRPolicy.white`); its colours only roughly, the chroma being carried
+/// over as it is.
+struct HDRTestFrame {
+    private let pool: CVPixelBufferPool
+    private let hdr: HDRChoice
+    /// 8-bit full-range luma to a 10-bit video-range code in the high bits.
+    private let luma: [UInt16]
+
+    init?(width: Int, height: Int, hdr: HDRChoice) {
+        let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: HDRPolicy.pixelFormat, kCVPixelBufferWidthKey: width,
+                                      kCVPixelBufferHeightKey: height, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+        var made: CVPixelBufferPool?
+        CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &made)
+        guard let made else { return nil }
+        pool = made
+        self.hdr = hdr
+        luma = (0 ... 255).map { v in
+            let s = Double(v) / 255
+            let linear = s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+            return UInt16((64 + 876 * HDRPolicy.code(timesWhite: linear, in: hdr)).rounded()) << 6
+        }
+    }
+
+    func convert(_ from: CVPixelBuffer) -> CVPixelBuffer? {
+        var out: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
+        guard let out else { return nil }
+        CVPixelBufferLockBaseAddress(from, .readOnly); CVPixelBufferLockBaseAddress(out, [])
+        defer { CVPixelBufferUnlockBaseAddress(out, []); CVPixelBufferUnlockBaseAddress(from, .readOnly) }
+        for plane in 0 ..< 2 {
+            guard let src = CVPixelBufferGetBaseAddressOfPlane(from, plane), let dst = CVPixelBufferGetBaseAddressOfPlane(out, plane) else { return nil }
+            let n = CVPixelBufferGetWidthOfPlane(out, plane) * (plane + 1)
+            let srcRow = CVPixelBufferGetBytesPerRowOfPlane(from, plane), dstRow = CVPixelBufferGetBytesPerRowOfPlane(out, plane)
+            luma.withUnsafeBufferPointer { luma in
+                for y in 0 ..< CVPixelBufferGetHeightOfPlane(out, plane) {
+                    let s = (src + y * srcRow).assumingMemoryBound(to: UInt8.self), d = (dst + y * dstRow).assumingMemoryBound(to: UInt16.self)
+                    if plane == 0 {
+                        for x in 0 ..< n { d[x] = luma[Int(s[x])] }
+                    } else {
+                        for x in 0 ..< n { d[x] = UInt16(512 + (Int(s[x]) - 128) * 896 / 255) << 6 }
+                    }
+                }
+            }
+        }
+        CVBufferSetAttachment(out, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_2020, .shouldPropagate)
+        CVBufferSetAttachment(out, kCVImageBufferTransferFunctionKey, HDRPolicy.transfer(hdr), .shouldPropagate)
+        CVBufferSetAttachment(out, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_2020, .shouldPropagate)
+        return out
     }
 }
 

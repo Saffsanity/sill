@@ -1,0 +1,175 @@
+import Foundation
+
+// HDR, a trial (branch hdr-trial; Noah, 2026-12-22: "Can we have a switch to toggle between the
+// three? I want to think more about HLG vs PQ"): the three-way choice, what the two sides say of it, the notice's three
+// ways out, and every sentence a person reads. The setting is called Color and its values SDR, HLG and PQ (Noah, 2026-12-23);
+// what is HDR on the Mac is HDR on the device, and nothing else (Noah, 2026-12-23: "like for like");
+// the wire, the saved key and the command line keep `hdr` and "off". The Mac's rules are HDRPolicy's; which
+// devices show it, HDRDevices'.
+//
+// The wire (docs/COMPATIBILITY.md), all optional and skipped by an older peer:
+// - the hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices): a Mac sends 10-bit pictures to no other;
+// - kind 16's `settings.hdr`, the choice, only from a Mac that can: a device without it shows no row and never sends it;
+// - kind 17's `hdr`, from a paired device alone, as the Virtual Desktop's own switch;
+// - kind 16's `hdr`, what runs now (`HDRState`).
+// The colours need nothing of their own: the HEVC parameter sets carry them.
+
+/// The choice (HostConfig.hdr): today's 8-bit picture (`off`, SDR to a person), or a 10-bit one in either of the two HDR curves.
+public enum HDRChoice: String, CaseIterable, Sendable {
+    case off, hlg, pq
+
+    public var isOn: Bool { self != .off }
+
+    /// A word typed after `SillHost --hdr=`: as Settings names them, in small letters, or `off`; nil for any other.
+    public static func typed(_ word: String) -> HDRChoice? { word == "sdr" ? .off : HDRChoice(rawValue: word) }
+
+    /// A stored or sent word, read: nothing, and one this build does not know, is off.
+    public static func read(_ raw: String?) -> HDRChoice { raw.flatMap(HDRChoice.init(rawValue:)) ?? .off }
+}
+
+public enum HDRWire {
+    /// What a device whose screen shows HDR says in its hello.
+    public static let generation = 1
+    /// Whether a device takes a 10-bit picture, by its hello's `hdr`.
+    public static func deviceTakes(_ said: Int?) -> Bool { (said ?? 0) >= generation }
+}
+
+extension HDRState {
+    public var runs: HDRChoice { HDRChoice.read(running) }
+}
+
+/// What a person can do when HDR can't hold the rate (Noah, 2026-12-22: "offer the levers you described"): each changes the
+/// setting of the same name, for every device.
+public enum HDRLever: CaseIterable, Sendable {
+    /// Frame Rate to 60.
+    case sixty
+    /// Resolution to Standard: a quarter of the pixels.
+    case standard
+    case off
+
+    /// Those that would change something at `rate` frames a second and `captureScale` (2 Retina, 1 Standard). `paired`: the Mac
+    /// takes HDR's own choice from this session (HostSettingsState.takesVirtualDesktop).
+    public static func offered(rate: Int, captureScale: Double, paired: Bool) -> [HDRLever] {
+        allCases.filter {
+            switch $0 {
+            case .sixty: return rate > 60
+            case .standard: return captureScale >= 1.5
+            case .off: return paired
+            }
+        }
+    }
+
+    public var change: HostSettingsChange {
+        switch self {
+        case .sixty: return HostSettingsChange(maxFPS: 60)
+        case .standard: return HostSettingsChange(captureScale: 1)
+        case .off:
+            var c = HostSettingsChange()
+            c.hdr = HDRChoice.off.rawValue
+            return c
+        }
+    }
+}
+
+/// When a device shows the notice (HDRLever's buttons): once a connection, and not again after it was closed; the same
+/// buttons stay in Settings while the Mac says it.
+public struct HDRNotice: Equatable, Sendable {
+    private var closed = false
+    public private(set) var state: HDRState?
+
+    public init() {}
+    /// Kind 16 came (`state`: its `hdr`); a new session starts afresh with `HDRNotice()`.
+    public mutating func heard(_ state: HDRState?) {
+        // It showed and is over (a lever taken, or the encoder caught up): not again this connection.
+        if self.state?.keepsUpAt != nil, state?.keepsUpAt == nil { closed = true }
+        self.state = state
+    }
+    public mutating func close() { closed = true }
+    /// The frames a second to name while it shows; nil while it does not.
+    public var shows: Int? { closed ? nil : state?.keepsUpAt }
+}
+
+/// Every sentence of HDR's that a person reads, on both sides, so a change of words is one edit here.
+public enum HDRWords {
+    /// The row's title, on the device and on the Mac (Noah, 2026-12-23: "titled Color and the toggles should be SDR, HLG and PQ").
+    public static let row = "Color"
+
+    public static func name(_ c: HDRChoice) -> String {
+        switch c {
+        case .off: return "SDR"
+        case .hlg: return "HLG"
+        case .pq: return "PQ"
+        }
+    }
+
+    // MARK: A device's Settings, Picture and Display, under Virtual Desktop
+
+    public static func footnote(mac: String) -> String {
+        "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
+    }
+
+    /// Another connected device's screen can't show HDR (`HDRState.without`).
+    public static func without(_ device: String) -> String {
+        "\(device.isEmpty ? "A connected device" : device) can’t show HDR, so every device gets SDR while it’s connected."
+    }
+
+    /// Under Picture Smoothing while HDR shows and a level but Automatic is chosen.
+    public static let smoothing = "While HDR shows, the picture is drawn as on Automatic."
+
+    // MARK: The notice, and Settings' callout, when the encoder can't hold the rate
+
+    /// The curve that streams, as the row names it; HDR's own name for a word this build does not know.
+    private static func running(_ c: HDRChoice) -> String { c.isOn ? name(c) : "HDR" }
+    public static func noticeTitle(_ c: HDRChoice, rate: Int) -> String { "\(running(c)) can’t keep up at \(rate) fps" }
+    public static func noticeBody(mac: String, about: Int) -> String {
+        "\(mac) can encode about \(about) a second in HDR at this size."
+    }
+    public static func lever(_ l: HDRLever, _ c: HDRChoice, rate: Int) -> String {
+        switch l {
+        case .sixty: return "\(running(c)) at 60 fps"
+        case .standard: return "\(running(c)) at \(rate) fps, Standard Resolution"
+        case .off: return "\(name(.off)) at \(rate) fps"
+        }
+    }
+    /// The notice's close button, to VoiceOver.
+    public static let close = "Close"
+
+    // MARK: Sill for Mac's Settings › Displays, Virtual Desktop
+
+    public static let macFootnote = "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. They work on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. They need an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
+    /// After the Virtual Desktop's size and rate while HDR streams: "Showing 1402 × 850 at 120 Hz, HDR".
+    public static let macStatus = ", HDR"
+
+    /// `SillHost --hdr=` with a word it does not know.
+    public static let typed = "--hdr takes sdr, hlg or pq."
+
+    // MARK: Stats for Nerds
+
+    /// The codec as Stats for Nerds names it: "HEVC", or "HEVC 10-bit, HDR (PQ)".
+    public static func codec(_ c: HDRChoice) -> String { c.isOn ? "HEVC 10-bit, HDR (\(name(c)))" : "HEVC" }
+
+    /// How bright the device's screen goes while HDR shows: "Screen up to 2.4× white now, 8× at most".
+    public static func room(now: Double, most: Double) -> String { "Screen up to \(times(now))× white now, \(times(most))× at most" }
+    /// One decimal, none for a whole number; a point, as Stats for Nerds' other numbers.
+    private static func times(_ v: Double) -> String {
+        guard v.isFinite else { return "?" }
+        let tenths = Int((min(max(v, 0), 999) * 10).rounded())
+        return tenths % 10 == 0 ? "\(tenths / 10)" : "\(tenths / 10).\(tenths % 10)"
+    }
+}
+
+/// How the row draws HLG and PQ while chosen (Noah, 2026-12-23: "Have HLG and PQ be colorful when selected"; ColorSegments,
+/// both apps): HLG from gold to pink, PQ from mint to violet, three colours each, bright enough for dark words at every
+/// point. SDR has none: it is an ordinary selected segment.
+public enum HDRPaint {
+    /// 0xRRGGBB, from the leading top to the trailing bottom.
+    public static func colors(_ c: HDRChoice) -> [UInt32] {
+        switch c {
+        case .off: return []
+        case .hlg: return [0xFFD35A, 0xFF9A62, 0xFF86B4]
+        case .pq: return [0x63E6C4, 0x66BDFF, 0xB9A2FF]
+        }
+    }
+    /// The words over them, in light and dark alike.
+    public static let ink: UInt32 = 0x16181C
+}

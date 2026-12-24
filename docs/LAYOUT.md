@@ -619,7 +619,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   next, so it fills the picture in its shape instead of coming with black bars; `Hold`, an app that does not keep the
   size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
-  words are StreamProtocol's `FillPictureWords`), `SillDisplays` (phase 2b: every display Sill makes, in
+  words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR, a trial, 2026-12-23: which Macs can,
+  which of its screens are HDR now, when it runs, when a display of Sill's is made anew for it, the capture's and the encoder's settings, where white is, when
+  the encoder can't hold the rate; the choice, the notice, every sentence and the colours of HLG and PQ are StreamProtocol's `HDR.swift`,
+  and which devices show HDR, the list of the LCD ones and the net for a newer model, its `HDRDevices.swift`; pure,
+  `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
   reconfiguration callback, the teardown at Quit, a test host's display only said to be made; what each change did
@@ -1529,6 +1533,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
+  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, a trial, 2026-12-23) runs it on five test hosts
+  with `SILL_TEST_HDR`, their test pattern in 10 bits: the choice changed, an HDR screen beside an ordinary one, a device without HDR joining and leaving, one
+  alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
+  where a capture of it puts white.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's own rate, Noah, 2026-12-20 and 2026-12-22) runs it
   on four test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
   device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;
@@ -1658,6 +1666,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hosts on loopback, one after the other, each under a minute: a scripted Ethernet coming and going in the Bonjour
   record as a device's browser hears it, opened with a paired device's key and with none other, a session told where it
   came in, one said from the start, a Mac that says nothing, and the dial as the app makes it.
+  `Scripts/hdr-check/run.sh` (the HDR trial) puts the 10-bit test pattern through Sill's own encoder, its software session
+  alone, and what comes out through the device's own code: the profile, the curve, no Dolby Vision data in HLG, the tile's
+  white, grey and black.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
@@ -2108,7 +2119,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
-  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154),
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's three-way control, SDR, HLG
+  and PQ, the HDR trial: HLG and PQ in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
+  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
@@ -2127,6 +2140,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
+  `HDRPicture` (the HDR trial: the curve a stream's format says, and an ordinary picture of an HDR frame for a tile),
+  `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
+  device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
+  `HDRTest` (DEBUG, `-SillHDRTest` and `-SillHDRLog`: whether the screen goes over white for Sill, with no Mac in it), its steps, picture and
+  verdict in `HDRTestPlan` (pure, `Tests/checks/hdr`), the pictures it is held against, with nothing of Sill's in them, in `HDRTestReferences`
+  (an image, Metal, a video written on the device in iOS's player and in iOS's layer), its frames in `HDRTestFrames` (written by `Scripts/hdr-check/run.sh --write`),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each
