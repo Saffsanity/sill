@@ -398,7 +398,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   launch, and only when they changed; pure, `Tests/checks/installed-apps`),
   `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at;
   a start and a stop waited for at most 5 and 3 s, a stop during a start failing
-  that start, no frame of a stream given up on used), `StreamRate` (the rate a stream runs at and what holds it under
+  that start, no frame of a stream given up on used), `CaptureStart` (whose stream it is and whether its start
+  holds: a stop at any moment of a start is that start's failure or, once the coordinator has committed it in the turn
+  it takes the stream for running, a running stream's; #645, notlikki's #646; pure, `Tests/checks/capture-restart`), `StreamRate` (the rate a stream runs at and what holds it under
   the rate its devices ask: the Frame Rate setting, the refresh rate of the display it shows, a window's in regular
   mode too, or the software encoder; and how often ScreenCaptureKit is asked for a frame so that the stream gets that
   rate, and of how many refreshes of one of Sill's own displays a slower stream takes one, `every`, 2026-12-22; a faster

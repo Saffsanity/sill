@@ -1425,7 +1425,6 @@ package final class StreamCoordinator {
             // Started again by the host, or nothing selected as before, by why it stopped (CaptureRestart).
             Task { @MainActor in await self?.captureStopped(error) }
         }
-        capture.onStarted = { [weak self] in Task { @MainActor in self?.captureRestartStarted() } }
         // Status for the menu bar app. The server's callbacks hop here from its network queue; the
         // stats tick runs on the main queue, which under the CLI's dispatchMain is drained by a
         // worker thread, so it hops too instead of assuming main-actor isolation (that traps).
@@ -4689,6 +4688,10 @@ package final class StreamCoordinator {
             try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: shown.sills,
                                     showsCursor: false, sourceRect: sourceRect,
                                     scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale))
+            // Nothing is awaited from here to `active`: a stop of the stream before this line fails the start, one after it
+            // finds `active` set and is started again (CaptureStart, #646).
+            try capture.commit()
+            captureRestartStarted()
         } else {
             syntheticCapture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
             syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: shown.sills)
