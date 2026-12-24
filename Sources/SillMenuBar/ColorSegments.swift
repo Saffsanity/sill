@@ -1,7 +1,7 @@
 import StreamProtocol
 import SwiftUI
 
-/// The Color row's three-way control, SDR, HLG and PQ (the HDR trial; Noah, 2026-12-23: "Have HLG and PQ be colorful when
+/// The Color row's control, SDR and PQ, and HLG where a Mac offers it (the HDR trial; Noah, 2026-12-23: "Have HLG and PQ be colorful when
 /// selected"), built into both apps, as Thanks.swift is. Each platform's own segmented control in size and shape, which
 /// colours a chosen segment one way for all of them, so this one is drawn here: SDR chosen is an ordinary chosen segment,
 /// HLG and PQ have HDRPaint's colours, lit from above, with a soft glow. A tap chooses, and so does sliding the chosen
@@ -10,6 +10,8 @@ import SwiftUI
 /// whatever its colours (`accessibilityRepresentation`).
 struct ColorSegments: View {
     @Binding var choice: HDRChoice
+    /// The segments, SDR first (HDRChoice.offered).
+    let choices: [HDRChoice]
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -24,7 +26,6 @@ struct ColorSegments: View {
     #else
     private static let segment = 56.0, height = 32.0, inset = 2.0, text = 14.0, corner = 16.0      // a capsule
     #endif
-    private static let all = HDRChoice.allCases
     private static func shape(_ radius: Double) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .circular) }
 
     var body: some View {
@@ -33,7 +34,7 @@ struct ColorSegments: View {
             .fixedSize()
             .accessibilityRepresentation {
                 Picker(HDRWords.row, selection: $choice) {
-                    ForEach(Self.all, id: \.self) { Text(HDRWords.name($0)).tag($0) }
+                    ForEach(choices, id: \.self) { Text(HDRWords.name($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .disabled(!isEnabled)
@@ -51,7 +52,7 @@ struct ColorSegments: View {
         let shown = under ?? choice
         let segment = Self.segment * scale, height = (Self.height - 2 * Self.inset) * scale
         return HStack(spacing: 0) {
-            ForEach(Self.all, id: \.self) { c in
+            ForEach(choices, id: \.self) { c in
                 Text(HDRWords.name(c))
                     .font(.system(size: Self.text * scale, weight: c == shown ? .semibold : .medium))
                     .foregroundStyle(c == shown && c.isOn ? Color(rgb: contrast == .increased ? 0 : HDRPaint.ink) : Self.words(scheme))
@@ -65,7 +66,7 @@ struct ColorSegments: View {
         .background(alignment: .leading) {
             thumb(shown, Self.shape((Self.corner - Self.inset) * scale))
                 .frame(width: segment, height: height)
-                .padding(.leading, segment * Double(Self.all.firstIndex(of: shown) ?? 0))
+                .padding(.leading, segment * Double(choices.firstIndex(of: shown) ?? 0))
         }
         .simultaneousGesture(DragGesture(minimumDistance: 8)
             .updating($under) { v, s, _ in s = slid(v, segment: segment) }
@@ -80,8 +81,8 @@ struct ColorSegments: View {
         .contentShape(.focusEffect, Self.shape(Self.corner * scale))
         .focusable(isEnabled, interactions: .activate)
         .onMoveCommand { d in
-            let step = d == .right ? 1 : d == .left ? -1 : 0, i = (Self.all.firstIndex(of: choice) ?? 0) + (direction == .rightToLeft ? -step : step)
-            if step != 0, Self.all.indices.contains(i) { choose(Self.all[i]) }
+            let step = d == .right ? 1 : d == .left ? -1 : 0, i = (choices.firstIndex(of: choice) ?? 0) + (direction == .rightToLeft ? -step : step)
+            if step != 0, choices.indices.contains(i) { choose(choices[i]) }
         }
         #endif
     }
@@ -110,8 +111,8 @@ struct ColorSegments: View {
     /// The segment a slide is over; nil for one that did not begin on the chosen segment, or goes up or down, a scroll.
     private func slid(_ v: DragGesture.Value, segment: Double) -> HDRChoice? {
         func at(_ x: Double) -> HDRChoice {
-            let i = min(Self.all.count - 1, max(0, Int(x / segment)))
-            return Self.all[direction == .rightToLeft ? Self.all.count - 1 - i : i]
+            let i = min(choices.count - 1, max(0, Int(x / segment)))
+            return choices[direction == .rightToLeft ? choices.count - 1 - i : i]
         }
         guard isEnabled, at(v.startLocation.x) == choice, abs(v.translation.width) > abs(v.translation.height) else { return nil }
         return at(v.location.x)

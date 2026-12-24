@@ -145,9 +145,9 @@ final class VirtualDisplay {
     ///     display can later take a size up to it in place by `applyModes` (the Virtual Desktop's room turned, or another
     ///     device's: VirtualDesktopSize.backing; probe P2c's step 4 made a display with the room alone and a square
     ///     backing, and turned it). None by default: the modes' own.
-    ///   - hdr: its modes' transfer function is HDR's from its first settings, so macOS tells apps there is room above white
-    ///     (5 times it, macOS 27.3.1). Never on a live display: it then goes on telling them there is none (measured
-    ///     2026-12-22, HDRPolicy). Needs `hdrProblem` nil; throws without it.
+    ///   - hdr: its modes' transfer function is HDR's from its first settings, and it is a reference display (`referenceAPI`), so
+    ///     macOS tells apps there is room above white (10 times it, macOS 27.3.1). Never on a live display: it then goes on
+    ///     telling them there is none (measured 2026-12-22, HDRPolicy). Needs `hdrProblem` nil; throws without it.
     init(name: String,
          widthPt: Int,
          heightPt: Int,
@@ -394,7 +394,7 @@ final class VirtualDisplay {
 
     /// A `CGVirtualDisplaySettings` listing `modes` (each at `refreshHz`), HiDPI when `scale` is 2: what `init` applies,
     /// and `applyModes` again on the live display. Each mode is made before the settings object, as `init` always did.
-    /// `hdr`: each mode with HDR's transfer function.
+    /// `hdr`: each mode with HDR's transfer function, and the display a reference one where macOS has that.
     private static func newSettings(_ modes: [ModeSize], scale: Int, refreshHz: Double, hdr: Bool) throws -> AnyObject {
         let made = try modes.map {
             hdr ? try Runtime.newMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: refreshHz, transferFunction: hdrTransferFunction)
@@ -402,6 +402,7 @@ final class VirtualDisplay {
         }
         let settings = try Runtime.newObject("CGVirtualDisplaySettings")
         try Runtime.setUInt32(settings, "setHiDPI:", scale == 2 ? 1 : 0)
+        if hdr, isReference { try Runtime.setBool(settings, referenceAPI.selector, true) }
         try Runtime.setObject(settings, "setModes:", made as NSArray)
         return settings
     }
@@ -436,6 +437,12 @@ final class VirtualDisplay {
     static let hdrAPI = (cls: "CGVirtualDisplayMode", selector: "initWithWidth:height:refreshRate:transferFunction:", encoding: "@@:IIdI")
     /// Why no HDR display can be made here; nil when one can.
     static func hdrProblem() -> String? { methodProblem(cls: hdrAPI.cls, selector: hdrAPI.selector, encoding: hdrAPI.encoding) }
+    /// What makes an HDR display a reference one, on which macOS shows an HDR video in its own light instead of toning it
+    /// down to 5 times white first (HDRPolicy has the numbers). Not in `privateAPISurface`, nor in `hdrProblem`: without it an
+    /// HDR display is made all the same.
+    static let referenceAPI = (cls: "CGVirtualDisplaySettings", selector: "setIsReference:", encoding: "v@:B")
+    /// Whether every HDR display Sill makes here is a reference one.
+    static let isReference = methodProblem(cls: referenceAPI.cls, selector: referenceAPI.selector, encoding: referenceAPI.encoding) == nil
 
     /// Checks the whole private surface without creating anything. Empty means every class
     /// and selector is present with the expected signature; otherwise one line per problem.
@@ -606,6 +613,7 @@ private enum Runtime {
 
     typealias SetObjFn = @convention(c) (AnyObject, Selector, AnyObject) -> Void
     typealias SetUIntFn = @convention(c) (AnyObject, Selector, UInt32) -> Void
+    typealias SetBoolFn = @convention(c) (AnyObject, Selector, ObjCBool) -> Void
     typealias SetSizeFn = @convention(c) (AnyObject, Selector, CGSize) -> Void
     typealias SetPointFn = @convention(c) (AnyObject, Selector, CGPoint) -> Void
     typealias SetBlockFn = @convention(c) (AnyObject, Selector, @convention(block) (UnsafeRawPointer?, UnsafeRawPointer?) -> Void) -> Void
@@ -620,6 +628,11 @@ private enum Runtime {
     static func setUInt32(_ target: AnyObject, _ selector: String, _ value: UInt32) throws {
         let (fn, sel) = try imp(target, selector, "v@:I", as: SetUIntFn.self)
         fn(target, sel, value)
+    }
+
+    static func setBool(_ target: AnyObject, _ selector: String, _ value: Bool) throws {
+        let (fn, sel) = try imp(target, selector, "v@:B", as: SetBoolFn.self)
+        fn(target, sel, ObjCBool(value))
     }
 
     static func setSize(_ target: AnyObject, _ selector: String, _ value: CGSize) throws {

@@ -5,33 +5,28 @@ import Metal
 import UIKit
 
 /// The HDR test's references (HDRTest): its picture with nothing of Sill's in the way, each as Apple documents HDR for apps, so that
-/// one that shines says this device gives Sill's app room over white. Four, since any of them may be the one that is broken.
+/// one that shines says this device gives Sill's app room over white. Two, since either may be broken; both shone on Noah's iPhone Duo
+/// (2026-12-24), beside Sill's own. Two more did not, and are gone, their question answered: an HDR image and iOS's video player. The
+/// image's fault is in how it was made: PQ in an image has 203 nits as white (Core Image), not video's 100, so its letters were
+/// half as far over white as the others', and it was raw pixels, not a file's HDR image as Apple documents. The player's is not known:
+/// the same file's frames shone in iOS's video layer.
 @MainActor
 enum HDRTestReferences {
     static let width = 640, height = 384
 
-    /// An image in PQ that says how far over white it goes, in an image view that asks for all of it (UIImageView.h, CGImage.h);
-    /// `plain`: the same with letters no brighter than white, as an ordinary image.
-    static func still(plain: Bool) -> UIView {
-        let codes = HDRTestPlan.picture(width: width, height: height).flatMap { t -> [UInt16] in
-            let c = UInt16(((plain ? pow(min(t, 1), 1 / 2.2) : HDRTestPlan.pq(t)) * 65535).rounded())
-            return [c, c, c, .max]
+    /// The same picture as an ordinary image, its letters no brighter than white: the box that can't shine.
+    static func plain() -> UIView {
+        let codes = HDRTestPlan.picture(width: width, height: height).flatMap { t -> [UInt8] in
+            let c = UInt8((pow(min(t, 1), 1 / 2.2) * 255).rounded())
+            return [c, c, c, 255]
         }
-        let data = codes.withUnsafeBytes { Data($0) }
         let view = UIImageView()
         view.contentMode = .scaleAspectFit
-        if #available(iOS 17.0, *) { view.preferredImageDynamicRange = plain ? .standard : .high }
-        guard let space = CGColorSpace(name: plain ? CGColorSpace.sRGB : CGColorSpace.itur_2100_PQ), let provider = CGDataProvider(data: data as CFData) else { return view }
-        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue)
-        var made: CGImage?
-        if !plain, #available(iOS 18.0, *) {
-            made = CGImage(headroom: Float(HDRTestPlan.letters), width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: width * 8, space: space,
-                           bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        }
-        guard let image = made ?? CGImage(width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: width * 8, space: space,
-                                          bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return view }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(codes) as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                                  shouldInterpolate: true, intent: .defaultIntent) else { return view }
         view.image = UIImage(cgImage: image)
-        if !plain, #available(iOS 17.0, *) { print("hdrtest:   iOS takes the image for \(view.image?.isHighDynamicRange == true ? "HDR" : "an ORDINARY picture")") }
         return view
     }
 
@@ -64,19 +59,6 @@ enum HDRTestReferences {
             buffer.present(drawable)
             buffer.commit()
         })
-    }
-
-    /// The file played as any video app plays one: AVPlayer in its layer, over and over.
-    static func player(_ file: HDRTestFile) -> HDRTestPicture {
-        final class PlayerView: UIView {
-            override class var layerClass: AnyClass { AVPlayerLayer.self }
-        }
-        let view = PlayerView(), player = AVQueuePlayer()
-        let looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: file.url))
-        player.isMuted = true
-        (view.layer as? AVPlayerLayer)?.player = player
-        player.play()
-        return .init(view: view, end: { looper.disableLooping(); player.pause(); player.removeAllItems() })
     }
 
     /// The file's own compressed frames, with their own times and format, in the layer Sill draws with: over and over, a second ahead.

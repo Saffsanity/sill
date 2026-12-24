@@ -297,9 +297,11 @@ public struct HDRState: Codable, Hashable, Sendable {
     public var without: String?
     /// The encoder can't hold the stream's rate in HDR: about how many frames a second it does. Nil while it holds it.
     public var keepsUpAt: Int?
+    /// The words this Mac offers for the choice (HDRChoice.offered): "off" and "pq". Nil from a trial build that offered all three.
+    public var choices: [String]?
 
-    public init(running: String? = nil, without: String? = nil, keepsUpAt: Int? = nil) {
-        self.running = running; self.without = without; self.keepsUpAt = keepsUpAt
+    public init(running: String? = nil, without: String? = nil, keepsUpAt: Int? = nil, choices: [String]? = nil) {
+        self.running = running; self.without = without; self.keepsUpAt = keepsUpAt; self.choices = choices
     }
 }
 

@@ -1072,24 +1072,24 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Color, HDR (a trial; HDRWords has every sentence), right under the Virtual Desktop: SDR, HLG or PQ, for every device,
+    /// Color, HDR (a trial; HDRWords has every sentence), right under the Virtual Desktop: SDR or PQ (what the Mac offers), for every device,
     /// from a paired one alone (the ledger's rule 11), whether the Virtual Desktop is on or not, since the Mac's own HDR screens
     /// follow it too. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
     /// connected device's can't, a line says so and the choice is kept.
     @ViewBuilder private var hdrRow: some View {
         if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr {
             let paired = state.takesVirtualDesktop
-            let choice = HDRChoice.read(word)
+            let choice = HDRChoice.read(word), choices = HDRChoice.offered(by: state.hdr?.choices)
             Rows {
                 AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
-                    ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) })
+                    ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)
                 }
                 .disabled(!paired)
             }
             if choice.isOn, let other = state.hdr?.without {
                 Footnote(text: HDRWords.without(SafeText.label(other)), warning: true)
             }
-            Footnote(text: HDRWords.footnote(mac: mac))
+            Footnote(text: HDRWords.footnote(mac: mac, choices: choices))
         }
     }
 

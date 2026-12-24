@@ -741,14 +741,14 @@ final class HEVCDisplayView: UIView {
     var bareFrames = false
     /// An HDR picture shows (HDRTest.look). Main thread.
     private(set) var showsHDR = false
-    /// `-SillHDRLog 1`: how many times white the last keyframe's brightest is (HDRTest.brightest). Main thread.
-    private(set) var brightest: Double?
+    /// `-SillHDRLog 1`: the light in the last keyframe measured (HDRTest.light). Main thread.
+    private(set) var light: HDRPicture.Light?
 
     /// On `renderQueue`: that keyframe measured, off it.
     private func measure(_ frame: Data, _ format: CMVideoFormatDescription) {
         HDRTest.measures.async { [weak self] in
-            let top = HDRTest.brightest(frame, format)
-            DispatchQueue.main.async { self?.brightest = top < 0 ? nil : top }
+            let light = HDRTest.light(frame, format)
+            DispatchQueue.main.async { self?.light = light }
         }
     }
     /// When the picture was first interrupted, for the console's "back, N ms after" line.
@@ -904,6 +904,15 @@ struct ZoomedStreamView: View {
             let fit = PictureFit.oneToOne(in: bounds, videoSize: videoSize, screenScale: displayScale)
                 ? PictureFit.rect(in: bounds, videoSize: videoSize, screenScale: displayScale).size : pane.size
             StreamView(client: client, zoom: zoom.zoom)
+                #if DEBUG
+                .overlay(alignment: .topLeading) {
+                    // -SillHDRCompare 1: the left half of the picture drawn by this device itself.
+                    if HDRCompare.inSession {
+                        let at = PictureFit.rect(in: CGRect(origin: .zero, size: fit), videoSize: videoSize, screenScale: displayScale)
+                        HDRCompareHalf(half: .left, says: HDRCompare.streamSays).frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY)
+                    }
+                }
+                #endif
                 .frame(width: fit.width, height: fit.height)
                 .frame(width: pane.size.width, height: pane.size.height, alignment: .topLeading)
         }

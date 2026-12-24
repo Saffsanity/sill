@@ -140,6 +140,7 @@
 		A1000001000000000000AD51 /* HDRPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD51 /* HDRPicture.swift */; };
 		A1000001000000000000AD52 /* HDRNoticeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD52 /* HDRNoticeCard.swift */; };
 		A1000001000000000000AD54 /* HDRTestPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD54 /* HDRTestPlan.swift */; };
+		A1000001000000000000ADC7 /* HDRCompare.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FDC7 /* HDRCompare.swift */; };
 		A1000001000000000000AE97 /* HDRTestReferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE97 /* HDRTestReferences.swift */; };
 		A1000001000000000000AD55 /* HDRTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD55 /* HDRTest.swift */; };
 		A1000001000000000000AD56 /* HDRTestFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD56 /* HDRTestFrames.swift */; };
@@ -321,6 +322,7 @@
 		A1000001000000000000FD51 /* HDRPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRPicture.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD52 /* HDRNoticeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRNoticeCard.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD54 /* HDRTestPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestPlan.swift; sourceTree = "<group>"; };
+		A1000001000000000000FDC7 /* HDRCompare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRCompare.swift; sourceTree = "<group>"; };
 		A1000001000000000000FE97 /* HDRTestReferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestReferences.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD55 /* HDRTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTest.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD56 /* HDRTestFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRTestFrames.swift; sourceTree = "<group>"; };
@@ -497,6 +499,7 @@
 				A1000001000000000000FD51 /* HDRPicture.swift */,
 				A1000001000000000000FD52 /* HDRNoticeCard.swift */,
 				A1000001000000000000FD54 /* HDRTestPlan.swift */,
+				A1000001000000000000FDC7 /* HDRCompare.swift */,
 				A1000001000000000000FE97 /* HDRTestReferences.swift */,
 				A1000001000000000000FD55 /* HDRTest.swift */,
 				A1000001000000000000FD56 /* HDRTestFrames.swift */,
@@ -782,6 +785,7 @@
 				A1000001000000000000AD51 /* HDRPicture.swift in Sources */,
 				A1000001000000000000AD52 /* HDRNoticeCard.swift in Sources */,
 				A1000001000000000000AD54 /* HDRTestPlan.swift in Sources */,
+				A1000001000000000000ADC7 /* HDRCompare.swift in Sources */,
 				A1000001000000000000AE97 /* HDRTestReferences.swift in Sources */,
 				A1000001000000000000AD55 /* HDRTest.swift in Sources */,
 				A1000001000000000000AD56 /* HDRTestFrames.swift in Sources */,

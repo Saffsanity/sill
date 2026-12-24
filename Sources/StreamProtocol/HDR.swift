@@ -11,7 +11,7 @@ import Foundation
 // - the hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices): a Mac sends 10-bit pictures to no other;
 // - kind 16's `settings.hdr`, the choice, only from a Mac that can: a device without it shows no row and never sends it;
 // - kind 17's `hdr`, from a paired device alone, as the Virtual Desktop's own switch;
-// - kind 16's `hdr`, what runs now (`HDRState`).
+// - kind 16's `hdr`, what runs now and which choices the Mac has (`HDRState`).
 // The colours need nothing of their own: the HEVC parameter sets carry them.
 
 /// The choice (HostConfig.hdr): today's 8-bit picture (`off`, SDR to a person), or a 10-bit one in either of the two HDR curves.
@@ -20,8 +20,23 @@ public enum HDRChoice: String, CaseIterable, Sendable {
 
     public var isOn: Bool { self != .off }
 
-    /// A word typed after `SillHost --hdr=`: as Settings names them, in small letters, or `off`; nil for any other.
-    public static func typed(_ word: String) -> HDRChoice? { word == "sdr" ? .off : HDRChoice(rawValue: word) }
+    /// What a Mac offers of the three. Not HLG since 2026-12-24: macOS's own HLG frames end at 377 nits, so an HDR video's highlights
+    /// come out flat (HDRPolicy), and turning PQ into HLG would cost a pass over every frame and still end at 5 times white.
+    /// Whether it goes for good is Noah's; `.hlg` in this list brings it back whole.
+    public static let offered: [HDRChoice] = [.off, .pq]
+    /// One that is not offered (HLG, saved or sent by an earlier trial build) is HDR all the same: PQ.
+    public var asOffered: HDRChoice { Self.offered.contains(self) ? self : .pq }
+    /// What a device's row offers, by the Mac's word (`HDRState.choices`): all three for a trial build's that says none.
+    public static func offered(by words: [String]?) -> [HDRChoice] {
+        guard let words else { return allCases }
+        return allCases.filter { $0 == .off || words.contains($0.rawValue) }
+    }
+
+    /// A word typed after `SillHost --hdr=`: as Settings names them, in small letters, or `off`; nil for any other, and for one
+    /// not offered.
+    public static func typed(_ word: String) -> HDRChoice? {
+        (word == "sdr" ? .off : HDRChoice(rawValue: word)).flatMap { offered.contains($0) ? $0 : nil }
+    }
 
     /// A stored or sent word, read: nothing, and one this build does not know, is off.
     public static func read(_ raw: String?) -> HDRChoice { raw.flatMap(HDRChoice.init(rawValue:)) ?? .off }
@@ -104,8 +119,11 @@ public enum HDRWords {
 
     // MARK: A device's Settings, Picture and Display, under Virtual Desktop
 
-    public static func footnote(mac: String) -> String {
-        "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
+    /// `choices`: what the row offers.
+    public static func footnote(mac: String, choices: [HDRChoice]) -> String {
+        choices.contains(.hlg)
+            ? "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. Try both. They work on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
+            : "PQ shows HDR: brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
     }
 
     /// Another connected device's screen can't show HDR (`HDRState.without`).
@@ -136,12 +154,12 @@ public enum HDRWords {
 
     // MARK: Sill for Mac's Settings › Displays, Virtual Desktop
 
-    public static let macFootnote = "HLG and PQ are two ways to show HDR: brighter highlights in HDR videos, photos and games. They work on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. They need an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
+    public static let macFootnote = "PQ shows HDR: brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
     /// After the Virtual Desktop's size and rate while HDR streams: "Showing 1402 × 850 at 120 Hz, HDR".
     public static let macStatus = ", HDR"
 
     /// `SillHost --hdr=` with a word it does not know.
-    public static let typed = "--hdr takes sdr, hlg or pq."
+    public static let typed = "--hdr takes sdr or pq."
 
     // MARK: Stats for Nerds
 

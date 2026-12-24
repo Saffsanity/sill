@@ -342,6 +342,11 @@ final class VirtualStage {
         NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == id }
     }
 
+    /// How many times white macOS says a display goes to at most (HDRPolicy.isHDR); nil while it lists no screen for it.
+    static func room(of id: CGDirectDisplayID) -> Double? {
+        screen(for: id).map { Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue) }
+    }
+
     /// The largest rectangle of the panel's aspect centred in a full-screen display: where an app
     /// letterboxes a video, and what the device shows edge to edge.
     static func fullScreenCrop(in size: CGSize, panel: CGSize) -> CGRect {
@@ -841,6 +846,7 @@ final class VirtualStage {
         let b = d.bounds
         print("Virtual display \(Int(b.width))×\(Int(b.height)) pt @\(d.currentScale)× id \(d.displayID): created \(created) ms, online \(onlineMs) ms, "
               + "listed by ScreenCaptureKit after \(Self.ms(since: t1)) ms, menu bar \(Int(menuBar ?? menuInset)) pt\(menuBar == nil ? " (assumed)" : "")")
+        if d.hdr { print(HDRPolicy.displayLine("a window's display", id: d.displayID, reference: VirtualDisplay.isReference, room: Self.room(of: d.displayID))) }
     }
 
     /// Sends every window that is not `keeping` off the virtual display to the main display (another one when

@@ -614,7 +614,7 @@ enum MockCatalog {
                              // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
         // HDR (a trial; with `-SillHDRScreen 1`, the simulator's screen showing none):
         case hdroff          // the Virtual Desktop on and shown, Color SDR (its default)
-        case hdrhlg          // HLG chosen and streaming
+        case hdrhlg          // HLG chosen and streaming, from a trial build's Mac that offers all three
         case hdrpq           // PQ chosen and streaming
         case hdrother        // PQ chosen, an iPad mini connected that can't show it: the line, today's picture
         case hdrnovd         // the Virtual Desktop off: the row there and not dimmed, PQ chosen, a window of an HDR screen streaming
@@ -830,7 +830,8 @@ enum MockCatalog {
             state.settings.hdr = (c == .hdroff ? HDRChoice.off : c == .hdrhlg ? .hlg : .pq).rawValue
             state.stream = RunningStream(width: 2804, height: 1700, fps: 120, mbps: 30, onVirtualDisplay: false)
             state.hdr = HDRState(running: c == .hdrhlg ? "hlg" : c == .hdrpq || c == .hdrbehind || c == .hdrnovd ? "pq" : nil,
-                                 without: c == .hdrother ? "iPad mini" : nil, keepsUpAt: c == .hdrbehind ? 90 : nil)
+                                 without: c == .hdrother ? "iPad mini" : nil, keepsUpAt: c == .hdrbehind ? 90 : nil,
+                                 choices: c == .hdrhlg ? nil : HDRChoice.offered.map(\.rawValue))
         case .vdeskunpaired:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true

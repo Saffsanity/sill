@@ -143,7 +143,7 @@ final class HEVCEncoder {
     /// `hdr`: the curve of the 10-bit frames it is given (HDRPolicy.encoderProperties), and `room`, how many times white they
     /// can be; off: today's 8-bit ones.
     init(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool, software: Bool = false,
-         quiet: Bool = false, hdr: HDRChoice = .off, room: Double = HDRPolicy.sillsRoom) throws {
+         quiet: Bool = false, hdr: HDRChoice = .off, room: Double = HDRPolicy.sillsSaid) throws {
         self.width = width
         self.height = height
         self.software = software

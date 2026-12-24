@@ -254,6 +254,10 @@ MUTANTS = [
     ("an HDR display that follows its device loses HDR", "newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)", "newSettings(list, scale: scale, refreshHz: rate, hdr: false)"),
     ("every display an HDR one", "            hdr ? try Runtime.newMode(", "            true ? try Runtime.newMode("),
     ("HDR's method called with other types", 'encoding: "@@:IIdI")', 'encoding: "@@:IId")'),
+    ("an HDR display that is no reference display", "        if hdr, isReference { try Runtime.setBool(settings, referenceAPI.selector, true) }\n", ""),
+    ("every display a reference one", "if hdr, isReference { try", "if isReference { try"),
+    ("the reference's method called with other types", 'selector: "setIsReference:", encoding: "v@:B")', 'selector: "setIsReference:", encoding: "v@:I")'),
+    ("said to be a reference display whatever macOS has", "encoding: referenceAPI.encoding) == nil", "encoding: referenceAPI.encoding) != nil"),
     ("switchMode to a size the display was not made with", "guard displayID != 0, modesListed.contains(size) else { return false }",
      "guard displayID != 0 else { return false }"),
 ]
