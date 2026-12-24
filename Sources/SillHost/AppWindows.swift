@@ -24,7 +24,7 @@ extension WindowSizer {
     /// The window server first (`DesktopBring.onScreen`): an app without a window on screen is not asked at all, since
     /// nothing it says could add a window. `hidden`: an app Sill opened hidden (DesktopBring.Hidden), whose windows are on
     /// no screen; AppKit then calls each of them a dialog (AXDialog) until it shows, so one with a minimize button counts as
-    /// standard (seen on macOS 27.3 with an app of our own).
+    /// standard (seen on macOS 27.3 with an app of our own). One in the Dock does not: it would stay there as its app shows.
     nonisolated static func appWindows(pid: pid_t, hidden: Bool = false) -> [AppWindow] {
         let which: CGWindowListOption = hidden ? [.optionAll, .excludeDesktopElements] : [.optionOnScreenOnly, .excludeDesktopElements]
         guard let list = CGWindowListCopyWindowInfo(which, kCGNullWindowID) as? [[String: Any]] else {
@@ -52,7 +52,8 @@ extension WindowSizer {
             var w = VirtualDesktopApps.Window(id: id, frame: rect, standard: false)
             if let element {
                 w.main = flag(element, kAXMainAttribute)
-                w.standard = hidden ? has(element, kAXMinimizeButtonAttribute) : text(element, kAXSubroleAttribute) == kAXStandardWindowSubrole
+                w.standard = hidden ? has(element, kAXMinimizeButtonAttribute) && !flag(element, kAXMinimizedAttribute)
+                                    : text(element, kAXSubroleAttribute) == kAXStandardWindowSubrole
                 w.fullScreen = isFullScreen(element)
             }
             out.append(AppWindow(window: w, element: element))
@@ -73,6 +74,21 @@ extension WindowSizer {
         let minimized = candidates.filter { flag($0, kAXMinimizedAttribute) && text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
         guard let w = minimized.first(where: { flag($0, kAXMainAttribute) }) ?? minimized.first else { return false }
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
+    }
+
+    /// Whether Fill the Desktop sizes this window (DesktopBring.takesFill): what Accessibility says of its size and of its
+    /// zoom button, the green one.
+    nonisolated static func takesFill(_ element: AXUIElement) -> Bool {
+        var settable = DarwinBoolean(false)
+        let sized: Bool? = AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &settable) == .success ? settable.boolValue : nil
+        var button: CFTypeRef?, enabled: CFTypeRef?
+        var zoom: Bool?
+        if AXUIElementCopyAttributeValue(element, kAXZoomButtonAttribute as CFString, &button) == .success, let button,
+           CFGetTypeID(button) == AXUIElementGetTypeID(),
+           AXUIElementCopyAttributeValue(button as! AXUIElement, kAXEnabledAttribute as CFString, &enabled) == .success {
+            zoom = enabled as? Bool
+        }
+        return DesktopBring.takesFill(sizeSettable: sized, zoomEnabled: zoom)
     }
 
     nonisolated private static func flag(_ element: AXUIElement, _ attribute: String) -> Bool {
@@ -116,7 +132,7 @@ enum AppReach {
         var window: CGWindowID?
         var pid: pid_t
         var app: String
-        /// Opened hidden by Sill (DesktopBring.Hidden): shown once its window is where it goes.
+        /// Opened hidden by Sill (DesktopBring.Hidden), or hidden now, by whomever: shown once its window is where it goes.
         var openedHidden: Bool
         var isHidden: Bool
         var target: CGRect
@@ -134,18 +150,21 @@ enum AppReach {
         var brought: DesktopBring.Brought?
         /// Whether Accessibility knows any window of the app.
         var knowsWindow: Bool
+        /// Whether a window of its is on a screen.
+        var onScreen: Bool
         /// Its app did not come to the front, and whether for want of an answer.
         var refused = false, timedOut = false
         var raised = false
     }
 
-    /// One look at the app and, where it has the window, that window brought to the Desktop and forward: its app shown if
-    /// Sill opened it hidden, made active, the window raised and made key, as `StreamCoordinator.forward` does. A hidden app
-    /// is shown only for a window that is where it goes; any other case is left to `DesktopBring.Hidden`.
+    /// One look at the app and, where it has the window, that window brought to the Desktop and forward: its app shown if it
+    /// is hidden, made active, the window raised and made key, as `StreamCoordinator.forward` does; before it is placed, for
+    /// one on that Desktop already (`DesktopBring.forwardFirst`). A hidden app is shown only for a window that is where it
+    /// goes; any other case is left to `DesktopBring.Hidden`.
     static func bring(_ ask: Ask) -> Told {
         let windows = WindowSizer.appWindows(pid: ask.pid, hidden: ask.isHidden)
         var told = Told(choice: DesktopBring.choose(ask.window, in: windows.map(\.window), target: ask.target, among: ask.screens),
-                        knowsWindow: windows.contains { $0.element != nil })
+                        knowsWindow: windows.contains { $0.element != nil }, onScreen: !ask.isHidden && !windows.isEmpty)
         let id: CGWindowID
         switch told.choice {
         case .there(let w), .move(let w): id = w
@@ -158,25 +177,32 @@ enum AppReach {
         let p = WindowSizer.Placement(windowID: id, pid: ask.pid, element: element, originalFrame: w.window.frame, appName: ask.app, title: "")
         var access = Windows(areas: ask.areas)
         var homes = VirtualDesktopApps.Homes()      // the coordinator keeps the home itself
-        told.brought = DesktopBring.bring(id, p, to: ask.target, area: ask.area, screens: ask.screens, fill: ask.fill, keepsHome: false,
-                                          on: &access, homes: &homes)
+        let first = DesktopBring.forwardFirst(told.choice, hidden: ask.isHidden)
+        if first { forward(ask, element, &told) }
+        told.brought = DesktopBring.bring(id, p, to: ask.target, area: ask.area, screens: ask.screens, fill: ask.fill,
+                                          takesFill: !ask.fill || WindowSizer.takesFill(element), keepsHome: false, on: &access, homes: &homes)
         switch told.brought {
         case .moved, .stayed: break
         case .refused, .gone, nil: return told
         }
+        if !first { forward(ask, element, &told) }
+        return told
+    }
+
+    /// Its app shown if need be and made active, the window raised and made key.
+    private static func forward(_ ask: Ask, _ element: AXUIElement, _ told: inout Told) {
         if ask.openedHidden { show(pid: ask.pid) }
         let app = AXUIElementCreateApplication(ask.pid)
         AXUIElementSetMessagingTimeout(app, 1.0)
         let front = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         told.refused = front != .success
         told.timedOut = front == .cannotComplete
-        guard !told.timedOut else { return told }
+        guard !told.timedOut else { return }
         told.raised = WindowSizer.raise(element)
         WindowSizer.makeKey(element)
-        return told
     }
 
-    /// An app Sill opened hidden shows, waited for at most half a second.
+    /// A hidden app shows, waited for at most half a second.
     private static func show(pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
         app.unhide()

@@ -16,8 +16,12 @@ import CoreGraphics
 ///   moved (its own Space): it streams by itself instead, one line. So does one Sill cannot move (no standard window, no
 ///   Accessibility window, Accessibility refused).
 /// - **How** (`spot`, `bring`): there already, it stays where it is; else at the same share of the room as where it was, no
-///   larger than the area (VirtualDesktopApps.placed). Fill the Desktop: the whole usable area (`filled`), in whole points;
-///   one that does not take that size keeps the size it took, centred (`centred`). Judged by where it is read back.
+///   larger than the area (VirtualDesktopApps.placed). Fill the Desktop: the whole usable area (`filled`), in whole points,
+///   as a double click on its title bar would (Noah, 2026-12-15); a window such a click leaves alone, of one size or with
+///   its zoom button off (`takesFill`: a calculator, a small utility), keeps its own size, centred (`centred`), as does one
+///   that does not take the size. Judged by where it is read back.
+/// - **Without a flash** (`forwardFirst`): a window on the Desktop shown already comes forward before it is filled. Moved
+///   first it slid behind the window in front and showed again once raised: on and off (Noah, 2026-12-24).
 /// - **Afterwards**: a window brought to one of the Mac's displays stays where it was put, as if dragged there; one brought
 ///   to the Virtual Desktop keeps #452's rule (`keepsHome`): back where it was when the Virtual Desktop goes.
 ///
@@ -115,6 +119,23 @@ enum DesktopBring {
     /// Two sizes the same, give or take a point (an app rounds what it is given).
     static func sameSize(_ a: CGSize, _ b: CGSize) -> Bool { abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1 }
 
+    /// Whether Fill the Desktop sizes a window: not one Accessibility says cannot be sized (`sizeSettable`), nor one whose
+    /// zoom button is off (`zoomEnabled`): a double click on its title bar would not fill the screen either. nil: not said
+    /// (a window without that button), so it is tried.
+    static func takesFill(sizeSettable: Bool?, zoomEnabled: Bool?) -> Bool { sizeSettable != false && zoomEnabled != false }
+
+    /// Whether a window of `size` fills `area`, for its line: nine tenths of it each way (a terminal rounds to its letters).
+    static func fills(_ size: CGSize, _ area: CGRect) -> Bool {
+        size.width >= area.width * 0.9 && size.height >= area.height * 0.9
+    }
+
+    /// Whether a window comes forward before it is placed: one on the Desktop shown already (`there`), on a screen. One
+    /// from another display, or of a hidden app, is placed first, so it shows only where it goes.
+    static func forwardFirst(_ choice: Choice, hidden: Bool) -> Bool {
+        if case .there = choice { return !hidden }
+        return false
+    }
+
     /// What became of a window brought to the Desktop.
     enum Brought: Equatable {
         /// Moved there from `from`, now at `to` (read back).
@@ -129,18 +150,26 @@ enum DesktopBring {
 
     /// One window to the Desktop at `target` (`area` its visible area, `screens` every display's bounds): its frame read, put
     /// at `spot`, read back and judged there as the window server would (DesktopWindowLedger.isOn); with `fill`, one whose
-    /// size is not the area's then centred at the size it took. `keepsHome` (the Virtual Desktop): one moved there keeps
-    /// the frame it had in `homes`, so it goes back there when the Virtual Desktop goes.
+    /// size is not the area's then centred at the size it took. `takesFill` false: never sized, centred at its own size at
+    /// once; one there already that takes no other size (its largest, say) the same, so it never jumps to the area's corner
+    /// and back. `keepsHome` (the Virtual Desktop): one moved there keeps the frame it had in `homes`, so it goes back there
+    /// when the Virtual Desktop goes.
     static func bring<A: DesktopWindowLedger.Access>(_ id: CGWindowID, _ w: A.W, to target: CGRect, area: CGRect, screens: [CGRect],
-                                                      fill: Bool, keepsHome: Bool, on a: inout A,
+                                                      fill: Bool, takesFill: Bool = true, keepsHome: Bool, on a: inout A,
                                                       homes: inout VirtualDesktopApps.Homes) -> Brought {
         guard let frame = a.frame(w) else { return .gone }
         let there = DesktopWindowLedger.isOn(frame, target, among: screens)
         let from = a.visibleArea(around: frame).flatMap { $0.intersects(frame) ? $0 : nil } ?? frame
-        let want = spot(frame, from: from, to: area, fill: fill, there: there)
+        var want = spot(frame, from: from, to: area, fill: fill, there: there)
+        if fill, !takesFill {
+            want = centred(frame.size, in: area)
+        } else if fill, there, !sameSize(frame.size, want.size) {
+            _ = a.setSize(w, want.size)
+            if let took = a.frame(w), sameSize(took.size, frame.size) { want = centred(took.size, in: area) }
+        }
         if want != frame { _ = a.put(w, at: want) }
         guard var took = a.frame(w), DesktopWindowLedger.isOn(took, target, among: screens) else { return .refused }
-        if fill, !sameSize(took.size, want.size) {
+        if fill, takesFill, !sameSize(took.size, want.size) {
             let middle = centred(took.size, in: area)
             if middle.origin != took.origin {
                 _ = a.put(w, at: middle)
@@ -155,14 +184,19 @@ enum DesktopBring {
     // MARK: The lines (Sill.log: an app's name, never a window's title)
 
     /// "Desktop: Mail's window moved to DELL U2723QE for iPad mini, from (40,60,1600×1000) to (2560,25,2560×1415), filling it."
-    static func movedLine(app: String, to target: String, from: CGRect, now: CGRect, filled: Bool, fitted: Bool, device: String) -> String {
+    /// `ownSize`: Fill the Desktop asked, and it keeps its own size.
+    static func movedLine(app: String, to target: String, from: CGRect, now: CGRect, filled: Bool, ownSize: Bool = false, fitted: Bool, device: String) -> String {
         "Desktop: \(app)'s window moved to \(target) for \(device), from \(WindowRestore.text(from)) to \(WindowRestore.text(now))"
-            + (filled ? ", filling it." : fitted ? ", made to fit." : ".")
+            + (ownSize ? ownSizeWords : filled ? ", filling it." : fitted ? ", made to fit." : ".")
     }
 
+    /// How a line ends for a window that does not fill the Desktop it was to fill.
+    static let ownSizeWords = ", in the middle at its own size (it does not fill a screen)."
+
     /// "Desktop: Mail's window is on the main display already; brought forward for iPad mini, filling it."
-    static func thereLine(app: String, on target: String, filled: Bool, device: String) -> String {
-        "Desktop: \(app)'s window is on \(target) already; brought forward for \(device)" + (filled ? ", filling it." : ".")
+    static func thereLine(app: String, on target: String, filled: Bool, ownSize: Bool = false, device: String) -> String {
+        "Desktop: \(app)'s window is on \(target) already; brought forward for \(device)"
+            + (ownSize ? ownSizeWords : filled ? ", filling it." : ".")
     }
 
     /// Why a window streams by itself instead.
@@ -215,7 +249,7 @@ enum DesktopBring {
             case show
             /// Shown, and asked for a window as a click on its Dock icon would: it made none while hidden.
             case showAndAsk
-            /// It shows already (it came forward by itself, or the person on the Mac clicked it).
+            /// It shows already (a window of its on a screen, or shown again by the person on the Mac).
             case shown
         }
 
@@ -223,14 +257,20 @@ enum DesktopBring {
         var opened: Double
         private(set) var launched: Double?
         private(set) var other: Double?
+        /// Seen hidden once.
+        private(set) var wasHidden = false
 
         init(opened: Double) { self.opened = opened }
 
         /// A look at `now` that brought nothing: the app `hidden` or not, `launched` (NSRunningApplication's
-        /// `isFinishedLaunching`) and `knowsWindow` by Accessibility. Not hidden counts only once launched: macOS may list an
-        /// app before it is marked hidden.
-        mutating func look(at now: Double, hidden: Bool, launched done: Bool, knowsWindow: Bool) -> Step {
-            if !hidden, done { return .shown }
+        /// `isFinishedLaunching`), `knowsWindow` by Accessibility, and a window of its on a screen (`onScreen`).
+        ///
+        /// macOS says an app has launched a moment before it says it is hidden, so launched and not hidden is not yet
+        /// "shows by itself": that takes a window on a screen, or its having been hidden. Taken as shown in that moment, it
+        /// was looked for on the screens alone while it stayed hidden for good, until it was picked again (Calculator, 11 s
+        /// twice, and Zoom, 30 s, on 2026-12-24).
+        mutating func look(at now: Double, hidden: Bool, launched done: Bool, knowsWindow: Bool, onScreen: Bool = false) -> Step {
+            if hidden { wasHidden = true } else if done, wasHidden || onScreen { return .shown }
             if now - opened >= Self.most || now < opened { return .show }
             if knowsWindow {
                 launched = nil
@@ -242,6 +282,18 @@ enum DesktopBring {
             if launched == nil { launched = now }
             return now - (launched ?? now) >= Self.noWindow ? .showAndAsk : .wait
         }
+    }
+
+    /// How long an app that runs may take with a window it was asked for before another tap asks it again; one not listed as
+    /// running yet, before another tap opens it again.
+    static let askAgain = 5.0, openAgain = 3.0
+
+    /// Whether another tap on an app finds its opening under way (`asked` seconds ago, nil: not waited for; `hidden`: Sill
+    /// opened it hidden and has not shown it): its window comes for the first tap, and nothing is opened, shown or asked for
+    /// again.
+    static func underWay(asked: Double?, hidden: Bool, running: Bool) -> Bool {
+        guard let asked, asked >= 0 else { return false }
+        return running ? hidden || asked < askAgain : asked < openAgain
     }
 
     /// Whether the window server's list (CGWindowListCopyWindowInfo's, on screen) holds a window of the app `pid` that a look
@@ -261,7 +313,19 @@ enum DesktopBring {
         "Desktop: \(app) made no window to bring while hidden; shown as macOS opens it for \(device)."
     }
 
-    /// "Desktop: Notes's window back from the Dock for iPad mini; it comes to the Desktop when it appears."
+    /// "Desktop: Notes runs without a window; asked it for one for iPad mini, as a click in the Dock does; it comes to the
+    /// main display when it appears."
+    static func askedLine(app: String, to target: String, device: String) -> String {
+        "Desktop: \(app) runs without a window; asked it for one for \(device), as a click in the Dock does; it comes to \(target) when it appears."
+    }
+
+    /// "Desktop: Notes picked again by iPad mini while it opens; its first window still comes to the main display."
+    static func underWayLine(app: String, to target: String, device: String) -> String {
+        "Desktop: \(app) picked again by \(device) while it opens; its first window still comes to \(target)."
+    }
+
+    /// A minimized window (and only that): "Desktop: Notes's window back from the Dock for iPad mini; it comes to the Desktop
+    /// when it appears."
     static func unminimizedLine(app: String, device: String) -> String {
         "Desktop: \(app)'s window back from the Dock for \(device); it comes to the Desktop when it appears."
     }
@@ -301,13 +365,15 @@ extension VirtualDesktopApps.TestApps {
         case .cannotMove(let id):
             return (DesktopBring.byItselfLine(app: a.name, why: .cannotMove, device: device) + saidPick, id)
         case .there(let id), .move(let id):
-            switch DesktopBring.bring(id, id, to: target.frame, area: area, screens: screens, fill: fill, keepsHome: target.virtual,
-                                      on: &mac, homes: &homes) {
+            switch DesktopBring.bring(id, id, to: target.frame, area: area, screens: screens, fill: fill, takesFill: !a.fixed,
+                                      keepsHome: target.virtual, on: &mac, homes: &homes) {
             case .moved(let from, let to):
                 return (DesktopBring.movedLine(app: a.name, to: target.name, from: from, now: to, filled: fill,
+                                               ownSize: fill && !DesktopBring.fills(to.size, area),
                                                fitted: VirtualDesktopApps.fitted(from, to: area), device: device) + said, nil)
-            case .stayed:
-                return (DesktopBring.thereLine(app: a.name, on: target.name, filled: fill, device: device) + said, nil)
+            case .stayed(let now):
+                return (DesktopBring.thereLine(app: a.name, on: target.name, filled: fill, ownSize: fill && !DesktopBring.fills(now.size, area),
+                                               device: device) + said, nil)
             case .refused, .gone:
                 return (DesktopBring.byItselfLine(app: a.name, why: .refused, device: device) + saidPick, id)
             }

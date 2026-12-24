@@ -428,13 +428,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
   `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
   `DesktopBring` (Bring Windows to the Desktop on the Mac, kind 54, 2026-12-15: when a launch is a plain pick,
-  `launchRoute`; which Desktop, `target`; which window, `choose`; where and how it fills, `filled`, `centred`, `spot`; its
-  way there, `bring`, the Virtual Desktop's home kept as #452's; the lines; TEST ONLY `TestApps.bringToDesktop`; pure,
+  `launchRoute`; which Desktop, `target`; which window, `choose`; where and how it fills, `filled`, `centred`, `spot`,
+  and which windows do not, `takesFill`; forward before its place or after, `forwardFirst`; another tap while an app opens,
+  `underWay`; its way there, `bring`, the Virtual Desktop's home kept as #452's; the lines; TEST ONLY `TestApps.bringToDesktop`; pure,
   `Tests/checks/desktop-pick`) and
   `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
   `AppReach`, where Bring Windows to the Desktop asks an app for its windows and brings one, on queues of its own and
   never on the main thread, every device's input's; an app that was not running is opened hidden until its window is
-  where it goes, DesktopBring's `Hidden`;
+  where it goes, DesktopBring's `Hidden`, and one hidden on the Mac shows only there too;
   `unminimize`, a window back from the Dock; an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
@@ -1034,7 +1035,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `desktopPick` brings windows to the main display, a monitor's stop and the Virtual Desktop (there already and filled,
   moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window), its
   launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
-  where they were as the Virtual Desktop goes.
+  where they were as the Virtual Desktop goes; and on a second host (2026-12-24) an app picked again while it opens, one of
+  one size and one running without a window.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
