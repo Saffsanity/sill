@@ -2167,7 +2167,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ContentView` (connect screen with rows ending in
   `FullRate` (since 2026-12-23, docs/full-rate-plan.md: every animation and move of Sill's at the screen's full rate; one a window,
   `runsAtFullRate()`: the display link that asks, SwiftUI's own clock kept fast while something is animated, the watch of the fingers and what they scroll;
-  `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, pure; A6B5/F6B5),
+  `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, and `ClockWatch`, when SwiftUI's clock is started again; pure; A6B5/F6B5),
   `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Settling`, Settings' motion; `FastClock`, what has SwiftUI run at 120; `Moves`; A6B6/F6B6),
   `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot; A6B7/F6B7), all in `Tests/checks/full-rate`,
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
@@ -2244,7 +2244,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsCovers` (in SettingsPager: tells StreamClient that
   Settings covers the stream screen, `underSettings`), `SettingsPlace` (its rules, pure:
   `SettingsMotion`, how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
-  by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
+  by a distance, `SettingsStarts`, where each scroll view begins as Settings is opened again; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
   `standard` the one Sill has, three offered to Noah on 2026-12-22: its footnotes, its menus' cards and the words under
   their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
   set times for photos; pbxproj A6B0/F6B0), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on

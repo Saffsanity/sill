@@ -21,6 +21,8 @@ import UIKit.UIGestureRecognizerSubclass
     /// nothing else is made again, and it once as a move begins and once as it ends.
     final class Clock: ObservableObject {
         @Published fileprivate(set) var runs = false
+        /// Which point keeps it so: the next, where SwiftUI fell to half the screen's rate (ClockWatch).
+        @Published fileprivate(set) var turn = 0
     }
 
     let clock = Clock()
@@ -32,6 +34,7 @@ import UIKit.UIGestureRecognizerSubclass
     init() {
         Self.all.add(self)
         Moves.wake = { MainActor.assumeIsolated { FullRate.all.allObjects.forEach { $0.run() } } }
+        Moves.begun = { MainActor.assumeIsolated { FullRate.all.allObjects.forEach { if $0.link != nil { $0.keepFast(true) } } } }
     }
 
     // MARK: The link
@@ -64,6 +67,7 @@ import UIKit.UIGestureRecognizerSubclass
 
     /// The screen has a full rate to ask for, and is asked.
     private var hasMore = false
+    private var clockWatch = ClockWatch()
 
     private func keepFast(_ moves: Bool) {
         var runs = moves && hasMore
@@ -85,11 +89,14 @@ import UIKit.UIGestureRecognizerSubclass
         let now = CACurrentMediaTime()
         let scrolled = scrolls()
         if scrolled { Moves.moved() }
-        let (asks, draws) = Moves.refreshed(at: now)
+        let (asks, draws, drawn) = Moves.refreshed(at: now)
+        var lost = clockWatch.refreshed(moves: draws && clock.runs, drawn: drawn)
         #if DEBUG
-        MoveCount.shared.refreshed(at: link.timestamp, draws: draws, scrolled: scrolled, over: !asks)
+        lost = lost && MoveCount.again
+        MoveCount.shared.refreshed(at: link.timestamp, draws: draws, scrolled: scrolled, over: !asks, again: lost)
         #endif
         keepFast(draws)
+        if lost, clock.runs { clock.turn += 1 }
         if !asks { stop() }
     }
 
@@ -268,7 +275,7 @@ private struct ClockView: View {
     var body: some View {
         Anchor(pace: pace)
             .frame(width: 0, height: 0)
-            .background(alignment: .top) { FastClock(runs: clock.runs) }
+            .background(alignment: .top) { FastClock(runs: clock.runs, turn: clock.turn) }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

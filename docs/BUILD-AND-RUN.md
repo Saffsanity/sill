@@ -613,7 +613,8 @@ second, the latest three at the screen's foot; the whole of it, with Sill's work
 lines, which every Debug build prints; on a device the foot's line shows without it while Stats for Nerds is on:
 docs/full-rate-plan.md), with it `-SillFullRate 0` (the screen asked for nothing, SwiftUI told nothing and everything published
 under Settings, as before 2026-12-23), `-SillFullRateClock 0` (SwiftUI's own clock left at
-60, as before 2026-12-24), `-SillSettingsPlain 1`, `-SillSettingsFade 0`, `-SillSettingsStill 0` and `-SillSettingsSpring 1` (Settings with
+60, as before 2026-12-24), `-SillFullRateAgain 0` (that clock not started again where SwiftUI lost it), `-SillSettingsScrollTo 1` (Settings'
+rows scrolled to their place as it opens, and made twice to see whether they fit, as before 2026-12-24), `-SillSettingsPlain 1`, `-SillSettingsFade 0`, `-SillSettingsStill 0` and `-SillSettingsSpring 1` (Settings with
 plain cards for its rows, its rows' edges not masked, its insides animated by what moves them, or its motion until 2026-12-24) and `-SillSettingsNoise 1` (a window's
 picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
 size), `-SillSettingsEnd 1` (Settings'

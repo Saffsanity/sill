@@ -66,3 +66,19 @@ Learned: a view that leaves by an effect with `ignoredByLayout()` is touched whe
 Verified without a device or a simulator: both configurations typecheck; the three checks; the 39 text mutants of full-rate. The
 builds, the other mutants, the touches on the simulator and the photos at rest: queued, see the handoff's
 next/settings-open/PROGRESS.md. The rate itself: only Noah's Duo says.
+
+Fourth part, 2026-12-24. The third on Noah's Duo (Debug, hdr-on-fixes-4 with c5f9490b4): Settings' first openings, every close but one
+and every page at 99 to 119 a second; every opening after the first visit to a menu's page at 56 to 60 (8 of 8). One close, right after
+a long scroll, 67.
+
+- Cause, by the console: those openings, and only those, scrolled the rows back to their place as the pane appeared
+  (docs/full-rate-plan.md, "Why every opening after a menu's page was slow"). How that slows SwiftUI on iOS is not known; on a Mac bench
+  it does not.
+- `SettingsStarts` (SettingsPlace.swift): opened as it was closed, each scroll view is made where its rows stood. `ClockWatch`
+  (FullRatePolicy.swift): SwiftUI's clock started again where it falls to half the rate. `Moves.begun`: it starts with the move.
+- 520 to 570 ms was the move's 458 to 470 and the wait before its first frame; 0.45 s stays.
+- The wait: rows known to scroll are no longer made twice at each opening. `Moves.step` (DEBUG) names what is left, tap to first frame.
+- `MoveCount` says when SwiftUI is at half the screen's rate, and which of three it is.
+- Checks: settings-look 755, 13 new mutants (C12 to C21, E21 to E23) caught; full-rate 57 cases and 38 rules, its 43 text mutants caught.
+  The app typechecks as Debug and Release. Its builds, photos, all mutants and run-all: the handoff's next/settings-open/PROGRESS.md
+  until they are written here.

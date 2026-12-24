@@ -9,6 +9,11 @@ cover-before   -SillLayout device -SillMoveFrames 1 -SillFullRate 0 -SillSetting
 cover-now      -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsNoise 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
 cover-spring   -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsSpring 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
 cover-plain    -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsPlain 1 -SillSettingsToggleAt 2,10,12 -SillSettingsGo '1 touch; 1.5 open keyboard; 3 touch; 3.2 back; 3.25 touch; 3.45 touch; 4.4 touch; 4.6 roll 2' --pose=closed-upright --log --wait=15
+# Settings closed from a menu's page and opened again, its rows further down: every such opening ran at half the rate on Noah's Duo
+# (2026-12-24), its rows scrolled to their place as it came up; `-scrollto` still does that. The last openings' lines are the ones, and
+# the "from the tap to the first frame" lines; the two photos must be the same.
+cover-again          -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsToggleAt 2,6,8,10,12 -SillSettingsGo '1 scroll look; 2 open keyboard' --pose=closed-upright --log --wait=16
+cover-again-scrollto -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillSettingsScrollTo 1 -SillSettingsToggleAt 2,6,8,10,12 -SillSettingsGo '1 scroll look; 2 open keyboard' --pose=closed-upright --log --wait=16
 # Moves that say nothing where they are written: the Apps list, the tour's card.
 cover-drawer   -SillLayout device -SillMoveFrames 1 -SillScreenFPS 120 -SillDrawerOpenAt 2 --pose=closed-upright --log --wait=6
 # The styles round the camera: 30 a second alone; with the Apps list opening beside them 120, then 30 again 1.5 s after

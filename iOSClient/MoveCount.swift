@@ -14,13 +14,16 @@ import SwiftUI
 ///
 /// Where a move is short of the screen's rate its line says why: main's work for a refresh, whichever turn of its run loop did it
 /// (8.3 ms is all of one at 120); how many refreshes had nothing new; and the steps SwiftUI's own time went on by, with what
-/// SwiftUI asks of its clock: steps of 16.7 ms and a clock not asked are SwiftUI at 60, whatever the screen does.
+/// SwiftUI asks of its clock: steps of 16.7 ms and a clock not asked are SwiftUI at 60, whatever the screen does; the line then ends
+/// in what the clock's point did. What a move owes its tap has a line of its own (`Moves.step`).
 /// * `-SillFullRate 0`: nothing asked and nothing told, as before 2026-12-23, to compare.
 /// * `-SillFullRateClock 0`: the screen asked, and SwiftUI's clock left at 60 (`FastClock`), as before 2026-12-24.
+/// * `-SillFullRateAgain 0`: that clock not started again where SwiftUI lost it (`ClockWatch`), to see it lost.
 @MainActor final class MoveCount: ObservableObject {
     static let shared = MoveCount()
     nonisolated static let asks = UserDefaults.standard.object(forKey: "SillFullRate") == nil || UserDefaults.standard.bool(forKey: "SillFullRate")
     nonisolated static let clock = UserDefaults.standard.object(forKey: "SillFullRateClock") == nil || UserDefaults.standard.bool(forKey: "SillFullRateClock")
+    nonisolated static let again = UserDefaults.standard.object(forKey: "SillFullRateAgain") == nil || UserDefaults.standard.bool(forKey: "SillFullRateAgain")
     nonisolated static let shown = UserDefaults.standard.bool(forKey: "SillMoveFrames")
 
     @Published private(set) var said = ""
@@ -42,6 +45,11 @@ import SwiftUI
         var waits = 0
         var steps: [Double] = []
         var clock = 0
+        /// Refreshes at which SwiftUI's link was asked for more than 60, and at which the clock's point had gone along; when it last had.
+        var clocked = 0
+        var pointed = 0
+        var pointedAt: Double?
+        var again = 0
         var aside = 0
         var since: Double?
         var until: Double?
@@ -82,7 +90,7 @@ import SwiftUI
     }
 
     /// The screen refreshed: what gave a place since the last time is a frame.
-    func refreshed(at t: Double, draws: Bool, scrolled: Bool, over: Bool) {
+    func refreshed(at t: Double, draws: Bool, scrolled: Bool, over: Bool, again: Bool) {
         let drawn = Moves.takeDrawn()
         if let new = drawn.began, new.site != run?.site || run?.first != nil {
             end()
@@ -108,6 +116,9 @@ import SwiftUI
         run!.steps += drawn.steps
         run!.aside = drawn.aside
         run!.clock = max(run!.clock, Moves.clock)
+        if Moves.clock > 60 { run!.clocked += 1 }
+        if drawn.pointed { run!.pointed += 1; run!.pointedAt = t }
+        if again { run!.again += 1 }
         if run!.site == nil ? scrolled : !drawn.sites.isEmpty {
             if let last = run!.last {
                 // A finger that rests, or the moment between two flicks, is no late frame.
@@ -144,11 +155,29 @@ import SwiftUI
             let steps = r.steps.sorted()
             line += "; \(r.idle) refreshes with nothing new"
             if !steps.isEmpty { line += ", SwiftUI's steps \(ms(steps[steps.count / 2])) ms" }
-            line += r.clock > 0 ? ", its clock asked for \(r.clock)" : ", its clock not asked"
+            line += r.clock > 0 ? ", its clock asked for \(r.clock) at \(r.clocked) of \(r.refreshes) refreshes, its point moving at \(r.pointed)" : ", its clock not asked"
+            if r.again > 0 { line += " and started again \(r.again == 1 ? "once" : "\(r.again) times")" }
             if r.aside > 0 { line += ", \(r.aside) places off main" }
-            line += "; over after \(ms(last - r.began)) ms"
+            line += "; the move \(ms(last - first)) ms, over after \(ms(last - r.began)) ms"
+            if let step = steps.isEmpty ? nil : steps[steps.count / 2], step > 0.012, screen > 80 {
+                line += "; HALF THE SCREEN'S RATE: "
+                if r.pointed * 4 < r.refreshes {
+                    line += "the clock's point stood still\(r.pointedAt.map { " from \(ms($0 - r.began)) ms on" } ?? " throughout")"
+                } else {
+                    line += r.clocked * 4 < r.refreshes ? "the clock's point moved and SwiftUI asked for nothing" : "SwiftUI asked and was not given it"
+                }
+            }
         }
         print(line)
+        // From the tap: what was done one after the other, up to the first frame (`Moves.step`).
+        if r.site != nil {
+            let steps = Moves.takeSteps(r.began)
+            if let tap = steps.first {
+                var from = tap.at
+                let parts = steps.dropFirst().filter { $0.at <= first }.map { step in defer { from = step.at }; return "\(step.name) \(ms(step.at - from))" }
+                print("move frames: \(name): \(ms(first - tap.at)) ms from the tap to the first frame: \((parts + ["shown \(ms(first - from))"]).joined(separator: ", "))")
+            }
+        }
         latest.removeAll { $0.name == name }
         latest.append((name, rate))
         latest = latest.suffix(3)

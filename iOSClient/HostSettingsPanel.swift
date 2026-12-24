@@ -418,6 +418,9 @@ struct HostSettingsPanel: View {
             .ignoresSafeArea()
         }
         .onAppear {
+            #if DEBUG
+            Moves.step("rows made")
+            #endif
             // Opened at a row: its menu's page at once, with no motion of its own under the pane's.
             if let startRow, page == nil, let its = SettingsMenus.page(of: startRow) {
                 var still = Transaction()
@@ -581,23 +584,30 @@ struct HostSettingsPanel: View {
     /// fold), so it never sits in that room or on the fold: the rows fit only if it is left under Disconnect too.
     /// The rows and Disconnect in `column`, on the part's `page`; the rows' scroll view, where they scroll, is
     /// `scroll` (`part`).
-    private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
-                                               screen: SettingsScreen, systemEdges: SettingsPane.Edges,
-                                               @ViewBuilder _ content: () -> Content) -> some View {
+    @ViewBuilder private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
+                                                            screen: SettingsScreen, systemEdges: SettingsPane.Edges,
+                                                            @ViewBuilder _ content: () -> Content) -> some View {
         let rows = content()
         let x = column.minX - page.minX
-        return ViewThatFits(in: .vertical) {
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) { rows }
-                    .padding(.top, ScrollEdgeFade.height)
-                    .dynamicTypeSize(...Self.largestRowType)
-                    .inColumn(x: x, width: column.width)
-                foot.inColumn(x: x, width: column.width)
-                Spacer(minLength: footBottom)
-            }
-            VStack(spacing: 0) {
-                part(bottom: 0, column: column, scroll: scroll, page: page, screen: screen, systemEdges: systemEdges) { rows }
-                foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
+        let scrolling = VStack(spacing: 0) {
+            part(bottom: 0, column: column, scroll: scroll, page: page, screen: screen, systemEdges: systemEdges) { rows }
+            foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
+        }
+        // Rows that scrolled as Settings was closed are not made a second time to see whether they fit: making both is most of the
+        // wait before an opening's first frame (docs/full-rate-plan.md, "Before the first frame").
+        if screen.place.start(screen.scrolling(scroll)).scrolls {
+            scrolling
+        } else {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) { rows }
+                        .padding(.top, ScrollEdgeFade.height)
+                        .dynamicTypeSize(...Self.largestRowType)
+                        .inColumn(x: x, width: column.width)
+                    foot.inColumn(x: x, width: column.width)
+                    Spacer(minLength: footBottom)
+                }
+                scrolling
             }
         }
     }
@@ -621,7 +631,7 @@ struct HostSettingsPanel: View {
     private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect, screen: SettingsScreen,
                                      systemEdges: SettingsPane.Edges,
                                      @ViewBuilder _ content: () -> Content) -> some View {
-        let rows = content()
+        let rows = content(), screen = screen.scrolling(scroll)
         // The column as the scroll view's content margins at its sides, not as padding round the rows: the scroll
         // view lays the rows out at the column's width and places them, pixel for pixel as when it was the column's
         // width wherever the column falls on whole points (the book pose, an upright iPhone, the cover); padded,
@@ -640,6 +650,7 @@ struct HostSettingsPanel: View {
             .scrollIndicatorsFlash(onAppear: true)
             .scrollBounceBehavior(.basedOnSize)
             .modifier(StartAnchor(atEnd: Self.startsAtEnd))
+            .settingsStart(screen)
             .contentMargins([.leading, .bottom, .trailing], margins, for: .scrollContent)
             .modifier(SystemEdgeEffect(hidden: systemEdges))
             .modifier(ScrollEdgeFade())

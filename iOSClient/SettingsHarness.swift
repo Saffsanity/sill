@@ -121,5 +121,8 @@ enum SettingsTry {
     static let animated = on("SillSettingsStill", "0")
     /// `-SillSettingsSpring 1`: SwiftUI's spring, over when it says so, as until 2026-12-24.
     static let spring = on("SillSettingsSpring", "1")
+    /// `-SillSettingsScrollTo 1`: the rows scrolled to their place as the pane appears, and made twice to see whether they fit, as
+    /// until 2026-12-24.
+    static let scrolled = on("SillSettingsScrollTo", "1")
 }
 #endif

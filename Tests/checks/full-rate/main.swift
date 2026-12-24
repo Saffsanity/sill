@@ -32,6 +32,34 @@ do {
     check("times a little out of order never end it sooner", p.draws(at: 600.09) && p.asks(at: 600.49))
 }
 
+// MARK: SwiftUI's clock, started again where it was lost
+
+/// Which of the refreshes start the clock again: at each, whether an animation gave its place (`fresh`).
+func again(_ fresh: [Bool], moves: Bool = true, _ w: inout ClockWatch) -> [Int] {
+    var drawn = 1_000.0
+    return fresh.enumerated().filter { i, new in
+        if new { drawn += 0.001 }
+        return w.refreshed(moves: moves, drawn: drawn)
+    }.map(\.offset)
+}
+func again(_ fresh: [Bool]) -> [Int] { var w = ClockWatch(); return again(fresh, &w) }
+do {
+    let full = [Bool](repeating: true, count: 54), half = (0..<54).map { $0 % 2 == 0 }
+    check("a move at the screen's rate: its clock left alone", again(full).isEmpty)
+    let lost = again(half)
+    check("one at half of it, as Settings' openings were: started again within an eighth of a second, and once more, then no longer",
+          lost.count == ClockWatch.most && lost[0] <= 14 && lost[1] - lost[0] <= 14)
+    check("three frames at half, as any move begins, then at the full rate: left alone", again(Array(half.prefix(6)) + full).isEmpty)
+    check("a late frame of three refreshes in it, and another: left alone", again(Array(full.prefix(9)) + [false, false] + Array(full.prefix(9)) + [false, false] + full).isEmpty)
+    check("lost on its way: started again, and once is enough where it helps", again(Array(full.prefix(20)) + Array(half.prefix(14)) + full).count == 1)
+    check("not at once when there is little to go by", (again([Bool](repeating: false, count: 40)).first ?? 0) >= ClockWatch.looks)
+    var w = ClockWatch()
+    _ = again(half, &w)
+    check("nothing animated: all forgotten, so the next move has its own", again([false, false], moves: false, &w).isEmpty && w.again == 0 && again(half, &w).count == ClockWatch.most)
+    w = ClockWatch()
+    check("nothing animated, however long: never", again([Bool](repeating: false, count: 200), moves: false, &w).isEmpty)
+}
+
 // MARK: Beside the stream (#611: the screen follows the stream's rate)
 
 /// What the screen is asked for at each of `seconds`' frames, a stream of `stream` fps moving all the time, on a screen of

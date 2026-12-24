@@ -114,10 +114,33 @@ struct FastClock: View {
     static let fast = 320.0
     static let travel = 4_000.0, seconds = 4.0
     let runs: Bool
+    /// Another number, another point: the one before was lost on its way (ClockWatch).
+    var turn = 0
 
     var body: some View {
-        if runs { Runner().transition(.identity) }
+        if runs { Runner().id(turn).transition(.identity) }
     }
+
+    /// The point's own, not watched.
+    private static var curve: Animation {
+        let plain = Animation.timingCurve(.linear, duration: seconds).repeatForever(autoreverses: false)
+        #if DEBUG
+        return Moves.names ? Animation(Counted(animation: plain)) : plain
+        #else
+        return plain
+        #endif
+    }
+
+    #if DEBUG
+    /// It says when it is asked for its place, so the count can tell a point that was lost.
+    private struct Counted: CustomAnimation {
+        let animation: Animation
+        func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+            Moves.pointed()
+            return animation.animate(value: value, time: time, context: &context)
+        }
+    }
+    #endif
 
     private struct Runner: View {
         @State private var there = false
@@ -131,7 +154,7 @@ struct FastClock: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .onAppear {
-                    SwiftUI.withAnimation(Animation.timingCurve(.linear, duration: FastClock.seconds).repeatForever(autoreverses: false)) { there = true }
+                    SwiftUI.withAnimation(FastClock.curve) { there = true }
                 }
         }
     }
@@ -154,6 +177,9 @@ enum Moves {
     private static let state = OSAllocatedUnfairLock(initialState: State())
     /// FullRate's: makes the links. Called on main, at once from there, except while SwiftUI draws. Set once at launch.
     nonisolated(unsafe) static var wake: () -> Void = {}
+    /// FullRate's: SwiftUI's clock fast from the frame the animation begins in, where the links ran already (a finger had just
+    /// lifted). On main. Set once at launch.
+    nonisolated(unsafe) static var begun: () -> Void = {}
 
     /// An animation begins (nil: a change with none).
     static func begins(_ animation: Animation?) {
@@ -163,6 +189,7 @@ enum Moves {
         state.withLock { $0.drawn.begins(site) }
         #endif
         tell(atOnce: true) { $0.drawn(at: $1) }
+        if Thread.isMainThread { begun() }
     }
 
     #if DEBUG
@@ -192,12 +219,13 @@ enum Moves {
         if atOnce, Thread.isMainThread { wake() } else { DispatchQueue.main.async { wake() } }
     }
 
-    /// At a refresh: whether the screen is still asked, and whether SwiftUI draws at it. Once it is not, the next move wakes.
-    static func refreshed(at now: Double) -> (asks: Bool, draws: Bool) {
+    /// At a refresh: whether the screen is still asked, whether SwiftUI draws at it, and when an animation last gave its place.
+    /// Once it is not asked, the next move wakes.
+    static func refreshed(at now: Double) -> (asks: Bool, draws: Bool, drawn: Double) {
         state.withLock { s in
             s.tickedAt = now
             s.asking = s.policy.asks(at: now)
-            return (s.asking, s.policy.draws(at: now))
+            return (s.asking, s.policy.draws(at: now), s.policy.drawnAt)
         }
     }
 
@@ -219,6 +247,8 @@ enum Moves {
         var steps: [Double] = []
         /// Places given on SwiftUI's own thread, not on main.
         var aside = 0
+        /// The clock's point went along since the count last looked.
+        var pointed = false
         private var last = (site: UInt.max, time: -1.0)
 
         mutating func begins(_ site: UInt) { began = (site, CACurrentMediaTime()); places = 0; aside = 0; steps = []; last = (.max, -1) }
@@ -239,10 +269,29 @@ enum Moves {
     /// Takes what was drawn since the last time; the places go on counting.
     static func takeDrawn() -> Drawn {
         state.withLock { s in
-            defer { s.drawn.sites = []; s.drawn.began = nil; s.drawn.steps = [] }
+            defer { s.drawn.sites = []; s.drawn.began = nil; s.drawn.steps = []; s.drawn.pointed = false }
             return s.drawn
         }
     }
+
+    /// FastClock's point was asked for its place.
+    fileprivate static func pointed() { state.withLock { $0.drawn.pointed = true } }
+
+    /// What came between a tap and the first frame it moves, by name, in the order it was done; "tap" begins it.
+    static func step(_ name: String) {
+        guard names else { return }
+        let now = CACurrentMediaTime()
+        steps.withLock { if name == "tap" { $0 = [] }; $0.append((name, now)) }
+    }
+    /// Those of the tap that began the move at `began`; another's stay.
+    static func takeSteps(_ began: Double) -> [(name: String, at: Double)] {
+        steps.withLock { all in
+            guard let tap = all.first, tap.at <= began, began - tap.at < 0.5 else { return [] }
+            defer { all = [] }
+            return all
+        }
+    }
+    private static let steps = OSAllocatedUnfairLock(initialState: [(name: String, at: Double)]())
 
     /// What SwiftUI last asked of its own display link, frames a second; 0: nothing, an iPhone's 60.
     static var clock: Int { asked.withLock { $0 } }

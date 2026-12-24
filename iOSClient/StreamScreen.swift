@@ -1521,12 +1521,19 @@ struct StreamScreen: View {
     /// `row`: opened at that row, on its menu's page (the key row's Mic and Camera, where iOS refuses them: ShareKeys).
     private func openSettings(at row: SettingsMenus.Row? = nil) {
         guard !settingsOpen else { return }
+        #if DEBUG
+        Moves.step("tap")
+        defer { Moves.step("told") }
+        #endif
         settingsRow = row
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
         windowMenu = nil
         scaleOpen = false
         keyboardBeforeSettings = keyboardShown
         overlay.setKeyboard(shown: false)
+        #if DEBUG
+        Moves.step("keyboard down")
+        #endif
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) {
             settingsOpen = true
             largerPictureHeld = largerPictureNow
@@ -1539,13 +1546,22 @@ struct StreamScreen: View {
     /// overlay, the tour, full screen, a bar's control). It goes down to the bottom edge.
     private func closeSettings(_ why: SettingsPane.Close) {
         guard settingsOpen else { return }
+        #if DEBUG
+        Moves.step("tap")
+        #endif
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: SettingsPane.closeSeconds)) {
             settingsOpen = false
             largerPictureHeld = nil
         } completion: {
             if why.backToStream, !settingsOpen { AccessibilityNotification.ScreenChanged().post() }
         }
+        #if DEBUG
+        Moves.step("told")
+        #endif
         if why.backToStream, keyboardBeforeSettings { overlay.setKeyboard(shown: true) }
+        #if DEBUG
+        Moves.step("keyboard up")
+        #endif
         keyboardBeforeSettings = false
     }
 

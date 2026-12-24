@@ -125,13 +125,18 @@ rule("window.addGestureRecognizer(new)" in full and "if scrolled { Moves.moved()
 rule("FramePace.ask(stream: fastest, screen: fastest)" in full and "        if !asks { stop() }\n" in full,
      "the screen's fastest is asked for, and at rest there is no link", "FullRate.swift")
 rule("        #endif\n        keepFast(draws)\n" in full and "        keepFast(Moves.draws)\n" in full and "        keepFast(false)\n" in full
-     and "FastClock(runs: clock.runs)" in full and "if clock.runs != runs { clock.runs = runs }" in full,
+     and "FastClock(runs: clock.runs, turn: clock.turn)" in full and "if clock.runs != runs { clock.runs = runs }" in full,
      "SwiftUI's own clock is kept fast from a move's first frame to its last, and no longer", "FullRate.swift, keepFast")
+rule("Moves.begun = { MainActor.assumeIsolated { FullRate.all.allObjects.forEach { if $0.link != nil { $0.keepFast(true) } } } }" in full
+     and "        if Thread.isMainThread { begun() }\n" in files.get(OURS, ""), "from the very frame it begins in, a finger's link running already", "FullRate.swift, Moves.begun")
+rule("var lost = clockWatch.refreshed(moves: draws && clock.runs, drawn: drawn)" in full and "        if lost, clock.runs { clock.turn += 1 }\n" in full,
+     "and started again where SwiftUI fell to half the screen's rate", "FullRate.swift, clockWatch")
 ours = files.get(OURS, "")
 runner = ours[ours.find("struct FastClock: View {"):ours.find("enum Moves {")]
-rule("if runs { Runner().transition(.identity) }" in runner and ".padding(.top, there ? FastClock.travel : 0)" in runner and "Color.black" in runner
-     and "SwiftUI.withAnimation(Animation.timingCurve(.linear, duration: FastClock.seconds).repeatForever(autoreverses: false)) { there = true }" in runner
-     and "watched" not in runner and ".offset(" not in runner, "by a point that goes along in the layout, which is what SwiftUI asks 120 for, itself not watched",
+rule("if runs { Runner().id(turn).transition(.identity) }" in runner and ".padding(.top, there ? FastClock.travel : 0)" in runner and "Color.black" in runner
+     and "SwiftUI.withAnimation(FastClock.curve) { there = true }" in runner
+     and "let plain = Animation.timingCurve(.linear, duration: seconds).repeatForever(autoreverses: false)\n" in runner
+     and "#else\n        return plain\n" in runner and ".watched" not in runner and ".offset(" not in runner, "by a point that goes along in the layout, which is what SwiftUI asks 120 for, itself not watched",
      f"{OURS}, FastClock")
 clock = files.get("FrameClock.swift", "")
 rule(clock.count("say()") == 5 and "ScreenPace.runs(self, at: link?.isPaused == false ? ask : nil)" in clock,
