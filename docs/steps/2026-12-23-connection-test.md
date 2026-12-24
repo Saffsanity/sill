@@ -29,3 +29,6 @@ none of it), and `lid-lock` and `windows-by-id` needed the third test tree's cor
 check's got through (two wanted a case; the third, a step twice, was a guard the order already is, now gone), two of `compatibility`
 were a stale pair a merge had left beside its successor, and nine of `latency` were #614's own, uncaught or not compiling since it
 was written: each now has its case.
+
+`protocol`'s mutant of kind 62 made it 63, which the Apps list's dates took (#627), so in the third fixes test tree it did not
+compile. It is 254 now, one of the numbers kept for the checks' mutants.
