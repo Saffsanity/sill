@@ -376,7 +376,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   that start, no frame of a stream given up on used), `StreamRate` (the rate a stream runs at and what holds it under
   the rate its devices ask: the Frame Rate setting, the refresh rate of the display it shows, a window's in regular
   mode too, or the software encoder; and how often ScreenCaptureKit is asked for a frame so that the stream gets that
-  rate, 2026-12-22; pure, `Tests/checks/stream-rate`), `CaptureRestart` (when
+  rate, and of how many refreshes of one of Sill's own displays a slower stream takes one, `every`, 2026-12-22; a faster
+  display of the Mac's own is asked for the stream's rate alone, 2026-12-23; pure, `Tests/checks/stream-rate`),
+  `EvenCap` (which of the Virtual Desktop's frames that is: every Nth refresh from the last one taken, the first change
+  after a still stretch at once, the newest one left out sent at its slot when nothing newer comes, the slots moved to an app that draws beside them, 2026-12-23; pure,
+  `Tests/checks/even-cap`), `CappedFrames` (runs it for the real capture and a test host's alike, on the capture's
+  queue, with the held frame's timer and the stats line's `cap.complete`, `cap.leftOut`, `cap.held` and `cap.gap`),
+  `CaptureRestart` (when
   macOS stops the capture by itself, the host starts again what streamed: which
   stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
   a new count after a stream that ran 10 s, giving up after six with words by
@@ -405,7 +411,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   SILL_TEST_PATTERN=picture:<path> shows a still picture instead, under
   SILL_TEST_DISPLAYS the shown stop's number and name drawn on it,
   SILL_TEST_STILL_AFTER=<s> sends no frame from s seconds on, as a window that
-  stopped changing), `HEVCEncoder` (VideoToolbox with one frame inside, a
+  stopped changing, SILL_TEST_PATTERN_HZ=<hz> draws it at that rate through `CappedFrames`, `display` at
+  the shown display's, given as the capture is asked for it), `HEVCEncoder` (VideoToolbox with one frame inside, a
   one-slot mailbox behind it and a hang watchdog; hardware or software; says
   whether a stalled frame came back; gives a stream whose session settled in
   the slow state a new one), `EncoderSlowState` (when that is, and whether the
@@ -594,7 +601,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   another mode after a change of Sill's display; pure, `Tests/checks/display-facts`), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
   PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY
   SILL_TEST_HEADLESS; `HeadlessDisplayKind`, a display's kind by role; `VirtualDesktopSize`, its
-  size and rate, the device's (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
+  size, the device's, and its rate, the fastest connected device's screen's own whatever a device asks and the Frame Rate limit says (`fastest`, `rate`, `evenRate`, 2026-12-23; `ViewportScreen.hz`) (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
   pixel since 2026-11-25, `phone`, `device(space:screen:refused:)`: the space counted in its pixels, made as a 2x
   desktop of that many, grown evenly to the least macOS keeps at 2x where a layout is smaller, 540 points a side and
   800 on the longer, `phoneShort`, `phoneLong`, as Noah's probes P3 and P4 measured it on 2026-11-26; the size that
@@ -604,12 +611,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   This device: every iPhone's and iPad's space both ways), `InPlace` (a
   follow's steps: applySettings: with the size alone, the switch for a turn, each read back with a
   bounded wait, a fall back to the size it had at 2x, else its removal), following the rate (Noah, 2026-12-20:
-  `rateDevice`, whose rate it has; `rateStep`, in place whenever the rate it should have is not the one last asked,
-  shown or not, later while locked or busy; `RateInPlace`, applySettings: with its size alone at the new rate, read
+  `rateWanted`, the rate it should have; `ScreensLeft`, a faster device's screen counts as long as the display waits after it left; `rateStep`, a lower rate in place, a higher one by making it again, since apps on it
+  keep drawing at the old one, shown or not, later while locked or busy; `RateInPlace`, applySettings: with its size alone at the new rate, read
   back, else removed and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
   (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
   `oneXFirst`; its rate, `applyRate`, `readHz`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a
-  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO; `main`, `main-kept`,
+  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO; `made-30`: a Mac with no screen's comes up at 30 Hz; `main`, `main-kept`,
   `main-follow`: it is the main display, MainDisplay); `DisplayMakeGuard`, #380's
   guard, TEST ONLY SILL_TEST_MAKE_GUARD;
   `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
@@ -1475,10 +1482,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
-  `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
-  on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
-  and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
+  `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's own rate, Noah, 2026-12-20 and 2026-12-22) runs it
+  on four test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
+  device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;
+  the Desktop alone restarted; an external screen's 100 Hz, 75 in place, back to 120 by making it again; and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
+  `Scripts/desktop-check/even.py OUT` (TEST ONLY; EvenCap, 2026-12-23) runs it on one test host whose pattern moves on every
+  refresh of a 120 Hz stop (SILL_TEST_PATTERN_HZ): the limit at 120, 60, 30 and 60, the frames taken in each second and the
+  time between them, its longest within a millisecond of its average; and on two more the Mac's own displays: a 75 Hz
+  monitor and the Virtual Desktop stepped between (75 and 120 fps each time, what the device is told of it), and the Frame
+  Rate limit on a 120 Hz screen, whose capture is then asked for 60 and not for every refresh.
   `Scripts/desktop-check/main_display.py OUT` (TEST ONLY; #576 and #535, 2026-12-21) runs it on four test hosts with one
   monitor each (under a minute each) and macOS's side of the main display said (`main`, `main-kept`, `main-follow`): made
   once and kept while a device shows it, the main place given back once or refused, gone as it steps away, the monitor
@@ -1486,7 +1499,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and client.
   `Scripts/away-rate-check/live.py OUT` (TEST ONLY; High Frame Rate Away, #561) shows the rate a device asks for on a
   session that counts as away and what holds it: `main.swift` there prints the device's own rule (the app's
-  `StreamFrameRate`), and one loopback host with a remote door says what it heard by its said Virtual Desktop's rate.
+  `StreamFrameRate`), and one loopback host with a remote door says what it heard and what holds it (kind 58) and streams at it.
   `Scripts/desktop-check/full-rate.py OUT` (TEST ONLY; Noah, 2026-12-22) runs it on one test host whose software encoder
   may run at 120: an iPhone Duo's 120 on a 120 Hz display (at least 110 frames a second encoded and sent), a 60 Hz
   monitor, the Virtual Desktop, its picture at another size and the Frame Rate limit at 60 and back, each with what the

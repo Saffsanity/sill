@@ -58,7 +58,7 @@ def main(out):
     finally:
         h.stop()
     shown = vd_lines(h, 2, 15)
-    verdict(len(only(shown, "made")) == 1 and "867×540 pt @2× at 60 Hz" in only(shown, "made")[0][1],
+    verdict(len(only(shown, "made")) == 1 and "867×540 pt @2× at 120 Hz" in only(shown, "made")[0][1],
             f"#576: made (said) once for the iPhone: {only(shown, 'made') or said(h, 2, 15)}")
     verdict(not only(shown, "removed"), f"#576: never removed in the 12 s the iPhone shows it: {only(shown, 'removed')}")
     gave = h.all(MADE_MAIN, 2, 15)
@@ -84,7 +84,7 @@ def main(out):
         h2.stop()
     verdict(bool(h2.all(r"^Test Virtual Desktop: its said display's steps: main-kept \(SILL_TEST_VD_STEPS\)")), "#535: the host says macOS's side is said")
     shown = vd_lines(h2, 2, 15)
-    verdict(len(only(shown, "made")) == 1 and "1346×800 pt @2× at 60 Hz" in only(shown, "made")[0][1] and not only(shown, "removed"),
+    verdict(len(only(shown, "made")) == 1 and "1346×800 pt @2× at 120 Hz" in only(shown, "made")[0][1] and not only(shown, "removed"),
             f"#535: made (said) once for the iPad, never removed in the 12 s it shows it: {shown or said(h2, 2, 15)}")
     refused = h2.all(MADE_MAIN, 2, 15)
     verdict(len(refused) == 1 and "did not take BenQ PD3420Q as the main one again (it answered yes and changed nothing); it stays as it is while a device shows it."

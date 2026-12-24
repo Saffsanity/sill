@@ -32,6 +32,8 @@ SCREEN_PX = "    public static let screenPixels: ClosedRange<Int> = 1...32768\n"
 SCREEN_SC = "    public static let screenScales: ClosedRange<Double> = 1...4\n"
 SCREEN_GUARD = ("        guard screenPixels.contains(s.pixelWidth), screenPixels.contains(s.pixelHeight),\n"
                 "              screenScales.contains(s.scale) else { return nil }\n")
+SCREEN_HZ = "        if let hz = s.hz, !screenRates.contains(hz) { s.hz = nil }\n"
+SCREEN_RATES = "    public static let screenRates: ClosedRange<Int> = 24...1000\n"
 SCREEN_HELD = "        held.screen = v.screen.flatMap { ViewportBounds.screen($0) }\n"
 LATE_MORE = "        let more = max(0, late ?? 0)\n"
 LATE_SUM = "        return count > Int.max - more ? Int.max : count + more\n"
@@ -93,6 +95,11 @@ MUTANTS = [
     ("SC4 a screen's scale never looked at", SCREEN_GUARD, SCREEN_GUARD.replace(",\n              screenScales.contains(s.scale) else", " else")),
     ("SC5 a screen sent as it is", SCREEN_HELD, "        held.screen = v.screen\n"),
     ("SC6 no screen ever sent", SCREEN_HELD, "        held.screen = nil\n"),
+    ("SC7 a screen's rate never looked at", SCREEN_HZ, ""),
+    ("SC8 a screen whose rate no screen has refused whole", SCREEN_HZ, SCREEN_HZ.replace("{ s.hz = nil }", "{ return nil }")),
+    ("SC9 a screen's rate from 0", SCREEN_RATES, SCREEN_RATES.replace("24...1000", "0...1000")),
+    ("SC10 a screen's rate to 100", SCREEN_RATES, SCREEN_RATES.replace("24...1000", "24...100")),
+    ("SC11 no rate ever taken", SCREEN_HZ, "        s.hz = nil\n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

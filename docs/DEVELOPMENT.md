@@ -517,20 +517,21 @@ once off console or when its switch is turned off, and at Quit
 (`HeadlessDesktopPolicy.Watch`). Its size is the
 device's (Noah, 2026-11-18): the panel of the device that asked for the Desktop,
 in its points at Retina, grown evenly to 800 points on its shorter side and held
-to 4096 (an iPad mini's 1133×744 is 1218×800), at that device's rate held to
-Frame Rate's limit; 1920×1080 at 60 when no device has sent its size
-(`VirtualDesktopSize`); it is never resized. The Desktop's rate is held to its
-refresh rate as to a stop's. When the stream wants a higher rate than the
-display has (a 120 Hz device after a 60 Hz one, a higher Frame Rate), the display
-goes up to it in place while the Mac is unlocked, as the Virtual Desktop does
-(`raiseHeadlessRate`, `VirtualDesktopSize.RateInPlace`); it never goes down. One
+to 4096 (an iPad mini's 1133×744 is 1218×800); 1920×1080 when no device has sent its size
+(`VirtualDesktopSize`); it is never resized. It refreshes as fast as the fastest
+connected device's own screen (`ViewportScreen.hz`: 120 Hz or 60; 120 for a device that
+does not say) whatever that device asks and whatever Frame Rate's limit is (since 2026-12-23,
+`VirtualDesktopSize.rate`, as the Virtual Desktop: an app on a display made at 30 Hz
+and raised goes on drawing at 30); the stream alone is held (`EvenCap`). Should a
+120 Hz device come to one made for a 60 Hz one, or macOS bring it up slower than a stream
+wants, it goes up in place while the Mac is unlocked (`raiseHeadlessRate`, `VirtualDesktopSize.RateInPlace`); it never goes down. One
 that will not take the rate stays as it is and is asked again once a device
 connects after the last one left. Sill.log: "Headless display: 120 Hz now (was 60
 Hz), in place in 318 ms: 1218×800 pt @2×."
 Sill's displays are told apart by role
 (`DesktopDisplays.role`): the stage's display is never the Desktop's. Sill.log:
 "Headless display: no real screen; looking again in 1.0 s before making one.",
-"Headless display: created 1218×800 pt @2× at 60 Hz (id 66) for iPad mini, its
+"Headless display: created 1218×800 pt @2× at 120 Hz (id 66) for iPad mini, its
 screen." (the mode it came up at, and what was asked when that differs), "…: a
 real screen works again; none made.", "…: the 2 screens are asleep, not gone;
 none made (a tap on a device wakes them).", "…: a display is online again;
@@ -558,7 +559,7 @@ Headless, on test hosts only (`--synthetic`, never Sill.app's own executable):
 `real asleep`, `standin`, `standin asleep`, `lid closed`, `screens asleep`), read
 at each change, with Sill's display only said to be made and removed; and
 `SILL_TEST_MAKE_GUARD=<folder>` gives it the guard in a folder of its own.
-`Scripts/headless-check/live.py OUT all` runs 28 scenarios on loopback test hosts
+`Scripts/headless-check/live.py OUT all` runs 29 scenarios on loopback test hosts
 (about 8 minutes; `swift build -c release` first), and
 `Tests/checks/virtual-display-api` and `virtual-desktop` check the rules. No agent
 or test makes a real display on a Mac someone uses: the steps that need one are
@@ -582,7 +583,12 @@ own pixels, made as a 2x desktop of that many, grown to at least 540 points
 a side and 800 on the longer, the least macOS keeps sharp, as Noah's probes
 P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
 540 on its side and 866 × 540 upright, the picture scaled; the size that works
-if macOS does not keep it) and rate, or the main display's mode,
+if macOS does not keep it), refreshing as fast as the fastest connected
+device's own screen (120 Hz, or 60 with only 60 Hz screens; 120 for a device that does
+not say) at every Frame Rate limit, unless another Refresh Rate was chosen (lowered in
+place, for a faster device that left once it has been away as long as the display itself
+waits; made again to be higher, about 3 seconds of the main display; the limit holds what is sent: of 120 refreshes every second or every fourth
+is taken, exactly, `EvenCap`), or the main display's mode,
 a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
 Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
@@ -608,10 +614,10 @@ that steps onto it takes it over, and so does the next device to ask for the
 Desktop on it once the one it was for has left. It is the same display as a
 Mac with no screen's (one display in two roles): with no real screen it is that
 display. Sill.log: "Desktop: display 3 of 3 (Virtual Desktop), asked by iPad
-mini.", "Virtual Desktop 1446×800 pt @2× at 60 Hz id 7: made in 412 ms for iPad
+mini.", "Virtual Desktop 1446×800 pt @2× at 120 Hz id 7: made in 412 ms for iPad
 mini (its picture: 1117×618 pt).", "Virtual Desktop: iPad mini hid its controls;
-followed in place in 320 ms: 1218×800 pt @2× at 60 Hz.", "Virtual Desktop: iPad
-mini turned; followed in place in 650 ms: 800×1218 pt @2× at 60 Hz." (with a
+followed in place in 320 ms: 1218×800 pt @2× at 120 Hz.", "Virtual Desktop: iPad
+mini turned; followed in place in 650 ms: 800×1218 pt @2× at 120 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
@@ -3302,7 +3308,15 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   the Frame Rate setting ("Settings from …: frame rate limit 120 → 60 fps"),
   by a display that refreshes at 60, or by the software encoder (StreamRate;
   a device's Stats for Nerds says which). `cap.complete` is how many pictures
-  changed in the second: a still screen gives one or two.
+  changed in the second: a still screen gives one or two. On a faster display of
+  the Mac's own (Frame Rate at 60 on a MacBook's 120 Hz screen) the capture is asked
+  for the stream's rate alone ("asked every 15.7 ms of a 120 Hz display, for 60 a
+  second"), to spare power. On the 120 Hz Virtual Desktop with Frame Rate at 60 it says
+  "one refresh in 2 taken (every 16.7 ms)" and `cap.leftOut` counts the rest;
+  `cap.gap 16.7/16.7` is the time between two taken, the second's average and
+  longest, which in motion are the same; `cap.held` counts those that waited for
+  their slot because nothing newer came: the last change of a movement, or an app
+  that draws beside the slots, for two of them.
 - Read the host's stats line. `enc.mailboxDrop` counts captured frames the
   encoder had no room for, so `enc.out` well under `cap.complete` with the
   difference in `enc.mailboxDrop` means the encoder takes longer than a frame

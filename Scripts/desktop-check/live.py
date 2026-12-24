@@ -238,7 +238,7 @@ def virtual(out):
     h = Host(out, "vd", env, args=["--virtual-desktop"])
     try:
         verdict(bool(h.all(r"^Test Virtual Desktop: this host can have it .* its grace 3 s\.")), "VD: the host says the hook and its 3 s grace")
-        verdict(bool(h.all(r"^Virtual Desktop on for this run \(Resolution: Match the device, Refresh Rate: Match the device\): ")),
+        verdict(bool(h.all(r"^Virtual Desktop on for this run \(Resolution: Match the device, Refresh Rate: Automatic\): ")),
                 "VD: --virtual-desktop's line, the device's size and rate")
         # A: two steps (DELL, then the Virtual Desktop), its turn held (a line after 1 s), back (nothing: the display has
         # that size), a turn and back within the settle (no line), a step away (its grace), back onto it (made again), a
@@ -268,9 +268,9 @@ def virtual(out):
     verdict(steps[:2] == ["Desktop: display 2 of 3 (DELL U2723QE)", "Desktop: display 3 of 3 (Virtual Desktop)"],
             f"VD: a step past the screens lands on it: {steps[:2]}")
     made = vd_lines(h, 4.5, 6.5)
-    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 60 Hz" in made[0][2]
+    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 120 Hz" in made[0][2]
             and "for iPad mini (its picture: 1133×744 pt)" in made[0][2],
-            f"VD: made (said) at the device's space (Full Screen's) grown to 800 points, 60 Hz: {made or said(h, 4.5, 6.5)}")
+            f"VD: made (said) at the device's space (Full Screen's) grown to 800 points, 120 Hz: {made or said(h, 4.5, 6.5)}")
     on_vd = streams(h, 4.5, 7)
     # Its size in points, as every test stop's test pattern (the capture scale's 1× on a test host; probe of 6329077e).
     verdict(bool(on_vd) and on_vd[0][:2] == (3, "Virtual Desktop") and on_vd[0][2] == "1218×800" and on_vd[0][3] == 60,
@@ -281,7 +281,7 @@ def virtual(out):
     # end, passed already). A turn and back within the settle: nothing.
     follows = h.all(r"^Virtual Desktop: iPad mini (turned|hid|showed|shows|'s picture)", 5, 15.5)
     def took(l):
-        m = re.search(r"followed in place in (\d+) ms: (\d+×\d+) pt @2× at 60 Hz\.$", l)
+        m = re.search(r"followed in place in (\d+) ms: (\d+×\d+) pt @2× at 120 Hz\.$", l)
         return (int(m.group(1)), m.group(2)) if m else None
     got = [(round(t, 1), took(l)) for t, l in follows]
     verdict(len(follows) == 2 and 8.8 <= follows[0][0] <= 10.8 and took(follows[0][1]) is not None and took(follows[0][1])[1] == "800×1218"
@@ -394,7 +394,7 @@ def in_place(out):
     verdict(bool(h.all(r"^Test Virtual Desktop: its said display's steps: switch-refused \(SILL_TEST_VD_STEPS\)")),
             "VD in place: the host says its said display's steps")
     made = vd_lines(h, 3, 6)
-    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 60 Hz" in made[0][2],
+    verdict(len(made) == 1 and made[0][1] == "made" and "1218×800 pt @2× at 120 Hz" in made[0][2],
             f"VD in place: made for the iPad mini: {made or said(h, 3, 6)}")
     back = h.all(r"^Virtual Desktop: iPad mini turned; ", 6, 11)
     verdict(len(back) == 1 and "not followed in place: macOS refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in " in back[0][1]
@@ -432,7 +432,7 @@ def in_place(out):
             "1218×800 pt @2×; removed it: the next one is made at 800×1218 pt." in gone[0][2] and "(TEST ONLY: none was made.)" in gone[0][2],
             f"VD stuck: the way back never landed: removed, never left at 1x: {gone or said(h, 6, 13)}")
     again = [x for x in vd_lines(h, 6, 18) if x[1] == "made"]
-    verdict(len(again) == 1 and bool(gone) and again[0][0] - gone[0][0] >= 2.95 and "800×1218 pt @2× at 60 Hz" in again[0][2],
+    verdict(len(again) == 1 and bool(gone) and again[0][0] - gone[0][0] >= 2.95 and "800×1218 pt @2× at 120 Hz" in again[0][2],
             f"VD stuck: made again at the turn by the Desktop that shows its stop, 3 s after: {again}")
     on_up = [x for x in streams(h, 12, 18) if x[1] == "Virtual Desktop"]
     verdict(bool(on_up) and on_up[-1][2] == "800×1218", f"VD stuck: the Desktop on it, upright: {on_up}")
@@ -471,7 +471,7 @@ def the_space(out):
         m = re.search(r"followed in place in (\d+) ms: " + re.escape(size) + r" pt @2× at (60|120) Hz\.$", l)
         return int(m.group(1)) if m else None
     made = vd_lines(h, 3, 6)
-    verdict(len(made) == 1 and made[0][1] == "made" and "1446×800 pt @2× at 60 Hz" in made[0][2]
+    verdict(len(made) == 1 and made[0][1] == "made" and "1446×800 pt @2× at 120 Hz" in made[0][2]
             and "for iPad mini (its picture: 1117×618 pt)" in made[0][2],
             f"VD space: made at the space with the controls showing, no bars (1117×618 → 1446×800): {made or said(h, 3, 6)}")
     on = [x for x in streams(h, 3, 6.9) if x[1] == "Virtual Desktop"]
