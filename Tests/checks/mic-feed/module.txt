@@ -1,0 +1,3 @@
+# Compiled as one module by ../module.py with main.swift: Foundation only.
+Sources/SillHost/MicrophoneFeedPolicy.swift
+Sources/SillHost/MicrophoneWatch.swift

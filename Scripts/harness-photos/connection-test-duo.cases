@@ -1,0 +1,21 @@
+# The Connection Test in Settings (docs/connection-test-plan.md) on the agents' Duo (iOS 27.1): its row, its page in each state,
+# All Figures, the slow link's warning with its button, large type, right to left, the book pose.
+#   Scripts/harness-photos.sh Scripts/harness-photos/connection-test-duo.cases
+cover-row        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection --pose=closed-upright
+cover-start      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest start --pose=closed-upright
+cover-running    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest running --pose=closed-upright
+cover-good       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good --pose=closed-upright
+cover-weak       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak --pose=closed-upright
+cover-figures    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest weak --pose=closed-upright
+cover-warning    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase linkbehind --pose=closed-upright
+cover-weak-ax3   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+flat-good        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good
+flat-weak        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak
+flat-cable       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest cable
+flat-away        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest away
+flat-streaming   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest streaming
+flat-older       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest older
+flat-figures     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good
+flat-weak-rtl    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES
+book-good        -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good --pose=book
+book-figures     -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good --pose=book

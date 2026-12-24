@@ -1,0 +1,12 @@
+# The mockups of a Small Trackpad on the Duo open flat (SmallTrackpadMock, `-SillSmallTrackpad`): upright, on its side, and
+# upright with a window the Mac does not fit to the picture's space, whose picture cannot grow.
+#   Scripts/harness-photos.sh Scripts/harness-photos/duo-small-trackpad.cases
+now-upright       -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 --wait=5
+under-upright     -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad under --wait=5
+beside-upright    -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad beside --wait=5
+corner-upright    -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad corner --wait=5
+now-side          -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 --pose=flat-landscape --wait=5
+under-side        -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad under --pose=flat-landscape --wait=5
+beside-side       -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad beside --pose=flat-landscape --wait=5
+corner-side       -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad corner --pose=flat-landscape --wait=5
+under-window      -SillLayout device -SillActive 102 -SillVideoSize 2400x1500 -SillPictureFill desktop -SillHardwareKeyboard 0 -SillSmallTrackpad under --pose=flat-portrait --wait=5

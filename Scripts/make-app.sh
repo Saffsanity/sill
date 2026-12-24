@@ -131,7 +131,7 @@ build_number="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 # Scripts/sign-update.sh signs a release only when its app names the commit of the tag whose trust it read.
 # "+changes" when the files that make Sill.app differ from that commit; nothing outside a git checkout.
 if built_from="$(git rev-parse --verify -q HEAD 2>/dev/null)"; then
-    [ -z "$(git status --porcelain -- Package.swift Sources Packaging design Scripts/make-app.sh 2>/dev/null)" ] || built_from="$built_from+changes"
+    [ -z "$(git status --porcelain -- Package.swift Sources Packaging design Scripts/make-app.sh Scripts/camera-stamp.sh 2>/dev/null)" ] || built_from="$built_from+changes"
     /usr/libexec/PlistBuddy -c "Add :SillCommit string $built_from" "$stage/Contents/Info.plist"
 fi
 # A nightly says so in its signed Info.plist (SillChannel = nightly): its update check orders by version, then
@@ -179,6 +179,18 @@ JSON
 fi
 cp "$icon_out"/compiled/* "$stage/Contents/Resources/" 2>/dev/null || true
 
+# Sill Microphone (docs/microphone-plan.md §3.2, §5.4): the Audio Server Plug-in, C, built for both
+# architectures whatever SILL_UNIVERSAL says (coreaudiod's driver service runs the Mac's own), into
+# Contents/Library/Audio, where Sill's Settings installs it from with the system's own password prompt.
+# Its version is the app's build number. Signed below, before the app, with the same identity.
+driver="$stage/Contents/Library/Audio/Sill Microphone.driver"
+mkdir -p "$driver/Contents/MacOS"
+cp Sources/SillMicrophone/Info.plist "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$driver/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$stage/Contents/Info.plist")" "$driver/Contents/Info.plist"
+xcrun clang -std=c11 -O2 -Wall -Wno-unused-parameter -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 -bundle \
+    -framework CoreFoundation -o "$driver/Contents/MacOS/Sill Microphone" Sources/SillMicrophone/SillMicrophone.c
+
 # Sill Camera inside (SILL_CAMERA_EXTENSION=1): the system extension bundle macOS activates for an app in /Applications,
 # Contents/Library/SystemExtensions/<its identifier>.systemextension, with the app's version and build. It is signed
 # below, before the app, with its own entitlements: the App Sandbox (macOS runs no camera extension without it) and the
@@ -192,6 +204,10 @@ if [ "$camera" = 1 ]; then
     cp Packaging/CameraExtension-Info.plist "$ext/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)" "$ext/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$ext/Contents/Info.plist"
+    # What it is built from, as one hash that no build number, version or commit goes into (docs/camera-plan.md §25):
+    # Sill for Mac keeps the Sill Camera already installed while the two have the same one.
+    cam_archs="$(lipo -archs "$ext/Contents/MacOS/$cam_exe")"
+    cam_stamp="$(Scripts/camera-stamp.sh --write "$ext/Contents/Info.plist" $cam_archs)"
     # Sill for Mac feeds Sill Camera through a camera device's stream, which macOS may count as using a camera
     # (docs/camera-plan.md §17, V2, open until Noah's first try): the words macOS shows if it asks, so the ask can never
     # end Sill for want of them. Sill asks for no camera itself, and never uses this Mac's own.
@@ -282,6 +298,15 @@ if [ "$release" = 1 ]; then
             ents="$prof_dir/camera.entitlements"
             camera_note="this build can install it (com.apple.developer.system-extension.install, com.apple.security.device.camera)"
         fi
+        # The game controllers Sill makes for a device's controller (ControllerPermission) need Apple's HID Virtual
+        # Device entitlement, com.apple.developer.hid.virtual.device, which only a profile with that capability grants
+        # (Apple assigned it on 2026-12-23): asked for only then, so a build with an older profile still signs, and
+        # says it can't make game controllers.
+        if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.hid.virtual.device' "$prof_dir/prof.plist" 2>/dev/null)" = true ]; then
+            if [ "$ents" != "$prof_dir/camera.entitlements" ]; then cp "$ents" "$prof_dir/hid.entitlements"; ents="$prof_dir/hid.entitlements"; fi
+            /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.hid.virtual.device bool true' "$ents"
+            echo "Game controllers: this build can make them (com.apple.developer.hid.virtual.device)."
+        fi
         # Every entitlement the file asks for, by the file's own list of them, so one added later is
         # checked too: an app signed with one the profile does not grant is killed at launch like
         # the rest (taskgated "Unsatisfied entitlements: com.apple.developer.icloud-services",
@@ -356,6 +381,7 @@ if [ "$release" = 1 ]; then
         # ._embedded.provisionprofile with the download's quarantine record); a file cat writes gets
         # none of them (measured 2026-09-27).
         cat "$profile" > "$stage/Contents/embedded.provisionprofile"
+        codesign --force --options runtime --timestamp --sign "$identity" "$driver"
         sign_camera --options runtime --timestamp
         codesign --force --options runtime --timestamp --entitlements "$ents" --sign "$identity" "$stage"
         # After signing: the certificate that signed it must be one the profile lists. A profile
@@ -383,20 +409,28 @@ if [ "$release" = 1 ]; then
         fi
         keychain_note="data-protection keychain (access group $group)"
     else
+        codesign --force --options runtime --timestamp --sign "$identity" "$driver"
         sign_camera --options runtime --timestamp
         codesign --force --options runtime --timestamp --sign "$identity" "$stage"
         keychain_note="login keychain (no provisioning profile at '$profile'; to harden the identity keychain, mint one — docs/release-checklist.md)"
     fi
 else
     # get-task-allow lets lldb and Xcode's Attach to Process attach to the hardened app.
+    codesign --force --options runtime --timestamp=none --sign "$identity" "$driver"
     sign_camera --options runtime --timestamp=none
     codesign --force --options runtime --timestamp=none --entitlements Packaging/SillDebug.entitlements --sign "$identity" "$stage"
     keychain_note="login keychain (a development build has no keychain-access-groups entitlement)"
 fi
-codesign --verify --strict "$stage"
+codesign --verify --strict "$driver"
+codesign --verify --strict --deep "$stage"
 if [ "$camera" = 1 ]; then
     codesign --verify --strict "$ext"
-    codesign --verify --strict --deep "$stage"
+    # Every build of it, a release's in CI too: signed with the stamp its sources give, worked out again here.
+    if [ "$(/usr/libexec/PlistBuddy -c 'Print :SillCameraStamp' "$ext/Contents/Info.plist" 2>/dev/null)" != "$(Scripts/camera-stamp.sh $cam_archs)" ]; then
+        rm -rf "$stage"
+        echo "error: Sill Camera is not signed with its sources' stamp (Scripts/camera-stamp.sh): every update of Sill would replace it, or one that changes it would not." >&2
+        exit 1
+    fi
 fi
 # Who signed it, read from the signature: the leaf certificate's name, empty for ad hoc.
 signer="$(codesign -dv --verbose=2 "$stage" 2>&1 | sed -n 's/^Authority=//p' || true)"
@@ -413,6 +447,7 @@ echo "Built $app, version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVers
 echo "  identity keychain: ${keychain_note:-login keychain}"
 if [ "$camera" = 1 ]; then
     echo "  Sill Camera: inside; ${camera_note:-this build cannot install it (no System Extension capability in its signature)}"
+    echo "  Sill Camera's stamp: $cam_stamp (Sill keeps an installed Sill Camera that has the same)"
 fi
 codesign -d -r- "$app" 2>&1 | sed -n 's/^# *designated => /  designated requirement: /p; s/^designated => /  designated requirement: /p'
 

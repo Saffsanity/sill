@@ -1,4 +1,5 @@
 import AppKit
+import CameraFeed
 import Combine
 import SwiftUI
 import SillHostCore
@@ -117,6 +118,9 @@ private struct GeneralPane: View {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
             }
+            // How Sill shows on this Mac, beside whether it starts with it (issue #495): at once, no restart.
+            MenuBarIconSection(follows: $settings.menuBarIconFollows, chosen: $settings.menuBarIconChosen,
+                               shown: settings.menuBarIcon, said: settings.deviceIcons.latest?.icon, device: model.menuBarIconDevice)
             Section {
                 LabeledContent("Running from") {
                     Text(Bundle.main.bundlePath)
@@ -131,12 +135,19 @@ private struct GeneralPane: View {
                 }
             }
             Section {
+                // This Mac's name for Sill (docs/names-plan.md): empty is the computer name. Saved on Return or on
+                // leaving the field, never each keystroke, so devices and the network see one rename.
+                MacNameField(name: $settings.macName, computer: StreamCoordinator.computerName)
                 LabeledContent("Visible on your network as") { Text(networkName) }
+                if let clash = MacNameWords.clash(wanted: model.coordinator?.macName ?? StreamCoordinator.computerName,
+                                                  registered: registeredName) {
+                    Text(clash).font(.callout).foregroundStyle(.orange)
+                }
             } footer: {
-                HStack(spacing: 4) {
-                    Text("This is the Mac’s name.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                // The footnote from the leading edge, then the link to the computer name under it (one line beside
+                // it wrapped and centred the footnote).
+                VStack(alignment: .leading, spacing: 4) {
+                    Footnote(MacNameWords.footnote(computer: StreamCoordinator.computerName))
                     Button("Change It in Sharing Settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Sharing-Settings.extension") {
                             NSWorkspace.shared.open(url)
@@ -144,7 +155,6 @@ private struct GeneralPane: View {
                     }
                     .buttonStyle(.link)
                     .font(.footnote)
-                    Spacer(minLength: 0)
                 }
             }
             // Beside the name devices see: the macOS firewall keeping them out (FirewallRule), only
@@ -155,11 +165,8 @@ private struct GeneralPane: View {
             // How devices reach this Mac, so beside its name on the network. Applies at once without
             // restarting the stream (the listener is replaced); enabled in test pattern mode too,
             // where it is saved and changes only the listener.
-            Section {
-                Toggle("Direct wireless connection", isOn: $settings.config.directWireless)
-            } footer: {
-                Footnote("Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, this Mac’s Wi\u{2011}Fi keeps stepping away from your network, so streaming over Wi\u{2011}Fi can stutter. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off.")
-            }
+            DirectWirelessSection(on: $settings.config.directWireless, hint: settings.directHintDue,
+                                  answer: { settings.answerDirectHint(turnOff: $0) })
             // The clipboard both ways (HostClipboard): at once, no restart. Each device has its own
             // switch too. macOS's answer is read with the permissions (once a second while this pane
             // shows, and when Sill becomes active), never in a preview.
@@ -170,6 +177,8 @@ private struct GeneralPane: View {
             // Files from devices (FileHub, docs/files-plan.md §9): at once, no restart; off stops every transfer.
             FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder,
                          removableVolumes: model.permissions.removableVolumes)
+            // The Sill Folder (FolderSync, docs/files-sync-plan.md): at once, no restart; off unless turned on.
+            SyncFolderSection(syncFolder: $settings.config.syncFolder)
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {
@@ -212,6 +221,12 @@ private struct GeneralPane: View {
         }
     }
 
+    /// The name the network registered, while it advertises.
+    private var registeredName: String? {
+        if case .advertising(let name) = (model.coordinator?.status.snapshot ?? HostStatusSnapshot()).network { return name }
+        return nil
+    }
+
     private var networkName: String {
         let snapshot = model.coordinator?.status.snapshot ?? HostStatusSnapshot()
         switch snapshot.network {
@@ -220,6 +235,59 @@ private struct GeneralPane: View {
         case .failed: return "Not visible (the listener failed)"
         case .waiting: return "Not yet (waiting for the network)"
         case .starting, .registering: return "Registering…"
+        }
+    }
+}
+
+// MARK: The Mac's name
+
+/// Settings › General's Name: this Mac's name for Sill, the computer name as its placeholder. Return or leaving the
+/// field saves it (HostSettings.macName); Esc puts back what is saved.
+private struct MacNameField: View {
+    @Binding var name: String
+    let computer: String
+    @State private var draft: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("Name", text: Binding(get: { draft ?? name }, set: { draft = $0 }), prompt: Text(computer))
+            .focused($focused)
+            .onSubmit(commit)
+            .onExitCommand { draft = nil }
+            .onChange(of: focused) { _, now in if !now { commit() } }
+    }
+
+    private func commit() {
+        guard let d = draft else { return }
+        draft = nil
+        name = NameRules.macName(d)
+    }
+}
+
+// MARK: Direct Wireless Connection
+
+/// The switch, what it does and costs under it (it rests while a device is connected another way, DirectRest), and, once it
+/// has been on for two weeks with no device connected directly, the hint with its two answers (DirectUse). Drawn alone in the
+/// previews with and without the hint.
+struct DirectWirelessSection: View {
+    @Binding var on: Bool
+    let hint: Bool
+    let answer: (_ turnOff: Bool) -> Void
+
+    var body: some View {
+        Section {
+            Toggle("Direct wireless connection", isOn: $on)
+            if hint {
+                Text(DirectWirelessWords.hint)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button(DirectWirelessWords.turnOff) { answer(true) }
+                    Button(DirectWirelessWords.keepOn) { answer(false) }
+                }
+            }
+        } footer: {
+            Footnote(DirectWirelessWords.footnote)
         }
     }
 }
@@ -359,7 +427,7 @@ struct FilesSection: View {
                 Warning(refused)
             }
         } footer: {
-            Footnote("A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
+            Footnote("A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
         }
     }
 
@@ -379,6 +447,28 @@ struct FilesSection: View {
             if let why = FileStore.refusal(forFolder: url) { refusal = why; return }
             refusal = nil
             folderPath = url.standardizedFileURL == FileStore.defaultDestination.standardizedFileURL ? nil : url.path
+        }
+    }
+}
+
+/// Sync the Sill Folder with Devices (FolderSync, docs/files-sync-plan.md §3): the switch, Show in Finder (which
+/// makes ~/Sill Folder if it is missing: in the home folder, so macOS asks nothing) and the footnote. Off unless
+/// turned on; each device has its own switch too.
+struct SyncFolderSection: View {
+    @Binding var syncFolder: Bool
+
+    var body: some View {
+        Section {
+            Toggle(SyncCopy.macSwitch, isOn: $syncFolder)
+            HStack(spacing: 8) {
+                Button("Show in Finder") {
+                    let folder = FolderSync.Places.standard.folder
+                    try? SyncDisk(folder: folder).prepare()
+                    NSWorkspace.shared.activateFileViewerSelecting([folder])
+                }
+            }
+        } footer: {
+            Footnote(SyncCopy.macFootnote)
         }
     }
 }
@@ -535,8 +625,7 @@ private struct StreamingPane: View {
         Form {
             Section {
                 Picker("Frame rate limit", selection: $settings.config.maxFPS) {
-                    Text("60 fps").tag(60)
-                    Text("120 fps").tag(120)
+                    ForEach(SettingsChoices.maxFPS, id: \.self) { Text("\($0) fps").tag($0) }   // 30 too since 0.7.1 (#489)
                 }
                 .pickerStyle(.segmented)
                 Picker("Quality", selection: $settings.config.bitrate) {
@@ -587,10 +676,22 @@ private struct StreamingPane: View {
             } footer: {
                 Footnote("Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded.")
             }
+            // Devices' game controllers (PadHub, docs/game-controller-plan.md), a beta: at once, no restart; off removes
+            // every player.
+            ControllersSection(on: $settings.config.deviceControllers, canMake: PadEntitlement.present(),
+                               players: model.coordinator?.status.snapshot.controllerPlayers ?? [])
+            // A device's microphone as Sill Microphone (docs/microphone-plan.md §7), a beta, off unless turned on: the
+            // switch, and while it is on, what Sill Microphone needs and the button that does it.
+            MicrophoneSection(on: $settings.config.deviceMicrophone,
+                              state: model.coordinator?.status.snapshot.microphoneSetup ?? .unavailable,
+                              busy: model.microphoneInstaller.busy,
+                              failure: model.microphoneInstaller.failure ?? model.coordinator?.status.snapshot.microphoneTrouble) { action in
+                model.microphoneInstaller.run(action)
+            }
             // Sill Camera (docs/camera-plan.md §10, step 8), after Send audio as the 2026-11-18 overview's Q15 places it:
             // off by default, and off asks nothing of macOS; on, Sill asks macOS to activate Sill Camera and says here
             // what it needs. At once, no restart.
-            CameraSection(on: $settings.config.deviceCamera, state: model.cameraState, macOS: CameraExtensionManager.macOS,
+            CameraSection(on: $settings.config.deviceCamera, fills: $settings.config.cameraFillsUpright, state: model.cameraState, macOS: CameraExtensionManager.macOS,
                           actions: CameraSection.Actions(open: { CameraExtensionManager.open($0) },
                                                          tryAgain: { model.camera.tryAgain() },
                                                          remove: { model.removeSillCamera() }))
@@ -614,6 +715,8 @@ private struct StreamingPane: View {
 /// Camera…. Plain values in, so the previews draw every state (DebugHooks); the buttons only call back.
 struct CameraSection: View {
     @Binding var on: Bool
+    /// Crop an upright picture to fill the frame, shown while the switch above it is on.
+    @Binding var fills: Bool
     let state: CameraExtensionState
     let macOS: Int
     var actions = Actions()
@@ -652,10 +755,14 @@ struct CameraSection: View {
                     }
                 }
             }
+            if on { Toggle(CameraFitPolicy.Copy.toggle, isOn: $fills) }
         } header: {
             Text(CameraExtensionPolicy.Copy.header)
         } footer: {
-            Footnote(CameraExtensionPolicy.Copy.footnote)
+            VStack(alignment: .leading, spacing: 8) {
+                Footnote(CameraExtensionPolicy.Copy.footnote)
+                if on { Footnote(CameraFitPolicy.Copy.footnote) }
+            }
         }
     }
 }
@@ -674,6 +781,11 @@ private struct VirtualDisplayPane: View {
         Form {
             Section {
                 Toggle("Stream from a virtual display", isOn: $settings.config.virtualDisplay)
+                // Whichever way a window streams (issue #518): on the virtual display, or sized where it is.
+                Toggle(isOn: $settings.config.fillPicture) {
+                    Text(FillPictureWords.macSwitch)
+                    Text(FillPictureWords.macNote)
+                }
             } footer: {
                 Footnote("Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill.")
             }
@@ -710,7 +822,7 @@ private struct VirtualDisplayPane: View {
             // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; HostConfig.virtualDesktop, off
             // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
             // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
-            VirtualDesktopSection(on: $settings.config.virtualDesktop, apps: $settings.config.virtualDesktopApps,
+            VirtualDesktopSection(on: $settings.config.virtualDesktop,
                                   wait: $settings.config.virtualDesktopWait,
                                   size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
@@ -759,16 +871,16 @@ private struct VirtualDisplayPane: View {
 /// Settings › Displays' Virtual Desktop section: the switch, the size and rate the person may choose (This device by
 /// default), and what it is doing now (VirtualDesktopWords: every sentence that names it). Resolution's Custom… (part B of
 /// 2026-11-25; Noah, 2026-11-24: custom sizes and rates "up to 2x native resolution of device panel and 120Hz"): a width
-/// and a height in pixels, Retina or not, a rate of 24 to 120 Hz (none: the device's), refused with one sentence over the
+/// and a height in pixels, Retina or not, a rate of 24 to 120 Hz (none: Automatic), refused with one sentence over the
 /// largest budget among the devices this Mac knows (VirtualDesktopBudget), each known device's line beside it (as it is,
-/// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Under the switch, Open apps on
-/// the Virtual Desktop (HostConfig.virtualDesktopApps, on by default; Noah, 2026-11-29): disabled while the Virtual Desktop is
-/// off, which it needs, its footnote after the section's own. Under it, Keep it after no device shows it (HostConfig
+/// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Open apps on the Virtual
+/// Desktop's row (HostConfig.virtualDesktopApps, 2026-11-29) is gone: a device's own Bring Windows to the Desktop took its
+/// place (Noah, 2026-12-15), and the footnote after the section's own says it (DesktopPick.macFootnote); the setting stays,
+/// unseen, for devices on Sill 0.7.x. Under the switch, Keep it after no device shows it (HostConfig
 /// .virtualDesktopWait: 5 seconds by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after
 /// the last device leaves, disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen.
 struct VirtualDesktopSection: View {
     @Binding var on: Bool
-    @Binding var apps: Bool
     @Binding var wait: HostConfig.VirtualDesktopWait
     @Binding var size: String
     @Binding var hz: Int
@@ -791,10 +903,10 @@ struct VirtualDesktopSection: View {
 
     /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
     /// size in use when it is one typed, else empty.
-    init(on: Binding<Bool>, apps: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+    init(on: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
          snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
          draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
-        _on = on; _apps = apps; _wait = wait; _size = size; _hz = hz
+        _on = on; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
         _customOpen = State(initialValue: draft != nil || typed != nil)
@@ -807,8 +919,6 @@ struct VirtualDesktopSection: View {
     var body: some View {
         Section {
             Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
-            Toggle(VirtualDesktopWords.appsMacSwitch, isOn: $apps)
-                .disabled(!on)
             Picker(VirtualDesktopWords.waitMacPicker, selection: $wait) {
                 ForEach(HostConfig.VirtualDesktopWait.allCases, id: \.self) { choice in
                     Text(VirtualDesktopWords.waitChoice(seconds: choice.rawValue)).tag(choice)
@@ -845,7 +955,7 @@ struct VirtualDesktopSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
-                Footnote(VirtualDesktopWords.appsMacFootnote)
+                Footnote(DesktopPick.macFootnote)
                 Footnote(VirtualDesktopWords.pickersFootnote)
                 if !customOpen, Self.wide(size) { Footnote(VirtualDesktopWords.wideFootnote) }
             }
@@ -883,7 +993,7 @@ struct VirtualDesktopSection: View {
         Toggle("Retina (half as many points each way)", isOn: $retina)
         LabeledContent("Refresh Rate") {
             HStack(spacing: 6) {
-                TextField("Device’s", text: $rateText, prompt: Text("Device’s")).labelsHidden().frame(width: 72).multilineTextAlignment(.trailing)
+                TextField("Automatic", text: $rateText, prompt: Text("Automatic")).labelsHidden().frame(width: 84).multilineTextAlignment(.trailing)
                 Text("Hz")
             }
         }
@@ -1016,14 +1126,30 @@ private struct PermissionsPane: View {
                         permissions.requestSystemAudio()
                     }
                 }
+                // AGENT-RULES rule 16: Sill Microphone, while Use iPhone and iPad microphones is on or it is installed.
+                let mic = model.coordinator?.status.snapshot.microphoneSetup ?? .unavailable
+                if MicrophoneSetup.Copy.rowShown(switchOn: model.settings.config.deviceMicrophone, mic) {
+                    MicrophoneRow(state: mic, busy: model.microphoneInstaller.busy != nil) {
+                        switch mic {
+                        case .setUp: model.microphoneInstaller.openSoundSettings()
+                        case .notLoaded: model.microphoneInstaller.run(.restart)
+                        case .missing, .old: model.microphoneInstaller.run(.install)
+                        case .unavailable: break
+                        }
+                    }
+                }
                 // AGENT-RULES rule 16: Removable Volumes, for the Apps list's external drives (#370) and a files folder on one (#391).
                 RemovableVolumesRow(access: permissions.removableVolumes) {
                     permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
                 }
+                // AGENT-RULES rule 16: Game Controllers, Apple's approval for devices' controllers (PadHub).
+                ControllersRow(canMake: PadEntitlement.present()) {
+                    if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
+                }
                 // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
                 // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
                 CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
-                                    explanation: CameraExtensionPolicy.RowCopy.extensionExplanation,
+                                    explanation: CameraExtensionPolicy.extensionExplanation(model.cameraState, macOS: CameraExtensionManager.macOS),
                                     row: CameraExtensionPolicy.extensionRow(model.cameraState, macOS: CameraExtensionManager.macOS)) {
                     CameraExtensionManager.open($0)
                 }
@@ -1091,6 +1217,52 @@ struct PermissionRow: View {
         } label: {
             Text(title)
             Text(explanation)
+        }
+    }
+}
+
+/// Game Controllers' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow: "Allowed" for a
+/// version of Sill that carries Apple's approval, else plain words; the button opens System Settings › Game
+/// Controllers either way (ControllerPermission). DebugHooks draws it in each state.
+struct ControllersRow: View {
+    let canMake: Bool
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                switch ControllerPermission.status(canMake: canMake) {
+                case .allowed:
+                    Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .words(let words):
+                    Text(words)
+                        .foregroundStyle(.secondary)
+                }
+                Button(ControllerPermission.openSettings, action: open)
+            }
+        } label: {
+            Text(ControllerPermission.title)
+            Text(ControllerPermission.explanation)
+        }
+    }
+}
+
+/// Settings › Streaming's game controllers: the switch, what is missing or who plays, and the footnote
+/// (ControllerPermission's words).
+struct ControllersSection: View {
+    @Binding var on: Bool
+    let canMake: Bool
+    let players: [String]
+
+    var body: some View {
+        Section {
+            Toggle(ControllerPermission.toggle, isOn: $on)
+            if let line = ControllerPermission.line(on: on, canMake: canMake, players: players) {
+                if ControllerPermission.lineWarns(on: on, canMake: canMake) { Warning(line) } else { Text(line).foregroundStyle(.secondary) }
+            }
+        } footer: {
+            Footnote(ControllerPermission.footnote)
         }
     }
 }

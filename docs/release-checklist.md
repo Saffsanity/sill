@@ -129,7 +129,7 @@ serves the root or `/docs`, never `/site`. So:
       after the release whose builds the change describes (part 2, the last item):
 - Words on main for a release not out yet are marked: each block sits between `<!-- Name: …`
   and `<!-- /Name -->` (the Remote Access markers are another matter: they stay, for a build
-  without it). None is open since 0.7.0: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
+  without it). Open since 0.7.0: `Full screen on the Mac` (support.html, #422). 0.6.0 (2026-11-02) shipped the words of the Clipboard,
   Keyframe, Display wake, Other languages, Sound, Tiles, Reverse Scrolling, Pairing window,
   Virtual Display, Aa Off, Thumbnail hold, Firewall, Tour 0.6, Locked Mac and Pinch zoom markers,
   and its words commit (7871d5c) took their marker lines out of `site/` and kept the words; 0.6.1
@@ -1567,7 +1567,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
   "Included usage alerts" mail you at 90% and 100% of them.
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
-- One CI run takes about 10 minutes (under 15): about $0.60 once the included minutes are gone,
+- One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
+  136): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
   use a week's share; making the repository public ends the question. A verify-only release

@@ -23,7 +23,9 @@ import Foundation
 // The ISO keyboards' two extra keys (ISOKeys, asked for by mail, 2026-11-29): the Mac's keys for them
 // (KeyStrokes.virtualKeys), and on the device ⌥ with them typed by iPadOS for a Mac without them and a
 // key for one with them (ForwardedKeys.isoTyped), modelled with a Mac from before them, which drops them
-// (`Mac.isoKeys`, `keysBefore`).
+// (`Mac.isoKeys`, `keysBefore`). A JIS keyboard's Kana and Eisu (LanguageKeys, #480): the Mac's keys for them,
+// and on the device a key only while the Mac types the characters and has them (`Mac.languageKeys`).
+// iPadOS's menus Sill takes out of its main menu (ForwardedKeys.menusTakenOut, #503).
 //
 // Compiled with Sources/StreamProtocol and Sources/SillHost/KeyStrokes.swift, iOSClient/KeyChords.swift
 // and iOSClient/TextComposition.swift as one module (-package-name sill), as build.sh does.
@@ -70,8 +72,11 @@ let kCmd: UInt16 = 55, kRCmd: UInt16 = 54, kShift: UInt16 = 56, kOpt: UInt16 = 5
 /// The ISO keyboards' two extra keys (ISOKeys): Non-US \ (Apple's ISO keyboards' key left of 1: º on a Spanish one,
 /// ⌥º its backslash) and Non-US #.
 let uNonUSBackslash: UInt16 = 0x64, uNonUSHash: UInt16 = 0x32, uBackslash: UInt16 = 0x31, uGrave: UInt16 = 0x35
-/// The keys of every Sill for Mac before the ISO keyboards' two (2026-11-29): KeyStrokes' table without them.
-let keysBefore = KeyStrokes.virtualKeys.filter { !ISOKeys.usages.contains($0.key) }
+/// The keys of every Sill for Mac before the ISO keyboards' two (2026-11-29): KeyStrokes' table without them, and
+/// without Kana and Eisu (LanguageKeys, 2026-12-15), which no Mac before had either.
+let keysBefore = KeyStrokes.virtualKeys.filter { !ISOKeys.usages.contains($0.key) && !LanguageKeys.usages.contains($0.key) }
+/// A JIS keyboard's Kana (LANG1) and Eisu (LANG2): LanguageKeys.
+let uKana: UInt16 = 0x90, uEisu: UInt16 = 0x91
 
 func key(_ usage: UInt16, _ down: Bool, _ modifiers: UInt64 = 0) -> InputEvent {
     .key(hidUsage: usage, down: down, modifiers: modifiers)
@@ -114,6 +119,9 @@ struct Mac {
     /// Whether this Mac has the ISO keyboards' two extra keys (ISOKeys, from 2026-11-29): one before has no key
     /// for them (`keysBefore`), so it posts nothing for them and nothing changes, as for any key it lacks.
     var isoKeys = true
+    /// Whether this Mac has a JIS keyboard's Kana and Eisu (LanguageKeys, from 2026-12-15): one before has no key
+    /// for them and drops them.
+    var languageKeys = true
     /// The key events this Mac dropped: a usage it has no key for.
     var dropped: [InputEvent] = []
     /// The HID state table's flags: the last keyboard event's.
@@ -180,13 +188,15 @@ struct Mac {
         let d = ObjectIdentifier(c)
         switch e {
         case .key(let usage, let isDown, let modifiers):
-            guard isoKeys || !ISOKeys.usages.contains(usage),
+            guard isoKeys || !ISOKeys.usages.contains(usage), languageKeys || !LanguageKeys.usages.contains(usage),
                   let strokes = keys.key(usage: usage, down: isDown, modifiers: modifiers, from: d) else { dropped.append(e); return }
             for s in strokes { post(s) }
         case .text(let string):
             for s in keys.text(from: d) { post(s) }
-            for _ in string { log.append(.text); table = 0; real = 0 }   // a character's down, with no flags
+            for _ in string { log.append(.text); table = 0; real = 0 }   // a character (TypedKeys): no flag left after it
             judge("after text")
+        case .inputSource: break                                     // not a key (Tests/checks/hardware-keys)
+        case .specialKey: break                                      // macOS's own keys (Tests/checks/special-keys)
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))
             let stray = table & (modifierBits | fn) & ~accounted
@@ -224,8 +234,8 @@ check(KeyStrokes.flags(fromDevice: (1 << 21) | (1 << 24) | 0xFFFF | (1 << 23)) =
 check(KeyStrokes.flags(fromDevice: 0x1F_0000 | (1 << 21)) == capsLock | modifierBits, "all five, nothing else")
 check(command == 0x10_0000 && shift == 0x02_0000 && control == 0x04_0000 && option == 0x08_0000 && capsLock == 0x01_0000,
       "CGEventFlags' masks")
-check(KeyStrokes.virtualKeys.count == 84 && keysBefore.count == 82,
-      "84 keys a device can send: the 82 every Sill for Mac has and the ISO keyboards' two (got \(KeyStrokes.virtualKeys.count))")
+check(KeyStrokes.virtualKeys.count == 86 && keysBefore.count == 82,
+      "86 keys a device can send: the 82 every Sill for Mac has, the ISO keyboards' two, Kana and Eisu (got \(KeyStrokes.virtualKeys.count))")
 let modifierKeycodes: [(UInt16, UInt16)] = [(uLCtrl, 59), (uLShift, 56), (uLOpt, 58), (uLCmd, 55), (uRCtrl, 62), (uRShift, 60), (uROpt, 61), (uRCmd, 54)]
 check(modifierKeycodes.allSatisfy { KeyStrokes.virtualKeys[$0.0] == $0.1 }, "the eight modifier keys' keycodes")
 check(KeyStrokes.virtualKeys[uSpace] == kSpace && KeyStrokes.virtualKeys[uEsc] == kEsc && KeyStrokes.virtualKeys[0x04] == 0
@@ -244,6 +254,13 @@ check(KeyStrokes.virtualKeys[uGrave] == 50, "the grave accent's key stays 50 (kV
 check(ISOKeys.usages == [0x32, 0x64] && ISOKeys.nonUSHash == 0x32 && ISOKeys.nonUSBackslash == 0x64, "the ISO keyboards' two usages")
 check(ISOKeys.usages.allSatisfy { keysBefore[$0] == nil && KeyStrokes.virtualKeys[$0] != nil },
       "the ISO keys: keys of this Mac, of none before it")
+// A JIS keyboard's Kana and Eisu (#480: "pressing Eisu or Kana does nothing on the Mac"): the Mac keys macOS makes of
+// LANG1 and LANG2 from a keyboard plugged into it, kVK_JIS_Kana (104) and kVK_JIS_Eisu (102), as the reporter named them.
+check(KeyStrokes.virtualKeys[uKana] == 104, "Kana (LANG1, 0x90) is the Mac's key 104, kVK_JIS_Kana")
+check(KeyStrokes.virtualKeys[uEisu] == 102, "Eisu (LANG2, 0x91) is the Mac's key 102, kVK_JIS_Eisu")
+check(LanguageKeys.usages == [0x90, 0x91] && LanguageKeys.kana == 0x90 && LanguageKeys.eisu == 0x91, "Kana's and Eisu's usages")
+check(LanguageKeys.usages.allSatisfy { keysBefore[$0] == nil && KeyStrokes.virtualKeys[$0] != nil },
+      "Kana and Eisu: keys of this Mac, of none before it")
 let modifierFlags: [(UInt16, UInt64)] = [(uLCtrl, control), (uLShift, shift), (uLOpt, option), (uLCmd, command),
                                          (uRCtrl, control), (uRShift, shift), (uROpt, option), (uRCmd, command)]
 check(KeyStrokes.modifierKeys.count == 8 && modifierFlags.allSatisfy { KeyStrokes.modifierKeys[$0.0] == $0.1 },
@@ -782,7 +799,8 @@ struct Glue {
                 log.append("key \(s.virtualKey) \(s.down ? "down" : "up") (\(names(s.flags)))")
             }
         case .text: log.append("text")
-        case .scroll, .scrollGesture, .magnify, .rotate: log.append("scroll")
+        case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append("scroll")
+        case .specialKey: log.append("special key")
         }
     }
     mutating func send(_ events: [InputEvent], placed: Bool, from c: Conn) { for e in events { input(e, placed: placed, from: c) } }
@@ -924,7 +942,8 @@ struct Board {
         case .text:
             for s in keys.text(from: d) { post(s, for: d) }
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
-        case .scroll, .scrollGesture, .magnify, .rotate: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
+        case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
+        case .specialKey: posted.append(Posted(what: "special key", device: d, up: false, thing: "special key"))
         }
     }
     /// A gesture's shortcut (InputInjector.chord): none of a device's keys, down and up at once.
@@ -1718,7 +1737,8 @@ struct OldMac {
             log.append(.key(k, isDown, f)); table = f
             if isDown { down[k] = f } else { down[k] = nil }
         case .text: log.append(.text); table = 0
-        case .pointer, .scroll, .scrollGesture, .magnify, .rotate: log.append(.pointer(table))
+        case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append(.pointer(table))
+        case .specialKey: break         // no Mac from before the fix hears of one
         }
     }
     mutating func send(_ events: [InputEvent]) { for e in events { input(e) } }
@@ -1905,6 +1925,108 @@ do {
           "⌃⇧↓ held as the row goes: ↓, ⇧ and ⌃ up")
     check(h.touchUp(uDown, at: 1.5).isEmpty, "the release after: nothing")
 }
+// A quick tap in a row that slides (PhoneKeyStrip): the scroll view keeps the touch back until it has lifted, so the
+// Button's action is told first, and the press after it, begun and ended at once. One tap is one press, in that order
+// and in the usual one.
+do {
+    let ctrl = KeyModifiers.control
+    // Noah's iPhone Duo, 2026-12-24 01:35, → with Control locked: its action at 88691.930, its press at .932.
+    var h = HeldCap()
+    check(h.activated(uRight, latched: ctrl, at: 88691.930) == KeyChord.press(uRight, with: ctrl), "a quick tap's action, told first: ⌃→ whole")
+    check(h.touchDown(uRight, latched: ctrl, at: 88691.932).isEmpty && h.touchUp(uRight, at: 88691.932).isEmpty && h.down == nil,
+          "its press, told 2 ms later: nothing, begun or ended")
+    // The next quick tap, 0.65 s and 0.15 s on (the fastest finger): each its own press, never taken for the last one's end.
+    for later in [0.65, 0.8] {
+        check(h.activated(uRight, latched: ctrl, at: 88691.930 + later) == KeyChord.press(uRight, with: ctrl)
+              && h.touchDown(uRight, latched: ctrl, at: 88691.932 + later).isEmpty && h.touchUp(uRight, at: 88691.932 + later).isEmpty,
+              "the next quick tap, \(later) s on: ⌃→ once more")
+    }
+    // Control only tapped: the action spends it, and the row is drawn again before the press is told, 37 ms on (88759.674
+    // and .710). That press sent a bare → before.
+    var g = HeldCap()
+    check(HeldCap.spendsLatch(g.activated(uRight, latched: ctrl, at: 88759.674)), "Control tapped: spent by the action")
+    let late = g.touchDown(uRight, latched: [], at: 88759.710)
+    check(late.isEmpty && !HeldCap.spendsLatch(late) && g.touchUp(uRight, at: 88759.710).isEmpty, "and no bare → after it")
+    // A slow press in the same row is told in the usual order, right after a quick tap too: held for its length.
+    check(g.touchDown(uRight, latched: [], at: 88760.0) == [key(uRight, true, 0)] && g.down?.usage == uRight
+          && g.touchUp(uRight, at: 88761.3) == [key(uRight, false, 0)] && g.activated(uRight, latched: [], at: 88761.3).isEmpty,
+          "then a hold: → down for 1.3 s, and its action nothing")
+    // The late press is told once: a finger that lands again within the window goes down.
+    var again = HeldCap()
+    _ = again.activated(uTab, latched: [], at: 1.0)
+    _ = again.touchDown(uTab, latched: [], at: 1.002); _ = again.touchUp(uTab, at: 1.002)
+    check(again.touchDown(uTab, latched: [], at: 1.12) == [key(uTab, true, 0)] && again.touchUp(uTab, at: 1.3) == [key(uTab, false, 0)],
+          "one late press for one action: the next touch 0.12 s on is held")
+    // Two taps 0.15 s apart in a row that stands still, press first: two presses.
+    var still = HeldCap()
+    let two = [1.0, 1.15].flatMap { t in
+        still.touchDown(uEsc, latched: [], at: t) + still.touchUp(uEsc, at: t + 0.06) + still.activated(uEsc, latched: [], at: t + 0.06)
+    }
+    check(two == KeyChord.press(uEsc, with: []) + KeyChord.press(uEsc, with: []), "two taps 0.15 s apart, press first: two presses")
+    // The window: a busy moment's lateness is still the tap's; a touch after it, with no late press told, is a new one.
+    check(HeldCap.latePress == 0.15, "a press told late: up to 0.15 s after its action")
+    for (gap, own) in [(0.1, true), (0.149, true), (0.16, false), (0.5, false)] {
+        var w = HeldCap()
+        _ = w.activated(uUp, latched: [], at: 10)
+        check(w.touchDown(uUp, latched: [], at: 10 + gap).isEmpty == own, "a press told \(gap) s after an action: the tap's own \(own)")
+    }
+    // A hold told so soon that it is taken for the tap's (the late press never told): one press still, at its lift.
+    var taken = HeldCap()
+    _ = taken.activated(uUp, latched: [], at: 10)
+    check(taken.touchDown(uUp, latched: [], at: 10.1).isEmpty && taken.touchUp(uUp, at: 10.6).isEmpty
+          && taken.activated(uUp, latched: [], at: 10.6) == KeyChord.press(uUp, with: []), "a hold taken for the tap's late press: one press as it lifts")
+    // Each cap its own: ↓ held right after ↑'s quick tap goes down, and ↑'s late press still sends nothing.
+    var pair = HeldCap()
+    _ = pair.activated(uUp, latched: [], at: 1.0)
+    check(pair.touchDown(uDown, latched: [], at: 1.001) == [key(uDown, true, 0)] && pair.touchDown(uUp, latched: [], at: 1.003).isEmpty
+          && pair.touchUp(uUp, at: 1.003).isEmpty && pair.down?.usage == uDown, "↑'s late press leaves ↓, held by another finger, down")
+    // A quick tap on a second cap: the cap held comes up first, as at a touch, and its own release sends nothing.
+    var held = HeldCap()
+    _ = held.touchDown(uLeft, latched: ctrl, at: 1.0)
+    check(held.activated(uRight, latched: ctrl, at: 2.0) == KeyChord.up(uLeft, with: ctrl) + KeyChord.press(uRight, with: ctrl)
+          && held.touchDown(uRight, latched: ctrl, at: 2.002).isEmpty && held.touchUp(uRight, at: 2.002).isEmpty,
+          "→ tapped while ← is held: ← up, then → once")
+    check(held.touchUp(uLeft, at: 2.5).isEmpty && held.activated(uLeft, latched: ctrl, at: 2.5).isEmpty, "←'s own release and action: nothing")
+}
+// Random fingers on the six caps as a row that slides and one that stands still tell them: quick taps in a row that slides
+// action first, their press up to 40 ms late; every other touch press first, its action up to 30 ms either way of its end.
+// Every touch is one press, a held one down on the Mac for as long as the finger is.
+do {
+    var rng = Rng(state: 0x0629_7A9)
+    var wrong = 0, quick = 0, held = 0
+    for run in 0..<2000 {
+        var h = HeldCap(), mac = Mac(); let a = Conn()
+        let slides = run % 2 == 0, caps: [UInt16] = [uEsc, uTab, uLeft, uRight, uUp, uDown]
+        let locked: KeyModifiers = rng.chance(50) ? .control : []
+        var t = 1.0
+        for _ in 0..<(2 + rng.below(12)) {
+            let u = rng.pick(caps), length = 0.03 + Double(rng.below(rng.chance(50) ? 100 : 900)) / 1000
+            var events: [InputEvent] = []
+            t += 0.05                                        // a finger's quickest way back to the glass
+            if slides, length < 0.15 {
+                t += length
+                events += h.activated(u, latched: locked, at: t)
+                let late = Double(rng.below(41)) / 1000
+                events += h.touchDown(u, latched: locked, at: t + late) + h.touchUp(u, at: t + late)
+                mac.send(events, from: a); quick += 1
+                t += late
+            } else {
+                let began = h.touchDown(u, latched: locked, at: slides ? t + 0.15 : t)
+                mac.send(began, from: a)
+                if mac.down[KeyStrokes.virtualKeys[u]!] != locked.rawValue { wrong += 1 }
+                t += length
+                let ended = rng.chance(50)
+                    ? h.touchUp(u, at: t) + h.activated(u, latched: locked, at: t + Double(rng.below(30)) / 1000)
+                    : h.activated(u, latched: locked, at: t) + h.touchUp(u, at: t + 0.002)
+                mac.send(ended, from: a); held += 1
+                events = began + ended
+            }
+            if events != KeyChord.press(u, with: locked) || !mac.down.isEmpty { wrong += 1 }
+            t += Double(rng.below(300)) / 1000
+        }
+    }
+    check(wrong == 0 && quick > 2000 && held > 5000, "random taps and holds, told in either order: \(wrong) of \(quick) quick taps and \(held) touches not one press")
+}
 // Held on this Mac and on one from before 2026-09-27 (which posts each key's flags as they come): the
 // key is down on the Mac from the touch to the release, carrying what was latched, and nothing is left
 // held after; for every latch and every held cap.
@@ -2016,6 +2138,9 @@ struct Keyboard {
     /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of its window
     /// list's `keyRepeat`; the overlay asks at each press): not, as every Mac before, unless a test says so.
     var macHasISOKeys = false
+    /// Whether the session's Mac has Kana and Eisu (LanguageKeys.macHasThem of its window list's `keyRepeat`): not,
+    /// as every Mac before, unless a test says so.
+    var macHasLanguageKeys = false
     /// Caps Lock on: the iPad's own state, which its key toggles (that key is the text system's whoever
     /// types, and types nothing), carried in UIKit's flags as alphaShift.
     var capsLockOn = false
@@ -2043,7 +2168,8 @@ struct Keyboard {
         if u == uEsc { escSeen = seen }
         if u == uCapsLock { capsLockOn.toggle() }
         guard seen else { return [] }
-        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing, macHasISOKeys: macHasISOKeys), u, down: true)
+        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing, macHasISOKeys: macHasISOKeys,
+                                         macHasLanguageKeys: macHasLanguageKeys), u, down: true)
     }
     mutating func release(_ u: UInt16, seen: Bool = true) -> [InputEvent] {
         guard let i = physical.firstIndex(of: u) else { return [] }
@@ -2471,6 +2597,49 @@ check(ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option, macHasISOKeys: 
       && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option | command, macHasISOKeys: false)
       && !ForwardedKeys.isoTyped(uGrave, modifiers: option, macHasISOKeys: false),
       "isoTyped: the ISO keys with ⌥ and neither ⌘ nor ⌃, to a Mac without them; nothing else")
+// A JIS keyboard's Kana and Eisu (#480): a key while the Mac types the characters (the iPad's keyboard one the Mac types
+// for) and has them (`keyRepeat` 3 or more), so the Mac's own input source switches and composes; iPadOS's text system's
+// otherwise, as before: while iPadOS types (its Japanese or Korean keyboard, which they switch), and to a Mac before
+// them, which would drop them. With ⌘, ⌃ or ⌥ a key to every Mac, as every key's chord.
+for u in LanguageKeys.usages.sorted() {
+    check([0, shift, capsLock, shift | capsLock].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: $0, typing: .keys, macHasISOKeys: true, macHasLanguageKeys: true) },
+          "usage \(u), alone or with ⇧ or caps lock, while the Mac types and has them: a key")
+    check([0, shift, capsLock].allSatisfy { m in [false, true].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: m, typing: .keys, macHasISOKeys: $0) } },
+          "usage \(u) to a Mac without them: the text system's, whatever else the Mac has")
+    check([KeyTyping.text, .composing].allSatisfy { t in [0, shift].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: $0, typing: t, macHasISOKeys: true, macHasLanguageKeys: true) } },
+          "usage \(u) while iPadOS types: the text system's (its own keyboards' switch), even to a Mac that has them")
+    check([command, control, option, command | shift].allSatisfy { m in [false, true].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: m, typing: .text, macHasLanguageKeys: $0) } },
+          "usage \(u) with ⌘, ⌃ or ⌥: a key, as before")
+}
+check(Set<UInt16>(0x04...0xE7).subtracting(LanguageKeys.usages).allSatisfy { u in
+          [KeyTyping.keys, .text].allSatisfy { t in [0, shift].allSatisfy { m in
+              ForwardedKeys.goesAsKey(u, modifiers: m, typing: t, macHasISOKeys: true, macHasLanguageKeys: true)
+                  == ForwardedKeys.goesAsKey(u, modifiers: m, typing: t, macHasISOKeys: true) } } },
+      "every other key goes where it went before, whether the Mac has Kana and Eisu or not")
+do {
+    // A press of Kana, then its release, on the device and on each Mac.
+    var kb = Keyboard(); kb.typing = .keys; kb.macHasISOKeys = true; kb.macHasLanguageKeys = true
+    let events = kb.press(uKana) + kb.release(uKana)
+    check(events == [key(uKana, true), key(uKana, false)], "Kana while the Mac types: its down and up to the Mac, plain: \(events)")
+    var mac = Mac(); let a = Conn()
+    mac.send(events, from: a)
+    check(mac.dropped.isEmpty && mac.table & modifierBits == 0, "a Mac with Kana posts it and is left with nothing held: dropped \(mac.dropped)")
+    var old = Keyboard(); old.typing = .keys; old.macHasISOKeys = true
+    check(old.press(uEisu) + old.release(uEisu) == [.text("x")], "Eisu to a Mac of the ISO keys alone (keyRepeat 2): the text system's, as before")
+    var was = Mac(); was.isoKeys = false; was.languageKeys = false; let b = Conn()
+    was.send([key(uKana, true), key(uKana, false)], from: b)
+    check(was.dropped.count == 2, "a Mac before them drops Kana, as a device of this build never sends it there")
+}
+// Who has them: a Mac whose window list says `keyRepeat` 3 or more (LanguageKeys.generation); 2 (the ISO keys), 1 and nil
+// do not. A device from before reads 3 as 2: the Mac repeats keys and has the ISO keys.
+check(LanguageKeys.generation == 3 && !LanguageKeys.macHasThem(keyRepeat: nil) && !LanguageKeys.macHasThem(keyRepeat: 0)
+      && !LanguageKeys.macHasThem(keyRepeat: 1) && !LanguageKeys.macHasThem(keyRepeat: 2) && LanguageKeys.macHasThem(keyRepeat: 3)
+      && LanguageKeys.macHasThem(keyRepeat: 4),
+      "a Mac has Kana and Eisu from keyRepeat 3 on, a later generation too; nil, 0, 1 and 2 never")
+check(KeyTyping.macRepeats(keyRepeat: 3) && ISOKeys.macHasThem(keyRepeat: 3), "keyRepeat 3 still says the Mac repeats keys and has the ISO keys")
+// iPadOS's Find menu (#503: ⌘F and ⌥⌘F never reached the Mac from an iPad's hardware keyboard, ⇧⌘F did): taken out of
+// Sill's main menu (SillAppDelegate.buildMenu), and no other, so Edit's Copy, Paste and Undo stay iPadOS's as before.
+check(ForwardedKeys.menusTakenOut == ["com.apple.menu.find"], "iPadOS's Find menu, alone, taken out: \(ForwardedKeys.menusTakenOut)")
 // Who has them: a Mac whose window list says `keyRepeat` 2 or more (ISOKeys.generation); 1 (key repeat, 2026-10-29) and
 // nil (before it) do not. A device from before reads 2 as 1: the Mac repeats keys (KeyTyping.macRepeats).
 check(ISOKeys.generation == 2 && !ISOKeys.macHasThem(keyRepeat: nil) && !ISOKeys.macHasThem(keyRepeat: 0)
@@ -2862,6 +3031,10 @@ do {
         // Half the sessions with a Mac that has the ISO keyboards' two extra keys (its window list says so), half
         // with one before them, which drops them.
         kb.macHasISOKeys = rng.chance(50); mac.isoKeys = kb.macHasISOKeys
+        // Kana and Eisu with them: a Mac of this build has both, one before either has neither (a Mac of the ISO keys
+        // alone is in the scenarios: its keyRepeat 2 says it has no Kana). Kana and Eisu are not among these sessions'
+        // keys, whose random stream stays as it was (docs/steps/2026-12-15-fix-071-keys.md): the scenarios have them.
+        kb.macHasLanguageKeys = kb.macHasISOKeys; mac.languageKeys = kb.macHasLanguageKeys
         if kb.typing == .keys { macTyped += 1 }
         var drag: KeyModifiers? = nil
         var overlay = true
@@ -3368,6 +3541,24 @@ do {
     twice.touchUp(.option, at: 70)
     twice.touchUp(.option, at: 72)
     check(twice.activated(.option, at: 72.2), "a hold lifted at 70 and told again at 72: an action at 72.2 is a tap")
+
+    // A quick tap in a row that slides, its action told before its press (HeldCap's `latePress`): the action is the tap, and
+    // the press after it, ended at once, starts no lock and ends none; the taps and the hold after it are their own.
+    var late = ModifierHold()
+    for time in [80.0, 80.15, 80.8] {
+        check(late.activated(cmd, at: time), "a quick tap's action, told first, at \(time): a tap")
+        let l = late.touchDown(cmd)
+        late.touchUp(cmd, at: time + 0.037)
+        check(!late.holdElapsed(cmd, touch: l), "its press, told late, locks nothing")
+    }
+    let hold = late.touchDown(cmd)
+    check(late.holdElapsed(cmd, touch: hold), "a hold right after quick taps locks")
+    late.touchUp(cmd, at: 82.2)
+    check(!late.activated(cmd, at: 82.2), "and its action is its end")
+    check(late.activated(cmd, at: 82.4), "a quick tap 0.2 s after a hold lets the lock go")
+    _ = late.touchDown(cmd)
+    late.touchUp(cmd, at: 82.402)
+    check(late.activated(cmd, at: 82.6), "and the next latches")
 
     // Random sessions: touches on the four caps, overlapping as fingers do (never two on one cap), each a
     // tap (lifted before holdSeconds) or a hold (lifted after), its action as it lifts (up to 0.05 s

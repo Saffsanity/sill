@@ -49,7 +49,7 @@ MUTANTS = [
     ("a swapped tab sent to the end of the bar", "let mapped = swaps[id] ?? id", "let mapped = id"),
     ("one new tab taken for two windows", "!used.contains($0.id) && ", ""),
     ("a window that stayed taken for a new one", "let arrived = current.filter { !previousIDs.contains($0.id) }", "let arrived = current"),
-    ("a window still there taken for one gone", "let gone = previous.filter { !currentIDs.contains($0.id) }", "let gone = previous"),
+    ("a window still there taken for one gone", "let gone = previous.filter { !currentIDs.contains($0.id) && !away.contains($0.id) }", "let gone = previous"),
     ("2 pt across is not the same frame", "abs(x - other.x) <= 2", "abs(x - other.x) < 2"),
     ("2 pt down is not the same frame", "abs(y - other.y) <= 2", "abs(y - other.y) < 2"),
     ("2 pt wider is not the same frame", "abs(width - other.width) <= 2", "abs(width - other.width) < 2"),
@@ -74,7 +74,7 @@ for name, old, new in MUTANTS:
     with tempfile.TemporaryDirectory() as t:
         mf = os.path.join(t, "CatalogWindows.swift"); open(mf, "w").write(src.replace(old, new, 1))
         exe = os.path.join(t, "c")
-        subprocess.run(["swiftc", "-O", mf, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
+        subprocess.run(["swiftc", "-O", mf, os.path.join(WT, "Sources/SillHost/MacSpaces.swift"), os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
         if not os.path.exists(exe):
             print(f"{name}: did not compile (caught)"); caught += 1; continue
         try:

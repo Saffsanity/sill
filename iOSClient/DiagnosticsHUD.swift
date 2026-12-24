@@ -23,7 +23,7 @@ final class ClientStatsReporter: ObservableObject {
     func attach(to client: StreamClient) {
         guard self.client !== client else { return }
         self.client = client
-        subscription = client.$linkStats
+        subscription = client.linkSecond.$stats
             .compactMap { $0 }   // nil is "not measured yet" or a teardown, never a report
             .sink { [weak self] stats in self?.report(stats) }
     }
@@ -42,19 +42,46 @@ final class ClientStatsReporter: ObservableObject {
                                 audioLate: s.soundLate,
                                 // True from the light until the movie is closed, left out otherwise (#284): the Mac's
                                 // menu and log say this device records (RecordingNotice). Display only.
-                                recording: RecordingPolicy.recordingField(RecordingPolicy.reports(client.recording.phase)))
+                                recording: RecordingPolicy.recordingField(RecordingPolicy.reports(client.recording.phase)),
+                                // This device's own name, only on a session pinned to a saved Mac's key (docs/names-plan.md):
+                                // a name changed during a session reaches the Mac within a second.
+                                name: CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key),
+                                                            pinned: client.sessionPinnedMacID != nil))
         // Share Camera's second, once the camera has run this session (StreamClient+Camera).
         client.cameraStatsFields(&stats)
+        // A line for the Mac's log (StreamClient.noteForMac), to a paired Mac alone.
+        stats.note = client.takeNoteForMac()
+        // The picture between arriving and this screen (FramePace.Second), for the Mac's log: only what is known, and
+        // nothing for a second without a frame.
+        if let pace = s.pace, pace.handed > 0 {
+            stats.shown = pace.shown
+            stats.screenHz = pace.screen
+            stats.overtaken = pace.overtaken
+            stats.showMs = pace.toShown.map { Int($0.typical.rounded()) }
+            stats.showMaxMs = pace.toShown.map { Int($0.worst.rounded()) }
+            if let even = pace.even, let longest = even.longest {       // the picture ran
+                stats.repeats = even.repeats
+                stats.macSkips = even.macs
+                stats.longestMs = Int(longest.rounded())
+                stats.held = even.held
+            }
+        }
+        // The app icon, which only a session's Settings change: the Mac's menu bar can match it (issue #495).
+        stats.appIcon = AppIconNow.name
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 
-    /// "iPad (iPad14,1)": the user-visible name is generic on iOS 16+ without an entitlement, so the
-    /// hardware identifier is what tells an iPad Mini from a simulator in the Mac's log.
-    static let deviceName: String = {
-        let name = UIDevice.current.name
-        let id = hardwareIdentifier
-        return id.isEmpty ? name : "\(name) (\(id))"
-    }()
+    /// What a pairing request names this device (kind 19): its own name in Sill (`Sill.customDeviceName`), else
+    /// iOS's, which is "iPad" or "iPhone" on iOS 16 and later (issue #118, PR #199; CustomDeviceName).
+    static var plainDeviceName: String {
+        CustomDeviceName.pairingName(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key),
+                                     system: UIDevice.current.name)
+    }
+
+    /// "iPad (iPad14,1)": the model description a hello and every stats report carry as `device`, from the model
+    /// word and the hardware identifier, never from a name (the name goes in `name`, to paired Macs alone), so a
+    /// Mac's device word and card symbol keep working, older Macs too.
+    static let deviceName: String = CustomDeviceName.modelDescription(word: UIDevice.current.model, identifier: hardwareIdentifier)
 
     /// "iPad14,1", or "iPad16,6 simulator": also what a pairing request gives as the model.
     static var hardwareIdentifier: String {

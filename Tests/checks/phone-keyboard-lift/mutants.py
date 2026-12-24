@@ -52,7 +52,12 @@ MUTANTS = {
     "D1 Larger Picture's drawer lifted, not shortened": ("drawer = CGRect(x: layout.drawer.minX, y: layout.drawer.minY, width: layout.drawer.width,\n                            height: max(0, layout.drawer.height - lift))",
                                                          "drawer = CGRect(x: layout.drawer.minX, y: layout.drawer.minY - lift, width: layout.drawer.width,\n                            height: layout.drawer.height)"),
     "D2 the standard drawer not reaching down": ("height: layout.drawer.height + lift)", "height: layout.drawer.height)"),
-    "D3 the dim over the lifted row 1": ("dim = [CGRect(x: 0, y: 0, width: width, height: row1.minY),", "dim = [CGRect(x: 0, y: 0, width: width, height: layout.row1.minY),"),
+    "D3 the dim over the lifted row 1": ("dim = L.dim(around: row1, size: layout.size, column: layout.column)", "dim = L.dim(around: layout.row1, size: layout.size, column: layout.column)"),
+    # The iPhone Duo's cover: no row lifted beside what iOS keeps of the camera's column (2026-12-20).
+    "C1 lifted beside the camera and the clock": ("if !clearOfColumn { self.init(", "if false, !clearOfColumn { self.init("),
+    "C2 the strip not looked at": ("(tucked ? [row1, keys, trackpad, drawer] : [row1, strip, menus, keys, trackpad, drawer])", "[row1, keys, trackpad, drawer]"),
+    "C3 the lifted dim over the column": ("dim = L.dim(around: row1, size: layout.size, column: layout.column)", "dim = L.dim(around: row1, size: layout.size, column: nil)"),
+    "C4 every lift as without the column": ("if !clearOfColumn { self.init(", "if true { self.init("),
     # The room and the frame.
     "F1 the room not shortened": ("height: layout.picture.height - lift)", "height: layout.picture.height)"),
     "F2 the frame never fitted": ("guard laid.height > room.height else { return laid }", "guard laid.height > room.height + 10_000 else { return laid }"),

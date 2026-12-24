@@ -1,0 +1,5 @@
+# `line-break-field`
+
+**Checks:** the Mac's side of Dictated Line Breaks across a chat box's lines (kind 56; `LineBreakField`, `DictatedBreak`): ⇧Return is a new line only in a multi-line field (`AXTextArea`) of an app in `chatApps` (Slack, Discord, both Teams, WhatsApp, Signal), never with secure input on, in a password field, a single-line field, Terminal, iTerm, Messages, Numbers, an unknown app or with nothing read; the field's number stays while one element keeps the keyboard and is new at each change, never 0; an ask is answered with the number only while the field takes ⇧Return as a new line; a guarded edit is typed only for the field that has the keyboard now and still takes it; kind 56 is 56 and decodes as `.dictatedBreak`, the window list's `dictatedBreaks` is said by a host that takes it and left out otherwise, and an older list decodes with it nil; the wire's JSON (`{"ask":7}`, `{"answer":7,"field":3}`, an edit) and what an edit types (`events`: backspaces, then text, line breaks as ⇧Return), and what is no edit
+
+**Compiles:** `Sources/StreamProtocol/*.swift`, `Sources/SillHost/LineBreakField.swift` (`module.txt`, `-package-name sill`)

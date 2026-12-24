@@ -55,9 +55,15 @@ public struct ViewportScreen: Codable, Hashable {
     public var pixelHeight: Int
     public var scale: Double
     public var phone: Bool?
+    /// The fastest this screen itself refreshes (2026-12-23): 120 on a ProMotion screen, also while Low Power Mode, a
+    /// connection away from home or a Frame Rate limit has the device ask for 60 (`Viewport.fps`: what it wants now, never
+    /// this), and 60 on one that cannot go faster. A Mac makes the Virtual Desktop at the fastest of its devices' (Noah,
+    /// 2026-12-23: 60 "for such a device"). Nil from every device before it, and from one that does not know (a first run in
+    /// Low Power Mode): the Mac then makes it at 120, as for every device until then. An older host skips the key.
+    public var hz: Int?
 
-    public init(pixelWidth: Int, pixelHeight: Int, scale: Double, phone: Bool?) {
-        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone
+    public init(pixelWidth: Int, pixelHeight: Int, scale: Double, phone: Bool?, hz: Int? = nil) {
+        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone; self.hz = hz
     }
 }
 
@@ -137,14 +143,19 @@ public enum ViewportBounds {
     public static let screenPixels: ClosedRange<Int> = 1...32768
     /// Its pixels a point: Apple's screens draw at 1, 2 or 3.
     public static let screenScales: ClosedRange<Double> = 1...4
+    /// Its own fastest refresh rate (`ViewportScreen.hz`): the least Sill streams at, to past any screen made now.
+    public static let screenRates: ClosedRange<Int> = 24...1000
 
     /// The screen `s` as a host takes it: each side within `screenPixels` and its scale within `screenScales`, else none
     /// (the host sizes that device as one that sends none). Never a reason to refuse the viewport: a device that sent a
-    /// screen this host's bounds do not hold (a screen larger than any Apple makes now) is served as before.
+    /// screen this host's bounds do not hold (a screen larger than any Apple makes now) is served as before. A rate outside
+    /// `screenRates` is none, the rest of the screen taken.
     public static func screen(_ s: ViewportScreen) -> ViewportScreen? {
         // A NaN or an infinity is in no range.
         guard screenPixels.contains(s.pixelWidth), screenPixels.contains(s.pixelHeight),
               screenScales.contains(s.scale) else { return nil }
+        var s = s
+        if let hz = s.hz, !screenRates.contains(hz) { s.hz = nil }
         return s
     }
 
@@ -198,22 +209,71 @@ public struct ClientStats: Codable, Hashable {
     public var audioBehindMs: Int?
     /// The sound's packets of that second that came too late to play. Nil as `audioBehindMs`.
     public var audioLate: Int?
+    /// This device's own name, as `Hello.name`: in every report of a session pinned to a saved Mac's key while
+    /// the person has given one, so a name changed during a session reaches the Mac within a second. Display
+    /// only, and only from a paired key (docs/names-plan.md). Nil from every device before it.
+    public var name: String?
     /// The device's camera (kind 46), for the Mac's client line: frames sent that second, the kilobits a
     /// second they took, the frames dropped before sending (its pacing, a hand-over), and its pause
-    /// (`CameraFormat.pauses`) while it pauses. Nil from a device whose camera has not run this session,
-    /// and from an older client. Display only: the Mac never acts on them. Set after the initializer.
+    /// (`CameraFormat.pauses`) while it pauses. Nil from a device whose camera does not run now (before
+    /// 2026-12-22 a device went on saying its camera's last second after it stopped), and from an older
+    /// client. Display only: the Mac never acts on them. Set after the initializer.
     public var cameraFps: Int?
     public var cameraKbps: Int?
     public var cameraDropped: Int?
     public var cameraPause: String?
+    /// One line of the device's for the Mac's log, the only log a person can send: why Full Screen hid nothing, or what
+    /// brought the controls back by itself (issue #472). In one report, then left out; only to a Mac this device is paired
+    /// with. The host prints it, cleaned and cut, from a paired device alone (DeviceNote), and acts on nothing. Nil from
+    /// every device before it, and a host before it skips the key. Set after the initializer.
+    public var note: String?
+    /// The picture between arriving and the device's screen (docs/frame-pace-plan.md), for the Mac's client line: frames
+    /// the screen showed that second (by iOS's count, or with Picture Smoothing by the screen's own word), the screen's
+    /// refreshes a second while the picture moved, frames a newer one overtook before the screen's next refresh, and the
+    /// typical and the worst time from arriving to being on the screen, in ms. Each left out where the device does not
+    /// know it, and nil from every device before them. Display only: the Mac never acts on them. Set after the
+    /// initializer.
+    public var shown: Int?
+    public var screenHz: Int?
+    public var overtaken: Int?
+    public var showMs: Int?
+    public var showMaxMs: Int?
+    /// How evenly the frames filled the screen's refreshes that second (docs/frame-pacing-plan.md), beside those five and as
+    /// optional: refreshes that showed the frame before again while the stream ran at the screen's rate, those of them for
+    /// which the Mac had made no frame, the longest a frame stayed on the screen, in ms, and the frames the device's cushion
+    /// held one refresh.
+    public var repeats: Int?
+    public var macSkips: Int?
+    public var longestMs: Int?
+    public var held: Int?
+
+    /// What the Mac's client line says of those nine, a comma before each: ", shown 117, screen 120 Hz, 2 overtaken, on
+    /// screen in 8/14 ms"; empty from a device that says none of them.
+    public var paceWords: String {
+        var words = ""
+        if let shown { words += ", shown \(shown)" }
+        if let screenHz { words += ", screen \(screenHz) Hz" }
+        if let overtaken { words += ", \(overtaken) overtaken" }
+        if let showMs { words += ", on screen in \(showMs)" + (showMaxMs.map { "/\($0)" } ?? "") + " ms" }
+        if let repeats { words += ", \(repeats) repeated" + (macSkips.map { $0 > 0 ? " (\($0) this Mac skipped)" : "" } ?? "") }
+        if let longestMs { words += ", longest \(longestMs) ms" }
+        if let held, held > 0 { words += ", \(held) held" }
+        return words
+    }
+
+    /// This device's app icon, as `Hello.appIcon`, in every report: its Settings change it only during a session, and the
+    /// change reaches the Mac within a second (issue #495). Display only, and only from a paired key. Nil from every
+    /// device before it. Set after the initializer.
+    public var appIcon: String?
 
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
                 frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,
-                recording: Bool? = nil) {
+                recording: Bool? = nil, name: String? = nil) {
         self.fps = fps; self.frameAgeMs = frameAgeMs; self.rttMs = rttMs; self.device = device
         self.frameAgeMaxMs = frameAgeMaxMs; self.rttMaxMs = rttMaxMs
         self.audioBehindMs = audioBehindMs; self.audioLate = audioLate
         self.recording = recording
+        self.name = name
     }
 
     /// A host's count of the sound's late packets since its last stats line (StreamServer), with one
@@ -250,9 +310,15 @@ public enum CursorShapeBlob {
         d.append(png)
         return d
     }
+    /// The most points a cursor may be across (macOS's own, at its largest, is far smaller).
+    public static let maxPoints: CGFloat = 2048
+
+    /// Nil for one that no Mac draws: no size, one past `maxPoints`, or a hotspot as far away (a layer given a size that is
+    /// not a number ends the app).
     public static func decode(_ d: Data) -> (hotspot: CGPoint, size: CGSize, png: Data)? {
         guard d.count > 16 else { return nil }
         func f(_ i: Int) -> CGFloat { CGFloat(Float(bitPattern: d.readBigEndian(UInt32.self, at: i * 4))) }
+        guard f(2) > 0, f(3) > 0, f(2) <= maxPoints, f(3) <= maxPoints, abs(f(0)) <= maxPoints, abs(f(1)) <= maxPoints else { return nil }
         return (CGPoint(x: f(0), y: f(1)), CGSize(width: f(2), height: f(3)), d.subdata(in: (d.startIndex + 16)..<d.endIndex))
     }
 }

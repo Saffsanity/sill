@@ -104,7 +104,8 @@ eq(W.userActiveVariable, "SILL_TEST_USER_ACTIVE", "the TEST ONLY variable's name
 
 /// The kinds that are a person at the device, written out: the rule's table must be exactly this.
 let personKinds: [UInt8: W.Activity] = [7: .launch, 8: .input, 15: .windowButton, 25: .menuItem, 28: .gesture, 45: .input,
-                                        47: .nextDisplay]   // only the Desktop button sends 47 (docs/virtual-desktop-plan.md §1)
+                                        47: .nextDisplay,   // only the Desktop button sends 47 (docs/virtual-desktop-plan.md §1)
+                                        51: .input]         // Unlock with Face ID: a person's tap, typed at the lock screen
 var kinds = 0
 let fresh = W(testHost: false)
 for raw in 0...255 {
@@ -112,14 +113,32 @@ for raw in 0...255 {
     kinds += 1
     eq(fresh.activity(msg(kind, kind == .input || kind == .pen ? tap : nil), at: 100), personKinds[UInt8(raw)], "kind \(raw) (\(kind))")
 }
-// A kind added to the wire fails this until it is decided here (and in the rule).
-eq(kinds, 39, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// A kind added to the wire fails this until it is decided here (and in the rule). 54 (Bring Windows to the Desktop,
+// 2026-12-15) is not a person at the device, as a pick (6) is not. 56 (Dictated Line Breaks, 2026-12-15) is not
+// either: its ask and its correction follow the dictation's own kind 8, which is.
+// 55, a game controller's (PadHub, docs/game-controller-plan.md): not one, since PadHub takes it off the network queue
+// and DisplayWake never sees it in generation 1.
+// 58, Stats for Nerds' ask (branch stats-nerds, 2026-12-21): not one either, the switch's and never a person at the
+// picture. 64, text focus (#500): from a device its own switch alone, never a person at the picture (the tap was a kind 8).
+// 62, Connection Test (2026-12-23): not one either. It is tapped in Settings, not at the picture, and it feeds the encoder a
+// picture of its own: nothing on the Mac's screen changes, so it lights none.
+// 63, the Apps list's dates (#627): not one, the open list's own ask for its sort; the app picked in it is a kind 7.
+// 65, whether a device takes the picture and the sound now (#628): not one, a device says it by itself, above all as
+// its person leaves.
+eq(kinds, 49, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
                     (46, "the device's camera, whose frames come by themselves"),
                     (50, "the cursor's kind, which only a host sends"),
-                    (34, "a part of a file"), (49, "a file transfer's message (its offer is judged where FileHub reports it)")] as [(UInt8, String)] {
+                    (34, "a part of a file"), (49, "a file transfer's message (its offer is judged where FileHub reports it)"),
+                    (56, "a dictated line break's ask or correction, after the dictation's own kind 8"),
+                    (48, "the device's microphone, whose sound comes by itself"),
+                    (58, "Stats for Nerds' ask (the switch's, never a person at the picture)"),
+                    (62, "Connection Test's steps and padding (tapped in Settings; the Mac's screen shows none of it)"),
+                    (64, "text focus' ask (the switch's; the tap it is about is a kind 8)"),
+                    (63, "the Apps list's ask for its apps' dates (the list's own; an app picked in it is a kind 7)"),
+                    (65, "whether it takes the picture and the sound now (said by itself, above all as its person leaves)")] as [(UInt8, String)] {
     let kind = Kind(rawValue: raw)!
     eq(fresh.activity(msg(kind), at: 100), nil, "never kind \(raw), \(what)")
     eq(fresh.activity(msg(kind, tap), at: 100), nil, "never kind \(raw), whatever input rides with it")
@@ -671,7 +690,7 @@ func isPerson(_ event: W.Event, now: TimeInterval, lastChange: TimeInterval?) ->
     case .connect, .wakingPress, .files: return true
     case .message(let kind, let input):
         switch kind.rawValue {
-        case 7, 15, 25, 28, 47: return true
+        case 7, 15, 25, 28, 47, 51: return true
         case 45: return input != nil                // an Apple Pencil with a place; never its leave
         case 8:
             guard let input else { return false }
@@ -681,7 +700,7 @@ func isPerson(_ event: W.Event, now: TimeInterval, lastChange: TimeInterval?) ->
         }
     }
 }
-let otherKinds: [Kind] = (0...255).compactMap { Kind(rawValue: UInt8($0)) }.filter { ![7, 8, 15, 25, 28, 45, 47].contains($0.rawValue) }
+let otherKinds: [Kind] = (0...255).compactMap { Kind(rawValue: UInt8($0)) }.filter { ![7, 8, 15, 25, 28, 45, 47, 51].contains($0.rawValue) }
 var steps = 0, declared = 0, counted = 0, heldOff = 0, clockBacks = 0, streamed = 0, own = 0, ownMoves = 0, changes = 0, wakingPresses = 0
 for session in 0..<20_000 {
     let testHost = rng.below(4) == 0

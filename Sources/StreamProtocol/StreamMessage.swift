@@ -95,6 +95,20 @@ public enum StreamMessageKind: UInt8 {
                              // From the device once per interruption while its keyframe is due, again when it
                              // has not come in 4 s (or four round trips), 2 s apart at least (KeyframeRecovery);
                              // at most one a second per connection on the host
+    // Stats for Nerds (MacStats.swift, docs/stats-plan.md), 58 as claimed in the list below, written here out of order
+    // (beside the picture's recovery it reports on, away from where the other claims add theirs). Older readers map it
+    // to `.unknown` and skip it.
+    case macStats = 58       // both ways, as the clipboard's 32: device → host a JSON StatsAsk (`{}` subscribes the
+                             // connection while the device's Stats for Nerds switch is on, `{"stop":true}` ends it),
+                             // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
+                             // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
+                             // connection whose hello said `stats` 1 or more and that subscribed with no stop since
+    // Connection Test (ConnectionTestWire.swift, docs/connection-test-plan.md), 62: the lowest number free in the claims of
+    // 2026-12-23 (59 is held). Older readers map it to `.unknown` and skip it.
+    case connectionTest = 62 // both ways, its type in the first byte: 1 a device's step (JSON Ask), 2 the host's answer
+                             // (JSON Answer), 3 padding for the speeds, only within such a step. Only to a host whose
+                             // window list, or a device whose hello, says `connectionTest` 1 or more; only while a person
+                             // runs the test. Never a person (DisplayWake)
     // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
     // Older hosts map it to `.unknown` and skip it.
     case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
@@ -115,7 +129,9 @@ public enum StreamMessageKind: UInt8 {
     case nextDisplay = 47    // device → host, empty payload: the Desktop button tapped while the Desktop
                              // streams, so the Desktop moves to the Mac's next stop (DesktopDisplays: the
                              // main display first, then each display to its right, wrapping). Only to a host
-                             // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
+                             // whose window list says `desktopDisplays` 2 or more, or `desktopReturns`: then, a window
+                             // streaming or not, the Mac goes back from an app in its full screen to the desktop it
+                             // was picked from, and the Desktop shows (the host's DesktopReturn); else ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
     // A hovering Pencil's pointer over an app's own cursor (Viewport.swift's CursorKind). 50, not the 46 it was
@@ -123,26 +139,81 @@ public enum StreamMessageKind: UInt8 {
     // overview, §1.1).
     case cursorKind = 50     // host → client: JSON CursorKind — whether the cursor of the kind 14 that follows it is one
                              // of macOS's standard ones or an app's own (a brush outline). Older devices skip it
+    // Unlocking a locked Mac with a device's Face ID or Touch ID (UnlockTyping.swift,
+    // docs/unlock-biometric-plan.md), the first of 51–59. Older readers map it to `.unknown` and skip it.
+    case unlockTyping = 51   // both ways: device → host JSON UnlockRequest, the Mac's password, which the Mac
+                             // types at its own lock screen only if its own fresh reading says this session's
+                             // screen is locked at that moment; host → device JSON UnlockAnswer. Only to a
+                             // host whose window list says `unlockTyping` 1 or more, on a paired session
     // The numbers held for work being built (2026-11-18), so that no two branches take one. None is a case
     // here yet: this build maps each to `.unknown` and skips it, and each joins the compatibility floor once
     // a public build carries it. A number becomes a case only in the work named for it, which takes its line
     // out of this list as it adds the case; a new claim adds its line here first.
     //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
     //                     (`editableFocus`): for #158 and #66 to settle
-    //   46        the camera (#193): types 1 and 2 device → host (`CameraFormat`, `CameraFrame`), type 3
-    //             host → device (`CameraDemand`)
-    //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
-    //             43's `AudioFormat` and `AudioPackets`), type 3 its end
-    //   51–59     free
+    //   52, 53    pull request #486 (the Mac's menu bar items)
+    //   57        free (51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
+    //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
+    //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
-    //   62–249    free
+    //   62        Connection Test (`connectionTest`, a case above since branch connection-test)
+    //   63        the apps' dates (`appDates`, a case below)
+    //   65        what a device takes of the stream now (`deviceTakes`, a case below)
+    //   66–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
+    // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
+    // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
+    // and skip it.
+    case microphone = 48     // device → host: MicrophoneMessage. Type 1 (JSON MicrophoneFormat: the offer, its
+                             // claim and pause, an epoch's format: kind 43's AudioFormat keys), type 2 (binary
+                             // AudioPackets, kind 43's layout: ten AAC-ELD packets, the header's timestamp the
+                             // capture time), type 3 (the single byte 3: Share Microphone off). Only to a host
+                             // whose window list says `microphone` 1 or more, packets only while kind 16's
+                             // `microphone` says `inUse`. Never a person (DisplayWake)
     // Files and photos (Files.swift, docs/files-plan.md), after 48, which the allocation of 2026-11-18 gives
     // the microphone (45 the pen, 46 the camera, 50 #175's cursor kind). Older readers map it to `.unknown`
     // and skip it.
     case fileTransfer = 49   // both ways: JSON FileTransfer — a transfer's offer, answer, acknowledgements, each
                              // file's SHA-256, its result, a cancel, and a device's pick of the Mac's files; only
                              // where kind 34 may go (FilePolicy)
+    // Bring Windows to the Desktop (DesktopPick.swift; Noah, 2026-12-15), after #506's claim of 51 and #486's of 52 and 53.
+    case bringToDesktop = 54 // device → host: JSON BringToDesktop — a window's thumbnail or an app from the Apps list, brought
+                             // to the Desktop this device shows (moved there, in front, filling it with `fill`) in place
+                             // of a pick or a launch. Only to a host whose window list says `desktopPick` 1 or more;
+                             // refused while the Mac is locked, as a launch. Older hosts map it to `.unknown` and skip it
+    // Game controllers (Gamepad.swift, docs/game-controller-plan.md §8): 55, the lowest number free on 2026-12-15
+    // (51 to 54 are open pull requests'). Older readers map it to `.unknown` and skip it.
+    case gamepad = 55        // both ways: the first payload byte is the type. Device → host: 1 the controllers'
+                             // states (binary PadStates), 2 the controllers attached (JSON PadList), only to a host
+                             // whose window list says `gamepads` 1. Host → device: 4 what the Mac makes of them
+                             // (JSON PadStatus), only to a device whose hello said `gamepads` 1. 3 is kept for
+                             // rumble. Input's priority: never queued behind video, never `onMessage`
+    // Dictated Line Breaks across a chat box's lines (DictatedBreaks.swift), 56: the lowest number free in the
+    // claims of 2026-12-15 (the handoff's KINDS-IN-FLIGHT: 51 to 55 are open pull requests'). Older readers map it
+    // to `.unknown` and skip it.
+    case dictatedBreak = 56  // both ways: JSON DictatedBreak — a device's ask after a dictated line break's ⇧Return,
+                             // the Mac's answer (whether that field takes ⇧Return as a new line, by its number),
+                             // and a correction across such a break, typed only in that field. Only to a host
+                             // whose window list says `dictatedBreaks` 1 or more; a host sends it only in answer
+                             // to one
+    // Text focus (TextFocus.swift; issues #310 and #470), the number pull request #500 took on 2026-12-09. Older readers
+    // map it to `.unknown` and skip it.
+    case textFocus = 64      // both ways: host → device JSON TextFocus, whether the cursor on the Mac stands in a text
+                             // field (`editable`, `secure`) and, to the device whose own click was in one, `tap`; only to
+                             // a device whose hello says `textFocus` 1 or more. Device → host JSON TextFocusAsk, its
+                             // switch off (`{"stop":true}`) or on again (`{}`), only to a host whose window list says
+                             // `textFocus` 1 or more. Never a person (DisplayWake)
+    // When the Mac's apps were last used and last updated (AppDates.swift; Noah, 2026-12-23), 63: the lowest number free in
+    // the handoff's KINDS-IN-FLIGHT (62 is the Connection Test's). Older readers map it to `.unknown` and skip it.
+    case appDates = 63       // both ways: device → host JSON AppDatesAsk, sent while its Apps list is open and sorted by
+                             // Last Used or Last Updated, only to a host whose window list says `appDates` 1 or more; host →
+                             // that device JSON AppDates, only in answer to one. Refused and withheld while the Mac is
+                             // locked, as the app list is. Never a person (DisplayWake)
+    // What a device takes of the stream now (DeviceTakes.swift), 65: the lowest number free on 2026-12-23 (57 and 59 are
+    // held, 62 the Connection Test's, 63 the apps' dates). Older hosts map it to `.unknown` and skip it.
+    case deviceTakes = 65    // device → host: JSON DeviceTakes — no sound while it is muted, no picture while nobody can see
+                             // it (`{"sound":false}`, `{"picture":false}`), `{}` everything again. Only to a host whose
+                             // window list says `deviceTakes` 1 or more. Never a person (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 
@@ -210,12 +281,16 @@ public struct StreamMessage {
         return d
     }
 
+    /// A header's timestamp as every reader may count with it: seconds since 1970, or 0 for what is no time at all (not a
+    /// number, endless, or thousands of years away), which no Sill sends and whole-number arithmetic would stop at.
+    static func time(_ ts: Double) -> Double { ts.isFinite && abs(ts) < 1e11 ? ts : 0 }
+
     public static func parseHeader(_ data: Data) -> StreamHeader? {
         guard data.count >= headerLength else { return nil }
         // A kind this build does not know is skipped by the reader, not a reason to stop reading:
         // an older device must keep working against a newer host and the other way round.
         let kind = StreamMessageKind(rawValue: data[data.startIndex]) ?? .unknown
-        let ts = Double(bitPattern: data.readBigEndian(UInt64.self, at: 1))
+        let ts = time(Double(bitPattern: data.readBigEndian(UInt64.self, at: 1)))
         let key = data[data.startIndex + 9] == 1
         let len = Int(data.readBigEndian(UInt32.self, at: 10))
         return StreamHeader(kind: kind, timestamp: ts, isKeyframe: key, payloadLength: len)

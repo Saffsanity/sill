@@ -201,6 +201,8 @@ struct TourFeatures: Equatable {
     var desktopStops = 1
     /// The last stop is the Virtual Desktop (`WindowList.desktopVirtual`); only with two stops or more.
     var virtualDesktopStop = false
+    /// …and this device's button counts from it (Start on the Virtual Desktop, off unless turned on; a Mac that takes it).
+    var virtualDesktopFirst = false
     /// The Mac's Virtual Desktop setting (Settings, the Mac's part; `StreamSettings.virtualDesktop`): nil
     /// for a Mac without it (a Sill for Mac before 0.7, or settings not here yet), else the switch.
     var virtualDesktop: Bool? = nil
@@ -227,6 +229,9 @@ struct TourFeatures: Equatable {
     /// The Mac's Open Apps on the Virtual Desktop (`StreamSettings.virtualDesktopApps`, on unless turned off): nil for
     /// a Mac without it.
     var virtualDesktopApps: Bool? = nil
+    /// This device's Bring Windows to the Desktop (DesktopPick.brings, #541), which took Open Apps on the Virtual
+    /// Desktop's place: nil for a Mac that does not take it (then `virtualDesktopApps` says what a pick does there).
+    var bringWindows: Bool? = nil
     /// This session may send files and photos to the Mac now (FilePolicy.deviceOffers: `.yes` or `.busy`).
     var files = false
 }
@@ -703,12 +708,13 @@ enum TourPolicy {
                 rows.append(row("filemenu.and.selection", [strong("Menus"), plain(" has the menu bar of the app you’re using.")]))
             }
             // The Desktop button (DesktopDisplays, PR #355): with two stops or more, a tap while the Desktop
-            // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408).
+            // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408), or first
+            // with Start on the Virtual Desktop on.
             let again = voiceOver ? "choose it again" : "tap it again"
             if features.desktopStops < 2 {
                 rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s whole screen.")]))
             } else if features.virtualDesktopStop {
-                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop last: \(again) for the next.")]))
+                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop \(features.virtualDesktopFirst ? "first" : "last"): \(again) for the next.")]))
             } else {
                 rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens: \(again) for the next one.")]))
             }
@@ -723,8 +729,8 @@ enum TourPolicy {
             }
             return TourCopy(title: "Windows and Desktop", subtitle: nil, rows: rows, hint: hint)
         case .settings:
-            // Settings is a whole-screen pane (#393): the Mac's part, then this device's. Full Screen (#360) and its
-            // way back, while it can hide the controls here; where Disconnect is; the tour's own rows.
+            // Settings is a whole-screen pane (#393): what is changed most, then its menus (2026-12-21). Full Screen
+            // (#360) and its way back, while it can hide the controls here; where Disconnect is; the tour's own rows.
             var rows: [TourRow] = []
             // Its row's and its hint's own words (FullScreenPolicy.Copy), VoiceOver's way back for VoiceOver.
             if features.fullScreen {
@@ -732,12 +738,12 @@ enum TourPolicy {
                 rows.append(row("arrow.up.left.and.arrow.down.right", [strong(FullScreenPolicy.Copy.rowTitle), plain(" hides Sill’s controls. " + back)]))
             }
             rows.append(row("xmark.circle", [strong("Disconnect"), plain(" is at the bottom of Settings.")]))
-            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are there too.")]))
+            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are in About and Help.")]))
             if layout == .landscape {
                 let turn = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
                 rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
             }
-            return TourCopy(title: "Settings", subtitle: "\(mac)’s settings, then this \(device)’s.", rows: rows, hint: settingsHint)
+            return TourCopy(title: "Settings", subtitle: "Everyday settings, then menus.", rows: rows, hint: settingsHint)
         case .laptop:
             var rows: [TourRow]
             if voiceOver {
@@ -788,6 +794,16 @@ enum TourPolicy {
         // there (VirtualDesktopWords.appsFootnote).
         switch f.virtualDesktop {
         case true?:
+            if let bring = f.bringWindows {
+                // Bring Windows to the Desktop (#541, DesktopPick's words): on, a window or app picked while the Virtual
+                // Desktop shows comes there; off, it shows by itself, so the row says the Desktop alone.
+                rows.append(voiceOver
+                    ? row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"),
+                                               plain(bring ? " reaches it, and windows you pick come there." : " reaches it.")])
+                    : row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac). Tap "), strong("Desktop"),
+                                               plain(bring ? " to reach it; windows you pick come there." : " to reach it.")]))
+                break
+            }
             let apps = f.virtualDesktopApps == true
             rows.append(voiceOver
                 ? row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"),

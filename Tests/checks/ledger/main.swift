@@ -346,6 +346,31 @@ do {   // the Apps list on the Virtual Desktop: the switch on and the stream sho
     s.virtualDesktopApps = true
     check(st(s).opensAppsOnVirtualDesktop == false, "no Virtual Desktop state at all: picked as before")
 }
+// Fill the Picture, the tenth field (issue #518): optional (a host before it does not report it), any session's to set.
+do {
+    var l = SettingsLedger(); _ = l.receive(dec(HostSettingsState.self, enc(st(base)))!)
+    check(l.pick(.fillPicture(false), token: 1, now: 0) == nil && l.pending.isEmpty && l.displayed?.fillPicture == nil,
+          "rule 9: a pick of Fill the Picture against a host before it sends nothing and shows nothing")
+    var fills = base; fills.fillPicture = true
+    var unpaired = st(fills); unpaired.sessionPaired = false
+    var u = SettingsLedger(); _ = u.receive(dec(HostSettingsState.self, enc(unpaired))!)
+    check(u.pick(.fillPicture(true), token: 1, now: 0) == nil, "a pick of what shows sends nothing")
+    let out = u.pick(.fillPicture(false), token: 2, now: 0)
+    var wants = HostSettingsChange(token: 2); wants.fillPicture = false
+    check(out == wants && u.displayed?.fillPicture == false && u.pendingSince(.fillPicture) == 0 && u.pending.count == 1,
+          "from any session, an unpaired one too: exactly its field, shown at once")
+    var h = unpaired; h.settings.fillPicture = false; h.answering = 2
+    check(u.receive(h).isEmpty && u.pending.isEmpty && u.displayed?.fillPicture == false, "its answer settles it off")
+    var both = HostSettingsChange(maxFPS: 60); both.fillPicture = true
+    let two = u.pick(both, token: 3, now: 1)
+    check(two?.fillPicture == true && two?.maxFPS == 60 && u.pending.count == 2, "with another setting in one pick: both sent, each held apart")
+    var refused = h; refused.answering = 3
+    check(u.receive(refused) == [.fillPicture, .maxFPS] && u.displayed?.fillPicture == false, "refused: back, and reported")
+    check(HostSettingsChange(virtualDisplay: true).fields == [.virtualDisplay] && HostSettingsChange.fillPicture(true).fields == [.fillPicture]
+          && SettingsField.allCases.count == 10, "ten settings, each its own field")
+    check(HostSettingsChange.fillPicture(true).adding(.fillPicture(false)).fillPicture == false
+          && HostSettingsChange.fillPicture(false).adding(HostSettingsChange(maxFPS: 60)).fillPicture == false, "adding: the newer pick's, and kept beside another's")
+}
 // Send Audio, the seventh field (optional: a host without sound does not report it; `base` is one).
 do {   // rule 9: a host without sound is never sent it
     var l = SettingsLedger(); _ = l.receive(st(base))
@@ -878,7 +903,7 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
         if d.answered != d.sent { fail("device \(d.name) sent \(d.sent) but got answers \(d.answered) (seed \(seed))") }
     }
     if !app, host.target.virtualDisplay { fail("CLI without the AppKit loop ended with the virtual display on") }
-    if ![60, 120].contains(host.target.maxFPS) { fail("maxFPS \(host.target.maxFPS) left the menu's choices") }
+    if !SettingsChoices.maxFPS.contains(host.target.maxFPS) { fail("maxFPS \(host.target.maxFPS) left the menu's choices") }
     if ![4_000_000, 8_000_000, 12_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("bitrate \(host.target.bitrate) accepted") }
     if old, [4_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("an older host ended at \(host.target.bitrate) (seed \(seed))") }
     for f in SettingsField.allCases {

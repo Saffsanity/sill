@@ -111,6 +111,16 @@ struct CaptureRestart {
         case window(UInt32)
     }
 
+    /// Whether the lock stops the rule for `wanted` (Context's `locked`): only what the lock withholds. A Desktop while
+    /// this session's own lock screen streams (`lockScreenStreams`: screen locked, LockPolicy's `display`) is started
+    /// again as when unlocked, so a lid closed under it gets its picture on Sill's display (Noah's third try of
+    /// 2026-12-15, 23:01:47: the capture lost the closed screen 0.1 s before macOS locked, the try at 0.25 s found the
+    /// Mac locked and ended the rule, and nothing streamed until a new connection). A window, the placeholder, or
+    /// anything off console stops as before.
+    static func lockStops(_ wanted: Wanted?, locked: Bool, lockScreenStreams: Bool) -> Bool {
+        locked && !(wanted == .desktop && lockScreenStreams)
+    }
+
     /// What the host is doing as an event comes.
     struct Context: Equatable {
         /// Devices connected.

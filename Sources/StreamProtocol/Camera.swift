@@ -191,7 +191,8 @@ public struct CameraFrame: Hashable, Sendable {
 /// (`CameraState`). JSON; every field optional.
 public struct CameraDemand: Codable, Hashable, Sendable {
     /// What the app on the Mac chose: the device keeps its picture upright inside it (a phone held upright
-    /// sends a tall picture, which the Mac pillarboxes).
+    /// sends a tall picture, which the Mac crops to fill the app's
+    /// frame, or shows whole with black at its sides: CameraFitPolicy).
     public var width: Int?
     public var height: Int?
     public var fps: Int?

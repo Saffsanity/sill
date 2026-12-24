@@ -77,9 +77,19 @@ enum LockPolicy {
     }
 
     /// The screen's lock state (notify(3)): loginwindow sets `screenStateName`'s state to 1 at a lock and
-    /// to 0 at the unlock and when this session moves off the console (seen 2026-10-31).
+    /// to 0 at the unlock and when this session moves off the console (seen 2026-10-31). It posts that name only at a
+    /// lock; an unlock it posts as `screenUnlockedName`, the state just set back (its own log, 2026-12-21). A host that
+    /// heard the first name alone learned of an unlock through Sill.app's main thread or the once-a-second poll only: on
+    /// 2026-12-21 the main thread hung, and Sill never said the Mac was unlocked.
     enum Screen: Equatable, Sendable { case notRead, locked, unlocked, unreadable }
     static let screenStateName = "com.apple.sessionagent.screenIsLocked"
+    static let screenUnlockedName = "com.apple.sessionagent.screenIsUnlocked"
+
+    /// The names SessionLock registers for the screen's state read under `state` (a test's own name has a second one of
+    /// its own): each only makes it look; what it finds is the state's.
+    static func screenNames(state: String) -> [String] {
+        [state, state == screenStateName ? screenUnlockedName : state + ".unlocked"]
+    }
 
     /// notify_register_dispatch's and notify_get_state's answers (0 is NOTIFY_STATUS_OK) and the state.
     static func screen(registered: UInt32, got: UInt32, state: UInt64) -> Screen {
@@ -131,6 +141,18 @@ enum LockPolicy {
         var test: Reading?
 
         init() {}
+    }
+
+    /// Whether this session's lock screen is up now, by its witnesses read at this very moment (UnlockTyping,
+    /// kind 51: the Mac types a device's password only then). Unlike `reading`, which counts anything unknown as
+    /// locked, nothing unknown counts here: this user on the console and the screen's own state saying locked,
+    /// and a TEST ONLY reading (when set) saying the screen is locked. `screenWitnessed` false (a test host whose
+    /// own screen is not consulted) leaves the screen to the test reading alone, which must then be set.
+    static func lockScreenUpNow(console: Console, screen: Screen, test: Reading?, screenWitnessed: Bool) -> Bool {
+        guard console == .thisUser else { return false }
+        if screenWitnessed, screen != .locked { return false }
+        if let test { return test == .screenLocked }
+        return screenWitnessed
     }
 
     /// The witnesses' reading: off console when any console witness says so or the console's user is
@@ -406,9 +428,11 @@ enum LockPolicy {
             case .display: return !allowed(r).display
             case .window: return true
             }
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer:
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer:
             return true
         case .camera:
+            return true
+        case .appDates:      // what runs here and when: as the app list
             return true
         default:
             return false
@@ -422,6 +446,8 @@ enum LockPolicy {
         switch t.knownOp {
         case .cancel?: return true
         case .answer?: return t.accept != true
+        // The Sill Folder's refusal of a listing (its reason alone, no step): says only that no round runs.
+        case .syncPlan?: return t.steps == nil && t.reason != nil
         default: return false
         }
     }
@@ -431,8 +457,9 @@ enum LockPolicy {
     /// every picture (a window's, the display's, the placeholder's) and the catalog go.
     static func viewWithholds(_ kind: StreamMessageKind) -> Bool {
         switch kind {
-        case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: return true
+        case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: return true
         case .camera: return true
+        case .appDates: return true      // the console's user's, not this session's
         default: return false
         }
     }
@@ -465,6 +492,10 @@ enum LockPolicy {
         case files(cancels: Bool)
         /// Kind 8. `letsGo`: it is the up of a key or a button this device holds down on the Mac.
         case input(letsGo: Bool)
+        /// Kind 48 from a device: its microphone's offer, format, packets or end (MicrophoneReceiver, on its own
+        /// queue, never through the main actor; docs/microphone-plan.md §3.3). Refused at any lock, a paired
+        /// device's too: Sill Microphone is every app's on this Mac, and off console another user's.
+        case microphone
         /// Kind 46 from a device: its camera's offer, pause, format or frame (CameraReceiver, on its own queue,
         /// never through the main actor; docs/camera-plan.md §6.3). Refused at any lock, a paired device's
         /// too: nothing a device sends acts on a locked Mac but the password typed at its lock screen.
@@ -476,7 +507,7 @@ enum LockPolicy {
 
     /// What the lock refuses, one line each a minute at most.
     enum Refusal: String, CaseIterable, Equatable {
-        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, camera
+        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone, camera
     }
 
     enum Decision: Equatable {
@@ -505,6 +536,7 @@ enum LockPolicy {
         case .clipboardSet: return .refuse(.clipboard)
         case .files(let cancels): return cancels ? .take : .refuse(.files)
         case .input(let letsGo): return takesInput(r, paired: paired) ? .take : (letsGo ? .letGo : .refuse(.input))
+        case .microphone: return .refuse(.microphone)
         case .camera: return .refuse(.camera)
         case .menuSubscription, .clipboardSubscription, .other: return .take
         }
@@ -541,8 +573,9 @@ enum LockPolicy {
     // MARK: What the devices are shown
 
     /// The window list a device is sent: locked, no windows, no `clipboard` (a device sends no kind 32
-    /// then, and offers no Paste), no `files` (it offers no file), no `camera` (a device sends no kind 46, and
-    /// its camera stops), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames` or `desktopVirtual` (one
+    /// then, and offers no Paste), no `files` (it offers no file), no `gamepads` (it sends no controller), no
+    /// `microphone` (a device sends no kind 48, and stops recording), no `camera` (a device sends no kind 46, and its
+    /// camera stops), no `appDates` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
@@ -553,16 +586,25 @@ enum LockPolicy {
         guard r.locked else { return list }
         var l = list
         l.windows = []
+        l.inputSource = nil
+        l.capsLockSwitches = nil
+        l.specialKeys = nil
         l.clipboard = nil
+        l.microphone = nil
         l.camera = nil
         l.desktopDisplays = nil
         l.desktopDisplay = nil
         l.desktopDisplayNames = nil
         l.desktopVirtual = nil
+        l.desktopReturns = nil
         l.files = nil
+        l.sync = nil
+        l.gamepads = nil
+        l.appDates = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
-        if view, r == .offConsole { l.windows = list.windows; l.offConsoleView = true }
+        // One in the Dock would have to come out to be seen, and nothing of a device acts on the Mac then.
+        if view, r == .offConsole { l.windows = list.windows.filter { $0.minimized != true }; l.offConsoleView = true }
         return l
     }
 
@@ -700,13 +742,20 @@ enum LockPolicy {
 
     // MARK: The lines
 
+    /// Whether a screen lock's reading comes from no witness that says so: the session dictionary, a round trip to macOS's
+    /// window server, did not answer within `sessionBound`, and every other witness says unlocked. A window server busy
+    /// with a change of the displays does that (issue #380: twice, 1.1 and 1.3 s after Sill removed a display).
+    static func onlyUnanswered(_ w: Witnesses) -> Bool { w.session == .unanswered && wantsSessionRead(w) }
+
     /// The line for a change of the effective reading; none for the first reading when it is unlocked
-    /// (a host that starts on an unlocked Mac says nothing new).
-    static func line(_ c: Change, offConsoleView view: Bool = false) -> String? {
+    /// (a host that starts on an unlocked Mac says nothing new). `unanswered`: `onlyUnanswered` at that change.
+    static func line(_ c: Change, offConsoleView view: Bool = false, unanswered: Bool = false) -> String? {
         if view, c.to == .offConsole { return offConsoleViewLine }
         switch c.to {
         case .unlocked:
             return c.from == nil ? nil : unlockedLine
+        case .screenLocked where unanswered:
+            return "Locked: macOS did not say within \(sessionBound) s whether this Mac's screen is locked, and Sill counts it as locked until it does; nothing else says it is. Devices see none of it until then, and only a paired device types at it."
         case .screenLocked:
             return "Locked: this Mac's screen is locked; devices see none of it until it is unlocked, and only a paired device types at it."
         case .offConsole:
@@ -756,6 +805,9 @@ enum LockPolicy {
         case .files:
             return "Locked: refused " + (n == 1 ? "a device's file transfer" : "\(n) file transfers from devices")
                 + "; files wait for this Mac to be unlocked."
+        case .microphone:
+            return "Locked: dropped " + (n == 1 ? "a device's microphone message" : "\(n) microphone messages from devices")
+                + "; Sill Microphone waits for this Mac to be unlocked."
         case .camera:
             return "Locked: dropped " + (n == 1 ? "a device's camera message" : "\(n) camera messages from devices")
                 + "; Sill Camera waits for this Mac to be unlocked."
@@ -800,6 +852,8 @@ final class LockGate: @unchecked Sendable {
     }
 
     var reading: LockPolicy.Reading { state.withLock { $0.reading } }
+    /// The console's own witness, as SessionLock last read it (`setConsoleTaken`): another session holds it.
+    var consoleTaken: Bool { state.withLock { $0.consoleTaken } }
     var established: Bool { state.withLock { $0.established } }
     var locked: Bool { reading.locked }
     /// The off-console view applies now (LockPolicy.offConsoleView).

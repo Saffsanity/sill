@@ -18,7 +18,11 @@ device keeps working with Macs from the first public build on, or each says why
   Switcher, Input, Viewport, HostSettings, Remote, Compatibility, Pointer, MacMenu, Gesture and
   Clipboard; 44, a device's keyframe request after its picture was interrupted, empty, which a host
   from before skips; 47, the Desktop's next stop, empty, below; 45, an Apple Pencil's, and 50, the cursor's kind, with Pen.swift's JSON, once a
-  public build carries them, below; 29 to 31, 33 and 35 to 42 stay
+  public build carries them, below; 55, game controllers (Gamepad.swift: types 1 and 2 device → host only to a
+  host whose list says `gamepads` 1, type 4 host → device only to a device whose hello says `gamepads` 1, type 3 kept
+  for rumble; type 1's binary layout and its 88-byte cap, the button bits, PadList's and PadStatus's fields and the
+  states' words; PadList's `kind` `touch` and `has` `attached`, 2026-12-20, read as `other` and ignored by a host
+  before them), once a public build carries it; 29 to 31, 33 and 35 to 42 stay
   free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
   list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
   first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own
@@ -58,7 +62,10 @@ device keeps working with Macs from the first public build on, or each says why
   up, #162), to any other through iPadOS's text system as they always did; the ISO keyboards' two extra
   keys (Non-US \ and #, `ISOKeys`) with ⌥ and neither ⌘ nor ⌃ go to a host as keys only when it says
   `keyRepeat` 2 or more (it has them: KeyStrokes.virtualKeys, 2026-11-29), to any other, which drops
-  them, through iPadOS's text system, and a device from before reads 2 as 1; a locked Mac's window list
+  them, through iPadOS's text system, and a device from before reads 2 as 1; a JIS keyboard's Kana and
+  Eisu (USB HID 0x90 and 0x91, `LanguageKeys`, #480) go to a host as keys only when it says `keyRepeat` 3
+  or more (it has them, 2026-12-15) and the Mac types the characters, to any other, which drops them,
+  through iPadOS's text system, and a device from before reads 3 as 2; a locked Mac's window list
   (docs/locked-mac-plan.md): `locked` true with no windows and no `clipboard` while the Mac is locked or
   another user, the login window or nobody is on its console, and `offConsole` true in that second case,
   both left out otherwise, so an unlocked list is what it was; a device that knows them says why the list
@@ -66,13 +73,17 @@ device keeps working with Macs from the first public build on, or each says why
   replaces the last picture of a device from before them, but off console with its user's switch on (Show this
   account while another user is on the screen, docs/off-console-plan.md), when it streams this session's own desktop
   and windows to every device and sends a device whose hello says `offConsoleView` 1 the list with its windows and
-  `offConsoleView` true (every other device the locked list: a later host keeps both keys' meanings); the
+  `offConsoleView` true (every other device the locked list: a later host keeps both keys' meanings); with
+  `locked` and not `offConsole`, `lockOnSills` true while the lock screen streams from Sill's own display with no
+  real screen working (LidLock.typesBlind, 2026-12-15), left out otherwise and by every host before: a device
+  that knows it says the password can be typed though its field may not show (LockedMac.blindLine), one from
+  before skips it and shows the lock screen as it did; the
   Desktop's stops (DesktopDisplays.swift, issue #91; public since both apps' 0.6.2): the window list's
   `desktopDisplays` (how many stops the Desktop has, 2 or more), `desktopDisplay` (the one it shows, or
   comes back to while a window streams, counting from 1 in the order a step goes through them) and
   `desktopDisplayNames` (each stop's name in that order, empty when it has none), all three left out
   with one stop, while the Mac is locked or another user is on its console, and by every host before
-  them; kind 47, empty, goes from a device only to a host whose list says `desktopDisplays` 2 or more
+  them; kind 47, empty, goes from a device only to a host whose list says `desktopDisplays` 2 or more, or `desktopReturns`
   and asks for the next stop, and since a host from 0.6.2 reads no payload, a later device sends one
   (pull request #296's `{"number": n}`, a stop chosen by name) only to a host that says it takes it;
   the Mac's sound (kind 43, Audio.swift), once a public build ships it, a beta or not:
@@ -90,11 +101,116 @@ device keeps working with Macs from the first public build on, or each says why
   `seen` counts every input message the host read on that connection, kinds 8 and 45 (SessionLink's
   `inputsOnSession` counts the same on the device); kind 50 (Viewport.swift's CursorKind,
   `standard`; 46 when it was written, now the camera's) goes just before the kind 14 it describes,
-  and a device that gets none takes the cursor as standard.
+  and a device that gets none takes the cursor as standard; the window list's `macBattery` (MacBattery.swift,
+  2026-12-20; once a public build carries it): `percent` 0 to 100 and `charging` true or left out, `{}` for a Mac
+  without a battery, the field left out by a host that says nothing, in every list (a locked Mac's too) and the list
+  sent again to every device when it changes, which a device from before it takes as the same list; and its `lowPower`
+  (2026-12-22), true while the Mac is in Low Power Mode or left out, which an older device skips and an older Mac never
+  says (the device then shows the level's colour alone).
 - The Bonjour TXT key `v` (VersionTXT, #496, Sill for Mac 0.7.1): the Mac's version of Sill, "0.7.1", or
   with a nightly's build "0.7.1 (1712)"; a device before 0.7.1 reads only `r` and `p` and skips it, a
   Mac before says none and its rows show nothing extra. A device shows only a value in that form and
   acts on none: the record is anyone's to forge.
+- The Bonjour TXT key `e` (EthernetTXT, Sill for Mac 0.7.1): where the Mac's Ethernet answers, only while it has
+  one beside its Wi-Fi on the same network: base64url of a ChaCha20-Poly1305 box whose key is HMAC-SHA256 of the
+  recognition key over "sill-ethernet-v1" and whose nonce is the 12 bytes of the record's own `r`, around the home
+  door's port (2 bytes, high first), the address (4 or 16) and, when it has one, the last 8 bytes of its fe80::/64
+  address. The label, the layout and the four lengths (22, 30, 34 and 42 bytes) never change: another layout takes a
+  key of its own beside this one. A device before 0.7.1 reads `r`, `p` and `v` and skips it; one that cannot open it
+  (not paired with that Mac, a newer key) and one whose dial of it is not answered within a second dials the row as it
+  is listed; a Mac before says none, and its row is dialled as ever.
+- Kind 16's `cameInOn` (HostSettingsState.CameIn, Sill for Mac 0.7.1): which of the Mac's own links that connection
+  came in on, `cable`, `ethernet`, `wifi` or `direct`; left out by every host before, on loopback and away from home. A
+  device before skips it; one that gets none, or a word it does not know, goes by what it dialled. The words never
+  change, and a later host may add one.
+- Kind 16's `directWireless` is the setting, never whether the Mac offers the direct path this moment: a Mac on
+  0.7.1 or later that rests it (DirectRest) still says `true`, so a device of any version goes on remembering it as a
+  Mac to look for nearby. Nothing on the wire says that it rests.
+- Unlock with Face ID or Touch ID (kind 51 `unlockTyping`, UnlockTyping.swift, docs/unlock-biometric-plan.md; #506
+  by mrandika, built on in branch unlock-biometric-080; no public build has it yet, so this sets its floor): the
+  window list's `unlockTyping` (1) only from a host whose own switch, Let devices unlock this Mac, is on, left out
+  otherwise and by every host before; kind 51 device → host (JSON `UnlockRequest`: `password`, `token`) only to a
+  host whose list says 1 or more, on a session the Mac says is paired, over TLS pinned to the saved Mac's key; host →
+  that device alone (JSON `UnlockAnswer`: the same `token`, `result` a raw value of UnlockTyping.Result: `typed`,
+  `unlocked`, `offConsole`, `notPaired`, `invalid`, `tooSoon`, `off`, `untypable`, `capsLock`). A device reads a
+  `result` it does not know as a refusal, so a later host may add one; the raw values never change. A host whose
+  list says 2 (polish-071) also follows each typing with a second `UnlockAnswer` of the same `token`, `result`
+  `typed` again and `follow` (`unlocking` or `stillLocked`, what its own witnesses then say); a device of 1 reads it
+  as the same answer, which changes nothing, and keeps its own 5 s clock; a device of 2 says "still locked" only on
+  the host's word. An older
+  device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
+  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
+- Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once
+  a public build carries it: a device sends it only to a host whose window list says `dictatedBreaks` 1 or
+  more, and a host sends it only in answer to one. `{"ask":n}` follows the kind 8 ⇧Return of a dictated
+  line break; `{"answer":n}` or `{"answer":n,"field":f}` answers it (a field number only where ⇧Return is a
+  new line there); `{"field":f,"backspaces":b,"text":t}` is a correction the host types only while field
+  `f` has the keyboard and still takes ⇧Return as a new line (at most 4,000 of each), else
+  `{"dropped":f}`, after which the device forgets what it typed. Nothing of the field's text, app or kind
+  goes to the device. Every field optional; a later generation says 2 and goes only to a host that says so.
+- Stats for Nerds (kind 58, MacStats.swift, docs/stats-plan.md; branch stats-nerds), once a public build carries it: the
+  hello's `stats` and the window list's `stats` (1: the device shows the Mac's figures; the host sends them); a device's
+  kind 58 goes only to a host whose list says `stats` 1 or more, `{}` to subscribe its connection and `{"stop":true}` to
+  end it (any other payload, or one past 4 KB, changes nothing; a later field in an ask still reads as one); the host's
+  kind 58 is a JSON `MacStats` (`macOS`, `model`, `encoder` a string, `captured`, `encoded`, `skipped`, `encodeMs`,
+  `encodeMaxMs`, `asked` (the rate the devices ask), `heldBy` (what holds the stream under it: "limit", "display" or
+  "software", a later word shown as nothing), `displayHz`, `ageMs`, `ageMaxMs` (a frame's time from its capture until it
+  left the encoder), and of the one connection it goes to `sent`, `dropped`, `link` ("cable", "ethernet", "wifi" or
+  "direct", a later word shown as nothing; none away from home) and `linkMbps`; `askedMbps` is kept for a target held
+  under what the Quality asks, and no Mac sends it yet; each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
+  hello said `stats` 1 or more and that subscribed with no stop since. A later generation says 2 in both places.
+- Connection Test (kind 62, ConnectionTestWire.swift, docs/connection-test-plan.md; branch connection-test), once a public build
+  carries it: the hello's `connectionTest` and the window list's `connectionTest` (1 in both). Kind 62 goes only to a peer that
+  said it, its type in the first byte. 1, device → host: a JSON `Ask` (`test`, the device's number for it, `step`, one of "start",
+  "down", "up", "upEnd", "picture", "result", "end", `away`, and with "result" the `report`). 2, host → device: a JSON `Answer`
+  (`test`, `to` the step it answers, or "end" when the host ends the test; `mac`, `picture`, `speedSkip`, `pictureSkip`, `away`,
+  `mbps`, `resent`, `seconds`). 3, both ways: padding whose bytes mean nothing, host → device only after "down" and until its
+  answer, device → host only between "up"'s answer and "upEnd". "picture" is answered twice, as it begins (`seconds`) and at its
+  end (`picture`; since 2026-12-24 with `encoded`, `firstMs`, `standard` and `prioritized`, and in a `report` `arrived`, `slowest` and
+  `first`: a side that says none of them earns no advice about its encoder). Every field optional, words as strings: a skip's reason or a link a reader does not know is read as "other" or
+  not known. A JSON past 16 KB is dropped whole. A host takes each step once and in order, one device's test at a time, and ends
+  the test at padding it did not ask for or past its limit (100 MB, 5 MB for a device away from home); it never closes the
+  connection for it. A later step an older host does not know is ignored, so a later device must not wait for its answer for good.
+- When the Mac's apps were last used and updated (kind 63, AppDates.swift; branch apps-favorites), once a public build carries it:
+  the window list's `appDates` (1), left out by every host before and while the Mac is locked; a device's kind 63, JSON
+  `{"of":"used"}` or `{"of":"updated"}`, only to a host whose list says 1 or more, and only while its Apps list is open and
+  sorted by that date; the host's, only in answer and to that device alone, `{"of":…,"dates":{bundle identifier: seconds since
+  1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
+  host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
+  favorites themselves, the sort and Show Favorites are the device's own and never sent.
+- The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
+  number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
+  rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
+  most; a device that leaves it out (every one before it, or one that does not know) counts as 120, as every device did. An older
+  host skips the key and makes its display as it did. No kind and no hello field: a screen changes during a session (an iPad's
+  window dragged to an external display), and the viewport is what follows it.
+- The picture between arriving and the device's screen (docs/frame-pace-plan.md), once a public build carries it: kind 12's
+  `shown`, `screenHz`, `overtaken`, `showMs` and `showMaxMs`, each an optional whole number a device leaves out where it does
+  not know it (and in a second without a frame). For the Mac's log alone; an older host skips the keys, an older device sends
+  none, and no host may act on them. Beside them, on the same terms, how evenly the frames came (docs/frame-pacing-plan.md):
+  `repeats`, `macSkips`, `longestMs` and `held`.
+- Text focus (kind 64, TextFocus.swift; pull request #500's number, hello field and message, issues #310 and #470; branch
+  text-focus), once a public build carries it. Host → device: JSON `editable` and `secure`,
+  both written, missing `secure` read as false, and secure true only with editable true. Only to a
+  connection whose first hello says `textFocus` 1 or more; nil from every older device. Changes settle
+  for 120 ms; a joining opted-in connection receives the current state, including false. Nothing is
+  sent while pointer state is withheld, including the off-console view; the watcher resets to false
+  while withheld or nothing streams, and publishes a fresh baseline when it resumes. `tap` true, left out otherwise: this
+  device's own click (kind 8 or 45) was in the field that has the cursor; to that device alone, at every such click, the
+  state unchanged or not; a device that does not know it reads the state again. A device brings its keyboard up on `tap`
+  alone. Never a field's text, name, place or app. The window list's `textFocus` (1, in a locked Mac's list too): the host
+  says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
+  `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
+  nothing. A later generation says 2 in both places.
+- Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
+  `desktopStart` (1: the device's own switch is on as it connects; left out while it is off, and on a connection a running
+  session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
+  nothing streams yet), in every list, a locked Mac's too. No kind of its own: the device asks for the Desktop as always
+  (kind 6). A host before it skips the hello's key and starts the device on the main display; a device before it never
+  sends it. A device whose Mac does not say it shows the switch dimmed. The device's button may count its stops from the
+  Virtual Desktop: `desktopDisplay` and `desktopVirtual` keep their meaning and their order (the main display first, the
+  Virtual Desktop last), and so does kind 47, whose cycle is one circle wherever a device starts to count. While nothing
+  streams, `desktopDisplay` is the stop the Desktop comes back to or starts on, before its display is made too.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions
@@ -106,6 +222,31 @@ device keeps working with Macs from the first public build on, or each says why
   their meanings (`PairResult.knownReasons`: a later reason comes with its `message`, which 1.0
   devices show as it is); an ok without a proof only as `method` "cable", to an ask that claimed
   the cable; and pairing is never refused for the device's age.
+- Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
+  build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
+  a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
+  could see on a dark Mac) is the first, `tookTooLong` (0.7.1, nobody used its panel for 3 minutes) the second. The op
+  `picking` (0.7.1) answers a device's own `pick`: its Open panel is up, `inPicture` or on the Mac's screen; a device before
+  it ignores the op and goes on saying to choose on the Mac.
+- The Sill Folder (docs/files-sync-plan.md, the files-sync draft): no new kind. Kind 49 gains the ops
+  `syncList`, `syncPlan` and `syncAsk` (an op a build does not know is ignored, so an older peer skips
+  them) and optional fields (`sync`, `folder`, `entries`, `steps`, `skipped`; a file's `sha256` and
+  `base`); the hello's `sync` and the window list's `sync` (1, or 0 for the Mac's switch off). A device
+  sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
+  offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
+  refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
+  `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
+  unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
+  own (polish-071), and its optional `did` lists the Mac's own steps for the device's notices (files-followups; left out
+  when the plan would not fit with it). A Mac without `held` read a held file as gone: the field came before any public build.
+  Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
+  Int that every reader compares with `>= 1`, so a peer of generation 1 reads 2 as "syncs". The window list says 2
+  (`SyncPolicy.current`) where it said 1; the hello says 2. A device lists folders and paths (`SyncEntry.folder` and
+  `leftOut`, both optional; `syncList`'s optional `depth`) only to a host whose list says 2, and a host plans with
+  paths (the steps `make` and `prune`, a step's optional `folder`, paths in steps and sync offers) only for a device
+  whose hello said 2 and whose listing says `depth` above 1. Every other round is the top level alone, as before:
+  a generation-1 device lists its top level and is never sent a path, and a generation-1 Mac is never sent a folder
+  or a path by this device (it lists the top level for it). Both generations came before any public build.
 - Additive only (HostSettings.swift's rules): new fields optional, never renamed or retyped; kind
   numbers never reused; no new case in an enum an older peer decodes. `StreamSource` keeps its
   three cases (a new source goes in an optional field, with `active` still one of the three). A new
@@ -113,7 +254,18 @@ device keeps working with Macs from the first public build on, or each says why
   kind or a field only newer hosts send), and a gesture ends with a scroll phase the first build
   knows. So a two-finger pinch and turn (`InputEvent.magnify` and `.rotate` with their `PinchPhase`,
   PR #261) go only to a host whose window list says `pinch` 1 or more, and a device whose Mac does not
-  say it zooms its picture instead; they join the list above once a public build carries them.
+  say it zooms its picture instead; they join the list above once a public build carries them. And a switch
+  of the device's hardware keyboard (`InputEvent.inputSource`, `InputSource`, #482, 2026-12-21) goes only to
+  a host whose window list says `inputSource` 1 or more, with the language of the keyboard now selected
+  (letters, digits and hyphens, 35 at most: a host answers nothing else), or with none, the device's Caps Lock
+  pressed as the Mac's own (`capsLockSwitches` true says that the Mac's switches its input source); a locked
+  Mac's list says neither. Any other host
+  hears of no switch, as before, and a device from before skips both fields. A press of an Apple keyboard's
+  function row as its icon says (`InputEvent.specialKey`, `SpecialKey`, #297, 2026-12-21) goes only to a host
+  whose window list says `specialKeys` 1 or more, by a name of `SpecialKey`'s: the twelve are never renamed, a
+  later one needs a later generation, and a host presses nothing for a name it does not know. To any other
+  host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
+  F12, keys every host has had since the first public build.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word
@@ -123,11 +275,65 @@ device keeps working with Macs from the first public build on, or each says why
   `sill/1` handshake and reads its hello through the gate before refusing it: a host that stopped
   offering `sill/1` would leave it a failed handshake (-9838), "disconnected" and a redial every
   few seconds, for ever.
+- A window in the Mac's own full screen (issues #422, #457), once a public build carries it: `WindowInfo.fullScreen` in the
+  window list, `true` or left out. A device then shows that window's green light as Exit Full Screen and dims Aa while it
+  streams; an older device skips the key and picks, streams and commands the window as any other. A host may list a
+  window no screen shows (one in full screen while another Space shows, the windows of the desktop it covers): a device
+  can tell nothing of that and needs nothing for it, for a pick, a touch or a button brings it back on the Mac.
+- A window minimized to the Mac's Dock (2026-12-23), once a public build carries it: `WindowInfo.minimized` in the window
+  list, `true` or left out. The host lists such windows to every device: an older one skips the key and shows the window as
+  any other, with the last picture it has, and its tap brings it out of the Dock and streams it all the same. A host never
+  leaves a device on a window that was minimized while it streamed: it shows the Desktop itself, because a device asks for
+  the Desktop only once such a window has left the list.
+- The Desktop button back from an app in the Mac's full screen (2026-12-23), once a public build carries it:
+  `desktopReturns` in the window list, `true` or left out (and left out while locked). A device sends kind 47 for its
+  Desktop button then, also with one stop and while a window streams, and the host goes back to the desktop the app was
+  picked from and shows the Desktop. A pick of the Desktop (kind 6's `desktop`) never does: every device sends one by itself
+  before a swipe made over a window. An older device skips the key, so its button picks the Desktop and leaves the Mac on the
+  app, as before; with two stops or more its next press, a kind 47, goes back.
+- Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
+  Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
+  with it takes it from any device, home or away, for every device.
+- A device's app icon (issue #495), once a public build says it: `appIcon` in its hello and in each second's stats
+  (kinds 23 and 12), the raw value of its choice in Settings (AppIconChoice: `original`, `community`, …), a string of
+  1 to 40 ASCII letters and digits (`AppIconName`). Those names never change; a later icon is a later name, which a Mac
+  with no drawing of it shows as the original's; a Mac takes it only from a paired key and acts on it nowhere but in its
+  menu bar; a device from before says none, which changes nothing there, and a Mac from before skips the key.
 - Every device says hello first (kind 23: its version, build, protocol and name), and every host's
   window list gives its version and protocol (`hostVersion`, nil from SillHost and from Macs
   before 2026-09-25). A later device facing an older Mac tells what it lacks from these and from
   which kinds and fields arrive, and says "Update Sill on ‹Mac›", as the Settings panel already
   does for a Mac without kind 16.
+- Frame Rate's 30 fps (#489, Sill for Mac 0.7.1): `SettingsChoices.maxFPS` is 30, 60 and 120, and a
+  host says so in kind 16's optional `frameRates`. A device offers 30 only to a Mac whose kind 16
+  lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
+  0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
+  the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
+- Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
+  `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
+  Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.
+- Silence that is not sent (docs/audio-plan.md, "Silence is not sent"), once a public build carries it: the hello's `soundRests`,
+  1 from a device that plays a sound's start whole after one. A Mac stops kind 43 after 10 s of pure silence, and starts it with
+  the next sound as a new segment of the same epoch (its seqs go on), only while every device it sends sound to says so; with
+  one that does not, or an older one, listening, all of them get the silence as packets, as before. An older Mac skips the key.
+- What a device takes of the stream (kind 65, DeviceTakes.swift), once a public build carries it: device → host only to a host
+  whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
+  kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
+  host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+- Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
+  optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
+  for none; left out on every other session), which a host shows only for a key on its trust list,
+  cleaned (NameRules), and acts on nothing; a host before them skips the key, and an older device never
+  sends it. `device` stays the model description ("iPad (iPad15,7)"), never a person's name, so a host's
+  device word (`DeviceGate.deviceWord`) and card symbol keep working. The Mac's own name is one value
+  everywhere (kind 2's `macName`, kind 18's `name`, kind 20's `name`, the link's `n` and the Bonjour
+  name), at most 63 bytes of UTF-8 (NameRules.macName); a later host keeps within it. Neither side's
+  name for the other (a Mac's rename of a device, a device's nickname for a Mac) is ever sent.
+- The stats' `note` (kind 12, `ClientStats.note`, 2026-12-21), once a public build carries it: an
+  optional string, one line of the device's for the Mac's log, in one report and then left out, sent
+  only on a session pinned to a saved Mac's key. A host prints it from a paired key alone, cleaned and
+  cut at 200 characters (DeviceNote), and never acts on it; a host before it skips the key, an older
+  device never sends it, and its words may change with any version.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the
@@ -146,3 +352,47 @@ device keeps working with Macs from the first public build on, or each says why
   pairing dial plain TCP and say hello in plaintext: at the TLS door they get a failed handshake
   and EOF, never kind 22 "update", and redial. Only development and TestFlight builds are that
   old, so no plaintext path or sniffer answers them.
+
+## What a device does for a Mac it has not verified (2026-12-21)
+
+A Mac is this device's own only by the **key its connection showed in the TLS handshake**, matched to the key pinned when the two
+paired (`SavedMac`, not one the Mac has since removed; `MacTrust.proven`). What a Mac says of itself counts for nothing: neither
+kind 16's `sessionPaired`, nor its name, nor another Mac's signed kind 18 shown on a connection of its own. One rule,
+`iOSClient/MacTrust.swift`, stands at the two doors everything passes, `SessionLink` on the way out and `StreamClient.handle` on
+the way in, and every message kind has its place in it (a switch with no default, so a new kind does not compile until somebody
+has said which): **a kind that carries something of this device's own, or that a Mac's word would act on here, is `proven`**.
+Pairing during a session opens both doors at once, and Forget or a removal by the Mac shuts them. `Tests/checks/mac-trust` holds
+the table, and a Mac on loopback that lies.
+
+Kept back from, and not heard from, any other Mac: kinds 34 and 49 (files, and the Sill Folder with them: no listing, no step, no
+file either way), 46 (the camera, and a Mac's wish for it), 48 (the microphone), 51 (the unlock's password, and its answer); and
+heard from no other, 32 (a Mac's copies, which would replace this device's clipboard). Its kind 16 is read as an unpaired
+session's: `sessionPaired` false, `camera` and `microphone` `unpaired`. So a person's Settings show the words written for a Mac
+that is not paired.
+
+What a Mac that is not verified can still make a device do, which is what the person tapped its row for, and why each is harmless:
+
+| Kind | What it can do here | Why it is harmless |
+|---|---|---|
+| 0, 1, 43 | show a picture and play a sound | shown and played while connected; kept only by the person's own Start Recording; Mute is the device's |
+| 2, 3, 4, 5 | fill the switcher: names, thumbnails, icons, an apps list | shown, cleaned to one line, never kept; a saved Mac's tile takes a picture only from that Mac |
+| 14, 26, 50 | say where a pointer is and what it looks like | drawn over the picture alone; a shape of no size, or past 2,048 points, is dropped |
+| 24 | list menus | shown when the person opens them; a press goes back to that same Mac |
+| 16 | say its settings and what it offers | read as an unpaired session's; Bring Windows' first value is kept only from a verified Mac. Kept from any: that a Mac of this Bonjour name has Direct Wireless on (sixteen names at most), which says only where to look for Macs |
+| 18 | say who it is | saved only when its signature is by the key of this very connection and that key is a paired Mac's |
+| 22 | end the session, with a reason, and up to 300 characters of its own words as the connect screen's status line | plain text on one line, cleaned, nothing to tap; a reconnect goes to that same key alone; only a paired Mac's `removed` touches a saved Mac |
+| 55, 56, 58 | answer about controllers and dictated line breaks, and send the figures asked for | states and figures, shown; one too large to count with reads "–" |
+| 62 | answer a Connection Test's steps, send padding while one runs | figures held to what can be counted with (`cleaned`), shown; the padding is counted and dropped; nothing without a test the person started; the last result is kept on this device |
+| 11, 13 | answer pings, keep the radio awake | nothing is stored |
+
+And what goes to it: what the person picks, presses, types, draws or pastes there with their own hand (also with a game
+controller), and what a session needs: the hello (version, build, model, never the device's name), the size and rate of the
+picture, whether it takes picture and sound now, pings and the second's figures.
+
+Every later kind is placed in MacTrust as it is added. Sill for iPhone and iPad 0.7.0, the first with files, still takes a Mac's
+word for them (it asks before it keeps any, unless that was turned off), and its clipboard's copies from any Mac; the Sill
+Folder, the camera, the microphone and the unlock come with 0.7.1, never without this rule.
+
+**The camera and the microphone are on for one Mac**: the one that Share Camera or Share Microphone was turned on with, by its key
+(`SharedWith`). They go off when a session starts with another Mac; the same Mac again, by a reconnect or a move, keeps them; and
+with two of Sill's windows on two Macs each is on in the window whose Mac it was turned on for.

@@ -67,8 +67,10 @@ struct EdgeSwipe: Equatable {
     static let judgeAfter: Double = 8
     static let decideWithin: Double = 0.3
 
-    /// The band for a window whose left safe-area inset is `leftInset`.
-    static func reach(leftInset: Double) -> Double { max(band, leftInset) }
+    /// The band for a window whose left safe-area inset is `leftInset`; none for a finger that landed on a control which
+    /// stands at the edge (`onControl`: the touch controller's, EdgeBandControl): that finger is the control's, so the
+    /// controls keep one place in and out of Full Screen, and a press on the D-pad never brings the interface in.
+    static func reach(leftInset: Double, onControl: Bool = false) -> Double { onControl ? 0 : max(band, leftInset) }
 
     /// Why a touch is not a swipe in, for the console and the check.
     enum Reason: String, Equatable {
@@ -374,6 +376,19 @@ enum FullScreenPolicy {
             && abs(window.maxX - screen.maxX) <= 0.5 && abs(window.maxY - screen.maxY) <= 0.5
     }
 
+    /// How long Sill's window may be smaller than the screen while the controls are hidden before that brings them back.
+    /// iPadOS's windows make a full-size window smaller for a second or two as a finger lands by its edge or its corner
+    /// handle: three times on Noah's iPad mini on 2026-11-12 (939×610, 968×591 and 918×610 for 1 to 2 s), and each time the
+    /// controls had come back for good (issue #472's iPad has such a window).
+    static let windowBears: Double = 2.5
+
+    /// Whether Sill's window counts as covering the screen, `smallerFor` seconds after it stopped to (nil: it does). While
+    /// the controls show a smaller one counts at once: Settings' row says so.
+    static func covers(smallerFor: Double?, hidden: Bool) -> Bool {
+        guard let smallerFor else { return true }
+        return hidden && smallerFor < windowBears
+    }
+
     /// Why the interface must come back now, if it must (the first reason in `ShowReason`'s order), or nil.
     /// While hidden the stream screen asks at every change; a reason that holds also keeps a hide from
     /// starting (`hideAllowed`).
@@ -557,6 +572,29 @@ enum FullScreenPolicy {
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
         static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Sill’s controls are hidden." }
         static let action = "Show Controls"
+        /// The hint's card when Settings › Full Screen did not hide the controls after all: never in silence (issue #472).
+        static let refusedTitle = "The controls stay for now"
+        /// Why, and what to do: the reason that would bring them straight back, or (nil) something open over the picture. No
+        /// line for the tour and a pairing, which are on screen themselves.
+        static func refusedLine(_ reason: ShowReason?, mac: String) -> String? {
+            switch reason {
+            case .tour?, .pairing?: return nil
+            case .linkLine?: return "Full Screen works again once the connection keeps up."
+            case .locked?, .offConsoleView?: return "Full Screen works once \(mac) is unlocked."
+            case .nothingStreams?: return "Pick a window or the Desktop first."
+            case .window?: return notOffered
+            case nil: return "Close what’s open over the picture first."
+            }
+        }
+        /// The words under Settings' Full Screen: what it does; while it is gray, why (until 2026-12 a gray row said so for the
+        /// window's size alone, issue #472).
+        static func rowNote(_ reason: ShowReason?, mac: String) -> String { reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }
+        /// The device's lines for the Mac's log (ClientStats.note): why a tap hid nothing, and what brought the controls back
+        /// with nobody asking.
+        static func refusedNote(_ reason: ShowReason?) -> String {
+            "Full Screen: the controls stayed (\(reason?.rawValue ?? "something is open over the picture"))."
+        }
+        static func cameBackNote(_ why: String) -> String { "Full Screen: the controls came back by themselves (\(why))." }
         /// Voice Control's names for it.
         static let inputLabels = ["Show Controls", "Show Sill"]
         /// Settings › This iPad › Full Screen.

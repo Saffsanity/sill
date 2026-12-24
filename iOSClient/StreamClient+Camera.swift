@@ -23,6 +23,8 @@ struct CameraSessionState {
     /// The pressure the format follows (CameraPolicy.Heat), and the wake for its next step down.
     var heat = CameraPolicy.Heat()
     var heatStep: DispatchWorkItem?
+    /// The next try of a camera that would not open (CameraPolicy.retryAfter).
+    var retry: DispatchWorkItem?
     /// The capture asked for, and the stop that waits a moment (a move, the Mac changing its mind).
     var request: CameraCapture.Request?
     var stopWork: DispatchWorkItem?
@@ -30,7 +32,7 @@ struct CameraSessionState {
     var askedAccess = false
     /// The last second the camera ran for the Mac (DeviceIdlePolicy.Uses.camera; systemUptime).
     var lastUseAt: Double?
-    /// The stream's last second, for ClientStats: nil before the camera ran this session.
+    /// The stream's last second, for ClientStats: nil while the camera does not run.
     var second: CameraStream.Second?
     /// DEBUG: the harness set what the camera looks like (MockCatalog.seedCamera); nothing decides it then.
     var mocked = false
@@ -41,7 +43,9 @@ struct CameraSessionState {
 // the encoder; this keeps the session's state and carries them out.
 //
 // - The switch (`shareCameraKey`, the Settings panel's This iPad group, a beta) starts off at every launch: the camera
-//   runs only after the person turned it on since Sill launched; it stays on through reconnects and moves.
+//   runs only after the person turned it on since Sill launched; it stays on through reconnects and moves, and goes off
+//   when a session starts with another Mac (StreamClient+Trust, SharedWith). A Mac this device has not proven to be one
+//   it paired with is read as one that says `unpaired` (MacTrust.heard), whatever it says.
 // - The offer (kind 46 type 1 without a codec): while the switch is on and the Mac's list says `camera` 1 or more,
 //   on each connection, again when the Mac's camera comes back from its switch, Sill Camera's readiness, a lock or
 //   pairing (it must be said again within 10 s: CameraHostPolicy.grace), with its pause when it changes; `claim` once
@@ -59,10 +63,19 @@ extension StreamClient {
     /// (`resetShareCameraAtLaunch`). The device's own, never sent; read at each decision.
     static let shareCameraKey = "Sill.shareCamera"
     static var shareCameraOn: Bool { UserDefaults.standard.bool(forKey: shareCameraKey) }
+    /// Posted as the switch moves in one of Sill's windows: it is the device's, so every window's camera follows it.
+    static let shareCameraChanged = Notification.Name("SillShareCameraChanged")
 
     /// Which camera (Camera: Front | Back under the switch): front unless chosen; remembered.
     static let cameraPositionKey = "Sill.cameraPosition"
     static var cameraPosition: String { CameraCodec.position(UserDefaults.standard.string(forKey: cameraPositionKey)) }
+
+    /// Mirror Camera, under Camera: Front | Back: off unless turned on; remembered, either camera's, this device's own.
+    static let cameraMirroredKey = "Sill.cameraMirrored"
+    static var cameraMirrored: Bool {
+        let d = UserDefaults.standard
+        return d.object(forKey: cameraMirroredKey) == nil ? CameraPolicy.mirrorDefaultOn : d.bool(forKey: cameraMirroredKey)
+    }
 
     /// As Sill launches (SillApp): the switch off, so the camera never runs before the person turned it on in this
     /// launch (the overview's decision 4). A launch argument's value (the harness's `-Sill.shareCamera 1`) is in
@@ -71,15 +84,17 @@ extension StreamClient {
         UserDefaults.standard.removeObject(forKey: shareCameraKey)
     }
 
-    /// Sill's scene coming and going, and the pairing scanner, change what the camera may do. From init.
+    /// Sill's scene coming and going, the pairing scanner, and the switch moved in another of Sill's windows change what
+    /// the camera may do. From init.
     func observeCameraActivation() {
         let center = NotificationCenter.default
         for name in [UIScene.didActivateNotification, UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification,
                      UIScene.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification,
-                     UIApplication.willResignActiveNotification, CodeScanner.liveChanged] {
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                     UIApplication.willResignActiveNotification, CodeScanner.liveChanged, Self.shareCameraChanged] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let why = note.name == Self.shareCameraChanged ? "the switch, in one of Sill's windows" : "Sill's scene or the scanner"
                 // A scene's activation state reads its new value once its notification has gone out.
-                DispatchQueue.main.async { self?.updateCamera(why: "Sill's scene or the scanner") }
+                DispatchQueue.main.async { self?.updateCamera(why: why) }
             }
         }
     }
@@ -117,22 +132,38 @@ extension StreamClient {
         updateCamera(why: "the Mac's demand")
     }
 
-    /// The Settings row's switch moved.
+    /// The switch moved, in Settings or on the key row's Camera: this window's camera at once, then every other
+    /// window's (`shareCameraChanged`), or one with a session of its own went on sending to its Mac with the switch off.
     func cameraSwitchChanged() {
-        if Self.shareCameraOn {
+        if sharesCamera {
             cameraSession.offer.claimOwed = true
             cameraSession.offer.offered = false
         }
-        updateCamera(why: "the switch \(Self.shareCameraOn ? "on" : "off")")
+        updateCamera(why: "the switch \(sharesCamera ? "on" : "off")")
+        NotificationCenter.default.post(name: Self.shareCameraChanged, object: nil)
     }
 
-    /// Camera: Front | Back.
-    func cameraPositionChanged() { updateCamera(why: "the \(Self.cameraPosition) camera chosen") }
+    /// Camera: Front | Back moved, in Settings or by the key row's Flip: this window's camera, then every other window's, since
+    /// the choice is the device's; each draws its Flip afresh, whose words name the other camera.
+    func cameraPositionChanged() {
+        for client in [self] + SharedSwitches.others(than: self) {
+            client.updateCamera(why: "the \(Self.cameraPosition) camera chosen")
+            client.objectWillChange.send()
+        }
+    }
 
-    /// The chip's Stop: Share Camera off (CameraPolicy's Q14: Stop turns it off).
-    func stopSharingCamera() {
-        UserDefaults.standard.set(false, forKey: Self.shareCameraKey)
-        cameraSwitchChanged()
+    /// Mirror Camera moved in Settings: this window's camera at once, then every other window's. The Mac is told nothing: the
+    /// next pictures come mirrored, at the same size, through the same encoder.
+    func cameraMirrorChanged() {
+        for client in [self] + SharedSwitches.others(than: self) {
+            client.updateCamera(why: "Mirror Camera \(Self.cameraMirrored ? "on" : "off")")
+        }
+    }
+
+    /// The key row's Flip: the other camera, kept as Settings keeps it. It mirrors nothing: that is Mirror Camera, in Settings.
+    func flipCamera() {
+        UserDefaults.standard.set(CameraPolicy.other(Self.cameraPosition), forKey: Self.cameraPositionKey)
+        cameraPositionChanged()
     }
 
     /// A move handed the session to its new connection (`finishMove`): the Mac knows the new one afresh, so the offer
@@ -150,6 +181,7 @@ extension StreamClient {
         cameraState = nil
         cameraSession.stopWork?.cancel()
         cameraSession.heatStep?.cancel()
+        cameraSession.retry?.cancel()
         let kept = (cameraSession.askedAccess, cameraSession.lastUseAt)
         cameraSession = CameraSessionState()
         cameraSession.askedAccess = kept.0
@@ -164,7 +196,7 @@ extension StreamClient {
     func updateCamera(why: String) {
         guard !cameraSession.mocked else { return }
         var s = cameraSession
-        let switchOn = Self.shareCameraOn
+        let switchOn = sharesCamera      // on, and on for this session's Mac (SharedWith)
         let position = Self.cameraPosition
         // What iOS says.
         let status = AVCaptureDevice.authorizationStatus(for: .video)
@@ -204,11 +236,11 @@ extension StreamClient {
             let f = CameraPolicy.format(demand: s.demand, upright: false, away: away, pressure: s.heat.followed) { w, h, fps in
                 Self.cameraSourceIsPattern || CameraCapture.supports(device, width: w, height: h, fps: fps)
             }
-            let request = CameraCapture.Request(position: position, width: f.width, height: f.height, fps: f.fps)
+            let request = CameraCapture.Request(position: position, width: f.width, height: f.height, fps: f.fps, mirrored: Self.cameraMirrored)
             let bitrate = CameraPolicy.bitrate(width: f.width, height: f.height, fps: f.fps, away: away, ceiling: s.demand?.maxBitrate)
             let pipeline = cameraPipeline ?? makeCameraPipeline()
             #if DEBUG
-            if s.request != request { print("camera: capturing \(f.width)x\(f.height) at \(f.fps) fps, \(bitrate) bit/s (\(position), \(why))") }
+            if s.request != request { print("camera: capturing \(f.width)x\(f.height) at \(f.fps) fps, \(bitrate) bit/s (\(position)\(request.mirrored ? ", mirrored" : ""), \(why))") }
             #endif
             s.request = request
             pipeline.run(request, plan: capturing ? CameraStream.Plan(fps: f.fps, bitrate: bitrate, position: position) : nil)
@@ -263,17 +295,16 @@ extension StreamClient {
     private func cameraEvent(_ event: CameraCapture.Event) {
         switch event {
         case .running:
-            return
+            guard cameraSession.device.heard(.running) else { return }
         case .interrupted(let why):
             switch why {
-            case .multitasking?: cameraSession.device.multitasking = true
-            case .busy?: cameraSession.device.busy = true
+            case .multitasking?: guard cameraSession.device.heard(.multitasking) else { return }
+            case .busy?: guard cameraSession.device.heard(.busy) else { return }
             case .pressure?: pressureChanged(.shutdown)
             case .background?, nil: break      // the scene's own state says it
             }
         case .interruptionEnded:
-            cameraSession.device.multitasking = false
-            cameraSession.device.busy = false
+            cameraSession.device.heard(.interruptionEnded)
         case .failed(let code):
             #if DEBUG
             print("camera: the capture failed (\(code)); it starts again when it can")
@@ -283,7 +314,19 @@ extension StreamClient {
         case .pressure(let p):
             pressureChanged(p)
         case .noCamera:
-            break          // `updateCamera` finds no camera at that position, and says so
+            // The camera is there (`updateCamera` asks for none that is not) and would not open: looked at again a moment
+            // later, never at once.
+            guard cameraSession.retry == nil else { return }
+            #if DEBUG
+            print("camera: it would not open; tried again in \(CameraPolicy.retryAfter) s")
+            #endif
+            let work = DispatchWorkItem { [weak self] in
+                self?.cameraSession.retry = nil
+                self?.updateCamera(why: "the camera would not open")
+            }
+            cameraSession.retry = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + CameraPolicy.retryAfter, execute: work)
+            return
         }
         #if DEBUG
         print("camera: \(event)")
@@ -316,20 +359,22 @@ extension StreamClient {
     /// A second of the stream: its numbers for ClientStats, and the person's use while it ran (DeviceIdlePolicy).
     private func cameraSecond(_ second: CameraStream.Second) {
         guard connected else { return }
-        cameraSession.second = second
+        // A run's last second closes after the camera was told to stop: it counts as use, and its figures are over.
+        cameraSession.second = cameraLook.capturing ? second : nil
         if second.frames > 0 {
             cameraSession.lastUseAt = ProcessInfo.processInfo.systemUptime
             DeviceIdleTimer.shared.used()
         }
     }
 
-    /// ClientStats' camera fields for the second just closed: nil before the camera ran this session.
+    /// ClientStats' camera fields for the second just closed (CameraPolicy.reports): nil while the camera does not run.
     func cameraStatsFields(_ stats: inout ClientStats) {
-        guard let s = cameraSession.second else { return }
+        let says = CameraPolicy.reports(offering: cameraLook.offering, state: cameraState, capturing: cameraLook.capturing, pause: cameraLook.pause)
+        stats.cameraPause = says.pause
+        guard says.second, let s = cameraSession.second else { return }
         stats.cameraFps = s.frames
         stats.cameraKbps = s.kbps
         stats.cameraDropped = s.skipped + s.dropped
-        stats.cameraPause = cameraLook.offering && cameraState?.wanted == true ? cameraLook.pause : nil
     }
 
     /// When the camera last ran for the Mac (DeviceIdlePolicy.Uses.camera).

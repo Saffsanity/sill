@@ -12,6 +12,9 @@ import StreamProtocol
 /// browse `_sill._tcp` only) ever finds it. `SILL_TEST_SWAP_FAIL=port` makes a Direct Wireless
 /// replacement's same-port bind fail as EADDRINUSE without binding, and `=all` its any-port bind
 /// too, so the fallback and the listener-failure rule can be exercised without a real conflict.
+/// `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45`, with SILL_TEST_SERVICE_TYPE, makes the test
+/// registration's refresh run (ServiceRefresh): at each second after its first registration the host
+/// acts as though Bonjour removed it, the Mac woke or its network changed, and says what it does.
 /// `SILL_TEST_PEER_TO_PEER_INTERFACE=en0` counts a client whose address is scoped to that interface
 /// as one on peer-to-peer Wi-Fi, so turning Direct Wireless off disconnects it: a link-local test
 /// client on en0 stands in for a device on awdl0, which no test can reach.
@@ -71,6 +74,7 @@ final class StreamServer {
         var connectedAt = Date().timeIntervalSince1970
         var needsKeyframe = true
         var lastStatsPrint = 0.0  // CFAbsoluteTime of the last clientStats line, to rate-limit the log
+        var lastNotePrint = 0.0   // and of the last line of the device's own (ClientStats.note)
         /// The worst frame age and rtt reported since that line, -1 for none. The next line prints
         /// them, so a report the rate limit skips still shows its spike. Only newer clients send maxima.
         var worstFrameAgeSincePrint = -1
@@ -136,6 +140,10 @@ final class StreamServer {
         var withheldThisSecond = 0
         var takenThisSecond = 0
         var judge = LinkJudge()
+        /// The same two of the second the sweep closed last, for Stats for Nerds (`sendMacStats`).
+        var lastSecond = (sent: 0, withheld: 0)
+        /// The speed of the Mac's end of its link, in Mb/s, where macOS says it (`linkSpeed`).
+        var linkMbps: Int?
         /// The plain home door's device gate is reading its first message (floor above "0"): not
         /// registered yet. (A TLS door's gate runs in its Door, before the session reaches `serve`.)
         var judging = false
@@ -161,6 +169,8 @@ final class StreamServer {
         /// that plays none (every device before 2026-09-27, a test client without --audio), which is
         /// sent no kind 43.
         var audioCodec: String?
+        /// Its hello said it takes a rest of the sound (`Hello.soundRests`, AudioQuiet): a silence not sent.
+        var soundRests = false
         /// The epoch whose format it was sent: a packet of another epoch goes after that epoch's format.
         var audioEpochSent: Int?
         /// Sound messages handed to its connection and not taken yet (`audioCap`).
@@ -194,6 +204,23 @@ final class StreamServer {
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
         var fileSlot: Data?
+        /// Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md): its hello said it takes the Mac's figures
+        /// (`Hello.stats`), and it subscribed with a kind 58 and has not stopped since. Only both send it any.
+        var takesStats = false
+        var statsOn = false
+        /// Text focus (kind 64, TextFocus.swift): only the first hello can opt this connection in (`Hello.textFocus`); it is
+        /// `textFocusOn` until its own switch goes off (TextFocusAsk), and again once it is on. What it was last told.
+        var takesTextFocus = false
+        /// What it takes of the stream now, by its last kind 65 (DeviceTakes): everything, until it says otherwise.
+        var takes = DeviceTakes.everything
+        /// When a keyframe was last asked for as it took the picture again (system uptime).
+        var pictureBackAt = -Double.infinity
+        var lastTakesPrint = 0.0  // CFAbsoluteTime of the last line that says so, to rate-limit the log
+        var textFocusOn = false
+        var lastTextFocus: TextFocus?
+        /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
+        var takesTest = false
+        var testHolds = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -228,6 +255,10 @@ final class StreamServer {
     /// the next. Never while one waits, so at most one part of a file is ever in Sill's own queue for a device.
     /// Called on the network queue.
     var onFileRoom: ((NWConnection) -> Void)?
+    /// A device's game controllers (kind 55, PadHub): handed off this queue as they arrive, with the lock's reading
+    /// then, never through `onMessage` and never behind the picture. Nil (the harnesses): dropped and counted.
+    /// Called on the network queue.
+    var onPadMessage: ((StreamMessage, NWConnection, LockPolicy.Reading) -> Void)?
     /// A locked Mac (LockPolicy, docs/locked-mac-plan.md): SessionLock's gate, set before `start()`. From
     /// the moment it reads locked, the server sends no picture of the Mac but its placeholder, no thumbnail,
     /// icon, app list, sound, clipboard, pointer or cursor shape (`LockPolicy.withheld`), whatever the main
@@ -260,6 +291,11 @@ final class StreamServer {
     /// A device's hello (kind 23), the first of its connection, once it is registered. Called on the
     /// network queue.
     var onClientHello: ((NWConnection, Hello) -> Void)?
+    /// Kind 48 from a client (MicrophoneReceiver, docs/microphone-plan.md §6), with the lock's reading as it
+    /// arrived, in arrival order, after the revoked check and never through `onMessage` or the main actor. Nil
+    /// (the CLI, which takes no microphone, and the harnesses): kind 48 goes to `onMessage`, which ignores it.
+    /// Called on the network queue.
+    var onMicrophoneMessage: ((StreamMessage, NWConnection, LockPolicy.Reading) -> Void)?
     /// Kind 46 from a client (CameraReceiver, docs/camera-plan.md §9), with the lock's reading as it arrived,
     /// in arrival order, after the revoked check and never through `onMessage` or the main actor. Nil (the
     /// CLI, which takes no camera, and the harnesses): kind 46 goes to `onMessage`, which ignores it. Called
@@ -279,6 +315,14 @@ final class StreamServer {
     var onAudioListenersChanged: ((Int) -> Void)?
     /// The last count reported. On `queue`.
     private var audioListeners = 0
+    /// Whether every device that plays the sound takes a rest of it (AudioQuiet), whenever that changes; false with
+    /// none. Called on the network queue.
+    var onAudioQuietChanged: ((Bool) -> Void)?
+    private var audioQuiet = false
+    /// Whether any device that plays the sound takes it now (none does while each is muted: kind 65, DeviceTakes), whenever
+    /// that changes. Called on the network queue.
+    var onAudioHeardChanged: ((Bool) -> Void)?
+    private var audioHeard = true
     /// The current epoch's format message, for a device whose first packet of the epoch is next. On
     /// `queue`.
     private var audioFormat: (epoch: Int, data: Data)?
@@ -348,6 +392,8 @@ final class StreamServer {
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
             // A kind 26 just sent keeps its link awake this turn.
             if reported.contains(id) { continue }
+            // It takes no picture now (DeviceTakes): its radio may rest.
+            if !client.takes.takesPicture { continue }
             // Over TLS every record costs CPU (the remote plan's H20): skip a tick right after
             // anything else went out. The link is busy anyway, so the device's radio stays awake
             // exactly as before. The plain door keeps every tick.
@@ -390,7 +436,7 @@ final class StreamServer {
         var sent = Set<ObjectIdentifier>()
         var watched = false
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
-            guard let report = reading.report(for: id, seen: client.inputsRead) else {
+            guard client.takes.takesPicture, let report = reading.report(for: id, seen: client.inputsRead) else {
                 client.lastPointer = nil
                 continue
             }
@@ -446,8 +492,11 @@ final class StreamServer {
     // awdl0 record for minutes (5 of 5), while 0.25 s and more removed it cleanly (6 of 6). So:
     // cancel, wait for `.cancelled`, bind the same port at once without a service (a device
     // connecting in those milliseconds is refused and retries), and advertise `advertiseDelay` later.
-    // The only connections a change ends: once a replacement with it off is advertised, those of
-    // the devices still on peer-to-peer Wi-Fi (`disconnectPeerToPeerClients`).
+    // The only connections a change ends: once a replacement with the setting off is advertised, those
+    // of the devices still on peer-to-peer Wi-Fi (`disconnectPeerToPeerClients`).
+    //
+    // With the setting on, the same replacement lets it rest while a device is connected another way and
+    // offers it again once none is connected (DirectRest, since 2026-12-23): nobody is disconnected for it.
     //
     // From `start()` on, the listener's whole life is the network queue's: its creation, start,
     // handlers and replacement, and `readyPort`, which the main actor reads through `portLock`.
@@ -477,15 +526,28 @@ final class StreamServer {
     private var listener: NWListener                 // replaced whole, never reconfigured
     /// The Mac's name and `_sill._tcp`, a test registration (SILL_TEST_SERVICE_TYPE), or nil (the
     /// synthetic hosts, which devices must never find).
-    private let serviceNameAndType: (name: String, type: String)?
+    private var serviceNameAndType: (name: String, type: String)?
+    /// The names this host advertised before a rename (`setServiceName`): their removal says nothing of the
+    /// current registration. On `queue`.
+    private var retiredServiceNames: Set<String> = []
     /// The TXT record for each registration (a host with an identity: a fresh recognition tag each
     /// time, RecognitionTag); nil registers none, as before. Set before `start()`; called on the
     /// network queue.
     var txtRecord: (() -> NWTXTRecord?)?
+    /// The record says this Mac's Ethernet too (EthernetTXT), with the port the listener has. Set before `start()`; called on
+    /// the network queue.
+    var recordNamesPort: () -> Bool = { false }
+    /// The service was made before the listener had its port, or what the record says of this Mac's Ethernet changed before
+    /// Bonjour had registered it: it is set again once both are there (`catchRecordUp`), in place, as `updateService` does,
+    /// never while a registration is on its way. On `queue`.
+    private var recordBehind = false
+    /// TEST ONLY (SILL_TEST_ETHERNET, a test host): the address said to be this Mac's Ethernet's now.
+    var testEthernet: () -> [UInt8]? = { nil }
     /// The service to attach: built anew at init, in `start()` and after a Direct Wireless
     /// replacement, so every registration carries a fresh tag. On `queue` (or before `start()`).
     private func makeService() -> NWListener.Service? {
         guard let s = serviceNameAndType else { return nil }
+        recordBehind = recordNamesPort() && port == nil
         if let txt = txtRecord?() { return NWListener.Service(name: s.name, type: s.type, domain: nil, txtRecord: txt) }
         return NWListener.Service(name: s.name, type: s.type)
     }
@@ -495,13 +557,36 @@ final class StreamServer {
     /// executable): the only kind the TEST ONLY hooks touch.
     private let testHost: Bool
     private var peerToPeer = false                   // what `listener` was built with
-    private var wantedPeerToPeer = false             // the newest request
+    private var wantedPeerToPeer = false             // the newest request: `direct.offered`
+    /// Direct Wireless Connection: the setting, and whether it rests (DirectRest).
+    private var direct = DirectRest()
+    /// DirectRest's wait under way: to rest, or to offer it again.
+    private var directItem: DispatchWorkItem?
+    /// Direct Wireless rests, or is offered again: shown only. Called on the network queue.
+    var onDirectResting: ((Bool) -> Void)?
     /// A replacement under way, numbered so a late callback or timer of an earlier one is a no-op:
     /// the old listener cancelling, then the new one bound and waiting to be advertised.
     private enum Swap: Equatable { case idle, cancelling(Int), settling(Int) }
     private var swap = Swap.idle
     private var swapCount = 0
     private var replacementPort: NWEndpoint.Port?    // the port the current replacement tried; nil = any port
+    /// The replacement under way tries a failed listener again (ListenerRetry, issue #318), rather
+    /// than following Direct Wireless: its own line once listening, and no peer-to-peer disconnects.
+    private var swapIsRetry = false
+    /// Failures in a row of the listener (ListenerRetry); 0 once one registers or, unadvertised, is ready.
+    private var listenerFailures = 0
+    /// The next try of a failed listener, while one waits.
+    private var retryItem: DispatchWorkItem?
+    /// The name Bonjour registered while that registration lasts (ServiceRefresh): set by `.add`, cleared by
+    /// `.remove` and by a failed listener, kept through a replacement (whose own `.add` follows). Behind `portLock`.
+    private var registeredName: String?
+    /// The registration's refresh (ServiceRefresh): what started the series under way, its next try, and the
+    /// last network seen. Sill.app's, and a test host's under SILL_TEST_REGISTRATION; the CLI's never.
+    private var refreshCause: ServiceRefresh.Cause?
+    private var refreshItem: DispatchWorkItem?
+    private var lastNetwork: ServiceRefresh.Network?
+    private var pathMonitor: NWPathMonitor?
+    private var testEventsScheduled = false
     private var started = false
     private let portLock = NSLock()                  // `port` is read on the main actor
     private var readyPort: UInt16?
@@ -522,7 +607,8 @@ final class StreamServer {
         // and show the test pattern (Noah saw "a white moving wall", 2026-09-23). Test clients
         // connect to it by port.
         if advertise {
-            serviceNameAndType = (Host.current().localizedName ?? "Mac", serviceType)
+            let computer = NameRules.macName(Host.current().localizedName ?? "")
+            serviceNameAndType = (computer.isEmpty ? "Mac" : computer, serviceType)   // until `setServiceName`
             serviceIsTest = false
         } else if test, let type = Self.testServiceType {
             serviceNameAndType = ("Sill test \(getpid())", type)
@@ -592,6 +678,13 @@ final class StreamServer {
 
     /// TEST ONLY: SILL_TEST_SWAP_FAIL (see the type's doc comment). Read once; "port" or "all".
     private static let testSwapFail: String? = ProcessInfo.processInfo.environment["SILL_TEST_SWAP_FAIL"]
+    /// TEST ONLY: SILL_TEST_REGISTRATION (see the type's doc comment). Read once.
+    private static let testRegistration = ProcessInfo.processInfo.environment["SILL_TEST_REGISTRATION"].flatMap(ServiceRefresh.testEvents)
+    /// The registration's refresh runs: in Sill.app (which keeps running when its listener fails), and on a
+    /// test host with a test registration that asks for it. Never in the CLI, whose stdout stays as it was.
+    private var refreshes: Bool {
+        serviceNameAndType != nil && (onListenerFailed != nil || (testHost && serviceIsTest && Self.testRegistration != nil))
+    }
 
     /// TEST ONLY: SILL_TEST_PEER_TO_PEER_INTERFACE (see the type's doc comment). Read once, and only
     /// by a host that does not advertise; an interface name (a letter, then letters or digits),
@@ -753,6 +846,8 @@ final class StreamServer {
             switch state {
             case .ready:
                 portLock.lock(); readyPort = l.port?.rawValue; portLock.unlock()
+                catchRecordUp()
+                if ListenerRetry.recovered(ready: true, registered: false, advertises: serviceNameAndType != nil) { listenerFailures = 0 }
             case .failed(let e):
                 if case .settling(let n) = swap {
                     // A replacement failed after binding: its own fallback (another port, else the
@@ -761,9 +856,11 @@ final class StreamServer {
                     replacementFailed(e, swap: n)
                     return
                 }
+                registrationGone()   // a failed listener's registration went with it: ListenerRetry's now
                 print("Listener failed: \(e)")
                 guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
                 handler(e)
+                scheduleRetry()
             default:
                 break
             }
@@ -771,19 +868,23 @@ final class StreamServer {
         }
         l.serviceRegistrationUpdateHandler = { [weak self, weak l] change in
             guard let self, let l, l === self.listener else { return }
-            if serviceIsTest {
+            if serviceIsTest, case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
                 // TEST ONLY: one line a test can read, from the listener's own parameters. Never
                 // forwarded, so the app keeps its "Test Pattern Mode … port N" status.
-                if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
-                    let p2p = l.parameters.includePeerToPeer ? "on" : "off"
-                    print("Test service registered as \"\(name)\" (\(serviceNameAndType?.type ?? "?"), peer-to-peer \(p2p)); no device browses this type.")
-                }
-                return
+                let p2p = l.parameters.includePeerToPeer ? "on" : "off"
+                print("Test service registered as \"\(name)\" (\(serviceNameAndType?.type ?? "?"), peer-to-peer \(p2p)); no device browses this type.")
+                if !testEventsScheduled { testEventsScheduled = true; scheduleTestRegistrationEvents() }
             }
             if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
-                onServiceRegistered?(name)
-            } else if case .remove = change {
-                onServiceRegistered?(nil)
+                if ListenerRetry.recovered(ready: false, registered: true, advertises: true) { listenerFailures = 0 }
+                defer { catchRecordUp() }
+                registered(name)
+                if !serviceIsTest { onServiceRegistered?(name) }
+            } else if case .remove(let endpoint) = change {
+                // A rename's old registration going is no loss of the new one.
+                if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
+                registrationRemoved()
+                if !serviceIsTest { onServiceRegistered?(nil) }
             }
         }
         // A connection no longer depends on the listener that accepted it, so it is served
@@ -797,15 +898,56 @@ final class StreamServer {
     /// Requests during a replacement coalesce, and the newest wins.
     func setPeerToPeer(_ on: Bool) {
         queue.async { [self] in
-            wantedPeerToPeer = on
-            if started { beginSwap() }
+            directItem?.cancel(); directItem = nil
+            direct.set(on: on, devices: directDevices)
+            wantedPeerToPeer = direct.offered
+            onDirectResting?(direct.resting)
+            guard started else { return }
+            beginSwap()
+            // A replacement under way says it and disconnects as it settles. None: it rests, or rested until
+            // now, and the listener is right as it is.
+            guard swap == .idle else { return }
+            print(direct.unchangedLine)
+            if !direct.on { disconnectPeerToPeerClients() }
+        }
+    }
+
+    /// On `queue`: the registered devices, by how they came (DirectRest): a home client on peer-to-peer
+    /// Wi-Fi is direct, by the witness that disconnects it when the setting is turned off; any other,
+    /// a remote one included, came another way.
+    private var directDevices: DirectRest.Devices {
+        let on = clients.values.filter { !$0.route.isRemote && runsPeerToPeer($0.connection) }.count
+        return DirectRest.Devices(direct: on, other: clients.count - on)
+    }
+
+    /// On `queue`, whenever a device came, left or changed its way: Direct Wireless starts to rest, or is
+    /// offered again, after DirectRest's wait, if that is still right by then. The listener is replaced
+    /// exactly as for the setting; connections outlive it.
+    private func directDevicesChanged() {
+        switch direct.changed(directDevices) {
+        case .stay:
+            directItem?.cancel(); directItem = nil
+        case .wait(let seconds):
+            guard directItem == nil else { return }
+            let item = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                directItem = nil
+                guard direct.waited(directDevices) else { return }
+                wantedPeerToPeer = direct.offered
+                onDirectResting?(direct.resting)
+                beginSwap()
+            }
+            directItem = item
+            queue.asyncAfter(deadline: .now() + seconds, execute: item)
         }
     }
 
     /// On `queue`. Starts replacing the listener when the wanted flag differs from the one it was
     /// built with, unless a replacement is under way: that one looks again when it settles.
-    private func beginSwap() {
-        guard started, swap == .idle, wantedPeerToPeer != peerToPeer else { return }
+    private func beginSwap(retry: Bool = false) {
+        guard started, swap == .idle, retry || wantedPeerToPeer != peerToPeer else { return }
+        retryItem?.cancel(); retryItem = nil      // this replacement is the try (a toggle is a retry too)
+        swapIsRetry = retry
         swapCount += 1
         let n = swapCount
         swap = .cancelling(n)
@@ -856,19 +998,23 @@ final class StreamServer {
     /// On `queue`, `advertiseDelay` after the replacement was bound: advertise it, or, when the
     /// setting moved again meanwhile, replace it once more (it was never advertised, so the last
     /// registration dropped is already that old). A retry or a newer replacement makes it a no-op.
-    /// Settled off, it disconnects the devices still on peer-to-peer Wi-Fi; a burst that ends on,
-    /// where it started, never gets here with off and disconnects nobody.
+    /// Settled with the setting off, it disconnects the devices still on peer-to-peer Wi-Fi; a burst that
+    /// ends on, where it started, never gets here with off and disconnects nobody, and neither does a rest.
     private func settled(_ l: NWListener, swap n: Int) {
         guard swap == .settling(n), l === listener else { return }
         swap = .idle
         if wantedPeerToPeer != peerToPeer { beginSwap(); return }
         l.service = makeService()
+        if swapIsRetry {
+            print(ListenerRetry.backLine(port: l.port?.rawValue, advertised: serviceNameAndType != nil))
+            return
+        }
         let at = l.port.map { " on port \($0.rawValue)" } ?? ""
-        print("Direct wireless \(peerToPeer ? "on" : "off"): listening\(at) again" + (serviceNameAndType == nil ? "." : ", advertised again."))
-        if !peerToPeer { disconnectPeerToPeerClients() }
+        print("Direct wireless \(direct.word): listening\(at) again" + (serviceNameAndType == nil ? "." : ", advertised again."))
+        if !direct.on { disconnectPeerToPeerClients() }
     }
 
-    /// On `queue`, once the listener runs without peer-to-peer: disconnects every client that still
+    /// On `queue`, once the setting is off and the listener runs without peer-to-peer: disconnects every client that still
     /// reaches the Mac over peer-to-peer Wi-Fi, one line each. Such a connection outlives the
     /// listener that accepted it (see the MARK above), and while one is open the kernel keeps AWDL
     /// up: on 2026-09-24 the iPad stayed connected over awdl0 after Direct Wireless was turned off,
@@ -904,7 +1050,7 @@ final class StreamServer {
     /// may be admitted. `acceptedPeerToPeer`: the listener that accepted it included peer-to-peer
     /// Wi-Fi. At either kind of home door (the plain one's `accept`, a TLS one's Door). On `queue`.
     func droppedForDirectWireless(_ c: NWConnection, acceptedPeerToPeer: Bool, hello: Hello) -> Bool {
-        guard acceptedPeerToPeer, swap == .idle, !peerToPeer, runsPeerToPeer(c) else { return false }
+        guard acceptedPeerToPeer, swap == .idle, !direct.on, runsPeerToPeer(c) else { return false }
         let name = SafeText.label(hello.device ?? "")
         disconnectOverPeerToPeer(c, device: name.isEmpty ? nil : name)
         return true
@@ -919,16 +1065,21 @@ final class StreamServer {
     }
 
     /// A home client's link (ClientLink.route) over `path`: the interface its address is scoped to,
-    /// as the address itself types it, then the path's interfaces. The same stand-in counts as
-    /// peer-to-peer, so a test client this host would disconnect is shown as Direct. On `queue`.
-    private func link(_ c: NWConnection, path: NWPath?) -> ClientLink.Route? {
+    /// as the address itself types it, then the path's interfaces, and the one that owns the address it
+    /// came in at. Wired for a session on the USB cable, whatever its interface is called (`onCable`). The
+    /// same stand-in counts as peer-to-peer, so a test client this host would disconnect is shown as
+    /// Direct; and under SILL_TEST_ETHERNET one that came in at the address said is on this Mac's
+    /// Ethernet. On `queue`.
+    private func link(_ c: NWConnection, path: NWPath?, onCable: Bool) -> ClientLink.Route? {
+        if testHost, let said = testEthernet(), let local = Self.pathLocal(c), IPBytes.parse(local) == said { return .ethernet }
         var interfaces: [NWInterface] = []
         if case .hostPort(let host, _) = c.endpoint, case .ipv6(let address) = host, let scoped = address.interface {
             interfaces.append(scoped)
         }
         interfaces += path?.availableInterfaces ?? []
-        return ClientLink.route(endpoint: "\(c.endpoint)", interfaces: interfaces.map(Self.linkInterface),
-                                peerToPeer: peerToPeerRule)
+        let route = ClientLink.route(endpoint: "\(c.endpoint)", interfaces: interfaces.map(Self.linkInterface),
+                                     arrival: arrival(of: c).interface, peerToPeer: peerToPeerRule)
+        return onCable && route == .ethernet ? .wired : route
     }
 
     /// ClientLink's peer-to-peer rule, with the TEST ONLY stand-in interface on a host that does not
@@ -962,17 +1113,167 @@ final class StreamServer {
     private func replacementFailed(_ e: NWError, swap n: Int) {
         guard swap == .settling(n) else { return }
         if let port = replacementPort {
-            print("Direct wireless \(wantedPeerToPeer ? "on" : "off"): port \(port.rawValue) unavailable (\(e)); trying another port.")
+            let who = swapIsRetry ? "Listener" : "Direct wireless \(direct.word)"
+            print("\(who): port \(port.rawValue) unavailable (\(e)); trying another port.")
             bindReplacement(on: nil, swap: n)
             return
         }
         swap = .idle
         peerToPeer = wantedPeerToPeer
+        registrationGone()   // the listener it replaced, and its registration, are gone
         print("Listener failed: \(e)")
         guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
         handler(e)
         onListenerState?(.failed(e))
-        if !peerToPeer { disconnectPeerToPeerClients() }
+        if !direct.on, !swapIsRetry { disconnectPeerToPeerClients() }
+        scheduleRetry()
+    }
+
+    /// On `queue`, after the listener failed (Sill.app only: the CLI has exited): its next try,
+    /// ListenerRetry's wait later, as a replacement on its port (another one if that is taken). A
+    /// replacement started meanwhile (Direct Wireless) is the try.
+    private func scheduleRetry() {
+        listenerFailures += 1
+        print(ListenerRetry.waitLine(failures: listenerFailures))
+        retryItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            retryItem = nil
+            beginSwap(retry: true)
+        }
+        retryItem = item
+        queue.asyncAfter(deadline: .now() + ListenerRetry.delay(afterFailures: listenerFailures), execute: item)
+    }
+
+    /// The Mac woke: a failed listener waiting for its next try is tried now (mDNSResponder restarts
+    /// around a sleep). Nothing otherwise. Thread-safe.
+    func retryFailedListenerNow() {
+        queue.async { [self] in
+            guard let item = retryItem else { return }
+            item.cancel(); retryItem = nil
+            beginSwap(retry: true)
+        }
+    }
+
+    // MARK: The registration's refresh (ServiceRefresh)
+
+    /// The name Bonjour registered while that registration lasts; nil before the first, after a `.remove` and
+    /// after the listener failed. Thread-safe: the status reads it when the listener says it is ready.
+    var registeredServiceName: String? {
+        portLock.lock(); defer { portLock.unlock() }
+        return registeredName
+    }
+
+    /// On `queue`: Bonjour registered `name`. A series of tries under way ends.
+    private func registered(_ name: String) {
+        portLock.lock(); registeredName = name; portLock.unlock()
+        guard refreshCause != nil else { return }
+        refreshItem?.cancel(); refreshItem = nil
+        refreshCause = nil
+        print(ServiceRefresh.registeredLine(name: name))
+    }
+
+    /// On `queue`: Bonjour removed the registration (or, TEST ONLY, SILL_TEST_REGISTRATION's `drop` says it
+    /// did). In Sill.app a series of tries starts, which sets it again if no new one comes.
+    private func registrationRemoved() {
+        portLock.lock(); let name = registeredName; registeredName = nil; portLock.unlock()
+        guard refreshes else { return }
+        print(ServiceRefresh.removedLine(name: name))
+        startRefresh(.removed)
+    }
+
+    /// On `queue`: the listener failed, and its registration with it. ListenerRetry tries it again; a
+    /// series of tries under way stops.
+    private func registrationGone() {
+        portLock.lock(); registeredName = nil; portLock.unlock()
+        refreshItem?.cancel(); refreshItem = nil
+        refreshCause = nil
+    }
+
+    /// The Mac woke, or its network changed: the service is set again after ServiceRefresh's short wait,
+    /// and more tries follow while nothing is registered. Thread-safe; nothing in the CLI.
+    func refreshRegistration(_ cause: ServiceRefresh.Cause) {
+        queue.async { [self] in startRefresh(cause) }
+    }
+
+    /// On `queue`: starts a series of tries when ServiceRefresh says so.
+    private func startRefresh(_ cause: ServiceRefresh.Cause) {
+        guard refreshes, started,
+              ServiceRefresh.starts(cause, running: refreshCause != nil, listenerFailing: listenerFailures > 0,
+                                    registered: registeredName != nil) else { return }
+        refreshCause = cause
+        scheduleRefresh(try: 1)
+    }
+
+    /// On `queue`: try `n` of the series, ServiceRefresh's wait from now; past the last, the series stops.
+    private func scheduleRefresh(try n: Int) {
+        guard let cause = refreshCause else { return }
+        guard let wait = ServiceRefresh.delay(beforeTry: n) else {
+            print(ServiceRefresh.stopLine(cause))
+            refreshCause = nil
+            return
+        }
+        print(ServiceRefresh.waitLine(cause, try: n))
+        refreshItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            refreshItem = nil
+            refreshDue(try: n)
+        }
+        refreshItem = item
+        queue.asyncAfter(deadline: .now() + wait, execute: item)
+    }
+
+    /// On `queue`: try `n` is due. Made when ServiceRefresh says it is still needed: the service set on the
+    /// running listener again, or the listener replaced (no replacement while one is under way: it registers
+    /// anyway); then the next try waits. Otherwise the series ends.
+    private func refreshDue(try n: Int) {
+        guard let cause = refreshCause else { return }
+        guard ServiceRefresh.tryNeeded(cause, try: n, registered: registeredName != nil, listenerFailing: listenerFailures > 0) else {
+            refreshCause = nil
+            return
+        }
+        let step = ServiceRefresh.step(try: n)
+        print(ServiceRefresh.stepLine(step, try: n))
+        switch step {
+        case .setService:
+            if swap == .idle { listener.service = makeService() }
+        case .replaceListener:
+            beginSwap(retry: true)
+        }
+        scheduleRefresh(try: n + 1)
+    }
+
+    /// On `queue`, from `start()` where the refresh runs: the Mac's network watched, and a usable network that
+    /// differs from the last one seen starts a series (ServiceRefresh.networkChanged). Only its Wi-Fi and wired
+    /// interfaces count, never peer-to-peer Wi-Fi.
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let interfaces = path.availableInterfaces.filter {
+                ServiceRefresh.homeInterface(name: $0.name, wifiOrWired: $0.type == .wifi || $0.type == .wiredEthernet)
+            }
+            let network = ServiceRefresh.Network(satisfied: path.status == .satisfied, interfaces: interfaces.map(\.name),
+                                                 gateways: path.gateways.map { "\($0)" })
+            let changed = ServiceRefresh.networkChanged(from: lastNetwork, to: network)
+            lastNetwork = network
+            if changed { startRefresh(.network) }
+        }
+        pathMonitor = monitor
+        monitor.start(queue: queue)
+    }
+
+    /// TEST ONLY (SILL_TEST_REGISTRATION), on `queue` at the first registration: each event at its second.
+    private func scheduleTestRegistrationEvents() {
+        guard testHost, serviceIsTest, let events = Self.testRegistration else { return }
+        for event in events {
+            queue.asyncAfter(deadline: .now() + event.at) { [weak self] in
+                guard let self else { return }
+                print("Test registration: \(event.cause.words) (SILL_TEST_REGISTRATION).")
+                if event.cause == .removed { registrationRemoved() } else { startRefresh(event.cause) }
+            }
+        }
     }
 
     /// Starts listening and advertising. Thread-safe: from here on the listener lives on `queue`.
@@ -998,9 +1299,29 @@ final class StreamServer {
                 }
             }
             started = true
-            // The TXT record is set by now (the coordinator sets it before start): a fresh tag.
-            if txtRecord != nil { listener.service = makeService() }
+            // The TXT record is set by now (the coordinator sets it before start): a fresh tag; and the Mac's
+            // name for Sill, which the coordinator may have set since init.
+            if txtRecord != nil || serviceNameAndType != nil { listener.service = makeService() }
             listener.start(queue: queue)
+            if refreshes { watchNetwork() }   // the registration's refresh at a network change (ServiceRefresh)
+        }
+    }
+
+    /// The Mac's own name for Sill changed (NameRules.macName, at most 63 bytes): the Bonjour registration takes
+    /// it, on the running listener at once (or the next registration during a Direct Wireless replacement, whose
+    /// advertising step reads the current value). The synthetic hosts, which advertise nothing, only keep it; a
+    /// test registration (SILL_TEST_SERVICE_TYPE) takes it too, under its test type, so a test can watch it.
+    /// Thread-safe; returns at once.
+    func setServiceName(_ name: String) {
+        queue.async { [self] in
+            if !name.isEmpty { macName = name }   // the goodbyes' words, read on this queue
+            guard let s = serviceNameAndType, s.name != name, !name.isEmpty else { return }
+            retiredServiceNames.insert(s.name)
+            retiredServiceNames.remove(name)
+            serviceNameAndType = (name, s.type)
+            guard started, swap == .idle else { return }
+            listener.service = makeService()
+            print("Advertised as \u{201C}\(name)\u{201D}" + (serviceIsTest ? " (the test registration)." : "."))
         }
     }
 
@@ -1014,6 +1335,23 @@ final class StreamServer {
             guard started, swap == .idle, serviceNameAndType != nil, txtRecord != nil else { return }
             listener.service = makeService()
         }
+    }
+
+    /// What this Mac says of its Ethernet changed (EthernetWatch): `line` in Sill.app's log (the CLI's stdout stays as it
+    /// was), and the record again, once Bonjour has the service (`catchRecordUp`). Thread-safe.
+    func ethernetChanged(_ line: String) {
+        queue.async { [self] in
+            if onListenerFailed != nil || testHost { print(line) }
+            recordBehind = true
+            catchRecordUp()
+        }
+    }
+
+    /// On `queue`: the record set again when it is behind (`recordBehind`) and both the port and the registration are there.
+    /// During a Direct Wireless replacement nothing: its advertising step reads what is said by then.
+    private func catchRecordUp() {
+        guard recordBehind, started, swap == .idle, txtRecord != nil, serviceNameAndType != nil, port != nil, registeredServiceName != nil else { return }
+        listener.service = makeService()
     }
 
     /// The port the listener got, once it is ready: how test clients reach the synthetic host.
@@ -1047,7 +1385,8 @@ final class StreamServer {
                 }
                 client.route = .home(origin, peer: nil)
                 let admit = { (hello: Hello?) in
-                    client.link = self.link(connection, path: connection.currentPath)
+                    client.link = self.link(connection, path: connection.currentPath, onCable: client.onCable)
+                    client.linkMbps = self.linkSpeed(client, path: connection.currentPath)
                     guard self.register(client) else { return }
                     print("Client connected: \(connection.endpoint)")
                     self.receiveLoop(client)
@@ -1075,10 +1414,11 @@ final class StreamServer {
         // client with its own link.
         connection.pathUpdateHandler = { [weak self] path in
             guard let self, self.clients[id] === client else { return }
-            let link = self.link(connection, path: path)
+            let link = self.link(connection, path: path, onCable: client.onCable)
             guard link != client.link else { return }
             client.link = link
             self.onClientRouteChanged?(connection, link)
+            self.directDevicesChanged()
         }
         connection.start(queue: queue)
     }
@@ -1117,7 +1457,11 @@ final class StreamServer {
         client.lastHeardAt = client.connectedAt
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
+        // Another device's picture comes before a test.
+        if test.owner != nil { endTest(told: .streaming) }
+        updatePictureRests()
         onClientCountChanged?(clients.count)
+        directDevicesChanged()
         updateTicking()
         updateSweep()
         return true
@@ -1150,13 +1494,16 @@ final class StreamServer {
             }
         }
         if !route.isRemote {
-            client.link = link(connection, path: connection.currentPath)
+            client.link = link(connection, path: connection.currentPath, onCable: client.onCable)
+            client.linkMbps = linkSpeed(client, path: connection.currentPath)
             connection.pathUpdateHandler = { [weak self] path in
                 guard let self, self.clients[id] === client else { return }
-                let link = self.link(connection, path: path)
+                let link = self.link(connection, path: path, onCable: client.onCable)
                 guard link != client.link else { return }
                 client.link = link
+                client.linkMbps = self.linkSpeed(client, path: path)
                 self.onClientRouteChanged?(connection, link)
+                self.directDevicesChanged()
             }
         }
         guard register(client) else { return }
@@ -1376,9 +1723,14 @@ final class StreamServer {
         print(DeviceGate.helloLine(hello, endpoint: "\(c.endpoint)"))
         // The Mac's sound goes only to a device that said it plays a codec this host makes.
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
+        client.soundRests = (hello.soundRests ?? 0) >= AudioRest.generation
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
         client.camera = max(0, hello.camera ?? 0)
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
+        client.takesStats = StatsWire.deviceTakes(hello.stats)
+        client.takesTextFocus = TextFocusPolicy.takesTextFocus(hello)
+        client.takesTest = ConnectionTestWire.takes(hello.connectionTest)
+        if client.takesTextFocus { textFocusAsked(true, by: client) }
         updateAudioListeners()
         onClientHello?(c, hello)
     }
@@ -1422,6 +1774,7 @@ final class StreamServer {
         let uptime = ProcessInfo.processInfo.systemUptime
         let since = lastSweepAt
         lastSweepAt = now
+        if test.expired(uptime) { endTest(told: .stopped) }
         var waiting: [Client] = []
         var homeWaiting: [Client] = []
         var otherHomeKeyframeInFlight = false
@@ -1429,6 +1782,7 @@ final class StreamServer {
         for client in clients.values {
             let second = LinkJudge.Second(sent: client.sentThisSecond, withheld: client.withheldThisSecond, taken: client.takenThisSecond,
                                           waiting: client.pendingBytes, heard: client.lastHeardAt > since)
+            client.lastSecond = (client.sentThisSecond, client.withheldThisSecond)
             client.sentThisSecond = 0
             client.withheldThisSecond = 0
             client.takenThisSecond = 0
@@ -1564,9 +1918,13 @@ final class StreamServer {
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
                                                                        stuckFor: client.pendingBytes > 0 || client.sendFailed ? now - client.lastProgressAt : 0))
         onClientCountChanged?(clients.count)
+        directDevicesChanged()
         updateTicking()
         updateSweep()
+        updatePictureRests()
         if client.audioCodec != nil { updateAudioListeners() }
+        if client.statsOn { statsSubscribersChanged() }
+        if test.owner == id { endTest(told: nil) }
     }
 
     /// The source is changing: forget the old parameter sets and make every client wait for
@@ -1611,6 +1969,67 @@ final class StreamServer {
         }
     }
 
+    // MARK: Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md)
+
+    /// Some connection subscribed to the Mac's figures: the coordinator builds them at its next second only then.
+    /// Thread-safe.
+    var statsWanted: Bool { statsWantedLock.withLock { statsWantedNow } }
+    private let statsWantedLock = NSLock()
+    /// Guarded by `statsWantedLock`; written on `queue` alone.
+    private var statsWantedNow = false
+
+    /// On `queue`: whether any connection subscribes, after one subscribed, stopped or left.
+    private func statsSubscribersChanged() {
+        let any = clients.values.contains { $0.takesStats && $0.statsOn }
+        statsWantedLock.withLock { statsWantedNow = any }
+    }
+
+    /// The Mac's last second to every connection that subscribed (and whose hello said it takes it), one small message
+    /// each, with that connection's own frames and link; nothing for any other. A locked Mac's too: the figures show nothing
+    /// of the Mac's contents. Thread-safe.
+    func sendMacStats(_ stats: MacStats) {
+        let now = Date().timeIntervalSince1970
+        queue.async { [self] in
+            for client in clients.values where client.takesStats && client.statsOn && client.connection.state == .ready {
+                var own = stats
+                own.sent = client.lastSecond.sent
+                own.dropped = client.lastSecond.withheld
+                own.link = linkWord(client)
+                own.linkMbps = client.linkMbps
+                let payload = Wire.encode(own)
+                guard payload.count <= StatsWire.maxPayload else { continue }
+                send(StreamMessage(kind: .macStats, timestamp: now, isKeyframe: false, payload: payload).serialized(), to: client)
+            }
+        }
+    }
+
+    /// TEST ONLY (SILL_TEST_CABLE_MBPS, CableLink.testSpeed): every device counts as on a USB cable of this speed. Set
+    /// before the server starts.
+    var testCableMbps: Int?
+
+    /// The Mac's end of a client's link in kind 58's words; nil away from home and where it cannot be told.
+    private func linkWord(_ client: Client) -> String? {
+        guard !client.route.isRemote else { return nil }
+        if client.onCable || testCableMbps != nil { return MacStats.cable }
+        switch client.link {
+        case .wired?: return MacStats.cable
+        case .ethernet?: return MacStats.ethernet
+        case .wifi?: return MacStats.wifi
+        case .direct?: return MacStats.direct
+        case nil: return nil
+        }
+    }
+
+    /// The speed of the Mac's end of a client's link, in Mb/s: its cable's, read as it was admitted, or that of the wired
+    /// interface its connection runs over; nil for any other, and where macOS says none.
+    private func linkSpeed(_ client: Client, path: NWPath?) -> Int? {
+        if let testCableMbps { return testCableMbps }
+        if client.onCable { return client.route.cableMbps }
+        guard !client.route.isRemote, client.link == .wired || client.link == .ethernet,
+              let wired = path?.availableInterfaces.first(where: { $0.type == .wiredEthernet }) else { return nil }
+        return InterfaceSnapshot.readCable(wired.name).linkSpeed.map { $0 / 1_000_000 }
+    }
+
     /// One message to one client (catalog on connect). Thread-safe.
     func send(_ message: StreamMessage, to connection: NWConnection) {
         let data = message.serialized()
@@ -1622,6 +2041,44 @@ final class StreamServer {
             }
             if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }   // a locked Mac (LockPolicy)
             send(data, to: client)
+        }
+    }
+
+    /// A device that takes kind 64 wants it from now on (its hello, or its own switch on again) or no longer (off): the
+    /// coordinator looks at the Mac's focus only while one does, and tells it what is so now. On the network queue.
+    var onTextFocusWanted: ((NWConnection, Bool) -> Void)?
+
+    /// On `queue`.
+    private func textFocusAsked(_ on: Bool, by client: Client) {
+        guard client.takesTextFocus, on != client.textFocusOn else { return }
+        client.textFocusOn = on
+        client.lastTextFocus = nil
+        onTextFocusWanted?(client.connection, on)
+    }
+
+    /// A stable focus change, the current state for a connection that wants it from now on, or a tap for the one that
+    /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
+    /// opt in gets none. Thread-safe.
+    /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+        let target = connection.map(ObjectIdentifier.init)
+        let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
+                                 isKeyframe: false, payload: Wire.encode(focus)).serialized()
+        queue.async { [self] in
+            guard !lockGate.withholds(.textFocus) else {
+                for client in clients.values { client.lastTextFocus = nil }
+                return
+            }
+            var sent = false
+            for (id, client) in clients where target == nil || target == id {
+                guard client.textFocusOn, !client.revoked, !client.evicted, client.connection.state == .ready,
+                      focus.tap == true || client.lastTextFocus != focus else { continue }
+                client.lastTextFocus = focus.state
+                send(data, to: client)
+                sent = true
+            }
+            // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
+            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
         }
     }
 
@@ -1677,7 +2134,7 @@ final class StreamServer {
         }
         let since = lastFrameAt.map { ProcessInfo.processInfo.systemUptime - $0 }
         guard client.connection.state == .ready,
-              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe,
+              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe && client.takes.takesPicture,
                                    keyframesInFlight: client.keyframesInFlight.count, sinceFrame: since) else { return }
         client.fileSlot = nil
         client.lastSentAt = Date().timeIntervalSince1970
@@ -1723,10 +2180,10 @@ final class StreamServer {
         }
     }
 
-    /// The client line's camera (docs/camera-plan.md §11), from ClientStats' camera fields, which a device sends once
-    /// its camera has run this session (display only): ", camera 30 fps 2.4 Mbps" and its drops that second, or the
+    /// The client line's camera (docs/camera-plan.md §11), from ClientStats' camera fields, which a device sends while
+    /// its camera runs (display only): ", camera 30 fps 2.4 Mbps" and its drops that second, or the
     /// pause it said, one of CameraFormat.pauses (anything else reads as `unavailable`: never a device's own text in the
-    /// log). Nothing for a device whose camera has not run, so the line of every other device is as it was.
+    /// log). Nothing for a device whose camera does not run, so the line of every other device is as it was.
     static func cameraPart(_ stats: ClientStats) -> String {
         if let pause = stats.cameraPause {
             return ", camera paused (\(CameraFormat.pauses.contains(pause) ? pause : CameraFormat.unavailable))"
@@ -1796,7 +2253,9 @@ final class StreamServer {
                     } else if header.kind == .pen, let pen = Wire.decode(PenInput.self, from: payload)?.checked(),
                               PenTablet.mayLetGo(pen) {
                         self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
-                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen {
+                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad {
+                        // A revoked device's controllers: nothing more of them (PadHub lets its players go as the
+                        // pairing's removal reaches it).
                         Stats.shared.bump("in.revoked")
                     }
                     self.receiveLoop(client)
@@ -1815,6 +2274,12 @@ final class StreamServer {
                     let moves = header.kind == .pen ? PenTablet.movesPointer(payload: payload)
                                                     : PointerControl.movesPointer(payload: payload)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
+                }
+                // A controller's state is the person's input too: it keeps the ticks going, as kind 8 does, and moves
+                // no pointer.
+                if header.kind == .gamepad {
+                    self.lastInputAt = Date().timeIntervalSince1970
+                    if self.tickTimer == nil { self.updateTicking() }
                 }
                 if header.kind == .ping {
                     // Echo straight back from the network queue: the round trip should measure the
@@ -1837,6 +2302,12 @@ final class StreamServer {
                         // reports of Int.max within a line's 1.5 s trapped here and ended Sill.
                         client.audioLateSincePrint = ClientStats.lateSince(client.audioLateSincePrint, adding: stats.audioLate)
                         let now = CFAbsoluteTimeGetCurrent()
+                        // A device's own line for this log: a paired one's alone, and two a second at most (it reports once).
+                        if now - client.lastNotePrint >= 0.5,
+                           let line = DeviceNote.line(stats.note, device: client.device ?? "\(c.endpoint)", paired: client.route.pairedName != nil) {
+                            client.lastNotePrint = now
+                            print(line)
+                        }
                         if now - client.lastStatsPrint >= 1.5 {
                             client.lastStatsPrint = now
                             let age = Self.medianAndWorst(stats.frameAgeMs, worst: stats.frameAgeMaxMs.map { _ in client.worstFrameAgeSincePrint })
@@ -1862,8 +2333,36 @@ final class StreamServer {
                         client.helloSeen = true
                         if let hello = Wire.decode(Hello.self, from: payload) { self.took(hello, from: client) }
                     }
+                } else if header.kind == .macStats {
+                    // Stats for Nerds: a device's ask, from one whose hello said it takes the figures; any other's,
+                    // and one that is not an ask, changes nothing. Read here, never by the coordinator.
+                    if client.takesStats, let on = StatsWire.subscribes(payload), on != client.statsOn {
+                        client.statsOn = on
+                        self.statsSubscribersChanged()
+                    }
+                } else if header.kind == .deviceTakes {
+                    // What the device takes from now on (DeviceTakes). Read here, never by the coordinator.
+                    if let takes = DeviceTakes.read(payload), takes != client.takes {
+                        let before = client.takes
+                        client.takes = takes
+                        self.takesChanged(client, from: before)
+                    }
+                } else if header.kind == .textFocus {
+                    // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
+                    // anything else changes nothing. Read here, never by the coordinator.
+                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, by: client) }
+                } else if header.kind == .connectionTest {
+                    // Connection Test: a device's step or its padding, from one whose hello said it takes the kind.
+                    if client.takesTest { self.testMessage(payload, from: client) }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.
+                } else if header.kind == .gamepad {
+                    // Game controllers (PadHub): off this queue at once, with the reading as they arrived.
+                    if let onPad = self.onPadMessage {
+                        onPad(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
+                    } else {
+                        Stats.shared.bump("pad.noHub")
+                    }
                 } else if header.kind == .camera, let onCamera = self.onCameraMessage {
                     // The device's camera (CameraReceiver): off this queue at once, in order; it drops a frame
                     // rather than queue too much of them, so this loop never waits for it.
@@ -1875,6 +2374,10 @@ final class StreamServer {
                     onFile(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload),
                            c, arrived) { self.fileHandled(client, size) }
                     if client.filesQueued > Self.fileBacklog { client.readPaused = true; return }
+                } else if header.kind == .microphone, let onMicrophone = self.onMicrophoneMessage {
+                    // A device's microphone (MicrophoneReceiver): off this queue at once, in order; it drops packets
+                    // rather than queue too much of them, so this loop never waits for it.
+                    onMicrophone(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
                 } else {
                     self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
                 }
@@ -1883,6 +2386,67 @@ final class StreamServer {
             if header.payloadLength == 0 { deliver(Data()); return }
             self.readPayload(client, length: header.payloadLength, into: nil, deliver: deliver)
         }
+    }
+
+    /// On `queue`: `client` said it takes something else of the stream than `before` (kind 65).
+    private func takesChanged(_ client: Client, from before: DeviceTakes) {
+        if client.takes.takesPicture != before.takesPicture {
+            saysTakes(client, client.takes.takesPicture ? "takes the picture again" : "takes no picture for now")
+            pictureTaken(by: client)
+        } else if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
+            saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
+        }
+        updateAudioListeners()
+    }
+
+    /// On `queue`: `client` takes no picture from now on, or takes it again (its person left Sill, or is back). While it
+    /// takes none, nothing is asked for it and nothing counts against its link, as before its first keyframe; back, it
+    /// starts with a keyframe asked for at once, as when a device joins (at most one a second for each).
+    private func pictureTaken(by client: Client) {
+        updatePictureRests()
+        client.keyframeWanted = false
+        client.needsKeyframe = true
+        client.awaitingFirstKeyframe = !client.takes.takesPicture
+        guard client.takes.takesPicture else { return }
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let wait = client.pictureBackAt + 1 - uptime
+        client.pictureBackAt = uptime + max(0, wait)
+        guard wait > 0 else { askKeyframeBack(for: client); return }
+        queue.asyncAfter(deadline: .now() + wait) { [weak self, weak client] in
+            guard let self, let client, self.clients[ObjectIdentifier(client.connection)] === client,
+                  client.takes.takesPicture, client.needsKeyframe else { return }
+            self.askKeyframeBack(for: client)
+        }
+    }
+
+    /// The keyframe `client`'s picture comes back with, counted as asked for on its behalf, so the pacing asks for
+    /// another only if this one does not come.
+    private func askKeyframeBack(for client: Client) {
+        if client.route.isRemote {
+            lastRemoteKeyframeRequest = Date().timeIntervalSince1970
+        } else {
+            homeKeyframeRequests.recordRequest(now: ProcessInfo.processInfo.systemUptime)
+            client.homePacing.requested()
+        }
+        onKeyframeNeeded?()
+    }
+
+    /// Whether there are devices and none of them takes the picture now: the encoder then keeps the newest frame and
+    /// encodes none (HEVCEncoder.rests). Read from the capture's queue, written on `queue`.
+    private let restLock = NSLock()
+    private var rests = false
+    var pictureRests: Bool { restLock.withLock { rests } }
+    private func updatePictureRests() {
+        let now = !clients.isEmpty && !clients.values.contains { $0.takes.takesPicture }
+        restLock.withLock { rests = now }
+    }
+
+    /// One line of what a device takes, once a second at most for each.
+    private func saysTakes(_ client: Client, _ what: String) {
+        let now = CFAbsoluteTimeGetCurrent()
+        guard now - client.lastTakesPrint >= 1 else { return }
+        client.lastTakesPrint = now
+        print("\(client.device ?? "\(client.connection.endpoint)") \(what).")
     }
 
     /// The most of a client's payload one read asks for: every message but a clipboard image is one read,
@@ -1984,6 +2548,11 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
+                // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
+                if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
+                    if message.kind == .frame { Stats.shared.bump("net.rest") }
+                    continue
+                }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.
@@ -1992,6 +2561,13 @@ final class StreamServer {
                 if message.kind == .frame, client.imageBusy {
                     // A clipboard image waits for this connection or crosses it: the picture waits for it, not
                     // counted against its link, and comes back through a keyframe (`imageCrossed`).
+                    Stats.shared.bump("net.waitKey")
+                    client.needsKeyframe = true
+                    continue
+                }
+                if message.kind == .frame, client.testHolds {
+                    // A Connection Test measures this connection's speed: the picture waits, not counted against its
+                    // link, and comes back through a keyframe (`testReleases`).
                     Stats.shared.bump("net.waitKey")
                     client.needsKeyframe = true
                     continue
@@ -2169,9 +2745,17 @@ final class StreamServer {
     static let audioCapHome = 100
     static let audioCapRemote = 1500
 
-    /// On `queue`: the count of devices that play the sound, reported when it changed.
+    /// On `queue`: the count of devices that play the sound, and whether each of them takes a rest of it, reported when
+    /// they changed.
     private func updateAudioListeners() {
-        let n = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }.count
+        let listeners = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }
+        let hearing = listeners.filter(\.takes.takesSound)
+        // While none hears it, as it would be for all of them.
+        let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
+        if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
+        let heard = listeners.isEmpty || !hearing.isEmpty
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
+        let n = listeners.count
         guard n != audioListeners else { return }
         audioListeners = n
         onAudioListenersChanged?(n)
@@ -2183,13 +2767,13 @@ final class StreamServer {
         queue.async { [self] in audioFormat = (epoch, format) }
     }
 
-    /// One packets message (a whole kind 43) of `epoch`, to every ready device that plays the sound:
+    /// One packets message (a whole kind 43) of `epoch`, to every ready device that plays the sound and takes it now:
     /// the epoch's format first to a device that has not had it, then the packet, unless the device
     /// has `audioCap` messages untaken. None while the Mac reads locked (LockPolicy). Thread-safe.
     func broadcastAudio(packets: Data, epoch: Int) {
         queue.async { [self] in
             if lockGate.withholds(.audio) { withheld(.audio, for: nil); return }
-            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.connection.state == .ready {
+            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.takes.takesSound && client.connection.state == .ready {
                 if client.audioEpochSent != epoch {
                     guard let format = audioFormat, format.epoch == epoch else { continue }
                     sendAudio(format.data, to: client)
@@ -2365,6 +2949,188 @@ final class StreamServer {
         return true
     }
 
+    // MARK: Connection Test (kind 62, ConnectionTestWire.swift; docs/connection-test-plan.md)
+    //
+    // A device's steps, one test at a time (ConnectionTestTurn, which holds each to its order, its bytes and its seconds). The
+    // speeds are measured here, on the stream's own connection: padding of 64 KB a piece for 2 s, no more of it waiting than 50 ms
+    // of what goes through, each way; the device's frames wait meanwhile (`testHolds`). The rest is the coordinator's
+    // (`onTestAsk`). Nothing of it runs without a device's `start`.
+
+    /// The running test; on `queue`, its clock the system's uptime.
+    private var test = ConnectionTestTurn<ObjectIdentifier>()
+    /// A step for the coordinator: `start`, with why the speeds will not be done as far as the server knows, `picture`, `result`.
+    /// Called on the network queue.
+    var onTestAsk: ((NWConnection, ConnectionTestWire.Ask, ConnectionTest.Skip?) -> Void)?
+    /// The test is over, whoever ended it: its picture stops. Called on the network queue.
+    var onTestEnded: (() -> Void)?
+
+    /// The Mac's padding on its way out.
+    private final class TestBurst {
+        let test: Int
+        let piece = ConnectionTestWire.padding(now: Date().timeIntervalSince1970)
+        let most: Int
+        let began = ProcessInfo.processInfo.systemUptime
+        let report: NWConnection.PendingDataTransferReport
+        var handed = 0, waiting = 0, taken = 0
+        var over = false
+        init(test: Int, most: Int, report: NWConnection.PendingDataTransferReport) { self.test = test; self.most = most; self.report = report }
+    }
+    private var testBurst: TestBurst?
+
+    /// On `queue`: kind 62 from a device that takes it.
+    private func testMessage(_ payload: Data, from client: Client) {
+        let id = ObjectIdentifier(client.connection), now = ProcessInfo.processInfo.systemUptime
+        switch ConnectionTestWire.Message.parse(payload) {
+        case .padding(let bytes)?:
+            if !test.padding(bytes + StreamMessage.headerLength, from: id, now: now) { endTest(told: .other) }
+        case .ask(let ask)?:
+            guard let step = ask.step.flatMap(ConnectionTestWire.Step.init(rawValue:)), let n = ask.test else { return }
+            let away = client.route.isRemote || ask.away == true
+            if step == .start {
+                let skip: ConnectionTest.Skip? = clients.count > 1 ? .streaming : nil
+                if test.owner == id { endTest(told: nil) }
+                guard test.start(id, test: n, away: away, speedSkip: skip, now: now) else {
+                    var no = ConnectionTestWire.Answer(test: n, to: .start)
+                    no.speedSkip = ConnectionTest.Skip.streaming.rawValue; no.pictureSkip = no.speedSkip
+                    answer(no, client)
+                    return
+                }
+                onTestAsk?(client.connection, ask, skip)
+                return
+            }
+            guard test.takes(step, from: id, test: n, now: now) else {
+                // A speed it will not do: said, so the device never waits for it.
+                if step == .down || step == .up || step == .upEnd {
+                    var no = ConnectionTestWire.Answer(test: n, to: step)
+                    no.speedSkip = ConnectionTest.Skip.other.rawValue
+                    answer(no, client)
+                }
+                return
+            }
+            switch step {
+            case .down:
+                client.testHolds = true
+                let b = TestBurst(test: n, most: ConnectionTest.Limits.burstBytes(away: test.away, up: false),
+                                  report: client.connection.startDataTransferReport())
+                testBurst = b
+                pumpTest(client, b)
+            case .up:
+                client.testHolds = true
+                answer(ConnectionTestWire.Answer(test: n, to: .up), client)
+            case .upEnd:
+                var a = ConnectionTestWire.Answer(test: n, to: .upEnd)
+                a.mbps = test.burst.mbps
+                answer(a, client)
+                testReleases(client)
+            case .picture, .result:
+                testReleases(client)
+                onTestAsk?(client.connection, ask, nil)
+            case .end: endTest(told: nil)
+            case .start: break
+            }
+        case .answer?, nil: break
+        }
+    }
+
+    private func answer(_ a: ConnectionTestWire.Answer, _ client: Client) {
+        let payload = ConnectionTestWire.payload(a)
+        guard payload.count <= ConnectionTestWire.maxJSON else { return }
+        send(StreamMessage(kind: .connectionTest, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload).serialized(), to: client)
+    }
+
+    /// The coordinator's answer to the test's device; dropped once that test is over. `refuses`: why the speeds are not done
+    /// after all. Thread-safe.
+    func answerTest(_ a: ConnectionTestWire.Answer, to connection: NWConnection, refuses: ConnectionTest.Skip? = nil) {
+        queue.async { [self] in
+            guard test.owner == ObjectIdentifier(connection), a.test == test.test, let client = clients[ObjectIdentifier(connection)] else { return }
+            if let refuses { test.refuseSpeeds(refuses) }
+            test.works(now: ProcessInfo.processInfo.systemUptime)
+            answer(a, client)
+        }
+    }
+
+    /// The Mac's end of the test's connection: its interface, kind 58's word for it, its speed, and whether the device is away.
+    func testLink(of connection: NWConnection) async -> (interface: String?, link: String?, speed: Int?, away: Bool)? {
+        await withCheckedContinuation { done in
+            queue.async { [self] in
+                guard let client = clients[ObjectIdentifier(connection)] else { done.resume(returning: nil); return }
+                done.resume(returning: (arrival(of: connection).interface, linkWord(client), client.linkMbps, client.route.isRemote))
+            }
+        }
+    }
+
+    /// On `queue`: the next pieces, as long as little enough waits; at the burst's end what TCP had to send again, and the answer.
+    /// Counted as a part of a file is (`pumpFileSlot`): the picture's own counts never see it.
+    private func pumpTest(_ client: Client, _ b: TestBurst) {
+        guard testBurst === b, !b.over, clients[ObjectIdentifier(client.connection)] === client, !client.evicted else { return }
+        while true {
+            let ran = ProcessInfo.processInfo.systemUptime - b.began
+            guard ran < ConnectionTest.Limits.burst, b.handed + b.piece.count <= b.most else { finishTestBurst(client, b); return }
+            guard b.waiting < ConnectionTest.Limits.waiting(bytesPerSecond: Double(b.taken) / max(ran, 0.05)) else { return }
+            let count = b.piece.count
+            b.handed += count; b.waiting += count
+            client.pendingBytes += count
+            client.lastSentAt = Date().timeIntervalSince1970
+            client.connection.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
+                guard let client else { return }
+                b.waiting -= count; b.taken += count
+                client.pendingBytes -= count
+                client.takenThisSecond += count
+                client.lastProgressAt = Date().timeIntervalSince1970
+                if !client.route.isRemote { client.homePacing.bytesTaken(pendingBytes: client.pendingBytes) }
+                if client.oldestUnackedFrameAt != nil {
+                    client.oldestUnackedFrameAt = (client.inflightFrames <= 0 && client.pendingBytes <= 0) ? nil : Date().timeIntervalSince1970
+                }
+                self?.pumpTest(client, b)
+            })
+        }
+    }
+
+    private func finishTestBurst(_ client: Client, _ b: TestBurst) {
+        b.over = true
+        var said = false
+        let say = { [weak self, weak client] (resent: Double?) in
+            guard let self, let client, !said else { return }
+            said = true
+            guard self.testBurst === b, self.test.test == b.test, self.test.owner == ObjectIdentifier(client.connection) else { return }
+            self.testBurst = nil
+            var a = ConnectionTestWire.Answer(test: b.test, to: .down)
+            a.resent = resent
+            self.test.works(now: ProcessInfo.processInfo.systemUptime)
+            self.answer(a, client)
+        }
+        b.report.collect(queue: queue) { r in
+            let p = r.aggregatePathReport
+            say(p.sentTransportByteCount > 0 ? (Double(p.retransmittedTransportByteCount) / Double(p.sentTransportByteCount) * 1000).rounded() / 10 : nil)
+        }
+        queue.asyncAfter(deadline: .now() + 1) { say(nil) }
+    }
+
+    /// On `queue`: the device's frames go again, from a keyframe.
+    private func testReleases(_ client: Client) {
+        guard client.testHolds else { return }
+        client.testHolds = false
+        client.needsKeyframe = true
+        onKeyframeNeeded?()
+    }
+
+    /// On `queue`: the test is over; `told`: the Mac ended it, and why, for a device still there.
+    private func endTest(told: ConnectionTest.Skip?) {
+        guard let owner = test.owner else { return }
+        let n = test.test
+        test.end()
+        testBurst = nil
+        if let client = clients[owner] {
+            testReleases(client)
+            if let told {
+                var a = ConnectionTestWire.Answer(test: n, to: .end)
+                a.speedSkip = told.rawValue; a.pictureSkip = told.rawValue
+                answer(a, client)
+            }
+        }
+        onTestEnded?()
+    }
+
     /// One message to one client, counted (`inflight`, `pendingBytes`, a frame's clocks; away, the
     /// keyframes it is taking); nothing to one that was dropped (`evicts`). Who is dropped is decided
     /// before a frame is paced (`broadcast`) and at the sweep, never here.
@@ -2447,6 +3213,8 @@ enum ClientRoute: Equatable {
         var fingerprint: Data
         var name: String?
         var cableDevice: String?
+        /// The speed that cable runs at, in Mb/s; nil off the cable and when macOS says none.
+        var cableMbps: Int?
     }
     /// `peer` nil: the plain door, which sees no key.
     case home(OriginPolicy.Origin, peer: Peer?)
@@ -2477,6 +3245,8 @@ enum ClientRoute: Equatable {
     }
     /// A home session over the USB cable: the device's CableLink.deviceID.
     var cableDevice: String? { if case .home(_, let peer) = self { return peer?.cableDevice }; return nil }
+    /// The speed of the USB cable it runs over, in Mb/s.
+    var cableMbps: Int? { if case .home(_, let peer) = self { return peer?.cableMbps }; return nil }
     /// The session is TLS: every remote one, and every home one with a peer.
     var encrypted: Bool {
         switch self {

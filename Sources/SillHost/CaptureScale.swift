@@ -141,7 +141,7 @@ enum CaptureScale {
 /// played no part: those five were made beside the Mac's own Retina display, and on 2026-10-27,
 /// beside an external 2560×1440 display at 1x, every one came up at 2x ("filter (2560.0, 2264.0)
 /// scale 2.0"). So every side is held to 800 points or more, which macOS kept at 2x whatever the
-/// other side: the smallest display Sill makes is 800×830 (800 and a 30-point menu bar).
+/// other side: the smallest display Sill makes is 800×824 (800 and 24 points for the menu bar: `menuRoom`).
 ///
 /// Pure, with CaptureScale (Tests/checks/capture-scale).
 enum VirtualDisplaySize {
@@ -150,10 +150,33 @@ enum VirtualDisplaySize {
     /// 4096 keeps the 2x backing store at or under 8192 pixels, VirtualDisplay's ceiling.
     static let maxSide: CGFloat = 4096
 
+    /// The smallest size of `wanted`'s shape that holds the size the app took (`accepted`) on both sides, never
+    /// smaller than `wanted`, in whole points rounded up (conradwhitmore's, pull request #385). Nil for a size that is
+    /// none (a side that is zero, negative or not finite). Whether there is room for it is the caller's to say
+    /// (StageFill.size); the picture is never cropped or stretched to pretend a fit.
+    static func aspectSize(wanted: CGSize, accepted: CGSize) -> CGSize? {
+        guard wanted.width.isFinite, wanted.height.isFinite,
+              accepted.width.isFinite, accepted.height.isFinite,
+              wanted.width > 0, wanted.height > 0,
+              accepted.width > 0, accepted.height > 0 else { return nil }
+        let scale = max(1, accepted.width / wanted.width, accepted.height / wanted.height)
+        // Within a thousandth of a point of a whole number is that number: 377 × (709 ÷ 377) is 709, not 710.
+        return CGSize(width: ceil(wanted.width * scale - 0.001), height: ceil(wanted.height * scale - 0.001))
+    }
+
     /// Each side held to `minSide`…`maxSide`.
     static func clamp(_ s: CGSize) -> CGSize {
         CGSize(width: min(max(s.width, minSide), maxSide), height: min(max(s.height, minSide), maxSide))
     }
+
+    /// How much taller than the window's room the display is made, for the menu bar macOS draws at its top, on macOS
+    /// `major`: 24 points on 14 and 15, which draw that; 40 from 26 on, which draw 30 or 31 (every Sill.log so far). A few
+    /// points too many show on no device, which gets the window's rectangle alone; too few, and the display a run made
+    /// first was removed and made again as soon as the bar was measured (24 everywhere until 2026-12: three changes of this
+    /// Mac's displays at every run's first pick on macOS 26 and 27, 15 of 87 makes in Noah's log; four of #380's five stops
+    /// came in that second make, and a monitor may not come back from a change, #333). The same at every make, so that all
+    /// have one size and macOS finds its arrangement for it; only a taller bar still has the display made again.
+    static func menuRoom(macOS major: Int) -> CGFloat { major > 15 ? 40 : 24 }
 
     /// The display's size below its menu bar that fits a device's panel of `panel` points at every Aa
     /// scale and in both orientations: a square of the panel's longer edge ÷ 0.5 (the slider's smallest

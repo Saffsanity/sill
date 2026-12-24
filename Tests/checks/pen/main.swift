@@ -280,6 +280,29 @@ do {
     check(!CursorClass.isStandard(fingerprint: 44, standards: [], bitmapWidths: [], pointWidth: 28), "no images: an app's own")
 }
 
+// How often the cursor is read (CursorPace): one look every 50 ms.
+do {
+    var pace = CursorPace()
+    var at = 100.0
+    /// The reads in `seconds` of looks, the count of events `each` at each.
+    func reads(_ seconds: Double, events each: (Int) -> UInt32) -> Int {
+        var n = 0
+        for k in 0..<Int((seconds * 20).rounded()) { if pace.reads(events: each(k), at: at) { n += 1 }; at += 0.05 }
+        return n
+    }
+    check(reads(1, events: { _ in 7 }) == 20, "as it starts: every look")
+    let idle = reads(10, events: { _ in 7 })
+    check((18...22).contains(idle), "nothing touched: twice a second (\(idle) in 10 s)")
+    check(reads(0.05, events: { _ in 8 }) == 1, "the Mac's own mouse or keys: at the very next look")
+    check(reads(0.9, events: { _ in 8 }) == 18, "…and every look for a second after")
+    check(reads(3, events: { UInt32($0) + 9 }) == 60, "while they go on: every look")
+    _ = reads(5, events: { _ in 90 })
+    pace.used(at: at)
+    check(reads(0.5, events: { _ in 90 }) == 10, "a device's input: the same")
+    _ = reads(5, events: { _ in .max })
+    check(reads(0.5, events: { _ in 3 }) == 10, "the count wraps: input all the same")
+}
+
 // MARK: The device (PenStrokes)
 
 check(PenStrokes.leaveDelay == 0.1 && PenStrokes.palmLinger == 0.5, "a tenth of a second before a leave; half a second of quiet after the tip lifts")

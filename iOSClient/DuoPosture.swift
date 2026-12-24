@@ -82,6 +82,15 @@ struct DuoPosture: Equatable {
         return .known(band.isNull || band.isEmpty ? nil : band)
     }
 
+    /// Where the fold lies across a screen of `size`, in the way or not (open flat iOS reports it inactive), clipped to the
+    /// screen; nil off the inner display (the cover, no hinge) and where none is reported. Only the keyboard's rule reads it
+    /// (DuoPane.reportsLaptopPage): every layout goes by `info(in:)`.
+    func foldBand(in size: CGSize) -> CGRect? {
+        guard onInnerDisplay, let fold else { return nil }
+        let onScreen = fold.intersection(CGRect(origin: .zero, size: size))
+        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen
+    }
+
     /// Which of the six poses a screen of `size` is in.
     func pose(_ size: CGSize) -> Pose {
         let sideways = size.width > size.height
@@ -95,6 +104,17 @@ struct DuoPosture: Equatable {
 
     /// The hinge open: Sill is on the inner display (the book, laptop and open flat poses).
     var onInnerDisplay: Bool { hinge == .partiallyOpen || hinge == .fullyOpen }
+
+    /// The posture the stream screen's layouts take (Noah, 2026-12-21: "Laptop mode should only be used when it's not in
+    /// full screen; otherwise, the [state] of the hinge should not matter"): with the controls hidden (`controlsHidden`,
+    /// Full Screen) on the inner display, the book and laptop poses lay out as open flat, the fold not in the way, so the
+    /// picture, its room and the Virtual Desktop's size stay as open flat whatever the hinge reads (his Duo read 174.6°
+    /// held "flat"). With the controls showing, on the cover and off the Duo, the posture as read; the controls coming
+    /// back show as the pose then asks.
+    func forLayout(controlsHidden: Bool) -> DuoPosture {
+        guard controlsHidden, hinge == .partiallyOpen else { return self }
+        return DuoPosture(hinge: .fullyOpen, fold: fold)
+    }
 
     /// The hinge to go by: what `onHingeChange` reported, or, before its first call (a frame or two
     /// after launch on a device, longer in the simulator), what the display's fold says where it has
@@ -116,6 +136,14 @@ struct DuoPosture: Equatable {
     /// keeps it everywhere.
     static func hidesStatusBar(_ pose: Pose) -> Bool {
         pose == .laptop || pose == .flatPortrait || pose == .book || pose == .flatLandscape
+    }
+
+    /// The camera's column the stream screen's rows may reach into (PhonePortraitLayout.Column; Noah,
+    /// 2026-12-20, mockup A): on the cover held upright alone, the screen's trailing safe-area inset there (the
+    /// camera's and the clock's column, 84 pt); none in every other pose, so nothing else changes. The sideways cover
+    /// has its own rule (CoverSide: the picture under the controls reaches the camera's edge).
+    static func coverColumn(_ pose: Pose, trailingInset: CGFloat) -> CGFloat {
+        pose == .closedUpright ? max(0, trailingInset) : 0
     }
 
     /// "book, the fold x 455.5–495.5 in the way, 951×669", for the DEBUG console.
@@ -231,7 +259,8 @@ extension DuoPosture {
 
     /// Where the glass begins, in the screen's space; nil while no keyboard is up (`reported`, the top UIKit
     /// reports, nil or at or below the foot).
-    /// - Open flat (`laptop` false) UIKit reports every keyboard as itself, live: its top.
+    /// - Open flat (`laptop` false) UIKit reports every keyboard as itself, live: its top (but the laptop pose's page
+    ///   after a bend: DuoPane.glass, which every caller goes through).
     /// - In the laptop pose UIKit reports every keyboard as the whole lower page, (0, 455.5, 669×495.5) on
     ///   the Duo, whatever it draws at the foot (the English keyboard from 555, the emoji and Chinese
     ///   (Pinyin) ones from 506; the iOS 27.1 simulator), and the begin frame of a switch's report is UIKit's
@@ -398,6 +427,20 @@ extension DuoPosture {
     /// most: then the toggle, if there is still no reading.
     static let keyboardSettle: Double = 0.8
 
+    /// How long a reload of the input views (KeyboardFrameMonitor's reading) waits at `now`, in seconds: never inside the
+    /// keyboard's own animation (`animationEnds`, when the last animated report UIKit sent, a show's, a hide's or a
+    /// switch's, ends: its time plus its duration; nil, none), and `keyboardReloadAfterAnimation` past its end; 0 when
+    /// none runs. A reload made while the keyboard animates is never answered (the iOS 27.1 simulator) and re-lays the
+    /// keyboard out mid-motion (keys-flash, 2026-12-21: the keyboard's letters drawn over the picture for a few frames
+    /// as it came up, on the Duo; this keeps Sill's reloads out of that moment, whatever caused it), so it waits.
+    static func keyboardReloadWait(now: Double, animationEnds: Double?) -> Double {
+        guard let animationEnds else { return 0 }
+        let free = animationEnds + keyboardReloadAfterAnimation
+        return now < free ? free - now : 0
+    }
+    /// How long after the keyboard's animation ends a reload may come (`keyboardReloadWait`).
+    static let keyboardReloadAfterAnimation: Double = 0.02
+
     /// Whether a keyboard report at `at` is the reading of the reload Sill made at `reloadedAt` (nil: none
     /// since the last change, UITextInputMode's notification among the changes): within
     /// `keyboardReadWindow`, with a begin frame (`begin`) of some height, not animated (a reload's report has
@@ -558,6 +601,60 @@ extension DuoPosture {
         return BookBar(buttonWidth: button, gap: g, stripWidth: strip, clears: start(button, g) >= band.maxX)
     }
 
+    /// Whether a landscape bar's row, `width` wide less its side padding, holds `buttons` buttons `buttonWidth` wide with
+    /// `gap` between every two of its parts (the strip one of them) and still one whole thumbnail `thumbWidth` wide (the
+    /// strip pads its thumbnails 8 pt at each end). Narrower, the bar would push its last buttons off the window
+    /// (MacMenuButton.fits, which leaves Menus out then).
+    static func barHolds(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
+        width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16
+    }
+
+    /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.
+    static let barButtons = 5
+
+    /// Where a layout on its side offers Spotlight on the Mac (issue #549: iPadOS and iOS keep ⌘Space from a hardware
+    /// keyboard; upright, the key row's last cap is Spotlight): only while the Desktop streams, as upright (its panel is a
+    /// Mac window of its own, in the picture only on the Desktop).
+    enum SpotlightPlace: String, Equatable {
+        /// Nowhere: something else streams, or there is no room for it.
+        case none
+        /// A button in the bar, after Keyboard.
+        case bar
+        /// The first item of the Menus pull-down.
+        case menus
+    }
+
+    /// Spotlight's place in the landscape bar `width` wide (the whole bar, its `padding` at each end, its buttons
+    /// `buttonWidth` wide with `gap` between, one thumbnail `thumbWidth` wide at least; `fold`, the book pose's band):
+    /// - The bar, after Keyboard, wherever it takes nothing else away: the row holds it beside every other button, Menus
+    ///   among them while the Mac sends menus (`menus`), and still a whole thumbnail (`barHolds`), and in the book pose
+    ///   the right group still begins past the fold (`bookBar`, which counts Menus whether or not it shows, so Spotlight
+    ///   takes Menus' room there while the Mac sends none; beside Menus the group takes the approved step, the compact
+    ///   width and smaller gaps, as with the status bar shown). The Duo open, flat or in the book pose, and an iPad.
+    /// - Else, while the Mac sends menus and the bar holds Menus, the first item of the Menus pull-down: the Duo's cover
+    ///   sideways, where Menus or the last thumbnail would go.
+    /// - Else nowhere: nothing streams but the Desktop, or the bar has no room for either.
+    ///
+    /// `textSize`: the bar has Aa (AaButton: with Hide Aa When It Can’t Be Used on it has none over the Desktop, and
+    /// Spotlight may take its room, on the Duo's cover sideways too).
+    static func spotlightPlace(desktop: Bool, menus: Bool, textSize: Bool = true, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
+                               buttonWidth: CGFloat, compactButtonWidth: CGFloat, thumbWidth: CGFloat) -> SpotlightPlace {
+        guard desktop else { return .none }
+        let row = width - 2 * padding
+        let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)
+        // The book pose's right group: Menus (counted whether or not it shows), Aa, Keyboard, Desktop and Settings, and
+        // Spotlight, in Menus' room while it does not show, or in Aa's while the bar has none, else beside them.
+        let group = bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
+                            compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)
+        if group.clears, barHolds(width: row, buttons: others + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return .bar
+        }
+        if menus, barHolds(width: row, buttons: others, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return .menus
+        }
+        return .none
+    }
+
     /// Something `width` wide at `x` on a screen `screenWidth` wide, kept off a vertical fold's band
     /// (a tour card): moved as little as it takes, against the fold, onto the page its middle is on
     /// (the leading one on a tie) when that page holds it within `margin` of the screen's edge, else
@@ -645,6 +742,41 @@ extension DuoPosture {
                                  : CGRect(x: 0, y: size.height / 2 - 20, width: size.width, height: 40)
     }
 
+    /// The harness's stand-in (`-SillHinge closed`) for what iOS reports in the cover's column (reserved regions of kind
+    /// occlusion, in the display's own space), as the real iPhone Duo reported it on iOS 27.3 (2026-12-20,
+    /// docs/steps/2026-12-20-duo-real.md): upright the camera (399.7, 29.3, 37×37) and its box (384, 0, 82×84), nothing for
+    /// the pill iOS draws under them; on its side (678×466) the camera (29.3, 29.3, 37×37) and its box (0, 0, 84×82).
+    /// `-SillCoverBox N` puts the simulator's box upright instead, the column's 84 pt wide and N tall (170: the clock and
+    /// Wi-Fi's box the iOS 27.1 simulator reports); `-SillCoverBox column` a box down the whole column, in either pose;
+    /// `-SillCoverBox none` reads nothing (nil), as before iOS 27.1. Nothing at any other size. Only the harness uses it:
+    /// the app reads what iOS reports.
+    static func standInOcclusions(_ size: CGSize, boxBottom: String?) -> [CGRect]? {
+        let word = boxBottom?.lowercased()
+        if word == "none" { return nil }
+        if size == CGSize(width: 678, height: 466) {
+            return [CGRect(x: 29.3, y: 29.3, width: 37, height: 37),
+                    word == "column" ? CGRect(x: 0, y: 0, width: 84, height: 466) : CGRect(x: 0, y: 0, width: 84, height: 82)]
+        }
+        guard size == CGSize(width: 466, height: 678) else { return [] }
+        let lens = CGRect(x: 399.7, y: 29.3, width: 37, height: 37)
+        if word == "column" { return [lens, CGRect(x: 382, y: 0, width: 84, height: 678)] }
+        if let bottom = word.flatMap({ Double($0) }) { return [lens, CGRect(x: 382, y: 0, width: 84, height: CGFloat(bottom))] }
+        return [lens, CGRect(x: 384, y: 0, width: 82, height: 84)]
+    }
+
+    /// The inner display's camera as the real iPhone Duo reports it on iOS 27.3, a reserved region of kind occlusion, inactive
+    /// while nothing uses the camera (DEBUG consoles of 2026-12-20 to 22): (658.6, 22.4, 62×39.5) on its side and
+    /// (22.4, 230.4, 39.5×62) upright, the same place turned; exactly the black pill iOS draws there while the camera runs
+    /// (658.6 to 720.6 by 22.5 to 62 on Noah's screenshot of 2026-12-23). The iOS 27.1 simulator's is another: (677.3, 21,
+    /// 58×37). Nil at any other size. Only the harness uses it.
+    static func standInCamera(_ size: CGSize) -> CGRect? {
+        switch (size.width, size.height) {
+        case (951, 669): return CGRect(x: 658.6, y: 22.4, width: 62, height: 39.5)
+        case (669, 951): return CGRect(x: 22.4, y: 230.4, width: 39.5, height: 62)
+        default: return nil
+        }
+    }
+
     /// The safe area (top, leading, bottom, trailing) each of the Duo's displays gives Sill, as the
     /// probe measured it on the iOS 27.1 simulator: the inner display with its status bar, a strip
     /// of 84 pt at the side sideways and 82 at the top upright, and the home indicator's 34; with the
@@ -659,5 +791,91 @@ extension DuoPosture {
         case (678, 466): return (0, 84, 34, 0)
         default: return nil
         }
+    }
+}
+
+/// The iPhone Duo's cover held sideways (docs/iphone-duo-plan.md, (c2)): iOS keeps a column 84 pt wide down the edge the
+/// camera is on (the safe area there), but only part of it holds anything: the camera and its box, (0, 0, 84×82) at the top
+/// in one turn (landscapeRight), (594, 384, 84×82) at the bottom in the other, as the simulator reports them. Noah,
+/// 2026-12-20 ("Do 1", the middle panel of duo/mock/landscape-options-closed-side.png): the controls stay across the top
+/// where they are, and everything under them (the picture's panel and what belongs to it) runs on to that edge, with the
+/// other edge's margin, whenever nothing iOS keeps lies beside it. Where iOS keeps the column is read on the device
+/// (`reading`), never written down: where nothing can be read, nothing reaches into it.
+struct CoverSide: Equatable {
+    enum Edge: Equatable { case leading, trailing }
+    /// The screen's edge the column runs down.
+    let edge: Edge
+    /// Its width.
+    let width: CGFloat
+    /// What iOS keeps of it, from the top of what it reports there to the bottom, in the space it was read in; nil when
+    /// nothing could be read, so all of it.
+    let taken: ClosedRange<CGFloat>?
+
+    /// Where the column is on the cover held sideways: the edge with the larger safe-area inset, that inset its width;
+    /// nil in every other pose (the cover upright has PhonePortraitLayout.Column) and where neither edge keeps any.
+    static func place(_ pose: DuoPosture.Pose, leadingInset: CGFloat, trailingInset: CGFloat) -> (edge: Edge, width: CGFloat)? {
+        guard pose == .closedSide, max(leadingInset, trailingInset) > 0 else { return nil }
+        return leadingInset >= trailingInset ? (.leading, leadingInset) : (.trailing, trailingInset)
+    }
+
+    /// The column `column` (its rect: the edge, the full height) and what iOS reports in it: `occlusions`, the reserved
+    /// regions of kind occlusion in the same space (the camera and its box), or nil where they cannot be read (before iOS
+    /// 27.1). Taken from the highest top to the lowest bottom of those that overlap it, within the column; nil (all of
+    /// it) when none does, as iOS then says nothing of what keeps it.
+    static func reading(_ column: CGRect, edge: Edge, occlusions: [CGRect]?) -> CoverSide {
+        let inside = (occlusions ?? []).filter { $0.intersects(column) }
+        guard let top = inside.map({ max($0.minY, column.minY) }).min(),
+              let bottom = inside.map({ min($0.maxY, column.maxY) }).max() else {
+            return CoverSide(edge: edge, width: column.width, taken: nil)
+        }
+        return CoverSide(edge: edge, width: column.width, taken: top...bottom)
+    }
+
+    /// How much wider than without the column the area under the controls may be, its picture's panel starting
+    /// `pictureTop` down (the controls' bottom and the panel's margin): the column's width when all iOS keeps of it ends
+    /// at or above that, so nothing it keeps lies beside the picture; else none (nothing read, or the camera beside the
+    /// picture, as in the other turn).
+    func reach(pictureTop: CGFloat) -> CGFloat {
+        guard let taken, taken.upperBound <= pictureTop else { return 0 }
+        return width
+    }
+
+    /// Whether the picture's panel under the controls goes edge to edge (Noah, 2026-12-21, of
+    /// duo/mock/cover-side-bar-full-width-mock.png: "It's good except you rounded the edges. I want them to be not rounded
+    /// in this view", then "Now, it looks correct"): where the area under the controls, its top on the controls' bottom
+    /// edge `barBottom`, reaches into the column, the panel is all of it, the full width and down to the screen's foot, no
+    /// margin and square corners, the whole picture shown in it (a 16:9 one is 678×381 in 678×388 on the device); else
+    /// the 8 pt margin all round and rounded corners, as before.
+    func edgeToEdge(barBottom: CGFloat) -> Bool { reach(pictureTop: barBottom) > 0 }
+
+    /// What of the column the area under the controls, `areaTop` down and `areaWidth` wide with the column, leaves
+    /// out while it reaches into it (nothing drawn, no touch): from its top down to what iOS keeps' bottom, in the area's
+    /// own space; nil where it does not reach or nothing iOS keeps lies below its top.
+    func hole(areaTop: CGFloat, areaWidth: CGFloat, pictureTop: CGFloat) -> CGRect? {
+        guard reach(pictureTop: pictureTop) > 0, let taken, taken.upperBound > areaTop else { return nil }
+        return CGRect(x: edge == .leading ? 0 : areaWidth - width, y: 0, width: width, height: taken.upperBound - areaTop)
+    }
+
+    /// Full screen's room (FullScreenPolicy.room) on a screen of `size`, in the space the column was read in: where the
+    /// shown picture reaches into the column (`reach(pictureTop:)`) and the room stops at it, the room runs on to the
+    /// edge, from what iOS keeps' bottom down (Noah, 2026-12-20: the same room under the box); else as it was.
+    func room(_ room: CGRect, size: CGSize, pictureTop: CGFloat) -> CGRect {
+        guard reach(pictureTop: pictureTop) > 0, let taken else { return room }
+        let top = max(room.minY, taken.upperBound)
+        guard top < room.maxY else { return room }
+        switch edge {
+        case .leading:
+            guard room.minX >= width else { return room }
+            return CGRect(x: room.minX - width, y: top, width: room.width + width, height: room.maxY - top)
+        case .trailing:
+            guard room.maxX <= size.width - width else { return room }
+            return CGRect(x: room.minX, y: top, width: room.width + width, height: room.maxY - top)
+        }
+    }
+
+    /// The same column read in a space whose top is `dy` higher (a reader inside the safe area's top, moved to the
+    /// screen's).
+    func movedDown(_ dy: CGFloat) -> CoverSide {
+        CoverSide(edge: edge, width: width, taken: taken.map { ($0.lowerBound + dy)...($0.upperBound + dy) })
     }
 }
