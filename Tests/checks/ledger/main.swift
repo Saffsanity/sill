@@ -373,7 +373,9 @@ do {
 }
 // HDR, the eleventh field (a trial): optional (a Mac that can't stream it does not report it), a paired session's alone.
 do {
-    var l = SettingsLedger(); _ = l.receive(dec(HostSettingsState.self, enc(st(base)))!)
+    // On a paired session, so that rule 9 alone holds it back and not rule 11.
+    var without = st(base); without.sessionPaired = true
+    var l = SettingsLedger(); _ = l.receive(dec(HostSettingsState.self, enc(without))!)
     check(l.pick(.hdr("pq"), token: 1, now: 0) == nil && l.pending.isEmpty, "rule 9: HDR against a Mac that does not report it sends nothing")
     var can = base; can.hdr = "off"
     for paired in [nil, false] as [Bool?] {

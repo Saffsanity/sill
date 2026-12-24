@@ -1887,9 +1887,9 @@ while time.time() - t0 < dur:
                 first_frame = time.time() - t0; print(f"  first frame at {first_frame:.2f}s, {ln} bytes, key={key}")
         elif kind == 0:
             ps_seen.append(round(time.time() - t0, 2)); print(f"  parameter sets at {ps_seen[-1]}s ({ln} bytes)")
-            now = hevc_profile(payload)
-            if now != last_profile: print(f"  profile at {ps_seen[-1]}s: {now}")
-            last_profile = now
+            profile = hevc_profile(payload)
+            if profile != last_profile: print(f"  profile at {ps_seen[-1]}s: {profile}")
+            last_profile = profile
         elif kind == 11:
             rtt = (time.time() - struct.unpack(">d", payload)[0]) * 1000; rtts.append(rtt)
         elif kind == 2:
