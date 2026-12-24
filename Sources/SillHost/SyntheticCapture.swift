@@ -65,6 +65,8 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     private var capped: CappedFrames?
     private var refreshHz: Double?
     private var firstTick: Double?
+    /// The refresh the last tick stood for, and when that tick was done with (SILL_TEST_PATTERN_HZ). On `queue`.
+    private var lastTick: (refresh: Double, done: Double)?
     /// The picture's planes at the frame's size (`SILL_TEST_PATTERN=picture:`), nil for the pattern.
     private var picture: SyntheticPicture?
     /// `label`'s luma, drawn once at `start`, nil for none.
@@ -98,7 +100,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         // What the capture gives of a display that draws at every refresh: each where each is asked for, else the stream's rate.
         let given = hz.flatMap { StreamRate.every(rate: fps, displayHz: $0, sills: sills) == nil ? nil : $0 } ?? Double(fps)
         queue.async { [weak self] in
-            self?.capped = capped; self?.refreshHz = hz; self?.firstTick = nil
+            self?.capped = capped; self?.refreshHz = hz; self?.firstTick = nil; self?.lastTick = nil
             self?.pool = pool; self?.frameIndex = 0; self?.fps = fps; self?.picture = picture; self?.drawnLabel = drawn
             self?.startedAt = ProcessInfo.processInfo.systemUptime
         }   // ordered before the timer's first tick
@@ -133,7 +135,15 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         }
         let first = firstTick ?? now.seconds
         firstTick = first
-        capped.came(pb, CMTime(seconds: first + ((now.seconds - first) * hz).rounded() / hz, preferredTimescale: 1_000_000_000))
+        let refresh = ((now.seconds - first) * hz).rounded()
+        // Refreshes this pattern never drew: the Mac ran its timer late. No frame of them ever reached the cap, so a gap over them is
+        // not the cap's (`syn.missed`, which even.py reads). Not counted when the tick before took longer than a refresh: then
+        // the way to the encoder may have held this queue, which would be the host's own fault.
+        if let last = lastTick, refresh - last.refresh > 1, last.done - (first + last.refresh / hz) < 1 / hz {
+            Stats.shared.bump("syn.missed", by: Int(refresh - last.refresh) - 1)
+        }
+        capped.came(pb, CMTime(seconds: first + refresh / hz, preferredTimescale: 1_000_000_000))
+        lastTick = (refresh, CMClockGetTime(CMClockGetHostTimeClock()).seconds)
     }
 
     private func tick() {

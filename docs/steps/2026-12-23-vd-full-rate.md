@@ -83,6 +83,16 @@ must not be raised under running apps.
   dip (10 to 30 s now and then, in every tree) is not explained. Frames encoded fell under those taken (42 of 60): the encoder's slow
   state, fixed on the main session's branch encoder-ready-rate, not here.
 
+## `even.py` on a busy Mac (2026-12-24)
+
+One second of its nineteen failed on two later trees: 41.7 ms at 60 on `test-build-071-fixes-4` (out4, 01:16), 16.7 ms at 120 on
+`hdr-on-fixes-3`; the third tree held 27 of 27 with the same gate. Every such gap is a whole number of refreshes, and in the second before
+the first one the software encoder took 78 ms for a 480×300 frame: the Mac ran the test's processes late. The pattern is drawn by a timer
+of the test host's own, and a refresh that timer missed never reached the cap. The host now counts those (`syn.missed`, a test
+pattern's alone; not when the tick before took longer than a refresh, which may be the host's own doing) and the gate doesn't judge
+such a second's gaps; it still wants three whole seconds at each limit, and every other verdict as before. Nothing a real capture runs
+changed.
+
 ## Not verified
 
 - The slots moved to an app beside them, on a real display.

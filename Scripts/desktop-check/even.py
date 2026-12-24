@@ -7,7 +7,9 @@ nothing made, moved or captured. The Frame Rate limit goes 120, 60, 30 and 60 (k
 
 Read from each full second of the host's stats line: `cap.complete`, the frames taken (the limit's number, one more or less
 as the second's edges fall), `cap.leftOut` (the rest of the 120), `cap.held` (none or next to none in motion) and `cap.gap`,
-the time between two taken by the display's clock, its longest within a millisecond of its average.
+the time between two taken by the display's clock, its longest within a millisecond of its average. A second in which the
+pattern itself missed a refresh (`syn.missed`: a busy Mac ran the test's timer late, so no frame of it ever came) is printed
+and not judged for its gaps; three others of each limit must be there. A frame the host itself lost or held up still fails.
 
 Then the Mac's own displays (Noah, 2026-12-23: "This should only be true on the virtual display. If a display is 60Hz, 75Hz, etc,
 the display should run at 75Hz and so should the stream and Sill"), the pattern drawn at the rate of the display shown and given
@@ -31,12 +33,12 @@ ENV = {"SILL_TEST_DISPLAYS": "Built-in Retina Display:480x300@1:120:0,0", "SILL_
 
 
 def seconds(h, after, before):
-    """(taken, left out, held, gap average, gap longest, encoded) of each stats line between two times."""
+    """(taken, left out, held, gap average, gap longest, encoded, missed by the pattern) of each stats line between two times."""
     out = []
     for _, l in h.all(r"^\[1s\]", after, before):
         n = lambda key: int((re.search(r"(?:^|\s)" + re.escape(key) + r" (\d+)(?= |$)", l) or [0, 0])[1])
         g = re.search(r"cap\.gap ([\d.]+)/([\d.]+)", l)
-        out.append((n("cap.complete"), n("cap.leftOut"), n("cap.held"), float(g[1]) if g else 0, float(g[2]) if g else 0, n("enc.out")))
+        out.append((n("cap.complete"), n("cap.leftOut"), n("cap.held"), float(g[1]) if g else 0, float(g[2]) if g else 0, n("enc.out"), n("syn.missed")))
     return out
 
 
@@ -111,11 +113,12 @@ def main(out):
     # Each limit's seconds, from 2 s after it was set (the restart's own second left out) to the next.
     for a, b, rate in [(3, 7.9, 120), (10, 15.9, 60), (18, 23.9, 30), (26, 31.9, 60)]:
         got, want = seconds(h, a, b), 1000 / rate
-        rows = " ".join(f"{t}+{l}({k} held) {avg}/{top}" for t, l, k, avg, top, _ in got)
+        rows = " ".join(f"{t}+{l}({k} held) {avg}/{top}" + (f" (the pattern missed {m})" if m else "") for t, l, k, avg, top, _, m in got)
+        whole = [r for r in got if not r[-1]]
         verdict(len(got) >= 3 and all(abs(t - rate) <= 1 for t, *_ in got), f"even: {rate} a second taken in every second: {rows}")
         verdict(len(got) >= 3 and all(abs(t + l - 120) <= 3 for t, l, *_ in got), f"even: {rate}: the rest of the 120 left out")
-        verdict(len(got) >= 3 and all(abs(avg - want) <= 0.3 and top - avg <= 1 for *_, avg, top, _ in got), f"even: {rate}: {want:.1f} ms apart, the longest as the average")
-        verdict(len(got) >= 3 and all(e >= t - 2 for t, *_, e in got), f"even: {rate}: each encoded: {[e for *_, e in got]}")
+        verdict(len(whole) >= 3 and all(abs(avg - want) <= 0.3 and top - avg <= 1 for *_, avg, top, _, _ in whole), f"even: {rate}: {want:.1f} ms apart, the longest as the average")
+        verdict(len(got) >= 3 and all(e >= t - 2 for t, *_, e, _ in got), f"even: {rate}: each encoded: {[e for *_, e, _ in got]}")
     own_displays(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
