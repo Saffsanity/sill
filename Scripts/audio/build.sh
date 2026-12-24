@@ -18,8 +18,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 out="$root/.build/audio"
 cd "$root"
-host_files=(StreamServer Backlog CableLink ClientLink DeviceGate Door DoorPolicy HomePacing HostIdentity HostLog InterfaceSnapshot KeyStrokes
-            LinkJudge LockPolicy OriginPolicy PairingWindow PointerControl PointerWatch RefusalSummary Stats
+host_files=(StreamServer Backlog CableLink ClientLink DarkenPolicy DeviceGate DeviceNote Door DoorPolicy HomePacing HostConfig HostIdentity HostLog InterfaceSnapshot KeyStrokes
+            LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet PointerControl PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh Stats
+            VirtualDesktopSize
             AudioPipeline AudioSourceRule AudioQuiet SyntheticAudio TestTone)
 
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
