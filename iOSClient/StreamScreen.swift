@@ -625,7 +625,7 @@ struct StreamScreen: View {
                         .padding(onPad ? 4 : 24)
                         .frame(width: place.width, height: place.height, alignment: onPad ? .bottom : .bottomTrailing)
                         .position(x: place.midX, y: place.midY)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
