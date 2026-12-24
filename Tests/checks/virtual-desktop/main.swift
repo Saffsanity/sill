@@ -1071,6 +1071,10 @@ check(VDS.rateStep(wanted: 30, asked: 120, locked: false, busy: false) == .inPla
 check(VDS.rateStep(wanted: 60, asked: 30, locked: true, busy: false) == .later, "rate step: locked: later")
 check(VDS.rateStep(wanted: 60, asked: 30, locked: false, busy: true) == .later, "rate step: busy: later")
 check(VDS.rateStep(wanted: 60, asked: 60, locked: true, busy: true) == .nothing, "rate step: the same, locked and busy: nothing")
+// One that stays though no device shows it (Noah, 2026-12-24): never removed for a higher rate, which nothing would make again.
+check(VDS.rateStep(wanted: 120, asked: 60, locked: false, busy: false, waits: true) == .later, "rate step: higher, and no device shows it: when one does")
+check(VDS.rateStep(wanted: 60, asked: 120, locked: false, busy: false, waits: true) == .inPlace, "rate step: …lower: in place all the same")
+check(VDS.rateStep(wanted: 60, asked: 60, locked: false, busy: false, waits: true) == .nothing, "rate step: …the same: nothing")
 check(VDS.rateStep(wanted: nil, asked: 60, locked: false, busy: false) == .nothing, "rate step: none known: nothing")
 // The rate it should have: the chosen one, else the fastest connected screen's, whatever the limit; none with no device and no
 // choice (the last device gone changes nothing), a chosen one with no device all the same.
@@ -1861,6 +1865,113 @@ check(shared.look(sn, at: 130) == .headless, "the Mac's only display: Watch's, k
 check(Life.removedLine(.shares, moved: 2, of: 2, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: another display came with its number, and a stream of either may show the other; moved 2 windows to DELL P2219H and removed it.",
       "its line")
+// Noah, 2026-12-24: it stays for as long as a device that showed it is connected, whatever that device shows now; its grace
+// counts from the last one's disconnect. Remove it when no device shows it (off by default) is the rule before.
+check(Life(grace: 5).stays && !Life(grace: 5, stays: false).stays, "it stays for a connected device unless told otherwise")
+var held = Life(grace: 5)
+var hl = asked
+check(held.look(hl, at: 0) == .make, "made when shown, as ever")
+held.made(.virtualDesktop, at: 0)
+hl.exists = true
+hl.held = true
+hl.shown = false
+check(held.look(hl, at: 10) == .keep(until: nil) && held.look(hl, at: 5_000) == .keep(until: nil), "stepped away, its device connected: it stays, with nothing to look at later")
+hl.locked = true
+check(held.look(hl, at: 5_010) == .keep(until: nil), "…locked too")
+hl.locked = false
+check(held.look(hl, at: 5_100) == .keep(until: nil), "…and after the unlock, no grace from it")
+hl.held = false
+check(held.look(hl, at: 6_000) == .keep(until: 6_005), "its device gone: its grace from then")
+hl.held = true
+check(held.look(hl, at: 6_004) == .keep(until: nil), "…back within it: held again")
+hl.held = false
+check(held.look(hl, at: 7_000) == .keep(until: 7_005) && held.look(hl, at: 7_005) == .remove(.grace), "…gone for good: removed its grace after")
+held.removed(at: 7_005)
+hl.exists = false
+hl.held = true
+check(held.look(hl, at: 7_100) == .idle, "never made for a device that only holds one: shown alone")
+// Everything else as it is: off console, switched off, another display with its number.
+for (name, change, why) in [("off console", { $0.offConsole = true }, .offConsole), ("switched off", { $0.switchOn = false }, .switchedOff),
+                            ("another display's number", { $0.shares = true }, .shares)] as [(String, (inout Life.Seen) -> Void, Life.Why)] {
+    var other = Life(grace: 5)
+    var os = asked
+    _ = other.look(os, at: 0)
+    other.made(.virtualDesktop, at: 0)
+    os.exists = true; os.held = true; os.shown = false
+    change(&os)
+    check(other.look(os, at: 50) == .remove(why), "held, \(name): gone at once, as ever")
+}
+// The main display beside a real screen: held, it gives the main place back, as shown; where macOS does not take it, it goes.
+var heldMain = Life(grace: 5)
+var hm = asked
+_ = heldMain.look(hm, at: 0)
+heldMain.made(.virtualDesktop, at: 0)
+hm.exists = true; hm.held = true; hm.shown = false; hm.isMain = true
+check(heldMain.look(hm, at: 100) == .keep(until: 102) && heldMain.look(hm, at: 102) == .handBack, "held, the main display: its place given back after 2 s")
+var heldRefused = heldMain
+heldRefused.handedBack(took: false)
+check(heldRefused.look(hm, at: 103) == .remove(.main), "…not taken: gone (no device would see this Mac's menu bar)")
+heldMain.handedBack(took: true)
+hm.isMain = false
+check(heldMain.look(hm, at: 103) == .keep(until: nil), "…taken: it stays")
+hm.isMain = true; hm.locked = true
+check(heldMain.look(hm, at: 200) == .keep(until: 202) && heldMain.look(hm, at: 202) == .handBack, "…locked too")
+hm.locked = false; hm.switchOn = false
+check(heldMain.look(hm, at: 210) == .remove(.main), "…switched off: gone, not given back")
+// The Mac's last screen goes and comes back while a device holds it: the Virtual Desktop again.
+var heldRole = Life(grace: 5)
+var hr = asked
+_ = heldRole.look(hr, at: 0)
+heldRole.made(.virtualDesktop, at: 0)
+hr.exists = true; hr.held = true; hr.shown = false; hr.realScreens = 0; hr.isMain = true
+check(heldRole.look(hr, at: 10) == .headless, "held, the last real screen gone: the headless display")
+hr.realScreens = 1
+check(heldRole.look(hr, at: 20) == .headless && heldRole.staysInstead(hr), "…back, the main display still: it stays instead of the headless release")
+hr.isMain = false
+check(heldRole.look(hr, at: 21) == .keep(until: nil) && heldRole.role == .virtualDesktop, "…an extra display: the Virtual Desktop again, held")
+// The switch on: the rule before, and what a change of it does to one that is there.
+var only = Life(grace: 5, stays: false)
+var ol = asked
+_ = only.look(ol, at: 0)
+only.made(.virtualDesktop, at: 0)
+ol.exists = true; ol.held = true; ol.shown = false
+check(only.look(ol, at: 10) == .keep(until: 15) && only.look(ol, at: 15) == .remove(.grace), "the switch on: gone 5 s after no device shows it, its device connected or not")
+only.stays = true
+check(only.look(ol, at: 16) == .keep(until: nil), "…turned off before it went: held")
+only.stays = false
+check(only.look(ol, at: 100) == .keep(until: 105) && only.look(ol, at: 105) == .remove(.grace), "…turned on while it only stays for its device: its grace from then")
+// Who holds it.
+do {
+    typealias H = Life.Holders
+    let ipad = H.Device.key(Data([1])), phone = H.Device.key(Data([2]))
+    let object = NSObject(), guest = H.Device.session(ObjectIdentifier(object))
+    var h = H()
+    h.look(exists: false, shown: true, connected: [ipad])
+    check(!h.hold([ipad]), "asked for and not made yet: held by none")
+    h.look(exists: true, shown: true, connected: [ipad, guest])
+    check(h.hold([ipad]) && h.hold([guest]) && h.hold([ipad, phone]), "each device connected while it is shown holds it: they all see the one picture")
+    h.look(exists: true, shown: false, connected: [ipad, guest, phone])
+    check(!h.hold([phone]) && h.hold([guest, phone]) && !h.hold([]), "one that came while something else showed never holds it")
+    h.look(exists: true, shown: false, connected: [phone])
+    check(!h.hold([phone]) && !h.hold([guest]) && h.hold([ipad]), "gone: a session without a key is forgotten (its identifier may be another's), a device with one is known again")
+    h.look(exists: true, shown: true, connected: [phone])
+    check(h.hold([phone]) && h.hold([ipad]), "…the other shows it now: it holds it too")
+    h.look(exists: false, shown: false, connected: [ipad, phone])
+    h.look(exists: true, shown: false, connected: [ipad, phone])
+    check(!h.hold([ipad, phone]) && h.showed.isEmpty, "removed: the next one is held by who shows that")
+}
+// A new size waits until a device shows it anew.
+do {
+    var r = Life.Refit()
+    check(!r.look(due: false, shown: true) && !r.look(due: false, shown: false) && !r.look(due: false, shown: true), "the size it was made for: nothing")
+    check(!r.look(due: true, shown: true) && !r.look(due: true, shown: true), "another chosen while a device looks at it: not under its eyes")
+    check(!r.look(due: true, shown: false) && !r.look(due: true, shown: false), "…nor while none does")
+    check(r.look(due: true, shown: true), "…shown anew: now")
+    check(!r.look(due: false, shown: true) && !r.look(due: true, shown: true), "made again: another after that waits again")
+    _ = r.look(due: true, shown: false)
+    check(!r.look(due: false, shown: false) && !r.look(due: true, shown: true) , "the choice taken back meanwhile: nothing")
+}
+check(Life.refitLine == "Virtual Desktop: it should have another size since it was made; removed it: the next one is made at that size.", "its line")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
 var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
@@ -1882,6 +1993,9 @@ check(Life.removedLine(.grace, moved: 3, of: 3, to: "Built-in Retina Display", g
       == "Virtual Desktop: no device has shown it for 30 s; moved 3 windows to Built-in Retina Display and removed it.", "the grace's line, as the plan words it")
 check(Life.removedLine(.grace, moved: 0, of: 0, to: "Built-in Retina Display", grace: 5)
       == "Virtual Desktop: no device has shown it for 5 s; removed it.", "…with Settings' 5 s, the default (the line Noah's first test reads)")
+check(Life.removedLine(.grace, moved: 2, of: 2, to: "LEN P24q-20", grace: 5, stays: true)
+      == "Virtual Desktop: the devices that showed it have been gone for 5 s; moved 2 windows to LEN P24q-20 and removed it.", "…while it stays for connected devices: what its grace counted from")
+check(Life.words(.switchedOff, grace: 5, stays: true) == "turned off" && Life.words(.main, grace: 5, stays: true) == Life.words(.main, grace: 5), "…the other reasons as they are")
 check(Life.removedLine(.main, moved: 0, of: 0, to: "DELL U2723QE", grace: 5)
       == "Virtual Desktop: no device shows it, and it was the main display beside a real screen; removed it.", "the main display's")
 check(Life.removedLine(.switchedOff, moved: 1, of: 1, to: "DELL U2723QE", grace: 5) == "Virtual Desktop: turned off; moved 1 window to DELL U2723QE and removed it.",
@@ -2050,8 +2164,8 @@ check(note(off: true) == "Not while another user is on this Mac’s screen.", "t
 check(Words.panelFootnote(on: false, mac: "Mac mini", size: (1218, 800), hz: 60)
       == "A desktop of its own for your devices, after Mac mini’s screens. Turning it on shows it.", "the panel, off: what it is, no size")
 check(Words.panelFootnote(on: true, mac: "Mac mini", size: (1218, 800), hz: 60)
-      == "Tap Desktop to step to it. It is here only while a device shows it. Its size: 1218 × 800 at 60 Hz.", "on: how to reach it, its size and rate")
-check(Words.panelFootnote(on: true, mac: "Mac mini", size: nil, hz: 60) == "Tap Desktop to step to it. It is here only while a device shows it.",
+      == "Tap Desktop to step to it. It goes away once your devices no longer need it. Its size: 1218 × 800 at 60 Hz.", "on: how to reach it, its size and rate")
+check(Words.panelFootnote(on: true, mac: "Mac mini", size: nil, hz: 60) == "Tap Desktop to step to it. It goes away once your devices no longer need it.",
       "on with no size said: no size")
 check(Words.sizeLine(widthPt: 800, heightPt: 1218, hz: nil) == "Its size: 800 × 1218.", "a size with no rate")
 check(Words.startRow == "Start on the Virtual Desktop", "Start on the Virtual Desktop's row (Noah, 2026-12-22)")
@@ -2061,27 +2175,36 @@ check(Words.startFootnote(virtualDesktopOn: false, mac: "Studio")
       == "With Virtual Desktop on, connecting can go straight to it instead of Studio’s main screen.", "…dimmed, what it needs, with the Mac's name")
 check(Words.unpaired(mac: "Mac mini") == "Only a device paired with Mac mini can change this.", "unpaired: why the switch is disabled")
 // Sill for Mac: Settings › Displays' status, the menu's subtitle, the card.
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true, seconds: 5) == "Showing on iPad mini: 1218 × 800, 60 Hz",
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true, seconds: 5, onlyShown: false) == "Showing on iPad mini: 1218 × 800, 60 Hz",
       "the status while a device shows it, as the plan words it")
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30)
-      == "1218 × 800, 60 Hz, for iPad mini, until no device has shown it for 30 seconds", "…made and kept, no device showing it")
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: nil, shown: false, seconds: 5)
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30, onlyShown: true)
+      == "1218 × 800, 60 Hz, for iPad mini, until no device has shown it for 30 seconds", "…made and kept, no device showing it, with Remove it when no device shows it")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 5, onlyShown: false)
+      == "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 5 seconds", "…and as it is by default (Noah, 2026-12-24)")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: nil, shown: false, seconds: 5, onlyShown: true)
       == "1218 × 800, 60 Hz, until no device has shown it for 5 seconds", "…with Settings' 5 s: the wait in force")
-check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true, seconds: 30) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
+check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true, seconds: 30, onlyShown: true) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
 check(Words.menuSubtitle(on: false, note: "x", shownOn: "iPad mini", size: (1218, 800), hz: 60) == "A desktop for your devices, after your screens",
       "the menu, off: what it is, whatever else")
 check(Words.menuSubtitle(on: true, note: "Needs Screen Recording.", shownOn: nil, size: nil, hz: nil) == "Needs Screen Recording.",
       "…on where it cannot be made: why")
 check(Words.menuSubtitle(on: true, note: nil, shownOn: "iPad mini", size: (1218, 800), hz: 60) == "On iPad mini: 1218 × 800, 60 Hz",
       "…shown: on which device, its size and rate")
-check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: nil, hz: nil) == "Tap Desktop on your device to step to it", "…on, not shown")
+check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: nil, hz: nil) == "Tap Desktop on your device to step to it", "…on, not made")
+check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: (1218, 800), hz: 60) == "Not shown now: tap Desktop on your device to go back to it",
+      "…made, and no device shows it now")
 check(Words.cardTitle(widthPt: 1218, heightPt: 800) == "Virtual Desktop · 1218×800", "the card's source row")
-check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(seconds: 30).contains("move to your main screen 30 seconds after no device shows it")
-      && Words.pickersFootnote.contains("next time")
+check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(seconds: 30, onlyShown: true).contains("and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back")
+      && Words.pickersFootnote.contains("A new size applies the next time a device steps to the Virtual Desktop.")
       && Words.pickersFootnote.contains("Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop."), "Settings › Displays' switch and footnotes")
-check(Words.macFootnote(seconds: 5).contains("move to your main screen 5 seconds after no device shows it")
-      && !Words.macFootnote(seconds: 5).contains("30"), "the footnote says the wait in force (Settings' 5 s by default)")
-check(Words.waitMacPicker == "Keep it after no device shows it", "Settings › Displays' wait, in the form of Stay dark after the last device leaves")
+check(Words.macFootnote(seconds: 5, onlyShown: false).contains("and stays until that device disconnects. Windows you leave on it move to your main screen 5 seconds after that, and go back")
+      && !Words.macFootnote(seconds: 5, onlyShown: false).contains("30") && !Words.macFootnote(seconds: 5, onlyShown: false).contains("only while")
+      && Words.macFootnote(seconds: 5, onlyShown: true).contains("5 seconds after no device shows it"), "the footnote says the wait in force (Settings' 5 s by default) and what it counts from")
+check(Words.waitMacPicker(onlyShown: true) == "Keep it after no device shows it" && Words.waitMacPicker(onlyShown: false) == "Keep it after your device disconnects",
+      "Settings › Displays' wait, in the form of Stay dark after the last device leaves")
+check(Words.onlyShownMacSwitch == "Remove it when no device shows it"
+      && Words.onlyShownMacNote == "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else.",
+      "the switch back to the rule before 2026-12-24, and its note")
 check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 30) == "30 seconds" && Words.waitChoice(seconds: 1) == "1 second",
       "its two choices, as the dark's")
 
@@ -2100,7 +2223,33 @@ check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 3
 // And #357's: in a third of them a dock's monitors come back with its number now and then; it goes at once then, shown or
 // not (the one thing that takes it from under a device), but not under a locked screen nor before the spacing.
 var tally: [String: Int] = [:]
-let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
+/// The frozen rule's answer in the new one's words.
+func now(_ d: LifeBefore.Decision) -> Life.Decision {
+    func why(_ w: LifeBefore.Why) -> Life.Why {
+        switch w {
+        case .grace: return .grace
+        case .switchedOff: return .switchedOff
+        case .offConsole: return .offConsole
+        case .main: return .main
+        case .shares: return .shares
+        }
+    }
+    switch d {
+    case .idle: return .idle
+    case .headless: return .headless
+    case .keep(let until): return .keep(until: until)
+    case .make: return .make
+    case .handBack: return .handBack
+    case .remove(let w): return .remove(why(w))
+    case .spaced(.make, let until): return .spaced(.make, until: until)
+    case .spaced(.remove(let w), let until): return .spaced(.remove(why(w)), until: until)
+    }
+}
+func before(_ s: Life.Seen) -> LifeBefore.Seen {
+    LifeBefore.Seen(switchOn: s.switchOn, shown: s.shown, locked: s.locked, offConsole: s.offConsole, available: s.available,
+                    guardHolds: s.guardHolds, exists: s.exists, isMain: s.isMain, realScreens: s.realScreens, shares: s.shares)
+}
+let invariants = ["as before 2026-12-24", "stays while held", "never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
                   "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes"]
 for session in 0..<5_000 {
@@ -2108,7 +2257,15 @@ for session in 0..<5_000 {
     // changing it now and then while the session runs (the coordinator sets it at once).
     var grace = session % 2 == 0 ? 5.0 : 30.0
     let flips = session % 7 == 3
-    var l = Life(grace: grace)
+    // Noah, 2026-12-24: a third of them with no device that holds it, a third held by the devices that showed it (and in
+    // some the switch flipped now and then), and a third held too with Remove it when no device shows it on. The first and
+    // the last run beside the rule as it was (LifeBefore), whose every answer is the same.
+    let mode = (session / 3) % 3
+    var stays = mode != 2
+    let asBefore = mode != 1
+    var holding = false                             // a device that showed this display is connected
+    var l = Life(grace: grace, stays: stays)
+    var old = LifeBefore(grace: grace)
     var s = Life.Seen()
     s.realScreens = Int.random(in: 0...2, using: &rng)
     let churn = session % 5 == 0                    // a device flipping the switch and stepping as fast as it can
@@ -2141,16 +2298,21 @@ for session in 0..<5_000 {
         let dt = Double.random(in: 0.05...0.6, using: &rng)
         t += dt
         func happens(_ rate: Double) -> Bool { Double.random(in: 0..<1, using: &rng) < rate * dt }
+        if mode != 0, exists, role == .virtualDesktop, s.shown { holding = true }     // as the last look found it
         if happens(lockRate), !s.offConsole { s.locked.toggle() }
         if happens(consoleRate) { s.offConsole.toggle(); if s.offConsole { s.locked = false } }
         if happens(showRate) { s.shown.toggle() }
+        if holding, happens(0.03) { holding = false; s.shown = false }                // its devices disconnect
+        if !exists { holding = false }
+        s.held = holding
+        if mode == 1, flips, happens(0.02) { stays.toggle(); l.stays = stays; tally["the switch flipped", default: 0] += 1 }
         if happens(0.2) { wants.toggle() }
         if s.locked || s.offConsole { s.shown = false }          // locked or off console, only the main display streams
         if happens(switchRate) { s.switchOn.toggle() }
         if happens(realRate) { s.realScreens = Int.random(in: 0...2, using: &rng) }
         if happens(0.004) { s.available.toggle() }
         if happens(0.004) { s.guardHolds.toggle() }
-        if flips, happens(0.02) { grace = grace == 5 ? 30 : 5; l.graceSeconds = grace; tally["grace changed", default: 0] += 1 }
+        if flips, happens(0.02) { grace = grace == 5 ? 30 : 5; l.graceSeconds = grace; old.graceSeconds = grace; tally["grace changed", default: 0] += 1 }
         if exists {
             if s.realScreens == 0 { s.isMain = true }
             else if prevReal == 0 { s.isMain = Bool.random(using: &rng) }   // macOS may leave it the main display, or not
@@ -2159,15 +2321,17 @@ for session in 0..<5_000 {
         if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
-        if s.shown || wasShown { lastShown = t }
-        wasShown = s.shown
+        let kept = s.shown || (stays && s.held)
+        if kept || wasShown { lastShown = t }
+        wasShown = kept
         if wasLocked, !s.locked { lastUnlock = t }
         wasLocked = s.locked
         if s.realScreens > 0 { if realSince == nil { realSince = t }; realGone = nil } else { realSince = nil; if realGone == nil { realGone = t } }
         if s.switchOn { offSince = nil } else if offSince == nil { offSince = t }
         if exists, s.isMain, s.realScreens > 0 { if mainSeen == nil { mainSeen = t } } else { mainSeen = nil }
         let mayGive = given < 3 && !refused
-        let onIt = s.shown && s.switchOn && !s.locked && !s.offConsole        // a device shows it, or asks to
+        let onIt = kept && s.switchOn && !s.locked && !s.offConsole           // a device shows it, asks to, or holds it
+        let gives = kept && s.switchOn && !s.offConsole                       // (held, the main place goes back locked too)
         if exists, s.realScreens == 0 { role = .headless }
         if exists, role == .headless, s.realScreens > 0, onIt, !s.isMain || !mayGive {
             role = .virtualDesktop
@@ -2178,6 +2342,7 @@ for session in 0..<5_000 {
             given += 1
             let took = Double.random(in: 0..<1, using: &rng) < 0.8
             l.handedBack(took: took)
+            old.handedBack(took: took)
             if took { s.isMain = false } else { refused = true }
             mainSeen = nil
         }
@@ -2185,6 +2350,11 @@ for session in 0..<5_000 {
         let free = allowed()
         s.exists = exists
         let d = l.look(s, at: t)
+        if asBefore {
+            let was = now(old.look(before(s), at: t))
+            if d != was { v("as before 2026-12-24", "\(d), it was \(was): \(s)") }
+            if s.held, !s.shown, exists, role == .virtualDesktop { tally["held for nothing", default: 0] += 1 }
+        }
         // The answer, against the records.
         if !exists, canMake, t >= free, d != .make { v("made when asked", "\(d) for \(s)") }
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
@@ -2200,17 +2370,20 @@ for session in 0..<5_000 {
             if exists { v("never two", "a make while one exists") }
             if !canMake { v("made only when asked", "\(s)") }
             if t < free - 1e-9 { v("spacing", "a make at \(t), the next allowed at \(free)") }
-            exists = true; role = .virtualDesktop; madeAt = t
+            exists = true; role = .virtualDesktop; madeAt = t; holding = mode != 0
             s.isMain = Double.random(in: 0..<1, using: &rng) < 0.33      // as macOS had saved these screens, or not
             given = 0; refused = false; mainSeen = nil
             l.made(.virtualDesktop, at: t)
+            old.made(.virtualDesktop, at: t)
             changes.append(t)
             s.exists = true
+            if asBefore, l.handsBackAtMake(s) != old.handsBackAtMake(before(s)) { v("as before 2026-12-24", "at the make: \(s)") }
             if l.handsBackAtMake(s) != s.isMain { v("given back at the make", "\(s)") }
             if s.isMain { tally["given back at the make", default: 0] += 1; give() }
         case .handBack:
             tally["given back later", default: 0] += 1
-            if !exists || role != .virtualDesktop || !onIt { v("answers", "given back by \(String(describing: role)): \(s)") }
+            if !s.shown { tally["given back for a holder", default: 0] += 1 }
+            if !exists || role != .virtualDesktop || !gives { v("answers", "given back by \(String(describing: role)): \(s)") }
             if !mayGive || !s.isMain || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) || (mainSeen.map { t - $0 < 2 - 1e-9 } ?? true) {
                 v("given back only when due", "\(s), given \(given), refused \(refused), main since \(String(describing: mainSeen))")
             }
@@ -2221,10 +2394,13 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if onIt, why != .shares { v("never from under a device", "removed (\(why)): \(s)") }
+            if s.shown, onIt, why != .shares { v("never from under a device", "removed (\(why)): \(s)") }
+            // Held, it goes for another display's number, and as the main display macOS leaves it, alone.
+            if !s.shown, onIt, why != .shares, why != .main || mayGive { v("stays while held", "removed (\(why)): \(s)") }
+            if !s.shown, onIt, why == .main { tally["held, the main place not given back", default: 0] += 1 }
             switch why {
             case .grace:
-                if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
+                if kept || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
                     v("removal reasons", "the grace's removal, last shown \(String(describing: lastShown)), unlocked \(String(describing: lastUnlock))")
                 }
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
@@ -2235,13 +2411,16 @@ for session in 0..<5_000 {
             }
             exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
             l.removed(at: t)
+            old.removed(at: t)
             changes.append(t)
         case .spaced(let c, let until):
             tally[free > (changes.last ?? -Double.infinity) + 3 + 1e-9 ? "spaced by the minute" : "spaced", default: 0] += 1
             if abs(until - free) > 1e-9 || until <= t { v("answers", "spaced \(c) until \(until), allowed \(free)") }
             if case .remove(.offConsole) = c { v("off console at once", "off console waits") }
+            if case .remove(.grace) = c, kept { v("stays while held", "its grace over, for the spacing: \(s)") }
         case .keep(let until):
             tally[s.locked ? "kept locked" : "kept", default: 0] += 1
+            if kept, !s.shown, !s.locked, until == nil { tally["kept for a holder", default: 0] += 1 }
             if !exists || role != .virtualDesktop { v("answers", "kept \(String(describing: role))") }
             if let until, until <= t { v("answers", "a keep until \(until)") }
         case .headless:
@@ -2251,6 +2430,7 @@ for session in 0..<5_000 {
             if l.staysInstead(s) != (exists && role == .headless && s.realScreens > 0 && onIt && s.isMain && mayGive) {
                 v("answers", "stays instead: \(l.staysInstead(s)) for \(s)")
             }
+            if asBefore, l.staysInstead(s) != old.staysInstead(before(s)) { v("as before 2026-12-24", "stays instead: \(s)") }
             if s.offConsole || (realSince.map { t - $0 >= 2 } ?? false) {
                 if l.staysInstead(s) {
                     tally["stayed instead", default: 0] += 1
@@ -2261,6 +2441,7 @@ for session in 0..<5_000 {
                 tally["headless released", default: 0] += 1
                 exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
                 l.removed(at: t)
+                old.removed(at: t)
                 changes.append(t)
             }
         case .idle:
@@ -2270,22 +2451,23 @@ for session in 0..<5_000 {
                 tally["headless made", default: 0] += 1
                 exists = true; role = .headless; s.isMain = true; madeAt = t; given = 0; refused = false; mainSeen = nil
                 l.made(.headless, at: t)
+                old.made(.headless, at: t)
                 changes.append(t)
             }
         }
         // After the look (and what it changed): the spacing as it stands now.
         let freeAfter = allowed()
         if exists, s.offConsole { v("off console at once", "still there off console") }
-        if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter, !s.shown || !s.switchOn {
+        if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter, !s.switchOn || !(s.shown || (kept && mayGive)) {
             v("never main", "the main display beside a real screen since \(r), shown by none: \(s)")
         }
-        if exists, role == .virtualDesktop, s.isMain, onIt, s.realScreens > 0, given < 3, !refused, let r = realSince, let m = mainSeen,
+        if exists, role == .virtualDesktop, s.isMain, gives, s.realScreens > 0, given < 3, !refused, let r = realSince, let m = mainSeen,
            t - max(r, m) >= 2 {
             v("given back when due", "the main display since \(m), a real screen since \(r), given \(given)")
         }
         if exists, role == .virtualDesktop, !s.locked, !s.offConsole, !s.isMain, t >= freeAfter {
             let from = max(lastShown ?? madeAt, lastUnlock ?? -Double.infinity, madeAt)
-            if !s.shown, t - from >= grace { v("none for nobody", "not shown since \(from) (grace \(grace) s)") }
+            if !kept, t - from >= grace { v("none for nobody", "not shown or held since \(from) (grace \(grace) s)") }
             if let o = offSince, o < t { v("switched off goes", "off since \(o)") }
         }
     }
@@ -2304,7 +2486,12 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // Both of Settings' waits, and the wait changed while sessions ran (2026-11-29).
                       ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100),
                       // Another display with its number (2026-12-21).
-                      ("removed shares", 300)] {
+                      ("removed shares", 300),
+                      // The devices that hold it (2026-12-24).
+                      // Two runs: 29,800–32,500 held for nothing with the switch on, 20,500–22,300 kept for a holder, 54–69
+                      // given back for one, 52 gone as macOS did not take that, 790–810 flips.
+                      ("held for nothing", 9_000), ("kept for a holder", 6_000), ("given back for a holder", 15),
+                      ("held, the main place not given back", 12), ("the switch flipped", 250)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 

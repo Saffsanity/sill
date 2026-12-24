@@ -16,6 +16,8 @@ captured.
   and saying its 120 Hz screen, joins: removed and made again at 120. It leaves: nothing for the grace's 5 s, then 60 in place.
 - A host whose said display refuses a rate (SILL_TEST_VD_STEPS=rate-refused): 100 to 75 the same way, made again at 75.
 
+Its hosts have --virtual-desktop-only-while-shown (a higher rate that waits for a device to show it is stays.py's).
+
     Scripts/desktop-check/rate.py OUT
 
 Needs .build/release/SillHost. Exits 1 when a verdict fails."""
@@ -46,7 +48,7 @@ def touched(h, after, before):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    h = Host(out, "vdrate", ENV, args=["--virtual-desktop"])
+    h = Host(out, "vdrate", ENV, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # The iPad from 1 s, asking 30 fps: onto the Virtual Desktop at 2 and 3 (two steps); 60 fps at 8, 120 at 12; the
         # limit 60 at 14; away at 16 (the main display), the limit 120 at 17; back at 19 and 20 (within the 5 s grace); 30
@@ -76,7 +78,7 @@ def main(out):
             f"rate: the display made once and its rate never touched by any of it: {touched(h, 0, 27)}")
 
     external = ["desktop", "--fps=100", "--panel=1133x744", "--room=1133x744", "--device=iPad mini"]
-    h2 = Host(out, "vdrate-external", ENV, args=["--virtual-desktop"])
+    h2 = Host(out, "vdrate-external", ENV, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # On it at 2 and 3; 75 at 8; 120 at 12; gone at 21.
         b, rb = client(h2, out, "vdrate-b", 20, external + ["--next-display@1", "--next-display@2", "--fps-after=75@7", "--fps-after=120@11"], 1)
@@ -99,7 +101,7 @@ def main(out):
     after = on_vd(h2, 15, 21)
     verdict(bool(after) and after[-1][3] == 60, f"external: the Desktop on it again: {after}")
 
-    h4 = Host(out, "vdrate-screens", ENV, args=["--virtual-desktop"])
+    h4 = Host(out, "vdrate-screens", ENV, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         # The iPad on it at 2 and 3; the limit 30 at 6, 120 at 7; the iPhone from 8 to 17 (it only watches); gone at 28.
         d, rd = client(h4, out, "vdrate-d", 27, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--screen=1488x2266@2:60Hz",
@@ -125,7 +127,7 @@ def main(out):
     verdict(len(down) == 1 and "60 Hz now (was 120 Hz)" in down[0], f"screens: then 60 Hz in place: {down or said(h4, 21, 27)}")
 
     env = dict(ENV); env["SILL_TEST_VD_STEPS"] = "rate-refused"
-    h3 = Host(out, "vdrate-refused", env, args=["--virtual-desktop"])
+    h3 = Host(out, "vdrate-refused", env, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         c, rc = client(h3, out, "vdrate-c", 15, external + ["--next-display@1", "--next-display@2", "--fps-after=75@7"], 1)
         c.join()

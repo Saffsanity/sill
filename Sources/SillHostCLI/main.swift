@@ -234,16 +234,23 @@ if noVirtualDesktopApps { config.virtualDesktopApps = false }
 // is made wider or taller until it fills the picture. A device can turn it off and on for the run.
 if CommandLine.arguments.contains("--no-fill-picture") { config.fillPicture = false }
 
-// `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
+// `SillHost --virtual-desktop-only-while-shown`: the Virtual Desktop goes its wait after no device shows it, for this run, as
+// before 2026-12-24 (HostConfig.virtualDesktopOnlyWhileShown). Off by default, as in Sill.app (Settings › Displays, Remove it
+// when no device shows it): it stays while a device that showed it is connected. Without it the output is as it was.
+let virtualDesktopOnlyWhileShown = CommandLine.arguments.contains("--virtual-desktop-only-while-shown")
+if virtualDesktopOnlyWhileShown { config.virtualDesktopOnlyWhileShown = true }
+
+// `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once its devices are gone (or no device shows
+// it, with the flag above), for this run
 // (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
-// after no device shows it; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
+// after your device disconnects; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
 // doesn't know is ignored with one line. Without it the wait is 5 s.
 if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--virtual-desktop-wait") }) {
     let value = raw.hasPrefix("--virtual-desktop-wait=") ? Int(raw.dropFirst("--virtual-desktop-wait=".count)) : nil
     if let wait = value.flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) {
         config.virtualDesktopWait = wait
     } else {
-        print("\(raw) ignored: --virtual-desktop-wait=5 or --virtual-desktop-wait=30 (seconds the Virtual Desktop stays once no device shows it).")
+        print("\(raw) ignored: --virtual-desktop-wait=5 or --virtual-desktop-wait=30 (seconds the Virtual Desktop stays once its devices are gone).")
     }
 }
 
@@ -374,6 +381,7 @@ func startHost() {
                       + "\(VirtualDesktopSize.rateWords(config.virtualDesktopHz))): the Desktop's last stop, made while a device shows it; "
                       + "Ctrl-C moves its windows off it.")
             }
+            if virtualDesktopOnlyWhileShown { print("The Virtual Desktop goes when no device shows it, for this run, though its device stays connected.") }
             if noVirtualDesktopApps {
                 print("Open apps on the Virtual Desktop off for this run: an app picked from a device's Apps list is picked as before, its window streaming alone.")
             }
