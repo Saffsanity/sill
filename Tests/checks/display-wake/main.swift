@@ -122,7 +122,8 @@ for raw in 0...255 {
 // picture. 64, text focus (#500): from a device its own switch alone, never a person at the picture (the tap was a kind 8).
 // 62, Connection Test (2026-12-23): not one either. It is tapped in Settings, not at the picture, and it feeds the encoder a
 // picture of its own: nothing on the Mac's screen changes, so it lights none.
-eq(kinds, 47, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// 63, the Apps list's dates (#627): not one, the open list's own ask for its sort; the app picked in it is a kind 7.
+eq(kinds, 48, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
@@ -133,7 +134,8 @@ for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), 
                     (48, "the device's microphone, whose sound comes by itself"),
                     (58, "Stats for Nerds' ask (the switch's, never a person at the picture)"),
                     (62, "Connection Test's steps and padding (tapped in Settings; the Mac's screen shows none of it)"),
-                    (64, "text focus' ask (the switch's; the tap it is about is a kind 8)")] as [(UInt8, String)] {
+                    (64, "text focus' ask (the switch's; the tap it is about is a kind 8)"),
+                    (63, "the Apps list's ask for its apps' dates (the list's own; an app picked in it is a kind 7)")] as [(UInt8, String)] {
     let kind = Kind(rawValue: raw)!
     eq(fresh.activity(msg(kind), at: 100), nil, "never kind \(raw), \(what)")
     eq(fresh.activity(msg(kind, tap), at: 100), nil, "never kind \(raw), whatever input rides with it")
