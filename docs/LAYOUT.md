@@ -2244,7 +2244,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   goes into the part whose it is; since 2026-12-21 the first screen holds Quality, Resolution, Frame Rate and Full
   Screen, then More Settings, a card of eleven menus, each opening its page in the pane with "‹ Settings" back,
   the version and Disconnect: what each screen holds is `SettingsMenus`', each group of rows its own getter behind
-  its own `AnyView` (`rowView`), `SettingsBackSwipe` the swipe in from the leading edge back to the first screen,
+  its own `AnyView` (`rowView`), `SettingsBackSwipe` (a file of its own since 2026-12-25, with its pan, `SettingsBackPan`; pbxproj A7D2/F7D2) the swipe in
+  from the leading edge back a page, `SettingsBackDrag` which stroke is one and when it goes back (pure, on
+  FullScreenPolicy's `EdgeSwipe` and `EdgeReveal`; `Tests/checks/settings-menus`; pbxproj A7D1/F7D1),
   `MenuRow` a menu's row), `SettingsPager` (since 2026-12-22 what draws Settings' first screen with a menu's page over
   it: the first screen stays, the page slides over it whole, nothing in either animated or measured by where it is, and
   comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
