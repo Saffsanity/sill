@@ -1,0 +1,15 @@
+# The line under a remote dial that failed, which way it went, with Copy (issue #525; DialReport), beside the words of a Mac
+# this device has no address of, which has none; on the iPhone Duo open and on its cover, and in a phone's size; and Stay
+# Connected in the Background's footnote, which says what it keeps with several Sill windows (issue #359).
+#   Scripts/harness-photos.sh Scripts/harness-photos/dial-report-duo.cases
+open-vpnoff       -SillLayout 951x669 -SillHinge flat -SillConnectCase remotefail -SillRemoteFailure vpnoff
+open-timeout      -SillLayout 951x669 -SillHinge flat -SillConnectCase remotefail -SillRemoteFailure timeout
+open-nocellular   -SillLayout 951x669 -SillHinge flat -SillConnectCase remotefail -SillRemoteFailure nocellular
+open-noaddress    -SillLayout 951x669 -SillHinge flat -SillConnectCase remotefail -SillRemoteFailure noaddress
+open-revoked      -SillLayout 951x669 -SillHinge flat -SillConnectCase remotefail -SillRemoteFailure revoked
+laptop-vpnoff     -SillLayout 669x951 -SillHinge half -SillConnectCase remotefail -SillRemoteFailure vpnoff
+cover-vpnoff      -SillLayout 466x678 -SillHinge closed -SillConnectCase remotefail -SillRemoteFailure vpnoff
+cover-timeoutip   -SillLayout 466x678 -SillHinge closed -SillConnectCase remotefail -SillRemoteFailure timeoutip
+phone-vpnoff      -SillLayout 375x667 -SillConnectCase remotefail -SillRemoteFailure vpnoff -Sill.connectionStyle list
+phone-notsill     -SillLayout 375x667 -SillConnectCase remotefail -SillRemoteFailure notsill
+stay-connected    -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll background --wait=5
