@@ -319,6 +319,32 @@ MUTANTS += [(K, *m) for m in [
     ("a tab's ends forgotten", "CGPoint(x: f.minX + half, y: f.midY), to: CGPoint(x: f.maxX - half, y: f.midY), reach: reach)", "CGPoint(x: f.midX, y: f.midY), to: CGPoint(x: f.midX, y: f.midY), reach: reach)"),
     ("the corners bulge inward", "clockwise: !outward)", "clockwise: outward)"),
     ("the words out of the trackpad's sides", "width: right.x - left.x + 2 * round, height", "width: right.x - left.x + 4 * r, height"),
+    # When its glass is drawn (TouchPadTrackpad.Pane).
+    ("the trackpad's pane over the game", "{ overPicture ? (contrast ? .line : .nothing) : .pane }", "{ overPicture ? .line : .pane }"),
+    ("no line under Increase Contrast", "{ overPicture ? (contrast ? .line : .nothing) : .pane }", "{ overPicture ? .nothing : .pane }"),
+    ("the pane hidden clear of the picture", "{ overPicture ? (contrast ? .line : .nothing) : .pane }", "{ contrast ? .line : .nothing }"),
+    ("the pane stays a second", "linger = 0.1, fade = 0.3", "linger = 0.7, fade = 0.3"),
+    ("the pane comes slowly", "static let appear = 0.16", "static let appear = 0.6"),
+    ("the pane goes with the finger still on it", "if fingers > 0 || (now >= from && now < to) { return .lit }", "if now >= from && now < to { return .lit }"),
+    ("the pane gone at the lift", "if fingers == 0, before > 0 { (from, to) = (now, now + Self.linger) }", "if fingers == 0, before > 0 { (from, to) = (-.infinity, -.infinity) }"),
+    ("no finger again keeps it there", "if fingers == 0, before > 0 {", "if fingers == 0 {"),
+    ("it never leaves the eye", "return now >= to && now < to + Self.fade ? .leaving : .rest", "return now >= to ? .leaving : .rest"),
+    ("light for a second finger", "return fingers > 0 && was != .lit", "return fingers > before"),
+    ("light at the lift", "return fingers > 0 && was != .lit", "return was != .lit || fingers == 0"),
+    ("a clock under a finger", "fingers > 0 ? nil : [from, to, to + Self.fade]", "fingers > 0 ? now + 0.1 : [from, to, to + Self.fade]"),
+    ("a clock at rest", ".first { $0 > now }", ".first { $0 > now } ?? now + 1"),
+    ("nobody told that it is gone", "[from, to, to + Self.fade].first", "[from, to].first"),
+    ("no glint as the controller appears", "(from, to) = (now + Self.wait, now + Self.wait + Self.glint)", "(from, to) = (-.infinity, -.infinity)"),
+    ("a glint each time it is laid out", "            appeared = true\n", ""),
+    ("the glint under Settings as it closes", "static let wait = 0.6, glint = 0.65", "static let wait = 0.0, glint = 0.65"),
+    ("a glint clear of the picture", "if rest == .pane {\n                (from, to) = (-.infinity, -.infinity)\n            } else if !appeared {", "if !appeared {"),
+    ("turned on its side it lingers", "} else if self.rest == .pane, !moved {", "} else if self.rest == .pane {"),
+    ("into Full Screen at once", "                (from, to) = (now, now)\n", "                (from, to) = (-.infinity, -.infinity)\n"),
+    ("what it stands as forgotten", "            self.rest = rest\n", ""),
+]]
+MUTANTS += [("iOSClient/TouchPadRoom.swift", *m) for m in [
+    ("the trackpad hidden upright, there on its side", "static func overPicture(_ standing: Standing) -> Bool { !pictureTakesTouches(standing) }",
+     "static func overPicture(_ standing: Standing) -> Bool { pictureTakesTouches(standing) }"),
 ]]
 # MUTANTS_ONLY=<text>: only the mutants of the file whose path holds it (a re-run after a change to that file alone).
 if os.environ.get("MUTANTS_ONLY"):

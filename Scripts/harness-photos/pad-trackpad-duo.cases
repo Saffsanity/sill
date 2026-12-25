@@ -1,8 +1,10 @@
 # The trackpad in the middle of the touch controller (TouchPadTrackpad, docs/game-controller-plan.md §10) on the agents' Duo
 # (iOS 27.1), in every pose, against the mockup (Scripts/trackpad-mockup): one see-through trapezoid above the sticks; the
-# laptop pose with View and Menu beside LB and RB; -full the same place without Sill's controls; -off without it, which must
-# be main's; -finger with a finger on it (brighter; its console says which view a touch reaches); -note the line that says why no
-# game has the controller, in it; and its switch in Settings.
+# laptop pose with View and Menu beside LB and RB. Over the picture (on its side, -full) nothing of it is drawn but in -finger
+# and -lands; upright its pane of glass is always there. -full the same place without Sill's controls; -off without it, which
+# must be main's; -finger with a finger on it (its console says which view a touch reaches); -lands with one just landed, its
+# light halfway out; -drawn the pane as iOS 17 to 25 have it; -note the line that says why no game has the controller, in it; and
+# its switch in Settings.
 #   Scripts/harness-photos.sh Scripts/harness-photos/pad-trackpad-duo.cases
 cover-upright           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1
 cover-side              -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillPictureFill 1 -SillVideoSize 1920x1080
@@ -17,6 +19,9 @@ flat-side-off           -SillLayout 951x669 -SillHinge flat --pose=flat-landscap
 laptop-off              -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -Sill.touchControllerTrackpad 0
 flat-side-finger        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill 1 -SillTouchPadDemo 3 --log
 cover-upright-finger    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadDemo 3 --log
+flat-side-lands         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill 1 -SillTouchPadDemo 4
+flat-side-drawn         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill 1 -SillTouchPadDemo 4 -SillTouchPadPane drawn
+flat-upright-drawn      -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1 -SillTouchPadPane drawn
 laptop-finger           -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -SillTouchPadDemo 3 --log
 cover-upright-note      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadNote notReady
 flat-side-note          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote off -SillPictureFill 1

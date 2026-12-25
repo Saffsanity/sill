@@ -372,7 +372,7 @@ check(G.touchFootnote(on: false, trackpad: true, mac: mac, waiting: nil) == "Sti
       "the touch controller's footnote with its trackpad on")
 // Its trackpad (Noah, 2026-12-25: "The trackpad is on by default with a switch in settings to turn it off").
 check(G.touchTrackpadKey == "Sill.touchControllerTrackpad" && G.touchTrackpadDefaultOn, "the trackpad's key, on unless turned off")
-check(G.touchTrackpadTitle == "Trackpad" && G.touchTrackpadFootnote == "A see-through trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll.", "the trackpad's words")
+check(G.touchTrackpadTitle == "Trackpad" && G.touchTrackpadFootnote == "A trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll. Over the picture it is hidden until you touch it.", "the trackpad's words")
 
 // MARK: Paddles and extra buttons
 
@@ -1203,6 +1203,84 @@ for h in everywhere { for aspect in [0.3, 0.7, 1.6, 2.4, 5] as [CGFloat] {
     check(R.pictureTakesTouches(shown) == upright && !R.pictureTakesTouches(full), "\(h.name), a picture \(aspect) wide: \(upright ? "touches upright" : "no touch on its side"), none in Full Screen (\(shown.picture), \(shown.rect))")
 }}
 print("gamepad: the picture's touches in \(touched) areas")
+// When the trackpad's pane is drawn (TouchPadTrackpad.Pane; Noah, 2026-12-25): over the picture nothing until a finger is on it,
+// clear of the picture always there; there while a finger is, gone 0.4 s after; one glint as the controller appears.
+do {
+    typealias P = T.Pane
+    for h in everywhere {
+        var upright = true
+        if case .side = h.layout { upright = false }
+        check(R.overPicture(h.stands(hidden: false, .row)) == !upright, "\(h.name): the trackpad \(upright ? "always there" : "hidden until touched")")
+        check(R.overPicture(h.stands(hidden: true, .row)), "\(h.name): hidden until touched in Full Screen")
+    }
+    check(P.rest(overPicture: true, contrast: false) == .nothing && P.rest(overPicture: false, contrast: false) == .pane, "over the picture nothing at rest, clear of it the pane")
+    check(P.rest(overPicture: true, contrast: true) == .line && P.rest(overPicture: false, contrast: true) == .pane, "Increase Contrast: a line over the picture")
+    check(P.appear <= 0.2 && P.linger + P.fade < 0.5 && abs(P.linger + P.fade - 0.4) < 1e-9, "there within 0.2 s, gone under half a second after")
+    // What is drawn as a clock goes by, looked at only when the rule says: the looks, each with its time.
+    func looks(_ p: P, from: Double) -> [(Double, P.Look)] {
+        var out = [(from, p.look(at: from))], now = from
+        while let next = p.next(after: now) {
+            check(next > now && out.count < 9, "the next look is later (\(next), \(now))")
+            if next <= now || out.count > 8 { break }
+            now = next
+            out.append((now, p.look(at: now)))
+        }
+        return out
+    }
+    func same(_ a: [(Double, P.Look)], _ b: [(Double, P.Look)], _ what: String) {
+        check(a.count == b.count && zip(a, b).allSatisfy { abs($0.0 - $1.0) < 1e-9 && $0.1 == $1.1 }, "\(what): \(a)")
+    }
+    var p = P()
+    same(looks(p, from: 50), [(50, .rest)], "nothing laid out: nothing drawn, nothing to look at again")
+    p.stands(.nothing, moved: true, at: 100)
+    let glint: [(Double, P.Look)] = [(100, .rest), (100.6, .lit), (101.25, .leaving), (101.55, .rest)]
+    same(looks(p, from: 100), glint, "the controller appears over the picture: one glint, then nothing")
+    p.stands(.nothing, moved: true, at: 100.3)
+    p.stands(.nothing, moved: false, at: 100.4)
+    same(looks(p, from: 100), glint, "laid out again meanwhile: the same one glint")
+    p.stands(.nothing, moved: true, at: 200)
+    p.stands(.line, moved: false, at: 201)
+    p.stands(.nothing, moved: true, at: 202)
+    for now in [200.0, 201, 202, 202.7, 210] { same(looks(p, from: now), [(now, .rest)], "turned or laid out later: no other glint") }
+    // A finger: there at once, for as long as it stays, nothing to look at meanwhile.
+    check(p.touched(1, at: 300), "a finger lands: light spreads from it")
+    same(looks(p, from: 300), [(300, .lit)], "a finger on it: there")
+    same(looks(p, from: 900), [(900, .lit)], "and stays for as long as it does")
+    check(!p.touched(2, at: 901) && !p.touched(1, at: 902), "a second finger lands, and lifts: no light spreads")
+    same(looks(p, from: 902), [(902, .lit)], "one finger still on it")
+    check(!p.touched(0, at: 903), "the last lifts")
+    same(looks(p, from: 903), [(903, .lit), (903.1, .leaving), (903.4, .rest)], "gone 0.4 s after")
+    check(!p.touched(0, at: 903.2) && p.look(at: 903.3) == .leaving && p.look(at: 903.45) == .rest, "no finger twice: it goes all the same")
+    // Lands again: before it began to go no second light, as it goes a new one.
+    var q = p
+    _ = q.touched(1, at: 910); _ = q.touched(0, at: 911)
+    check(!q.touched(1, at: 911.05) && q.look(at: 911.3) == .lit, "again at once: still there, no light spreads")
+    _ = q.touched(0, at: 912)
+    check(q.touched(1, at: 912.2) && q.look(at: 912.6) == .lit, "again as it goes: back, with its light")
+    // A finger before the glint: it needs none any more.
+    var early = P()
+    early.stands(.nothing, moved: true, at: 100)
+    check(early.touched(1, at: 100.2), "a finger before the glint")
+    _ = early.touched(0, at: 100.3)
+    same(looks(early, from: 100.3), [(100.3, .lit), (100.4, .leaving), (100.7, .rest)], "no glint after it")
+    // Clear of the picture: no glint, the light under a finger the same; into Full Screen it goes, turned on its side it is gone.
+    var up = P()
+    up.stands(.pane, moved: true, at: 100)
+    same(looks(up, from: 100), [(100, .rest)], "clear of the picture: there from the start, no glint")
+    check(up.touched(1, at: 110), "a finger: the same light")
+    _ = up.touched(0, at: 111)
+    same(looks(up, from: 111), [(111, .lit), (111.1, .leaving), (111.4, .rest)], "and it ends the same")
+    var turned = up, full = up
+    turned.stands(.nothing, moved: true, at: 120)
+    same(looks(turned, from: 120), [(120, .rest)], "turned on its side: gone, no glint")
+    full.stands(.nothing, moved: false, at: 120)
+    same(looks(full, from: 120), [(120, .leaving), (120.3, .rest)], "into Full Screen: it goes")
+    full.stands(.pane, moved: false, at: 120.1)
+    same(looks(full, from: 120.1), [(120.1, .rest)], "and out of it again: there")
+    _ = up.touched(1, at: 130)
+    up.stands(.nothing, moved: true, at: 131)
+    check(up.look(at: 140) == .lit && up.next(after: 140) == nil, "laid out under a finger: there while it is")
+}
 // In every size the arrangements are checked in, upright and on its side: the pad by every rule, or none.
 var padSwept = 0, pads = 0
 for style in [L.Style.upright, .side(.row)] {

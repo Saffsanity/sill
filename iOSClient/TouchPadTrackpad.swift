@@ -2,8 +2,8 @@ import Foundation
 import CoreGraphics
 
 /// The touch controller's trackpad (docs/game-controller-plan.md §10): its shape in the room TouchPadLayout's controls leave
-/// in the middle. TouchPadView draws it and lays Sill's own trackpad (TrackpadSurface) in it; Scripts/trackpad-mockup draws it
-/// on every device. Pure; checked with Tests/checks/gamepad.
+/// in the middle, and when its pane of glass is drawn (`Pane`). TouchPadPane draws it, TouchPadView lays Sill's own trackpad
+/// (TrackpadSurface) in it; Scripts/trackpad-mockup draws it on every device. Pure; checked with Tests/checks/gamepad.
 ///
 /// **One plain shape, away from the controls** (Noah, 2026-12-25, of the first mockup, whose pad filled the room and went
 /// round the sticks: "I don't want that entire area to have a weird oblong cutout", "you don't want someone's finger sliding
@@ -84,6 +84,66 @@ enum TouchPadTrackpad {
                     return sum + r * (r * (to - from) + c.x * (sin(to) - sin(from)) - c.y * (cos(to) - cos(from))) / 2
                 }
             }
+        }
+    }
+
+    /// When the pad's pane is drawn (Noah, 2026-12-25: "generally hidden most of the time […] like a piece of glass getting hit by
+    /// sunlight and appearing", "it should stay until the person lifts their finger. I would say, under half a second is pretty
+    /// good"): from the fingers on it and the clock. It takes touches all the same, drawn or not. Nothing here ticks: whoever
+    /// draws it looks again at `next`, and with nothing under way there is none.
+    struct Pane: Equatable {
+        /// What there is of it with no finger on it (`rest(overPicture:contrast:)`).
+        enum Rest { case nothing, line, pane }
+        /// `rest`: only that. `lit`: the pane and its light. `leaving`: from there back to `rest`, within `fade`.
+        enum Look { case rest, lit, leaving }
+        /// Seconds: it comes, it stays after the last finger lifts (so a tap is seen whole), it goes. Gone 0.4 after the lift.
+        static let appear = 0.16, linger = 0.1, fade = 0.3
+        /// The one glint as the controller appears: this long after (Settings, whose switch turned it on, has slid away), this long.
+        static let wait = 0.6, glint = 0.65
+
+        private(set) var rest = Rest.nothing
+        private(set) var fingers = 0
+        /// The controller has shown it: no second glint, however often it is laid out again.
+        private(set) var appeared = false
+        /// Lit without a finger: from, to. The past, at first.
+        private var from = -Double.infinity, to = -Double.infinity
+
+        /// Over the picture nothing, so the game is not covered; clear of it the pane itself (Noah: "You don't need to hide the
+        /// trackpad in portrait because it's not on top of the picture"). `contrast`: iOS's Increase Contrast, whose person asked
+        /// to see where things are: a thin still line over the picture.
+        static func rest(overPicture: Bool, contrast: Bool) -> Rest { overPicture ? (contrast ? .line : .nothing) : .pane }
+
+        func look(at now: Double) -> Look {
+            if fingers > 0 || (now >= from && now < to) { return .lit }
+            return now >= to && now < to + Self.fade ? .leaving : .rest
+        }
+
+        /// When the look changes by itself; nil while it does not.
+        func next(after now: Double) -> Double? {
+            fingers > 0 ? nil : [from, to, to + Self.fade].first { $0 > now }
+        }
+
+        /// `n` fingers are on it now. Whether light spreads through it from where this one landed: as it lights up, once, not for
+        /// a second finger nor for one that lands again before it began to go.
+        mutating func touched(_ n: Int, at now: Double) -> Bool {
+            let was = look(at: now), before = fingers
+            fingers = max(0, n)
+            if fingers == 0, before > 0 { (from, to) = (now, now + Self.linger) }
+            return fingers > 0 && was != .lit
+        }
+
+        /// It is laid out: `rest` there. The first time over the picture it glints; `moved`, elsewhere than before. Where the
+        /// pane was and now is not (Full Screen, upright), it goes as from under a finger; turned on its side it is just gone.
+        mutating func stands(_ rest: Rest, moved: Bool, at now: Double) {
+            if rest == .pane {
+                (from, to) = (-.infinity, -.infinity)
+            } else if !appeared {
+                (from, to) = (now + Self.wait, now + Self.wait + Self.glint)
+            } else if self.rest == .pane, !moved {
+                (from, to) = (now, now)
+            }
+            appeared = true
+            self.rest = rest
         }
     }
 

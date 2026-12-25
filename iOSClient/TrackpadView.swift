@@ -180,6 +180,9 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     var feed: () -> (anchor: CGPoint?, reseeds: Int) = { (nil, 0) }
     /// Fingers on the pad, whenever the count changes (`StreamClient.trackpadFingers`).
     var onFingers: (Int) -> Void = { _ in }
+    /// Where the first finger on the pad is, in this view's space, as it lands (before `onFingers` counts it) and as it moves;
+    /// once it lifts, another still down. The touch controller's pane of glass follows it (TouchPadPane); nil on every other pad.
+    var onLead: ((CGPoint) -> Void)?
     /// Modifiers the key row is holding for the next click. Cleared here when one is spent.
     var latchedModifiers: KeyModifiers = []
     var lockedModifiers: KeyModifiers = []
@@ -349,6 +352,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
 
         // Only counts: it never recognizes, takes no touch from anyone and delays nothing.
         fingerCounter.onCount = { [weak self] n in self?.onFingers(n) }
+        fingerCounter.onLead = { [weak self] touch in
+            guard let self else { return }
+            self.onLead?(touch.location(in: self))
+        }
         fingerCounter.delegate = self
         addGestureRecognizer(fingerCounter)
 
@@ -914,7 +921,10 @@ fileprivate extension TouchMode.Arrival {
 /// (docs/full-screen-plan.md, the touch rig's finding of 2026-11-12, on the stroke observer).
 private final class FingerCounter: UIGestureRecognizer, WatchesTouchesOnly {
     var onCount: ((Int) -> Void)?
+    /// The finger to follow, as it lands, moves or takes over from one that lifted (TrackpadSurface.onLead).
+    var onLead: ((UITouch) -> Void)?
     private var down = Set<UITouch>()
+    private var lead: UITouch?
 
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -925,21 +935,36 @@ private final class FingerCounter: UIGestureRecognizer, WatchesTouchesOnly {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         down.formUnion(touches)
+        follow()
         onCount?(down.count)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let lead, touches.contains(lead) { onLead?(lead) }
+    }
+
+    /// A finger to follow, where none is or the one followed lifted.
+    private func follow() {
+        if let lead, down.contains(lead) { return }
+        lead = down.first
+        if let lead { onLead?(lead) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         down.subtract(touches)
+        follow()
         onCount?(down.count)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         down.subtract(touches)
+        follow()
         onCount?(down.count)
     }
 
     override func reset() {
         super.reset()
+        lead = nil
         guard !down.isEmpty else { return }
         down.removeAll()
         onCount?(0)

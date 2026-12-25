@@ -35,3 +35,21 @@ switch. I don't think it's necessary. The picture is very far away from the cont
 - **Checked:** `Tests/checks/gamepad` alone (19 screens and poses, then 245 areas over five shapes of the picture): the picture ends 90 points
   or more over the controller's place, and no control's touch area reaches it. Its new mutants were matched as text, not run. **Not
   built**, so a type error in the views is possible, and untried under a finger.
+
+**Hidden until touched, in Liquid Glass (2026-12-25, the same branch).** Noah: "I want the touchpad to be generally hidden most of
+the time […] like a piece of glass getting hit by sunlight and appearing"; on the mockup: the bright one, "the glint should come from
+where the finger touches it", "the edges are pretty pink […] more of like a liquid glass looking type of object", "it should stay
+until the person lifts their finger. I would say, under half a second is pretty good"; then "You don't need to hide the trackpad in
+portrait because it's not on top of the picture." How it works: docs/game-controller-plan.md §10, "Hidden until touched".
+
+- **The rule:** `TouchPadTrackpad.Pane`, from the fingers and the clock; `TouchPadRoom.overPicture`, where it hides.
+- **The glass:** `TouchPadPane`. UIKit's `UIGlassEffect` has no shape but a rounded rectangle (`cornerConfiguration`), so the pane is
+  SwiftUI's `glassEffect(_:in:)` in a `UIHostingConfiguration`'s view, laid out beforehand and empty until it shows, so a touch makes no view.
+  It comes and goes by `glassEffectTransition(.materialize)`: Apple says never to fade glass by its opacity.
+- **Where the finger is:** `TrackpadSurface.onLead`, from its finger counter, nil on every other trackpad. The view's own touches end
+  as the pan recognizes, after 10 points.
+- **The full rate:** the pane's own graph has `FastClock` while it moves and not `.runsAtFullRate()`, whose display link would run beside
+  the window's for as long as a thumb is on the controller. Tests/checks/full-rate holds both.
+- **Defaults to confirm:** one glint as the controller appears over the picture; the thin still line over the picture with Increase Contrast.
+- **Checked:** `Tests/checks/gamepad`, 1,378,458 checks. The changed files and StreamScreen type-check against the iOS 27.1 SDK. **Not
+  built** as an app, no photo taken, the new mutants matched as text and not run (Noah was testing on this Mac), and untried under a finger.

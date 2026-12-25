@@ -182,6 +182,10 @@ enum TouchPadRoom {
         return !overlaps(standing.rect, standing.picture)
     }
 
+    /// Whether the controller lies over the picture, so its trackpad hides until it is touched (TouchPadTrackpad.Pane): exactly
+    /// where the picture takes no touches.
+    static func overPicture(_ standing: Standing) -> Bool { !pictureTakesTouches(standing) }
+
     // MARK: Why no game has it yet
 
     /// The least room the line needs, and the most it takes across.

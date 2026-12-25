@@ -350,7 +350,7 @@ enum GamepadPolicy {
     static let touchTrackpadKey = "Sill.touchControllerTrackpad"
     static let touchTrackpadDefaultOn = true
     static let touchTrackpadTitle = "Trackpad"
-    static let touchTrackpadFootnote = "A see-through trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll."
+    static let touchTrackpadFootnote = "A trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll. Over the picture it is hidden until you touch it."
 
     /// One line per controller: "Xbox Wireless Controller · Player 1" (no player for a number that is none's).
     static func controllerLine(name: String, player: Int?) -> String {

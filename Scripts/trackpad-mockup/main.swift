@@ -290,7 +290,7 @@ ol, ul { padding-left: 22px; } li { margin: 0 0 14px; max-width: 62ch; }
 <g fill="#16302c"><path d="M250 760l60-170 60 170zM330 790l45-130 45 130zM1230 760l60-180 60 180zM1390 800l50-140 50 140z"/></g></symbol></defs></svg>
 <main>
 <h1>A trackpad in the middle of the Touch Controller</h1>
-<p>Drawn as the app lays it out. View and Menu made room for the trackpad on an iPhone SE upright and on an iPhone Duo half open like a laptop; every other button, both sticks and the D-pad are where they are with it off. The trackpad is the thin white outline: one plain shape, like the touchpad on a PlayStation controller, above the sticks and clear of every button. The picture shows through it.</p>
+<p>Drawn as the app lays it out. View and Menu made room for the trackpad on an iPhone SE upright and on an iPhone Duo half open like a laptop; every other button, both sticks and the D-pad are where they are with it off. The thin white outline shows where the trackpad is: one plain shape, like the touchpad on a PlayStation controller, above the sticks and clear of every button. In the app, over the picture, nothing of it is drawn until a finger is on it; then it appears as a pane of glass, and it goes when the finger lifts. Held upright, where it is not over the picture, the pane is always there.</p>
 <p class="soft">Drawn from the app’s own layout numbers, not photographed. The scenery stands in for your Mac’s picture and the grey bars for Sill’s own buttons.</p>
 
 <h2>iPhones on their side</h2>

@@ -273,8 +273,25 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
     round: the largest that fits in the middle of View and Menu, wholly above the sticks, 16 points from every button and 20 from a
     stick, at most 400 by 170 points, left out under 100 by 52 (an iPad's Slide Over). An iPhone SE's stands beside that middle, whose
     X button reaches further in than the D-pad. In the book pose it lies across the fold ("Let it go across the fold. That's fine").
-    See-through: white at 5 percent and a thin white outline, brighter while a finger is on it; nothing moves or redraws at rest.
     Found once for each arrangement, in about 2 ms at the most.
+  - *Hidden until touched, where it is over the picture* (`TouchPadTrackpad.Pane` says when, `TouchPadPane` draws; Noah, 2026-12-25:
+    "generally hidden most of the time […] like a piece of glass getting hit by sunlight and appearing", "I think the glint should
+    come from where the finger touches it", "it should stay until the person lifts their finger. I would say, under half a second
+    is pretty good"). On its side and in Full Screen nothing of it is drawn until a finger is on it, and it takes touches all the
+    same. Under a finger it comes in 0.16 s, light spreads through it once from where that landed, a patch of light follows the
+    finger, and it is gone 0.4 s after the last one lifts. **Clear of the picture**, upright, it is there all the time ("You don't
+    need to hide the trackpad in portrait because it's not on top of the picture"): a still pane, lit by a finger the same way.
+    `TouchPadRoom.overPicture`, the same two rectangles that say whether the picture takes touches.
+  - *One glint as the controller appears* over the picture (turned on, back from Settings or another app), from the pad's middle,
+    0.6 s after, so people learn it is there; none when it is turned or laid out again. A default for Noah to confirm.
+  - *The glass is the system's* on iOS 26 and later: SwiftUI's `glassEffect(_:in:)` with the pad's path as its shape, in a view of
+    its own (UIKit's `UIGlassEffect` takes rounded rectangles alone); the clear variant over the picture, the regular one on Sill's dark ground.
+    Its `interactive()` answers only touches that begin on the glass, which are the trackpad's here, and scales what is touched,
+    so the light is Sill's: two gradients, there while it shows. Before iOS 26 the pane is drawn as the mockup has it, cool and pale.
+  - *Reduce Motion*: it comes and goes without the light spreading. *Reduce Transparency*: the system frosts its glass; the drawn
+    pane is dark. *Increase Contrast*: the system gives its glass a border, and over the picture a thin still line stays at rest.
+  - *Its cost:* none at rest over the picture (nothing to composite, no clock). While it shows, the system samples and blurs the
+    picture under it at every frame of the picture. Upright it lies on still ground, sampled again only when something under it changes.
   - *Two controls make room, on two screens alone* (`TouchPadLayout.cleared`): on an iPhone SE upright View and Menu go from between
     the D-pad and the face buttons up between LB and RB; in the Duo's laptop pose they go beside LB and RB, as on its side, and the
     trackpad is about twice as tall. The same rule reaches the Duo's cover upright on an iOS that says nothing of its camera. Every other
@@ -288,7 +305,7 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   - *Whose a touch is* (`TouchPadLayout.taker`): what lands in the outline is the trackpad's until it lifts, everything else a
     control's or nobody's. A thumb that slides off a stick over it still steers, a finger that slides off it presses nothing, and both
     work at once.
-  - *The line that says why no game has the controller* stands in it, dark behind the words, where it holds them (110 by 60
+  - *The line that says why no game has the controller* stands in it, on a dark plate of its own while the pane hides, where it holds it (110 by 60
     points inside); elsewhere Settings alone says it.
   - *Nothing new goes to the Mac:* the same pointer, click and scroll messages as the usual trackpad's, so any Mac takes them.
   `Scripts/trackpad-mockup/build.sh OUT.html` draws it on every iPhone, the Duo's poses and iPads, with its sizes.
