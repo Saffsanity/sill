@@ -32,7 +32,8 @@ Built and photographed on 2026-12-25 (iOS Debug and Release; the agents' Duo on 
 - Right to left, the list of menus was off the screen and the pages came from the wrong side: SwiftUI turns an offset and a
   geometry effect round itself, so what turned them again here (and in `Standing`) is out. The chevrons point the way the pages go.
 - The way back came in over the Mac's name while it still stood there: it waits 0.14 s, when
-  the name has gone (photos with `-SillSlowMotion 20`), and is gone in 0.1 s on the way back.
+  the name has gone, and is gone in 0.1 s on the way back. `-SillSlowMotion` does not slow this fade (it has an animation of
+  its own), so a slowed photo early in the slide still shows the one over the other; at full speed the page is 40 % on without it.
 
 Verified: settings-pane (640), settings-menus (504), settings-look (919), full-rate (57 rules) and repo-rules pass. The numbers of
 the photos and mutants after the fixes are in the pull request.

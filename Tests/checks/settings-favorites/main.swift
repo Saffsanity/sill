@@ -229,6 +229,7 @@ func source(_ n: Int, _ path: String) -> String { (try? String(contentsOfFile: a
 let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "iOSClient/SettingsFavoritesView.swift")
 let found = source(3, "iOSClient/SettingsSearchView.swift")
 check("the sources read", panel.count > 50_000 && views.count > 10_000 && found.count > 5_000)
+check("Add a Favorite kept whole over the keyboard as it comes up with the menu", panel.contains("if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
       views.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
       && found.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
