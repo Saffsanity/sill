@@ -120,7 +120,7 @@ check("renaming: the name it shows by itself, unchanged: no rename, so it goes o
 check("renaming: the Mac's own name for it once more is one still", D.renaming(renamedK, to: "Den") == renamedK && D.renaming(old062, to: old062.name)?.name == old062.name)
 check("short: a model description cut, any chosen name whole",
       ["iPad (iPad14,1)", "iPhone (iPhone17,1)", "iPad (iPad16,6 simulator)"].map(D.short) == ["iPad", "iPhone", "iPad"]
-      && ["iPad (Noah)", "iPad (Kate)", "iPad", "Den (iPad14,1)", "iPad (iPad)", "iPad (iPad of Noah)", "Noah (work)", "(iPad14,1)", " (iPad14,1)", "iPad (iPad14,1", "192.168.1.3:50000", "",
+      && ["iPad (Noah)", "iPad (work)", "iPad", "Den (iPad14,1)", "iPad (iPad)", "iPad (iPad of Noah)", "Noah (work)", "(iPad14,1)", " (iPad14,1)", "iPad (iPad14,1", "192.168.1.3:50000", "",
           "iPad \u{00B7} iPad15,7"].allSatisfy { D.short($0) == $0 })
 check("renaming: then the device's own name changes nothing shown", D.shown(D.hearing(renamedK, own: "Studio iPad", modelID: nil)) == "Den")
 check("usingOwn: its own name again", { let d = D.usingOwn(renamedK); return d.renamed == false && D.shown(d) == "Kitchen iPad" }())

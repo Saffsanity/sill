@@ -172,7 +172,7 @@ package enum DeviceNames {
 
     /// The short name of a device known by one string alone (a transfer's, a target's for files, the camera's): "iPad" from
     /// the model description "iPad (iPad14,1)" or "iPad (iPad16,6 simulator)", every other name whole. Until 2026-12-25 each
-    /// was cut at its first " (", so "iPad (Noah)" and "iPad (Kate)" were both "iPad" in the menu that sends them files.
+    /// was cut at its first " (", so "iPad (Noah)" and "iPad (work)" were both "iPad" in the menu that sends them files.
     package static func short(_ name: String) -> String {
         guard name.hasSuffix(")"), let open = name.range(of: " ("), open.lowerBound > name.startIndex else { return name }
         let word = name[..<open.lowerBound], inside = name[open.upperBound...]

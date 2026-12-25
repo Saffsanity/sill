@@ -3,7 +3,7 @@
 Found by the review of the Mac app of 2026-12-21 (Mac findings 2, 7, 10 and 13), all still in main and all from the names
 work (docs/names-plan.md), which gave devices and Macs names of their own.
 
-- The Mac's menu cut a device's chosen name at its first " (": "iPad (Noah)" and "iPad (Kate)" were both "iPad" in Send
+- The Mac's menu cut a device's chosen name at its first " (": "iPad (Noah)" and "iPad (work)" were both "iPad" in Send
   Files To, the files' lines, the camera's and the microphone's. Now a model description alone is cut ("iPad (iPad14,1)").
   Files went to the right device already (by its key).
 - Return on a device's name in Settings › Devices with nothing typed counted as a rename, so the Mac kept that name when
