@@ -236,6 +236,18 @@ M = [
     ("#314: the line calls them unpaired", F, "so no key was checked and \\(one ?", "so they count as unpaired and \\(one ?"),
     ("#314: the line's counts swapped", F, "TLS handshake (\\(timedOut) timed out, \\(closed) closed", "TLS handshake (\\(closed) timed out, \\(timedOut) closed"),
     ("#314: the line's door named wrong", F, "door == .home ? \"Home door\" : \"Remote access\"", "door == .home ? \"Remote access\" : \"Home door\""),
+    # #314's second report, and which device and network it was (fix-door).
+    ("#314: a flow macOS failed at once counted nowhere, as before", F, "        if failedHere { return \"failed\" }\n", ""),
+    ("#314: failed here before the deadline", F,
+     "        if timedOut { return \"timedOut\" }\n        if failedHere { return \"failed\" }\n", "        if failedHere { return \"failed\" }\n        if timedOut { return \"timedOut\" }\n"),
+    ("#314: the other end's reset read as this Mac's failure", F, "{ code == ENOTCONN }", "{ code == ENOTCONN || code == ECONNRESET }"),
+    ("#314: no failure is this Mac's", F, "{ code == ENOTCONN }", "{ code == EPERM }"),
+    ("#314: the line leaves out where they came from", F, "            + (from.isEmpty ? \"\" : \"\\(one ? \"It\" : \"They\") came from \\(names(from)). \")\n", ""),
+    ("#314: the line names a source once for each way it ended", F, "if parts.count == 2, !from.contains(parts[1]) { from.append(parts[1]) }", "if parts.count == 2 { from.append(parts[1]) }"),
+    ("#314: the failed ones not counted in the line", F, "        let n = timedOut + closed + failed\n", "        let n = timedOut + closed\n"),
+    ("#314: the failed ones unsaid", F, "            + (failed > 0 ? \", \\(failed) failed on this Mac’s side\" : \"\") + \"), \"\n", "            + \"), \"\n"),
+    ("names: a fifth named too", F, "let shown = list.count <= 4 ? list", "let shown = list.count <= 5 ? list"),
+    ("names: how many more, one too few", F, "[\"\\(list.count - 3) more\"]", "[\"\\(list.count - 4) more\"]"),
     # Still served (security scan finding 10, the review of PR #254): a session registered behind the decision.
     ("still served: every session, cut off or not", F, "        return afterGate(door, wasPaired: wasPaired, origin: origin, t, remoteSessions: 0) == nil",
      "        return true"),

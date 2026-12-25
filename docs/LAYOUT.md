@@ -485,7 +485,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   change (`refreshRegistration`, `registrationRemoved`, `watchNetwork`: the service set, then the listener
   replaced, five tries at most), and the registered name the status shows at ready (`registeredServiceName`);
   `ServiceRefresh` the tries' waits and steps, what starts and ends a series, the network's changes and the
-  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; a client too far
+  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; the same
+  replacement once when devices' connections stall at the home door (`replaceStalledListener`, StallRun); app icons
+  and window thumbnails for a device away behind its first picture (`holds`, `lookAtCatalogs`, issues #427 and #484):
+  `CatalogHold` what waits, in which order it goes and when, the strip's icons at once behind the picture and the rest a few at a time while the link is idle, pure,
+  `Tests/checks/catalog-hold`, which also models slow and relayed paths and reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
   frames paced by HomePacing, a remote client's by the bytes its connection
@@ -755,7 +759,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `isTestHost`: a host that does not advertise and is not Sill.app's own
   executable; `Places`, what waiting for admission costs an address and its
   IPv6 /64, and the places kept for addresses that proved a paired key; pure,
-  `Tests/checks/door-policy`), `CableLink`
+  `Tests/checks/door-policy`), `StallRun` (devices' connections that never
+  finish their TLS handshake one after another, issue #314: when the menu and the
+  log say so, when the home door's listener is replaced, what ends a run, the
+  words; pure, `Tests/checks/stall-run`), `CableLink`
   Remove at both doors; names the sessions each cut-off closes to the
   coordinator as it decides, `onCutOff`, and says whether a session that
   registers later is still served, `stillServes`). Pairing at home (docs/home-pairing-plan.md): `Door`
@@ -1186,7 +1193,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   running Sill's Unix socket in Application Support/Sill/Terminal, the peers' user ID and code signature,
   the password by Open Directory, the window opened quietly, the QR code from Core Image), `PairingWindowAddress` (the address that window gives to type:
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
-  address; pure, checked with swiftc), `UpdatePolicy` (the update check's rules
+  address; pure, checked with swiftc),
+  `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
+  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
+  `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with
   swiftc) and `UpdateChecker` (main actor; asks GitHub's releases feed and times
   the checks; compiles on its own with swiftc), and `ProcessLife` (whether a process is still
@@ -1647,7 +1657,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes its configuration, `MIC_HOST` naming another build to count with. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
-  through). `Scripts/pacing/` is the pacing harness, away and at home
+  through). `Scripts/door-check/live.py OUT [case…|all]` (TEST ONLY;
+  docs/steps/2026-12-21-fix-door.md) runs synthetic test hosts on loopback through
+  connections that stall one after another (the menu's state aside: the log, the
+  listener replaced, a device in on it) and a device away whose icons come behind
+  its first picture, with nothing streaming and across a lock. `Scripts/pacing/` is the pacing harness, away and at home
   (docs/remote-bundle-plan.md §3 and §11; at home, docs/steps/2026-11-24-home-backlog.md
   and 2026-11-29-home-pacing.md): `build.sh [BASE]` makes two
   throwaway packages under `.build/pacing`, BASE's StreamServer.swift (default
@@ -1661,7 +1675,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frames by `main.swift` (no encoder: a binary that links a media framework is
   refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
   `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
-  --home] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
+  --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
   clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
   `device.py` (the device's reader, pings, stats and liveness;
