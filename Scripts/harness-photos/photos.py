@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Harness photos on the agents' own simulators: the iOS app's DEBUG layout harness (-SillLayout and
 the mock's arguments, ContentView's contract) photographed for a list of cases, for one commit and,
-if asked, a baseline commit, compared pixel by pixel. For agents and Noah: one shared pair of
-simulators instead of a new one per agent, one build per commit, one simulator booted at a time.
+if asked, a baseline commit, compared pixel by pixel. For agents and Noah: four shared simulators
+instead of a new one per agent, one build per commit, one simulator booted at a time.
 
-    Scripts/agent-simulators.sh create            once: "Sill agents Duo" (iPhone Duo, iOS 27.1) and
-                                                  "Sill agents iPad" (iPad Pro 13-inch (M5), iOS 27.0:
-                                                  the 27.1 runtimes take only the Duo), left shut down
+    Scripts/agent-simulators.sh create            once: the four of DEVICES below, whichever is missing,
+                                                  left shut down
     Scripts/agent-simulators.sh list              them, their state and their size on disk
     Scripts/harness-photos.sh CASES [options]     photograph each case of the CASES file
 
@@ -14,11 +13,18 @@ Options of harness-photos.sh:
     --commit REV      the commit to photograph (default HEAD). Its committed tree is built, never the
                       working tree's changes: commit them first (a WIP commit will do)
     --baseline REV    also photograph REV with the same cases and compare each pair pixel by pixel
-    --device duo|ipad the agents' simulator to use (default duo, iOS 27.1; larger fake screens are
-                      drawn scaled down there). A case at one of the Duo's sizes, or with -SillHinge,
-                      runs on the Duo only (Noah, 2026-10-27: every Duo photo on iOS 27.1)
+    --device KEY      the agents' simulator to use (larger fake screens are drawn scaled down there):
+                        duo        "Sill agents Duo", iPhone Duo, iOS 27.1 (the default): every pose of the Duo
+                        ipad-mini  "Sill agents iPad mini", iPad mini (A17 Pro), iOS 27.3, 744x1133: Noah's iPad
+                        ipad-pro   "Sill agents iPad Pro", iPad Pro 11-inch (M5), iOS 27.3, 834x1210: a larger iPad
+                                   (`ipad` means this one: the 13-inch on iOS 27.0 went with that runtime)
+                        iphone     "Sill agents iPhone", iPhone 17, iOS 27.3, 402x874: an ordinary iPhone
+                      A case at one of the Duo's sizes, or with -SillHinge, runs on the Duo only (Noah,
+                      2026-10-27: every Duo photo on iOS 27.1)
     --repo DIR        the repository (default the one the current folder is in: an agent can run
                       this script from another checkout against its own branch)
+    --sheet           contact sheets too, in --out: contact-1.png, contact-2.png, ... with twelve photos each,
+                      in the cases' order, each under its name (contactsheet.swift)
     --out DIR         photos, differences and report.txt (default <repo>/.build/harness-photos/<run>)
     --wait S          seconds from a launch to its photo (default 4; a case can say its own)
     --tolerance N     a channel difference up to N counts as the same (default 0: exact)
@@ -50,7 +56,7 @@ The rules it keeps itself (and refuses to run otherwise):
 - It runs inside the heavy lock: through ~/Downloads/sill-handoff/tools/heavy.sh (SILL_HEAVY to name
   another) unless a process above it already holds that lock; without heavy.sh it says so and goes on.
 - Only the agents' simulators: a name that does not start with "Sill agents " is refused, and so is
-  one on another runtime than its own (the Duo iOS 27.1, the iPad iOS 27.0).
+  one on another runtime than its own (the Duo iOS 27.1, the iPads and the iPhone iOS 27.3).
 - Never beside another simulator: it refuses while any simulator but its own is booted, and shuts
   its own down when it ends, whatever happens.
 - It never taps or types: launch arguments and `simctl io screenshot` only. Every case must have
@@ -59,12 +65,15 @@ The rules it keeps itself (and refuses to run otherwise):
   device.sh is not needed (no host, no encoder; a screenshot is a still picture, never a recording).
 - Disk: it refuses to build, to boot a simulator for the first time, or to create one while `df -g /`
   shows less than 25 GB free (SILL_DISK_FLOOR_GB=N for the day's floor, as DISK-FLOOR.txt gives it).
+- On the iPads and the iPhone, which stay upright, a screen on its side is drawn a quarter turn round; its
+  photo is turned back, so every photo there reads upright. `-SillLayout device` is that simulator's own
+  screen upright, with the status bar, safe area and home indicator iOS gives it.
 - A photo of one colour is a photo of a display the app was not on (or had not drawn): the report says
   BLANK and the run fails, so an empty comparison never passes as "identical".
 
 Where things are: ~/Library/Caches/SillAgents/ (SILL_AGENTS_CACHE): apps/<commit>-<Xcode build>/Sill.app,
 the builds kept (the newest 8), DerivedData (one, shared by every build), src (the tree being built)
-and bin/pixeldiff. The photos and report go to --out.
+and bin/ (pixeldiff, contactsheet). The photos and report go to --out.
 """
 import json
 import os
@@ -77,14 +86,22 @@ import tempfile
 import time
 
 PREFIX = "Sill agents "
-# The iOS 27.1 runtimes take only the iPhone Duo (simctl create answers "Incompatible device" for an
-# iPad), so the iPad is on 27.0, as docs/iphone-duo-plan.md's 0.6.1 results were.
+# Each by what `--device` calls it: its name, its device type and its one runtime. The Duo stays on iOS 27.1 (Noah,
+# 2026-10-27), whose runtimes take only the Duo; the others are on iOS 27.3 since 2026-12-24. What each is for is above.
 DEVICES = {
     "duo": ("Sill agents Duo", "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
             "com.apple.CoreSimulator.SimRuntime.iOS-27-1"),
-    "ipad": ("Sill agents iPad", "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",
-             "com.apple.CoreSimulator.SimRuntime.iOS-27-0"),
+    "ipad-mini": ("Sill agents iPad mini", "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro",
+                  "com.apple.CoreSimulator.SimRuntime.iOS-27-3"),
+    "ipad-pro": ("Sill agents iPad Pro", "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-12GB",
+                 "com.apple.CoreSimulator.SimRuntime.iOS-27-3"),
+    "iphone": ("Sill agents iPhone", "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+               "com.apple.CoreSimulator.SimRuntime.iOS-27-3"),
 }
+# The cases files written for the 13-inch iPad say --device ipad.
+ALIASES = {"ipad": "ipad-pro"}
+# Their screens upright, in points: which fake screens the harness draws a quarter turn round there (LayoutHarness.Fit).
+SCREENS = {"ipad-mini": (744, 1133), "ipad-pro": (834, 1210), "iphone": (402, 874)}
 DUO_SIZES = {"951x669", "669x951", "466x678", "678x466"}
 # The Duo's poses (Tests/duorig) and the display each shows: the cover is "primary", the inner "primary-1".
 DUO_POSES = {"closed-upright": "primary", "closed-side": "primary", "closed-side-hinge-up": "primary", "flat-portrait": "primary-1",
@@ -225,11 +242,11 @@ def simulators(argv):
         for key, (name, _, _) in DEVICES.items():
             found = [d for d in devices() if d["name"] == name]
             if not found:
-                print(f"{name:20} not created (Scripts/agent-simulators.sh create)")
+                print(f"{name:22} not created (Scripts/agent-simulators.sh create)")
             for d in found:
                 path = d.get("dataPath", "")
                 size = size_of(os.path.dirname(path)) if path else 0
-                print(f"{name:20} {d['udid']}  {d['state']:9} {d['runtime'].rsplit('.', 1)[-1]:10} "
+                print(f"{name:22} {d['udid']}  {d['state']:9} {d['runtime'].rsplit('.', 1)[-1]:10} "
                       f"{size / 1e9:.2f} GB")
         builds = os.path.join(CACHE, "apps")
         if os.path.isdir(builds):
@@ -370,7 +387,7 @@ def read_cases(path, default_wait, device):
                 "harness photo never does")
         layout = args[args.index("-SillLayout") + 1].lower() if args.index("-SillLayout") + 1 < len(args) else ""
         if device != "duo" and (layout in DUO_SIZES or "-SillHinge" in args):
-            die(f"{path}:{n}: {name}: refused on the iPad (iOS 27.0): a Duo size or -SillHinge is photographed "
+            die(f"{path}:{n}: {name}: refused on {DEVICES[device][0]}: a Duo size or -SillHinge is photographed "
                 "on the Duo, iOS 27.1, only (Noah, 2026-10-27): --device duo")
         if log and cpu:
             die(f"{path}:{n}: {name}: --cpu and --log are not for one case (the console holds the launch)")
@@ -384,6 +401,20 @@ def read_cases(path, default_wait, device):
 
 
 # ---------------------------------------------------------------------------------- the photos
+
+def turned(args, device):
+    """Whether the harness draws this case's screen a quarter turn round on that device, as LayoutHarness.Fit does. The
+    Duo is turned itself, by its pose: never there."""
+    m = re.fullmatch(r"(\d+)x(\d+)", args[args.index("-SillLayout") + 1].lower())
+    if device not in SCREENS or not m:
+        return False
+    (w, h), (across, down) = map(int, m.groups()), SCREENS[device]
+    if w <= across and h <= down:
+        return False
+    if h <= across and w <= down:
+        return True
+    return min(across / (h + 2), down / (w + 2)) > min(across / (w + 2), down / (h + 2))
+
 
 def rig(udid, *command):
     tool = os.path.join(TOOL_ROOT, "Tests/duorig/run.sh")
@@ -424,11 +455,11 @@ def do_step(udid, step, pose):
     return pose if what == "orient" else ("closed-upright" if value == "0" else "flat-portrait")
 
 
-def photograph(udid, app, cases, folder, blank):
+def photograph(udid, app, cases, folder, blank, device):
     os.makedirs(folder, exist_ok=True)
     run(["xcrun", "simctl", "uninstall", udid, BUNDLE], check=False)     # fresh data for each commit
     run(["xcrun", "simctl", "install", udid, app])
-    exe = pixeldiff()
+    exe = swift_tool("pixeldiff")
     current = None
     shown = STATUS_BATTERY
     for name, args, wait, pose, look, cpu, battery, steps, log in cases:
@@ -474,6 +505,8 @@ def photograph(udid, app, cases, folder, blank):
         time.sleep(wait)
         path = os.path.join(folder, f"{name}.png")
         shoot(udid, path, pose)
+        if turned(args, device):
+            run(["sips", "-r", "270", path])
         if subprocess.run([exe, "--uniform", path], capture_output=True).returncode == 0:
             blank.append(path)
             say(f"  {name}: {path}: BLANK (one colour: the app was not on that display, or not drawn yet)")
@@ -532,21 +565,35 @@ def appearance(udid):
     return out if out in ("light", "dark") else None
 
 
-def pixeldiff():
-    src = os.path.join(HERE, "pixeldiff.swift")
+def swift_tool(name):
+    """pixeldiff.swift or contactsheet.swift compiled, once for each text of it."""
+    src = os.path.join(HERE, f"{name}.swift")
     digest = run(["shasum", "-a", "256", src]).stdout.split()[0][:16]
-    exe = os.path.join(CACHE, "bin", f"pixeldiff-{digest}")
+    exe = os.path.join(CACHE, "bin", f"{name}-{digest}")
     if not os.path.exists(exe):
         os.makedirs(os.path.dirname(exe), exist_ok=True)
         run(["xcrun", "swiftc", "-O", src, "-o", exe])
         for old in os.listdir(os.path.dirname(exe)):         # the copies of older sources
-            if old.startswith("pixeldiff-") and old != os.path.basename(exe):
+            if old.startswith(f"{name}-") and old != os.path.basename(exe):
                 os.remove(os.path.join(os.path.dirname(exe), old))
     return exe
 
 
+def contact_sheets(cases, folder, out, title):
+    """contact-1.png, contact-2.png, ... in `out`: the photos of `folder`, twelve to a sheet, in the cases' order."""
+    for old in os.listdir(out):
+        if re.fullmatch(r"contact-\d+\.png", old):
+            os.remove(os.path.join(out, old))
+    made = [os.path.join(folder, f"{c[0]}.png") for c in cases]
+    made = [p for p in made if os.path.exists(p)]
+    for i in range(0, len(made), 12):
+        sheet = os.path.join(out, f"contact-{i // 12 + 1}.png")
+        run([swift_tool("contactsheet"), sheet, f"{title}, sheet {i // 12 + 1} of {-(-len(made) // 12)}", *made[i:i + 12]])
+        say(f"contact sheet: {sheet}")
+
+
 def compare(cases, base_dir, new_dir, out, tolerance):
-    exe = pixeldiff()
+    exe = swift_tool("pixeldiff")
     lines, same = [], 0
     for name, *_ in cases:
         a, b = os.path.join(base_dir, f"{name}.png"), os.path.join(new_dir, f"{name}.png")
@@ -576,13 +623,15 @@ def compare(cases, base_dir, new_dir, out, tolerance):
 def photos(argv):
     opts = {"--commit": "HEAD", "--baseline": None, "--device": "duo", "--repo": None, "--out": None,
             "--wait": "4", "--tolerance": "0"}
-    cases_path, rest = None, list(argv)
+    cases_path, rest, sheet = None, list(argv), False
     while rest:
         a = rest.pop(0)
         if a in ("-h", "--help"):
             print(__doc__)
             return 0
-        if "=" in a and a.split("=", 1)[0] in opts:
+        if a == "--sheet":
+            sheet = True
+        elif "=" in a and a.split("=", 1)[0] in opts:
             k, v = a.split("=", 1)
             opts[k] = v
         elif a in opts:
@@ -596,8 +645,9 @@ def photos(argv):
         else:
             die("one CASES file", 2)
     if cases_path is None:
-        die("usage: Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad] "
-            "[--repo DIR] [--out DIR] [--wait S] [--tolerance N]", 2)
+        die("usage: Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad-mini|ipad-pro|iphone] "
+            "[--repo DIR] [--out DIR] [--sheet] [--wait S] [--tolerance N]", 2)
+    opts["--device"] = ALIASES.get(opts["--device"], opts["--device"])
     if opts["--device"] not in DEVICES:
         die(f"--device is one of {', '.join(DEVICES)}", 2)
     cases_path = os.path.abspath(cases_path)
@@ -635,7 +685,7 @@ def photos(argv):
         if sim["state"] != "Booted":
             say(f"booting {sim['name']} ({udid})")
             run(["xcrun", "simctl", "boot", udid])
-        run(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=600)
+        run(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=1200)
         if others_booted(udid):
             die("refused: another simulator booted meanwhile; stopping")
         # The appearance the simulator had, put back at the end when a case changed it.
@@ -645,7 +695,7 @@ def photos(argv):
         status_bar(udid, STATUS_BATTERY)
         for commit, app in apps:
             say(f"photographing {commit[:12]} on {sim['name']}")
-            photograph(udid, app, cases, os.path.join(out, commit[:12]), blank)
+            photograph(udid, app, cases, os.path.join(out, commit[:12]), blank, opts["--device"])
     finally:
         if look and appearance(udid) != look:
             subprocess.run(["xcrun", "simctl", "ui", udid, "appearance", look], capture_output=True)
@@ -659,6 +709,8 @@ def photos(argv):
         report += [f"against {base}: {same} of {len(cases)} identical" +
                    (f" (a channel difference up to {opts['--tolerance']} counted as the same)" if int(opts["--tolerance"]) else "")]
         report += lines
+    if sheet:
+        contact_sheets(cases, os.path.join(out, sha[:12]), out, f"{sim['name']}, {sim['runtime'].rsplit('.', 1)[-1]}, {sha[:9]}")
     if blank:
         report += [f"BLANK: {len(blank)} photo(s) of one colour, so they prove nothing: " + ", ".join(blank)]
     text = "\n".join(report) + "\n"

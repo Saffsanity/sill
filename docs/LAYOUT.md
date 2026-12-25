@@ -376,7 +376,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button back from an app in the Mac's full screen, Noah 2026-12-23: which
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
-  `Tests/checks/desktop-return`), `WindowsReport`
+  `Tests/checks/desktop-return`), `FullScreenExit` (the watched
+  window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
+  is not its next tab unless it stays, `sift`; it stays listed until a screen shows
+  it again, `follow`; its picture is made again once it rests, `Rest`; a start macOS
+  refuses is tried again, `Again`; pure, `Tests/checks/full-screen-exit`),
+  `WindowsReport`
   (`--print-windows`), `AppDatesReader` (kind 63: when each app of the Apps list was
   last used, the newer of macOS's own date and `AppUseRecord`'s, which Sill.app notes
   as an app comes to the front, and last updated, its Info.plist's change time;
@@ -1293,10 +1298,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before the app; the app asks for `com.apple.developer.system-extension.install` only when its
   profile grants it, and then `com.apple.security.device.camera` too (passed by name by the
   profile check, which no profile grants), with `NSCameraUsageDescription` in every camera build
-  (docs/camera-plan.md §17, V2: feeding Sill Camera may count as using a camera); off by default
-  until the portal's System Extension capability exists;
+  (docs/camera-plan.md §17, V2: feeding Sill Camera may count as using a camera); off by default,
+  on in release.yml, nightly.yml and ci.yml since 2026-12-24;
   `SILL_APP_OUT` builds the bundle into another folder, never with `--install`; `release.sh`'s
-  `check_signature` checks Sill Camera's slices too when a build carries it);
+  `check_signature` checks Sill Camera's slices too when a build carries it, and `require_parts` stops a
+  release and a nightly before Apple is asked when it is not inside, or a slice of the app lacks
+  `com.apple.developer.system-extension.install`, `com.apple.security.device.camera` or
+  `com.apple.developer.hid.virtual.device`; `Tests/checks/release-parts`);
   `Scripts/release.sh`
   (M6) makes the downloads from it:
   `make-app.sh --release`, `make-dmg.sh --prepare` (the image's tool and
@@ -1313,13 +1321,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the image too, from the app before stapling, signed with the same identity.
   It refuses to start, before building, without a
   Developer ID Application identity (`SILL_SIGN_IDENTITY`, checked against the
-  keychain) or the profile, or on a HEAD without the tag v‹version› (the
+  keychain) or the notary profile, without `SILL_CAMERA_EXTENSION=1` or a provisioning profile that
+  grants what Sill Camera and the game controllers need, or on a HEAD without the tag v‹version› (the
   update check's), or with `SILL_RELEASE_TAG` (the release workflow sets it)
   not `v<CFBundleShortVersionString>` or naming another commit, or on a HEAD
   that isn't an ancestor of `origin/main` (a release is tagged on main's line,
   so a nightly's build number orders it; `--check-tag` checks only these), and
-  `--dry-run` stops before notarytool (the profile and
-  the tag only warned about: it sets `SILL_RELEASE_DRY_RUN=1`, with which
+  `--dry-run` stops before notarytool (the profile,
+  the tag and a missing part only warned about: it sets `SILL_RELEASE_DRY_RUN=1`, with which
   `make-app.sh --release` builds an untagged commit); it refuses a build
   without Assets.car and AppIcon.icns. `--publish` makes the GitHub Release in
   `SILL_RELEASE_REPO` (default Saffsanity/sill, the only repository the update
@@ -1440,7 +1449,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/camera-plan.md §13.4): Sill.app with Sill Camera inside, built by make-app.sh into OUT
   (`.build/camera-check` by default) and signed ad hoc, checked (the extension's place, its
   Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
-  app's seal over it, the slices), then removed; never in /Applications, never activated or run. `Scripts/audio/` is the
+  app's seal over it, the slices), then removed; never in /Applications, never activated or run; ci.yml runs it with
+  `--universal`. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
   files with `main.swift`: fake frames, the test tone, both doors on
@@ -1672,7 +1682,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   SILL_TEST_CAPTURE_STOP: a stop the host starts again in place, a person's stop and a
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
-  read asleep, a lock between tries; a verdict per rule.
+  read asleep, a lock between tries (they go on) and another user on the screen (they end);
+  a verdict per rule.
   `Scripts/direct-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-23-direct-off.md) runs three synthetic test
   hosts on loopback, with no Bonjour service, so never AWDL: Direct Wireless resting under a device, offered again
   after it, left alone under a direct one, and silent while off; `Scripts/direct-check/hop.py` measures this Mac's own
@@ -2741,9 +2752,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after its keys UIKit there counts a hardware keyboard for good).
 - `Scripts/harness-photos/` — the DEBUG harness photographed on the agents' shared simulators,
   never one an agent makes for itself: `Scripts/agent-simulators.sh create` makes them once ("Sill
-  agents Duo", iPhone Duo on iOS 27.1, and "Sill agents iPad", iPad Pro 13-inch (M5) on iOS 27.0,
-  whose 27.1 runtimes take only the Duo) and `list` shows their state and size;
-  `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad] [--repo DIR]`
+  agents Duo", iPhone Duo on iOS 27.1, whose runtimes take only the Duo; since 2026-12-24, on iOS 27.3, "Sill agents
+  iPad mini", iPad mini (A17 Pro), "Sill agents iPad Pro", iPad Pro 11-inch (M5), and "Sill agents iPhone", iPhone 17)
+  and `list` shows their state and size;
+  `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad-mini|ipad-pro|iphone] [--repo DIR] [--sheet]`
   builds each commit's committed tree once (cached by commit and Xcode build in
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
@@ -2759,6 +2771,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
-  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free
+  a Duo size or `-SillHinge` on an iPad or the iPhone, and building or a first boot under 25 GB free
   (`SILL_DISK_FLOOR_GB`, the day's floor from DISK-FLOOR.txt, in its place); it never
-  taps or types and needs no `no-device.sh` (no host, no encoder, stills only).
+  taps or types and needs no `no-device.sh` (no host, no encoder, stills only). `--device ipad`, which the
+  `*-ipad.cases` files say, is the iPad Pro (their 13-inch screens drawn scaled down there; the 13-inch simulator went
+  with iOS 27.0). A screen on its side is turned back in the iPads' and the iPhone's photos, and `--sheet` makes contact
+  sheets of twelve (`contactsheet.swift`). `main-ipad-mini.cases`, `main-ipad-pro.cases` and `main-iphone.cases`: the
+  screens a person sees most, upright, on their side and in Split View and Slide Over, 71, 71 and 67 photos
+  (docs/steps/2026-12-24-sim-273.md: what would be a fault in each). Its rules are checked by `Tests/checks/harness-photos`.

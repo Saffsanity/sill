@@ -66,10 +66,13 @@ identity would re-sign your everyday Sill.app, and macOS would ask for Screen Re
 Accessibility again.
 
 ```
-SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh --dry-run
+SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh --dry-run
 ```
 
-To type them once, put the two lines `export SILL_SIGN_IDENTITY=…` and
+`SILL_CAMERA_EXTENSION=1` puts Sill Camera inside: a real run refuses to go without it (§5, "What a
+release must have"), a dry run only warns.
+
+To type them once, put the lines `export SILL_CAMERA_EXTENSION=1`, `export SILL_SIGN_IDENTITY=…` and
 `export SILL_NOTARY_PROFILE=sill-notary` in a file of their own, such as `~/.sill-release`, and
 run `(. ~/.sill-release && Scripts/release.sh --dry-run)`. The parentheses keep them out of your
 shell.
@@ -227,9 +230,10 @@ Field by field, with the values and in the order App Store Connect asks: TestFli
 
 Recommended before the first public build (docs/keychain-plan.md): it moves Sill's remote‑access
 identity (the Mac's key, the trust list, Require pairing) from the legacy login keychain to the
-data‑protection keychain, which no other process can pre‑create or read. Without it, a release
-still builds and runs — it keeps the identity in the login keychain, and `make-app.sh --release`
-and `release.sh` say so in the log. Landing it before the first public build means new installs
+data‑protection keychain, which no other process can pre‑create or read. Since 2026-12-24
+`release.sh` makes no release and no nightly without it ("What a release must have", below); a
+build by `make-app.sh --release` alone, or a dry run, still works without it, keeps the identity in
+the login keychain and says so in the log. Landing it before the first public build means new installs
 write straight to the strong keychain and only your own dev Macs need the reset below.
 
 - [x] **Made 2026-09-27** on developer.apple.com (Certificates, Identifiers & Profiles): the App ID
@@ -246,18 +250,34 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       well as the three above. Without it a Sill.app may not ask macOS to install Sill Camera, and
       `SILL_CAMERA_EXTENSION=1 make-app.sh --release` says "this build cannot install it (no System
       Extension capability in its signature)". UUID `1060f5c5-e71e-4a19-a64a-615998aade9e`; it
-      expires **2044‑11‑19**. This is the profile every build from then on embeds, with or without
-      Sill Camera; the profile of 2026‑09‑27 (SHA‑256 `4f9f99b0…d996ed65`) is the one in every
-      build before it.
-- Where it lives: `Packaging/embedded.provisionprofile` (git‑ignored; the copy make-app.sh embeds),
-      backed up as `~/Library/Developer/Xcode/UserData/Provisioning Profiles/1060f5c5-e71e-4a19-a64a-615998aade9e.provisionprofile`
-      and as the download, `~/Downloads/Sill_Developer_ID_Nov_24.provisionprofile`; all three byte
-      for byte the same (SHA‑256 `27e71540…717083e7`). It holds no secret (Apple's signature, the
-      public certificate, the entitlements), and the developer site downloads it again at any time.
-      `SILL_PROVISION_PROFILE` points make-app.sh at another copy. GitHub's environments `release`
-      and `nightly` hold the same file in their secret of that name since 2026‑11‑24 (Releasing
-      from GitHub Actions › Secrets and variables): after making the profile again, replace it
-      there too, or a nightly embeds the old one.
+      expires **2044‑11‑19** (SHA‑256 `27e71540…717083e7`). The profile of 2026‑09‑27 (SHA‑256
+      `4f9f99b0…d996ed65`) is the one in every build before it.
+- [x] **Made again 2026-12-23, for game controllers: the one in use.** Apple gave the App ID the HID
+      Virtual Device capability on 2026-12-23, and the profile "Sill Developer ID 2026-12-23", for
+      the same certificate, grants `com.apple.developer.hid.virtual.device` and
+      `com.apple.developer.system-extension.install` as well as the three of 2026-09-27. UUID
+      `9a3c6549-4185-40e9-8f5f-744e001ea100`, SHA‑256 `fe90b9b4…251ae1f6`; it expires
+      **2044‑12‑18**. (One of 2026-12-20, SHA‑256 `a164ce26…06b6ab39`, has the system extension and
+      not the controllers: a release and a nightly refuse it.)
+- **What a release must have** (Noah, 2026-12-24). `release.sh`, for a release and a nightly alike,
+      stops before anything goes to Apple unless Sill Camera is inside the built app and every slice
+      carries `com.apple.developer.system-extension.install`, `com.apple.security.device.camera`
+      (make-app.sh adds it beside the first; no profile grants it) and
+      `com.apple.developer.hid.virtual.device`. It names the part that is missing and the cure:
+      `SILL_CAMERA_EXTENSION=1`, or this profile. What it can tell before it builds (the variable, a
+      missing profile, one that grants too little) it refuses then. A dry run only warns, and
+      `make-app.sh --release` by itself asks for none of it: those are the ways to a test build
+      without them. `Tests/checks/release-parts` holds the rules.
+- Where it lives: `Packaging/embedded.provisionprofile` (git‑ignored; the copy make-app.sh embeds: put
+      the newest there before a release from this Mac, or name it in `SILL_PROVISION_PROFILE`), and
+      every profile made so far in `~/Downloads/sill-handoff/profiles`. It holds no secret (Apple's
+      signature, the public certificate, the entitlements), and the developer site downloads it again
+      at any time. GitHub has it as the secret `SILL_PROVISION_PROFILE` of the environments `release`
+      and `nightly`, never a repository secret; both hold the profile of 2026-12-23 since
+      2026-12-24 08:11 UTC. After making the profile again, replace it in both, or a release and a
+      nightly embed the old one:
+      `base64 -i <the profile> | gh secret set SILL_PROVISION_PROFILE --env release`, and the same with
+      `--env nightly` (Releasing from GitHub Actions › Secrets and variables).
 - Check: `security cms -D -i Packaging/embedded.provisionprofile` prints its plist; a Mac profile
       names the app `Entitlements › com.apple.application-identifier` (`application-identifier` is
       the iOS key, and an app signed with it is killed at launch: docs/keychain-plan.md §9b).
@@ -292,14 +312,13 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       2026‑09‑27).
 - Profile validity: Gatekeeper checks the profile at **every launch**, so an expired one stops the
       app launching. `make-app.sh` refuses an expired profile and warns within 30 days. A
-      **missing** profile is the safe fallback — the release builds on the login keychain with a log
-      line — but an **expired** one is an error, not a fallback, because it would already be
+      **missing** profile is a fallback only for `make-app.sh --release` by itself (the login keychain,
+      with a log line); an **expired** one is an error there too, because it would already be
       embedded.
-- Releases from GitHub Actions: the runner has no `Packaging/embedded.provisionprofile` (it is
-      git‑ignored), so a release the release workflow makes ships on the login keychain, and its log
-      says so. To harden those too, the workflow needs the profile (a secret written to that path
-      before `release.sh`, or the file committed, which holds no secret): not done yet
-      (docs/keychain-plan.md §10).
+- Releases from GitHub Actions embed it too: release.yml's publish job and nightly.yml's Mac job write
+      the secret `SILL_PROVISION_PROFILE` of their environment to `Packaging/embedded.provisionprofile`
+      before `release.sh`, and delete it at the end. Their logs name the profile and its end
+      ("The profile: Sill Developer ID 2026-12-23, until 2044-12-18T…").
 - No auto‑migration (the security review, docs/keychain-plan.md §9a): an entitled build never reads
       the login keychain, so a dev Mac that used remote access on the legacy store gets a **fresh**
       key and Mac ID on its first hardened launch (any device paired to it re‑pairs). Remote access
@@ -576,7 +595,7 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       then). Open it, drag Sill to Applications in its window, open it, allow the permissions and
       stream to a device. For 1.0 this is the reviewer's path: film it for the review video
       (metadata §8).
-- [ ] Publish: `Scripts/release.sh --publish` (with the same two variables), or a pushed tag with
+- [ ] Publish: `Scripts/release.sh --publish` (with the same variables), or a pushed tag with
       the release workflow ("Releasing from GitHub Actions" below), creates the GitHub Release
       `v<version>` in Saffsanity/sill with the assets `Sill.dmg`, `Sill.dmg.sha256`, `Sill.zip` and
       `Sill.zip.sha256`; before it builds, `--publish` checks that origin has the tag and that it
@@ -594,7 +613,8 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       `true` that run publishes the release once Noah approves it (Releasing from GitHub Actions ›
       What a tag does), so don't also run `--publish` here (whichever comes
       second stops at "already exists"); without it the run only verifies (macOS minutes either
-      way). Neither the variable nor any secret is set on 2026-09-27, so a pushed tag only verifies.
+      way). The variable is `true` and both environments have their secrets since 2026-10-30, so a
+      pushed tag waits for that approval and then publishes.
 - [ ] Release notes: `--publish` gives the release a one-line body (the version, the build and
       both SHA-256). Replace it with the release's notes, keeping that line as their last, with
       `gh release edit v<version> --repo Saffsanity/sill --notes-file <notes>` (as for v0.3.0 and
@@ -1103,7 +1123,8 @@ What a nightly is:
 
 - Sill for Mac: main's head built as a release is, by `Scripts/release.sh --nightly`:
   `make-app.sh --release` (Developer ID, the hardened runtime, the Developer ID provisioning profile
-  embedded), universal (`SILL_UNIVERSAL=1`: Apple silicon and Intel, #62 and #88), as the first
+  embedded), with Sill Camera inside (`SILL_CAMERA_EXTENSION=1`, since 2026-12-24; Noah, asked whether
+  nightlies carry it too: "One yes."), universal (`SILL_UNIVERSAL=1`: Apple silicon and Intel, #62 and #88), as the first
   nightly was (by hand, 2026-10-29) and as every release is since 0.6.0 (Noah, 2026-11-02: "D1 -
   Universal"; release.yml's publish job sets it too; 0.5.1 and earlier were Apple silicon only); notarized and stapled, checked as Gatekeeper will check it, in a zip and a disk image
   named `Sill-nightly-<yyyymmdd>-<sha7>.dmg` and `.zip`, each with its `.sha256`, on the pre-release
@@ -1177,7 +1198,7 @@ For a nightly tester:
   §5): the same Mac ID, key and paired devices. A device paired with the release stays paired with a
   nightly, and back. The settings (`me.saffer.sill.mac`) and the Screen Recording and Accessibility
   permissions (granted to the bundle ID and the designated requirement, which names the team) carry
-  over too. That is why a nightly refuses to build without the profile.
+  over too. That is why a nightly refuses to build without the profile, as a release does.
 - Use nightly builds (docs/one-click-update-plan.md §16, with Update Now): a switch in Sill for Mac's
   Settings › General, off by default, shown only in a build with Update Now and the nightly key's public
   half (`UpdateManifest.nightlyKeys`: Noah's nightly key since 2026-11-15, key ID 3e6d90f4, PR #376; the
@@ -1303,7 +1324,9 @@ The first run, for Noah:
    App Review; the first build of a version is reviewed in full.
 
 What it costs: nothing, in a public repository. A night is three jobs on `xcode-27`: about 2 minutes
-to decide, 25 to 45 for Sill for Mac (the checks, the build, two notarizations), and 10 for Sill for
+to decide, for Sill for Mac the pure checks (25 minutes on 2026-12-23, 85 with 0.7.1's tree the day
+after) and 7 minutes more (the build, two notarizations; measured before Sill Camera was inside; the
+job's limit is 180), and 10 for Sill for
 iPhone and iPad plus App Store Connect's processing, which the job waits out (usually 10 to 40
 minutes). Apple charges nothing for notarization or TestFlight.
 
@@ -1311,7 +1334,9 @@ minutes). Apple charges nothing for notarization or TestFlight.
 
 Two workflows run on GitHub's own Macs. `.github/workflows/ci.yml` checks every pull request and
 every push to `main` (not a change to documents, the site or the design files alone): it builds
-the Mac side with `swift build -c release`, runs the pure checks (`Tests/checks/run-all.sh`),
+the Mac side with `swift build -c release`, makes the app bundle with Sill Camera inside for both
+architectures and checks it (`Scripts/camera-check/package.sh --universal`: signed for nobody, nothing
+installed or kept), runs the pure checks (`Tests/checks/run-all.sh`),
 builds the iOS app for the simulator without signing, and runs the CLI where it needs no capture or
 encoder. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
 › Release › Run workflow) with such a tag. Both use no secret until you turn signing on, and then
@@ -1339,7 +1364,8 @@ above.
       --check-tag` stops the run when the tag and the version differ, or the tag names another
       commit.
 - Without the variable `SILL_SIGN_IN_CI`: verify only. The run checks the tag, runs the pure
-  checks, builds Sill.app with `Scripts/make-app.sh` (signed ad hoc, as the runner has no identity),
+  checks, builds Sill.app with `Scripts/make-app.sh` (Sill Camera inside, as a release has it; signed
+  ad hoc, as the runner has no identity),
   fails if the icon is missing, makes the disk image from it with `Scripts/make-dmg.sh` (ad hoc
   too), and keeps `Sill-<version>-adhoc.zip` and `Sill-<version>-adhoc.dmg` as the run's two
   artifacts for 14 days. They are for trying out only (the image, to look at its window): not
@@ -1366,7 +1392,8 @@ above.
   in it (`notarytool store-credentials`, which validates the key with Apple first), the Developer ID
   provisioning profile (`SILL_PROVISION_PROFILE`) into `Packaging/embedded.provisionprofile`, so the
   release keeps its identity in the data-protection keychain as a release from this Mac does, and
-  `Scripts/release.sh --publish` runs with `SILL_RELEASE_TAG` set: it builds, notarizes, staples,
+  `Scripts/release.sh --publish` runs with `SILL_RELEASE_TAG` and `SILL_CAMERA_EXTENSION=1` set: it
+  builds, stops there if a part is missing (part 1 §5), notarizes, staples,
   checks a copy unpacked from the zip the way Gatekeeper will, makes, notarizes, staples and checks
   the disk image, and creates the GitHub Release with `Sill.dmg`, `Sill.zip` and their `.sha256`
   files. Apple's answers and logs for both submissions (the zip's and the image's) are the run's
@@ -1468,7 +1495,7 @@ step 4), in this order:
      gh secret set SILL_NOTARY_KEY_ID --env "$env"
      gh secret set SILL_NOTARY_ISSUER_ID --env "$env"
      base64 -i <backup folder>/AuthKey_ABC123DEFG.p8 | gh secret set SILL_NOTARY_KEY_P8 --env "$env"
-     base64 -i Packaging/embedded.provisionprofile | gh secret set SILL_PROVISION_PROFILE --env "$env"
+     base64 -i <the newest profile> | gh secret set SILL_PROVISION_PROFILE --env "$env"
    done
    gh secret set SILL_TESTFLIGHT_KEY_ID --env nightly
    gh secret set SILL_TESTFLIGHT_ISSUER_ID --env nightly
@@ -1519,7 +1546,7 @@ bypass is off since 2026-11-12 (`can_admins_bypass` false).
 | `SILL_NOTARY_KEY_ID` | secret of `release` and `nightly` | The App Store Connect API key's Key ID (part 1 §2, the API key). |
 | `SILL_NOTARY_ISSUER_ID` | secret of `release` and `nightly` | The Issuer ID shown above the keys in App Store Connect. |
 | `SILL_NOTARY_KEY_P8` | secret of `release` and `nightly` | The key file `AuthKey_<Key ID>.p8`, in base64. |
-| `SILL_PROVISION_PROFILE` | secret of `release` and `nightly` | The Developer ID provisioning profile (part 1 §5), in base64: the release and the nightlies embed it. |
+| `SILL_PROVISION_PROFILE` | secret of `release` and `nightly` | The Developer ID provisioning profile (part 1 §5), in base64: the release and the nightlies embed it. The one of 2026-12-23 since 2026-12-24. |
 | `SILL_RELEASE_REPO` | variable, optional | `owner/name` of another repository to publish in, such as `Saffsanity/sill-site`. Default: this one, with the run's own token. |
 | `SILL_RELEASE_TOKEN` | secret of `release`, optional | Only with `SILL_RELEASE_REPO`: a fine-grained personal access token for that one repository, with Contents read and write. |
 
@@ -1545,7 +1572,8 @@ three, never without `--env` (a repository secret would reach every run again).
 
 - The Developer ID certificate, before it expires or if its key may have leaked: make a new one
   (part 1 §1), export it with a new password, and set both `SILL_DEVELOPER_ID_P12` and
-  `SILL_DEVELOPER_ID_P12_PASSWORD` again, in both environments. Sill's designated requirement names
+  `SILL_DEVELOPER_ID_P12_PASSWORD` again, in both environments, and the profile made again with it
+  (part 1 §5). Sill's designated requirement names
   the team, not the certificate, so users keep their permissions. Revoke the old certificate at
   developer.apple.com only if the key leaked: revoking it can also stop copies already signed with it
   from opening.
@@ -1586,7 +1614,7 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
-  136): about $0.60 once the included minutes are gone,
+  136; 100 minutes on 2026-12-24, 85 of them the pure checks, before the app bundle's build): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
   use a week's share; making the repository public ends the question. A verify-only release
