@@ -53,3 +53,8 @@ typecheck, DEBUG and not. Written and not run: 121 mutants, whose patterns each 
 Not verified: nothing was built, drawn or touched. In the view, only a device can say: that iOS hands `updateTarget` the numbers the
 rule takes; that a turn and a fold keep the page; the jump with Reduce Motion; right to left, which takes the scroll view's
 coordinates to run from the left (Sill has no such language). Photos to take: `Scripts/harness-photos/key-row-pages-duo.cases`.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** With #659 merged in: 326 checks, every mutant of
+`phone-key-row`, 132 of 132 (one, M21, had not compiled); the iOS app in Release; the 13 photos of `key-row-pages-duo.cases`,
+looked at one by one: the pages, their empty room and the dots as in the table above. On an iPhone with Arrow Keys alone the
+left arrow is on the first page and the other three on the second.
