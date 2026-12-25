@@ -671,6 +671,18 @@ for b in [PadButtons.paddle1, .paddle2, .paddle3, .paddle4, .touchpad, .mute] {
 }
 check(xbox.place(.menu) == "button 12" && xbox.place(.share) == "Record" && PadIdentity.plain.place(.menu) == "button 7", "the places the log says")
 
+// MARK: A person's press (FullScreenPick.Handover)
+do {
+    func press(_ to: PadState, _ from: PadState = .neutral(slot: 0)) -> Bool { GamepadHostPolicy.presses(to, after: from) }
+    let a = PadState(slot: 0, held: [.south])
+    check(press(a) && press(PadState(slot: 0, held: [.up])), "a button or the D-pad down: a press")
+    check(!press(a, a) && !press(.neutral(slot: 0), a), "held on, or let go: none")
+    check(press(PadState(slot: 0, held: [.south, .east]), a), "a second button beside it: a press")
+    check(!press(PadState(slot: 0, lx: 32767, ry: -32767)), "a stick: none")
+    check(press(PadState(slot: 0, lt: 40000)) && press(PadState(slot: 0, rt: 40000)) && !press(PadState(slot: 0, rt: 65535), PadState(slot: 0, rt: 40000))
+          && !press(PadState(slot: 0, lt: Gamepad.triggerHeld)), "a trigger past 5 %: a press, once")
+}
+
 // MARK: PadWatch: each element in the log as it changes
 do {
     var w = PadWatch()

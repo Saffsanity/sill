@@ -265,6 +265,9 @@ MUTANTS = [
      "                              virtualDesktopApps: nil)"),
     ("AQ-VA12 the apps reported as the Virtual Desktop's switch", H + "DeviceSettings.swift",
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
+    # Follow apps in full screen (HostConfig.followsFullScreenApps): on by default, the Mac's alone.
+    ("AQ-FF1 off by default", H + "HostConfig.swift", "package var followsFullScreenApps = true", "package var followsFullScreenApps = false"),
+    ("AQ-FF2 its change unnamed", H + "HostConfig.swift", "        if followsFullScreenApps != new.followsFullScreenApps {", "        if false {"),
     # Fill the Picture (issue #518; HostConfig.fillPicture): on by default, any device's to set.
     ("AQ-F1 off by default", H + "HostConfig.swift", "package var fillPicture = true", "package var fillPicture = false"),
     ("AQ-F2 its change unnamed", H + "HostConfig.swift", "        if fillPicture != new.fillPicture { parts.append(", "        if false { parts.append("),

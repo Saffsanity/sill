@@ -136,6 +136,28 @@ M = [
     ("C8 asked though it is there", P, "            if onScreen { return .here }\n", ""),
     ("C9 given up a second early", P, "static let all = 2.5", "static let all = 1.5"),
     ("C10 the other asked sooner", P, "static let first = 1.0", "static let first = 0.3"),
+    # An app in full screen that brings another one forward (2026-12-25).
+    ("H1 5 s after the input", P, "static let within = 4.0", "static let within = 5.0"),
+    ("H2 whatever the input's age", P, "guard let input, came - input <= Self.within else", "guard let input else"),
+    ("H3 the switch ignored", P, "            guard on else { return .stays(other.window, .off) }\n", ""),
+    ("H4 on another display", P, "$0.pid != watched.pid && $0.display == display", "$0.pid != watched.pid"),
+    ("H5 another window of the same app", P, "$0.pid != watched.pid && $0.display == display", "$0.display == display"),
+    ("H6 beside the one that shows still", P, "            if watched.onScreen {\n                shown =", "            if watched.onScreen, others.isEmpty {\n                shown ="),
+    ("H7 judged at every look", P, "            shown = nil; untitled = nil\n            judged = watched.window\n", ""),
+    ("H8 never judged again", P, "                judged = nil; untitled = nil\n", "                return nil\n"),
+    ("H9 one that never came", P, "guard watched.pictured, judged != watched.window else { return nil }", "guard judged != watched.window else { return nil }"),
+    ("H10 only one a look had on a screen", P, "guard watched.pictured, judged != watched.window else { return nil }", "return nil"),
+    ("H11 a desktop between ends it at once", P, "if let shown, now - shown.at > Self.within {", "if let shown, now > shown.at {"),
+    ("H12 a desktop between never ends it", P, "if let shown, now - shown.at > Self.within {", "if let shown, now < shown.at {"),
+    ("H13 macOS's own window followed", P, "            if !other.titled {\n", "            if false {\n"),
+    ("H14 an untitled one timed from its second look", P, "                came = seen.at\n", "                _ = seen.at\n"),
+    ("H15 the one in front not asked", P, "if (a.pid == front) != (b.pid == front) { return b.pid == front }", ""),
+    ("H16 the smaller of two", P, ": a.size < b.size\n", ": a.size > b.size\n"),
+    ("H17 out of full screen, and judged", P, "guard let watched, let display = watched.display else {", "guard let watched, let display = watched.display ?? others.first?.display else {"),
+    ("H18 raised by Sill", H, "await select(.window(id), why: .broughtForward(", "await select(.window(id), bringForward: true, why: .broughtForward("),
+    ("H19 the first one's picture made again first", H, "        if followsBroughtApp() { return }\n", ""),
+    ("H20 a move of the pointer is input", H, "case .buttonDown, .buttonUp, .keyDown, .text: pressedAt[device]", "case .pointerMove, .buttonDown, .buttonUp, .keyDown, .text: pressedAt[device]"),
+    ("H21 while a button in another Space is pressed", H, "!goingBack, !pressingElsewhere, lockAllowed.windows", "!goingBack, lockAllowed.windows"),
 ]
 
 

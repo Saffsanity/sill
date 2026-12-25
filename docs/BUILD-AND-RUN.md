@@ -198,7 +198,7 @@ virtualDisplay, directWireless, sendAudio, shareClipboard, shareClipboardImages,
 darkenHidesPointer, darkenCoversDrops, darkenVoiceOverLocks, lockNotAfterUnlockHere, darkenSilencesSpeakers (off unless set), deviceCamera (Use iPhone and iPad cameras, off unless set), cameraFillsUpright (Crop an upright picture to fill the frame, on unless set), updateCheck,
 showPairingWindowToScreenSharing, virtualDesktop, virtualDesktopSize (device, main or WxH@S),
 virtualDesktopHz (0, 30, 60, 120), virtualDesktopApps (Open Apps on the Virtual Desktop, on unless set), virtualDesktopWait
-(5 or 30: Keep it after no device shows it, 5 unless set), fillPicture (Fill the picture, on unless set), deviceControllers (Use iPhone and iPad controllers, off
+(5 or 30: Keep it after no device shows it, 5 unless set), fillPicture (Fill the picture, on unless set), followsFullScreenApps (Follow apps in full screen, on unless set), deviceControllers (Use iPhone and iPad controllers, off
 unless set); cameraExtensionBuild, the Sill Camera build this Mac's Sill last activated; menuBarIconFollows (Match the menu bar icon to your iPhone or
 iPad, on unless set), menuBarIcon (the one chosen while it is off, by AppIconChoice's name: `retroBlue`), deviceIcons (what each
 paired device last said, "5KD2Q7 retroSunshine", the last one at the end; read, never set by hand); the update check keeps

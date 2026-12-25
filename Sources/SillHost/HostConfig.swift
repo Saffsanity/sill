@@ -298,6 +298,13 @@ package struct HostConfig: Equatable, Sendable {
     /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
     package var fillPicture = true
 
+    /// Follow apps in full screen (Noah, 2026-12-25; FullScreenPick.Handover): an app that streams from the Mac's full screen
+    /// brings another app's forward just after a device's own tap, key or button, and the stream goes to that one. On in
+    /// both `standard` and `app`. The Mac's alone, as `shareFiles`: absent from StreamSettings, HostSettingsChange and
+    /// DeviceSettings, so no device changes it. Read at each look: a change restarts nothing. Set after `init`, as
+    /// `fillPicture` is.
+    package var followsFullScreenApps = true
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
@@ -524,6 +531,9 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
         }
         if fillPicture != new.fillPicture { parts.append("fill the picture \(onOff(fillPicture)) → \(onOff(new.fillPicture))") }
+        if followsFullScreenApps != new.followsFullScreenApps {
+            parts.append("follow apps in full screen \(onOff(followsFullScreenApps)) → \(onOff(new.followsFullScreenApps))")
+        }
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }

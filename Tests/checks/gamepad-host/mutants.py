@@ -26,6 +26,10 @@ MUTANTS = [
     ("a reconnect makes a new player", P, "if let i = players.firstIndex(where: { $0.key == key && $0.slot == slot }) {\n            players[i].session = session",
      "if let i = players.firstIndex(where: { $0.session == session && $0.slot == slot }) {\n            players[i].session = session"),
     ("a reconnect keeps the grace", P, "            players[i].goneAt = nil\n", ""),
+    # A person's press
+    ("held on is a press", P, ".subtracting(was.held).isEmpty\n", ".isEmpty\n"),
+    ("a trigger is none", P, "            || state.lt > Gamepad.triggerHeld && was.lt <= Gamepad.triggerHeld || state.rt > Gamepad.triggerHeld && was.rt <= Gamepad.triggerHeld\n", ""),
+    ("a trigger held on is a press", P, " && was.rt <= Gamepad.triggerHeld\n", "\n"),
     # Reports
     ("taps dropped", P, "            if !state.tapped.isEmpty {", "            if false {"),
     ("a tap's up skipped", P, "for s in [down, up] where s != players[i].state {", "for s in [down] where s != players[i].state {"),

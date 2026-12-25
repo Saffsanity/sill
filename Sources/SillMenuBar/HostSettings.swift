@@ -69,6 +69,7 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let fillPicture = "fillPicture"
+        static let followsFullScreenApps = "followsFullScreenApps"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
@@ -358,6 +359,8 @@ final class HostSettings {
             Key.virtualDesktopApps: base.virtualDesktopApps,
             // On, like the CLI (issue #518): an app that can't go as small as the picture fills it; a saved key wins.
             Key.fillPicture: base.fillPicture,
+            // On, like the CLI (Noah, 2026-12-25): the device follows from one app in full screen to the one it brings forward.
+            Key.followsFullScreenApps: base.followsFullScreenApps,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
@@ -439,6 +442,7 @@ final class HostSettings {
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera),
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
+        saved.followsFullScreenApps = defaults.bool(forKey: Key.followsFullScreenApps)
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         let unusedSince = defaults.double(forKey: Key.directUnusedSince)
@@ -499,6 +503,9 @@ final class HostSettings {
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
         if config.fillPicture != old.fillPicture { defaults.set(config.fillPicture, forKey: Key.fillPicture) }
+        if config.followsFullScreenApps != old.followsFullScreenApps {
+            defaults.set(config.followsFullScreenApps, forKey: Key.followsFullScreenApps)
+        }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }

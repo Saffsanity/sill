@@ -1070,6 +1070,18 @@ last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
 Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
 window in full screen, not a window." `SillHost --print-windows` prints what the
 list makes of this Mac's windows and Spaces, read only and without titles.
+
+When that app brings another app's window forward, in full screen on the same
+display, at most 4 s after a device's own tap, key or controller button, the
+stream goes to that window (`FullScreenPick.Handover`; Noah, 2026-12-25), with
+nothing raised by Sill: "Full screen: Slay the Spire 2 came forward in full
+screen over Steam Helper, 1.5 s after Noah’s iPhone Duo's input; it streams
+now.", then the lines of a pick. Otherwise the device stays on what it picked,
+with one line that says why: "…, which streams on: no device sent a tap, a key
+or a button." (or how long ago the last was, or that the switch is off). The
+switch is "Follow apps in full screen" in Settings › Displays, on by default.
+Moves, scrolls and a controller's sticks are no such input.
+
 ## A sleeping display
 
 While the Mac's display is asleep (the Mac idle, or locked) macOS draws nothing
