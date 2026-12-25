@@ -173,6 +173,15 @@ M = [
     (S, "NA a typed address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.addresses.isEmpty || !remembered(mac, now: now).isEmpty"),
     (S, "NA a remembered address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.allAddresses.isEmpty"),
     (S, "NA one remembered too long is one", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.allAddresses.isEmpty || mac.rememberedAddresses != nil"),
+    # A Mac whose router did not say its internet address: its IPv6 address alone (#511's second half, 2026-12-25).
+    (R, "V6 its words for any address that did not answer", "if c.isIPv6, onlyIPv6 {", "if onlyIPv6 {"),
+    (R, "V6 its words though the dial had another way in", "if c.isIPv6, onlyIPv6 {", "if c.isIPv6 {"),
+    (R, "V6 its words never said", "if c.isIPv6, onlyIPv6 {", "if false {"),
+    (R, "V6 where the address goes left out", " In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once.\"", "\""),
+    (R, "V6 an IPv4 address beside it overlooked", "return !internet.isEmpty && internet.allSatisfy { $0.host.contains(\":\") }", "return internet.contains { $0.host.contains(\":\") }"),
+    (R, "V6 no internet address at all counts", "return !internet.isEmpty && internet.allSatisfy { $0.host.contains(\":\") }", "return internet.allSatisfy { $0.host.contains(\":\") }"),
+    (R, "V6 a VPN's address taken for a way in from the internet", "addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }", "addresses.filter { $0.kind == MacAddress.internet }"),
+    (R, "V6 a home network's address taken for one", "addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }", "addresses.filter { !RemoteDialPolicy.isVPNAddress($0.host) }"),
 ]
 caught = 0
 for f, name, old, new in M:
