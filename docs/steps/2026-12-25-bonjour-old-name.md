@@ -12,3 +12,5 @@ a rename gave up. With nothing registered a removal starts the tries as before.
 Verified: `service-refresh` (the rule and its wiring in StreamServer.swift), StreamServer.swift type-checked with its module.
 Not verified: the new mutants (listed, patterns found once each; heavy work waited for Noah's test); in which order macOS
 sends the two, which is likely and was not seen.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; every mutant of `service-refresh`, 54 of 54.
