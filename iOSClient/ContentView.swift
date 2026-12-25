@@ -513,7 +513,10 @@ struct ContentView: View {
 ///   right and A and RT held, so a photo shows the controls lit. `-SillTouchPadNote STATE` stands in for the Mac's word on
 ///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
 ///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its
-///   side (TouchPadLayout.Side), `row` without it.
+///   side (TouchPadLayout.Side), `row` without it. `-SillTouchPadWay up|upright|right|downright|down|downleft|left|upleft`: that way
+///   of its D-pad held.
+/// * `-SillPads 0|1|2` — Settings' Connected Controllers as with that many real controllers (PadsDemo): made up, nothing connected or
+///   sent.
 /// * `-SillPadDemo 1` — with `-Sill.gameController 1`: a controller of GameController's own making (hidden), handed to
 ///   Sill as a real one is, with A, RB, the right trigger and the left stick held (PadStandIn).
 /// * `-SillFullScreen 1` — full screen (docs/full-screen-plan.md): Sill's controls hidden from the start, the

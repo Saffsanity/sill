@@ -22,7 +22,8 @@ device keeps working with Macs from the first public build on, or each says why
   host whose list says `gamepads` 1, type 4 host → device only to a device whose hello says `gamepads` 1, type 3 kept
   for rumble; type 1's binary layout and its 88-byte cap, the button bits, PadList's and PadStatus's fields and the
   states' words; PadList's `kind` `touch` and `has` `attached`, 2026-12-20, read as `other` and ignored by a host
-  before them), once a public build carries it; 29 to 31, 33 and 35 to 42 stay
+  before them; PadList's `combined` and a pad's `parts`, 2026-12-25, left out unless the device combines its controllers and
+  skipped by a host before them, to which the device then has one controller), once a public build carries it; 29 to 31, 33 and 35 to 42 stay
   free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
   list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
   first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own

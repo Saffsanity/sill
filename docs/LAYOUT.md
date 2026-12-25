@@ -237,7 +237,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sits in HostSettings.swift; pure, `Tests/checks/camera-wire`.
   `Gamepad.swift` — kind 55, game controllers (docs/game-controller-plan.md §8): `PadButtons` (bits by
   position), `PadState`, `PadStates` (type 1, binary, device → host, 88 bytes at most), `PadList` (type 2, JSON,
-  the controllers attached), `PadStatus` (type 4, JSON, host → device: why taken or refused, and the players);
+  the controllers attached; `parts` and `combined` while Combine Controllers makes them one), `PadStatus` (type 4, JSON, host → device: why taken or refused, and the players);
   type 3 is kept for rumble. `Gamepad.read` never traps. `Hello.gamepads` and `WindowList.gamepads` say who takes
   it (`Tests/checks/gamepad-wire`).
 - `Sources/StreamProtocol/UnlockTyping.swift` — kind 51, Unlock with Face ID or Touch ID (docs/unlock-biometric-plan.md;
@@ -1029,7 +1029,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Devices' game controllers (docs/game-controller-plan.md §7): `PadHub` (kind 55 off the network queue onto
   `sill.pad`, user-interactive, never `onMessage`; the main actor pushes the switch, the lock and the sessions),
   `GamepadHostPolicy` (pure: taken or refused, players 1–4 by paired key and slot, taps, the 1 s watchdog, the
-  10 s grace, the lock, rates; `PadCopy`, the log's words), `PadIdentity` (pure: which controller the
+  10 s grace, one player for a device that combines its controllers, the lock, rates; `PadCopy`, the log's words), `PadIdentity` (pure: which controller the
   Mac makes, an Xbox Wireless Controller called "Sill controller" unless the defaults key `SillControllerIdentity` names
   another; `PadChoice`, that key's word or Sill's own choice, and what is made instead where macOS does not call the connection
   Bluetooth; `XboxReports`, that controller's own descriptor and 17-byte report; `XboxCableReports`, its states as on a
@@ -2417,15 +2417,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
   `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
-  while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
+  while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; all controllers as
+  one, `Combiner`, `union` and `list` (Combine Controllers); Settings' Connected Controllers, `rows`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
   `StreamClient+Gamepad` (`PadReader`: every controller, Bluetooth or wired, read once for every window, report by report
   from GameController's buffered input on `sill.pad`; `GamepadLink`, a window's: those reports
   and the touch controller's states, sent through
   `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
-  `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
+  `Sill.gameController`, off, and `Sill.combineControllers`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
   fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the picture and the
-  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
+  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways and what lights for each (`dpadLight`), L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
   `TouchPadRoom` (pure: where the touch controller stands on every screen, the same in and out of Full Screen, what it
   keeps clear of there, from edge to edge on the Duo's cover but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
   `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it is on,

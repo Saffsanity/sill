@@ -305,7 +305,7 @@ def combined(out):
         said = [l for _, l in h.lines if re.search(r"Test pads: player \d (made|removed)|^Controllers: ", l)]
         def at(pattern): return next((i for i, l in enumerate(said) if re.search(pattern, l)), None)
         first, gone, both = at("player 2 made"), at("Test pads: player 2 removed"), at("’s Touch Controller \\+ DualSense is player 1\\.")
-        verdict(None not in (first, gone, both) and first < gone < both and not h.all("Test pads: player 1 removed at|^Test pads: player 1 removed$") [1:],
+        verdict(None not in (first, gone, both) and first < gone < both and len(h.all("Test pads: player 1 made")) == 1,
                 "combined: player 2 goes, player 1 stays and is both")
         verdict(h.all(f"Test pads: player 1 report {A_HELD}") != [], "the one state reaches player 1")
         verdict(len(h.all("Test pads: player 2 made")) == 2, "each its own again: player 2 made again")

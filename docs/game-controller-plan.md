@@ -390,4 +390,36 @@ this Mac and Apple's pages:
   Control Center switch; it may not come on at all from the App Store while Sill's category is not Games, and whether
   App Review accepts the key in an app that is not a game is not known; (b) leave it out, as now: Game Mode stays off. Not added until he picks.
 
+## 13. Combine Controllers and Connected Controllers (2026-12-25)
 
+Noah, 2026-12-24: "With the double sending, won't some games detect 2 controllers or no?" … "What if virtual controller is enabled
+and a Bluetooth controller is also connected? Do they overlap or do you get 2 users?" … "Make it a toggle in controller settings off
+by default and show connected controllers in the controllers settings page."
+
+**The answer, as it is with the switch off:** two players. Each controller connected to the device, and the touch controller, is a slot
+of the device's four and a game controller of its own on the Mac, player 1 to 4 in the order they came. A game for one player usually
+listens to player 1 alone. (Steam's reports, §3c, are two forms of one controller's state, not two controllers.)
+
+**Combine Controllers** (Settings › Game Controllers, `Sill.combineControllers`, off): all of them are one player.
+- A button is held while any of them holds it. A trigger is pulled as far as the one pulled furthest.
+- **Two sticks pushed at once:** the one further from its centre counts, whole, never a sum or a mixture; the left and the right
+  stick each for itself. Pushed exactly alike, the controller that came first.
+- One of them unplugged, or the touch controller turned off, lets go of its own buttons alone; the player stays.
+- Turned on or off in a game, what is held goes on under the new players. On: the device's other players go at once, so that the game
+  is not left with a second controller nobody holds (a player is otherwise kept while its device is connected, §3c).
+
+**Where it is made: on the device** (`GamepadPolicy.Combiner`), before anything is sent. So it works with every Mac that takes
+controllers, and there is no Mac for which the switch has to be unavailable. The wire gets two optional fields in the list
+(type 2): `combined`, by which this Mac lets the other players go at once, and `parts`, the names for the Mac's Settings and log. A Mac
+before them skips both: it has one controller of the device's, by the name "Combined Controllers", and lets the other go because it left the list.
+
+**Connected Controllers**, on the same page, nothing when there is none: each controller iOS reports, whether Game Controller is on or
+not, with "Player 1" to "Player 4", "Player 1, combined" where others are the same one, or "Not in use" (its switch is off, or the Mac
+has none of it, the reason standing under the switch), and what it reads now, live. The touch controller while its switch is on; just
+turned on it "Joins when Settings closes.", since it has no slot before it shows. One Sill cannot read says so. The Mac's Settings ›
+Streaming names the same players: "Player 1: iPad (Touch Controller + Xbox Wireless Controller)."
+
+**The D-pad's light** (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make them
+smaller when selected, if that makes sense"): each arm lit from its end to the middle of the cross, so the two of a diagonal lay on one
+another there and that part was brighter. What is lit is now one shape, and no part of it is lit twice (`TouchPadLayout.dpadLight`).
+Nothing else of the layout moved.

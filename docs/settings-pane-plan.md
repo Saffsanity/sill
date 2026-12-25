@@ -209,7 +209,7 @@ app's own, then "settings looks good go for it".
   | Sound, Camera and Microphone | Send Audio with Mute; This iPad: Share Camera with Front or Back and Mirror Camera, Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
   | Keyboard and Dictation | Keyboard for Text Fields, Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Keyboard When Apps Opens, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
-  | Game Controllers | Game Controller, Touch Controller |
+  | Game Controllers | Game Controller, Touch Controller, Combine Controllers, Connected Controllers |
   | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |
   | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |

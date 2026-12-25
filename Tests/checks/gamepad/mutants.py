@@ -132,8 +132,8 @@ MUTANTS = [
     ("the readout's y unsigned", '.replacingOccurrences(of: "-", with: "−")', '.replacingOccurrences(of: "-", with: "")'),
     ("the readout says nothing when at rest", '[held.isEmpty ? "Nothing pressed" : held.joined(separator: " "),', '[held.joined(separator: " "),'),
     ("the readout's time when there is none", "if let ms, ms.isFinite, ms >= 0 {", "if let ms {"),
-    ("a controller line without its player", 'playerIndex(player).map { "\\(name) · Player \\($0 + 1)" } ?? name', "name"),
-    ("a controller line one player off", 'playerIndex(player).map { "\\(name) · Player \\($0 + 1)" } ?? name', 'playerIndex(player).map { "\\(name) · Player \\($0)" } ?? name'),
+    ("a controller one player off", 'return "Player \\(n + 1)" +', 'return "Player \\(n)" +'),
+    ("combined not said", '(together ? ", combined" : "")', '""'),
 ]
 T = "iOSClient/TouchPadLayout.swift"
 MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still reach the Mac",
@@ -250,8 +250,6 @@ W = "iOSClient/TouchPadRoom.swift"
 MUTANTS += [(F, *m) for m in [
     ("why no game has it left out of the touch controller's footnote", "        guard on, let waiting else { return what }\n        return waiting", "        guard on, let waiting, false else { return what }\n        return waiting"),
     ("why said with the touch controller off", "        guard on, let waiting else { return what }", "        guard let waiting else { return what }"),
-    ("why said twice", "pads || (touch && waiting == nil)", "pads || touch"),
-    ("the touch controller's line lost", "pads || (touch && waiting == nil)", "pads"),
 ]] + [(W, *m) for m in [
     # One place, in and out of Full Screen (Noah, 2026-12-22)
     ("Full Screen's place the whole screen", "            guard hidden else { return CGRect(origin: .zero, size: size) }\n            return CGRect(x: safe.left, y: safe.top, width: max(0, size.width - safe.left - safe.right), height: max(0, size.height - safe.top))",
