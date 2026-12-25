@@ -9239,10 +9239,18 @@ package final class StreamCoordinator {
                                         widthMM: Double(mm.width), heightMM: Double(mm.height))
     }
 
+    /// Whether another app's window lies over the streamed one where `event` lands. On the stage and in the Mac's full screen
+    /// nothing of another app stays in front (raiseIfInteracting).
+    private func anotherAppCovers(_ event: InputEvent) -> Bool {
+        guard case .window(let id) = active, !(virtualDisplay && stage.isStaged), asItIs == nil,
+              let point = injectorProbePoint(event), let cover = Self.topmostWindow(at: point), cover.id != id else { return false }
+        return cover.pid != catalog.window(id: id)?.owningApplication?.processID
+    }
+
     /// A device's fingers (kind 57), from a paired device alone: a touchscreen reaches further than a posted click. A finger
     /// that lands goes by kind 8's rules as the press it amounts to: it wakes a display that reads asleep and does no more, it
-    /// closes a view a gesture opened, and it brings the window streamed forward. Where the window is on its way, this touch
-    /// only brings it: the touchscreen's touches land on whatever is in front.
+    /// closes a view a gesture opened, and it brings the window streamed forward. Where another app's window lies over it there,
+    /// or it is on its way from another Space, this touch only brings it: a touchscreen's touches land on whatever is in front.
     private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
         let id = ObjectIdentifier(connection)
         guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
@@ -9261,8 +9269,9 @@ package final class StreamCoordinator {
             } else {
                 pushNativeTouch()       // where the display is now, and whether it is dark
                 gestureChords.input(Self.gestureInput(press))
+                let covered = !synthetic && anotherAppCovers(press)
                 if !synthetic { raiseIfInteracting(press) }
-                if landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
+                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
             }
         } else if let f = first {
             if fingers.count > 1 { touching[id]?.one = false }
