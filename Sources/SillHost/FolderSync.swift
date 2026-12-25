@@ -63,6 +63,8 @@ package final class FolderSync {
         var logged = false
         /// The round's files to it waited for a person's transfer to it: ask once that one ends (`personDone`).
         var afterPerson = false
+        /// It waited while the folder was read: its next listing is planned, whatever came or does not read since.
+        var readFor = false
         /// When its last listing was taken (`listWait`), and the refusal the log last said of it, with when.
         var listedAt: Double?
         var refusal: (why: FileReason, at: Double)?
@@ -76,6 +78,10 @@ package final class FolderSync {
     private var lastSignature: Int?
     private var timer: DispatchSourceTimer?
     private let testLog: Bool
+    /// The folder's new files being read, a slice at a time, for the devices that wait for it (`readFirst`).
+    private var reading: (ahead: SyncDisk.Ahead, depth: Int, waiting: Set<ObjectIdentifier>)?
+    /// How long a slice reads, in seconds (one file at least). TEST ONLY: the file-hub check's own.
+    var slice = 1.0
     /// A kind 49 to a device.
     var send: (FileTransfer, NWConnection) -> Void = { _, _ in }
     /// The Mac's files to a device (FileHub's sync offer); false when none was offered (a transfer of that
@@ -97,6 +103,7 @@ package final class FolderSync {
         places = new
         disk = SyncDisk(folder: new.folder)
         devices = [:]
+        reading = nil
         lastSignature = nil
     }
 
@@ -134,6 +141,14 @@ package final class FolderSync {
         // Folders inside it only with a device whose hello said it takes them and whose listing went that deep
         // (docs/files-sync-plan.md §11): any other round is the top level alone, as before them.
         let depth = SyncPolicy.roundDepth(hello: peer.takesFolders ? SyncPolicy.folders : SyncPolicy.generation, listed: t.depth)
+        let waited = dev.readFor
+        dev.readFor = false
+        guard waited || readFirst(id, depth: depth) else {
+            connections[id] = c
+            devices[id] = dev
+            send(.syncRefused(.busy), c)
+            return
+        }
         let mine = disk.list(depth: depth)
         // More items than a listing holds: which are listed would shift, so an item missing from it is not one deleted.
         // A file that is too big or cannot be read now is held back by name instead (the plan leaves it alone).
@@ -188,6 +203,42 @@ package final class FolderSync {
         startTimer()
     }
 
+    /// Whether the folder's files are read, so that a listing of it is quick. The queue is every file transfer's: a person's,
+    /// and the lock's stop of it, waited until 2026-12-25 for all of tens of gigabytes put into the folder at once, and a
+    /// transfer without progress for 30 s ends. So they are read a slice at a time with the queue's other work between, and
+    /// the device, told `busy` meanwhile (its line says Syncing), is asked to list again once they are.
+    private func readFirst(_ id: ObjectIdentifier, depth: Int) -> Bool {
+        if var r = reading {
+            r.waiting.insert(id)
+            r.depth = max(r.depth, depth)
+            reading = r
+            return false
+        }
+        var ahead = SyncDisk.Ahead()
+        if disk.readAhead(&ahead, depth: depth, seconds: slice) { return true }
+        reading = (ahead, depth, [id])
+        print("Sync: reading the Sill Folder’s new files first.")
+        queue.async { [weak self] in self?.readOn() }
+        return false
+    }
+
+    /// The next slice, or the end: each device that waits is asked to list again.
+    private func readOn() {
+        guard var r = reading else { return }
+        reading = nil
+        r.waiting = r.waiting.filter { devices[$0] != nil }
+        guard !r.waiting.isEmpty else { return }        // nobody waits any more: what is read stays read
+        guard disk.readAhead(&r.ahead, depth: r.depth, seconds: slice) else {
+            reading = r
+            queue.async { [weak self] in self?.readOn() }
+            return
+        }
+        for id in r.waiting {
+            devices[id]?.readFor = true
+            if let c = connections[id] { send(.syncAsk, c) }
+        }
+    }
+
     /// The device's sync offer: each file one the round asked for (SyncPolicy.admits), with its move; nil refuses it.
     func admit(_ o: FilePolicy.Offer, from id: ObjectIdentifier) -> [UInt32: SyncMove]? {
         guard var dev = devices[id], var r = dev.round, r.pulling, !r.offered, let moves = SyncPolicy.admits(o, pull: r.pull) else { return nil }
@@ -232,6 +283,7 @@ package final class FolderSync {
     func stopAll() {
         devices = [:]
         connections = [:]
+        reading = nil
         stopTimer()
     }
 

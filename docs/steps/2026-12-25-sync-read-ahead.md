@@ -1,0 +1,13 @@
+**Reading a large Sill Folder no longer holds up every other file transfer (2026-12-25, branch `sync-read-ahead` from main at 91f081a).**
+
+Found by the review of the Mac app of 2026-12-21 (host finding 11), still in main. The Mac reads the Sill Folder on the
+queue that carries every file transfer. With tens of gigabytes put into it at once, a device's listing had all of it read
+in one go; a person's transfer meanwhile stood still, and one without progress for 30 s ends. The stop that a lock asks
+for waited too.
+
+Now what is not read yet is read a second at a time with the queue's other work between (docs/files-sync-plan.md §4).
+Nothing new on the wire: `busy` and `syncAsk` are what a device already takes. The longest anything waits is one file
+(2 GB at most) and a second. On the device nothing changes: it keeps no hashes, and reads its folder at each listing.
+
+Verified: `file-hub` (the new part, with slices of one file), `device-files` and `folder-sync` as they were. Not verified:
+the eight new mutants (listed, patterns found once each; heavy work waited for Noah's test), and a folder of tens of gigabytes.
