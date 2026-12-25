@@ -41,8 +41,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Sill 會掃描 Mac 上的配對碼，以與其配對。"
+            "state": "needs_review",
+            "value": "Sill 需要使用相機掃描 Mac 上的配對碼。"
           }
         }
       }

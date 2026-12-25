@@ -1462,8 +1462,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
+            "state": "needs_review",
+            "value": "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他 App 貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -2503,8 +2503,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。裝置用「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
+            "state": "needs_review",
+            "value": "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
           }
         }
       }
@@ -2585,8 +2585,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "裝置已透過 USB 連接線自動配對，今後也可透過 Wi‑Fi 或附近的直接連線方式連線。"
+            "state": "needs_review",
+            "value": "裝置已透過 USB 連接線自動配對，今後也可透過 Wi‑Fi 連線，或在附近直接連線。"
           }
         }
       }
@@ -3899,8 +3899,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "裝置接著連接線時，只要提出要求就會自動再次配對。要擋下它，請拔掉連接線。"
+            "state": "needs_review",
+            "value": "只要裝置仍接著連接線，提出要求時就會自動重新配對。若要避免重新配對，請拔掉連接線。"
           }
         }
       }
@@ -3953,8 +3953,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "連接埠 %@ 由「AirPlay接收器」使用，請選擇其他連接埠。"
+            "state": "needs_review",
+            "value": "連接埠 %@ 由「AirPlay 接收器」使用，請選擇其他連接埠。"
           }
         }
       }
@@ -4688,8 +4688,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "請在「隱私權與安全性」的「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
+            "state": "needs_review",
+            "value": "請在「隱私權與安全性」的「從其他 App 貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -5422,8 +5422,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "在這裡拷貝的文字可以貼到已連線的 iPhone 或 iPad，裝置用「貼上」傳來的文字會放進這部 Mac 的剪貼板。"
+            "state": "needs_review",
+            "value": "在這裡拷貝的文字可以貼到已連線的 iPhone 或 iPad，從裝置按「貼上」傳來的文字會放進這部 Mac 的剪貼板。"
           }
         }
       }
