@@ -42,6 +42,9 @@ given up on a phone: F1 stands where the pages put it.
 
 **With #659 (`sim-fix-keyrow`).** It works out no N of its own: `Pinned` and `Strip` are untouched there, it gives F1 to F12's page of
 the halves without Mic and Camera a Keyboard cap (`FunctionLine`) and puts Keyboard last. Both are still whole pages.
+The two merged on paper (`git merge-tree`): the rules merge by themselves and the merged check passes (326). Four places conflict,
+all words: `KeyRow`'s comment, docs/BUILD-AND-RUN.md, docs/LAYOUT.md and the check's README. Take this branch's words for how the row moves and that one's
+for Keyboard. `laptop-keyboard-bar` merges clean.
 
 Verified: `Tests/checks/phone-key-row`, 223 pass: every width from 300 to 599.5 pt and the halves' from 572 to 1,400, his row, a
 flick from every page and between two, the dots, the page kept, right to left, 20,000 random slides. The three changed app files
