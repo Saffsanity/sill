@@ -3527,7 +3527,7 @@ package final class StreamCoordinator {
               let target = viewportFitSize else { return nil }
         if let hold = stageHold, hold.matches(window.windowID, owner: window.owningApplication?.processID) {
             if hold.blocksFitting(to: target) { return nil }
-            stageHold = nil
+            if hold.endsWithFit { stageHold = nil }
         }
         let current = Self.liveBounds(of: window.windowID)?.size ?? window.frame.size
         if abs(current.width - target.width) <= 2, abs(current.height - target.height) <= 2 { return nil }
@@ -3614,9 +3614,11 @@ package final class StreamCoordinator {
         if retryStage, virtualDisplay, stage.disabledReason == nil, lockAllowed.virtualDisplay,
            case .window(let id) = active {
             let owner = catalog.window(id: id)?.owningApplication?.processID ?? streamedPID?.pid
-            if let hold = stageHold, hold.matches(id, owner: owner), hold.blocksStaging { return }
-            await select(active)
-            return
+            // One that would not go to Sill's display is not tried again for a turn or a text size: fitted where it is, below.
+            if !(stageHold.map { $0.matches(id, owner: owner) && $0.blocksStaging } ?? false) {
+                await select(active)
+                return
+            }
         }
         // A locked Mac sizes no window (LockPolicy): the one streaming at the lock gives way to the placeholder.
         // Nor does the off-console view (Accessibility acts in a session nobody at the device can use).
