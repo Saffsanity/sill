@@ -1,4 +1,4 @@
-// CaptureRestart and AnswerWithin (Sources/SillHost) on their own: when macOS stops the screen capture by itself, the
+// CaptureRestart, AnswerWithin and CaptureStart (Sources/SillHost) on their own: when macOS stops the screen capture by itself, the
 // host starts again what streamed (a Mac mini's capture stopped by the system, then its connection to the capture
 // service interrupted, and nothing streamed for 4 h 40 min, 2026-11-29, a report by mail; issue #318's comment of the
 // same day, a capture stopped six times in 20 minutes), and a framework call waited for at most so long.
@@ -11,6 +11,7 @@
 // at its edge; what the lock, no device and quitting do; a pick of the same source and of another; a change of the
 // displays after giving up and while no display is on; the menu's words in every phase; the TEST ONLY script's grammar,
 // its limits and its line; the bounded wait in real time (an answer, an error, none, a late one said once, two answers);
+// a stop at every moment of a start (#646), and 20,000 random orders of two streams' calls in which none is lost;
 // then 20,000 random runs against the rule's nine properties:
 //   R1 never more than six tries in a count; R2 each try's wait is the schedule's for its number (a change of the
 //   displays: at once); R3 a person's stop or a refused permission never plans a try, nor does the lock, no device or a
@@ -104,7 +105,7 @@ eq(r.note, nil, "the menu's words gone")
 eq(r.started(at: 100.71), D(), "the capture's own start a moment later: nothing more said")
 eq(r.tried(.started, context: ctx(), at: 100.72), D(), "an outcome after the plan ended: nothing")
 
-// The same with the start's own report first (WindowCapture.onStarted hops to the main actor before the try's end).
+// The same with the start's own report first (the coordinator says it as it commits the start, before the try's end).
 r = R()
 _ = r.stopped(.system, code: nil, wanted: .window(77), what: "Safari — Apple", context: ctx(), at: 0)
 (n, early) = r.due(plan: r.plan, context: ctx(), at: 0.25)
@@ -498,6 +499,117 @@ got = try? await AnswerWithin.wait(seconds: 0.3, what: "x") { (answer: @escaping
 eq(got, 1, "two answers: the first wins")
 try? await Task.sleep(nanoseconds: 500_000_000)
 eq(seconds.all, [], "no late call for an answer that came before the wait ran out")
+
+// MARK: A stop at every moment of a start (CaptureStart, #645, #646)
+
+final class Stream {}
+struct Stopped: Error, Equatable { var code: Int }
+/// What a stop was, in a word, `fail` called as WindowCapture calls it.
+func said(_ s: CaptureStart<Stream>.Stop, _ e: Error) -> String {
+    switch s {
+    case .replaced: return "replaced"
+    case .starting(let fail): fail(e); return "starting"
+    case .running: return "running"
+    }
+}
+/// How `commit` ended: "holds", a stop's code, or "taken away".
+func committed(_ c: inout CaptureStart<Stream>) -> String {
+    do { try c.commit(); return "holds" } catch let e as Stopped { return "stopped \(e.code)" } catch is CancellationError { return "taken away" } catch { return "\(error)" }
+}
+do {
+    let a = Stream(), b = Stream()
+    // One start as WindowCapture makes it: `answers` is ScreenCaptureKit's, `then` runs once it has answered.
+    func start(_ c: inout CaptureStart<Stream>, _ s: Stream, before: Bool, after: Bool) async -> String {
+        var run = c
+        let r: String
+        do {
+            try await AnswerWithin.wait(seconds: 5, what: "a start") { (answer: @escaping (Result<Void, Error>) -> Void) in
+                run.began(s, fail: { answer(.failure($0)) })
+                if before { _ = said(run.stopped(s, Stopped(code: -3821)), Stopped(code: -3821)) }
+                answer(.success(()))
+                if after { _ = said(run.stopped(s, Stopped(code: -3821)), Stopped(code: -3821)) }
+            }
+            r = "answered, " + committed(&run)
+        } catch { run.gaveUp(s); r = "failed \((error as? Stopped)?.code ?? 0)" }
+        c = run
+        return r
+    }
+    var c = CaptureStart<Stream>()
+    eq(await start(&c, a, before: false, after: false), "answered, holds", "a start with no stop holds")
+    check(c.current === a, "its stream is the current one")
+    eq(said(c.stopped(a, Stopped(code: 1)), Stopped(code: 1)), "running", "a stop after commit: the running stream's")
+    check(c.current == nil, "nothing runs then")
+    eq(said(c.stopped(a, Stopped(code: 1)), Stopped(code: 1)), "replaced", "a second stop of it: nothing to do")
+    eq(await start(&c, a, before: true, after: false), "failed -3821", "a stop before macOS answers fails the start, with its own error")
+    check(c.current == nil, "nothing runs after it")
+    eq(await start(&c, a, before: false, after: true), "answered, stopped -3821", "a stop right after macOS answered: commit throws it (#645)")
+    check(c.current == nil, "nothing runs after that either")
+    eq(committed(&c), "taken away", "a second commit never holds")
+    eq(await start(&c, b, before: false, after: false), "answered, holds", "the next start is its own")
+    c.began(a, fail: { _ in })
+    eq(said(c.stopped(b, Stopped(code: 2)), Stopped(code: 2)), "replaced", "a stop of the stream before, during a start: nothing to do")
+    eq(committed(&c), "holds", "and it fails no start")
+    c.began(a, fail: { _ in })
+    check(c.taken() === a, "taken during a start: its stream to stop")
+    check(c.current == nil && c.taken() == nil, "once")
+    eq(committed(&c), "taken away", "its commit does not hold")
+    c.began(a, fail: { _ in }); c.gaveUp(a)
+    eq(said(c.stopped(a, Stopped(code: 3)), Stopped(code: 3)), "replaced", "a stream given up on: its stop is nothing")
+    c.began(b, fail: { _ in }); c.gaveUp(a)
+    check(c.current === b, "giving up on one leaves the next")
+    eq(committed(&c), "holds", "and its start")
+
+    // 20,000 random orders of one start's events: a stop of it is heard exactly once, as the wait's failure, by commit or
+    // as the running stream's, and a commit holds exactly with its stream running.
+    var seed: UInt64 = 645, wrong = 0, false_ = 0, late = 0
+    func below(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }
+    for _ in 0..<20_000 {
+        var c = CaptureStart<Stream>(), waits = true, failed = false, commits = false, stops = 0, heard = 0
+        let s = Stream()
+        c.began(s, fail: { _ in if waits { failed = true } })
+        func commit() {
+            commits = true
+            let live = c.current === s, r = committed(&c)
+            if (r == "holds") != live { false_ += 1 }
+            if r == "stopped 9" { heard += 1; late += 1 }
+        }
+        for _ in 0..<(1 + below(6)) {
+            switch below(3) {
+            case 0:
+                waits = false                       // macOS answers: failing the wait does nothing from here on
+            case 1:
+                let live = c.current === s
+                if live { stops += 1 }
+                let was = said(c.stopped(s, Stopped(code: 9)), Stopped(code: 9))
+                if (was == "replaced") == live { false_ += 1 }
+                if was == "running" { heard += 1 }
+            default:
+                if !waits, !commits { commit() }
+            }
+            if failed { heard += 1; c.gaveUp(s); break }
+        }
+        if !failed, !commits { commit() }           // the coordinator always does, once the start answered
+        if heard != stops { wrong += 1 }
+    }
+    eq(wrong, 0, "20,000 random orders of a start, its stop and its commit: every stop heard exactly once")
+    eq(false_, 0, "a commit holds exactly with its stream running")
+    check(late > 1000, "\(late) of the stops came between macOS's answer and commit")
+}
+
+// The coordinator's half: it commits the capture it started, and awaits nothing before `active` names the source, so
+// a stop after the commit finds what streamed.
+do {
+    let path = ProcessInfo.processInfo.environment["SILL_CHECK_COORDINATOR"] ?? "Sources/SillHost/StreamCoordinator.swift"
+    let code = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").split(separator: "\n", omittingEmptySubsequences: false)
+        .map { line in line.range(of: "//").map { String(line[..<$0.lowerBound]) } ?? String(line) }.joined(separator: "\n")
+    let commits = code.components(separatedBy: "try capture.commit()")
+    eq(code.components(separatedBy: "try await capture.start(").count - 1, 1, "the coordinator starts the capture in one place")
+    eq(commits.count - 1, 1, "and commits it in one place")
+    let after = commits.count == 2 ? commits[1] : ""
+    let turn = after.range(of: "\n        active = source\n").map { String(after[..<$0.lowerBound]) }
+    check(turn != nil && !turn!.contains("await"), "nothing is awaited between the commit and `active`")
+    check(turn?.contains("captureRestartStarted()") == true, "the start is counted in the same turn, before any stop of it")
+}
 
 // MARK: 20,000 random runs
 
