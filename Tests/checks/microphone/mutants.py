@@ -32,8 +32,8 @@ MUTANTS = [
     ("the list's microphone never kept", "Switcher.swift", "    public var microphone: Int?\n", "    public var microphone: Int? { get { nil } set {} }\n"),
     ("the card's session one off", MP, "            return id\n        }\n\n        // MARK: Events", "            return id + 1\n        }\n\n        // MARK: Events"),
     # Mic in the key row.
-    ("heard not spoken", MP, 'on ? (heard ? "On. \\(mac) hears this microphone." : "On") : "Off"', 'on ? "On" : "Off"'),
-    ("the key's state turned round", MP, 'on ? (heard ? "On. \\(mac) hears this microphone." : "On") : "Off"', 'on ? "Off" : (heard ? "On. \\(mac) hears this microphone." : "On")'),
+    ("heard not spoken", MP, 'on ? (heard ? String(localized: "On. \\(mac) hears this microphone.") : String(localized: "On")) : String(localized: "Off")', 'on ? String(localized: "On") : String(localized: "Off")'),
+    ("the key's state turned round", MP, 'on ? (heard ? String(localized: "On. \\(mac) hears this microphone.") : String(localized: "On")) : String(localized: "Off")', 'on ? String(localized: "Off") : (heard ? String(localized: "On. \\(mac) hears this microphone.") : String(localized: "On"))'),
     ("Mic at a Mac whose switch is off", MP, "let list = d.list, list >= MicrophoneCodec.generation else { return false }", "d.list != nil else { return false }"),
     ("Mic at a locked Mac", MP, "guard d.connected, !d.locked, let list = d.list, list", "guard d.connected, let list = d.list, list"),
     ("Mic without a session", MP, "guard d.connected, !d.locked, let list = d.list, list", "guard !d.locked, let list = d.list, list"),

@@ -51,12 +51,12 @@ MUTANTS = [
 CF = os.path.join(WT, "Sources/SillMenuBar/ControllerPermission.swift")
 CONTROLLER = [
     ("a version that can't reads Allowed", "canMake ? .allowed : .words(notApproved)", ".allowed"),
-    ("the row's words changed", 'static let notApproved = "Not in this version"', 'static let notApproved = "Not allowed"'),
+    ("the row's words changed", 'static let notApproved = String(localized: "Not in this version")', 'static let notApproved = "Not allowed"'),
     ("the button goes to Privacy", "com.apple.Game-Controller-Settings.extension", "com.apple.settings.PrivacySecurity.extension"),
     ("a line with the switch off", "        guard on else { return nil }\n", ""),
     ("no word of the missing approval", "        guard canMake else {", "        guard canMake || true else {"),
     ("a line with nobody playing", "        guard !players.isEmpty else { return nil }\n", ""),
-    ("Players for one", '(players.count == 1 ? "Player " : "Players ")', '"Players "'),
+    ("Players for one", 'players.count == 1 ? String(localized: "Player \\(list).") : ', ''),
     ("the warning with the switch off", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { on && !canMake }", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { !canMake }"),
 ]
 caught = 0

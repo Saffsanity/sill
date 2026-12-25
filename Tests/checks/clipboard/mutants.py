@@ -138,7 +138,7 @@ MUTANTS = [
      "            guard rightAway else { return footnote(on: on, mac: mac, device: device) }\n"),
     ("a straight apostrophe in the footnote", P, "copy text here and tap Paste: it goes where \\(mac)’s cursor is.", "copy text here and tap Paste: it goes where \\(mac)'s cursor is."),
     ("the chip under the link's line", P, "landscape && !linkLineShown ? .topTrailing : .bottomTrailing", "landscape ? .topTrailing : .bottomTrailing"),
-    ("the cap in thousands", P, 'public static var cap: String { "\\(Clipboard.maxTextBytes / 1024) KB" }', 'public static var cap: String { "\\(Clipboard.maxTextBytes / 1000) KB" }'),
+    ("the cap in thousands", P, 'public static var cap: String { String(localized: "\\(Clipboard.maxTextBytes / 1024) KB") }', 'public static var cap: String { "\\(Clipboard.maxTextBytes / 1000) KB" }'),
     ("the Mac's footnote excepts a password manager's copies again", P,
      "text sent from one with Paste becomes this Mac’s.\"", "text sent from one with Paste becomes this Mac’s. Copies a password manager marks as concealed stay on this Mac.\""),
     ("the subtitle without the key", P, 'public static var chipSubtitle: String { String(localized: "Then press ⌘V there.") }', 'public static var chipSubtitle: String { String(localized: "Then paste there.") }'),

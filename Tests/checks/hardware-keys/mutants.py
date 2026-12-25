@@ -72,8 +72,8 @@ M = [
     ("the keyboard before not kept", F, "        language = selected\n        guard let since", "        guard let since"),
     ("anything goes out as a language", F, "return InputSource.tag(selected)", "return selected"),
     # The words
-    ("which ⌥ is which swapped", F, "case .left: return kept + \" The left Option key is ⌘ on \\(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The right one is still Option.\"", "case .left: return kept + \" The right Option key is ⌘ on \\(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The left one is still Option.\""),
-    ("Automatic and the Mac's named the wrong way round", F, ["case .automatic: return \"Automatic\"", "case .mac: return \"Language on the Mac\""], ["case .automatic: return \"Language on the Mac\"", "case .mac: return \"Automatic\""]),
+    ("which ⌥ is which swapped", F, 'case .left: return kept + sentenceGap + String(localized: "The left Option key is ⌘ on \\(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The right one is still Option.")', 'case .left: return kept + sentenceGap + String(localized: "The right Option key is ⌘ on \\(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The left one is still Option.")'),
+    ("Automatic and the Mac's named the wrong way round", F, ["case .automatic: return String(localized: \"Automatic\")", "case .mac: return String(localized: \"Language on the Mac\")"], ["case .automatic: return \"Language on the Mac\"", "case .mac: return \"Automatic\""]),
     ("a stored choice renamed (a later build forgets it)", F, "    case device\n", "    case device = \"capitals\"\n"),
 ]
 sys.exit(0 if module.mutate("hardware-keys", M, sys.argv[1]) else 1)

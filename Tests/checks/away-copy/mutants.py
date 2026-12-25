@@ -27,10 +27,10 @@ MUTANTS = {
     # High Frame Rate Away (#561): 60 fps offered first where this device's own switch made the stream fast.
     "AC18 a lower quality offered although the switch made it fast": [("        if let fps = rateFromSwitch {\n", "        if let fps = rateFromSwitch, link.suggestedBitrate == nil {\n")],
     "AC19 60 fps offered while a device at home is connected": [("        if let a = away, a.thisConnectionAway, !a.awayRunning {\n            return Callout(", "        if let a = away, a.thisConnectionAway, !a.awayRunning, rateFromSwitch == nil {\n            return Callout(")],
-    "AC20 the button changes the Mac's Frame Rate": [('spoken: "Use 60 frames per second", change: nil)', 'spoken: "Use 60 frames per second", change: HostSettingsChange(maxFPS: 60))')],
-    "AC21 the stream's line names the quality": [("            let what = button.change == nil ? rateFromSwitch.map { \"\\($0) fps\" } : nil\n", "            let what: String? = nil\n")],
-    "AC22 the stream's line names the rate whatever the button does": [("button.change == nil ? rateFromSwitch.map { \"\\($0) fps\" } : nil", "Optional(\"120 fps\")")],
-    "AC23 always 120": [("can’t carry \\(whole(\"\\(fps) fps\"))", "can’t carry \\(whole(\"120 fps\"))")],
+    "AC20 the button changes the Mac's Frame Rate": [('spoken: String(localized: "Use 60 frames per second"), change: nil)', 'spoken: String(localized: "Use 60 frames per second"), change: HostSettingsChange(maxFPS: 60))')],
+    "AC21 the stream's line names the quality": [("            let what = button.change == nil ? rateFromSwitch.map { String(localized: \"\\($0) fps\") } : nil\n", "            let what: String? = nil\n")],
+    "AC22 the stream's line names the rate whatever the button does": [("button.change == nil ? rateFromSwitch.map { String(localized: \"\\($0) fps\") } : nil", "Optional(\"120 fps\")")],
+    "AC23 always 120": [("can’t carry \\(whole(String(localized: \"\\(fps) fps\")))", "can’t carry \\(whole(\"120 fps\"))")],
     # The review of 2026-09-27: the linger is for a line on screen only.
     "AC17 a line off screen lingers (Done after the callout's button brings the cleared line up)": [("if now >= since + Self.linger || !allowed {", "if now >= since + Self.linger {")],
 }

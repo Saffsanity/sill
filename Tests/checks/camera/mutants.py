@@ -95,14 +95,14 @@ M = [
     ("Mirror set again each time", F, "        if c.isVideoMirroringSupported, c.isVideoMirrored != mirror {", "        if c.isVideoMirroringSupported {"),
     ("the angle set again each time, Mirror or not", F, "        if let horizon, c.videoRotationAngle != horizon, c", "        if let horizon, c"),
     ("an angle iOS does not take, Mirror or not", F, "horizon, c.isVideoRotationAngleSupported(horizon) {", "horizon {"),
-    ("Mirror silent about the others in a call", F, "                + \"In a call, the others see it flipped too.\"\n", "                + \"\"\n"),
+    ("Mirror silent about the others in a call", F, ' In a call, the others see it flipped too.', ''),
     ("in use said while it is not", F, "on ? (capturing ? ", "on ? (app != nil ? "),
     ("a sign of Sill's own promised", F, "and a green dot shows when it’s on.", "and Sill shows when it’s on."),
     # The words.
     ("not ready said as the switch off while the list says 0", F, "            if state?.state == CameraState.notReady {",
      "            if state?.state == CameraState.notReady, row != .disabled {"),
     ("an unknown state read as off in the words", F, "            if row == .disabled || state?.state == CameraState.off {", "            if row == .disabled || state?.knownState == CameraState.off {"),
-    ("another unnamed as itself", F, "let holder = state?.holder.flatMap { $0.isEmpty ? nil : $0 } ?? \"Another device\"", "let holder = state?.holder ?? \"Another device\""),
+    ("another unnamed as itself", F, "let holder = state?.holder.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: \"Another device\")", "let holder = state?.holder ?? String(localized: \"Another device\")"),
     ("Devices instead of Streaming", F, "In Sill’s Settings there, Streaming shows what it needs.", "In Sill’s Settings there, Devices shows what it needs."),
     # The send budget.
     ("no minimum budget", F, "        max(minimumBudget, Int(Double(takenLastSecond) * budgetSeconds))", "        Int(Double(takenLastSecond) * budgetSeconds)"),

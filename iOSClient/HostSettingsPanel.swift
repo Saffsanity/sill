@@ -2776,8 +2776,8 @@ struct HostSettingsPanel: View {
         }
         guard let s = stream else { return String(localized: "Not streaming") + link }
         return (s.onVirtualDisplay
-                ? String(localized: "Streaming \(s.width) by \(s.height), \(s.fps) frames per second, \(s.mbps) megabits per second, on the virtual display")
-                : String(localized: "Streaming \(s.width) by \(s.height), \(s.fps) frames per second, \(s.mbps) megabits per second"))
+                ? String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.mbps) megabits per second, on the virtual display")
+                : String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.mbps) megabits per second"))
             + link
     }
 

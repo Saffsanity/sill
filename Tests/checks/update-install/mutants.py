@@ -47,7 +47,7 @@ MUTANTS = [
     ("the pane's failure names a nightly as a release", POL, "offeredBuild: offeredBuild,\n                          runningBuild: runningBuild)", "offeredBuild: offeredBuild)"),
     ("the menu names a nightly as a release", POL, "let have = runningBuild.map { \"nightly \\(running) (\\($0))\" } ?? \"\\(running)\"", "let have = \"\\(running)\""),
     ("the menu never told this Sill is a nightly", "StatusItemController.swift", "                                                        runningBuild: install.runningBuild)", "                                                        runningBuild: nil)"),
-    ("the off note's old promise", POL, "Sill updates to the next release that is at least as new.\"\n    }", "Sill updates to the next release after \\(version).\"\n    }"),
+    ("the off note's old promise", POL, 'Sill updates to the next release that is at least as new.")\n    }', 'Sill updates to the next release after \\(String(describing: version)).")\n    }'),
     # One update at a time (the nightly rehearsal, 2026-11-15).
     ("a second update while the first proves itself", POL, "        if s.finishingUpdate { return .finishingUpdate }\n", ""),
     ("the wait after an update said after the space", POL, "        if s.finishingUpdate { return .finishingUpdate }\n        if let free = s.freeBytes, free < s.neededBytes {\n            return .lowSpace(volume: s.volumeName, neededMB: mebibytesRoundedUp(s.neededBytes))\n        }\n", "        if let free = s.freeBytes, free < s.neededBytes {\n            return .lowSpace(volume: s.volumeName, neededMB: mebibytesRoundedUp(s.neededBytes))\n        }\n        if s.finishingUpdate { return .finishingUpdate }\n"),
@@ -117,7 +117,7 @@ MUTANTS = [
     ("cancel while installing", POL, "case (.ready, .cancel), (.waiting, .cancel), (.lookingAgain, .cancel), (.fetching, .cancel),", "case (.ready, .cancel), (.waiting, .cancel), (.lookingAgain, .cancel), (.installing, .cancel), (.fetching, .cancel),"),
     ("a copy not put back cleaned up", POL, "case .checkAfterSwap(_, let putBack), .didNotStart(_, let putBack): return putBack", "case .checkAfterSwap, .didNotStart: return true"),
     ("Update Now enabled when refused", POL, "p.updateNowEnabled = refusal == nil\n            p.note = refusal.map(words) ??", "p.updateNowEnabled = true\n            p.note = refusal.map(words) ??"),
-    ("Install Now enabled when refused", POL, "p.updateNowEnabled = refusal == nil\n            p.updateNowTitle = \"Install Now\"", "p.updateNowEnabled = true\n            p.updateNowTitle = \"Install Now\""),
+    ("Install Now enabled when refused", POL, "p.updateNowEnabled = refusal == nil\n            p.updateNowTitle = String(localized: \"Install Now\")", "p.updateNowEnabled = true\n            p.updateNowTitle = String(localized: \"Install Now\")"),
     ("the menu opens Settings when refused", POL, "if available, refusal == nil {", "if available {"),
     # The manifest.
     ("any signature", MAN, "for candidate in candidates where candidate.key.isValidSignature(signature, for: signed) { return nil }", "for _ in candidates { return nil }"),
@@ -214,7 +214,7 @@ MUTANTS = [
     ("N10 l: stops by the tag's text", AUTO, "        return m.stopped.contains { UpdateInstallPolicy.strictTag($0) == v }\n", "        return m.stopped.contains(tag)\n"),
     ("N10 l: a stop beside the release by its text", POL, "        strictTag(stopTag) == release.version && stopSHA256 == manifestSHA256\n", "        stopTag == release.tag && stopSHA256 == manifestSHA256\n"),
     ("N10 n: the nightly asked at launch with the daily check off", APP, "        if nightliesOn, !atLaunch || checkOn() { lookAtNightly", "        if nightliesOn { lookAtNightly"),
-    ("N10 n: once a day only, with nightlies too", POL, '        let ask = (nightly ? "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out."', '        let ask = (nightly ? "Once a day, Sill asks GitHub whether a newer version is out."'),
+    ("N10 n: once a day only, with nightlies too", POL, '        let ask = (nightly ? String(localized: "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out.")', '        let ask = (nightly ? "Once a day, Sill asks GitHub whether a newer version is out."'),
     ("NB1: the nightly words as two checks", POL, "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first.", "Nightly builds are checked two ways: Apple’s signature and notarization, and Sill’s nightly key."),
     # Option 4 (Noah's decision of 2026-11-12): no automatic path for a nightly.
     ("option 4: a nightly started by itself", AUTO, "        if offeredBuild != nil { return .no(nightlyNever) }\n", ""),
@@ -224,7 +224,7 @@ MUTANTS = [
     ("option 4: a nightly's attempts kept", AUTO, "            guard let (v, b) = parseKey(text), b == nil else { return false }", "            guard let (v, _) = parseKey(text) else { return false }"),
     ("option 4: a stopped release named beside a nightly", AUTO, "        guard let r = release, !isStopped(m, tag: r.tag),", "        guard let r = release,"),
     ("option 4: the nightly note says it installs by itself", POL, "a nightly never installs by itself, even with Automatically update Sill on.", "with Automatically update Sill on, each one installs by itself."),
-    ("option 4: the footnote without Update Now for a nightly", POL, '            let nightlies = nightly ? " A nightly build installs only when you click Update Now." : ""', '            let nightlies = ""'),
+    ("option 4: the footnote without Update Now for a nightly", POL, '            let nightlies = nightly ? sentenceGap + String(localized: "A nightly build installs only when you click Update Now.") : ""', '            let nightlies = ""'),
     # The fourth security pass: AU2, N11 a and W4.
     ("AU2: sightings by tag and zip alone", AUTO, "        guard let i = n.seen.firstIndex(where: { $0.tag == tag && $0.sha256 == sha256 && $0.release == release }) else {", "        guard let i = n.seen.firstIndex(where: { $0.tag == tag && $0.sha256 == sha256 }) else {"),
     ("AU2: a sighting found by tag and zip alone", AUTO, "        m.seen.first { $0.tag == tag && $0.sha256 == sha256 && $0.release == release }", "        m.seen.first { $0.tag == tag && $0.sha256 == sha256 }"),

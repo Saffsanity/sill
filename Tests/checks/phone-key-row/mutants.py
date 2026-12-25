@@ -74,7 +74,7 @@ MUTANTS = [
     ("M46b a group cut at the end not offered", "return stop > reach.cap || reach.cap + group.caps > stop + whole", "return stop > reach.cap"),
     ("M46c the function keys offered from among them", "if group == .functions { return stop < reach.stop }", "if group == .functions { return stop != reach.stop }"),
     ("M46d the last rest with the group", "stops.first { $0 <= cap", "stops.last { $0 <= cap"),
-    ("M47 the arrows' and the modifiers' words swapped", ["case .modifiers: return \"Show the modifier keys\"", "case .arrows: return \"Show the arrow keys\""],
+    ("M47 the arrows' and the modifiers' words swapped", ["case .modifiers: return String(localized: \"Show the modifier keys\")", "case .arrows: return String(localized: \"Show the arrow keys\")"],
         ["case .modifiers: return \"Show the arrow keys\"", "case .arrows: return \"Show the modifier keys\""]),
     # K11 Mic and Camera.
     ("M52 Camera before Mic", "(microphone ? [.microphone] : []) + (camera ? [.camera, .flip] : [])", "(camera ? [.camera, .flip] : []) + (microphone ? [.microphone] : [])"),
@@ -112,9 +112,9 @@ MUTANTS = [
     ("M61b Spotlight's own cap counted twice", "case .spotlight: return 1", "case .spotlight: return 2"),
     ("M61c an arrow taken for a key that has a name", "return (0..<caps).map(Cap.arrow)", "return (0..<caps).map(Cap.named)"),
     ("M61d Keyboard before Spotlight", "return spotlight ? [.spotlight, .keyboard] : [.keyboard]", "return spotlight ? [.keyboard, .spotlight] : [.keyboard]"),
-    ("M61e Spotlight said as Keyboard", "return \"Show the Spotlight key\"", "return \"Show the keyboard key\""),
-    ("M62 another word", "case .microphone: return \"Mic\"", "case .microphone: return \"Microphone\""),
-    ("M63 the microphone's action for both", "toggles == [.microphone] ? \"Show the microphone key\"", "toggles.contains(.microphone) ? \"Show the microphone key\""),
+    ("M61e Spotlight said as Keyboard", "return String(localized: \"Show the Spotlight key\")", "return String(localized: \"Show the keyboard key\")"),
+    ("M62 another word", "case .microphone: return String(localized: \"Mic\")", "case .microphone: return \"Microphone\""),
+    ("M63 the microphone's action for both", "toggles == [.microphone] ? String(localized: \"Show the microphone key\")", "toggles.contains(.microphone) ? String(localized: \"Show the microphone key\")"),
     # K12 Flip.
     ("M64 no Flip", "camera ? [.camera, .flip] : []", "camera ? [.camera] : []"),
     ("M65 Flip without Camera", "(camera ? [.camera, .flip] : [])", "(camera ? [.camera] : []) + [.flip]"),
@@ -124,8 +124,8 @@ MUTANTS = [
     ("M69 Camera grey while it is off, so never on again", "{ toggle != .flip || sharing }", "{ toggle == .microphone || sharing }"),
     ("M70 all three grey", "{ toggle != .flip || sharing }", "{ sharing }"),
     ("M71 another reason", "\"Turn on Share Camera to switch cameras.\"", "\"Dimmed\""),
-    ("M73 Flip's word", "case .flip: return \"Flip\"", "case .flip: return \"Camera\""),
-    ("M74 Camera and Flip said as Mic too", "toggles.contains(.microphone) ? \"Show the microphone and camera keys\" : \"Show the camera keys\"", "\"Show the microphone and camera keys\""),
+    ("M73 Flip's word", "case .flip: return String(localized: \"Flip\")", "case .flip: return \"Camera\""),
+    ("M74 Camera and Flip said as Mic too", "toggles.contains(.microphone) ? String(localized: \"Show the microphone and camera keys\") : String(localized: \"Show the camera keys\")", "String(localized: \"Show the microphone and camera keys\")"),
     # K8 the halves.
     ("M48 the second page without the gap", "var rests: [CGFloat] { [0, rowWidth + gap] }", "var rests: [CGFloat] { [0, rowWidth] }"),
     # K13 Keyboard, last on every page.
@@ -141,8 +141,8 @@ MUTANTS = [
     ("M84 a word from edge to edge", "static let wordAir: CGFloat = 3", "static let wordAir: CGFloat = 0"),
     ("M85 a word that never shrinks", "static let wordShrink: CGFloat = 0.8", "static let wordShrink: CGFloat = 1"),
     # K9 the words.
-    ("M49 the switch named otherwise", "static let title = \"Arrow Keys\"", "static let title = \"Arrows\""),
-    ("M50 the group named otherwise", "static let group = \"Keys\"", "static let group = \"Key Row\""),
+    ("M49 the switch named otherwise", "static let title = String(localized: \"Arrow Keys\")", "static let title = \"Arrows\""),
+    ("M50 the group named otherwise", "static let group = String(localized: \"Keys\")", "static let group = \"Key Row\""),
     ("M51 the footnote without the swipe", " Swipe the row to reach them.\"", "\""),
     # The dots under the whole row's middle (2026-12-24).
     ("M-dots the dots under the sliding line's own middle", "var dotsShift: CGFloat { (strip.capWidth + strip.gap) / 2 }", "var dotsShift: CGFloat { 0 }"),

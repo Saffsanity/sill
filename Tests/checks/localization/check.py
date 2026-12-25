@@ -1,0 +1,264 @@
+"""Nothing a person reads is left out of the String Catalogs, and no translation breaks its sentence
+(docs/localization-plan.md, section 5). Reads the source and the catalogs; builds nothing. Prints `ok` or `FAIL` per rule,
+then what each language still lacks, which fails nothing: a missing translation shows the English.
+usage: check.py ROOT [--missing LANGUAGE]"""
+import glob
+import json
+import os
+import plistlib
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from swift_strings import GAP, literals, placeholders, shape  # noqa: E402
+
+root = os.path.abspath(sys.argv[1])
+here = os.path.dirname(os.path.abspath(__file__))
+failed = passed = 0
+SHOWN = int(os.environ.get("SHOWN", "12"))     # of a rule's failures
+
+
+def rule(bad, what, advice=""):
+    global failed, passed
+    bad = sorted(set(bad))
+    if not bad:
+        passed += 1
+        print(f"ok   {what}")
+        return
+    failed += 1
+    print(f"FAIL {what}: {len(bad)}" + (f" ({advice})" if advice else ""))
+    for line in bad[:SHOWN]:
+        print(f"       {line}")
+    if len(bad) > SHOWN:
+        print(f"       … and {len(bad) - SHOWN} more")
+
+
+def read(path):
+    with open(os.path.join(root, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def catalog(path):
+    return json.loads(read(path))["strings"]
+
+
+# --- what there is: the two apps' sources, their catalogs, their prompts
+
+shared = sorted(glob.glob("Sources/StreamProtocol/**/*.swift", root_dir=root, recursive=True))
+mac = sorted(glob.glob("Sources/SillHost/**/*.swift", root_dir=root, recursive=True)
+             + glob.glob("Sources/SillMenuBar/**/*.swift", root_dir=root, recursive=True))
+device = sorted(glob.glob("iOSClient/*.swift", root_dir=root))
+both = ["Sources/SillMenuBar/Thanks.swift", "Sources/SillMenuBar/ColorSegments.swift"]      # the iOS project compiles them too
+SIDES = {"Sill for Mac": ("Packaging/Localizable.xcstrings", shared + mac),
+         "Sill for iPhone and iPad": ("iOSClient/Localizable.xcstrings", shared + device + both)}
+PROMPTS = {"Packaging/InfoPlist.xcstrings": "Packaging/Info.plist", "iOSClient/InfoPlist.xcstrings": "iOSClient/Info.plist"}
+found = {path: literals(read(path)) for path in shared + mac + device}
+catalogs = {path: catalog(path) for path, _ in SIDES.values()}
+
+# The keys Xcode's own reader finds, by file: {path: [(line, key)]}.
+keys = {path: [] for path in found}
+with tempfile.TemporaryDirectory() as out:
+    run = subprocess.run(["xcrun", "xcstringstool", "extract", "--modern-localizable-strings", "--SwiftUI", "--output-directory", out]
+                         + [os.path.join(root, p) for p in found], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    data = glob.glob(out + "/*.stringsdata")
+    if run.returncode or not data:
+        print("FAIL xcstringstool, Xcode's, reads the source: " + (run.stderr.strip()[-300:] or "nothing came out"))
+        sys.exit(1)
+    for path in data:
+        with open(path, encoding="utf-8") as f:
+            one = json.load(f)
+        source = os.path.relpath(one["source"], root)
+        keys[source] += [(e["location"]["startingLine"], e["key"]) for table in one["tables"].values() for e in table]
+rule([] if sum(map(len, keys.values())) > 1000 else ["fewer than 1,000 keys"], "the source's keys are read")
+
+# Literals the compiler takes for keys by their type alone, which Xcode's reader does not see: the tour's spans and rows, and
+# a call whose argument is a LocalizedStringKey or a LocalizationValue.
+BY_TYPE = {"iOSClient/TourPolicy.swift": r"^(plain|strong|row)$", "iOSClient/ContentView.swift": r"^footerLink$"}
+
+
+def by_type(path, l):
+    return path in BY_TYPE and any(re.search(BY_TYPE[path], c.split(".")[-1]) for c in l["calls"][-1:]) and words(l["text"]) \
+        and not (l["callee"] == "row" and l["label"] != "spoken")
+
+
+def words(text):
+    return re.search(r"[A-Za-z]{2}", text) is not None
+
+
+localized = {path: {(line, shape(key)) for line, key in keys[path]} for path in found}
+
+# 1. every sentence the source localizes is in its app's catalog
+for app, (path, sources) in SIDES.items():
+    have = {shape(k) for k in catalogs[path]}
+    bad = [f"{s}:{line} {key!r}" for s in sources for line, key in keys[s] if shape(key) not in have and words(key)]
+    bad += [f"{s}:{l['line']} {l['text']!r}" for s in sources for l in found[s] if by_type(s, l) and l["text"] not in have]
+    rule(bad, f"every sentence {app} localizes is in {path}", "run Scripts/sync-strings.sh")
+
+# 2. nothing in a catalog that the source no longer says
+for app, (path, sources) in SIDES.items():
+    said = {shape(key) for s in sources for _, key in keys[s]} | {l["text"] for s in sources for l in found[s]}
+    bad = [repr(k) for k, e in catalogs[path].items() if shape(k) not in said or e.get("extractionState") == "stale"]
+    rule(bad, f"{path} holds nothing the source no longer says", "Scripts/sync-strings.sh --drop-stale, once its translations are moved")
+
+# 3. every sentence for people can be translated: a literal in a type of words, or in a title or a line the screen shows, is a
+# key, or stands in english.txt with why it is not
+WORDS = re.compile(r"(Copy|Words|Notices)$")
+SHOWN_BY = {"title", "subtitle", "hint", "messageText", "informativeText", "text", "spoken", "accessibilityLabel", "accessibilityHint"}
+ASSIGNED = re.compile(r"\b(status|toolTip|messageText|informativeText|stringValue|nameProblem)\s*\+?=\s*(.*\?.*:?)?\s*$")
+LOG = re.compile(r"(^|\.)(print|log\w*|say|bump|fatalError|preconditionFailure|assert\w*|precondition|hasPrefix|hasSuffix|contains|range|split|"
+                 r"components|joined|appendingPathComponent|string|bool|integer|object|Selector|tourLog|replacingOccurrences|firstIndex|Image|Sample|\w*Sample|Person|Work)$")
+LOG_LINE = re.compile(r"^[A-Z][\w ’]{2,30}( \((dry run|TEST ONLY)\))?: ")
+NOT_WORDS = {"systemName", "systemImage", "forKey", "id", "identifier", "symbol", "named", "category", "comment", "table"}
+IDENTIFIER = re.compile(r"^[\w\-\.:/" + GAP + r"]+$")
+
+
+def for_people(path, l):
+    text = l["text"].strip()
+    if l["debug"] or path.endswith("/DebugHooks.swift") or not words(text.replace(GAP, "")):
+        return False
+    if any(LOG.search(c) for c in l["calls"]) or l["label"] in NOT_WORDS or LOG_LINE.match(text):
+        return False
+    if re.search(r"\bcase\b[^:]*$|[=!]=\s*$|\bcase\b[^:]*=\s*$|defaultValue:\s*$", l["stmt"]):
+        return False
+    if " " not in text and (not re.match(r"[A-Z]", text) or IDENTIFIER.match(text) and not re.match(r"^[A-Z][a-z]+$", text)):
+        return False
+    return any(WORDS.search(d.split(".")[-1]) for d in l["decls"]) or WORDS.search(os.path.basename(path)[:-6]) is not None \
+        or l["label"] in SHOWN_BY or ASSIGNED.search(l["stmt"]) is not None
+
+
+english, why = {}, None
+for number, line in enumerate(read("Tests/checks/localization/english.txt").split("\n"), 1):
+    if line.startswith("#") or not line.strip():
+        why = line[2:] if line.startswith("# ") else why
+    else:
+        path, text = line.split("\t", 1)
+        english[(path, json.loads(text))] = why
+bad, used = [], set()
+for path in found:
+    for l in found[path]:
+        entry = (path, l["text"])
+        if (l["line"], l["text"]) in localized[path] or by_type(path, l):
+            continue
+        if entry in english:
+            used.add(entry)
+        elif for_people(path, l):
+            bad.append(f"{path}:{l['line']} {l['text']!r}")
+rule(bad, "every sentence for people can be translated",
+     "String(localized: \"…\"), a whole sentence; one that stays English goes in Tests/checks/localization/english.txt with why")
+rule([f"{p}: {t!r}" for p, t in english if (p, t) not in used], "english.txt holds nothing that is gone or can be translated by now", "take its line out")
+
+# 4. the English is the key: no catalog changes an English sentence, but for the order's numbers Xcode writes
+bad = []
+for path, strings in catalogs.items():
+    for key, e in strings.items():
+        own = e.get("localizations", {}).get("en", {}).get("stringUnit", {}).get("value")
+        if own is not None and key != "SentenceGap" and (shape(own) != shape(key) or placeholders(own) != placeholders(key)):
+            bad.append(f"{path}: {key!r} is {own!r}")
+rule(bad, "the English stays the source's, byte for byte")
+
+# 5. each translation has its sentence's names and numbers, all of them and no other, and every plural form its language has
+FORMS = {"ja": "other", "ko": "other", "zh-Hans": "other", "zh-Hant": "other", "vi": "other", "th": "other", "id": "other",
+         "ru": "one few many other", "uk": "one few many other", "pl": "one few many other", "cs": "one few many other",
+         "ar": "zero one two few many other", "he": "one two other", "fr": "one many other", "es": "one many other",
+         "it": "one many other", "pt-BR": "one many other"}
+
+
+def values(unit, language):
+    """Each text of a translation, and the plural forms it lacks."""
+    texts, lacks = [], []
+    if "stringUnit" in unit:
+        texts.append(unit["stringUnit"]["value"])
+    for kind, forms in unit.get("variations", {}).items():
+        if kind == "plural":
+            lacks += [f for f in FORMS.get(language, "one other").split() if f not in forms]
+        for form in forms.values():
+            more = values(form, language)
+            texts, lacks = texts + more[0], lacks + more[1]
+    return texts, lacks
+
+
+broken, empty, plural = [], [], []
+for path, strings in catalogs.items():
+    for key, e in strings.items():
+        for language, unit in e.get("localizations", {}).items():
+            texts, lacks = values(unit, language)
+            if lacks:
+                plural.append(f"{path}: {language}: {key!r} lacks {', '.join(lacks)}")
+            if "substitutions" in unit:
+                continue        # its arguments are named, not numbered
+            for text in texts:
+                if not text.strip() and key != "SentenceGap":
+                    empty.append(f"{path}: {language}: {key!r}")
+                elif placeholders(text) != placeholders(key) and not ("variations" in unit and set(placeholders(text)) < set(placeholders(key))):
+                    broken.append(f"{path}: {language}: {key!r} is {text!r}")
+rule(broken, "every translation has its sentence's placeholders, no fewer and no more")
+rule(empty, "no translation is empty")
+rule(plural, "a count's translation has every form its language has")
+
+# 6. a number that is no amount is not grouped, a fraction not written to six places, and a count is a number, not text
+rule([f"{path}: {key!r}" for path, strings in catalogs.items() for key in strings if re.search(r"%(\d+\$)?(l?f)", key)],
+     "no sentence takes a fraction as it is", "\\(1.5) in a localized string shows 1.500000: write it first")
+FRACTIONS = {"%@ seconds"}          # "0.5 seconds" too, written first (PrivacyPolicy, ThumbnailHold)
+UNITS = r"(seconds|minutes|hours|days|files|items|devices|windows|frames)\b"
+rule([f"{path}: {key!r}" for path, strings in catalogs.items() for key in strings if re.search(r"(?<![\w’] )%(\d+\$)?@ " + UNITS, key)
+      and key not in FRACTIONS], "a count goes in as a number, so a language can choose its form", "\\(n), not \\(String(n))")
+
+# 7. Sill's log and the wire stay English
+bad = []
+for path in shared + mac:
+    source = read(path)
+    for m in re.finditer(r"^[^\n/]*\bprint\([^\n]*String\(localized:[^\n]*$", source, re.M):
+        bad.append(f"{path}:{source.count(chr(10), 0, m.start()) + 1} {m.group(0).strip()[:90]}")
+rule(bad, "no log line is localized", "Sill.log is English, for support")
+WIRE = {"Sources/StreamProtocol/VirtualDesktopWords.swift": "needsLoop testHost needsScreenRecording guardHolds offConsole apiMissing failed note",
+        "Sources/StreamProtocol/FilePolicy.swift": "wireLine", "Sources/StreamProtocol/DesktopDisplays.swift": "virtualDesktopName",
+        "Sources/SillHost/MenuPolicy.swift": "changedNote disabledNote busyNote permissionNote notRespondingNote goneNote"}
+bad = []
+for path, names in WIRE.items():
+    source = read(path)
+    for name in names.split():
+        for m in re.finditer(r"static (?:let|var|func) " + name + r"\b", source):
+            block = source[m.start():]
+            end = re.search(r"\n    \}\n", block) if "{" in block.split("\n", 1)[0] and not block.split("\n", 1)[0].rstrip().endswith("}") else re.search(r"\n", block)
+            if "String(localized:" in block[:end.end() if end else len(block)]:
+                bad.append(f"{path}: {name}")
+rule(bad, "what a Mac says over the wire stays English", "a device in another language, or of another version, shows it as it comes")
+
+# 8. macOS's and iOS's prompts, and the languages each app says it has
+bad = []
+for path, plist in PROMPTS.items():
+    with open(os.path.join(root, plist), "rb") as f:
+        info = plistlib.load(f)
+    prompts = catalog(path)
+    bad += [f"{path} has no {k}" for k in info if k.endswith("UsageDescription") and k not in prompts]
+    for k, e in prompts.items():
+        if e["localizations"]["en"]["stringUnit"]["value"] != info.get(k):
+            bad.append(f"{path}: {k} is no longer {plist}'s sentence: its translations say the old one")
+rule(bad, "every permission prompt is in its catalog, as Info.plist says it", "copy the English over and take the old translations out")
+
+
+def languages(path):
+    return {l for e in catalog(path).values() for l in e.get("localizations", {})} | {"en"}
+
+
+with open(os.path.join(root, "Packaging/Info.plist"), "rb") as f:
+    listed = {"Packaging": set(plistlib.load(f)["CFBundleLocalizations"])}
+regions = re.search(r"knownRegions = \((.*?)\);", read("iOSClient/Sill.xcodeproj/project.pbxproj"), re.S).group(1)
+listed["iOSClient"] = {r.strip(' "\n\t') for r in regions.split(",")} - {"", "Base"}
+bad = [f"{side}: lists {' '.join(sorted(has))}, {name}.xcstrings holds {' '.join(sorted(languages(f'{side}/{name}.xcstrings')))}"
+       for side, has in listed.items() for name in ("Localizable", "InfoPlist") if languages(f"{side}/{name}.xcstrings") != has]
+rule(bad + ([] if listed["Packaging"] == listed["iOSClient"] else ["the two apps list different languages"]),
+     "both apps list the languages their catalogs hold", "CFBundleLocalizations in Packaging/Info.plist, the iOS project's knownRegions")
+
+# --- what is still to translate: told, never a failure
+for language in sorted(listed["Packaging"] - {"en"}):
+    for path, strings in list(catalogs.items()) + [(p, catalog(p)) for p in PROMPTS]:
+        lacks = [k for k, e in strings.items() if language not in e.get("localizations", {}) and words(k)]
+        print(f"note {path}: {language} has {len(strings) - len(lacks)} of {len(strings)}; {len(lacks)} show the English")
+        if sys.argv[2:] == ["--missing", language]:
+            print("\n".join(f"       {k!r}" for k in lacks))
+print(f"{passed} of {passed + failed} rules hold")
+sys.exit(1 if failed else 0)

@@ -112,8 +112,8 @@ enum CapsLockUse: String, CaseIterable, Equatable {
         static func footnote(_ choice: CapsLockUse, mac: String, device: String, macSwitches: Bool) -> String {
             switch choice {
             case .automatic:
-                return "When Caps Lock or ⌃Space switches this \(device)’s keyboard, \(mac)’s input source changes too, if it has to, so that what you type comes out right. "
-                    + (macSwitches ? String(localized: "With one language here, Caps Lock switches \(mac)’s input source, as on its own keyboard; hold it for capitals.")
+                return String(localized: "When Caps Lock or ⌃Space switches this \(device)’s keyboard, \(mac)’s input source changes too, if it has to, so that what you type comes out right.")
+                    + sentenceGap + (macSwitches ? String(localized: "With one language here, Caps Lock switches \(mac)’s input source, as on its own keyboard; hold it for capitals.")
                                    : String(localized: "With one language here, it types capitals."))
             case .mac:
                 return String(localized: "Caps Lock switches \(mac)’s input source, and \(mac) composes what you type, as with its own keyboard. This \(device)’s keyboards aren’t used. The characters to choose from show only while you stream the Desktop. Hold Caps Lock for capitals.")

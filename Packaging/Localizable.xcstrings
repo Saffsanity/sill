@@ -17,6 +17,46 @@
         }
       }
     },
+    "%@ %@ online, %@ says." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ online, %3$@ says."
+          }
+        }
+      }
+    },
+    "%@ %@ online, macOS says." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ online, macOS says."
+          }
+        }
+      }
+    },
+    "%@ %@ sent to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ sent to %3$@"
+          }
+        }
+      }
+    },
+    "%@ Automatically update Sill is on: %@ %@, then installs it and restarts once no device has been connected for %lld minutes; it never disconnects anyone.%@ %@ Update Now checks it the same way, at once." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Automatically update Sill is on: %2$@ %3$@, then installs it and restarts once no device has been connected for %4$lld minutes; it never disconnects anyone.%5$@ %6$@ Update Now checks it the same way, at once."
+          }
+        }
+      }
+    },
     "%@ Connected" : {
       "localizations" : {
         "ja" : {
@@ -27,12 +67,45 @@
         }
       }
     },
+    "%@ GHz Wi‑Fi" : {},
+    "%@ Is Available…" : {},
+    "%@ Is Ready to Install…" : {},
     "%@ Mbps" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Mbps"
+          }
+        }
+      }
+    },
+    "%@ Mbps here%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Mbps here%2$@"
+          }
+        }
+      }
+    },
+    "%@ Mbps to %@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Mbps to %2$@%3$@"
+          }
+        }
+      }
+    },
+    "%@ Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. %2$@"
           }
         }
       }
@@ -90,12 +163,33 @@
         }
       }
     },
+    "%@ asked for files from this Mac. Choose what to send." : {},
     "%@ asked to pair." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@がペアリングを求めています。"
+          }
+        }
+      }
+    },
+    "%@ at %lld fps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ at %2$lld fps"
+          }
+        }
+      }
+    },
+    "%@ can encode about %lld a second in HDR at this size." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ can encode about %2$lld a second in HDR at this size."
           }
         }
       }
@@ -120,6 +214,7 @@
         }
       }
     },
+    "%@ can’t show HDR, so every device gets SDR while it’s connected." : {},
     "%@ couldn’t be read" : {
       "localizations" : {
         "ja" : {
@@ -140,6 +235,8 @@
         }
       }
     },
+    "%@ couldn’t read it." : {},
+    "%@ couldn’t save it." : {},
     "%@ couldn’t save the files." : {
       "localizations" : {
         "ja" : {
@@ -170,6 +267,7 @@
         }
       }
     },
+    "%@ couldn’t test more now." : {},
     "%@ declined the files." : {
       "localizations" : {
         "ja" : {
@@ -180,6 +278,7 @@
         }
       }
     },
+    "%@ declined." : {},
     "%@ didn’t arrive whole. Send it again." : {
       "localizations" : {
         "ja" : {
@@ -216,6 +315,28 @@
         }
       }
     },
+    "%@ from %@ %@ saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ from %2$@ %3$@ saved"
+          }
+        }
+      }
+    },
+    "%@ hears this %@’s microphone as Sill Microphone. While it’s on, sound from %@ plays as on a call." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ hears this %2$@’s microphone as Sill Microphone. While it’s on, sound from %3$@ plays as on a call."
+          }
+        }
+      }
+    },
+    "%@ is available." : {},
+    "%@ is hot, which slows it down." : {},
     "%@ is locked" : {
       "localizations" : {
         "ja" : {
@@ -226,6 +347,8 @@
         }
       }
     },
+    "%@ is locked." : {},
+    "%@ is locked. The folder syncs once it’s unlocked." : {},
     "%@ is locked. Unlock it to see its windows." : {
       "localizations" : {
         "ja" : {
@@ -256,6 +379,7 @@
         }
       }
     },
+    "%@ is ready." : {},
     "%@ is recording the stream." : {
       "localizations" : {
         "ja" : {
@@ -292,12 +416,98 @@
         }
       }
     },
+    "%@ is using %@’s microphone. Turn this off and on again to use this one instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is using %2$@’s microphone. Turn this off and on again to use this one instead."
+          }
+        }
+      }
+    },
+    "%@ is using %@’s microphone. Turn this on to use this %@’s instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is using %2$@’s microphone. Turn this on to use this %3$@’s instead."
+          }
+        }
+      }
+    },
+    "%@ isn’t online, %@ says." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ isn’t online, %2$@ says."
+          }
+        }
+      }
+    },
+    "%@ isn’t online, macOS says." : {},
+    "%@ isn’t online." : {},
+    "%@ isn’t paired with this Mac." : {},
     "%@ isn’t signed with Sill’s nightly key yet, so it can’t be installed from here. Try again later." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@はまだSillのナイトリー鍵で署名されていないため、ここからはインストールできません。しばらくしてからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "%@ keeps up with %lld of %lld frames a second." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ keeps up with %2$lld of %3$lld frames a second."
+          }
+        }
+      }
+    },
+    "%@ ms" : {},
+    "%@ needs %lld Mbps, and %@ get through." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ needs %2$lld Mbps, and %3$@ get through."
+          }
+        }
+      }
+    },
+    "%@ of %@ MB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ MB"
+          }
+        }
+      }
+    },
+    "%@ round trip" : {},
+    "%@ seconds" : {},
+    "%@ shows Sill Camera’s words, not %@’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ shows Sill Camera’s words, not %2$@’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why."
+          }
+        }
+      }
+    },
+    "%@ stopped taking this %@’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ stopped taking this %2$@’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
           }
         }
       }
@@ -318,6 +528,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のインストールが完了しました。"
+          }
+        }
+      }
+    },
+    "%@ window: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ window: %2$@"
           }
         }
       }
@@ -438,6 +658,16 @@
         }
       }
     },
+    "%@, from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, from %2$@"
+          }
+        }
+      }
+    },
     "%@, until no device has shown it for %@" : {
       "localizations" : {
         "ja" : {
@@ -448,16 +678,7 @@
         }
       }
     },
-    "%@. Quit and reopen Sill to try again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@。もう一度試すには、Sillを終了してから開き直してください。"
-          }
-        }
-      }
-    },
+    "%@. Sill is trying again." : {},
     "%@×%@ · %@ · %lld Mbps" : {
       "localizations" : {
         "en" : {
@@ -474,7 +695,29 @@
         }
       }
     },
-    "%lld" : {},
+    "%@’s %@ is the weak spot." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@’s %2$@ is the weak spot."
+          }
+        }
+      }
+    },
+    "%@’s camera" : {},
+    "%@’s firewall keeps devices out." : {},
+    "%@’s microphone kept starting over. Sill takes it again within a minute." : {},
+    "%@’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on %@ when you’re at it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on %2$@ when you’re at it."
+          }
+        }
+      }
+    },
     "%lld Devices" : {
       "localizations" : {
         "ja" : {
@@ -485,6 +728,7 @@
         }
       }
     },
+    "%lld KB" : {},
     "%lld devices are recording the stream." : {
       "localizations" : {
         "ja" : {
@@ -495,6 +739,8 @@
         }
       }
     },
+    "%lld files" : {},
+    "%lld fps" : {},
     "%lld fps · frame age %@ · RTT %@" : {
       "localizations" : {
         "en" : {
@@ -547,6 +793,10 @@
         }
       }
     },
+    "%lld items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {},
+    "%lld items are left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {},
+    "%lld items can’t be read now and sync once they can." : {},
+    "%lld minimized" : {},
     "%lld minutes after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -557,7 +807,6 @@
         }
       }
     },
-    "%lld ms" : {},
     "%lld of %lld fps" : {
       "localizations" : {
         "en" : {
@@ -574,6 +823,26 @@
         }
       }
     },
+    "%lld of %lld fps %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld fps %3$@"
+          }
+        }
+      }
+    },
+    "%lld of %lld round trips never came back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld round trips never came back."
+          }
+        }
+      }
+    },
     "%lld seconds" : {
       "localizations" : {
         "ja" : {
@@ -584,6 +853,9 @@
         }
       }
     },
+    "%lld seconds left" : {},
+    "%lld windows" : {},
+    "%llu bytes" : {},
     ", " : {
       "comment" : "Between the items of a list but the last two",
       "localizations" : {
@@ -595,6 +867,12 @@
         }
       }
     },
+    "--hdr takes sdr or hdr." : {},
+    "1 byte" : {},
+    "1 file" : {},
+    "1 item can’t be read now and syncs once it can." : {},
+    "1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {},
+    "1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {},
     "1 minute after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -615,8 +893,8 @@
         }
       }
     },
-    "120 fps" : {},
-    "60 fps" : {},
+    "1 second left" : {},
+    "1 window" : {},
     "A Mac with no screen" : {
       "localizations" : {
         "ja" : {
@@ -637,6 +915,7 @@
         }
       }
     },
+    "A connected device" : {},
     "A desktop for your devices, after your screens" : {
       "localizations" : {
         "ja" : {
@@ -667,6 +946,8 @@
         }
       }
     },
+    "A device with Bring Windows to the Desktop on (in its own Settings) brings a window it picks to the Desktop it shows, this Mac’s screens or the Virtual Desktop, and makes it fill it with Fill the Desktop on. One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes." : {},
+    "A file, the camera or the microphone is using the connection." : {},
     "A key or click on this Mac locks it" : {
       "localizations" : {
         "ja" : {
@@ -677,26 +958,12 @@
         }
       }
     },
-    "A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいサイズやリフレッシュレートは、次に仮想デスクトップが作られるときに適用されます。大きなサイズや120 Hzでは、Macによっては最大フレームレートを保てないことがあります。Sillは映像を遅らせるより、フレームを落とします。120 HzにはProMotion対応のiPhoneまたはiPadが必要です。"
-          }
-        }
-      }
-    },
-    "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリングしたデバイスは、ネットワーク上や近くから、またリモートアクセスがオンのあいだは離れた場所からも、このMacを表示・操作できます。デバイスをなくしたときは、ここで削除してください。"
-          }
-        }
-      }
-    },
+    "A moving picture" : {},
+    "A network filter or security app on this Mac may be holding them." : {},
+    "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {},
+    "A newer Sill for Mac tests more here." : {},
+    "A nightly build installs only when you click Update Now." : {},
+    "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac." : {},
     "A paired device can see and control this Mac." : {
       "localizations" : {
         "ja" : {
@@ -717,16 +984,10 @@
         }
       }
     },
-    "A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ペアリングしたiPhoneやiPadから、このMacにファイルを送れます。デバイスからのファイルはダウンロードしたものとして扱われるので、開く前にmacOSが確認します。このMacがロックされているあいだは受け取りません。"
-          }
-        }
-      }
-    },
+    "A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked." : {},
+    "A paired iPhone or iPad that keeps this Mac’s password can type it on the lock screen after Face ID or Touch ID, once this is on." : {},
+    "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it." : {},
+    "A round trip takes %@, so what you do shows late." : {},
     "A stop signed with Sill’s update key names Sill %@, so Sill won’t install it." : {
       "localizations" : {
         "ja" : {
@@ -737,6 +998,9 @@
         }
       }
     },
+    "A window or app you pick comes to the Desktop you’re showing, in front and filling it; the menu bar and Dock stay in view." : {},
+    "A window or app you pick comes to the Desktop you’re showing, in front, at its own size." : {},
+    "A window or app you pick shows by itself. Turn this on to bring it to the Desktop you’re showing instead." : {},
     "A wrong code came from %@. %lld tries left." : {
       "localizations" : {
         "en" : {
@@ -823,6 +1087,16 @@
         }
       }
     },
+    "Adding %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adding %1$@ to %2$@"
+          }
+        }
+      }
+    },
     "Address" : {
       "localizations" : {
         "ja" : {
@@ -863,6 +1137,7 @@
         }
       }
     },
+    "All Figures" : {},
     "Allow Accessibility…" : {
       "localizations" : {
         "ja" : {
@@ -923,6 +1198,8 @@
         }
       }
     },
+    "An app" : {},
+    "An app that can’t make its window as small as the picture shows black bars around it." : {},
     "An app you open from the Apps list while you’re on the Virtual Desktop opens there. One that’s open already moves its window over, and back when the Virtual Desktop goes." : {
       "localizations" : {
         "ja" : {
@@ -933,6 +1210,7 @@
         }
       }
     },
+    "An audio device Sill installs once, with an administrator’s password, so apps on this Mac can use an iPhone’s or iPad’s microphone." : {},
     "An iPhone or iPad Needs Sill Updated" : {
       "localizations" : {
         "ja" : {
@@ -943,6 +1221,7 @@
         }
       }
     },
+    "An older Sill Camera is still running. Restart this Mac to finish updating it." : {},
     "An update of Sill didn’t finish: the new version didn’t start the first time, and Sill’s watcher couldn’t leave a whole copy of Sill in its place. If this copy misbehaves, download Sill again from getsill.app." : {
       "localizations" : {
         "ja" : {
@@ -953,6 +1232,9 @@
         }
       }
     },
+    "And %@ more who sponsor privately." : {},
+    "And one more who sponsors privately." : {},
+    "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on." : {},
     "Another copy of Sill is running. Quit it first, then update." : {
       "localizations" : {
         "ja" : {
@@ -963,6 +1245,18 @@
         }
       }
     },
+    "Another device is streaming from %@ too." : {},
+    "Another device on your network uses “%@”, so this Mac shows as “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Another device on your network uses “%1$@”, so this Mac shows as “%2$@”."
+          }
+        }
+      }
+    },
+    "Another transfer with %@ is still going." : {},
     "Another transfer with %@ is still going. Try again when it’s done." : {
       "localizations" : {
         "ja" : {
@@ -1063,6 +1357,9 @@
         }
       }
     },
+    "Apps can’t be sent. Documents saved as packages go as .zip files." : {},
+    "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings." : {},
+    "As of %@. Sponsors who make their sponsorship public on GitHub are listed by the name they show there." : {},
     "Asking your router…" : {
       "localizations" : {
         "ja" : {
@@ -1073,6 +1370,7 @@
         }
       }
     },
+    "Automatic" : {},
     "Automatically update Sill" : {
       "localizations" : {
         "ja" : {
@@ -1161,6 +1459,7 @@
         }
       }
     },
+    "Available once the window is out of full screen." : {},
     "Available once your account is back on this Mac’s screen." : {
       "localizations" : {
         "ja" : {
@@ -1211,6 +1510,8 @@
         }
       }
     },
+    "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets." : {},
+    "Back to the Result" : {},
     "Balanced" : {
       "localizations" : {
         "ja" : {
@@ -1221,6 +1522,10 @@
         }
       }
     },
+    "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it." : {},
+    "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key." : {},
+    "Beta. A controller connected to a paired iPhone or iPad appears on this Mac as a game controller while that device streams, for games and other apps that read controllers. Never while this Mac is locked." : {},
+    "Beta. An iPhone or iPad with Share Microphone on in its Sill settings sends what its microphone hears to this Mac as “Sill Microphone”: choose it in the app you use, as any microphone. One device at a time. Nothing is recorded or saved." : {},
     "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded." : {
       "localizations" : {
         "ja" : {
@@ -1231,6 +1536,15 @@
         }
       }
     },
+    "Between Them" : {},
+    "Both are online, %@ and macOS say." : {},
+    "Bring Back" : {},
+    "Bring Windows to the Desktop" : {},
+    "Bring back from the Dock" : {},
+    "Calls itself “%@”" : {},
+    "Camera" : {},
+    "Camera and Microphone (beta)" : {},
+    "Camera: %@" : {},
     "Cancel" : {
       "localizations" : {
         "ja" : {
@@ -1271,6 +1585,19 @@
         }
       }
     },
+    "Carries %@ with plenty to spare." : {},
+    "Carries %@, which uses %lld of the %@ Mbps that get through." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Carries %1$@, which uses %2$lld of the %3$@ Mbps that get through."
+          }
+        }
+      }
+    },
+    "Carries %@." : {},
+    "Cellular" : {},
     "Change It in Sharing Settings…" : {
       "localizations" : {
         "ja" : {
@@ -1291,6 +1618,7 @@
         }
       }
     },
+    "Changes in the Sill Folder sync without a word." : {},
     "Change…" : {
       "localizations" : {
         "ja" : {
@@ -1301,6 +1629,7 @@
         }
       }
     },
+    "Check %@’s network cable, and restart the router." : {},
     "Check Now" : {
       "localizations" : {
         "ja" : {
@@ -1321,6 +1650,9 @@
         }
       }
     },
+    "Checking" : {},
+    "Checking %@ with GitHub again…" : {},
+    "Checking %@…" : {},
     "Checking…" : {
       "localizations" : {
         "ja" : {
@@ -1341,12 +1673,32 @@
         }
       }
     },
+    "Choose 60 fps: %@ shows %lld of the %lld frames a second that arrive." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose 60 fps: %1$@ shows %2$lld of the %3$lld frames a second that arrive."
+          }
+        }
+      }
+    },
     "Choose a folder." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "フォルダを選んでください。"
+          }
+        }
+      }
+    },
+    "Choose a lower Quality: %lld of %lld frames a second arrive." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose a lower Quality: %1$lld of %2$lld frames a second arrive."
           }
         }
       }
@@ -1431,6 +1783,10 @@
         }
       }
     },
+    "Color" : {},
+    "Connecting goes straight to the Virtual Desktop instead of %@’s main screen. If it can’t be made, the main screen shows." : {},
+    "Connection Test" : {},
+    "Contributors" : {},
     "Copied" : {
       "localizations" : {
         "ja" : {
@@ -1441,6 +1797,7 @@
         }
       }
     },
+    "Copies every figure as text for a bug report, without names or addresses." : {},
     "Copies the command, to paste into Terminal" : {
       "localizations" : {
         "ja" : {
@@ -1461,6 +1818,7 @@
         }
       }
     },
+    "Copy Results" : {},
     "Copy the %@ address" : {
       "localizations" : {
         "ja" : {
@@ -1581,6 +1939,8 @@
         }
       }
     },
+    "Couldn’t install Sill Camera: %@." : {},
+    "Couldn’t remove Sill Camera: %@." : {},
     "Couldn’t send the image you copied: it couldn’t be read." : {
       "localizations" : {
         "ja" : {
@@ -1617,6 +1977,7 @@
         }
       }
     },
+    "Creator and maintainer of Sill" : {},
     "Custom — %@ Mbps" : {
       "localizations" : {
         "ja" : {
@@ -1707,6 +2068,7 @@
         }
       }
     },
+    "Devices Can’t Finish Connecting" : {},
     "Devices can connect but can’t see any windows." : {
       "localizations" : {
         "ja" : {
@@ -1737,16 +2099,6 @@
         }
       }
     },
-    "Device’s" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイス"
-          }
-        }
-      }
-    },
     "Didn’t ask for this? Click Cancel." : {
       "localizations" : {
         "ja" : {
@@ -1767,6 +2119,7 @@
         }
       }
     },
+    "Didn’t start" : {},
     "Direct" : {
       "localizations" : {
         "ja" : {
@@ -1777,6 +2130,7 @@
         }
       }
     },
+    "Direct Wireless" : {},
     "Direct Wireless Connection" : {
       "localizations" : {
         "ja" : {
@@ -1787,6 +2141,7 @@
         }
       }
     },
+    "Direct Wireless Connection Isn’t Used" : {},
     "Direct wireless connection" : {
       "localizations" : {
         "ja" : {
@@ -1839,6 +2194,26 @@
         }
       }
     },
+    "Display %lld, %@, %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Display %1$lld, %2$@, %3$lld of %4$lld"
+          }
+        }
+      }
+    },
+    "Display %lld, %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Display %1$lld, %2$lld of %3$lld"
+          }
+        }
+      }
+    },
     "Displays" : {
       "localizations" : {
         "ja" : {
@@ -1859,6 +2234,9 @@
         }
       }
     },
+    "Downloading" : {},
+    "Downloading %@…" : {},
+    "Downloading, %lld%%" : {},
     "Downloads › Sill" : {
       "localizations" : {
         "ja" : {
@@ -1909,6 +2287,20 @@
         }
       }
     },
+    "Ethernet" : {},
+    "Every frame came, though %@ can use %lld Mbps, and %@ get through." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Every frame came, though %1$@ can use %2$lld Mbps, and %3$@ get through."
+          }
+        }
+      }
+    },
+    "Every number, for nerds" : {},
+    "Exit Full Screen" : {},
+    "Exit full screen" : {},
     "Extreme" : {
       "localizations" : {
         "ja" : {
@@ -1919,6 +2311,7 @@
         }
       }
     },
+    "Fair" : {},
     "Files go only between paired devices." : {
       "localizations" : {
         "ja" : {
@@ -1929,6 +2322,10 @@
         }
       }
     },
+    "Files › Sill › Sill Folder syncs with %@ while connected." : {},
+    "Fill the Desktop" : {},
+    "Fill the Picture" : {},
+    "Fill the picture" : {},
     "Find" : {
       "localizations" : {
         "ja" : {
@@ -1979,6 +2376,7 @@
         }
       }
     },
+    "For a Mac you can’t see: in Terminal or over SSH, run Sill ‑‑pair‑code (in Sill.app’s Contents/MacOS folder) and type this Mac’s password; the pairing code shows there. The pairing window opens on this Mac’s screen too." : {},
     "For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen." : {
       "localizations" : {
         "ja" : {
@@ -2045,6 +2443,9 @@
         }
       }
     },
+    "Full Screen" : {},
+    "Full screen" : {},
+    "Game Controllers" : {},
     "General" : {
       "localizations" : {
         "ja" : {
@@ -2055,6 +2456,7 @@
         }
       }
     },
+    "Getting %@ from GitHub…" : {},
     "GitHub answered with an error (HTTP %@)" : {
       "localizations" : {
         "ja" : {
@@ -2065,6 +2467,7 @@
         }
       }
     },
+    "GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent." : {},
     "GitHub sent the download somewhere Sill doesn’t download from" : {
       "localizations" : {
         "ja" : {
@@ -2135,6 +2538,14 @@
         }
       }
     },
+    "Glass Phone" : {},
+    "Goes back from the full-screen app to the desktop." : {},
+    "Good" : {},
+    "HDR at %lld fps, Standard Resolution" : {},
+    "HDR at 60 fps" : {},
+    "HDR can’t keep up at %lld fps" : {},
+    "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of %@ that’s HDR, with its windows. SDR is the standard picture." : {},
+    "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture." : {},
     "Hardware Encoder Busy" : {
       "localizations" : {
         "ja" : {
@@ -2165,6 +2576,7 @@
         }
       }
     },
+    "Hidden from screen sharing." : {},
     "Hide the pointer too" : {
       "localizations" : {
         "ja" : {
@@ -2175,12 +2587,24 @@
         }
       }
     },
+    "Hide this notice" : {},
     "High" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "高"
+          }
+        }
+      }
+    },
+    "Houseplant" : {},
+    "How well %@ and %@ connect" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How well %1$@ and %2$@ connect"
           }
         }
       }
@@ -2237,12 +2661,25 @@
         }
       }
     },
+    "In %@" : {},
     "In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhoneやiPadのSillで、このMacをタップしてください。外出先では「Macを追加…」をタップしてから、このコードにカメラを向けてください。"
+          }
+        }
+      }
+    },
+    "In Use" : {},
+    "In sync with %@." : {},
+    "In use by %@, with %@’s camera." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In use by %1$@, with %2$@’s camera."
           }
         }
       }
@@ -2257,6 +2694,7 @@
         }
       }
     },
+    "Include This %@’s Changes" : {},
     "Include images" : {
       "localizations" : {
         "ja" : {
@@ -2267,6 +2705,17 @@
         }
       }
     },
+    "Install Now" : {},
+    "Install Sill Microphone…" : {},
+    "Install and Disconnect" : {},
+    "Installed" : {},
+    "Installing" : {},
+    "Installing %@…" : {},
+    "Installing Sill Camera…" : {},
+    "Installing it restarts Sill and disconnects %@." : {},
+    "Installing…" : {},
+    "Installs by itself while no device is connected" : {},
+    "Install…" : {},
     "Internet" : {
       "localizations" : {
         "ja" : {
@@ -2277,6 +2726,8 @@
         }
       }
     },
+    "It changes the next time one connects." : {},
+    "It didn’t arrive whole." : {},
     "It paired by itself over the USB cable, and can connect over Wi‑Fi and nearby from now on too." : {
       "localizations" : {
         "ja" : {
@@ -2287,6 +2738,9 @@
         }
       }
     },
+    "It ran too briefly to judge." : {},
+    "It stopped moving." : {},
+    "It stopped." : {},
     "It tried to connect with an older Sill." : {
       "localizations" : {
         "ja" : {
@@ -2297,6 +2751,7 @@
         }
       }
     },
+    "Its link, its way to the router and the internet" : {},
     "Its size: %@ × %@ at %@ Hz." : {
       "localizations" : {
         "en" : {
@@ -2339,6 +2794,8 @@
         }
       }
     },
+    "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again." : {},
+    "Keep On" : {},
     "Keep it after no device shows it" : {
       "localizations" : {
         "ja" : {
@@ -2349,6 +2806,19 @@
         }
       }
     },
+    "Keeps Files › Sill › Sill Folder the same as the Sill Folder on %@ while connected." : {},
+    "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept." : {},
+    "Kept both versions of %lld files in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Kept both versions of %1$lld files in %2$@."
+          }
+        }
+      }
+    },
+    "Laptop Fold" : {},
     "Last checked %@." : {
       "localizations" : {
         "ja" : {
@@ -2389,6 +2859,9 @@
         }
       }
     },
+    "Let %@ cool down." : {},
+    "Let Sill through the firewall in System Settings on %@, under Network." : {},
+    "Let devices unlock this Mac" : {},
     "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved; frames and sound go straight to your devices." : {
       "localizations" : {
         "ja" : {
@@ -2399,6 +2872,7 @@
         }
       }
     },
+    "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera." : {},
     "Lets Sill show the apps on your external drives on your iPhone or iPad, and save files from devices to a folder on one. macOS asks the first time Sill needs it." : {
       "localizations" : {
         "ja" : {
@@ -2419,6 +2893,8 @@
         }
       }
     },
+    "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming." : {},
+    "Lets games on this Mac see a controller connected to your iPhone or iPad. It needs Apple’s approval, which comes built into Sill; there is nothing to turn on here." : {},
     "Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive." : {
       "localizations" : {
         "ja" : {
@@ -2429,16 +2905,7 @@
         }
       }
     },
-    "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi‑Fi network, the way AirDrop does. While it’s on, this Mac’s Wi‑Fi keeps stepping away from your network, so streaming over Wi‑Fi can stutter. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhoneやiPadがこのMacの近くにあれば、共通のWi‑Fiネットワークがなくても、AirDropと同じ方法で接続できるようにします。オンのあいだは、このMacのWi‑Fiがときどきネットワークから離れるため、Wi‑Fi経由のストリーミングが途切れることがあります。近くにいてSillを持っている人は誰でもこのMacを見つけられますが、「ペアリングを必須にする」がオフでない限り、接続できるのはペアリングしたデバイスだけです。"
-          }
-        }
-      }
-    },
+    "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi‑Fi network, the way AirDrop does. It rests while a device is connected another way, so it doesn’t slow your stream; no other device can connect directly until that one leaves. While no device is connected, this Mac’s Wi‑Fi pauses for a moment about twice a second. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off." : {},
     "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back." : {
       "localizations" : {
         "ja" : {
@@ -2449,6 +2916,7 @@
         }
       }
     },
+    "Lifted" : {},
     "Local Network" : {
       "localizations" : {
         "ja" : {
@@ -2499,6 +2967,8 @@
         }
       }
     },
+    "Mac" : {},
+    "Mac in Hand" : {},
     "Make a display when this Mac has no screen" : {
       "localizations" : {
         "ja" : {
@@ -2509,6 +2979,9 @@
         }
       }
     },
+    "Match the menu bar icon to your iPhone or iPad" : {},
+    "Menu bar icon" : {},
+    "Microphone" : {},
     "Minimize" : {
       "localizations" : {
         "ja" : {
@@ -2519,6 +2992,21 @@
         }
       }
     },
+    "Minimize window" : {},
+    "Minimized" : {},
+    "Move %@ closer to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move %1$@ closer to %2$@."
+          }
+        }
+      }
+    },
+    "Move %@ closer to the router." : {},
+    "Move Sill to the Applications folder, open it from there, and turn this on again." : {},
+    "Move to where %@ has a better signal." : {},
     "Name" : {
       "localizations" : {
         "ja" : {
@@ -2569,6 +3057,7 @@
         }
       }
     },
+    "Needs a newer Sill for Mac on %@." : {},
     "Needs attention" : {
       "localizations" : {
         "ja" : {
@@ -2579,6 +3068,7 @@
         }
       }
     },
+    "Neither is online, %@ and macOS say." : {},
     "New Code" : {
       "localizations" : {
         "ja" : {
@@ -2589,6 +3079,7 @@
         }
       }
     },
+    "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new." : {},
     "No VPN is running on this Mac. Install one such as Tailscale on this Mac and on your iPhone or iPad, or allow connections from the internet below." : {
       "localizations" : {
         "ja" : {
@@ -2599,6 +3090,9 @@
         }
       }
     },
+    "No answer came." : {},
+    "No device connected that way in the last two weeks" : {},
+    "No device connected this way in the last two weeks. If you don’t need it, turn it off: this Mac’s Wi‑Fi then stays at full speed. You can turn it on again here." : {},
     "No display is on. The desktop streams again when one is." : {
       "localizations" : {
         "ja" : {
@@ -2619,6 +3113,7 @@
         }
       }
     },
+    "No files were chosen." : {},
     "No paired devices yet." : {
       "localizations" : {
         "ja" : {
@@ -2629,22 +3124,24 @@
         }
       }
     },
-    "No shared network needed; Wi‑Fi streams can stutter" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共通のネットワークは不要。Wi‑Fiのストリーミングが途切れることがあります"
-          }
-        }
-      }
-    },
+    "No shared network needed; can slow this Mac’s Wi‑Fi" : {},
     "Nobody answered on %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@で誰も応答しませんでした。"
+          }
+        }
+      }
+    },
+    "Nobody chose files for %lld minutes." : {},
+    "Nobody chose files on %@ for %lld minutes, so it stopped asking." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nobody chose files on %1$@ for %2$lld minutes, so it stopped asking."
           }
         }
       }
@@ -2689,6 +3186,7 @@
         }
       }
     },
+    "Not allowed on this Mac" : {},
     "Not asked yet" : {
       "localizations" : {
         "ja" : {
@@ -2745,6 +3243,9 @@
         }
       }
     },
+    "Not in this version" : {},
+    "Not installed" : {},
+    "Not known" : {},
     "Not visible (the listener failed)" : {
       "localizations" : {
         "ja" : {
@@ -2775,6 +3276,7 @@
         }
       }
     },
+    "Nothing Tested" : {},
     "Nothing is getting through" : {
       "localizations" : {
         "ja" : {
@@ -2785,6 +3287,10 @@
         }
       }
     },
+    "Nothing is streaming, so there was no picture to test." : {},
+    "Nothing is streaming." : {},
+    "Nothing to change on this Mac." : {},
+    "Nothing to change." : {},
     "Nothing you copy goes between this %@ and %@ while this is off." : {
       "localizations" : {
         "en" : {
@@ -2822,6 +3328,7 @@
         }
       }
     },
+    "On" : {},
     "On %@: %@ × %@, %@ Hz" : {
       "localizations" : {
         "en" : {
@@ -2868,12 +3375,25 @@
         }
       }
     },
+    "On. %@ hears this microphone." : {},
+    "Once a day, Sill asks GitHub whether a newer version is out." : {},
     "Once a day, Sill asks GitHub whether a newer version is out. GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent. Sill never downloads or installs anything by itself: a new version opens its page on GitHub, where you download it." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillは1日に1回、新しいバージョンが出ているかGitHubに問い合わせます。GitHubにはこのMacのIPアドレスとSillのバージョンが伝わりますが、それ以外は送信されません。Sillが自分で何かをダウンロードしたりインストールしたりすることはありません：新しいバージョンがあるとGitHubのページが開くので、そこからダウンロードしてください。"
+          }
+        }
+      }
+    },
+    "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out." : {},
+    "Only %lld of %lld frames a second %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only %1$lld of %2$lld frames a second %3$@."
           }
         }
       }
@@ -2978,6 +3498,7 @@
         }
       }
     },
+    "Open Settings" : {},
     "Open Sill on your iPhone or iPad. This Mac appears as “%@”." : {
       "localizations" : {
         "ja" : {
@@ -2988,6 +3509,7 @@
         }
       }
     },
+    "Open Sound Settings…" : {},
     "Open System Settings…" : {
       "localizations" : {
         "ja" : {
@@ -2998,16 +3520,7 @@
         }
       }
     },
-    "Open apps on the Virtual Desktop" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仮想デスクトップでAppを開く"
-          }
-        }
-      }
-    },
+    "Original" : {},
     "Other Folder…" : {
       "localizations" : {
         "ja" : {
@@ -3018,6 +3531,7 @@
         }
       }
     },
+    "Pair from the terminal" : {},
     "Pair iPhone or iPad" : {
       "localizations" : {
         "ja" : {
@@ -3038,28 +3552,33 @@
         }
       }
     },
+    "Pair this %@ with %@ to get what you copy there. To paste on %@, copy text here and tap Paste." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pair this %1$@ with %2$@ to get what you copy there. To paste on %3$@, copy text here and tap Paste."
+          }
+        }
+      }
+    },
+    "Pair this %@ with %@ to use its microphone there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pair this %1$@ with %2$@ to use its microphone there."
+          }
+        }
+      }
+    },
+    "Pair with %@ to sync the folder." : {},
     "Paired %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@にペアリング"
-          }
-        }
-      }
-    },
-    "Paired %@ %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Paired %1$@ %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@にペアリング（%2$@）"
           }
         }
       }
@@ -3282,6 +3801,7 @@
         }
       }
     },
+    "Paused during the call on this %@." : {},
     "Per 60 fps; a 120 fps stream gets twice as much" : {
       "localizations" : {
         "ja" : {
@@ -3322,6 +3842,9 @@
         }
       }
     },
+    "Player %@." : {},
+    "Players %@." : {},
+    "Plug %@ into the router with a cable, or move it closer." : {},
     "Plugged in, it pairs again by itself when it asks. Unplug it to keep it out." : {
       "localizations" : {
         "ja" : {
@@ -3332,6 +3855,7 @@
         }
       }
     },
+    "Point and Touch" : {},
     "Point it at this code, or tap Enter Code Instead and type the code." : {
       "localizations" : {
         "ja" : {
@@ -3342,6 +3866,7 @@
         }
       }
     },
+    "Poor" : {},
     "Port" : {
       "localizations" : {
         "ja" : {
@@ -3402,6 +3927,8 @@
         }
       }
     },
+    "Press any key or click to bring it back now." : {},
+    "Press any key or click to lock it." : {},
     "Prioritize encoding speed" : {
       "localizations" : {
         "ja" : {
@@ -3443,6 +3970,28 @@
       }
     },
     "RTT %@" : {},
+    "Ready. Apps on this Mac can choose “Sill Camera”." : {},
+    "Ready: %@ hears this microphone once an app there uses Sill Microphone." : {},
+    "Received %@ from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Received %1$@ from %2$@"
+          }
+        }
+      }
+    },
+    "Receiving %@ from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Receiving %1$@ from %2$@"
+          }
+        }
+      }
+    },
     "Recording" : {
       "localizations" : {
         "ja" : {
@@ -3593,6 +4142,8 @@
         }
       }
     },
+    "Remove Sill Camera…" : {},
+    "Remove Sill Microphone…" : {},
     "Remove the part after %: it only works on this network." : {
       "localizations" : {
         "ja" : {
@@ -3603,6 +4154,8 @@
         }
       }
     },
+    "Removing Sill Camera…" : {},
+    "Removing…" : {},
     "Rename" : {
       "localizations" : {
         "ja" : {
@@ -3613,6 +4166,7 @@
         }
       }
     },
+    "Rename…" : {},
     "Require pairing" : {
       "localizations" : {
         "ja" : {
@@ -3633,6 +4187,14 @@
         }
       }
     },
+    "Restart Sound…" : {},
+    "Restart the router, and look at the internet connection of %@." : {},
+    "Restart the router. If that doesn’t help, use the USB cable." : {},
+    "Restart this Mac to finish" : {},
+    "Restart this Mac to finish installing Sill Camera." : {},
+    "Restarting" : {},
+    "Restarting Sill…" : {},
+    "Resting while a device is connected another way" : {},
     "Retina" : {},
     "Retina (half as many points each way)" : {
       "localizations" : {
@@ -3650,6 +4212,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ログファイルをFinderで表示"
+          }
+        }
+      }
+    },
+    "Round trips" : {},
+    "Round trips jump between %@ and %@, so motion may stutter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Round trips jump between %1$@ and %2$@, so motion may stutter."
           }
         }
       }
@@ -3674,6 +4247,7 @@
         }
       }
     },
+    "SDR at %lld fps" : {},
     "Save" : {
       "localizations" : {
         "ja" : {
@@ -3694,6 +4268,17 @@
         }
       }
     },
+    "Says over the picture what %@ changed in the Sill Folder, and when a change made on this %@ has reached %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Says over the picture what %1$@ changed in the Sill Folder, and when a change made on this %2$@ has reached %3$@."
+          }
+        }
+      }
+    },
+    "Says over the picture what %@ changed in the Sill Folder." : {},
     "Screen Recording" : {
       "localizations" : {
         "ja" : {
@@ -3764,6 +4349,7 @@
         }
       }
     },
+    "Send" : {},
     "Send Audio (Beta)" : {
       "localizations" : {
         "ja" : {
@@ -3774,12 +4360,35 @@
         }
       }
     },
+    "Send Files To" : {},
+    "Send Files to %@" : {},
+    "Send Files to %@…" : {},
     "Send audio (beta)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "オーディオを送信（ベータ）"
+          }
+        }
+      }
+    },
+    "Send this %@’s microphone to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send this %1$@’s microphone to %2$@"
+          }
+        }
+      }
+    },
+    "Sending %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sending %1$@ to %2$@"
           }
         }
       }
@@ -3840,6 +4449,16 @@
         }
       }
     },
+    "Sent %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sent %1$@ to %2$@"
+          }
+        }
+      }
+    },
     "Sent to %@’s clipboard. Press Command-V there." : {
       "localizations" : {
         "ja" : {
@@ -3888,6 +4507,7 @@
         }
       }
     },
+    "Set up Sill Microphone in Sill’s settings on %@ to use this." : {},
     "Settings…" : {
       "localizations" : {
         "ja" : {
@@ -3908,6 +4528,7 @@
         }
       }
     },
+    "Share Microphone" : {},
     "Share clipboard with devices" : {
       "localizations" : {
         "ja" : {
@@ -3928,6 +4549,7 @@
         }
       }
     },
+    "Share files with devices is off." : {},
     "Show Devices…" : {
       "localizations" : {
         "ja" : {
@@ -3948,6 +4570,7 @@
         }
       }
     },
+    "Show Sync Notices" : {},
     "Show in Finder" : {
       "localizations" : {
         "ja" : {
@@ -3998,6 +4621,7 @@
         }
       }
     },
+    "Showing now" : {},
     "Showing on %@: %@" : {
       "localizations" : {
         "en" : {
@@ -4044,6 +4668,7 @@
         }
       }
     },
+    "Show…" : {},
     "Silence this Mac’s speakers too" : {
       "localizations" : {
         "ja" : {
@@ -4142,6 +4767,20 @@
         }
       }
     },
+    "Sill Blue" : {},
+    "Sill Camera" : {},
+    "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again." : {},
+    "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac." : {},
+    "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac." : {},
+    "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app." : {},
+    "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again." : {},
+    "Sill Camera is turned off in System Settings › General › Login Items & Extensions." : {},
+    "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac." : {},
+    "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again." : {},
+    "Sill Camera stays installed while this is off, and apps still list it." : {},
+    "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again." : {},
+    "Sill Camera was removed." : {},
+    "Sill Camera will be removed when this Mac restarts." : {},
     "Sill Couldn’t Start" : {
       "localizations" : {
         "ja" : {
@@ -4162,6 +4801,13 @@
         }
       }
     },
+    "Sill Microphone" : {},
+    "Sill Microphone hears %@." : {},
+    "Sill Microphone is installed but hasn’t started. Restart this Mac’s sound, or restart the Mac." : {},
+    "Sill Microphone isn’t installed. Installing it asks for an administrator’s password and restarts this Mac’s sound for a moment." : {},
+    "Sill Microphone wasn’t installed." : {},
+    "Sill Microphone wasn’t removed." : {},
+    "Sill Microphone works, and an update for this version of Sill is ready." : {},
     "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed." : {
       "localizations" : {
         "ja" : {
@@ -4232,6 +4878,7 @@
         }
       }
     },
+    "Sill couldn’t make the Sill Folder on %@, so nothing syncs." : {},
     "Sill couldn’t put %@ back in place. Download Sill again from getsill.app and put it in your Applications folder." : {
       "localizations" : {
         "ja" : {
@@ -4258,6 +4905,7 @@
         }
       }
     },
+    "Sill couldn’t read it on this Mac." : {},
     "Sill couldn’t read the file on this %@." : {
       "localizations" : {
         "ja" : {
@@ -4284,6 +4932,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillはこの%2$@の「%1$@」を読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t save %@ in the Sill Folder on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill couldn’t save %1$@ in the Sill Folder on %2$@."
           }
         }
       }
@@ -4344,6 +5002,8 @@
         }
       }
     },
+    "Sill downloads a new release" : {},
+    "Sill downloads a new version" : {},
     "Sill installs it by itself %@ or later, once no device has been connected for %lld minutes." : {
       "localizations" : {
         "en" : {
@@ -4376,6 +5036,7 @@
         }
       }
     },
+    "Sill installs it by itself once no device has been connected for %lld minutes, then restarts." : {},
     "Sill installs it by itself once no device has been connected for %lld minutes." : {
       "localizations" : {
         "ja" : {
@@ -4386,6 +5047,7 @@
         }
       }
     },
+    "Sill is free and open source. These people help make it." : {},
     "Sill is in a folder this account can’t change (%@)." : {
       "localizations" : {
         "ja" : {
@@ -4396,6 +5058,7 @@
         }
       }
     },
+    "Sill is installing Sill Microphone, so apps on this Mac can use your iPhone’s or iPad’s microphone. This Mac’s sound restarts for a moment." : {},
     "Sill is on a disk this Mac can’t change (%@)." : {
       "localizations" : {
         "ja" : {
@@ -4426,6 +5089,8 @@
         }
       }
     },
+    "Sill is removing Sill Microphone. This Mac’s sound restarts for a moment." : {},
+    "Sill is restarting this Mac’s sound so Sill Microphone starts." : {},
     "Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update." : {
       "localizations" : {
         "ja" : {
@@ -4446,6 +5111,9 @@
         }
       }
     },
+    "Sill isn’t allowed to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security › Camera, turn on Sill." : {},
+    "Sill isn’t allowed to use the microphone. You can allow it in Settings." : {},
+    "Sill left the screen on %@." : {},
     "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill." : {
       "localizations" : {
         "ja" : {
@@ -4552,6 +5220,7 @@
         }
       }
     },
+    "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again." : {},
     "Sill won’t install %@ by itself again; Update Now still can." : {
       "localizations" : {
         "ja" : {
@@ -4641,6 +5310,7 @@
         }
       }
     },
+    "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page." : {},
     "Size" : {
       "localizations" : {
         "ja" : {
@@ -4651,6 +5321,7 @@
         }
       }
     },
+    "Skipped" : {},
     "Sleep" : {
       "localizations" : {
         "ja" : {
@@ -4671,6 +5342,9 @@
         }
       }
     },
+    "Speed to %@" : {},
+    "Sponsors" : {},
+    "Sponsors and Contributors" : {},
     "Standard" : {
       "localizations" : {
         "ja" : {
@@ -4681,6 +5355,9 @@
         }
       }
     },
+    "Start Test" : {},
+    "Start on the Virtual Desktop" : {},
+    "Starting Sill Camera…" : {},
     "Starting VoiceOver on this Mac locks it" : {
       "localizations" : {
         "ja" : {
@@ -4731,6 +5408,12 @@
         }
       }
     },
+    "Stop" : {},
+    "Stop Receiving from %@" : {},
+    "Stop Sending to %@" : {},
+    "Stop Transfer" : {},
+    "Stopped on %@." : {},
+    "Stopped on this Mac." : {},
     "Stream from a virtual display" : {
       "localizations" : {
         "ja" : {
@@ -4791,6 +5474,21 @@
         }
       }
     },
+    "Sunshine" : {},
+    "Sync the Sill Folder" : {},
+    "Sync the Sill Folder with Devices" : {},
+    "Syncing %@ in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Syncing %1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "Syncing %@ stopped moving. Sill tries again." : {},
+    "Syncing with %@…" : {},
     "System Audio Recording" : {
       "localizations" : {
         "ja" : {
@@ -4801,6 +5499,9 @@
         }
       }
     },
+    "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to %lld MB of data." : {},
+    "Takes about 20 seconds; the picture pauses meanwhile. It sends up to %lld MB over your own network, nothing over the internet." : {},
+    "Takes about 5 seconds. %@ has an older Sill, so only this side is tested." : {},
     "Tap Desktop on your device to step to it" : {
       "localizations" : {
         "ja" : {
@@ -4821,6 +5522,9 @@
         }
       }
     },
+    "Test" : {},
+    "Test Again" : {},
+    "Test Connection…" : {},
     "Test Pattern" : {
       "localizations" : {
         "ja" : {
@@ -4841,6 +5545,10 @@
         }
       }
     },
+    "Test This Mac…" : {},
+    "Test again when %@ is less busy: it" : {},
+    "Test over cellular data?" : {},
+    "Testing…" : {},
     "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s." : {
       "localizations" : {
         "ja" : {
@@ -4883,6 +5591,8 @@
         }
       }
     },
+    "Thank You" : {},
+    "Thank you to everyone who sponsors Sill or has added to its code." : {},
     "That doesn’t look like an address. Try home.example.net, or home.example.net:17455." : {
       "localizations" : {
         "ja" : {
@@ -4903,6 +5613,7 @@
         }
       }
     },
+    "That’s more than %lld files." : {},
     "That’s more than %lld files. Send fewer at a time." : {
       "localizations" : {
         "ja" : {
@@ -4913,6 +5624,7 @@
         }
       }
     },
+    "That’s more than %llu GB." : {},
     "That’s more than %llu GB. Send less at a time." : {
       "localizations" : {
         "ja" : {
@@ -4943,6 +5655,10 @@
         }
       }
     },
+    "The Picture" : {},
+    "The Sill Folder can’t be read now, so nothing syncs until it can." : {},
+    "The Sill Folder here or on %@ holds more than 1,000 items or 250 folders, so nothing syncs." : {},
+    "The Sill Folder on %@ can’t be read now, so nothing syncs until it can." : {},
     "The capture couldn’t start again. Pick a window on the device to try again." : {
       "localizations" : {
         "ja" : {
@@ -4953,6 +5669,7 @@
         }
       }
     },
+    "The connection to %@ ended." : {},
     "The connection to %@ ended. Send it again." : {
       "localizations" : {
         "ja" : {
@@ -5003,6 +5720,7 @@
         }
       }
     },
+    "The icon Sill shows in this Mac’s menu bar." : {},
     "The link can’t carry %@" : {
       "localizations" : {
         "ja" : {
@@ -5063,6 +5781,13 @@
         }
       }
     },
+    "The macOS firewall or a network filter on this Mac may be holding them." : {},
+    "The menu bar shows the app icon you chose in Sill on your iPhone or iPad. With more than one, the one that connected last decides." : {},
+    "The password field may not show here. Type the Mac’s password and press Return to unlock it." : {},
+    "The picture is paused and comes back when the test ends. Nothing on %@’s own screen changes." : {},
+    "The picture is the weak spot." : {},
+    "The picture ran too briefly to judge." : {},
+    "The stream is being recorded." : {},
     "The streamed window is on the virtual display" : {
       "localizations" : {
         "ja" : {
@@ -5073,6 +5798,9 @@
         }
       }
     },
+    "The test stopped before it was done." : {},
+    "The test uses up to %lld MB." : {},
+    "The test would interrupt the other device’s picture." : {},
     "The transfer stopped moving. Send it again." : {
       "localizations" : {
         "ja" : {
@@ -5093,6 +5821,8 @@
         }
       }
     },
+    "The two links" : {},
+    "The way between the two is the weak spot." : {},
     "Then press ⌘V there." : {
       "localizations" : {
         "ja" : {
@@ -5113,6 +5843,18 @@
         }
       }
     },
+    "There isn’t enough room on %@ to sync %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "There isn’t enough room on %1$@ to sync %2$@."
+          }
+        }
+      }
+    },
+    "There isn’t enough room on %@." : {},
+    "There isn’t enough room on this Mac." : {},
     "They come back %@ after the last one leaves (%@ if its connection drops), or at once with a key or click on this Mac." : {
       "localizations" : {
         "ja" : {
@@ -5153,6 +5895,11 @@
         }
       }
     },
+    "This %@" : {},
+    "This %@ has no microphone to use right now." : {},
+    "This %@’s have its name in brackets." : {},
+    "This Mac" : {},
+    "This Mac alone" : {},
     "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself." : {
       "localizations" : {
         "ja" : {
@@ -5163,6 +5910,7 @@
         }
       }
     },
+    "This Mac couldn’t save it." : {},
     "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device." : {
       "localizations" : {
         "ja" : {
@@ -5173,6 +5921,12 @@
         }
       }
     },
+    "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions." : {},
+    "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions." : {},
+    "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays." : {},
+    "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays." : {},
+    "This Mac is in use from another device." : {},
+    "This Mac locked." : {},
     "This Mac locks %@ after the last iPhone or iPad leaves (%@ if its connection drops, so one that comes back by then doesn’t lock it), and its display goes to sleep." : {
       "localizations" : {
         "ja" : {
@@ -5213,6 +5967,7 @@
         }
       }
     },
+    "This Mac’s administrator doesn’t allow camera extensions from other developers." : {},
     "This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing." : {
       "localizations" : {
         "ja" : {
@@ -5233,6 +5988,11 @@
         }
       }
     },
+    "This Mac’s screen comes back within %@." : {},
+    "This Mac’s screen is dark." : {},
+    "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself; if it stays silent, restart the Mac." : {},
+    "This Mac’s sound wasn’t restarted." : {},
+    "This build of Sill can’t install Sill Camera." : {},
     "This build of Sill has no version number, so it can’t check." : {
       "localizations" : {
         "ja" : {
@@ -5273,22 +6033,13 @@
         }
       }
     },
+    "This copy of Sill has no Sill Microphone inside. It comes with Sill.app." : {},
     "This copy of Sill isn’t a notarized release, so it can’t update itself." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "このSillは公証済みのリリースではないため、自分でアップデートできません。"
-          }
-        }
-      }
-    },
-    "This is the Mac’s name." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macの名前です。"
           }
         }
       }
@@ -5323,6 +6074,9 @@
         }
       }
     },
+    "This version of Sill can’t make game controllers: it needs Apple’s approval (Settings › Permissions)." : {},
+    "This version of Sill has no drawing of the icon chosen there, so it shows %@. An update may bring it." : {},
+    "To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test." : {},
     "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked." : {
       "localizations" : {
         "ja" : {
@@ -5333,6 +6087,7 @@
         }
       }
     },
+    "To use it here, press Control-Command-Q, then unlock it." : {},
     "Too big to send: %@ takes images up to 2 MB away from home." : {
       "localizations" : {
         "ja" : {
@@ -5389,6 +6144,7 @@
         }
       }
     },
+    "Turn Off" : {},
     "Turn On Remote Access" : {
       "localizations" : {
         "ja" : {
@@ -5409,6 +6165,8 @@
         }
       }
     },
+    "Turn off Direct Wireless Connection. It takes %@ off its Wi‑Fi for moments." : {},
+    "Turn off Low Power Mode on %@." : {},
     "Turn off its display too" : {
       "localizations" : {
         "ja" : {
@@ -5419,6 +6177,17 @@
         }
       }
     },
+    "Turn on %@ in Sill’s Settings on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on %1$@ in Sill’s Settings on %2$@."
+          }
+        }
+      }
+    },
+    "Turn on Use iPhone and iPad microphones in Sill’s settings on %@ to use this." : {},
     "Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window." : {
       "localizations" : {
         "ja" : {
@@ -5429,6 +6198,17 @@
         }
       }
     },
+    "Turn this on to use this %@’s microphone on %@: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn this on to use this %1$@’s microphone on %2$@: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."
+          }
+        }
+      }
+    },
+    "USB cable" : {},
     "Ultra" : {
       "localizations" : {
         "ja" : {
@@ -5469,16 +6249,7 @@
         }
       }
     },
-    "Unlock this Mac, then tap it on the %@ again." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このMacのロックを解除してから、%@でもう一度タップしてください。"
-          }
-        }
-      }
-    },
+    "Unlock this Mac, then tap it on %@ again." : {},
     "Unlocking…" : {
       "localizations" : {
         "ja" : {
@@ -5489,6 +6260,7 @@
         }
       }
     },
+    "Unplug the USB cable and plug it in again." : {},
     "Up to %lld fps" : {
       "localizations" : {
         "ja" : {
@@ -5499,6 +6271,13 @@
         }
       }
     },
+    "Update" : {},
+    "Update Now" : {},
+    "Update Sill Microphone…" : {},
+    "Update Sill on %@ to sync a folder." : {},
+    "Update Sill on %@ to test its side." : {},
+    "Update Sill on %@ to use this." : {},
+    "Update and Disconnect" : {},
     "Update cancelled. %@" : {
       "localizations" : {
         "ja" : {
@@ -5509,6 +6288,20 @@
         }
       }
     },
+    "Update…" : {},
+    "Updating %@ in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Updating %1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "Updating Sill Camera to this version of Sill…" : {},
+    "Updating restarts Sill and disconnects %@." : {},
+    "Updating to %@…" : {},
     "Use %@" : {
       "localizations" : {
         "ja" : {
@@ -5529,6 +6322,9 @@
         }
       }
     },
+    "Use iPhone and iPad cameras" : {},
+    "Use iPhone and iPad controllers (beta)" : {},
+    "Use iPhone and iPad microphones (beta)" : {},
     "Use nightly builds" : {
       "localizations" : {
         "ja" : {
@@ -5539,6 +6335,8 @@
         }
       }
     },
+    "Use the Device’s Name" : {},
+    "Use “%@”" : {},
     "Uses a private macOS interface (CGVirtualDisplay). If a macOS update breaks it, Sill streams the window where it is." : {
       "localizations" : {
         "ja" : {
@@ -5615,6 +6413,7 @@
         }
       }
     },
+    "Waiting for %@ to accept" : {},
     "Waiting for a Device" : {
       "localizations" : {
         "ja" : {
@@ -5625,6 +6424,8 @@
         }
       }
     },
+    "Waiting for approval: in System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions and turn on Sill Camera." : {},
+    "Waiting for approval: in System Settings › Privacy & Security, click Allow for Sill." : {},
     "Waiting for the Network" : {
       "localizations" : {
         "ja" : {
@@ -5645,6 +6446,9 @@
         }
       }
     },
+    "What to Do" : {},
+    "When an app can’t make its window as small as the picture, the window gets wider or taller to fill it. The text stays the same size." : {},
+    "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars around it. The text stays the same size." : {},
     "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill." : {
       "localizations" : {
         "ja" : {
@@ -5665,6 +6469,7 @@
         }
       }
     },
+    "While HDR shows, the picture is drawn as on Automatic." : {},
     "While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left." : {
       "localizations" : {
         "ja" : {
@@ -5681,16 +6486,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "デバイスが接続しているあいだも、このMacでのキー入力やクリックは、見えないままAppに届きます。ここで使うには、Control-Command-Qを押してからロックを解除してください。"
-          }
-        }
-      }
-    },
-    "While a device shows the Virtual Desktop, an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the Virtual Desktop goes. A window picked from the device’s thumbnails streams alone, as always." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスが仮想デスクトップを表示しているあいだ、デバイスの「App」の一覧から開いたAppはそこで開き、デバイスはそのまま仮想デスクトップに留まります。このMacの画面ですでに開いているウインドウはそこへ移動し、仮想デスクトップがなくなると元の場所に戻ります。デバイスのサムネールから選んだウインドウは、これまでどおり単独でストリーミングされます。"
           }
         }
       }
@@ -5725,6 +6520,7 @@
         }
       }
     },
+    "Windowsill" : {},
     "Wired" : {
       "localizations" : {
         "ja" : {
@@ -5735,6 +6531,7 @@
         }
       }
     },
+    "With %@" : {},
     "With Include Images on, images you copy on %@ come to this %@ too, and Paste can send an image you copied here." : {
       "localizations" : {
         "ja" : {
@@ -5755,6 +6552,7 @@
         }
       }
     },
+    "With Virtual Desktop on, connecting can go straight to it instead of %@’s main screen." : {},
     "Without Accessibility, windows left on it go where macOS puts them" : {
       "localizations" : {
         "ja" : {
@@ -5766,6 +6564,7 @@
       }
     },
     "Wi‑Fi" : {},
+    "Wi‑Fi %lld" : {},
     "Works once, for the next %lld:%@." : {
       "localizations" : {
         "en" : {
@@ -5812,6 +6611,17 @@
         }
       }
     },
+    "You have %@; update it in Settings" : {},
+    "You have a nightly build, %@ (%@). Sill updates to the next release that is at least as new." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You have a nightly build, %1$@ (%2$@). Sill updates to the next release that is at least as new."
+          }
+        }
+      }
+    },
     "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen." : {
       "localizations" : {
         "ja" : {
@@ -5842,6 +6652,7 @@
         }
       }
     },
+    "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac’s name, “%@”." : {},
     "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen %@ after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
       "localizations" : {
         "ja" : {
@@ -5862,6 +6673,7 @@
         }
       }
     },
+    "Your other Sill window sends the microphone." : {},
     "Your paired devices show here once Sill can use its key again." : {
       "localizations" : {
         "ja" : {
@@ -5942,6 +6754,7 @@
         }
       }
     },
+    "an app" : {},
     "an hour after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -5952,6 +6765,9 @@
         }
       }
     },
+    "and frames are lost on the way." : {},
+    "another device" : {},
+    "another user is on the screen" : {},
     "at home" : {
       "localizations" : {
         "ja" : {
@@ -5962,6 +6778,7 @@
         }
       }
     },
+    "by VPN" : {},
     "by address" : {
       "localizations" : {
         "ja" : {
@@ -5972,6 +6789,9 @@
         }
       }
     },
+    "cellular connection" : {},
+    "choose 60 fps" : {},
+    "choose Standard resolution" : {},
     "directly" : {
       "localizations" : {
         "ja" : {
@@ -5992,6 +6812,8 @@
         }
       }
     },
+    "fair link" : {},
+    "fair signal" : {},
     "five days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -6012,7 +6834,13 @@
         }
       }
     },
+    "good link" : {},
+    "good signal" : {},
     "home.example.net" : {},
+    "iPad Desktop" : {},
+    "in full screen" : {},
+    "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password" : {},
+    "it has no screen, and no paired device used it, so none could type its password again" : {},
     "it was signed more than %lld days ago" : {
       "localizations" : {
         "ja" : {
@@ -6159,6 +6987,7 @@
         }
       }
     },
+    "minimized" : {},
     "nearby" : {
       "localizations" : {
         "ja" : {
@@ -6315,6 +7144,7 @@
         }
       }
     },
+    "reach the screen" : {},
     "real window (virtual display: %@)" : {
       "localizations" : {
         "ja" : {
@@ -6325,6 +7155,7 @@
         }
       }
     },
+    "router in %@" : {},
     "seven days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -6335,6 +7166,7 @@
         }
       }
     },
+    "showing now" : {},
     "six days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -6365,6 +7197,8 @@
         }
       }
     },
+    "the %@" : {},
+    "the Mac" : {},
     "the app changed while Sill was installing it" : {
       "localizations" : {
         "ja" : {
@@ -6625,6 +7459,7 @@
         }
       }
     },
+    "the picture wasn’t tested" : {},
     "the recognition key in the keychain is damaged" : {
       "localizations" : {
         "ja" : {
@@ -6695,6 +7530,10 @@
         }
       }
     },
+    "the router doesn’t answer pings" : {},
+    "the speed and the picture weren’t tested" : {},
+    "the speed wasn’t tested" : {},
+    "the update" : {},
     "there isn’t enough free space (about %@ MB are needed)" : {
       "localizations" : {
         "ja" : {
@@ -6705,6 +7544,8 @@
         }
       }
     },
+    "this %@" : {},
+    "this Mac" : {},
     "this Mac couldn’t reach GitHub" : {
       "localizations" : {
         "ja" : {
@@ -6715,6 +7556,7 @@
         }
       }
     },
+    "this Mac is locked" : {},
     "this Mac’s address" : {
       "localizations" : {
         "ja" : {
@@ -6825,6 +7667,7 @@
         }
       }
     },
+    "turn on Prioritize Encoding Speed" : {},
     "two days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -6855,6 +7698,10 @@
         }
       }
     },
+    "way to the router" : {},
+    "weak link" : {},
+    "weak signal" : {},
+    "which leaves little to spare." : {},
     "with a code" : {
       "localizations" : {
         "ja" : {

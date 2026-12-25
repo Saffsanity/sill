@@ -197,7 +197,7 @@ CUSHION = [
     ("W1 off unless turned on", "static let defaultOn = true", "static let defaultOn = false"),
     ("W2 on a screen of 60 too", "screen > FramePace.unasked }", "screen >= FramePace.unasked }"),
     ("W3 what was chosen ignored", "defaults.object(forKey: key) == nil ? defaultOn : defaults.bool(forKey: key)", "defaultOn"),
-    ("W4 other words", "Avoids stutter. Recommended on.\"\n    /// The same", "Recommended on.\"\n    /// The same"),
+    ("W4 other words", 'Avoids stutter. Recommended on.")\n    /// The same', 'Recommended on.")\n    /// The same'),
     ("W5 VoiceOver told less", "\"Better paced frame times. Slightly more delay. Avoids stutter. Recommended on.\"", "\"Better paced frame times. Recommended on.\""),
 ]
 only = sys.argv[1:]

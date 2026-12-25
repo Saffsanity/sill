@@ -138,7 +138,7 @@ public enum DesktopDisplays {
     /// session span (after a reconnect, a window, a lock).
     public static let virtualDesktopChoice = "sill-virtual-desktop"
     /// Its name among the stops' names: VoiceOver's, the log's, and a 0.6.2 device's "Display 3 of 3, Virtual Desktop".
-    public static let virtualDesktopName = String(localized: "Virtual Desktop")
+    public static let virtualDesktopName = "Virtual Desktop"
 
     /// The Virtual Desktop as a stop: Sill's Desktop display while it is on now (its ID and frame), else a stop with no
     /// display yet (ID 0, no frame), which a step onto it makes; its choice `virtualDesktopChoice` and its name
@@ -334,7 +334,7 @@ public enum DesktopDisplays {
                       label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? at : 0,
                       counter: desktopStreams && count > maxDots ? "\(at)/\(count)" : nil,
                       accessibilityLabel: String(localized: "Desktop"),
-                      accessibilityValue: onVirtual ? String(localized: "\(virtualDesktopName), \(at) of \(count)") : value(n, of: count, names: names, at: at),
+                      accessibilityValue: onVirtual ? String(localized: "Virtual Desktop, \(at) of \(count)") : value(n, of: count, names: names, at: at),
                       accessibilityHint: returns ? returnsHint : desktopStreams ? String(localized: "Shows the next display.") : String(localized: "Shows the Mac’s desktop."),
                       steps: desktopStreams || returns)
     }

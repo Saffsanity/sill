@@ -17,7 +17,7 @@ RULE = [
     ("Esc keeps what was typed", F, "mutating func cancel() { typed = nil; problem = nil }", "mutating func cancel() { problem = nil }"),
     ("Esc keeps the words", F, "mutating func cancel() { typed = nil; problem = nil }", "mutating func cancel() { typed = nil }"),
     ("no name is no address", F, "        guard !name.isEmpty else { return nil }\n", ""),
-    ("a zone's own words lost", F, "        case .failure(.zone): return \"Remove the part after %: it only works on this network.\"\n", ""),
+    ("a zone's own words lost", F, "        case .failure(.zone): return String(localized: \"Remove the part after %: it only works on this network.\")\n", ""),
 ]
 WIRING = [
     ("the field without a box", "                .textFieldStyle(.roundedBorder)\n                .frame(width: 220)\n", "                .frame(width: 220)\n"),

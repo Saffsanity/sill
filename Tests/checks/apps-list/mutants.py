@@ -26,7 +26,7 @@ M = [
     ("the oldest first", A, "return da != db ? da > db : a.offset < b.offset", "return da != db ? da < db : a.offset < b.offset"),
     ("one time by name, turned round", A, "da > db : a.offset < b.offset", "da > db : a.offset > b.offset"),
     ("a time to come not now", A, "min(Date(timeIntervalSince1970: seconds), now)", "Date(timeIntervalSince1970: seconds)"),
-    ("an update's hours", A, 'if sort == .lastUpdated { return "Today" }\n', ""),
+    ("an update's hours", A, 'if sort == .lastUpdated { return String(localized: "Today") }\n', ""),
     ("minutes for two hours", A, "ago < 3600 ?", "ago < 7200 ?"),
     ("no yesterday", A, 'if days == 1 { return "Yesterday" }\n', ""),
     ("a weekday a week back", A, 'days < 7 ? "EEEE"', 'days < 8 ? "EEEE"'),

@@ -142,13 +142,11 @@ fi
 printf 'APPL????' > "$stage/Contents/PkgInfo"
 
 # The translations: Packaging/Localizable.xcstrings (the String Catalog the source's String(localized:)
-# and SwiftUI literals look up in Bundle.main) compiled into one .lproj per language, and each
-# language's InfoPlist.strings (the Local Network and removable volumes prompts) beside it.
-xcrun xcstringstool compile Packaging/Localizable.xcstrings --output-directory "$stage/Contents/Resources"
-for lproj in Packaging/*.lproj; do
-    [ -d "$lproj" ] || continue
-    mkdir -p "$stage/Contents/Resources/$(basename "$lproj")"
-    cp "$lproj"/* "$stage/Contents/Resources/$(basename "$lproj")/"
+# and SwiftUI literals look up in Bundle.main) and Packaging/InfoPlist.xcstrings (macOS's prompts), each
+# compiled into one .lproj per language.
+xcrun --find xcstringstool >/dev/null 2>&1 || { echo "make-app.sh needs Xcode's xcstringstool for the translations: the Command Line Tools have none (xcode-select -s /Applications/Xcode.app)." >&2; exit 1; }
+for catalog in Localizable InfoPlist; do
+    xcrun xcstringstool compile "Packaging/$catalog.xcstrings" --output-directory "$stage/Contents/Resources"
 done
 
 # The icon. Packaging/AppIcon.icon, the Icon Composer document both apps use (design/AppIcon.svg's

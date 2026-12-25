@@ -66,7 +66,7 @@ enum DeviceIdentity {
             #if DEBUG
             print("device key: the Keychain didn’t answer (\(status)); no new key made")
             #endif
-            throw IdentityError(String(localized: "the Keychain didn’t answer: \(Int(status))"))
+            throw IdentityError(String(localized: "the Keychain didn’t answer: \(String(status))"))
         }
         guard let id = RemoteIdentity(privateKey: key) else { throw IdentityError(String(localized: "the key couldn’t make a certificate")) }
         cached = id
@@ -205,7 +205,7 @@ enum DeviceIdentity {
                 // Deleted again by its reference where it was kept after all, so it never turns up
                 // beside a key a pairing used.
                 SecItemDelete([kSecClass as String: kSecClassKey, kSecValueRef as String: key] as CFDictionary)
-                throw IdentityError(String(localized: "the Keychain didn’t keep it: \(Int(status))"))
+                throw IdentityError(String(localized: "the Keychain didn’t keep it: \(String(status))"))
             }
         }
         throw IdentityError(String(localized: "the Keychain didn’t keep it"))

@@ -431,8 +431,8 @@ MUTANTS = [
     ("a start never waits for the spacing", "life", "        return left > 0 && left <= Self.spacing ? left : 0\n", "        return 0\n"),
     ("a start waits out a full minute", "life", "        return left > 0 && left <= Self.spacing ? left : 0\n", "        return left > 0 ? left : 0\n"),
     ("a start's wait below 0", "life", "        return left > 0 && left <= Self.spacing ? left : 0\n", "        return left <= Self.spacing ? left : 0\n"),
-    ("the start's row renamed", "words", 'public static let startRow = "Start on the', 'public static let startRow = "Connect to the'),
-    ("the start's footnotes the other way round", "words", "        on ? \"Connecting goes straight", "        !on ? \"Connecting goes straight"),
+    ("the start's row renamed", "words", 'String(localized: "Start on the', 'String(localized: "Connect to the'),
+    ("the start's footnotes the other way round", "words", '        on ? String(localized: "Connecting goes straight', '        !on ? String(localized: "Connecting goes straight'),
     # VirtualDesktopWords.note: the first reason that applies, in its order
     ("a test host not said", "words", "        if testHost { return Self.testHost }\n", ""),
     ("the CLI's loop said after the API", "words", "        if !appKitLoop { return needsLoop }\n        if let apiProblem { return apiMissing(apiProblem) }\n",

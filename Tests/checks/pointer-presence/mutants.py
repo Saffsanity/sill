@@ -121,7 +121,7 @@ MUTANTS = [
     ("down measured by the width", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx / width * travel, y: dy / width * travel)"),
     ("the speed squared (an acceleration)", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx * abs(dx) / width * travel, y: dy / ySpan * travel)"),
     ("a pad with no size moves", "        guard width > 0, ySpan > 0 else { return .zero }\n", "        guard width != 0, ySpan != 0 else { return .zero }\n"),
-    ("the footnote without Trackpad mode", '(TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")', '"."'),
+    ("the footnote without Trackpad mode", 'TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac)\n            ? String(localized: ', 'false\n            ? String(localized: '),
     ("the footnote's iPad sentence on a Mac", 'device == "iPad" && !isiOSAppOnMac ?', 'device == "iPad" ?'),
     ("the footnote's iPad sentence on an iPhone", 'device == "iPad" && !isiOSAppOnMac ?', '!isiOSAppOnMac ?'),
 ]

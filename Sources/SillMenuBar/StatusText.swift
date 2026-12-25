@@ -523,7 +523,7 @@ enum StatusText {
 
     /// One of a device's reported times. Negative is the client's "no sample this second" (-1),
     /// never a time.
-    private static func ms(_ v: Int) -> String { v < 0 ? "–" : String(localized: "\(v) ms") }
+    private static func ms(_ v: Int) -> String { v < 0 ? "–" : String(localized: "\(String(v)) ms") }
 
     /// The menu's Virtual Desktop subtitle (VirtualDesktopWords.menuSubtitle): "A desktop for your devices, after your
     /// screens" off; why it cannot be made; "On iPad mini: 1218 × 800, 60 Hz" while a device shows it; else how to reach it.

@@ -68,12 +68,12 @@ public enum VirtualDesktopWords {
     // MARK: Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22), a device's own switch, off by default
 
     /// The switch, after "Applies to every device…" and above Bring Windows to the Desktop (Title Case, as the panel's rows).
-    public static let startRow = String(localized: "Start on the \(name)")
+    public static let startRow = String(localized: "Start on the Virtual Desktop")
     /// Its footnote: what it does with the Virtual Desktop's switch on (`virtualDesktopOn`); dimmed while that is off, what
     /// it needs.
     public static func startFootnote(virtualDesktopOn on: Bool, mac: String) -> String {
-        on ? String(localized: "Connecting goes straight to the \(name) instead of \(mac)’s main screen. If it can’t be made, the main screen shows.")
-           : String(localized: "With \(name) on, connecting can go straight to it instead of \(mac)’s main screen.")
+        on ? String(localized: "Connecting goes straight to the Virtual Desktop instead of \(mac)’s main screen. If it can’t be made, the main screen shows.")
+           : String(localized: "With Virtual Desktop on, connecting can go straight to it instead of \(mac)’s main screen.")
     }
 
     // MARK: Sill for Mac (Settings › Displays, the status menu, the card)
