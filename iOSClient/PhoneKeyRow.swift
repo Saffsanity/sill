@@ -228,6 +228,11 @@ enum PhoneKeyRow {
             let cap = max(0, (rowWidth - gaps * close) / (gaps + 1))
             strip = Strip(rowWidth: max(0, rowWidth - cap - close), gap: close, groups: groups, least: whole, most: whole)
         }
+
+        /// How far right of the sliding line's middle the whole row's is: half of Keyboard's cap and of the gap before it.
+        /// The row's dots stand there, under the middle of all that the person sees as one row; under the line's own middle
+        /// they stood under a cap (Mic, on the iPhone Duo's inner display) and read as that cap's (Noah, 2026-12-24).
+        var dotsShift: CGFloat { (strip.capWidth + strip.gap) / 2 }
     }
 
     /// The closest two caps of the halves' row stand, and the narrowest a cap gets there so that one more is in view (`Pinned`).

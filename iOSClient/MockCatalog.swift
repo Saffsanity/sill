@@ -612,6 +612,12 @@ enum MockCatalog {
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
         case bringold        // a Mac on Sill 0.7.x: the Virtual Desktop on and shown, Open Apps on it on, no kind 54 (its
                              // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
+        // Color, HDR's row (with `-SillHDRScreen 1`, the simulator's screen showing none):
+        case hdroff          // the Virtual Desktop on and shown, Color SDR (its default)
+        case hdron           // HDR chosen and streaming
+        case hdrother        // HDR chosen, an iPad mini connected that can't show it: the line, today's picture
+        case hdrnovd         // the Virtual Desktop off: the row there and not dimmed, HDR chosen, a window of an HDR screen streaming
+        case hdrbehind       // HDR at 120 fps and the encoder holds about 90: the notice over the stream, the callout in Settings
         case filloff         // Virtual Display on and Fill the Picture off (issue #518; on in every other case)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
@@ -816,6 +822,15 @@ enum MockCatalog {
             state.settings.virtualDesktop = true
             state.settings.virtualDesktopApps = true
             state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
+        case .hdroff, .hdron, .hdrother, .hdrnovd, .hdrbehind:
+            state.settings.virtualDesktop = c != .hdrnovd
+            state.settings.virtualDesktopApps = true
+            state.virtualDesktopState = VirtualDesktopState(available: true, shown: c != .hdrnovd, size: "1402x850@2", hz: 120)
+            state.settings.hdr = (c == .hdroff ? HDRChoice.off : .pq).rawValue
+            state.stream = RunningStream(width: 2804, height: 1700, fps: 120, mbps: 30, onVirtualDisplay: false)
+            state.hdr = HDRState(running: c == .hdron || c == .hdrbehind || c == .hdrnovd ? "pq" : nil,
+                                 without: c == .hdrother ? "iPad mini" : nil, keepsUpAt: c == .hdrbehind ? 90 : nil,
+                                 choices: HDRChoice.offered.map(\.rawValue))
         case .vdeskunpaired:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true
@@ -863,6 +878,7 @@ enum MockCatalog {
             client.mockFrozen = true
         }
         client.settings = ledger
+        client.hdrNotice.heard(ledger.host?.hdr)
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 
