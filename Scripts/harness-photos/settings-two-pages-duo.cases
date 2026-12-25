@@ -19,6 +19,8 @@ book-open-4                -SillLayout 951x669 -SillHinge half -SillSettings 1 -
 book-back-1                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=2.8
 book-back-2                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=4
 book-back-end              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 back' --pose=book --wait=5
+book-first-1               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=3.2
+book-first-2               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=4.2
 book-swipe                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 swipe 0.2' --pose=book --wait=5
 book-swipe-lift            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.2; 2 lift' --pose=book --wait=3.4
 book-area                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsScrollArea 1 --pose=book
@@ -45,6 +47,8 @@ side-open-4                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -
 side-back-1                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=2.8
 side-back-2                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=4
 side-back-end              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 back' --pose=flat-landscape --wait=5
+side-first-1               -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=3.2
+side-first-2               -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=4.2
 side-swipe                 -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 swipe 0.2' --pose=flat-landscape --wait=5
 side-swipe-lift            -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.2; 2 lift' --pose=flat-landscape --wait=3.4
 side-area                  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsScrollArea 1 --pose=flat-landscape
