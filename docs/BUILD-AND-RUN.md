@@ -420,7 +420,7 @@ log, line by line). Sill.app itself ignores every `-Sill…After` hook,
 can start it with arguments and its grants); `-SillRenderPreviews`,
 `-SillLogFile` and the encoder's variables still work there. Require pairing
 and the trust list live in the login keychain (service
-`me.saffer.sill.remote`, accounts `paired-devices` and `require-pairing`,
+`me.saffer.sill.remote`, accounts `paired-devices`, `require-pairing` and, once a device that takes it has connected, `quantum-key`,
 beside the key "Sill Remote Access"), never in UserDefaults; Settings ›
 Devices' Remove forgets one device, and deleting those items makes this Mac
 new to every device. Two hosts under one Bonjour name (a Mac that took

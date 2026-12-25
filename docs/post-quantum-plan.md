@@ -380,6 +380,11 @@ exists; the switch on with a 26+ pair changes nothing.
 
 ### Step 5: the update key (Sill for Mac only, independent, can go first)
 
+**Written (2026-12-25, branch `pqc-update-key`, from main, on its own), and inert: no key was made.** The design as built is
+docs/one-click-update-plan.md's last section there. Two things differ from the text below. A stop gets no post-quantum file: a stop
+only ever refuses, one that does not check out refuses too, and whoever could forge one could delete the genuine one. Nightlies get
+none either: their key is GitHub's to use, and a second one held in the same place would guard against nothing the first does not.
+
 **What.** A second release key, **ML-DSA-65**, made by Noah on his Mac (macOS 27.2 has CryptoKit's
 MLDSA65) with the signer (Scripts/sign-update.sh `--new-pq-key`), its seed kept like the Ed25519 key:
 his login keychain and his own offline copy, never on GitHub. Each release then carries, beside
