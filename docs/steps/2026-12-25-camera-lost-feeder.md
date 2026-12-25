@@ -11,3 +11,6 @@ is replaced by this.
 Verified: `camera-app` (the new rows), `main-watch` and `camera-stamp`; `CameraSink.swift` type-checked with its module.
 Not verified: the new mutants (listed, patterns found once each; heavy work waited for Noah's test); a real Sill Camera
 whose feed macOS stops: nothing here can make that happen but a user switch or a sleep on Noah's Mac.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; the nine new and changed mutants of
+`camera-app`, all caught.
