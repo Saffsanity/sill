@@ -488,7 +488,9 @@ def run_size(out):
             and re.search(TEST_LINE + r" for iPad mini, its screen\.$", created[1]) is not None,
             f"made at the asking iPad mini's size, grown to 800, at 120 Hz whatever it asks: {created[1]!r}")
     rates = streaming_fps(h, created[0] or 99)
-    verdict(rates == [30, 60, 30], f"the Desktop at the iPad's 30, at 60 while the iPhone is there: {rates}")
+    # The iPhone here picks the Desktop as it joins, before it says its size: a start more at the rate there is.
+    changes = [r for i, r in enumerate(rates) if i == 0 or r != rates[i - 1]]
+    verdict(changes == [30, 60, 30], f"the Desktop at the iPad's 30, at 60 while the iPhone is there: {rates}")
     verdict(not h.all(RAISED), "the display's rate never changed")
     verdict(len(h.all(CREATED)) == 1, f"one display for both: {h.all(CREATED)}")
 
