@@ -51,5 +51,15 @@ portrait because it's not on top of the picture." How it works: docs/game-contro
 - **The full rate:** the pane's own graph has `FastClock` while it moves and not `.runsAtFullRate()`, whose display link would run beside
   the window's for as long as a thumb is on the controller. Tests/checks/full-rate holds both.
 - **Defaults to confirm:** one glint as the controller appears over the picture; the thin still line over the picture with Increase Contrast.
-- **Checked:** `Tests/checks/gamepad`, 1,378,458 checks. The changed files and StreamScreen type-check against the iOS 27.1 SDK. **Not
-  built** as an app, no photo taken, the new mutants matched as text and not run (Noah was testing on this Mac), and untried under a finger.
+- **Checked:** `Tests/checks/gamepad`, 1,378,458 checks; the changed files type-checked against the iOS 27.1 SDK.
+
+**Built, photographed, its mutants run (2026-12-25, with main at ca88bff merged in).**
+
+- **Photos** (`Scripts/harness-photos/pad-trackpad-{duo,iphone,ipad}.cases`, 40 in all, each looked at): the pad as the mockups have it, its size
+  within 3 points of theirs (391 by 141 open flat, 158 by 81 on the cover upright, 199 by 105 in the laptop pose, 133 by 63 on an iPhone 17, 103 by 67
+  on an iPhone SE, 328 by 136 on an iPad mini). Over the picture nothing at rest. The console: a touch on each control reaches the controls, on the pad
+  the trackpad, beside its foot neither. The cases say now that games have the controller (`-SillTouchPadNote on`), or every pad had the line in it.
+- **`gamepad`'s mutants:** 284 of 288 caught at first. L3 on the fold (survives on main too), a line narrower than 96 points and a pad of one lean show at
+  few sizes, which the check's own stepped over: rows for those now. The fourth, the picture's place not moved back, changed nothing, as that move is by
+  zero wherever it was read: the move is gone from `TouchPadRoom`, the mutant with it. All 287 are caught.
+- **Not verified:** nothing has been under a finger, and what the glass costs over a moving picture is not measured.
