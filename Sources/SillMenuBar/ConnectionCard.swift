@@ -15,10 +15,8 @@ struct ConnectionLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             // As wide whichever it is, so the words of two lines begin together.
-            ZStack(alignment: .firstTextBaseline) {
-                Image(systemName: ConnectionDetails.Mark.safe.symbol).hidden()
-                Image(systemName: details.mark.symbol)
-            }
+            Image(systemName: ConnectionDetails.Mark.safe.symbol).hidden()
+                .overlay { Image(systemName: details.mark.symbol) }
             // The chevron stays with the last word, and "quantum-safe" is never cut at its hyphen.
             Text("\(details.line.unbroken)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.system(size: Self.chevron, weight: .semibold)))")
                 .fixedSize(horizontal: false, vertical: true)
