@@ -107,7 +107,7 @@ do {
     check(read?.pads?.count == 1 && read?.pads?[0].name == "Combined Controllers", "an older host reads one controller")
 }
 check(together.pads![0].title == "Touch Controller + Xbox Wireless Controller", "what the Mac calls it")
-check(PadList.Pad(name: "DualSense").title == "DualSense" && PadList.Pad().title == "Controller" && PadList.Pad(name: "DualSense", parts: ["DualSense"]).title == "DualSense", "one alone: its own name")
+check(PadList.Pad(name: "DualSense").title == "DualSense" && PadList.Pad().title == "Controller" && PadList.Pad(name: "DualSense", parts: ["Another"]).title == "DualSense", "one alone: its own name")
 check(PadList.Pad(name: "x", parts: Array(repeating: "a\nb" + String(repeating: "c", count: 60), count: 9)).title.components(separatedBy: " + ").map(\.count) == [40, 40, 40, 40]
       && !PadList.Pad(name: "x", parts: ["a\nb", "c"]).title.contains("\n"), "four parts at most, each a clean line of 40")
 
