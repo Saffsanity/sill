@@ -45,7 +45,27 @@ struct TouchPadLayer: View {
     }
 }
 
-/// While the touch controller is on, the picture takes no touch (TouchPadLayout.Placement.pictureTakesTouches): this
+private struct PictureTakesTouchesKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    /// Whether the picture takes touches (TouchPadRoom.pictureTakesTouches), as StreamScreen hands it to its layouts.
+    var pictureTakesTouches: Bool {
+        get { self[PictureTakesTouchesKey.self] }
+        set { self[PictureTakesTouchesKey.self] = newValue }
+    }
+}
+
+/// Over the picture's input in every layout: nothing while the picture takes touches, else the sink.
+struct PictureTouchGate: View {
+    @Environment(\.pictureTakesTouches) private var takes
+    var body: some View {
+        if !takes { PictureTouchSink() }
+    }
+}
+
+/// While the touch controller lies over the picture, the picture takes no touch (TouchPadRoom.pictureTakesTouches): this
 /// lies over the picture's input view and its Trackpad mode's view and keeps every touch, pointer, Pencil, hover and
 /// scroll that lands on the picture from them. The window's own recognizers (full screen's swipe in) and the keyboard
 /// (the input view keeps first responder) are not touched; nor is anything over the picture (the bar, a locked Mac's
@@ -146,8 +166,8 @@ struct TouchPadOverlay: UIViewRepresentable {
 
 /// The touch controller's UIKit view: every finger tracked on its own (multi-touch), each change of the state handed on
 /// at once from `touchesMoved` (no recognizer, no animation, nothing between the touch and GamepadLink). It takes only
-/// the touches that land on a control or on its trackpad (TouchPadLayout.taker); under it the picture takes none
-/// (PictureTouchSink) and upright it stands in the trackpad's place.
+/// the touches that land on a control or on its trackpad (TouchPadLayout.taker); a picture under it takes none
+/// (PictureTouchSink), and upright, where it stands in the trackpad's place, the picture takes its own as ever.
 ///
 /// The trackpad in the middle is Sill's own (TrackpadSurface, its recognizers, settings and all), a view in this one: a
 /// touch belongs to the view it landed on until it lifts, so a thumb that slides off a stick over the trackpad still steers,

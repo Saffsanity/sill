@@ -2,7 +2,8 @@ import Foundation
 import CoreGraphics
 
 /// Where the touch controller stands on a stream screen (docs/game-controller-plan.md §10), what its controls keep clear of
-/// there and the margins its arrangement (TouchPadLayout) is tried with (`standing`); and where, between them, the line that
+/// there and the margins its arrangement (TouchPadLayout) is tried with (`standing`); whether the picture takes touches while
+/// it is on (`pictureTakesTouches`); and where, between them, the line that
 /// says why no game has it yet goes (`note`). Pure; checked with Tests/checks/gamepad.
 ///
 /// **Full Screen moves none of it** (Noah, 2026-12-22: "I wouldn't move the buttons up when you fullscreen, otherwise muscle
@@ -61,6 +62,9 @@ enum TouchPadRoom {
     struct Standing: Equatable {
         /// The controller's place, in the reader's space.
         var rect: CGRect
+        /// The picture's place there: its pane as the layout has it (a phone's whole room for it), and in Full Screen the
+        /// whole window, wherever in it the picture lies.
+        var picture: CGRect
         /// What its controls keep clear of in it, the margins they are tried with and the Duo's fold, in the place's own space.
         var insets: TouchPadLayout.Insets
         var margins = TouchPadLayout.usualMargins
@@ -96,7 +100,7 @@ enum TouchPadRoom {
         let posture = DuoPosture(hinge: screen.posture.hinge, fold: screen.posture.fold.map(inShown))
         let camera = screen.camera?.map(inShown)
         let pose = posture.pose(shown.size), folded = posture.info(in: shown.size)
-        let place: CGRect, down: CGFloat
+        let place: CGRect, pane: CGRect, down: CGFloat
         var style = TouchPadLayout.Style.upright, fold: CGRect?
         switch layout {
         case .side(let bar):
@@ -114,10 +118,12 @@ enum TouchPadRoom {
                 place = CGRect(x: paneInset, y: under.minY + paneInset, width: max(0, under.width - 2 * paneInset),
                                height: max(0, under.height - 2 * paneInset))
             }
+            pane = place
             down = place.height
         case .halves(let controls, let side, let foot, let aspect):
-            let from = DuoPosture.portraitSplit(shown.size, folded, aspect: aspect, controls: controls).controls
+            let split = DuoPosture.portraitSplit(shown.size, folded, aspect: aspect, controls: controls), from = split.controls
             place = CGRect(x: side, y: from + controls - foot, width: max(0, shown.width - 2 * side), height: max(0, shown.height - from - controls))
+            pane = CGRect(x: 0, y: 0, width: shown.width, height: split.picture).insetBy(dx: DuoPosture.paneInset, dy: DuoPosture.paneInset)
             down = PhonePortraitLayout.tallPictureSpan(padWidth: place.width, video: video)
                 ?? DuoPane.padSpan(pad: place.size, video: video, fold: folded) ?? place.height
         case .phone(let keyboard, let keyRowShown):
@@ -126,13 +132,15 @@ enum TouchPadRoom {
             let column = width > 0 ? PhonePortraitLayout.Column.reading(CGRect(x: shown.width, y: 0, width: width, height: shown.height), occlusions: camera) : nil
             let rows = PhonePortraitLayout(size: CGSize(width: shown.width + width, height: shown.height), keyboard: keyboard, column: column)
             place = TouchPadLayout.Placement.phoneArea(trackpad: rows.trackpad, keys: rows.keys, keyRowShown: keyRowShown)
+            pane = rows.picture
             down = rows.trackpadSpan(video: video)
         }
         // How far the window's safe area reaches into the place on each side.
         let window = inShown(screen.window), safe = screen.safe
         var insets = TouchPadLayout.Insets(top: max(0, window.minY + safe.top - place.minY), left: max(0, window.minX + safe.left - place.minX),
                                            bottom: max(0, place.maxY - window.maxY + safe.bottom), right: max(0, place.maxX - window.maxX + safe.right))
-        var out = Standing(rect: place.offsetBy(dx: shown.minX, dy: shown.minY), insets: insets,
+        var out = Standing(rect: place.offsetBy(dx: shown.minX, dy: shown.minY),
+                           picture: screen.hidden ? screen.window : pane.offsetBy(dx: shown.minX, dy: shown.minY), insets: insets,
                            fold: fold.map { $0.offsetBy(dx: -place.minX, dy: -place.minY) }, style: style,
                            travel: CGSize(width: place.width, height: down))
         if let camera, !camera.isEmpty, insets.left > 0 || insets.right > 0, !camera.contains(where: { overlaps($0, place) }) {
@@ -154,6 +162,24 @@ enum TouchPadRoom {
     static func overlaps(_ a: CGRect, _ b: CGRect) -> Bool {
         let c = a.intersection(b)
         return !c.isNull && c.width > 0.5 && c.height > 0.5
+    }
+
+    // MARK: The picture's touches
+
+    /// Whether the picture takes touches (a tap, a drag, a pinch, a scroll, a long press, a Pencil, the Touch Mode's own
+    /// gestures), as it does without the controller: with no controller on screen (nil), and beside one that lies nowhere
+    /// over it (Noah, 2026-12-25: "when the Device is in portrait and the controls don't overlap at all with the screen, I
+    /// think the picture could be touchable same as when the controller is not active"): upright, on every device. On its
+    /// side the controller lies over the picture, and in Full Screen the picture has the whole window: it takes none there.
+    /// No switch (Noah, the same day: "The picture is very far away from the controller").
+    ///
+    /// A touch is whose it began as until it lifts, both ways (UIKit): one that began on the picture and slides onto a
+    /// control presses nothing, one that began on a control never reaches the picture. The picture's zoom grows inside its
+    /// pane and is cut off there, so it never reaches the controller. The bar, Settings, Full Screen's swipe in and the
+    /// shake are not the picture's and work either way.
+    static func pictureTakesTouches(_ standing: Standing?) -> Bool {
+        guard let standing else { return true }
+        return !overlaps(standing.rect, standing.picture)
     }
 
     // MARK: Why no game has it yet

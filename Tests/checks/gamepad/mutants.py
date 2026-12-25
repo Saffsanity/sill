@@ -99,7 +99,7 @@ MUTANTS = [
 ]
 T = "iOSClient/TouchPadLayout.swift"
 MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still reach the Mac",
-    "the picture and the trackpad take no touches; turn it off here to use them again.", "touches between them still reach the Mac.")] + [(T, *m) for m in [
+    "held sideways or in Full Screen it takes none. ", "in Full Screen too. ")] + [(T, *m) for m in [
     ("no stick dead zone", "guard len > stickDead else { return (0, 0) }", "guard len > 0 else { return (0, 0) }"),
     ("a stick's y down", "PadState.axis(Double(-offset.dy / radius * scale))", "PadState.axis(Double(offset.dy / radius * scale))"),
     ("a stick never full", "let scale = min(1, (len - stickDead) / (1 - stickDead)) / len", "let scale = min(0.9, (len - stickDead) / (1 - stickDead)) / len"),
@@ -193,8 +193,6 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still rea
     ("the least face buttons crowded", "static let least = Sizes(stick: 34, pad: 40, face: 21, spread: 37,", "static let least = Sizes(stick: 34, pad: 40, face: 21, spread: 33,"),
     ("the least sizes never reached", "func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, (a * k).rounded()) }", "func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, a * max(k, 0.8)) }"),
     # Placement
-    ("the picture takes touches with the controller on", "static func pictureTakesTouches(controllerOn: Bool) -> Bool { !controllerOn }",
-     "static func pictureTakesTouches(controllerOn: Bool) -> Bool { true }"),
     ("the trackpad under the controller", "static func trackpadShown(controllerOn: Bool) -> Bool { !controllerOn }",
      "static func trackpadShown(controllerOn: Bool) -> Bool { true }"),
     ("a phone's key row never back with the keyboard", "static func phoneKeyRowShown(controllerOn: Bool, keyboardUp: Bool) -> Bool { !controllerOn || keyboardUp }",
@@ -217,7 +215,7 @@ MUTANTS += [(F, *m) for m in [
      "let under = CGRect(x: 0, y: screen.hidden ? 0 : bar, width: shown.width, height: max(0, shown.height - (screen.hidden ? 0 : bar)))"),
     ("Full Screen takes the hinge as open flat", "let posture = DuoPosture(hinge: screen.posture.hinge, fold: screen.posture.fold.map(inShown))",
      "let posture = DuoPosture(hinge: screen.posture.hinge, fold: screen.posture.fold.map(inShown)).forLayout(controlsHidden: screen.hidden)"),
-    ("Full Screen's phone keeps the key row", "keyRowShown: keyRowShown)\n            down", "keyRowShown: keyRowShown || screen.hidden)\n            down"),
+    ("Full Screen's phone keeps the key row", "keyRowShown: keyRowShown)\n            pane", "keyRowShown: keyRowShown || screen.hidden)\n            pane"),
     ("the window as if hidden", "            guard !hidden else { return CGRect(origin: .zero, size: size) }\n", "            guard hidden else { return CGRect(origin: .zero, size: size) }\n"),
     ("the camera in another space", "let camera = screen.camera?.map(inShown)", "let camera = screen.camera"),
     ("the place not moved back", "rect: place.offsetBy(dx: shown.minX, dy: shown.minY)", "rect: place"),
@@ -231,12 +229,22 @@ MUTANTS += [(F, *m) for m in [
     ("the halves' trackpad at the split", "y: from + controls - foot,", "y: from,"),
     ("the halves' trackpad to the foot", "height: max(0, shown.height - from - controls))", "height: max(0, shown.height - from - controls + foot))"),
     ("the split at the middle on the Duo", "DuoPosture.portraitSplit(shown.size, folded, aspect: aspect,", "DuoPosture.portraitSplit(shown.size, .inferred, aspect: aspect,"),
-    ("the picture's shape ignored", "aspect: aspect, controls: controls).controls", "aspect: 1.6, controls: controls).controls"),
+    ("the picture's shape ignored", "aspect: aspect, controls: controls), from", "aspect: 1.6, controls: controls), from"),
     ("Larger Picture ignored", "keyboard: keyboard, column: column)", "keyboard: nil, column: column)"),
     ("the cover's rows without the column", "keyboard: keyboard, column: column)", "keyboard: keyboard, column: nil)"),
     ("the home indicator ignored", "bottom: max(0, place.maxY - window.maxY + safe.bottom)", "bottom: 0"),
     ("the column's side ignored", "right: max(0, place.maxX - window.maxX + safe.right))", "right: 0)"),
     ("the other column's side ignored", "left: max(0, window.minX + safe.left - place.minX),", "left: 0,"),
+    # The picture's touches beside it (Noah, 2026-12-25)
+    ("the picture takes touches under the controller", "return !overlaps(standing.rect, standing.picture)", "return true"),
+    ("the picture takes none beside the controller", "return !overlaps(standing.rect, standing.picture)", "return false"),
+    ("the picture takes none without the controller", "guard let standing else { return true }", "guard let standing else { return false }"),
+    ("Full Screen's picture its pane", "picture: screen.hidden ? screen.window : pane.offsetBy", "picture: pane.offsetBy"),
+    ("the picture's place not moved back", "screen.window : pane.offsetBy(dx: shown.minX, dy: shown.minY)", "screen.window : pane"),
+    ("on its side the picture elsewhere", "            pane = place\n", "            pane = CGRect(x: 0, y: 0, width: place.width, height: bar)\n"),
+    ("the halves' picture against the edges", ".insetBy(dx: DuoPosture.paneInset, dy: DuoPosture.paneInset)", ""),
+    ("the halves' picture to the controls' foot", "height: split.picture)", "height: split.controls + controls + side)"),
+    ("a phone's picture its trackpad's place", "            pane = rows.picture\n", "            pane = rows.trackpad\n"),
     # The cover, from edge to edge
     ("the cover's column kept all the way down", "if let camera, !camera.isEmpty, insets.left > 0", "if false, let camera, !camera.isEmpty, insets.left > 0"),
     ("the column used beside the camera", ", !camera.contains(where: { overlaps($0, place) }) {", " {"),

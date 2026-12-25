@@ -4,8 +4,9 @@ import StreamProtocol
 
 /// The touch controller (docs/game-controller-plan.md §10): sticks, a D-pad, the face buttons, the shoulders and
 /// triggers, View and Menu, the sticks' clicks (L3, R3), for playing on the Mac without a controller. Pure: where each control goes in an area
-/// (`controls`), which touches the picture and the trackpad take while it is on (`Placement`), which control a touch
-/// lands on and what each touch makes of the controller's state (`Tracker`); where the area is, TouchPadRoom says.
+/// (`controls`), when the trackpad and a phone's key row show while it is on (`Placement`), which control a touch
+/// lands on and what each touch makes of the controller's state (`Tracker`); where the area is, and whether the picture
+/// takes touches beside it, TouchPadRoom says.
 /// TouchPadView draws it and hands each change to GamepadLink, the path a real controller's reports take. Checked with
 /// Tests/checks/gamepad.
 ///
@@ -355,10 +356,6 @@ enum TouchPadLayout {
     /// completely replace it", the typical touch controls off "until they went to settings and toggled the regular
     /// touchscreen back").
     enum Placement {
-        /// The picture takes a touch (a tap, a drag, a pinch, a scroll, a long press, a Pencil, the Touch Mode's own
-        /// gestures) only while the touch controller is off, held upright or sideways. The bar, Settings, full screen's
-        /// swipe in and the shake are not the picture's and keep working.
-        static func pictureTakesTouches(controllerOn: Bool) -> Bool { !controllerOn }
         /// The trackpad (upright) is drawn and takes touches only while the touch controller is off: it takes the
         /// trackpad's place, with a small trackpad of its own in its middle (TouchPadTrackpad).
         static func trackpadShown(controllerOn: Bool) -> Bool { !controllerOn }
@@ -380,7 +377,7 @@ enum TouchPadLayout {
     }
 
     /// The control a touch at `p` lands on: of those whose `hit` holds it, the one whose edge is nearest; else none
-    /// (the touch is nobody's: the picture under the controller takes none while it is on).
+    /// (the touch is nobody's: a picture under the controller takes none, TouchPadRoom.pictureTakesTouches).
     static func control(at p: CGPoint, in controls: [Control]) -> Int? {
         let under = controls.indices.filter { controls[$0].hit.contains(p) }
         return under.min(by: { beyond(controls[$0], p) < beyond(controls[$1], p) })

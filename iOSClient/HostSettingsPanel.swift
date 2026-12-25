@@ -2271,7 +2271,7 @@ struct HostSettingsPanel: View {
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
         GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
                            device: device, mac: mac)
-        // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
+        // Touch Controller: sticks and buttons in place of the trackpad, and over the picture on its side, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
         Rows {
             Toggle(isOn: $touchControllerOn) {

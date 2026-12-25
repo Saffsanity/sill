@@ -333,13 +333,14 @@ enum GamepadPolicy {
     static let touchName = "Touch Controller"
 
     /// The footnote under the touch controller's switch: while it is on and no game has it, why, first (`waiting`; Noah,
-    /// 2026-12-22: "Can it even be used on a game?"); then that it replaces touch until it is turned off here (Noah,
+    /// 2026-12-22: "Can it even be used on a game?"); then where the picture still takes touches while it is on
+    /// (TouchPadRoom.pictureTakesTouches: upright, since 2026-12-25), what became of the trackpad, and the way back (Noah,
     /// 2026-12-20: the regular touch back only "until they went to settings and toggled the regular touchscreen back").
     /// `trackpad`: its own trackpad is on (`touchTrackpadKey`), so there is one while the usual one is away.
     static func touchFootnote(on: Bool, trackpad: Bool, mac: String, waiting: String?) -> String {
         let what = "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. "
-            + (trackpad ? "While it’s on, the picture takes no touches and the trackpad is a small one in the middle; turn it off here to go back."
-                        : "While it’s on, the picture and the trackpad take no touches; turn it off here to use them again.")
+            + "Held upright, the picture still takes touches; held sideways or in Full Screen it takes none. "
+            + (trackpad ? "The trackpad is a small one in the middle." : "There is no trackpad.") + " Turn it off here to go back."
         guard on, let waiting else { return what }
         return waiting + " " + what
     }

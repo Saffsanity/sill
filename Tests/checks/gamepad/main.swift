@@ -366,9 +366,9 @@ for on in [false, true] { for connected in [false, true] { for active in [false,
           "touchShown(on \(on), connected \(connected), active \(active), covered \(covered))")
 }}}}
 check(G.touchTitle == "Touch Controller" && G.touchName == "Touch Controller", "the touch controller's titles")
-check(G.touchFootnote(on: false, trackpad: false, mac: mac, waiting: nil) == "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on Noah’s Mac without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again.",
+check(G.touchFootnote(on: false, trackpad: false, mac: mac, waiting: nil) == "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on Noah’s Mac without a controller. Held upright, the picture still takes touches; held sideways or in Full Screen it takes none. There is no trackpad. Turn it off here to go back.",
       "the touch controller's footnote")
-check(G.touchFootnote(on: false, trackpad: true, mac: mac, waiting: nil) == "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on Noah’s Mac without a controller. While it’s on, the picture takes no touches and the trackpad is a small one in the middle; turn it off here to go back.",
+check(G.touchFootnote(on: false, trackpad: true, mac: mac, waiting: nil) == "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on Noah’s Mac without a controller. Held upright, the picture still takes touches; held sideways or in Full Screen it takes none. The trackpad is a small one in the middle. Turn it off here to go back.",
       "the touch controller's footnote with its trackpad on")
 // Its trackpad (Noah, 2026-12-25: "The trackpad is on by default with a switch in settings to turn it off").
 check(G.touchTrackpadKey == "Sill.touchControllerTrackpad" && G.touchTrackpadDefaultOn, "the trackpad's key, on unless turned off")
@@ -685,7 +685,7 @@ struct Held {
     /// The controller there, its place in the window.
     func stands(hidden: Bool, _ side: L.Side) -> R.Standing {
         var s = R.standing(screen(hidden: hidden), layout, side: side)
-        if !hidden { s.rect = s.rect.offsetBy(dx: safe.left, dy: safe.top) }
+        if !hidden { (s.rect, s.picture) = (s.rect.offsetBy(dx: safe.left, dy: safe.top), s.picture.offsetBy(dx: safe.left, dy: safe.top)) }
         return s
     }
 }
@@ -739,6 +739,8 @@ let held: [Held] = [
     Held(name: "an iPad sideways", window: CGSize(width: 1366, height: 1024), safe: insets(32, 0, 20, 0), layout: wideBar, place: CGRect(x: 8, y: 126, width: 1350, height: 890)),
     Held(name: "an iPad upright", window: CGSize(width: 1024, height: 1366), safe: insets(32, 0, 20, 0), layout: halves, place: CGRect(x: 14, y: 857, width: 996, height: 487)),
     Held(name: "an iPad's narrow window", window: CGSize(width: 507, height: 1024), safe: insets(32, 0, 20, 0), layout: narrowHalves, place: CGRect(x: 14, y: 716, width: 479, height: 292))]
+/// The least room between the picture and the controller under it, over every area upright.
+var nearest = CGFloat.infinity
 for h in held { for side in L.Side.allCases {
     let shown = h.stands(hidden: false, side), full = h.stands(hidden: true, side), cs = shown.controls
     let sideways: Bool
@@ -754,6 +756,16 @@ for h in held { for side in L.Side.allCases {
         checkSide(cs, side, size: shown.rect.size, insets: shown.insets, fold: shown.fold, margins: shown.margins, what)
     } else {
         checkA(cs, size: shown.rect.size, insets: shown.insets, fold: shown.fold, margins: shown.margins, what)
+    }
+    // The picture's touches (Noah, 2026-12-25: "when the Device is in portrait and the controls don't overlap at all with the
+    // screen, I think the picture could be touchable same as when the controller is not active"): upright, and nowhere else.
+    check(R.pictureTakesTouches(shown) == !sideways, "\(what): the picture \(sideways ? "takes no touch, under the controller" : "takes touches, clear of the controller") (\(shown.picture), \(shown.rect))")
+    check(!R.pictureTakesTouches(full) && full.picture == CGRect(origin: .zero, size: h.window), "\(what): in Full Screen it takes none")
+    check(shown.picture.width >= 100 && shown.picture.height >= 100 && CGRect(origin: .zero, size: h.window).contains(shown.picture), "\(what): the picture's place inside the window (\(shown.picture))")
+    if sideways { check(shown.picture == shown.rect, "\(what): the controller over the whole picture") } else {
+        // No control's touch area reaches the picture either, so no finger there is ever a control's.
+        for c in cs { check(c.hit.offsetBy(dx: shown.rect.minX, dy: shown.rect.minY).minY > shown.picture.maxY, "\(what): \(c.label)'s touch under the picture") }
+        nearest = min(nearest, shown.rect.minY - shown.picture.maxY)
     }
     // Off the fold that is in the way, off the camera, over the home indicator, inside the safe area but for the cover's column.
     let folded = h.hinge == .partiallyOpen ? h.fold : nil
@@ -781,6 +793,21 @@ for h in held { for side in L.Side.allCases {
         }
     }
 }}
+print("gamepad: upright the picture ends \(nearest) points or more over the controller")
+check(R.pictureTakesTouches(nil), "with no controller on screen the picture takes every touch")
+do {
+    // The rule is the two places alone: apart it takes touches, a sliver shared is apart, a point is not.
+    var s = held.first { $0.name == "an iPad upright" }!.stands(hidden: false, .row)
+    for (over, takes) in [(-20.0, true), (0, true), (0.4, true), (1, false), (200, false)] {
+        s.picture = CGRect(x: 8, y: 8, width: 500, height: s.rect.minY - 8 + over)
+        check(R.pictureTakesTouches(s) == takes, "a picture \(over) points into the controller's place takes \(takes ? "touches" : "none")")
+    }
+    // The picture's pane where the layouts draw it: 8 points in on the halves, a phone's own room for it.
+    func picture(_ name: String) -> CGRect { held.first { $0.name == name }!.stands(hidden: false, .row).picture }
+    check(picture("the Duo's laptop pose") == CGRect(x: 8, y: 8, width: 653, height: 439), "the laptop pose: the picture over the fold (\(picture("the Duo's laptop pose")))")
+    let phone = PhonePortraitLayout(size: CGSize(width: 393, height: 793)).picture.offsetBy(dx: 0, dy: 59)
+    check(near(picture("an iPhone upright"), phone), "an iPhone upright: its rows' picture (\(picture("an iPhone upright")))")
+}
 do {
     func stands(_ name: String) -> (Held, R.Standing) { let h = held.first { $0.name == name }!; return (h, h.stands(hidden: false, .row)) }
     // What Noah saw on the cover: the column kept clear all the way down, nothing past it and small sticks. And now.
@@ -859,9 +886,7 @@ do {
     check(abs(short[7].frame.minY - short[8].frame.minY) < 0.5 && short[7].frame.maxX < short[8].frame.minX, "a short area: LT beside LB, LT at the edge")
 }
 
-// Which touches what takes while the controller is on, upright and sideways (Noah, 2026-12-20: "this should completely
-// replace it")
-check(!P.pictureTakesTouches(controllerOn: true) && P.pictureTakesTouches(controllerOn: false), "the picture takes no touch while it is on, and every touch while off")
+// What the controller takes the place of, upright (Noah, 2026-12-20: "this should completely replace it").
 check(!P.trackpadShown(controllerOn: true) && P.trackpadShown(controllerOn: false), "no trackpad while it is on; the trackpad back when off")
 check(!P.phoneKeyRowShown(controllerOn: true, keyboardUp: false) && P.phoneKeyRowShown(controllerOn: true, keyboardUp: true)
       && P.phoneKeyRowShown(controllerOn: false, keyboardUp: false) && P.phoneKeyRowShown(controllerOn: false, keyboardUp: true),
@@ -1162,6 +1187,22 @@ do {
     check(travel("the Duo open flat, upright", by(1000, 2000)) == by(641, 1282) && travel("iPhone 14 Pro, 15, 16 upright", by(1000, 2000)) == by(365, 730), "a picture taller than wide: its own shape")
     for h in everywhere { check(R.standing(h.screen(hidden: true), h.layout, video: by(2560, 1600)).travel == R.standing(h.screen(hidden: false), h.layout, video: by(2560, 1600)).travel, "\(h.name): the same travel in Full Screen") }
 }
+// The picture's touches on every device of the mockup and every screen above, whatever the picture's shape: upright it takes
+// them, on its side and in Full Screen none.
+var touched = 0
+for h in everywhere { for aspect in [0.3, 0.7, 1.6, 2.4, 5] as [CGFloat] {
+    var h = h
+    let upright: Bool
+    switch h.layout {
+    case .side: upright = false
+    case .halves(let controls, let side, let foot, _): (upright, h.layout) = (true, .halves(controls: controls, side: side, foot: foot, aspect: aspect))
+    case .phone: upright = true
+    }
+    let shown = h.stands(hidden: false, .row), full = h.stands(hidden: true, .row)
+    touched += 1
+    check(R.pictureTakesTouches(shown) == upright && !R.pictureTakesTouches(full), "\(h.name), a picture \(aspect) wide: \(upright ? "touches upright" : "no touch on its side"), none in Full Screen (\(shown.picture), \(shown.rect))")
+}}
+print("gamepad: the picture's touches in \(touched) areas")
 // In every size the arrangements are checked in, upright and on its side: the pad by every rule, or none.
 var padSwept = 0, pads = 0
 for style in [L.Style.upright, .side(.row)] {

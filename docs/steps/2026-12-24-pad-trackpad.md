@@ -19,3 +19,19 @@ its middle".
   trackpad is not: shown now while the controller has its trackpad. A touch goes up the responder chain from the trackpad to the
   controller's view, which could have pressed a button whose touch area reaches into it: it takes its own touches alone.
 - **The mockup tool** draws the app's layout as it is; it moves nothing itself any more.
+
+**With the controller clear of the picture, the picture takes touches (2026-12-25, the same branch).** Noah: "when the Device is in
+portrait and the controls don't overlap at all with the screen, I think the picture could be touchable same as when the controller is
+not active"; "This would obviously not be enabled if the user was using the Sill full screen functionality"; on a switch: "Don't add a
+switch. I don't think it's necessary. The picture is very far away from the controller." How it works: docs/game-controller-plan.md
+§10, "Clear of it, the picture keeps its touches".
+
+- **The rule:** `TouchPadRoom.pictureTakesTouches`, from two rectangles of the layout (`Standing.rect` and the new `Standing.picture`),
+  in place of `Placement.pictureTakesTouches`, which was the switch alone. Full Screen counts as the whole window: on the Duo's cover
+  the picture there stands at its own shape somewhere in it, and could have been clear of the controller by itself.
+- **The app:** StreamScreen works out the controller's place once a pass (`touchPadPlace`) and hands its layouts the answer
+  (`\.pictureTakesTouches`); `PictureTouchGate` lays the old `PictureTouchSink` over the picture or not. No second path for touches.
+- **The words:** Touch Controller's footnote says it for each way of holding the device.
+- **Checked:** `Tests/checks/gamepad` alone (19 screens and poses, then 245 areas over five shapes of the picture): the picture ends 90 points
+  or more over the controller's place, and no control's touch area reaches it. Its new mutants were matched as text, not run. **Not
+  built**, so a type error in the views is possible, and untried under a finger.

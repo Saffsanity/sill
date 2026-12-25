@@ -177,14 +177,29 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   to the Mac by the same rule as a controller's (either switch on). No Layout row: one arrangement (below).
 - **It replaces touch (Noah, 2026-12-20:** "I don't want the trackpad to be underneath, this should completely replace
   it", the typical touch controls off "until they went to settings and toggled the regular touchscreen back"). While it
-  shows (its switch, a session, Sill in front, nothing over the stream) the picture takes **no** touch, upright or
-  sideways: no tap, drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over
-  the picture's input view and its Trackpad mode's view; `TouchPadLayout.Placement.pictureTakesTouches`). Only the
-  controller's controls answer, and since 2026-12-25 the small trackpad in its middle (below). The bar and its buttons keep working (Settings is where it is turned off), and in Full
+  shows (its switch, a session, Sill in front, nothing over the stream) a picture under it takes **no** touch: no tap,
+  drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over the picture's input
+  view and its Trackpad mode's view). Only the controller's controls answer, and since 2026-12-25 the small trackpad in
+  its middle (below). The bar and its buttons keep working (Settings is where it is turned off), and in Full
   Screen so do the ways back to the bar (the swipe in from the left edge, on the window, and the shake); a finger that
   lands on a control is the control's, never the swipe's (`EdgeBandControl`), and the edge beside the controls is the
   swipe's. A hardware keyboard still types (the input view keeps first responder). Off gives
   every touch back at once, no reconnect.
+- **Clear of it, the picture keeps its touches** (2026-12-25; Noah: "when the Device is in portrait and the controls don't
+  overlap at all with the screen, I think the picture could be touchable same as when the controller is not active […] This
+  would obviously not be enabled if the user was using the Sill full screen functionality and then the controller"). Until
+  then it took none upright either.
+  - *The rule* (`TouchPadRoom.pictureTakesTouches`): the picture takes touches exactly as with the controller off (the same
+    views and settings) wherever the controller's place lies nowhere over the picture's. Both are the layout's own rectangles
+    (`Standing.rect`, `Standing.picture`), so no device is named: upright on an iPhone, the Duo's cover, the Duo open flat and in
+    its laptop pose, and an iPad, 90 points or more apart. On its side the controller lies over the picture: none. In Full
+    Screen the picture's place counts as the whole window, wherever in it the picture lies: none, in every pose.
+  - *No switch* (Noah: "Don't add a switch. I don't think it's necessary. The picture is very far away from the controller").
+    A real controller changes nothing about touches, as before.
+  - *A finger that slides:* a touch is whose it began as until it lifts. One that began on the picture and slides onto a control
+    presses nothing; one that began on a control or on the small trackpad never reaches the picture. A thumb on a stick and a
+    finger on the picture work at once, each counted by its own view.
+  - *Pinch to zoom:* the zoomed picture grows inside its pane and is cut off at its edges, so it never comes under the controls.
 - **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: everything off the fold, View and
   Menu either side of it). Upright, **in the trackpad's place**: no trackpad drawn or reachable (`Placement.trackpadShown`).
   The halves (an iPad, the Duo open flat or in the laptop pose, below the fold) keep their key row, which holds their
