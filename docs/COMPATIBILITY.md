@@ -235,8 +235,8 @@ device keeps working with Macs from the first public build on, or each says why
   sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
   offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
   refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
-  `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
-  unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
+  `syncList`'s optional `held` names the device's items that are there but left out of the round (a file over 2 GB, a
+  file or a folder unreadable now, a folder with all it holds), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
   own (polish-071), and its optional `did` lists the Mac's own steps for the device's notices (files-followups; left out
   when the plan would not fit with it). A Mac without `held` read a held file as gone: the field came before any public build.
   Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
