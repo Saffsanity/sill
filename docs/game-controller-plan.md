@@ -197,7 +197,9 @@ A word set by hand is obeyed as it is, with no net: `xboxbluetooth` by hand stay
 removals in his log came as the device's list no longer had its controller, never at a cover or a turn (those keep it, §10): Touch
 Controller turned off in Settings, which is the only way to touch the picture, and on again. The rule now: **a player stays while its
 device is connected**; one without a controller is let go, and is the same controller to the game when one comes back in its place, a
-real one after the touch one too. It goes 10 s after the device really does, when Use iPhone and iPad controllers goes off on the Mac, when
+real one after the touch one too. Such a player is its device's, not a connection's: a device whose two switches are off sends no list on
+the connection it moved or came back to, so the Mac keeps the player by the device's key alone (`GamepadHostPolicy.update(peers:)`); one
+with its controller still waits for its device's list there, as before. It goes 10 s after the device really does, when Use iPhone and iPad controllers goes off on the Mac, when
 the pairing goes, when another user is on the Mac's screen, and when a fifth controller wants its place. The cost: a game is not told that a
 controller was switched off or ran out of battery while its device is there.
 

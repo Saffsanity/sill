@@ -12,7 +12,8 @@ import StreamProtocol
 ///    `full`. A player stays for as long as its device is connected (Noah, 2026-12-24, whose game saw its controller come and
 ///    go: "First it says in Xbox one controller is connected, and then it says it's disconnected"): one whose slot leaves its
 ///    device's list (Touch Controller off, a controller unplugged) is let go and kept `away`, and is the same controller to the
-///    game when a controller comes back to that slot. A player goes when its device's pairing goes, the switch goes off,
+///    game when a controller comes back to that slot, on whichever connection of its device's: one that moved, or came back
+///    within `grace`, with its switches off says nothing there. A player goes when its device's pairing goes, the switch goes off,
 ///    or another user is on the Mac's screen; when its session ends and no session of the same key comes back
 ///    within `grace` (a move or a quick reconnect keeps the player, and the game sees no disconnect); and an `away` one when
 ///    four are there and a fifth controller wants its place. A device with Combine Controllers on (`PadList.combined`) has one
@@ -149,6 +150,14 @@ package struct GamepadHostPolicy: Sendable {
     /// The sessions now connected: a new one, a pairing removed, a session gone (its players wait `grace`).
     package mutating func update(peers new: [Session: Peer], now: Double) -> [Effect] {
         var effects: [Effect] = []
+        // A player kept without a controller (`away`) is its device's, not a connection's. A device whose switches are both off
+        // says nothing on the connection it moved or came back to (GamepadPolicy.ListLedger.owed), so a connection of its key
+        // has the player without a word; one with its controller still waits for its device's list, as ever.
+        for i in players.indices where players[i].away {
+            guard let there = new.first(where: { $0.value.key == players[i].key })?.key else { continue }
+            players[i].session = there
+            players[i].goneAt = nil
+        }
         for (id, _) in peers where new[id] == nil { effects += left(id, now: now) }
         peers = new
         for (id, peer) in new where !peer.paired {
