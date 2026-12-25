@@ -4,10 +4,10 @@ hosts. Each case starts a synthetic CLI host on loopback (the software encoder, 
 screen, capture or encoder) whose test pattern's starts follow the TEST ONLY SILL_TEST_CAPTURE_STOP script (a stop by
 itself after so many seconds with ScreenCaptureKit's code, a start that fails, one that never answers), and a test
 client (Scripts/sillclient.py) that streams its Desktop and saves what arrives when (--dump). This Mac's lock is ignored
-(SILL_TEST_LOCK_IGNORE_MAC); the case `locked` locks the test host alone (SILL_TEST_LOCKED_FILE). Nothing here captures,
+(SILL_TEST_LOCK_IGNORE_MAC); the cases `locked` and `away` lock the test host alone (SILL_TEST_LOCKED_FILE). Nothing here captures,
 posts input, wakes or sleeps a display. Each host lives under 60 s.
 
-    Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|all]
+    Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|away|all]
 
 Prints one verdict per rule and exits 1 when one fails. Needs .build/release/SillHost."""
 import os, re, signal, subprocess, sys, threading, time
@@ -234,27 +234,44 @@ def case_wake(out):
     verdict(host.first(r"^Capture: the whole desktop streams again") is not None, "wake: streams again")
 
 
-def case_locked(out):
-    """Tries that fail, then this Mac locks: the try at its time is not made, the lock decides (its placeholder)."""
-    lock = os.path.join(out, "locked.lock"); open(lock, "w").write("0")
+def lock_after_second_try(out, label, value):
+    """Tries that fail, and as soon as the second has, the test host's lock file says `value`: the third is due 2 s later,
+    the lock read within 1 s. Every start of the test pattern fails from the first stop on (a try makes two, in place, then
+    anew, and the lock screen's own start is one too)."""
+    lock = os.path.join(out, label + ".lock"); open(lock, "w").write("0")
     locked_at = []
     def during(host):
-        # Locked as soon as the second try has failed: the third is due 2 s later, the lock read within 1 s.
         end = time.time() + 20
         while time.time() < end and host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is None: time.sleep(0.02)
-        open(lock, "w").write("1")
+        open(lock, "w").write(value)
         locked_at.append(time.time() - host.start)
-    # Every start fails from the first stop on: a try makes two (in place, then anew), and the lock's own start of the
-    # lock screen for the device has to fail too, or it ends the plan as a return before the third try's time.
-    host, client = run_case(out, "locked", "2:-3821,start:-3821*12", 12, extra_env={"SILL_TEST_LOCKED_FILE": lock}, during=during)
-    verdict(host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is not None, "locked: two tries failed before the lock")
-    line = host.first(r"^Capture: not starting it again: this Mac is locked or another user is on its screen, and the lock decides what streams\.$")
-    verdict(line is not None and bool(locked_at) and line > locked_at[0], f"locked: the try at its time not made, said (at {line}, locked at {locked_at[:1]})")
-    verdict(not host.all(r"\(try 4 of 6\)"), "locked: no fourth try")
+    host, client = run_case(out, label, "2:-3821,start:-3821*12", 12, extra_env={"SILL_TEST_LOCKED_FILE": lock}, during=during)
+    verdict(host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is not None, f"{label}: two tries failed before the lock")
+    return host, locked_at[0] if locked_at else None
+
+
+LOCK_DECIDES = r"^Capture: not starting it again: this Mac is locked or another user is on its screen, and the lock decides what streams\.$"
+
+
+def case_locked(out):
+    """Tries that fail, then this Mac's screen locks: its lock screen is the Desktop's picture, so the tries go on
+    (CaptureRestart.lockStops, #533: a lid closed under the Desktop)."""
+    host, at = lock_after_second_try(out, "locked", "1")
+    fourth = host.first(r"\(try 4 of 6\)\.$")
+    verdict(at is not None and fourth is not None and fourth > at, f"locked: the third try made all the same, the fourth due (at {fourth}, locked at {at})")
+    verdict(not host.all(LOCK_DECIDES), "locked: the lock does not end the tries")
+
+
+def case_away(out):
+    """Tries that fail, then another user takes this Mac's screen: the try at its time is not made, the lock decides (its placeholder)."""
+    host, at = lock_after_second_try(out, "away", "2")
+    line = host.first(LOCK_DECIDES)
+    verdict(line is not None and at is not None and line > at, f"away: the try at its time not made, said (at {line}, away at {at})")
+    verdict(not host.all(r"\(try 4 of 6\)"), "away: no fourth try")
 
 
 CASES = {"system": case_system, "person": case_person, "stopping": case_stopping, "hang": case_hang,
-         "recovers": case_recovers, "wake": case_wake, "locked": case_locked}
+         "recovers": case_recovers, "wake": case_wake, "locked": case_locked, "away": case_away}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)
