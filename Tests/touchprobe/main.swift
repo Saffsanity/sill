@@ -6,11 +6,13 @@
 //   TouchProbe --list-displays       the displays and their IDs, then quits
 //
 // Options for --send (run.sh trials passes them on):
-//   --kinds touchscreen,touchscreen-builtin,pen,touchpad   which devices, in order (default: all four)
-//   --displays main,second,ID,…      which display each device is meant for: the main one, the first other one,
-//                                    or a CGDirectDisplayID (Sill's Virtual Desktop: run.sh displays lists it)
-//                                    (default: main,second; second is skipped when there is none)
-//   --steps tap,drag,pinch           (default: all three)
+//   --kinds touchscreen,touchscreen-plain,touchscreen-unlabelled,pen,touchpad   which devices, in order (default: the
+//                                    touchscreen, then touchscreen-plain only where that got no real touches)
+//   --displays main,second,virtual,ID,…   which display each device is meant for: the main one, the first other one,
+//                                    Sill's own (its Virtual Desktop, while a stream uses it), or a CGDirectDisplayID
+//                                    (default: main,second,virtual; one that is not there is skipped)
+//   --steps tap,drag,pinch,corners,cancel   (default: all of them)
+//   --lock                           instead of the trials: what a touchscreen's touches do while this Mac is locked
 //   --settle S                       seconds between making a device and its first report (default 1.5)
 //   --out DIR                        where report.txt, events.log and summary.json go
 import AppKit
@@ -19,8 +21,11 @@ import Foundation
 struct ProbeConfig {
     var send = false
     var listDisplays = false
-    var kinds: [ProbeKind] = ProbeKind.allCases
-    var displays: [String] = ["main", "second"]
+    var kinds: [ProbeKind] = [.touchscreen, .touchscreenPlain]
+    /// touchscreen-plain runs only where the touchscreen got no real touches, unless --kinds named it.
+    var kindsAsked = false
+    var lock = false
+    var displays: [String] = ["main", "second", "virtual"]
     var steps: [ProbeStep] = ProbeStep.allCases
     var settle = 1.5
     var out: String?
@@ -32,16 +37,18 @@ struct ProbeConfig {
         while i < args.count {
             switch args[i] {
             case "--send": send = true
+            case "--lock": lock = true
             case "--list-displays": listDisplays = true
             case "--kinds":
                 let names = (value() ?? "").split(separator: ",").map(String.init)
                 kinds = names.compactMap(ProbeKind.init(rawValue:))
+                kindsAsked = true
                 if kinds.count != names.count { problems.append("--kinds takes \(ProbeKind.allCases.map(\.rawValue).joined(separator: ","))") }
             case "--displays": displays = (value() ?? "").split(separator: ",").map(String.init)
             case "--steps":
                 let names = (value() ?? "").split(separator: ",").map(String.init)
                 steps = names.compactMap(ProbeStep.init(rawValue:))
-                if steps.count != names.count { problems.append("--steps takes tap,drag,pinch") }
+                if steps.count != names.count { problems.append("--steps takes tap,drag,pinch,corners,cancel") }
             case "--settle": settle = Double(value() ?? "") ?? settle
             case "--out": out = value()
             // LaunchServices may add its own (-NSDocumentRevisionsDebugMode, -psn_…): ignored.
@@ -76,6 +83,7 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
     let config: ProbeConfig
     var windows: [ProbeWindow] = []
     var results: [TrialResult] = []
+    var lockLines: [String] = []
     var aborted = false
     var finished = false
     let startDate = Date()
@@ -113,7 +121,7 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         if config.send {
-            Task { @MainActor in await self.runTrials() }
+            Task { @MainActor in if self.config.lock { await self.runLockTrial() } else { await self.runTrials() } }
         } else {
             openWindowAlone()
         }
@@ -229,6 +237,9 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
 
     // MARK: Trials
 
+    /// The vendor number of every virtual display Sill makes (VirtualDisplay.swift).
+    static let sillVendor: UInt32 = 0x5111
+
     func resolveDisplays() -> [(label: String, id: CGDirectDisplayID)] {
         var out: [(label: String, id: CGDirectDisplayID)] = []
         let main = CGMainDisplayID()
@@ -241,6 +252,11 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
                 } else {
                     ProbeLog.shared.note("probe: no second display, so its trials are skipped")
                 }
+            case "virtual":
+                // Sill's own displays carry its vendor number (SillDisplayRole); the Virtual Desktop is one of them.
+                let mine = NSScreen.screens.map(Geo.displayID).filter { CGDisplayVendorNumber($0) == Self.sillVendor }
+                if mine.isEmpty { ProbeLog.shared.note("probe: no display of Sill's now, so the Virtual Desktop's trials are skipped (stream to the Virtual Desktop first)") }
+                for id in mine where id != main { out.removeAll { $0.id == id }; out.append(("Sill's display (\(id))", id)) }
             default:
                 if let id = UInt32(d), Geo.screen(for: id) != nil { out.append(("display \(id)", id)) }
                 else { ProbeLog.shared.note("probe: no display with ID \(d) has a screen now, so its trials are skipped") }
@@ -265,6 +281,8 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
             for kind in config.kinds {
                 if aborted { break }
                 index += 1
+                if kind == .touchscreenPlain, !config.kindsAsked,
+                   results.contains(where: { $0.displayID == id && $0.kind == .touchscreen && $0.verdict == .realTouches }) { continue }
                 await runTrial(index: index, of: total, kind: kind, label: label, display: id)
             }
         }
@@ -285,7 +303,7 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         await sleep(0.8)
         let mm = CGDisplayScreenSize(display)
         let bounds = CGDisplayBounds(display)
-        let (made, why) = await ProbeDevice.make(kind, widthMM: Double(mm.width), heightMM: Double(mm.height), trial: index) { line in
+        let (made, why) = await ProbeDevice.make(kind, display: display, widthMM: Double(mm.width), heightMM: Double(mm.height), trial: index) { line in
             DispatchQueue.main.async { MainActor.assumeIsolated { ProbeLog.shared.note(line) } }
         }
         log.note("trial \(index): device \(why)")
@@ -309,8 +327,14 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
             }
             log.status = "Trial \(index) of \(total): \(kind.rawValue) for \(label): \(step.words)"
             let t0 = ProcessInfo.processInfo.systemUptime
+            var down: [Contact] = []
             for frame in frames {
-                if aborted { break }
+                if aborted {
+                    // Stopped with a finger down: it lifts before the device goes.
+                    let up = down.map { c in var c = c; c.touching = false; return c }
+                    if !up.isEmpty { await device.send(Digitizer.report(kind.descriptorKind, contacts: up, scanTime: 0)) }
+                    break
+                }
                 let wait = t0 + frame.t - ProcessInfo.processInfo.systemUptime
                 if wait > 0 { await sleep(wait) }
                 let contacts = frame.contacts.map { c -> Contact in
@@ -321,12 +345,17 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
                 }
                 let scan = Int((ProcessInfo.processInfo.systemUptime - started) * 10_000)
                 await device.send(Digitizer.report(kind.descriptorKind, contacts: contacts, scanTime: scan))
+                down = contacts.filter(\.touching)
             }
             let t1 = ProcessInfo.processInfo.systemUptime
             await sleep(ProbeScript.gap)
             let after = Geo.pointer()
-            let played = PlayedStep(step: step, start: t0, end: t1, aimX: Double(aim.x), aimY: Double(aim.y), played: true,
+            var played = PlayedStep(step: step, start: t0, end: t1, aimX: Double(aim.x), aimY: Double(aim.y), played: true,
                                     pointerBefore: (Double(before.x), Double(before.y)), pointerAfter: (Double(after.x), Double(after.y)))
+            if step == .corners {
+                played.corners = ProbeScript.cornerAims.map { let p = ProbeScript.globalPoint(x: $0.x, y: $0.y, window: window); return (Double(p.x), Double(p.y)) }
+                played.origin = (Double(bounds.minX), Double(bounds.minY))
+            }
             let summary = ProbeReport.summarize(played, events: log.events)
             log.note("trial \(index): " + ProbeReport.stepLine(summary).trimmingCharacters(in: .whitespaces))
             result.steps.append(summary)
@@ -338,6 +367,92 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         result.registryAfter = ProbeDevice.registry(serial: device.serial)
         log.note("trial \(index): device removed; registry now: \(result.registryAfter.first ?? "")")
         results.append(result)
+    }
+
+    // MARK: The lock screen
+
+    /// Whether this Mac's screen is locked, from the session's own dictionary (read only).
+    static func locked() -> Bool {
+        guard let d = CGSessionCopyCurrentDictionary() as? [String: Any], let v = d["CGSSessionScreenIsLocked"] else { return false }
+        return (v as? NSNumber)?.boolValue ?? true
+    }
+
+    /// Seconds since anything reached macOS's input system from hardware: a touch it took sets it back to 0.
+    static func idle() -> Double {
+        CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
+    /// Where the lock trial taps: a quarter across, a bit below the middle, where the lock screen has only its picture.
+    static let lockAim = (x: 0.25, y: 0.55)
+
+    /// What a touchscreen's touches do while this Mac is locked (Noah's condition for the default, 2026-12-25). It taps
+    /// an empty part of the lock screen's picture and watches; it types nothing and aims at no control. Two devices:
+    /// one made before the lock and kept through it, one made while locked. The person watches the screen meanwhile,
+    /// since the lock screen's own reaction is something no app can read; run.sh asks for it afterwards.
+    func runLockTrial() async {
+        guard #available(macOS 15, *) else { finish(); return }
+        let log = ProbeLog.shared
+        func say(_ s: String) { log.note("lock: " + s); lockLines.append(s) }
+        let main = CGMainDisplayID()
+        guard cover(target: main) != nil else { say("no screen"); finish(); return }
+        let mm = CGDisplayScreenSize(main)
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "the lock screen trial")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+
+        func make(_ trial: Int) async -> ProbeDevice? {
+            let (d, why) = await ProbeDevice.make(.touchscreen, display: main, widthMM: Double(mm.width), heightMM: Double(mm.height), trial: trial) { line in
+                DispatchQueue.main.async { MainActor.assumeIsolated { ProbeLog.shared.note(line) } }
+            }
+            say("touchscreen \(trial) " + (d == nil ? "NOT MADE: " : "") + why)
+            await sleep(config.settle)
+            return d
+        }
+        func taps(_ device: ProbeDevice, _ name: String) async {
+            for k in 1...3 {
+                let count = log.events.count
+                let c = Contact(id: 20 + k, touching: true, x: Self.lockAim.x, y: Self.lockAim.y)
+                var up = c; up.touching = false
+                let state = Self.locked() ? "locked" : "unlocked"
+                let before = Self.idle()
+                for (i, contacts) in ([[Contact]](repeating: [c], count: 10) + [[up], []]).enumerated() {
+                    await device.send(Digitizer.report(.touchscreen, contacts: contacts, scanTime: i * 80))
+                    await sleep(ProbeScript.interval)
+                }
+                await sleep(0.15)
+                let after = Self.idle()
+                await sleep(1.2)
+                let mine = log.events[count...].filter { $0.touchType == "direct" }.count
+                say("\(name), tap \(k) (\(state)): macOS's input clock \(String(format: "%.1f s before, %.1f s after", before, after))"
+                    + (after < 0.6 && before > 0.9 ? " (it took the touch)" : "") + "; \(mine) touch updates in the probe's own window; \(device.sent) reports sent so far"
+                    + (device.reportErrors.isEmpty ? "" : "; errors: " + device.reportErrors.joined(separator: "; ")))
+            }
+        }
+        func gone(_ device: ProbeDevice) async {
+            device.remove()
+            await sleep(0.7)
+            say("removed: " + (ProbeDevice.registry(serial: device.serial).first ?? ""))
+        }
+
+        log.status = "Wait: three taps with the Mac unlocked first."
+        guard let first = await make(1) else { finish(); return }
+        await sleep(1)
+        await taps(first, "before the lock")
+        log.status = "NOW LOCK THIS MAC (Control-Command-Q). Do not touch it. Watch the lock screen for 25 seconds, then unlock."
+        let asked = ProcessInfo.processInfo.systemUptime
+        while !Self.locked(), !aborted, ProcessInfo.processInfo.systemUptime - asked < 120 { await sleep(0.2) }
+        guard Self.locked(), !aborted else { say("this Mac was not locked within two minutes: nothing learned about the lock screen"); await gone(first); finish(); return }
+        say("this Mac is locked")
+        await sleep(4)
+        await taps(first, "made before the lock")
+        await gone(first)
+        if Self.locked(), let second = await make(2) {
+            await taps(second, "made while locked")
+            await gone(second)
+        }
+        say(Self.locked() ? "still locked at the end of the taps" : "UNLOCKED before the taps ended (by you, or run again if you did nothing)")
+        let done = ProcessInfo.processInfo.systemUptime
+        while Self.locked(), !aborted, ProcessInfo.processInfo.systemUptime - done < 300 { await sleep(0.5) }
+        finish()
     }
 
     func finish() {
@@ -379,7 +494,11 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         r.append("")
         r.append("Displays when it started:")
         for s in screensBefore { r.append("  " + s) }
-        if config.send {
+        if config.lock {
+            r.append("")
+            r.append("The lock screen trial:")
+            for l in lockLines { r.append("  " + l) }
+        } else if config.send {
             for t in results {
                 r.append("")
                 r.append("Trial \(t.index): \(t.kind.rawValue) for \(t.displayLabel)")
@@ -396,8 +515,8 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
                 }
             }
             r.append("")
-            r.append("What it means for Sill (docs/native-touch-plan.md, route B):")
-            let screens = results.filter { $0.kind == .touchscreen || $0.kind == .touchscreenBuiltIn }
+            r.append("What it means for Sill:")
+            let screens = results.filter { $0.kind == .touchscreen || $0.kind == .touchscreenPlain }
                 .map { (display: "\($0.displayLabel) as \($0.kind.rawValue)", created: $0.created, verdict: $0.verdict, onTarget: $0.onTarget) }
             for line in ProbeReport.meaning(touchscreenTrials: screens) { r.append("  " + line) }
             for t in results where t.kind == .pen || t.kind == .touchpad {
@@ -419,6 +538,7 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         let json: [String: Any] = [
             "macOS": ProcessInfo.processInfo.operatingSystemVersionString,
             "touchNative": Self.touchNative == "YES",
+            "lock": lockLines,
             "entitlement": ProbeEntitlement.present(),
             "permissionsBefore": permissionsBefore, "permissionsAfter": permissionsAfter,
             "trials": results.map { t -> [String: Any] in
@@ -428,6 +548,8 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
                      ["step": s.step.rawValue, "verdict": s.verdict.rawValue, "direct": s.directTouches, "indirect": s.indirectTouches,
                       "mouse": s.mouse, "mouseFromTouch": s.mouseFromTouch, "scrolls": s.scrolls, "magnify": s.magnify,
                       "rotate": s.rotate, "tablet": s.tablet, "outside": s.outsideWindows, "displays": s.displays,
+                      "cancelled": s.cancelledTouches,
+                      "landing": s.landing.map { [$0.scaleX, $0.scaleY, $0.offsetX, $0.offsetY, Double($0.points)] } ?? [],
                       "recognizers": s.recognizers, "pointerMoved": s.pointerMoved, "nearestMiss": s.nearestMiss ?? -1]
                  }]
             },

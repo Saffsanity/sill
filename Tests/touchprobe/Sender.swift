@@ -10,6 +10,7 @@
 // every IOHIDUserDevice does.
 import AppKit
 import ApplicationServices
+import ColorSync
 import CoreHID
 import Foundation
 import IOKit
@@ -77,18 +78,26 @@ final class ProbeDevice {
         self.kind = kind; self.serial = serial; self.device = device
     }
 
+    /// The display's UUID as text: what `DeviceLabel.displayUUIDKey` wants (a string; anything else is turned away).
+    static func displayUUID(_ id: CGDirectDisplayID) -> String? {
+        CGDisplayCreateUUIDFromDisplayID(id).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+    }
+
     /// The device for a trial, or why not. `widthMM`/`heightMM`: the target display's physical size.
-    static func make(_ kind: ProbeKind, widthMM: Double, heightMM: Double, trial: Int,
+    static func make(_ kind: ProbeKind, display: CGDirectDisplayID, widthMM: Double, heightMM: Double, trial: Int,
                      log: @escaping @Sendable (String) -> Void) async -> (ProbeDevice?, String) {
         let descriptor = Digitizer.descriptor(kind.descriptorKind, widthMM: widthMM, heightMM: heightMM)
         let serial = "SillTouchProbe-\(ProcessInfo.processInfo.processIdentifier)-\(trial)"
-        var extra: [String: AnyObject] = [:]
-        var transport: HIDDeviceTransport = .usb
-        if kind == .touchscreenBuiltIn {
-            extra[kIOHIDBuiltInKey] = NSNumber(value: true)
-            extra[kIOHIDDisplayIntegratedKey] = NSNumber(value: true)
-            transport = .spi
+        let label = DeviceLabel.of(kind, displayUUID: displayUUID(display))
+        if (kind == .touchscreen || kind == .touchscreenPlain) && label.displayUUID == nil {
+            return (nil, "macOS gave no UUID for display \(display), so the touchscreen could not say which display it is on")
         }
+        var extra: [String: AnyObject] = [:]
+        if let u = label.displayUUID { extra[DeviceLabel.displayUUIDKey] = u as NSString }
+        if label.displayIntegrated { extra[kIOHIDDisplayIntegratedKey] = NSNumber(value: true) }
+        if label.collectionDispatch { extra[DeviceLabel.collectionDispatchKey] = NSNumber(value: true) }
+        let transport: HIDDeviceTransport = kind.descriptorKind == .touchscreen ? .virtual : .usb
+        log("device: \(label.words)")
         let properties = HIDVirtualDevice.Properties(
             descriptor: Data(descriptor), vendorID: Digitizer.vendorID, productID: Digitizer.productID,
             transport: transport, product: "\(product) (\(kind.rawValue))", manufacturer: "Sill (test only)",
@@ -101,8 +110,17 @@ final class ProbeDevice {
             return (nil, why)
         }
         await device.activate(delegate: ProbeDeviceDelegate(kind: kind.descriptorKind, log: log))
-        return (ProbeDevice(kind: kind, serial: serial, device: device), "made and activated (\(device.description))")
+        // Reports sent before macOS has put its event service on the device are dropped without a word.
+        var waited = 0.0
+        while !serviceReady(serial: serial), waited < 3 {
+            try? await Task.sleep(nanoseconds: 20_000_000); waited += 0.02
+        }
+        return (ProbeDevice(kind: kind, serial: serial, device: device),
+                "made and activated (\(device.description)); " + (waited < 3 ? String(format: "its event service was there after %.2f s", waited) : "NO event service after 3 s"))
     }
+
+    /// Whether macOS has attached an event service to the device: a line of `registry` below the device's own.
+    static func serviceReady(serial: String) -> Bool { registry(serial: serial).contains { $0.contains("HIDEventService") } }
 
     func send(_ bytes: [UInt8]) async {
         guard let device else { return }
@@ -128,7 +146,7 @@ final class ProbeDevice {
             return ["registry: no IOHIDUserDevice list"]
         }
         defer { IOObjectRelease(iterator) }
-        let keys = ["Product", "Transport", "PrimaryUsagePage", "PrimaryUsage", "Built-In", "DisplayIntegrated",
+        let keys = [DeviceLabel.displayUUIDKey, DeviceLabel.collectionDispatchKey, "Product", "Transport", "PrimaryUsagePage", "PrimaryUsage", "Built-In", "DisplayIntegrated",
                     "SurfaceDimensions", "DeviceUsagePairs", "HIDEventServiceProperties", "MTFW", "DigitizerSurfaceSwitch"]
         while case let service = IOIteratorNext(iterator), service != 0 {
             defer { IOObjectRelease(service) }

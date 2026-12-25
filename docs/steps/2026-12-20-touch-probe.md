@@ -72,3 +72,24 @@ The README's "The two commands" and "Signing". In order:
 4. Optionally `trials --displays <Virtual Desktop ID>` while Sill streams to its Virtual Desktop, and `window` over
    Sidecar.
 5. Fill in the table.
+
+## 2026-12-25: repaired, on Noah's word, before it was ever run
+
+Noah, 2026-12-25: "You may repair the test app and create its app ID and development profile in your Apple developer
+account." What a touchscreen must say of itself, found by reading Apple's published driver (IOHIDFamily's
+IOHIDEventDriver.cpp), this Mac's own texts (27.3.1) and other projects' public write-ups:
+- `displayUUID`, the display's UUID as text: without it the window server turns the touchscreen away.
+- Touch Valid 1 on every contact, its lift included: a finger, not a hand (the Dock takes fingers alone).
+- `DigitizerCollectionDispatch`: a report's fingers reach macOS as one frame, not as an event each.
+- A contact ID never 0 (an empty slot would lift that finger) and below 30; contacts first in the report, no gaps.
+- No report before macOS has put its event service on the device: earlier ones are dropped silently.
+
+New: five taps that measure where touches land, a touch taken back, Sill's Virtual Desktop in the same run, the lock
+screen's run (`run.sh lock`), macOS's own words about the touchscreen in the report, a `clean` that leaves nothing.
+A NOTHING result no longer reads as the end of the road unless macOS says it took the touchscreen.
+
+At Apple: the App ID `me.saffer.sill.touchprobe` was made with the API. The API cannot tick HID Virtual Device, and no
+Mac is registered in the account, so the box, this Mac's registration and the profile are Noah's.
+
+Verified 2026-12-25 (macOS 27.3.1, Xcode 27.1): `run.sh selftest`, 145 cases; `run.sh build` compiles. Not verified:
+everything about touch. No agent opened the app or made a device.

@@ -5,15 +5,19 @@
 #   Tests/touchprobe/run.sh build --sign     the same, signed with your Apple Development identity, the HID Virtual Device
 #                                            entitlement and the probe's development profile (README, "Signing")
 #   Tests/touchprobe/run.sh selftest         compile and run the pure self-test: no device, no window, nothing posted
-#   Tests/touchprobe/run.sh trials [OPTIONS] Noah, on macOS 27.3: open the signed probe, which makes one virtual device at
-#                                            a time and plays a tap, a drag and a pinch at its own window; the report
-#                                            goes to .build/touchprobe/reports/<time>/report.txt
+#   Tests/touchprobe/run.sh trials [OPTIONS] Noah, on macOS 27.3: open the signed probe, which makes one virtual touchscreen
+#                                            at a time and touches its own window with it, on the main display, a second
+#                                            one and Sill's Virtual Desktop, each if it is there; the report goes to
+#                                            .build/touchprobe/reports/<time>/report.txt
+#   Tests/touchprobe/run.sh lock             Noah, on macOS 27.3: what a touchscreen's touches do while this Mac is locked;
+#                                            it says when to lock, taps an empty place six times, and asks what you saw
 #   Tests/touchprobe/run.sh window           open the probe's window alone, no device: touch it over Sidecar for a baseline
 #   Tests/touchprobe/run.sh displays         list the displays and their IDs (Sill's Virtual Desktop among them while it is on)
-#   Tests/touchprobe/run.sh clean            unregister the app and remove .build/touchprobe
+#   Tests/touchprobe/run.sh clean            forget any permission given to the probe, unregister the app, remove it, and say
+#                                            whether any touchscreen of its is left; the reports stay
 #
-# OPTIONS (passed to the app): --kinds touchscreen,touchscreen-builtin,pen,touchpad  --displays main,second,ID
-# --steps tap,drag,pinch  --settle S; and run.sh's own --anyway, to run below macOS 27.3. TOUCHPROBE_NATIVE=0 builds
+# OPTIONS (passed to the app): --kinds touchscreen,touchscreen-plain,touchscreen-unlabelled,pen,touchpad
+# --displays main,second,virtual,ID  --steps tap,drag,pinch,corners,cancel  --settle S; and run.sh's own --anyway, to run below macOS 27.3. TOUCHPROBE_NATIVE=0 builds
 # without NSIsTouchNative (mouse emulation for the probe itself); TOUCHPROBE_PROFILE=FILE names the profile.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -27,7 +31,7 @@ entitlement=com.apple.developer.hid.virtual.device
 sources=("$here/Descriptors.swift" "$here/Script.swift" "$here/Report.swift" "$here/Sender.swift" "$here/Probe.swift" "$here/main.swift")
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
-usage() { sed -n '4,18p' "$0" | sed 's/^# \{0,1\}//' >&2; }
+usage() { sed -n '4,23p' "$0" | sed 's/^# \{0,1\}//' >&2; }
 
 # The probe's development profile: TOUCHPROBE_PROFILE, else Tests/touchprobe/TouchProbe.provisionprofile (git ignores
 # it), else one Xcode downloaded whose application identifier is the probe's.
@@ -92,7 +96,7 @@ build() {
     cp "$here/Info.plist" "$app/Contents/Info.plist"
     if [ "${TOUCHPROBE_NATIVE:-1}" = 0 ]; then /usr/libexec/PlistBuddy -c 'Delete :NSIsTouchNative' "$app/Contents/Info.plist"; fi
     xcrun --sdk macosx swiftc -swift-version 5 -O -target arm64-apple-macos15.0 \
-        -framework AppKit -framework CoreHID -framework IOKit -framework Security \
+        -framework AppKit -framework ColorSync -framework CoreHID -framework IOKit -framework Security \
         "${sources[@]}" -o "$bin"
     if [ "$sign" = 0 ]; then
         codesign --force --sign - "$app"
@@ -128,28 +132,64 @@ selftest() {
 # Opens the app through LaunchServices (as a person's double-click would), waits for it to quit, then adds what the
 # system log said about HID, touch and the probe while it ran.
 launch() {
-    local stamp dir since
+    local stamp dir logger
     stamp="$(date +%Y%m%d-%H%M%S)"
     dir="$out/reports/$stamp"
     mkdir -p "$dir"
-    since="$(date '+%Y-%m-%d %H:%M:%S')"
+    # Followed live, since macOS keeps its info and debug lines only a moment: what it says of the touchscreen is there.
+    /usr/bin/log stream --style compact --level debug --predicate \
+        'subsystem BEGINSWITH "com.apple.CoreHID" OR process == "tccd" AND eventMessage CONTAINS[c] "touchprobe"
+         OR eventMessage CONTAINS[c] "Sill Touch Probe" OR eventMessage CONTAINS "displayUUID"
+         OR ((process == "WindowServer" OR process == "loginwindow") AND (eventMessage CONTAINS[c] "digitizer" OR eventMessage CONTAINS[c] "touch"))' \
+        > "$dir/system.log" 2>/dev/null &
+    logger=$!
+    sleep 1
     # Ctrl-C here stops the probe too (its SIGTERM handler ends the trial, drops the device and writes the report).
     trap 'pkill -TERM -f "Sill Touch Probe.app/Contents/MacOS/TouchProbe" || true' INT
     open -W -n "$app" --args "$@" --out "$dir" || true
     trap - INT
+    sleep 1
+    kill "$logger" 2>/dev/null || true
+    wait "$logger" 2>/dev/null || true
     {
         echo
-        echo "System log while it ran (HID, touch, permissions; the first 400 lines; all of it in system.log):"
+        echo "What macOS said about the touchscreen (from its log):"
+        local line n said=0
+        for line in "digitizer added for display" "digitizer removed for display" "no usable displayUUID" "malformed displayUUID" "unsupported service"; do
+            n="$(grep -c "$line" "$dir/system.log" || true)"
+            [ "$n" = 0 ] || { echo "  \"$line\": $n times"; said=1; }
+        done
+        [ "$said" = 1 ] || echo "  nothing. It may not log this; the trials above are then the only answer."
+        echo
+        echo "System log while it ran (the first 200 lines; all of it in system.log):"
+        grep -v '^Timestamp\|^Filtering' "$dir/system.log" | head -200 | cut -c1-300 || true
     } >> "$dir/report.txt"
-    /usr/bin/log show --style compact --start "$since" --predicate \
-        'subsystem BEGINSWITH "com.apple.iohid" OR subsystem BEGINSWITH "com.apple.CoreHID" OR process == "hidd"
-         OR process == "tccd" OR eventMessage CONTAINS[c] "touchprobe" OR eventMessage CONTAINS[c] "Sill Touch Probe"
-         OR (process == "WindowServer" AND (eventMessage CONTAINS[c] "touch" OR eventMessage CONTAINS[c] "digitizer"))' \
-        > "$dir/system.log" 2>&1 || true
-    grep -v '^Timestamp\|^Filtering' "$dir/system.log" | grep -i -E 'touch|digitiz|entitle|denied|reject|tcc|virtual|probe|error' \
-        | head -400 | cut -c1-300 >> "$dir/report.txt" || true
-    echo "report: $dir/report.txt"
-    sed -n '1,200p' "$dir/report.txt"
+    report="$dir/report.txt"
+}
+
+show() {
+    echo "report: $report"
+    sed -n '1,/^System log while it ran/p' "$report" | sed '$d'
+}
+
+# The trials' and the lock trial's conditions: the signed build, on macOS 27.3.
+ready() {
+    [ -x "$bin" ] || { echo "error: build it first: $0 build --sign" >&2; exit 1; }
+    codesign -d --entitlements - "$app" 2>/dev/null | grep -q "$entitlement" \
+        || { echo "error: this build has no $entitlement: $0 build --sign (README, \"Signing\")" >&2; exit 1; }
+    local version
+    version="$(sw_vers -productVersion)"
+    if [ "$1" = 0 ] && [ "$(printf '%s\n27.3\n' "$version" | sort -V | head -1)" != 27.3 ]; then
+        echo "error: the probe is for macOS 27.3 or later and this Mac has $version; add --anyway to run it here all the same" >&2; exit 1
+    fi
+}
+
+# One question after the lock trial, its answer written into the report: only a person sees the lock screen.
+ask() {
+    local answer=""
+    printf '%s ' "$1"
+    read -r answer || true
+    echo "  $1 ${answer:-(no answer)}" >> "$report"
 }
 
 case "${1:-}" in
@@ -157,30 +197,42 @@ case "${1:-}" in
     selftest) selftest ;;
     trials)
         shift
-        [ -x "$bin" ] || { echo "error: build it first: $0 build --sign" >&2; exit 1; }
-        codesign -d --entitlements - "$app" 2>/dev/null | grep -q "$entitlement" \
-            || { echo "error: this build has no $entitlement: $0 build --sign (README, \"Signing\")" >&2; exit 1; }
-        version="$(sw_vers -productVersion)"
         anyway=0; args=()
         for a in "$@"; do if [ "$a" = --anyway ]; then anyway=1; else args+=("$a"); fi; done
-        if [ "$anyway" = 0 ] && [ "$(printf '%s\n27.3\n' "$version" | sort -V | head -1)" != 27.3 ]; then
-            echo "error: the probe is for macOS 27.3 or later and this Mac has $version; add --anyway to run it here all the same" >&2; exit 1
-        fi
+        ready "$anyway"
         launch --send ${args[@]+"${args[@]}"}
+        show
+        ;;
+    lock)
+        ready 0
+        launch --send --lock
+        { echo; echo "What the person saw:"; } >> "$report"
+        ask "While it was locked, did the lock screen react to the taps, for example the password field coming up by itself? (y/n, or words)"
+        ask "Did anything else happen on the lock screen? (n, or words)"
+        show
         ;;
     window)
         shift
         [ -x "$bin" ] || build >/dev/null
         launch "$@"
+        show
         ;;
     displays)
         [ -x "$bin" ] || build >/dev/null
         "$bin" --list-displays
         ;;
     clean)
-        [ -d "$app" ] && "$lsregister" -u "$app" 2>/dev/null || true
-        rm -rf "$out"
-        echo "removed $out"
+        # A permission macOS asked for the probe, if it did, goes first: tccutil knows the app only while it is there.
+        if [ -d "$app" ]; then
+            tccutil reset All "$bundle_id" >/dev/null 2>&1 || true
+            "$lsregister" -u "$app" 2>/dev/null || true
+        fi
+        rm -rf "$app" "$out/selftest"
+        echo "removed the app and any permission it had; its reports are still in $out/reports"
+        if ioreg -c IOHIDUserDevice -r -l -w0 2>/dev/null | grep -q '"Product" = "Sill Touch Probe'; then
+            echo "WARNING: a touchscreen of the probe's is still there: quit Sill Touch Probe, then run this again" >&2; exit 1
+        fi
+        echo "no touchscreen of the probe's is left on this Mac"
         ;;
     *) usage; exit 2 ;;
 esac

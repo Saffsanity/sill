@@ -42,6 +42,22 @@ struct PlayedStep {
     var played: Bool
     var pointerBefore: (x: Double, y: Double)
     var pointerAfter: (x: Double, y: Double)
+    /// The corners step's aims, global Quartz points in order, `ProbeScript.cornerEvery` apart from `start`; and the
+    /// display's own place, which the fit is measured from.
+    var corners: [(x: Double, y: Double)] = []
+    var origin: (x: Double, y: Double) = (0, 0)
+}
+
+/// How the touches landed against where they were aimed, each axis apart: landed = offset + scale x aimed, from the
+/// display's top left. 1 and 0 when macOS lays the touchscreen over the display exactly.
+struct LandingFit: Equatable {
+    var scaleX: Double, scaleY: Double, offsetX: Double, offsetY: Double
+    var points: Int
+    var exact: Bool { abs(scaleX - 1) < 0.01 && abs(scaleY - 1) < 0.01 && abs(offsetX) < 4 && abs(offsetY) < 4 }
+    var words: String {
+        exact ? "touches land where they are aimed (\(points) of \(ProbeScript.cornerAims.count) points)"
+              : String(format: "touches land OFF: %.3f x across and %.3f x down, offset %.0f, %.0f pt (%d points)", scaleX, scaleY, offsetX, offsetY, points)
+    }
 }
 
 struct StepSummary {
@@ -65,6 +81,8 @@ struct StepSummary {
     /// The nearest landing to the aim, in points; nil with nothing placed.
     var nearestMiss: Double?
     var pointerMoved = 0.0
+    var cancelledTouches = 0
+    var landing: LandingFit?
     var senderPIDs: [Int] = []
 
     /// One verdict, the strongest thing that arrived.
@@ -128,6 +146,7 @@ enum ProbeReport {
             guard counted else { continue }
             if e.kind.hasPrefix("touch.") || e.type == 37 {
                 if e.touchType == "indirect" { s.indirectTouches += 1 } else { s.directTouches += 1 }
+                if e.kind == "touch.cancelled" { s.cancelledTouches += 1 }
             } else if e.kind.hasPrefix("gesture.") {
                 if e.kind.hasSuffix(".began") || e.kind.hasSuffix(".ended") { recognizers.insert(String(e.kind.dropFirst(8))) }
             } else if e.kind.hasPrefix("mouse.") || e.kind.hasPrefix("right.") || e.kind.hasPrefix("other.") {
@@ -149,11 +168,33 @@ enum ProbeReport {
                 s.otherGestures += 1
             }
         }
+        if played.step == .corners { s.landing = landing(played, events: mine) }
         s.displays = displays.sorted()
         s.recognizers = recognizers.sorted()
         s.senderPIDs = pids.sorted()
         s.pointerMoved = hypot(played.pointerAfter.x - played.pointerBefore.x, played.pointerAfter.y - played.pointerBefore.y)
         return s
+    }
+
+    /// Each corner's first direct touch against its aim, fitted a line an axis. Nil under three landed.
+    static func landing(_ played: PlayedStep, events: [ProbeEvent]) -> LandingFit? {
+        var pairs: [(ax: Double, ay: Double, lx: Double, ly: Double)] = []
+        for (k, a) in played.corners.enumerated() {
+            let from = played.start + Double(k) * ProbeScript.cornerEvery - 0.02
+            guard let e = events.first(where: { $0.kind == "touch.began" && $0.touchType == "direct" && !$0.x.isNaN
+                && $0.t >= from && $0.t < from + ProbeScript.cornerEvery }) else { continue }
+            pairs.append((a.x - played.origin.x, a.y - played.origin.y, e.x - played.origin.x, e.y - played.origin.y))
+        }
+        guard pairs.count >= 3 else { return nil }
+        func line(_ p: [(Double, Double)]) -> (scale: Double, offset: Double)? {
+            let n = Double(p.count), mx = p.map(\.0).reduce(0, +) / n, my = p.map(\.1).reduce(0, +) / n
+            let d = p.map { ($0.0 - mx) * ($0.0 - mx) }.reduce(0, +)
+            guard d > 0 else { return nil }
+            let b = p.map { ($0.0 - mx) * ($0.1 - my) }.reduce(0, +) / d
+            return (b, my - b * mx)
+        }
+        guard let x = line(pairs.map { ($0.ax, $0.lx) }), let y = line(pairs.map { ($0.ay, $0.ly) }) else { return nil }
+        return LandingFit(scaleX: x.scale, scaleY: y.scale, offsetX: x.offset, offsetY: y.offset, points: pairs.count)
     }
 
     static func stepLine(_ s: StepSummary) -> String {
@@ -171,6 +212,11 @@ enum ProbeReport {
         if s.outsideWindows > 0 { parts.append("\(s.outsideWindows) outside the probe") }
         if !s.recognizers.isEmpty { parts.append("recognizers: " + s.recognizers.joined(separator: ", ")) }
         if !s.displays.isEmpty { parts.append("on display " + s.displays.map { String($0) }.joined(separator: ", ")) }
+        if let l = s.landing { parts.append(l.words) }
+        if s.step == .cancel, s.directTouches > 0 {
+            let clicked = s.recognizers.contains("click.ended")
+            parts.append(s.cancelledTouches > 0 && !clicked ? "taken back, no tap" : "NOT taken back (\(s.cancelledTouches) cancelled\(clicked ? ", and it counted as a tap" : ""))")
+        }
         if let m = s.nearestMiss { parts.append(String(format: "nearest %.0f pt from the aim", m)) }
         parts.append(String(format: "pointer moved %.0f pt", s.pointerMoved))
         return "  \(s.step.words): \(s.verdict.rawValue). " + parts.joined(separator: "; ")
@@ -195,12 +241,12 @@ enum ProbeReport {
         if real.isEmpty {
             let emulated = touchscreenTrials.contains { $0.verdict == .mouseFromTouch || $0.verdict == .mouse }
             out.append(emulated
-                ? "Route B gives nothing route E doesn't: macOS turned the virtual touchscreen into pointer events, which Sill already posts. Build Touch Screen mode on route E."
-                : "Route B is closed on this macOS: a virtual touchscreen reached no app. Build Touch Screen mode on route E.")
+                ? "macOS turned the virtual touchscreen into pointer events, which Sill already posts: native touch would add nothing as the device is made here."
+                : "Nothing arrived. That alone does not close the road: read \"What macOS said about the touchscreen\" at the end. Only if it says the touchscreen was added for the display, and still nothing arrived, does macOS keep a virtual touchscreen from apps.")
         } else {
             for t in real {
                 out.append(t.onTarget
-                    ? "Route B works on \(t.display): real touches landed where they were aimed."
+                    ? "Native touch works on \(t.display): real touches arrived on that display."
                     : "Real touches arrived for \(t.display), but not where they were aimed: macOS maps the device to another display (see the trial).")
             }
             let missed = touchscreenTrials.filter { $0.created && $0.verdict != .realTouches }

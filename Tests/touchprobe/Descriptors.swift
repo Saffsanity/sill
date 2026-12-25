@@ -3,28 +3,36 @@
 // CoreHID, no AppKit, so `run.sh selftest` compiles it alone and runs it without making any device.
 //
 // The three kinds the probe compares (README.md, "What it makes"):
-// - touchscreen: Digitizer page 0x0D, usage 0x04 Touch Screen, five Finger collections (0x22) in one report, each
-//   Tip Switch 0x42, In Range 0x32, Contact Identifier 0x51, X and Y (Generic Desktop 0x30/0x31, absolute,
-//   0...32767 over the whole display), then Scan Time 0x56 and Contact Count 0x54; a feature report with Contact Count
-//   Maximum 0x55. This is the layout of the usual multi-touch touchscreen (the "parallel" form: every contact in
-//   every report; Windows' Precision Touch layout without its vendor certification blob, which only Windows reads).
-// - touchpad: the same fingers under usage 0x05 Touch Pad, each with Confidence 0x47, plus Button 1, and the
-//   features Contact Count Maximum and Pad Type 0x59 (0 = depressible).
+// - touchscreen: Digitizer page 0x0D, usage 0x04 Touch Screen, ten Finger collections (0x22) in one report, each
+//   Tip Switch 0x42, In Range 0x32, Touch Valid 0x47 (Windows' Confidence), Untouch 0x34, Contact Identifier 0x51, X and
+//   Y (Generic Desktop 0x30/0x31, absolute, 0...32767 over the whole display), then Scan Time 0x56 and Contact Count
+//   0x54; a feature report with Contact Count Maximum 0x55. Every contact is in every report (the "parallel" form).
+// - touchpad: the same fingers under usage 0x05 Touch Pad, plus Button 1, and the features Contact Count Maximum and
+//   Pad Type 0x59 (0 = depressible).
+// What a finger must say, from Apple's published driver (IOHIDFamily, IOHIDEventDriver.cpp,
+// createDigitizerTransducerEventForReport; read 2026-12-25):
+// - Touch Valid 1, on the lift's report too: 1 is a finger, 0 a hand, and the Dock takes fingers alone.
+// - A contact ID that is never 0: an unused slot reads as contact 0 not touching, so a finger numbered 0 would be
+//   lifted by every empty slot after it. Below 30 as well, a limit reported for macOS's touch handling.
+// - A lift is tip off and out of range, at the last place. Touching and Untouch together is a cancel: the touch ends
+//   without having been a tap.
 // - pen: usage 0x02 Pen, one Stylus collection (0x20): Tip Switch, Barrel Switch 0x44, Invert 0x3C, Eraser 0x45,
 //   In Range, X, Y, Tip Pressure 0x30 (0...1023).
 import Foundation
 
 enum ProbeKind: String, CaseIterable {
+    /// The touchscreen as Sill would make it: every property `DeviceLabel` knows.
     case touchscreen
-    /// The touchscreen's descriptor, presented as built in and on a display (`Built-In`, `DisplayIntegrated`,
-    /// transport SPI): as close to a MacBook's own touch display as public properties go.
-    case touchscreenBuiltIn = "touchscreen-builtin"
+    /// The same with only the display's label: run when `touchscreen` got no real touches, to tell which property matters.
+    case touchscreenPlain = "touchscreen-plain"
+    /// The same without the display's label, as this probe first had it: macOS is expected to turn it away. Only on request.
+    case touchscreenUnlabelled = "touchscreen-unlabelled"
     case pen
     case touchpad
 
     var descriptorKind: DescriptorKind {
         switch self {
-        case .touchscreen, .touchscreenBuiltIn: return .touchscreen
+        case .touchscreen, .touchscreenPlain, .touchscreenUnlabelled: return .touchscreen
         case .pen: return .pen
         case .touchpad: return .touchpad
         }
@@ -36,6 +44,35 @@ enum ProbeKind: String, CaseIterable {
 
 enum DescriptorKind { case touchscreen, touchpad, pen }
 
+/// What the device says of itself beside its descriptor. `displayUUID` is the undocumented label macOS 27 ties a
+/// touchscreen to a display by: WindowServer reads it once, as the device attaches, as a string, and says "digitizer
+/// service has no usable displayUUID property; treating as no digitizer added" without it (its own text, macOS 27.3.1).
+struct DeviceLabel: Equatable {
+    var displayUUID: String?
+    /// kIOHIDDisplayIntegratedKey: on a display, as a touchscreen is.
+    var displayIntegrated: Bool
+    /// "DigitizerCollectionDispatch": Apple's driver hands on all of a report's fingers as one frame, as it does for a
+    /// touchpad by itself; else each finger is an event of its own.
+    var collectionDispatch: Bool
+
+    static let displayUUIDKey = "displayUUID"
+    static let collectionDispatchKey = "DigitizerCollectionDispatch"
+
+    static func of(_ kind: ProbeKind, displayUUID: String?) -> DeviceLabel {
+        let uuid = displayUUID.flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
+        switch kind {
+        case .touchscreen: return DeviceLabel(displayUUID: uuid, displayIntegrated: true, collectionDispatch: true)
+        case .touchscreenPlain: return DeviceLabel(displayUUID: uuid, displayIntegrated: false, collectionDispatch: false)
+        case .touchscreenUnlabelled: return DeviceLabel(displayUUID: nil, displayIntegrated: true, collectionDispatch: true)
+        case .pen, .touchpad: return DeviceLabel(displayUUID: nil, displayIntegrated: false, collectionDispatch: false)
+        }
+    }
+
+    var words: String {
+        "displayUUID \(displayUUID ?? "none"), DisplayIntegrated \(displayIntegrated ? "yes" : "no"), DigitizerCollectionDispatch \(collectionDispatch ? "yes" : "no")"
+    }
+}
+
 /// One contact in a frame: `x`, `y` are fractions (0...1) of the surface, which for a touchscreen or a pen is the
 /// whole display it is meant to belong to.
 struct Contact: Equatable {
@@ -44,13 +81,17 @@ struct Contact: Equatable {
     var x: Double
     var y: Double
     var pressure: Double = 1
+    /// Still touching, and taken back: the touch ends as a cancel, not as a tap.
+    var cancelled = false
 }
 
 enum Digitizer {
     static let reportID: UInt8 = 1
     static let featureReportID: UInt8 = 2
     /// Contact slots in one report (parallel mode). The probe's script uses at most two.
-    static let slots = 5
+    static let slots = 10
+    /// The contact IDs a report may carry (this file's header says why).
+    static let contactIDs = 1...29
     static let logicalMax = 32767
     static let pressureMax = 1023
     /// pid.codes' open-source vendor ID with its test product ID, for private testing: no real device's.
@@ -76,11 +117,12 @@ enum Digitizer {
                 d.collection(0x02)                   // Logical
                 d.usage(0x42)                        // Tip Switch
                 d.usage(0x32)                        // In Range
-                if kind == .touchpad { d.usage(0x47) } // Confidence
-                d.logical(0, 1); d.reportSize(1); d.reportCount(kind == .touchpad ? 3 : 2); d.input(0x02)
-                d.reportCount(kind == .touchpad ? 5 : 6); d.input(0x03) // padding to the byte
+                d.usage(0x47)                        // Touch Valid (Confidence): a finger, not a hand
+                d.usage(0x34)                        // Untouch: with the tip on, a cancel
+                d.logical(0, 1); d.reportSize(1); d.reportCount(4); d.input(0x02)
+                d.reportCount(4); d.input(0x03)      // padding to the byte
                 d.usage(0x51)                        // Contact Identifier
-                d.logical(0, 255); d.reportSize(8); d.reportCount(1); d.input(0x02)
+                d.logical(0, contactIDs.upperBound); d.reportSize(8); d.reportCount(1); d.input(0x02)
                 xy(&d, w: w, h: h)
                 d.endCollection()
             }
@@ -140,7 +182,7 @@ enum Digitizer {
     // MARK: Reports
 
     /// Bytes of one input report (report ID 1 first). Fingers: up to `slots` contacts, in order; the rest of the
-    /// slots zero. `contactCount` is the contacts in this frame, those lifting included (they come once with their
+    /// slots zero, never a gap before a contact. The count is the contacts in this frame, those lifting included (they come once with their
     /// tip off). A pen takes the first contact.
     static func report(_ kind: DescriptorKind, contacts: [Contact], scanTime: Int, button: Bool = false) -> [UInt8] {
         var r: [UInt8] = [reportID]
@@ -149,8 +191,9 @@ enum Digitizer {
             for slot in 0..<slots {
                 guard slot < contacts.count else { r += [UInt8](repeating: 0, count: 6); continue }
                 let c = contacts[slot]
-                var flags: UInt8 = c.touching ? 0b11 : 0      // tip switch bit 0, in range bit 1
-                if kind == .touchpad, c.touching { flags |= 0b100 } // confidence bit 2
+                var flags: UInt8 = 0b100                      // touch valid bit 2, on a lift too: still a finger
+                if c.touching { flags |= 0b11 }               // tip switch bit 0, in range bit 1
+                if c.touching, c.cancelled { flags |= 0b1000 } // untouch bit 3
                 r.append(flags)
                 r.append(UInt8(truncatingIfNeeded: c.id))
                 r += le16(scaled(c.x, logicalMax))

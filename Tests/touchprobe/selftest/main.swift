@@ -49,21 +49,23 @@ for kind in [DescriptorKind.touchscreen, .touchpad, .pen] {
         continue
     }
 
-    // Fingers: five collections, each with its own tip, in range, contact ID, X and Y.
+    // Fingers: ten collections, each with its own tip, in range, touch valid, untouch, contact ID, X and Y.
     let tips = layout.inputs(page: dig, usage: 0x42), ranges = layout.inputs(page: dig, usage: 0x32), ids = layout.inputs(page: dig, usage: 0x51)
-    check(tips.count == 5 && ranges.count == 5 && ids.count == 5 && x.count == 5 && y.count == 5, "\(name): five fingers' tip, in range, ID, X, Y")
-    check(Set(tips.map(\.collection)).count == 5 && zip(tips, x).allSatisfy { $0.collection == $1.collection }, "\(name): each finger's fields in its own collection")
+    check(tips.count == 10 && ranges.count == 10 && ids.count == 10 && x.count == 10 && y.count == 10, "\(name): ten fingers' tip, in range, ID, X, Y")
+    check(Set(tips.map(\.collection)).count == 10 && zip(tips, x).allSatisfy { $0.collection == $1.collection }, "\(name): each finger's fields in its own collection")
     check(tips.allSatisfy { $0.path == [usage, 0x22] }, "\(name): each finger is a Finger (0x22) collection in the application collection")
-    check(tips.map(\.bit) == [0, 48, 96, 144, 192], "\(name): six bytes a finger: \(tips.map(\.bit))")
-    let confidence = layout.inputs(page: dig, usage: 0x47)
-    check(confidence.count == (kind == .touchpad ? 5 : 0), "\(name): confidence only on the touchpad")
+    check(tips.map(\.bit) == (0..<10).map { $0 * 48 }, "\(name): six bytes a finger: \(tips.map(\.bit))")
+    let confidence = layout.inputs(page: dig, usage: 0x47), untouch = layout.inputs(page: dig, usage: 0x34)
+    check(confidence.count == 10 && confidence.map(\.bit) == tips.map { $0.bit + 2 }, "\(name): touch valid for every finger, bit 2")
+    check(untouch.count == 10 && untouch.map(\.bit) == tips.map { $0.bit + 3 }, "\(name): untouch for every finger, bit 3")
+    check(ids.allSatisfy { $0.logicalMin == 0 && $0.logicalMax == 29 }, "\(name): contact IDs under 30")
     let count = layout.inputs(page: dig, usage: 0x54), scan = layout.inputs(page: dig, usage: 0x56)
     check(count.count == 1 && scan.count == 1 && scan[0].size == 16 && scan[0].logicalMax == 65535, "\(name): one contact count, one 16-bit scan time")
     let maxFeature = layout.fields.filter { $0.feature && $0.usage == 0x55 && $0.page == dig }
     check(maxFeature.count == 1 && maxFeature[0].reportID == 2, "\(name): Contact Count Maximum is feature report 2")
     let feature = Digitizer.featureReport(kind) ?? []
     check((layout.featureBits[2] ?? 0) == (feature.count - 1) * 8, "\(name): the feature answer has the feature report's length")
-    check(feature.count > 1 && layout.value(maxFeature[0], in: feature) == 5, "\(name): the feature answer says 5 contacts")
+    check(feature.count > 1 && layout.value(maxFeature[0], in: feature) == 10, "\(name): the feature answer says 10 contacts")
     if kind == .touchpad {
         let pad = layout.fields.filter { $0.feature && $0.usage == 0x59 }
         check(pad.count == 1 && layout.value(pad[0], in: feature) == 0, "touchpad: Pad Type 0 in the feature answer")
@@ -72,7 +74,7 @@ for kind in [DescriptorKind.touchscreen, .touchpad, .pen] {
 
     // A known frame by hand: contact 1 touching at 0, 1; scan time 0x1234; one contact.
     let known = Digitizer.report(kind, contacts: [Contact(id: 1, touching: true, x: 0, y: 1)], scanTime: 0x1234)
-    var expect: [UInt8] = [1, kind == .touchpad ? 0x07 : 0x03, 0x01, 0x00, 0x00, 0xFF, 0x7F] + [UInt8](repeating: 0, count: 24) + [0x34, 0x12, 0x01]
+    var expect: [UInt8] = [1, 0x07, 0x01, 0x00, 0x00, 0xFF, 0x7F] + [UInt8](repeating: 0, count: 54) + [0x34, 0x12, 0x01]
     if kind == .touchpad { expect.append(0) }
     check(known == expect, "\(name): a known frame packs as expected: \(Digitizer.hex(known))")
 
@@ -81,12 +83,16 @@ for kind in [DescriptorKind.touchscreen, .touchpad, .pen] {
     let r = Digitizer.report(kind, contacts: frame, scanTime: 70000)
     check(layout.value(tips[0], in: r) == 1 && layout.value(ranges[0], in: r) == 1, "\(name): finger 1 down and in range")
     check(layout.value(tips[1], in: r) == 0 && layout.value(ranges[1], in: r) == 0, "\(name): finger 2 lifting: tip and range off")
+    check(layout.value(confidence[0], in: r) == 1 && layout.value(confidence[1], in: r) == 1, "\(name): touch valid on the finger down and on the one lifting")
+    check(layout.value(untouch[0], in: r) == 0 && layout.value(untouch[1], in: r) == 0, "\(name): no untouch on a touch or a lift")
+    let back = Digitizer.report(kind, contacts: [Contact(id: 3, touching: true, x: 0.25, y: 0.5, cancelled: true)], scanTime: 0)
+    check(layout.value(tips[0], in: back) == 1 && layout.value(untouch[0], in: back) == 1, "\(name): a cancel is tip and untouch together")
     check(layout.value(ids[0], in: r) == 3 && layout.value(ids[1], in: r) == 7, "\(name): contact IDs 3 and 7")
     check(layout.value(x[0], in: r) == 8192 && layout.value(y[0], in: r) == 16384, "\(name): finger 1 at 8192, 16384")
     check(layout.value(x[1], in: r) == 24575 && layout.value(y[1], in: r) == 3277, "\(name): finger 2 at 24575, 3277")
     check(layout.value(count[0], in: r) == 2, "\(name): contact count 2, the lifting one included")
     check(layout.value(scan[0], in: r) == 70000 & 0xFFFF, "\(name): scan time wraps at 16 bits")
-    check((2..<5).allSatisfy { layout.value(tips[$0], in: r) == 0 && layout.value(x[$0], in: r) == 0 }, "\(name): unused slots are zero")
+    check((2..<10).allSatisfy { layout.value(tips[$0], in: r) == 0 && layout.value(x[$0], in: r) == 0 && layout.value(confidence[$0], in: r) == 0 && layout.value(ids[$0], in: r) == 0 }, "\(name): unused slots are zero")
 }
 
 // The builder's encodings.
@@ -97,8 +103,17 @@ check(!HIDLayout([0x05, 0x0D, 0xA1, 0x01, 0x81, 0x02]).problems.isEmpty, "parser
 check(!HIDLayout([0x81, 0x02]).problems.isEmpty, "parser: a main item outside any collection is a problem")
 
 // The script.
+let corners = ProbeScript.frames(.corners, maxContacts: 5)!, cancel = ProbeScript.frames(.cancel, maxContacts: 5)!
+for step in ProbeStep.allCases {
+    let ids = Set(ProbeScript.frames(step, maxContacts: 10)!.flatMap { $0.contacts.map(\.id) })
+    check(ids.allSatisfy(Digitizer.contactIDs.contains), "script \(step.rawValue): contact IDs 1 to 29, never 0: \(ids.sorted())")
+}
 let tap = ProbeScript.frames(.tap, maxContacts: 5)!, drag = ProbeScript.frames(.drag, maxContacts: 5)!, pinch = ProbeScript.frames(.pinch, maxContacts: 5)!
 check(ProbeScript.frames(.pinch, maxContacts: 1) == nil, "script: a pen skips the pinch")
+check(corners.filter { $0.contacts.isEmpty }.count == 5 && corners.last!.t < 5 * ProbeScript.cornerEvery, "script corners: five taps, each ended before the next")
+check(zip(corners, corners.dropFirst()).allSatisfy { $1.t > $0.t }, "script corners: times rise")
+check(cancel.filter { $0.contacts.contains(where: \.cancelled) }.count == 1 && cancel[cancel.count - 3].contacts[0].cancelled && !cancel[cancel.count - 2].contacts[0].touching,
+      "script cancel: one frame taken back, then the lift")
 for (name, frames) in [("tap", tap), ("drag", drag), ("pinch", pinch)] {
     check(frames.last?.contacts.isEmpty == true, "script \(name): ends with an empty frame")
     let lift = frames[frames.count - 2]
@@ -142,10 +157,38 @@ check(ProbeReport.summarize(step, events: [ev(10.02, .view, "mouse.down", subtyp
 check(ProbeReport.trialVerdict([touches, emulated]) == .realTouches && ProbeReport.trialVerdict([plain, StepSummary(step: .pinch, played: false)]) == .mouse,
       "report: a trial's verdict is its strongest step's")
 check(ProbeReport.meaning(touchscreenTrials: [("main", false, .nothing, true)])[0].contains("no virtual device"), "meaning: no device says fix the signing")
-check(ProbeReport.meaning(touchscreenTrials: [("main", true, .mouseFromTouch, true)])[0].contains("nothing route E doesn't"), "meaning: emulation says route E")
-check(ProbeReport.meaning(touchscreenTrials: [("main", true, .nothing, true)])[0].contains("closed"), "meaning: nothing says route B is closed")
+check(ProbeReport.meaning(touchscreenTrials: [("main", true, .mouseFromTouch, true)])[0].contains("would add nothing"), "meaning: emulation adds nothing")
+check(ProbeReport.meaning(touchscreenTrials: [("main", true, .nothing, true)])[0].contains("does not close the road"), "meaning: nothing alone does not close the road")
 check(ProbeReport.meaning(touchscreenTrials: [("main", true, .realTouches, true), ("second", true, .mouse, true)]) ==
-      ["Route B works on main: real touches landed where they were aimed.", "No real touches on second (MOUSE OR TRACKPAD EVENTS)."], "meaning: per display")
+      ["Native touch works on main: real touches arrived on that display.", "No real touches on second (MOUSE OR TRACKPAD EVENTS)."], "meaning: per display")
+
+// What the device says of itself: the label, on the kinds that carry it, and only a real UUID.
+let uuid = "37D8832A-2D66-02CA-B9F7-8F30A301B230"
+check(DeviceLabel.of(.touchscreen, displayUUID: uuid) == DeviceLabel(displayUUID: uuid, displayIntegrated: true, collectionDispatch: true), "label: the touchscreen says its display, that it is on one, and one frame for all fingers")
+check(DeviceLabel.of(.touchscreenPlain, displayUUID: uuid) == DeviceLabel(displayUUID: uuid, displayIntegrated: false, collectionDispatch: false), "label: plain says its display alone")
+check(DeviceLabel.of(.touchscreenUnlabelled, displayUUID: uuid).displayUUID == nil, "label: unlabelled says no display")
+check(DeviceLabel.of(.touchscreen, displayUUID: "1").displayUUID == nil && DeviceLabel.of(.touchscreen, displayUUID: nil).displayUUID == nil, "label: what is no UUID is no label")
+check(DeviceLabel.displayUUIDKey == "displayUUID" && DeviceLabel.collectionDispatchKey == "DigitizerCollectionDispatch", "label: the keys' own spelling")
+
+// Where the corner taps land, on a 1000 x 800 display at 1000,0.
+func corner(scale: Double, offset: Double, drop: Int = 0) -> StepSummary {
+    var p = PlayedStep(step: .corners, start: 10, end: 12.1, aimX: 1500, aimY: 400, played: true, pointerBefore: (0, 0), pointerAfter: (0, 0))
+    p.corners = ProbeScript.cornerAims.map { (1000 + $0.x * 1000, $0.y * 800) }
+    p.origin = (1000, 0)
+    let events = p.corners.enumerated().dropFirst(drop).map { k, a in
+        ProbeEvent(t: 10.01 + Double(k) * ProbeScript.cornerEvery, source: .recognizer, kind: "touch.began", type: 37, touchType: "direct",
+                   x: 1000 + (a.x - 1000) * scale + offset, y: a.y * scale + offset, displayID: 3)
+    }
+    return ProbeReport.summarize(p, events: events)
+}
+check(corner(scale: 1, offset: 0).landing?.exact == true, "landing: on the aims is exact")
+let half = corner(scale: 0.5, offset: 0).landing
+check(half.map { abs($0.scaleX - 0.5) < 1e-9 && abs($0.scaleY - 0.5) < 1e-9 && !$0.exact && $0.words.contains("OFF: 0.500 x") } == true, "landing: half the display reads as 0.5")
+check(corner(scale: 1, offset: 20).landing?.exact == false, "landing: 20 pt off is not exact")
+check(corner(scale: 1, offset: 0, drop: 3).landing == nil && corner(scale: 1, offset: 0, drop: 2).landing != nil, "landing: three points are needed")
+let taken = PlayedStep(step: .cancel, start: 10, end: 10.2, aimX: 100, aimY: 100, played: true, pointerBefore: (0, 0), pointerAfter: (0, 0))
+check(ProbeReport.stepLine(ProbeReport.summarize(taken, events: [ev(10.01, .recognizer, "touch.began", touchType: "direct"), ev(10.17, .recognizer, "touch.cancelled", touchType: "direct")])).contains("taken back, no tap"), "report: a cancel that ends no tap")
+check(ProbeReport.stepLine(ProbeReport.summarize(taken, events: [ev(10.01, .recognizer, "touch.began", touchType: "direct"), ev(10.17, .recognizer, "touch.ended", touchType: "direct"), ev(10.18, .recognizer, "gesture.click.ended", type: -1)])).contains("NOT taken back"), "report: a cancel that clicked says so")
 
 print("touchprobe selftest: \(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

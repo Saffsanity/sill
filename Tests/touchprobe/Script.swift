@@ -10,7 +10,7 @@ import CoreGraphics
 import Foundation
 
 enum ProbeStep: String, CaseIterable {
-    case tap, drag, pinch
+    case tap, drag, pinch, corners, cancel
 
     /// What a person would call it, for the report.
     var words: String {
@@ -18,6 +18,8 @@ enum ProbeStep: String, CaseIterable {
         case .tap: return "one tap"
         case .drag: return "one drag (touch, hold 0.4 s, move, lift)"
         case .pinch: return "a two-finger pinch"
+        case .corners: return "five taps, near each corner and in the middle"
+        case .cancel: return "one touch taken back (it should not count as a tap)"
         }
     }
 }
@@ -43,8 +45,16 @@ enum ProbeScript {
         case .tap: return (0.3, 0.5)
         case .drag: return (0.3, 0.35)
         case .pinch: return (0.5, 0.65)
+        case .corners: return (0.5, 0.5)
+        case .cancel: return (0.6, 0.5)
         }
     }
+
+    /// The corners step's five aims, in window fractions, and how far apart its taps begin. Where each lands says how
+    /// macOS lays the touchscreen over the display: a virtual display made larger than the size it runs at may take
+    /// touches for the whole of what it was made with (reported by another project, 2026-12).
+    static let cornerAims: [(x: Double, y: Double)] = [(0.1, 0.1), (0.9, 0.1), (0.5, 0.5), (0.1, 0.9), (0.9, 0.9)]
+    static let cornerEvery = 0.5
 
     /// The frames of a step for a device that takes `maxContacts` at once. A pen (one contact) skips the pinch:
     /// nil.
@@ -83,6 +93,21 @@ enum ProbeScript {
             move(start, end, over: 0.6)
             hold(end, for: 0.1)
             lift(end)
+        case .corners:
+            for (k, a) in cornerAims.enumerated() {
+                t = Double(k) * cornerEvery
+                let c = [Contact(id: 5 + k, touching: true, x: a.x, y: a.y, pressure: 0.5)]
+                hold(c, for: 0.08)
+                lift(c)
+            }
+        case .cancel:
+            let a = aim(.cancel)
+            var c = Contact(id: 12, touching: true, x: a.x, y: a.y, pressure: 0.5)
+            hold([c], for: 0.15)
+            c.cancelled = true
+            out.append(ScriptFrame(t: t, contacts: [c])); t += interval
+            c.cancelled = false
+            lift([c])
         case .pinch:
             guard maxContacts >= 2 else { return nil }
             let start = [Contact(id: 3, touching: true, x: 0.35, y: 0.65), Contact(id: 4, touching: true, x: 0.65, y: 0.65)]
