@@ -179,7 +179,9 @@ rule("private var shows: Bool { MoveCount.shown || (debugMode && " in line and "
      and "StatsForNerds" not in count, "the frames' line shows with Debug Mode or -SillMoveFrames 1, never with Stats for Nerds", "MoveCount.swift, MoveCountLine")
 rule("static let defaultOn = false" in count[count.find("enum DebugMode {"):], "Debug Mode is off unless turned on", "MoveCount.swift, DebugMode")
 stats = panel[panel.find("var statsForNerdsRow: some View {"):panel.find("var keepInBackgroundRow: some View {")]
-rule(0 < stats.find("Toggle(isOn: $statsForNerds)") < stats.find("Toggle(isOn: $debugMode)") < stats.find("Footnote(text: DebugMode.Copy.footnote)"),
+# Its own row there, or since Favorites (branch settings-favorites) the row its getter draws, `one(.statsForNerds)`.
+over = max(stats.find("Toggle(isOn: $statsForNerds)"), stats.find("one(.statsForNerds)"))
+rule(0 < over < stats.find("Toggle(isOn: $debugMode)") < stats.find("Footnote(text: DebugMode.Copy.footnote)"),
      "its switch is right under Stats for Nerds, its words under it", "HostSettingsPanel.statsForNerdsRow")
 places = {n: [0] for n, text in files.items() if re.search(r"debug ?mode", released(text), re.I)}
 rule(not places and "statsForNerds" in released(panel), "nothing of Debug Mode in a build that is not a Debug one", f"{', '.join(places)}: inside #if DEBUG alone")
