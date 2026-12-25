@@ -27,6 +27,12 @@ BASE_ENV = {"SILL_TEST_LOOPBACK": "1", "SILL_TEST_SOFTWARE_ENCODER": "1", "SILL_
 verdicts = []
 
 
+def asked(said):
+    """What the lists said from the first 1 on: before anything streams a list says 0 (nothing is shown yet), which the
+    gate's first run, 2026-12-25, showed and its first expectations had left out."""
+    return said[said.index(1):] if 1 in said else said
+
+
 def verdict(ok, what):
     verdicts.append(ok)
     print(("ok   " if ok else "FAIL ") + what, flush=True)
@@ -81,7 +87,7 @@ def main():
     left = [(4.5, {"touches": [f(5, .9, .9)]})]
     junk = [(4.2, {"touches": [f(1, .1, .1), f(1, .2, .2)]}), (4.25, {"touches": [f(77, .1, .1)]}), (4.3, {})]
     lines, text, said = play(out, "fingers", 8, [(2.0, {"on": True})] + tap + pinch + back + junk + left + [(6.5, {"on": False})], log)
-    verdict(said == [1, 2, 1], f"fingers: the list says 1, then 2 once asked, then 1: {said}")
+    verdict(asked(said) == [1, 2, 1], f"fingers: the list says 1 once something streams, then 2 once asked, then 1: {said}")
     want = ["1 down 0.2500,0.5000", "1 lifted 0.2500,0.5000",
             "2 down 0.4000,0.5000", "2 down 0.4000,0.5000; 3 down 0.6000,0.5000", "2 down 0.4500,0.5000; 3 down 0.5500,0.5000",
             "2 lifted 0.4500,0.5000; 3 down 0.5500,0.5000", "3 lifted 0.5500,0.5000",
@@ -99,7 +105,7 @@ def main():
             f"gone: taken back, then the touchscreen removed: {got}")
 
     lines, text, said = play(out, "refuse", 5, [(2.0, {"on": True}), (3.0, {"touches": [f(1, .5, .5)]}), (3.1, {"touches": [f(1, .5, .5, "up")]})], {"SILL_TEST_NATIVE_TOUCH": "refuse"})
-    verdict(said == [1, 0] and reports(lines) == [], f"refuse: the list says 1, then 0, and no report is made: {said}")
+    verdict(asked(said) == [1, 0] and reports(lines) == [], f"refuse: the list says 1, then 0, and no report is made: {said}")
     verdict(sum("macOS did not take the touchscreen" in l for l in lines) == 1, "refuse: the log says why, once")
 
     lines, text, said = play(out, "cannot", 4, [(2.0, {"on": True})], {"SILL_TEST_NATIVE_TOUCH": "cannot"})

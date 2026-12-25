@@ -9277,6 +9277,7 @@ package final class StreamCoordinator {
                 let covered = !synthetic && anotherAppCovers(press)
                 if !synthetic { raiseIfInteracting(press) }
                 if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
+                else { pointerFollowsFinger(x: f.x, y: f.y, from: id) }
             }
         } else if let f = first {
             if fingers.count > 1 { touching[id]?.one = false }
@@ -9284,6 +9285,7 @@ package final class StreamCoordinator {
         } else if let was = touching.removeValue(forKey: id) {
             let last = fingers.first
             _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? was.x, y: last?.y ?? was.y), from: id, at: now, asleep: { false })
+            pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)
             // A tap, for Keyboard for Text Fields, which asks where a device clicked.
             if let last, last.end == TouchFrame.Finger.up, was.one, now - was.at < 0.5, hypot(last.x - was.x, last.y - was.y) < 0.02, let rect = nativeTouchRect() {
                 for action in [PointerAction.leftDown, .leftUp] { textFocusInput(.pointer(action, x: last.x, y: last.y), in: rect, from: id) }
@@ -9291,6 +9293,15 @@ package final class StreamCoordinator {
             }
         }
         nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
+    }
+
+    /// The Mac's pointer goes where a finger lands and where the last one lifts, as a plain move (kind 8's, no button): a
+    /// touchscreen's touches leave the pointer where it was, and an app that reads the pointer once the touch is over finds it
+    /// on whatever display it was left on. Noah, 2026-12-25, in a card game on the Virtual Desktop with the pointer on the
+    /// screen to its right: "pick up a card and decide not to use it, the arrow goes to the right side."
+    private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
+        guard let rect = nativeTouchRect(), !rect.isNull else { return }
+        deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
     }
 
     private func pushFilesContext() {
