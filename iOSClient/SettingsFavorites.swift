@@ -1,0 +1,262 @@
+import CoreGraphics
+import Foundation
+
+/// Favorites, a list of the person's own on Settings' first screen (Noah, 2026-12-25: "What I want actually is a favorites list
+/// that starts empty with a button that says add a favorite … And next to the word favorites, there's a button that allows you to
+/// rearrange them and delete them. … Also, I want this list to be as long as the user wants."; docs/settings-pane-plan.md,
+/// "Favorites"): every single setting by a name that stays (`SettingsMenus.Setting`), the list kept on this device
+/// (`SettingsFavorites`), and the sums of a drag that rearranges it (`FavoriteDrag`). SettingsFavoritesView.swift draws them,
+/// HostSettingsPanel the settings' own rows.
+///
+/// Pure (Foundation, CoreGraphics), so Tests/checks/settings-favorites compiles it with SettingsMenus.swift.
+extension SettingsMenus {
+    /// Every single setting: a row with a control or a value, one that does something, one that opens a page. A group of rows
+    /// (`Row`) holds one or a few of them; a setting that is its group's one row, or its main one, has the group's name.
+    ///
+    /// The raw value is the setting's name for good: Favorites are kept by it, so it is never changed and never given to
+    /// another setting, whatever the row is called, wherever it goes and whatever its case here is renamed to (then write the
+    /// raw value out). A new setting is a case of its own; one that goes takes its name with it, into the check's list of names
+    /// that were (Tests/checks/settings-favorites holds every name ever released).
+    enum Setting: String, CaseIterable, Hashable, Sendable {
+        // The first screen's own, always there, so never in Favorites; found by a search.
+        case quality, resolution, frameRate, fullScreen
+        // Picture and Display.
+        case virtualDisplay, fillPicture, virtualDesktop, virtualDesktopApps, hdr, prioritizeSpeed, startOnVirtual, bringWindows, fillDesktop
+        case smoothing, evenMotion, largerPicture, startInFullScreen, shake, pictureInPicture, statsForNerds
+        // Sound, Camera and Microphone.
+        case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
+        // Touch and Trackpad.
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch, rotate
+        // Keyboard and Dictation.
+        case textFields, hideThumbnails, clipboard, pasteRightAway, clipboardImages, paste
+        case arrowKeys, functionKeys, standardFunctionKeys, appsKeyboard, holdToLock, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
+        // Game Controllers, Apple Pencil.
+        case gameController, touchController
+        case pencil, pencilIgnoresFingers, pencilSmoothing, pencilOutline
+        // Files and Photos, Recording.
+        case sendFiles, sendPhotos, getFiles, askBeforeReceiving, savePhotos, syncFolder, syncNotices, syncOwnNotices
+        case recording, recordSound
+        // Connection and Security.
+        case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, unlock
+        // Look, About and Help.
+        case appIcon, cameraCorner, hingeDown, hideAa
+        case tour, whatsNew, thanks
+
+        /// The group its row is in.
+        var row: Row {
+            switch self {
+            case .quality, .resolution, .frameRate: return .stream
+            case .fullScreen: return .fullScreen
+            case .virtualDisplay, .fillPicture: return .virtualDisplay
+            case .virtualDesktop, .virtualDesktopApps: return .virtualDesktop
+            case .hdr: return .hdr
+            case .prioritizeSpeed: return .prioritizeSpeed
+            case .startOnVirtual: return .startOnVirtual
+            case .bringWindows, .fillDesktop: return .bringWindows
+            case .smoothing: return .smoothing
+            case .evenMotion: return .evenMotion
+            case .largerPicture: return .largerPicture
+            case .startInFullScreen: return .startInFullScreen
+            case .shake: return .shake
+            case .pictureInPicture: return .pictureInPicture
+            case .statsForNerds: return .statsForNerds
+            case .sendAudio, .mute: return .sendAudio
+            case .camera, .cameraPosition, .cameraMirror: return .camera
+            case .microphone: return .microphone
+            case .touchMode: return .touchMode
+            case .trackpadSpeed: return .trackpadSpeed
+            case .holdThenDrag: return .holdThenDrag
+            case .reverseScrolling: return .reverseScrolling
+            case .followPointer: return .followPointer
+            case .thumbnailHold: return .thumbnailHold
+            case .gestures: return .gestures
+            case .pinch, .rotate: return .pinch
+            case .textFields: return .textFields
+            case .hideThumbnails: return .hideThumbnails
+            case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
+            case .arrowKeys, .functionKeys, .standardFunctionKeys, .appsKeyboard, .holdToLock, .dictatedLineBreaks, .macKeyCommands,
+                 .optionAsCommand, .capsLock: return .keys
+            case .gameController, .touchController: return .gameController
+            case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
+            case .sendFiles, .sendPhotos: return .sendFiles
+            case .getFiles, .askBeforeReceiving, .savePhotos: return .getFiles
+            case .syncFolder, .syncNotices, .syncOwnNotices: return .syncFolder
+            case .recording, .recordSound: return .recording
+            case .connectionTest: return .connectionTest
+            case .directWireless: return .directWireless
+            case .pairDevice: return .awayFromHome
+            case .highFrameRateAway: return .highFrameRateAway
+            case .name: return .name
+            case .keepInBackground: return .keepInBackground
+            case .unlock: return .unlock
+            case .appIcon: return .appIcon
+            case .cameraCorner: return .cameraCorner
+            case .hingeDown: return .hingeDown
+            case .hideAa: return .hideAa
+            case .tour, .whatsNew: return .tour
+            case .thanks: return .thanks
+            }
+        }
+
+        /// The menu it is in; nil for the first screen's own.
+        var menu: Page? { SettingsMenus.page(of: row) }
+
+        /// Any setting of a menu's can be a favorite; the first screen's own are in view beside them.
+        var canBeFavorite: Bool { menu != nil }
+
+        /// Its row has the Beta tag.
+        var beta: Bool { self == .sendAudio || self == .camera || self == .microphone }
+
+        /// Its choices are pictures, too tall for a list of rows: in Favorites a row that opens them in their menu.
+        var pictures: Bool { self == .appIcon || self == .cameraCorner }
+    }
+
+    /// Whether `setting`'s row is there here: its group is, and in it what the row needs, another switch on among it.
+    static func shows(_ setting: Setting, _ h: Here) -> Bool {
+        guard shows(setting.row, h) else { return false }
+        switch setting {
+        case .fillPicture: return h.fillPicture
+        case .virtualDesktopApps: return h.virtualDesktopApps
+        case .fillDesktop: return h.fillDesktop
+        case .mute, .recordSound: return h.macHasSound
+        case .cameraPosition, .cameraMirror: return h.cameraRowsUnder
+        case .rotate: return h.rotate
+        case .pasteRightAway, .paste: return h.clipboardRowsUnder
+        case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
+        case .arrowKeys: return h.arrowKeys
+        case .standardFunctionKeys: return h.standardFunctionKeys
+        case .macKeyCommands: return h.macKeyCommands
+        case .optionAsCommand: return h.optionAsCommand
+        case .capsLock: return h.capsLock
+        case .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return h.pencilRowsUnder
+        case .syncNotices: return h.syncNotices
+        case .syncOwnNotices: return h.syncNotices && h.syncOwnNotices
+        case .pairDevice: return h.pairsHere
+        default: return true
+        }
+    }
+
+    /// The settings there are here, in their menus' order.
+    static func settings(_ h: Here) -> [Setting] { Setting.allCases.filter { shows($0, h) } }
+}
+
+/// The favorites: this device's own, one list for every Mac (Noah, 2026-12-25: "Favorites are this device's own"), in the order the
+/// person gave them, as many as they like. Kept by name, and never sent to a Mac. A favorite whose row is not there now (the Mac
+/// connected does not have it, a switch it hangs under is off) is not shown and keeps its place; so does a name this Sill does not
+/// know, from a newer one or of a setting that went, for the day it is known.
+struct SettingsFavorites: Equatable {
+    typealias Setting = SettingsMenus.Setting
+
+    /// Where the names are kept, in one string, a comma between two.
+    static let key = "Sill.settingsFavorites"
+
+    private(set) var names: [String]
+
+    init(stored: String) {
+        var seen: Set<String> = []
+        names = stored.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    var stored: String { names.joined(separator: ",") }
+
+    func contains(_ setting: Setting) -> Bool { names.contains(setting.rawValue) }
+
+    /// Those with a row here, in the person's order.
+    func shown(_ there: (Setting) -> Bool) -> [Setting] {
+        names.compactMap(Setting.init(rawValue:)).filter { $0.canBeFavorite && there($0) }
+    }
+
+    /// In, at the end; or out.
+    mutating func toggle(_ setting: Setting) {
+        guard setting.canBeFavorite else { return }
+        if contains(setting) { names.removeAll { $0 == setting.rawValue } } else { names.append(setting.rawValue) }
+    }
+
+    /// The favorites that show, in the order `now`; every other name stays where it is among them.
+    mutating func order(_ now: [Setting]) {
+        let moved = Set(now.map(\.rawValue))
+        guard moved.count == now.count, moved.isSubset(of: names) else { return }
+        var next = now.makeIterator()
+        names = names.map { moved.contains($0) ? next.next()?.rawValue ?? $0 : $0 }
+    }
+
+    /// `shown` with the one at `from` taken to `to`, the others closing up and making room.
+    static func moved(_ shown: [Setting], from: Int, to: Int) -> [Setting] {
+        guard shown.indices.contains(from), shown.indices.contains(to) else { return shown }
+        var next = shown
+        next.insert(next.remove(at: from), at: to)
+        return next
+    }
+
+    /// The words of Favorites, its menu and its rows as a person and VoiceOver meet them.
+    enum Copy {
+        static let title = "Favorites", edit = "Edit", done = "Done"
+        static let editSpoken = "Edit favorites", doneSpoken = "Done editing favorites"
+        static let add = "Add a Favorite", adding = "Add Favorites"
+        static let addHint = "Opens a list of every setting to add from."
+        static let search = "Search settings", clear = "Clear text"
+        static let delete = "Delete", up = "Move Up", down = "Move Down"
+        static func deleteSpoken(_ title: String) -> String { "Delete \(title)" }
+        static func moveSpoken(_ title: String) -> String { "Move \(title)" }
+        static let pickHint = "Adds it to Favorites.", pickedHint = "Takes it out of Favorites."
+        static func none(_ typed: String) -> String { "No settings match “\(typed.trimmingCharacters(in: .whitespaces))”." }
+        /// For a setting of the first screen's own, looked for in the menu favorites are added from.
+        static func always(_ title: String) -> String { "\(title) is always on the first page." }
+        /// Said as one is moved by its handle: "Mute, 2 of 5".
+        static func place(_ title: String, _ at: Int, of count: Int) -> String { "\(title), \(at) of \(count)" }
+    }
+
+    // MARK: - The menu favorites are added from
+
+    /// Let go after being pulled down by its title, the menu closes: pulled this far, or a shorter way at a flick's speed.
+    static func pulledAway(by: CGFloat, speed: CGFloat) -> Bool { by > 110 || by > 24 && speed > 700 }
+    static func pull(_ by: CGFloat) -> CGFloat { max(0, by) }
+}
+
+/// A favorite carried by its handle, while Edit is on: the row follows the finger, those it passes make room, and near an end of
+/// the page the page goes along.
+struct FavoriteDrag: Equatable {
+    /// Which row was taken, of how many, each `height` tall.
+    let from: Int
+    let count: Int
+    let height: CGFloat
+    /// How far the finger has gone, what the page scrolled under it in it.
+    var by: CGFloat = 0
+
+    /// Past either end the row follows this much further, to be seen to end there.
+    static let give: CGFloat = 6
+
+    /// How far from its place the row is drawn.
+    var offset: CGFloat {
+        guard height > 0, count > 0 else { return 0 }
+        return min(max(by, -CGFloat(from) * height - Self.give), CGFloat(count - 1 - from) * height + Self.give)
+    }
+
+    /// The place it is over: past the middle of a row is past that row.
+    var to: Int {
+        guard height > 0, count > 0 else { return from }
+        return min(max(from + Int((offset / height).rounded()), 0), count - 1)
+    }
+
+    /// How far the row at `i` stands aside.
+    func aside(_ i: Int) -> CGFloat {
+        if i > from, i <= to { return -height }
+        if i < from, i >= to { return height }
+        return 0
+    }
+
+    /// The row's own way to the place it is over.
+    var landing: CGFloat { CGFloat(to - from) * height }
+
+    /// Points a second the page scrolls with the finger at `y` of a room from 0 to `room`: none in the middle, faster the nearer
+    /// an end, up and down. The heading stands over the first `top` points.
+    static func scroll(at y: CGFloat, room: CGFloat, top: CGFloat = 0) -> CGFloat {
+        let near = min(edge, max(0, (room - top) / 3))
+        guard near > 0 else { return 0 }
+        if y < top + near { return -fastest * min(1, (top + near - y) / near) }
+        if y > room - near { return fastest * min(1, (y - (room - near)) / near) }
+        return 0
+    }
+    static let edge: CGFloat = 48
+    static let fastest: CGFloat = 540
+}
