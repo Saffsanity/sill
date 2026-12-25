@@ -152,14 +152,39 @@ package final class SessionLock: @unchecked Sendable {
     /// the screen's state read now, on `queue`, not the settled reading the devices and `gate` go by, which an
     /// unlock reaches only after the settle. UnlockTyping (kind 51) asks it just before the Mac types a
     /// device's password. The TEST ONLY hooks as a look reads them. Never called on `queue`.
+    ///
+    /// The main thread waits `upNowWait` for it at most: `queue` also asks macOS for the console's user and the displays,
+    /// just as those change, and a call of macOS's that does not come back would stop every device's input with it. No
+    /// answer in that time counts as no lock screen, as everything unknown does here (LockPolicy.lockScreenUpNow), so
+    /// nothing is typed.
     package func lockScreenUpNow() -> Bool {
-        queue.sync {
-            let ignoreScreen = hooks.ignoreMac && hooks.notifyName == nil
-            let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
-            let screen = ignoreScreen ? LockPolicy.Screen.notRead : readScreen()
-            return LockPolicy.lockScreenUpNow(console: console, screen: screen, test: testReading(),
-                                              screenWitnessed: !ignoreScreen)
+        let answer = OSAllocatedUnfairLock<Bool?>(initialState: nil), done = DispatchSemaphore(value: 0)
+        queue.async(qos: .userInteractive, flags: .enforceQoS) { [self] in
+            let up = readUpNow()
+            answer.withLock { $0 = up }
+            done.signal()
         }
+        guard done.wait(timeout: .now() + Self.upNowWait) == .success, let up = answer.withLock({ $0 }) else {
+            print("Lock: macOS has not said in \(Self.upNowWait) s whether this Mac's lock screen is up; taken as not, so nothing is typed.")
+            return false
+        }
+        return up
+    }
+    private static let upNowWait = 0.5
+
+    /// The same without holding the caller's thread, however long macOS takes: what became of a password that was typed is
+    /// asked for again and again (the coordinator's `followUnlock`), and an answer that never comes is no unlock.
+    package func lockScreenUp() async -> Bool {
+        await withCheckedContinuation { done in queue.async { [self] in done.resume(returning: readUpNow()) } }
+    }
+
+    /// `lockScreenUpNow`'s reading. On `queue`.
+    private func readUpNow() -> Bool {
+        let ignoreScreen = hooks.ignoreMac && hooks.notifyName == nil
+        let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
+        let screen = ignoreScreen ? LockPolicy.Screen.notRead : readScreen()
+        return LockPolicy.lockScreenUpNow(console: console, screen: screen, test: testReading(),
+                                          screenWitnessed: !ignoreScreen)
     }
 
     // MARK: The witnesses (on `queue`)

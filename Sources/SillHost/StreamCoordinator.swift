@@ -9441,11 +9441,12 @@ package final class StreamCoordinator {
         Task { @MainActor in
             while true {
                 try? await Task.sleep(for: .seconds(UnlockTyping.followEvery))
+                let up = await SessionLock.shared.lockScreenUp()        // never a wait on the main thread
                 guard self.connections[id] != nil, !self.shuttingDown else { return }
                 let elapsed = CFAbsoluteTimeGetCurrent() - typedAt
                 guard elapsed < UnlockTyping.followFor else { return }
                 let reading = self.lockGate.reading
-                guard let follow = UnlockTyping.follow(elapsed: elapsed, screenLockedNow: SessionLock.shared.lockScreenUpNow(),
+                guard let follow = UnlockTyping.follow(elapsed: elapsed, screenLockedNow: up,
                                                        locked: reading == .screenLocked, unlocking: self.lockGate.unlocking) else { continue }
                 print(follow == .stillLocked
                       ? "Unlock from \(device): this Mac is still locked \(Int(UnlockTyping.stillLockedAfter)) s after the typing."
