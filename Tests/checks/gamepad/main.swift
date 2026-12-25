@@ -861,6 +861,17 @@ for (name, size, room) in [("Duo laptop", CGSize(width: 641, height: 300), true)
     check((R.note(controls: L.controls(size: size)) != nil) == room, "\(name): \(room ? "room" : "no room") for the line")
 }
 check(R.note(controls: []) == nil, "no controls, no line")
+// A line narrower than 96 points wraps to so many lines that it needs 96 down too: 87 across, it is there from there on alone.
+for h in stride(from: 193.0, through: 265, by: 6) {
+    let note = R.note(controls: L.controls(size: CGSize(width: 323, height: h), trackpad: false))
+    check(note == nil ? h < 240 : note!.width < 96 && note!.height >= 96, "323×\(Int(h)): a narrow line where it is tall enough alone (\(String(describing: note)))")
+}
+// Beside a fold as wide as a low pane leaves little room for: L3 and R3 off it, though the places tried first are on it.
+for (w, h, fold) in [(565.0, 193.0, CGRect(x: 192.5, y: 0, width: 180, height: 193)), (565, 180, CGRect(x: 319, y: 0, width: 40, height: 180))] {
+    for c in L.controls(size: CGSize(width: w, height: h), fold: fold) where c.kind == .button(.leftStick) || c.kind == .button(.rightStick) {
+        check(!c.frame.intersects(fold), "\(Int(w))×\(Int(h)), a fold from \(fold.minX) to \(fold.maxX): \(c.label) off it (\(c.frame))")
+    }
+}
 
 // The largest that fits: a sideways phone's pane gets full-size controls; a roomier one never smaller ones.
 check(L.controls(size: CGSize(width: 836, height: 377))[0].radius >= 48, "an iPhone sideways: large sticks (\(L.controls(size: CGSize(width: 836, height: 377))[0].radius))")
@@ -1162,6 +1173,11 @@ for h in everywhere {
     } else {
         check(pad.bounds.height < 73 || pad.bounds.width < 145, "\(h.name): room for the line in the pad (\(pad.bounds))")
     }
+}
+// Where the least pad fits with the one lean of its sides and not the other, it is there all the same, and the largest.
+for (w, h, style, width) in [(334.0, 219.0, L.Style.upright, 92.4), (367, 232, .side(.lowest), 94.3)] {
+    let pad = T.shape(controls: L.controls(size: CGSize(width: w, height: h), style: style, trackpad: true))
+    check(pad != nil && abs(pad!.bounds.width - width) < 1, "\(Int(w))×\(Int(h)): the pad with one lean alone (\(String(describing: pad?.bounds)))")
 }
 check(approved.isEmpty, "every pad of the mockup looked at (\(approved.keys))")
 check(gone.sorted() == ["an iPhone SE upright", "iPhone SE upright", "the Duo's laptop pose", "the cover upright, nothing read", "the cover upright, the keyboard up"], "View and Menu out of the middle there alone (\(gone))")
