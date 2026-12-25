@@ -639,7 +639,7 @@ final class StreamServer {
         homeDoor = door
         // TEST ONLY: SILL_TEST_LOOPBACK, on a test host alone (anywhere else TestHooks says it is ignored).
         if test, Self.testLoopback { print("Test listener: loopback only (SILL_TEST_LOOPBACK); reach this host at 127.0.0.1.") }
-        listener = try Self.makeListener(peerToPeer: false, port: nil, tls: door?.tlsOptions(), loopback: test && Self.testLoopback)
+        listener = try Self.makeListener(peerToPeer: false, port: nil, door: door, loopback: test && Self.testLoopback)
         listener.service = makeService()
         wire(listener)
         door?.server = self
@@ -813,8 +813,8 @@ final class StreamServer {
     /// given (a replacement keeps the port that test clients and resolved devices know), speaking
     /// TLS when `tls` is given (a TLS home door: the Door's options with its verify block), plain
     /// TCP otherwise, exactly as before; on 127.0.0.1 alone with `loopback` (a test host's
-    /// SILL_TEST_LOOPBACK).
-    private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, tls: NWProtocolTLS.Options?,
+    /// SILL_TEST_LOOPBACK). A TLS door also logs each connection's key exchange (Door.observeKeyExchange).
+    private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, door: Door?,
                                      loopback: Bool) throws -> NWListener {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
@@ -825,10 +825,11 @@ final class StreamServer {
         tcp.keepaliveInterval = 2
         tcp.keepaliveCount = 3
         let params: NWParameters
-        if let tls {
+        if let door {
             // The remote door's TLS over the home door's own TCP (no connectionDropTime: home
             // clients keep their 4 s drain rule), the same service class and peer-to-peer flag.
-            params = RemoteTLS.parameters(tls: tls, tcp: tcp, peerToPeer: peerToPeer)
+            params = RemoteTLS.parameters(tls: door.tlsOptions(), tcp: tcp, peerToPeer: peerToPeer)
+            door.observeKeyExchange(params)
         } else {
             params = NWParameters(tls: nil, tcp: tcp)
             params.serviceClass = .interactiveVideo   // WMM video class on Wi-Fi: shorter queues, higher priority
@@ -842,7 +843,7 @@ final class StreamServer {
     /// The same, in this door's mode: a replacement speaks as the listener it replaces, on 127.0.0.1
     /// alone when that one was (SILL_TEST_LOOPBACK).
     private func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?) throws -> NWListener {
-        try Self.makeListener(peerToPeer: peerToPeer, port: port, tls: homeDoor?.tlsOptions(), loopback: loopbackOnly)
+        try Self.makeListener(peerToPeer: peerToPeer, port: port, door: homeDoor, loopback: loopbackOnly)
     }
 
     /// TEST ONLY (SILL_TEST_LOOPBACK): `params` accept only on the loopback interface, bound to

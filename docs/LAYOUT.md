@@ -70,7 +70,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `pairingRequired`)), `RemoteTLS.swift` (the one TLS 1.3 builder for both
   doors' ends and the tests; `serverALPNs`, the two a host offers for good),
   `RemoteIdentity.swift` (SPKI fingerprints, the Mac ID, the hand-built
-  certificate, keys), `Pairing.swift` (`PairingCode`, `PairingProof`,
+  certificate, keys), `TLSHello.swift` (docs/post-quantum-plan.md, step 1: the
+  two TLS 1.3 hellos read in plain, which key-exchange groups the client offered
+  and sent shares for, the one the server chose, a HelloRetryRequest, their sizes;
+  `Flight`, `Observation` and the log line; pure, checked by `tls-hello`),
+  `TLSGroupObserver.swift` (a framer right below TLS that copies each direction
+  until its hello has passed, then steps aside; one report per connection, which
+  Door logs on the Mac, "Home door: key exchange X25519MLKEM768 (0x11EC, …)", and
+  DeviceTLS on the device, "home: key exchange …"), `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
   `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
@@ -1546,7 +1553,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`sillclient.py --dump`), and prints a verdict per rule; `frames.swift` (`build.sh`: with StreamProtocol, into
   `.build/lock-check/frames`) decodes the saved keyframes on VideoToolbox's
   software decoder and prints each one's size and luma, so the placeholder's
-  black is measured. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
+  black is measured. `Scripts/tls-check/` (TEST ONLY; docs/post-quantum-plan.md, step 1(a)):
+  `gate.swift` (`build.sh`: with StreamProtocol and `Tests/checks/tls-hello`'s relay, into
+  `.build/tls-check/gate`) relays to a host's home door on 127.0.0.1, reads every connection's
+  hellos and times them, dials it with RemoteTLS's client as the device does and with `openssl
+  s_client` (3.5 or later, when there is one) offering other groups, and times CryptoKit's
+  ML-KEM-768 beside X25519; `live.py OUT [N]` runs it against one synthetic test host (under a
+  minute) and checks the host's own "key exchange" lines against the wire. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
   stops on a test host (SILL_TEST_DISPLAYS: steps, taps, rates, the lock, the span), and from phase 2b the Virtual
   Desktop on five more (SILL_TEST_VIRTUAL_DESKTOP, said and never made: the stop, a step onto it at the device's space, its
   turn followed in place as the probes measured a display, its grace, locked and off console, the span; a paired
