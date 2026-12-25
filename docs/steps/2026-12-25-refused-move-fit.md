@@ -14,3 +14,5 @@ window is picked, as that pull request meant.
 Verified: `stage-placement` with the new rows; StreamCoordinator.swift type-checked with its module. Not verified: the
 three new or turned mutants (listed; heavy work waited for Noah's test), and a real window that refuses the move: that
 needs Sill's display on a real screen.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; every mutant of `stage-placement`, 17 of 17.
