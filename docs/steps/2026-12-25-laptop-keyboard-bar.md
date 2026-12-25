@@ -21,8 +21,10 @@ keyboard, the menu bar doesn't move up so that I can close the keyboard again".
   Keyboard toggle on the picture; open flat the last keyboard there, else 327 pt. `KeyboardFrameMonitor` makes no look and
   no reload for such a keyboard (their answers have no place either, and each would count as a new change). A true report
   replaces it at once.
-- **Left as it is.** An iPhone, and the Duo's cover: there row 1 with its Keyboard button stands over the key row, and a
-  keyboard with no place still moves nothing, so a tall one can cover the key row. An iPad's halves never followed it.
+- **The cover and an iPhone** (added after the photos, where the cover's keyboard hid the lower half of the key row): the last
+  keyboard reported there as itself, before any on the cover its English one, 258 pt (`unplacedPhoneFrame`, `phoneHeight`). An
+  iPhone that has reported none since Sill opened leaves its rows as they are, row 1's Keyboard button in reach. An iPad's
+  halves never followed the keyboard.
 
 Checked: `duo-pane`, whose new cases are his consoles' own reports: in the laptop pose the key row or the toggle is in reach
 for every height last read from 20 to 495 pt and for none, and the witness is the fault. 13 new mutants (U1 to U13), their

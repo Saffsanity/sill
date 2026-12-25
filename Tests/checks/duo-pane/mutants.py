@@ -45,7 +45,7 @@ MUTANTS = [
     ("K12 the page teaches a height", "top < size.height,\n              !reportsLaptopPage(top, fold: fold, band: band) else", "top < size.height else"),
     ("K13 the laptop pose's teach one", "guard case .known(nil) = fold, size.height > size.width, let top", "guard fold != .inferred, size.height > size.width, let top"),
     ("K14 one sideways teaches it", "guard case .known(nil) = fold, size.height > size.width, let top", "guard case .known(nil) = fold, let top"),
-    ("K15 the top for the height", "        return size.height - top\n", "        return top\n"),
+    ("K15 the top for the height", "        return size.height - top\n    }\n\n    /// What `glass`", "        return top\n    }\n\n    /// What `glass`"),
     # The glass.
     ("K16 his keyboard another height", "static let flatKeyboard: CGFloat = 327", "static let flatKeyboard: CGFloat = 396"),
     ("K17 the page counts as the laptop pose (as it was)", "        guard reportsLaptopPage(top, fold: fold, band: band) else {\n            return DuoPosture.keyboardGlass(reported: top, read: read, size: size, controlsTop: controlsTop,\n                                            laptop: fold.horizontalBand != nil)",
@@ -71,6 +71,14 @@ MUTANTS = [
     ("U11 the last keyboard forgotten", ": lastFlat ?? flatKeyboard\n", ": flatKeyboard\n"),
     ("U12 an iPad's too", "guard case .known = fold, size.height > size.width, let band, band.width > band.height else { return nil }\n        let height", "guard size.height > size.width, let band, band.width > band.height else { return nil }\n        let height"),
     ("U13 on its side too", "guard case .known = fold, size.height > size.width, let band, band.width > band.height else { return nil }\n        let height", "guard case .known = fold, let band else { return nil }\n        let height"),
+    # The same under a phone's rows.
+    ("P1 the cover's not known before one", "        if height == nil, case .known = fold { height = coverKeyboard }\n", ""),
+    ("P2 an iPhone's taken for the cover's", "if height == nil, case .known = fold { height", "if height == nil { height"),
+    ("P3 the last keyboard there forgotten", "        var height = last\n", "        var height: CGFloat? = nil\n"),
+    ("P4 a phone on its side too", "        guard size.height > size.width else { return nil }\n        var height", "        var height"),
+    ("P5 as tall as the screen", "guard let height, height < size.height else", "guard let height else"),
+    ("P6 a height on its side too", "guard size.height > size.width, let top = reportedTop(frame, size: size) else { return nil }\n        return size.height - top", "guard let top = reportedTop(frame, size: size) else { return nil }\n        return size.height - top"),
+    ("P7 a phone's height from any report", "guard size.height > size.width, let top = reportedTop(frame, size: size) else { return nil }\n        return size.height - top", "guard size.height > size.width, let top = frame?.minY else { return nil }\n        return size.height - top"),
     # The toggle's foot.
     ("G1 the toggle at the pane's foot always", "{ min(paneBottom, glass ?? paneBottom) }", "{ paneBottom }"),
     ("G2 the toggle at the glass always", "{ min(paneBottom, glass ?? paneBottom) }", "{ glass ?? paneBottom }"),

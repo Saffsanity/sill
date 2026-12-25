@@ -232,6 +232,22 @@ for end in noPlace {
     check(shown(end, flat, foot: 424, read: nil) == nil && 424 + rows <= 951 - 327, "open flat under a 16:10 picture: the rows clear of it as they are")
     check(shown(end, flat, foot: 500, read: nil) == .init(row: rect(14, 569, 641, 51), toggle: false), "…under a taller picture: the key row over it")
 }
+// A phone's rows, on the cover and on an iPhone: the last keyboard there, so that none covers the key row.
+let cover = size(466, 678), phone = size(402, 874)
+func phoneKeyboard(_ height: CGFloat, _ s: CGSize) -> CGRect { rect(0, s.height - height, s.width, height) }
+func phonePlace(_ s: CGSize, _ fold: FoldInfo, last: CGFloat? = nil) -> CGRect? { DuoPane.unplacedPhoneFrame(size: s, fold: fold, last: last) }
+check(phonePlace(cover, flat) == phoneKeyboard(258, cover) && phonePlace(cover, flat, last: 301) == phoneKeyboard(301, cover), "the cover: the last keyboard there, else its English one")
+check(phonePlace(phone, .inferred) == nil && phonePlace(phone, .inferred, last: 336) == phoneKeyboard(336, phone), "an iPhone: the last keyboard there, none before one")
+check(phonePlace(size(678, 466), flat) == nil && phonePlace(size(874, 402), .inferred, last: 336) == nil && phonePlace(cover, flat, last: 678) == nil, "on its side, or as tall as the screen: none")
+check(DuoPane.phoneHeight(phoneKeyboard(258, cover), size: cover) == 258 && DuoPane.phoneHeight(phoneKeyboard(336, phone), size: phone) == 336, "reported as itself: its height")
+check(DuoPane.phoneHeight(nil, size: cover) == nil && DuoPane.phoneHeight(noPlace[0], size: cover) == nil && DuoPane.phoneHeight(rect(0, 0, 678, 466), size: cover) == nil
+      && DuoPane.phoneHeight(phoneKeyboard(200, size(678, 466)), size: size(678, 466)) == nil, "none, one with no place, and the other way up's: no height")
+for end in noPlace {
+    check(taken(end, phonePlace(cover, flat), cover) == phoneKeyboard(258, cover) && taken(end, phonePlace(phone, .inferred, last: 336), phone) == phoneKeyboard(336, phone),
+          "with no place on the cover and an iPhone: taken for it, \(end)")
+}
+check(taken(rect(0, 678, 466, 0), phonePlace(cover, flat), cover) == nil && taken(rect(0, 874, 402, 0), phonePlace(phone, .inferred, last: 336), phone) == nil, "iOS's own way to say none there: none")
+
 // Whatever Sill has read, in the laptop pose something that puts the keyboard away is always in reach, clear of the glass.
 for height in stride(from: CGFloat(20), through: 495, by: 1) {
     let s = shown(noPlace[0], bent, foot: 496, read: keyboard(height))

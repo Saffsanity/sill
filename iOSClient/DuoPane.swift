@@ -128,12 +128,31 @@ enum DuoPane {
 
     /// What such a keyboard is taken for on the inner display held upright, in this screen's space: in the laptop pose the page
     /// iOS reports there for every keyboard (the glass is then as Sill last read it, or not known: the Keyboard toggle on the
-    /// picture); open flat the last keyboard reported there (`lastFlat`), else `flatKeyboard`. Nil everywhere else.
+    /// picture); open flat the last keyboard reported there (`lastFlat`), else `flatKeyboard`. Nil everywhere else (a phone's rows: `unplacedPhoneFrame`).
     static func unplacedFrame(size: CGSize, fold: FoldInfo, band: CGRect?, lastFlat: CGFloat?) -> CGRect? {
         guard case .known = fold, size.height > size.width, let band, band.width > band.height else { return nil }
         let height = fold.horizontalBand != nil ? size.height - band.minY : lastFlat ?? flatKeyboard
         return CGRect(x: 0, y: size.height - height, width: size.width, height: height)
     }
+
+    /// The same with a phone's rows, on the Duo's cover and on an iPhone held upright: the last keyboard reported there as itself
+    /// (`last`, `phoneHeight`), before any on the cover its English one; an iPhone's height is not known until then: nil.
+    static func unplacedPhoneFrame(size: CGSize, fold: FoldInfo, last: CGFloat?) -> CGRect? {
+        guard size.height > size.width else { return nil }
+        var height = last
+        if height == nil, case .known = fold { height = coverKeyboard }
+        guard let height, height < size.height else { return nil }
+        return CGRect(x: 0, y: size.height - height, width: size.width, height: height)
+    }
+
+    /// The height of a keyboard reported as itself under a phone's rows, nil for none and for the other way up's.
+    static func phoneHeight(_ frame: CGRect?, size: CGSize) -> CGFloat? {
+        guard size.height > size.width, let top = reportedTop(frame, size: size) else { return nil }
+        return size.height - top
+    }
+
+    /// The cover's English keyboard on iOS 27.1 (its glass at 420 of 678).
+    static let coverKeyboard: CGFloat = 258
 
     /// The foot the Keyboard toggle keeps its 8 pt above (DuoPosture.keyboardToggle): the picture's pane's, or the glass
     /// where that is higher, so a tall keyboard under a tall pane never covers the one button that puts it away.

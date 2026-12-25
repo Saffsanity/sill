@@ -2608,8 +2608,10 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The height of the last keyboard UIKit reported as itself on the Duo open flat and upright (DuoPane.flatHeight; the
     /// stream screen says): what its next keyboard is taken for while UIKit reports the laptop pose's page there.
     var lastFlat: CGFloat? = nil
+    /// The same under a phone's rows, on the Duo's cover or an iPhone held upright (DuoPane.phoneHeight).
+    var lastPhone: CGFloat? = nil
     /// What the person's keyboard is taken for while iOS reports it with no place (DuoPane.unplaced; the stream screen says,
-    /// DuoPane.unplacedFrame, on the screen; nil where nothing stands in).
+    /// DuoPane.unplacedFrame or unplacedPhoneFrame, on the screen; nil where nothing stands in).
     var unplaced: CGRect? = nil {
         didSet { if placeless, let unplaced, frame != nil, frame != unplaced { frame = unplaced } }
     }
