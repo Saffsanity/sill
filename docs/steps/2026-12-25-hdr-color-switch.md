@@ -32,6 +32,7 @@ changed on the device: a device keeps its last picture whenever no frame comes.
 - **A new display that is no use** (never up, another mode, a number it shares to the end, not offered for streaming, taken by macOS) goes, and the old one is shown again as it was; Color
   asks no more until it is chosen again (`swapEnd`, `HDRPolicy.Seen.staysAsMade`). Until now one that failed was made again without HDR, the main screen showing meanwhile.
 - **This Mac locked meanwhile**: the old one stays, and it is asked again after the unlock.
+- **However it ends**, what stood still is started again: a display that goes at the wrong moment leaves no frozen picture.
 - **The 3 s between two changes** hold between two swaps, and a swap counts as two changes in the minute (ten). Changing Color twice in 3 s: the second waits, on the Virtual Desktop.
 - **Shown by no device** the display goes as before, its windows to the main display, as they would have at its wait's end.
 - **As it was**: a higher Refresh Rate, and another display's number, still take the display away first (`remakeVirtualDesktop`, `.shares`): the new one would have the old one's identity, which macOS
@@ -40,10 +41,10 @@ changed on the device: a device keeps its last picture whenever no frame comes.
 **Can it be done with no second display at all?** Perhaps; not tried. What was measured on 2026-12-22 is less than the comment in HDRPolicy said: macOS's window server took HDR on a live display at
 once (room 5.00, and 10.00 as a reference one), and only NSScreen in the very process that made the display went on saying 1.00. No other app was asked and nothing was captured. The comment says so now.
 
-Verified: the five changed files of the host type-check. The checks: `virtual-desktop` about 140,000 (random sessions, 107 of them a swap), `sill-displays` 106, `hdr` 189, `lid-lock` 96, `stage-release` 9,935, `virtual-display-api` 333, `repo-rules` 13 of 13.
+Verified: the five changed files of the host type-check. The checks: `virtual-desktop` about 140,000 (random sessions, 107 of them a swap), `sill-displays` 107, `hdr` 189, `lid-lock` 96, `stage-release` 9,935, `virtual-display-api` 333, `repo-rules` 13 of 13.
 Every pattern of every check's mutants that is in a changed file is still there once (563, read as text). NOT verified: nothing was built, no display was made, no gate and no mutant was run.
 
-Mutants to run: `virtual-desktop` SW1 to SW11 and the three "made anew for HDR" ones; `sill-displays` X1 to X13, N4, N12 and W6; `hdr` D3 and D4. The gate `Scripts/desktop-check/hdr.py` (its `toggles` now asks
+Mutants to run: `virtual-desktop` SW1 to SW11 and the three "made anew for HDR" ones; `sill-displays` X1 to X14, N4, N12 and W6; `hdr` D3 and D4. The gate `Scripts/desktop-check/hdr.py` (its `toggles` now asks
 that the main screen never streams), and `live.py` and `rate.py`, whose removals go through the same code.
 
 For Noah, on a build, under two minutes: the Virtual Desktop on his iPhone, a window or two on it. Settings, Color, HDR. The picture stands still for about a second and goes on, the windows where they were.

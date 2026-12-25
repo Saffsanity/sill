@@ -141,13 +141,15 @@ func inOrder(_ steps: [String]) -> Bool {
     for s in steps { guard let r = rest.range(of: s) else { return false }; rest = rest[r.upperBound...] }
     return true
 }
-check(inOrder(["case .swap(let why) = desktopLife.look(virtualDesktopSeen(), at: now) else { return }", "if held { await capture.stop(); await syntheticCapture.stop() }",
+check(inOrder(["case .swap(let why) = desktopLife.look(virtualDesktopSeen(), at: now) else { return }", "if held { owed = source; await capture.stop(); await syntheticCapture.stop() }",
                "displays.willMake(.desktop)", "new = try displays.makeInPlace(.desktop, hdr: hdr)", "await displays.waitUntilUp(new, as: .desktop", "await displays.waitUntilListed(d, as: .desktop",
                "VirtualDesktopLife.swapEnd(like: size", "displays.putBack(.desktop)", "await moveVirtualDesktopWindows(from: old, to: d)", "displays.turnOver(.desktop)",
-               "await catalog.refreshWindows()", "if held { await startAgainAfterSwap(source) }", "await displays.oldGoes(.desktop)"]),
+               "await catalog.refreshWindows()", "if held { owed = nil; await startAgainAfterSwap(source) }", "await displays.oldGoes(.desktop)"]),
       "the picture held, the new one made and waited for, windows over, the stop turned over, the Desktop started on it, and only then the old one gone")
 check(!swap.contains("takeVirtualDesktopAway") && !swap.contains("chooseDesktopDisplay") && !swap.contains("sillsAsVirtualDesktop") && swap.components(separatedBy: "virtualDesktopResizing = true").count == 2,
       "the Desktop is sent to no other display for it, and its display follower waits")
+check(swap.contains("                if let left { await self.startAgainAfterSwap(left) }\n") && swap.components(separatedBy: "owed = nil; await startAgainAfterSwap(source)").count == 3,
+      "however it ends, no picture is left standing still")
 check(coordinator.contains("        case .swap:\n            Task { @MainActor in await self.swapVirtualDesktop() }\n"), "the rule's swap is done")
 check(coordinator.contains("!StageRelease.leftStage(listed: WindowSizer.liveBounds(of: id), home: item.entry.put, stage: from)"), "the old one waits until its windows are off it, as the stage's display does")
 // The menu bar's room (VirtualDisplaySize.menuRoom): one size at every make, made again only for a taller bar.

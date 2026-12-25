@@ -7200,10 +7200,13 @@ package final class StreamCoordinator {
         guard !virtualDesktopChanging else { return }
         virtualDesktopChanging = true               // a look meanwhile is left to its end, which looks again
         virtualDesktopResizing = true               // and the Desktop's display follower too
+        var owed: StreamSource?                     // whose picture stands still, until it is started again
         defer {
             virtualDesktopResizing = false
             virtualDesktopChanging = false
+            let left = owed                         // a display that went meanwhile ended this early: never a picture left standing
             Task { @MainActor in
+                if let left { await self.startAgainAfterSwap(left) }
                 self.lookAtVirtualDesktop()
                 self.lookAtHDR()
                 await self.followDesktopDisplay()   // a Desktop that showed another display as this began
@@ -7217,7 +7220,7 @@ package final class StreamCoordinator {
         let hdr = HDRPolicy.displayHDR(hdrSeen(making: true)), old = headlessDisplay, oldID = old?.displayID ?? 0
         let source = active, held = !placeholderStreams && (source == .desktop ? desktopOnSills(desktopStreamDisplay)
             : asItIs?.lands.map { virtualDesktopBounds()?.contains($0) == true } == true)
-        if held { await capture.stop(); await syntheticCapture.stop() }
+        if held { owed = source; await capture.stop(); await syntheticCapture.stop() }
         screensBefore = MainDisplay.before(now: placesNow(), kept: screensBefore)
         displays.willMake(.desktop)
         guard let old else {
@@ -7227,7 +7230,7 @@ package final class StreamCoordinator {
             testDisplayHDR = hdr
             desktopLife.made(.virtualDesktop, at: now)
             desktopLife.swapped(at: now)
-            if held { await startAgainAfterSwap(source) }
+            if held { owed = nil; await startAgainAfterSwap(source) }
             print(VirtualDesktopLife.swappedLine(hdr: hdr, ids: nil, ms: Int((CFAbsoluteTimeGetCurrent() - now) * 1000), moved: 0, of: 0, held: held))
             return
         }
@@ -7235,14 +7238,14 @@ package final class StreamCoordinator {
         do {
             new = try displays.makeInPlace(.desktop, hdr: hdr)
         } catch {
-            await virtualDesktopStays(hdr: hdr, why: "\(error)", source: held ? source : nil)
+            virtualDesktopStays(hdr: hdr, why: "\(error)")
             return
         }
         desktopLife.made(.virtualDesktop, at: now)
         let up = await displays.waitUntilUp(new, as: .desktop, timeout: 3, mayMake: { !lockReading.locked }), d = up.display
         // macOS took it again: the old one is the role's still (SillDisplays.lost). Gone altogether: that removal said so.
         guard headlessDisplay === d else {
-            if headlessDisplay === old, !shuttingDown { await virtualDesktopStays(hdr: hdr, why: "macOS removed the new display", source: held ? source : nil) }
+            if headlessDisplay === old, !shuttingDown { virtualDesktopStays(hdr: hdr, why: "macOS removed the new display") }
             return
         }
         let b = d.bounds
@@ -7253,7 +7256,7 @@ package final class StreamCoordinator {
                                                             listed: listed != nil, locked: lockReading.locked) {
             displays.putBack(.desktop)
             desktopLife.swapped(at: CFAbsoluteTimeGetCurrent())
-            await virtualDesktopStays(hdr: hdr, why: why, source: held ? source : nil)
+            virtualDesktopStays(hdr: hdr, why: why)
             return
         }
         if hdr {
@@ -7269,7 +7272,7 @@ package final class StreamCoordinator {
             if !catalog.virtualDesktopStop || catalog.desktopCandidates.contains(where: { $0.id == d.displayID }) { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
-        if held { await startAgainAfterSwap(source) }
+        if held { owed = nil; await startAgainAfterSwap(source) }
         let ms = Int((CFAbsoluteTimeGetCurrent() - now) * 1000)
         guard headlessDisplay === d, !shuttingDown else { return }
         await displays.oldGoes(.desktop)
@@ -7295,13 +7298,11 @@ package final class StreamCoordinator {
     }
 
     /// A swap that came to nothing: `why` for the line, and Color asks no more until it is chosen again; nil: asked again after the
-    /// unlock. `source`: what was held, shown again.
-    private func virtualDesktopStays(hdr: Bool, why: String?, source: StreamSource?) async {
-        if let why {
-            print(VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why))
-            hdrStaysAsMade = true
-        }
-        if let source { await startAgainAfterSwap(source) }
+    /// unlock. What was held is shown again at the swap's end.
+    private func virtualDesktopStays(hdr: Bool, why: String?) {
+        guard let why else { return }
+        print(VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why))
+        hdrStaysAsMade = true
     }
 
     /// Every window on `old` to the same place on `new` (DesktopWindowLedger.moveAllOut, as they go to the main display), out of
