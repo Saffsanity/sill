@@ -13,8 +13,6 @@ typealias T = TouchPadTrackpad
 struct Held {
     var name: String, window: CGSize, safe: L.Insets, layout: R.Layout
     var hinge = DuoPosture.Hinge.unknown, fold: CGRect?, camera: CGRect?
-    /// A change to the controls that Noah is asked about: drawn from the layout's own, with only what it names moved.
-    var change: (([L.Control]) -> [L.Control])?
     var sideways: Bool { if case .side = layout { return true } else { return false } }
     /// The controller there, its place in the window.
     var stands: R.Standing {
@@ -24,7 +22,8 @@ struct Held {
         s.rect = s.rect.offsetBy(dx: safe.left, dy: safe.top)
         return s
     }
-    var controls: [L.Control] { let cs = stands.controls; return change?(cs) ?? cs }
+    var controls: [L.Control] { stands.controls }
+    var without: [L.Control] { var s = stands; s.trackpad = false; return s.controls }
     func pad() -> T.Shape? { T.shape(controls: controls) }
 }
 func insets(_ t: CGFloat, _ l: CGFloat, _ b: CGFloat, _ r: CGFloat) -> L.Insets { L.Insets(top: t, left: l, bottom: b, right: r) }
@@ -70,30 +69,8 @@ func pad(_ name: String, _ w: CGFloat, _ h: CGFloat) -> (Held, Held) {
 }
 let pads = [pad("iPad mini", 744, 1133), pad("iPad, 11-inch", 834, 1210), pad("iPad, 13-inch", 1032, 1376)]
 
-// MARK: What Noah is asked about: View and Menu elsewhere
-
-func control(_ cs: [L.Control], _ k: L.Kind) -> L.Control { cs.first { $0.kind == k }! }
-func moved(_ cs: [L.Control], _ kind: L.Kind, to c: CGPoint) -> [L.Control] {
-    cs.map { k in
-        guard k.kind == kind else { return k }
-        var k = k
-        let dx = c.x - k.center.x, dy = c.y - k.center.y
-        (k.frame, k.hit) = (k.frame.offsetBy(dx: dx, dy: dy), k.hit.offsetBy(dx: dx, dy: dy))
-        return k
-    }
-}
-/// View and Menu in the top row between LB and RB, the three spaces there the same.
-func betweenShoulders(_ cs: [L.Control]) -> [L.Control] {
-    let lb = control(cs, .button(.leftShoulder)).frame, rb = control(cs, .button(.rightShoulder)).frame, r = control(cs, .button(.view)).radius
-    let space = (rb.minX - lb.maxX - 4 * r) / 3
-    return moved(moved(cs, .button(.view), to: CGPoint(x: lb.maxX + space + r, y: lb.midY)), .button(.menu), to: CGPoint(x: rb.minX - space - r, y: lb.midY))
-}
-/// View beside LB and Menu beside RB, the layout's own gap from them, as they stand with the phone on its side.
-func besideShoulders(_ cs: [L.Control]) -> [L.Control] {
-    let lb = control(cs, .button(.leftShoulder)).frame, rb = control(cs, .button(.rightShoulder)).frame, r = control(cs, .button(.view)).radius
-    return moved(moved(cs, .button(.view), to: CGPoint(x: lb.maxX + L.gap + r, y: lb.midY)), .button(.menu), to: CGPoint(x: rb.minX - L.gap - r, y: lb.midY))
-}
 /// How near two controls' drawings are.
+func control(_ cs: [L.Control], _ k: L.Kind) -> L.Control { cs.first { $0.kind == k }! }
 func apart(_ cs: [L.Control], _ a: L.Kind, _ b: L.Kind) -> CGFloat { let x = control(cs, a), y = control(cs, b); return L.distance(x.center, y.center) - x.radius - y.radius }
 
 // MARK: In the hand
@@ -209,7 +186,7 @@ func screen(_ h: Held, _ withPad: Bool, says: String) -> String {
     }
     if let camera = h.camera { out += rect(h.sideways ? camera : CGRect(x: h.window.width - 74.3, y: 21.3, width: 53, height: 53), 26.5, "class=\"lens\"") }
     if h.hinge == .partiallyOpen, let fold = h.fold { out += rect(fold, 0, "class=\"fold\"") }
-    out += "<g transform=\"translate(\(n(at.minX)) \(n(at.minY)))\">" + h.controls.map(draw).joined()
+    out += "<g transform=\"translate(\(n(at.minX)) \(n(at.minY)))\">" + (withPad ? h.controls : h.without).map(draw).joined()
     if withPad, let pad = h.pad() { out += "<path class=\"pad\" d=\"\(path(pad))\"/>" }
     return out + "</g></svg>"
 }
@@ -217,7 +194,7 @@ func measure(_ s: T.Shape?) -> String { s.map { "\(whole($0.bounds.width)) by \(
 func pair(_ h: Held, _ words: String) -> String {
     let pad = h.pad()
     return """
-    <div class="pair"><figure>\(screen(h, false, says: "\(h.name), the controller today"))<figcaption>Today</figcaption></figure>
+    <div class="pair"><figure>\(screen(h, false, says: "\(h.name), the controller with its trackpad off"))<figcaption>Trackpad off</figcaption></figure>
     <figure>\(screen(h, true, says: "\(h.name), the controller with the trackpad"))<figcaption>\(pad == nil ? "No room for the trackpad" : "With the trackpad, \(measure(pad))")</figcaption></figure></div>
     <p>\(words)</p>
     """
@@ -228,23 +205,11 @@ func small(_ h: Held) -> String {
 
 // MARK: The page
 
-let seToday = upright(phones[0])
-var seMoved = seToday
-seMoved.change = betweenShoulders
-seMoved.name += ", View and Menu moved up"
-var laptopMoved = laptop
-laptopMoved.change = besideShoulders
-laptopMoved.name += ", View and Menu beside LB and RB"
-let phoneSides = phones.map(sideways), phoneUps = [seMoved] + phones.dropFirst().map(upright)
+let phoneSides = phones.map(sideways), phoneUps = phones.map(upright), se = phoneUps[0]
 func gap(_ h: Held, _ a: L.Kind, _ b: L.Kind) -> String { whole(apart(h.controls, a, b)) }
-/// Two screens side by side, each with its own words under it.
-func two(_ a: (Held, Bool, String), _ b: (Held, Bool, String), _ words: String) -> String {
-    func one(_ x: (Held, Bool, String)) -> String { "<figure>\(screen(x.0, x.1, says: x.0.name + ", " + x.2))<figcaption>\(x.2)\(x.1 ? ", " + measure(x.0.pad()).lowercased() : "")</figcaption></figure>" }
-    return "<div class=\"pair\">\(one(a))\(one(b))</div>\n<p>\(words)</p>"
-}
 let fifteen = phoneSides[4], fifteenUp = phoneUps[4]
 let everything: [(String, [Held])] = [("iPhones on their side", phoneSides), ("iPhones upright", phoneUps),
-    ("iPhone Duo", [coverSide, coverOther, coverUp, innerSide, book, innerUp, laptop, laptopMoved]), ("iPads", pads.flatMap { [$0.0, $0.1] })]
+    ("iPhone Duo", [coverSide, coverOther, coverUp, innerSide, book, innerUp, laptop]), ("iPads", pads.flatMap { [$0.0, $0.1] })]
 let missing = everything.flatMap(\.1).filter { $0.pad() == nil }
 print("left out: \(missing.map(\.name))")
 /// A device's name in the table: a pose of the Duo's under its own heading, without the Duo's name.
@@ -277,7 +242,7 @@ let html = """
 <head>
 <meta charset="utf-8">
 <title>Touch Controller trackpad mockup</title>
-<meta name="claude:search" content="Second mockup of a see-through trackpad in the middle of Sill's Touch Controller, drawn from the app's own layout: one plain shape like a PlayStation controller's touchpad, above the sticks. It shows every iPhone, the iPhone Duo in every pose and iPads, each with the controller as it is today and with the trackpad. A table gives the trackpad's size on each, and the questions left for Noah are at the end.">
+<meta name="claude:search" content="A see-through trackpad in the middle of Sill's Touch Controller, drawn from the app's own layout: one plain shape like a PlayStation controller's touchpad, above the sticks. It shows every iPhone, the iPhone Duo in every pose and iPads, each with the trackpad off and on. A table gives the trackpad's size on each,.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root { color-scheme: dark; --ground: #0d1014; --panel: #161b21; --line: #2a323b; --text: #e9edf1; --soft: #9da9b5; --pad: #ffffff; }
@@ -325,8 +290,8 @@ ol, ul { padding-left: 22px; } li { margin: 0 0 14px; max-width: 62ch; }
 <g fill="#16302c"><path d="M250 760l60-170 60 170zM330 790l45-130 45 130zM1230 760l60-180 60 180zM1390 800l50-140 50 140z"/></g></symbol></defs></svg>
 <main>
 <h1>A trackpad in the middle of the Touch Controller</h1>
-<p>The controller is the current one. Every button, both sticks, the D-pad, View and Menu are exactly where they are today. The trackpad is the thin white outline: one plain shape, like the touchpad on a PlayStation controller, above the sticks and clear of every button. The picture shows through it.</p>
-<p class="soft">A mockup drawn from the app’s own layout numbers. Nothing in the app has changed. The scenery stands in for your Mac’s picture and the grey bars for Sill’s own buttons.</p>
+<p>Drawn as the app lays it out. View and Menu made room for the trackpad on an iPhone SE upright and on an iPhone Duo half open like a laptop; every other button, both sticks and the D-pad are where they are with it off. The trackpad is the thin white outline: one plain shape, like the touchpad on a PlayStation controller, above the sticks and clear of every button. The picture shows through it.</p>
+<p class="soft">Drawn from the app’s own layout numbers, not photographed. The scenery stands in for your Mac’s picture and the grey bars for Sill’s own buttons.</p>
 
 <h2>iPhones on their side</h2>
 \(pair(fifteen, "Between View and Menu, and ending above the sticks. Shown on an iPhone 15 Pro."))
@@ -337,8 +302,8 @@ ol, ul { padding-left: 22px; } li { margin: 0 0 14px; max-width: 62ch; }
 <div class="up">\(pair(fifteenUp, "Under View and Menu, between the shoulder buttons, above the D-pad and the face buttons. It is small here: an iPhone held upright leaves little room."))</div>
 <h3>Every iPhone size</h3>
 <div class="grid">\(phoneUps.enumerated().filter { $0.offset != 4 }.map { small($0.element) }.joined())</div>
-<h3>iPhone SE: View and Menu moved up</h3>
-<div class="up">\(two((seToday, false, "Today"), (seMoved, true, "View and Menu in the top row"), "Today View and Menu stand \(gap(seToday, .button(.menu), .button(.west))) points from the X button. In the top row, between LB and RB, they are \(gap(seMoved, .button(.menu), .button(.west))) points from it and \(whole(control(seMoved.controls, .button(.view)).frame.minX - control(seMoved.controls, .button(.leftShoulder)).frame.maxX)) from LB and RB, which is where every other iPhone has them. That also leaves room for a small trackpad. Nothing else moves."))</div>
+<h3>iPhone SE</h3>
+<div class="up">\(pair(se, "View and Menu stand in the top row, between LB and RB: \(gap(se, .button(.menu), .button(.west))) points from the X button and \(whole(control(se.controls, .button(.view)).frame.minX - control(se.controls, .button(.leftShoulder)).frame.maxX)) from LB and RB. That leaves room for a small trackpad."))</div>
 
 <h2>iPhone Duo, the cover</h2>
 <h3>On its side</h3>
@@ -356,7 +321,7 @@ ol, ul { padding-left: 22px; } li { margin: 0 0 14px; max-width: 62ch; }
 <h3>Flat, upright</h3>
 <div class="up">\(pair(innerUp, "Under View and Menu, above the sticks."))</div>
 <h3>Half open, like a laptop</h3>
-<div class="up">\(two((laptop, true, "Nothing moved"), (laptopMoved, true, "View and Menu beside LB and RB"), "The controls have only the lower half of the screen here. With nothing moved, the trackpad is a low strip under View and Menu. With View and Menu moved out beside LB and RB, where they are when the phone is on its side, it is about twice as tall."))</div>
+<div class="up">\(pair(laptop, "The controls have only the lower half of the screen here. View and Menu stand beside LB and RB, as they do with the phone on its side, so the trackpad is about twice as tall as it would be under them."))</div>
 
 <h2>iPads</h2>
 <div class="grid">\(pads.map { small($0.0) + small($0.1) }.joined())</div>
@@ -381,14 +346,6 @@ ol, ul { padding-left: 22px; } li { margin: 0 0 14px; max-width: 62ch; }
 <div class="table"><table><thead><tr><th scope="col">Model</th><th scope="col">Width × height</th><th scope="col">Thumb to its corner, its middle</th></tr></thead><tbody>\(rows)</tbody></table></div>
 <p class="soft">Sizes in points. The width and height are the widest and tallest parts.</p>
 
-<h2>Questions for you</h2>
-<ol>
-<li><strong>What does it do?</strong> Suggested: the same as Sill’s own trackpad. One finger moves the Mac’s pointer, a tap clicks, two fingers scroll, and a tap with two fingers is a right click.</li>
-<li><strong>On or off to begin with?</strong> Suggested: on whenever the Touch Controller is on, with a Trackpad switch under Touch Controller in Settings to turn it off.</li>
-<li><strong>iPhones held upright: keep the small one?</strong> Suggested: yes. The other choice is a trackpad only when the iPhone is on its side.</li>
-<li><strong>iPhone SE: View and Menu in the top row?</strong> Suggested: yes, as drawn. The other choice is only a little higher, level with the Y button, which leaves no room for a trackpad there.</li>
-<li><strong>Half open like a laptop: move View and Menu beside LB and RB?</strong> Suggested: yes, for the taller trackpad. The other choice is the low strip with nothing moved.</li>
-</ol>
 </main>
 </body>
 </html>

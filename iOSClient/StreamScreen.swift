@@ -2133,10 +2133,14 @@ struct StreamScreen: View {
                 let screen = TouchPadRoom.Screen(size: geo.size, hidden: hidden, safe: safe, posture: posture,
                                                  camera: closed ? CameraCorner.kept(read, screen: whole) : nil)
                 let place = touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect)
-                let standing = TouchPadRoom.standing(screen, place, side: TouchPadDebug.side, video: client.videoSize)
+                let standing = {
+                    var s = TouchPadRoom.standing(screen, place, side: TouchPadDebug.side, video: client.videoSize)
+                    s.trackpad = controllerTrackpad
+                    return s
+                }()
                 TouchPadLayer(shown: client.touchPadShown, standing: standing,
                               waiting: client.controllersWaiting,
-                              trackpad: controllerTrackpad ? touchPadTrackpad(standing.travel, keys: touchPadKeys(place, hidden: hidden)) : nil,
+                              trackpad: touchPadTrackpad(standing.travel, keys: touchPadKeys(place, hidden: hidden)),
                               onState: { [client] in client.gamepads.touch($0) })
                     .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
                     .modifier(HiddenUnderSettings(hidden: settingsOpen))

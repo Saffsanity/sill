@@ -15,9 +15,8 @@ struct TouchPadLayer: View {
     let standing: TouchPadRoom.Standing
     /// Why no game on the Mac has it now (StreamClient.controllersWaiting), said on it; nil while games have it.
     let waiting: String?
-    /// The trackpad in its middle, Sill's own with everything it acts by; nil with its switch off
-    /// (GamepadPolicy.touchTrackpadKey).
-    let trackpad: TrackpadView?
+    /// The trackpad in its middle, Sill's own with everything it acts by, there while `standing.trackpad`.
+    let trackpad: TrackpadView
     /// Each change of the controller's state, nil as its view goes (GamepadLink.touch). Main thread.
     let onState: (PadState?) -> Void
     /// Where the controls take touches, in the controller's own space (TouchPadView.onControls).
@@ -124,7 +123,7 @@ enum TouchPadDebug {
 struct TouchPadOverlay: UIViewRepresentable {
     var standing: TouchPadRoom.Standing
     var note: String?
-    var trackpad: TrackpadView?
+    var trackpad: TrackpadView
     var demo = 0
     var onState: (PadState?) -> Void
     /// The controls' touch rectangles in the view's space, each time the arrangement changes (Stats for Nerds keeps off
@@ -137,7 +136,7 @@ struct TouchPadOverlay: UIViewRepresentable {
         view.onState = onState
         view.onControls = onControls
         view.demo = demo
-        view.hand(trackpad, context.environment)
+        if standing.trackpad { view.hand(trackpad, context.environment) }
         if view.standing != standing { view.standing = standing }
         if view.note != note { view.note = note }
     }
@@ -176,7 +175,7 @@ final class TouchPadView: UIView, EdgeBandControl {
     /// The trackpad's outline, nil with its switch off or no room for it; found once for each arrangement.
     private var pad: TouchPadTrackpad.Shape?
     private var surface: TrackpadSurface?
-    private var wantsPad = false, hasLooked = false
+    private var hadTrackpad = false
     private let padLayer = CAShapeLayer()
 
     init(standing: TouchPadRoom.Standing) {
@@ -202,10 +201,10 @@ final class TouchPadView: UIView, EdgeBandControl {
         var now = standing.controls
         if TouchPadDebug.capClicks { now.removeAll { $0.kind == .button(.leftStick) || $0.kind == .button(.rightStick) } }
         let moved = now != controls
-        guard moved || wantsPad != hasLooked else { return }
+        guard moved || standing.trackpad != hadTrackpad else { return }
         controls = now
-        pad = wantsPad ? TouchPadTrackpad.shape(controls: now) : nil
-        hasLooked = wantsPad
+        pad = standing.trackpad ? TouchPadTrackpad.shape(controls: now) : nil
+        hadTrackpad = standing.trackpad
         placePad()
         if moved {
             tracker.cancelAll()
@@ -231,13 +230,9 @@ final class TouchPadView: UIView, EdgeBandControl {
 
     // MARK: The trackpad
 
-    /// What its trackpad acts by, at each update; nil: none.
-    func hand(_ trackpad: TrackpadView?, _ environment: EnvironmentValues) {
-        if (trackpad != nil) != wantsPad {
-            wantsPad = trackpad != nil
-            setNeedsLayout()
-        }
-        guard var trackpad else { return }
+    /// What its trackpad acts by, at each update.
+    func hand(_ trackpad: TrackpadView, _ environment: EnvironmentValues) {
+        var trackpad = trackpad
         // Lit while a finger is on it.
         let count = trackpad.onFingers
         trackpad.onFingers = { [weak self] n in
@@ -259,7 +254,6 @@ final class TouchPadView: UIView, EdgeBandControl {
         guard let pad, let surface else {
             padLayer.removeFromSuperlayer()
             surface?.removeFromSuperview()
-            if !wantsPad { surface = nil }
             return
         }
         layer.insertSublayer(padLayer, at: 0)
@@ -336,6 +330,9 @@ final class TouchPadView: UIView, EdgeBandControl {
     /// DEBUG `-SillTouchPadDemo 1`: the left stick pushed up and right, A and the right trigger held; `2`: the D-pad up and
     /// right, and R3.
     private func pose() {
+        #if DEBUG
+        if demo == 3 { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.sayTouches() } }
+        #endif
         for (n, c) in controls.enumerated() {
             switch c.kind {
             case .stick(right: false) where demo == 1:
@@ -351,6 +348,24 @@ final class TouchPadView: UIView, EdgeBandControl {
             }
         }
     }
+
+    #if DEBUG
+    /// `-SillTouchPadDemo 3`: which view a touch in the middle of each control and at points of the trackpad reaches, through the
+    /// window, everything over the controller included, on the console.
+    private func sayTouches() {
+        guard let window else { return }
+        func reached(_ p: CGPoint) -> String {
+            guard let hit = window.hitTest(convert(p, to: window), with: nil) else { return "nothing" }
+            return hit === surface ? "the trackpad" : hit === self ? "the controls" : String(describing: type(of: hit))
+        }
+        print("touch pad: " + controls.map { "\($0.label): \(reached($0.center))" }.joined(separator: ", "))
+        guard let pad else { print("touch pad: no trackpad"); return }
+        let b = pad.bounds
+        let at = [("its middle", CGPoint(x: b.midX, y: b.midY)), ("its top left", CGPoint(x: b.minX + 14, y: b.minY + 10)), ("its foot", CGPoint(x: b.midX, y: b.maxY - 3)),
+                  ("past its foot's left corner", CGPoint(x: b.minX + 2, y: b.maxY - 2)), ("over it", CGPoint(x: b.midX, y: b.minY - 5))]
+        print("touch pad: the trackpad \(Int(b.width.rounded()))x\(Int(b.height.rounded())), its travel \(standing.travel): " + at.map { "\($0.0): \(reached($0.1))" }.joined(separator: ", "))
+    }
+    #endif
 
     // MARK: Drawing
 

@@ -180,7 +180,7 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   shows (its switch, a session, Sill in front, nothing over the stream) the picture takes **no** touch, upright or
   sideways: no tap, drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over
   the picture's input view and its Trackpad mode's view; `TouchPadLayout.Placement.pictureTakesTouches`). Only the
-  controller's controls answer. The bar and its buttons keep working (Settings is where it is turned off), and in Full
+  controller's controls answer, and since 2026-12-25 the small trackpad in its middle (below). The bar and its buttons keep working (Settings is where it is turned off), and in Full
   Screen so do the ways back to the bar (the swipe in from the left edge, on the window, and the shake); a finger that
   lands on a control is the control's, never the swipe's (`EdgeBandControl`), and the edge beside the controls is the
   swipe's. A hardware keyboard still types (the input view keeps first responder). Off gives
@@ -245,16 +245,38 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   at the top either side of the middle or the fold. `TouchPadLayout.controls` takes the largest scale at which nothing
   overlaps, from full size (sticks of 62 points, a sideways phone's pane and larger) down to the least that keeps every
   control 44 points to the touch (sticks of 34, face buttons 42 across with a 52-point circle each), the margin 16 then
-  8 points. In the narrowest areas (an iPhone upright's key row and trackpad, under about 420 points across) View
-  and Menu move from the top to between the D-pad and the face buttons, level with them. Checked over every real area (the Duo's poses, iPhones from
+  8 points. In the narrowest areas (an iPhone SE upright's key row and trackpad) View
+  and Menu had no room at the top and stood between the D-pad and the face buttons; since the trackpad they stand between LB and RB. Checked over every real area (the Duo's poses, iPhones from
   the SE to the Pro Max, iPads) and every size from 375 by 220 points (350 by 260, 290 by 280) up: inside the area and its safe
   area, nothing within 8 points of anything else, every point of a control taking it.
-- **A trackpad in the middle (2026-12-24; Noah: "add a touchpad in the center of the controller", then "a trackpad fit for the
-  area left in the center of the current controller", "trapezoidal shapes with curves to maximize area. Make it transparent of
-  course"): a mockup only, waiting for his answer.** Nothing in the app draws it or gives it a touch. Its outline is computed
-  (`TouchPadTrackpad.shape`) from the controls as they stand, none of which moves: the largest trapezoid with curved sides, 12
-  points off everything drawn of every control. An iPhone SE upright has no room for it. `Scripts/trackpad-mockup/build.sh
-  OUT.html` draws the page: every iPhone, the Duo's poses, iPads, the sizes, his questions.
+- **A trackpad in its middle** (2026-12-25; Noah: "can you add a touchpad in the center of the controller? that can be disabled
+  in settings with a toggle", "kind of like a PlayStation 4 or 5 controller shaped trapezoidal-ish thing", "I want the trackpad to
+  act the same way that the regular sill trackpad works. The trackpad is on by default with a switch in settings to turn it off").
+  - *Switch:* **Trackpad**, under Touch Controller while that is on (`Sill.touchControllerTrackpad`), **on**. Off: the controller
+    as it was before it, View and Menu too (below).
+  - *Shape:* `TouchPadTrackpad.shape`, one plain trapezoid flat at the top and the foot, a little narrower at the foot, its corners
+    round: the largest that fits in the middle of View and Menu, wholly above the sticks, 16 points from every button and 20 from a
+    stick, at most 400 by 170 points, left out under 100 by 52 (an iPad's Slide Over). An iPhone SE's stands beside that middle, whose
+    X button reaches further in than the D-pad. In the book pose it lies across the fold ("Let it go across the fold. That's fine").
+    See-through: white at 5 percent and a thin white outline, brighter while a finger is on it; nothing moves or redraws at rest.
+    Found once for each arrangement, in about 2 ms at the most.
+  - *Two controls make room, on two screens alone* (`TouchPadLayout.cleared`): on an iPhone SE upright View and Menu go from between
+    the D-pad and the face buttons up between LB and RB; in the Duo's laptop pose they go beside LB and RB, as on its side, and the
+    trackpad is about twice as tall. The same rule reaches the Duo's cover upright on an iOS that says nothing of its camera. Every other
+    control stands where it did: the check holds one number over the frames of 2,413 areas, taken from main's layout.
+  - *It is Sill's own trackpad:* `TouchPadView` lays a `TrackpadSurface` in the outline, handed everything the usual one gets
+    (`TrackpadView.hand`), so its clicks, scrolls, holds and drags, three-finger gestures, Pinch, Trackpad Speed, Reverse Scrolling,
+    Follow the Pointer and the key row's latched keys are the usual one's code. A finger's travel is measured as on the usual
+    trackpad of that place (`TouchPadRoom.Standing.travel`), not by the small one's width, which would throw the pointer
+    across the screen: on its side, by the whole picture, as in Trackpad mode. The Mac's pointer shows wherever it is, on its side
+    and in Full Screen too (`TouchMode.showsPointer`).
+  - *Whose a touch is* (`TouchPadLayout.taker`): what lands in the outline is the trackpad's until it lifts, everything else a
+    control's or nobody's. A thumb that slides off a stick over it still steers, a finger that slides off it presses nothing, and both
+    work at once.
+  - *The line that says why no game has the controller* stands in it, dark behind the words, where it holds them (110 by 60
+    points inside); elsewhere Settings alone says it.
+  - *Nothing new goes to the Mac:* the same pointer, click and scroll messages as the usual trackpad's, so any Mac takes them.
+  `Scripts/trackpad-mockup/build.sh OUT.html` draws it on every iPhone, the Duo's poses and iPads, with its sizes.
 
 ## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")
 

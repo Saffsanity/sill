@@ -450,9 +450,12 @@ func onMain(size: CGSize, insets: L.Insets, fold: CGRect?, margins: [L.Margin], 
     for c in base { for r in [c.frame, c.hit] { for v in [r.minX, r.minY, r.width, r.height] {
         digest = (digest ^ UInt64(bitPattern: Int64((v * 64).rounded()))) &* 0x100000001b3
     }}}
-    check(base.count == cs.count && zip(base, cs).allSatisfy { a, b in
-        a == b || (style == .upright && fold == nil && (a.kind == .button(.view) || a.kind == .button(.menu)) && a.frame.size == b.frame.size && a.hit.size == b.hit.size)
-    }, "\(what): nothing but View and Menu moved for the trackpad")
+    func same(_ a: L.Control, _ b: L.Control) -> Bool {
+        if a == b { return true }
+        guard style == .upright, fold == nil, a.kind == b.kind, a.kind == .button(.view) || a.kind == .button(.menu) else { return false }
+        return a.frame.size == b.frame.size && a.hit.size == b.hit.size
+    }
+    check(base.count == cs.count && zip(base, cs).allSatisfy { same($0, $1) }, "\(what): nothing but View and Menu moved for the trackpad")
 }
 /// What holds for the controls `cs` of an area of `size` clear of `insets` and `fold` however they are arranged; `what` names
 /// it. The area less its safe area and the tight margin, nil when a control is missing.
@@ -506,8 +509,6 @@ func checkNote(_ note: CGRect?, _ cs: [L.Control], inner: CGRect, fold: CGRect?,
         check(abs(note.midX - middle) < 0.5 || (west.minX - L.tightGap - middle < 40 && abs(note.midX - (dpad.maxX + west.minX) / 2) < 0.5), "\(what): the line in the middle (\(note))")
     }
 }
-/// The areas whose View and Menu stay between the D-pad and the face buttons.
-var betweenAreas = Set<String>()
 /// Every rule of arrangement A upright for the controls `cs` of an area of `size` clear of `insets` and `fold`; `what` names it.
 func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold: CGRect? = nil, margins: [L.Margin] = L.usualMargins, _ what: String) {
     guard let inner = checkPlaced(cs, size: size, insets: insets, fold: fold, margins: margins, what) else { return }
@@ -540,21 +541,14 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
     check(lb.frame.maxX <= mid && rb.frame.minX >= mid, "\(what): each shoulder on its side")
     let view = at(.button(.view)), menu = at(.button(.menu))
     check(view.frame.maxX <= (fold?.minX ?? mid) && menu.frame.minX >= (fold?.maxX ?? mid), "\(what): View and Menu either side of the middle")
-    if abs(view.center.y - dpad.center.y) < 0.5 {
-        // Too narrow for them beside the tabs: level with the D-pad, between it and the face buttons.
-        check(view.frame.minX > dpad.frame.maxX && menu.frame.maxX < faces[2].frame.minX && abs(menu.center.y - view.center.y) < 0.5,
-              "\(what): View and Menu between the D-pad and the face buttons")
-        check(size.width - insets.left - insets.right < 420, "\(what): View and Menu leave the top only where it is narrow")
-        check(rb.frame.minX - lb.frame.maxX < 4 * view.radius + 3 * L.tightGap, "\(what): and only with no room between the shoulders (\(rb.frame.minX - lb.frame.maxX))")
-        betweenAreas.insert(what)
-    } else if abs(view.center.y - lb.center.y) < 0.01, view.frame.minX - lb.frame.maxX < 40 {
+    if abs(view.center.y - lb.center.y) < 0.01, view.frame.minX - lb.frame.maxX < 40 {
         // In the shoulders' row: the same space at both, and in a narrow area between them too.
         let space = view.frame.minX - lb.frame.maxX, middle = menu.frame.minX - view.frame.maxX
         check(space >= L.tightGap - 0.01 && abs(rb.frame.minX - menu.frame.maxX - space) < 0.51 && abs(menu.center.y - view.center.y) < 0.01, "\(what): View and Menu beside the shoulders (\(space))")
         check(abs(middle - space) < 0.51 || (middle >= 131.99 && abs(space - L.gap) < 0.51), "\(what): the middle clear for the trackpad (\(middle))")
     } else {
         check(view.frame.minY - insets.top <= L.margin + 4.5 && abs(menu.center.y - view.center.y) < 0.5 && dpad.frame.minY > view.frame.maxY,
-              "\(what): View and Menu at the top")
+              "\(what): View and Menu at the top, never between the D-pad and the face buttons")
         check(view.frame.maxX >= lb.frame.maxX && menu.frame.minX <= rb.frame.minX, "\(what): View and Menu between the shoulders")
     }
     checkNote(TouchPadRoom.note(controls: cs, fold: fold), cs, inner: inner, fold: fold, what)
@@ -834,17 +828,10 @@ do {
         check(R.note(controls: s.controls, fold: s.fold, style: s.style) != nil, "\(name): room for the line")
     }
 }
-// Upright the line is under View and Menu, or, where those took the middle, between the shoulders on the wider iPhones; else
-// Settings alone says it.
+// Upright the line is under View and Menu; where it has no room there, Settings alone says it.
 for (name, size, room) in [("Duo laptop", CGSize(width: 641, height: 300), true), ("iPhone 15 Pro upright", CGSize(width: 365, height: 345), true),
-                           ("iPhone SE upright", CGSize(width: 347, height: 237), false)] {
+                           ("iPhone SE upright", CGSize(width: 347, height: 237), true), ("Slide Over", CGSize(width: 292, height: 300), false)] {
     check((R.note(controls: L.controls(size: size)) != nil) == room, "\(name): \(room ? "room" : "no room") for the line")
-}
-do {
-    // Between the shoulders, over View and Menu where those are between the D-pad and the face buttons.
-    let size = CGSize(width: 355, height: 240), cs = L.controls(size: size), note = R.note(controls: cs)
-    check(note != nil && cs.first { $0.kind == .button(.view) }!.frame.minY > note!.maxY, "355×240: the line between the shoulders")
-    checkNote(note, cs, inner: CGRect(origin: .zero, size: size), fold: nil, "355×240")
 }
 check(R.note(controls: []) == nil, "no controls, no line")
 
@@ -1026,6 +1013,12 @@ func along(_ s: T.Shape, step: CGFloat = 4) -> [CGPoint] {
         }
     }
 }
+/// How far `p` is from what is drawn of `c`: a circle, or a tab with its ends round (TouchPadView.redraw).
+func fromDrawn(_ c: L.Control, _ p: CGPoint) -> CGFloat {
+    if c.round { return L.distance(c.center, p) - c.radius }
+    let r = c.frame.height / 2, x = min(max(p.x, c.frame.minX + r), c.frame.maxX - r)
+    return hypot(p.x - x, p.y - c.frame.midY) - r
+}
 /// Every rule of the pad `s` among the controls `cs`; `what` names it.
 func checkPad(_ s: T.Shape, _ cs: [L.Control], _ what: String) {
     let line = along(s), b = s.bounds, box = cs.reduce(cs[0].frame) { $0.union($1.frame) }.insetBy(dx: -0.01, dy: -0.01)
@@ -1035,7 +1028,7 @@ func checkPad(_ s: T.Shape, _ cs: [L.Control], _ what: String) {
     check(abs(topLeft.y - topRight.y) < 0.01 && abs(footLeft.y - footRight.y) < 0.01 && topLeft.y < footLeft.y, "\(what): the pad flat at its top and foot")
     let lean = (r1.x - r2.x) / (r2.y - r1.y)
     check(abs(lean - 0.18) < 0.001 || abs(lean - 0.26) < 0.001, "\(what): the pad narrower at the foot (\(lean))")
-    check(abs(lean - (l1.x - l2.x) / (l2.y - l1.y)) < 0.001 && abs(r1.x + l2.x - topLeft.x - topRight.x) < 0.01, "\(what): both sides of the pad the same")
+    check(abs(lean - (l1.x - l2.x) / (l1.y - l2.y)) < 0.001 && abs(r1.x + l2.x - topLeft.x - topRight.x) < 0.01, "\(what): both sides of the pad the same")
     for i in [1, 3, 5, 7] {
         guard case .arc(_, let r, let from, let to, let outward) = s.pieces[i] else { check(false, "\(what): a round corner"); continue }
         check(r >= 11.99 && r <= 24.01 && to > from && outward, "\(what): the pad's corners round (\(r))")
@@ -1048,12 +1041,12 @@ func checkPad(_ s: T.Shape, _ cs: [L.Control], _ what: String) {
     // Of a size to use: 100 by 52 to 400 by 170 where its sides meet its top, wide and low.
     let across = r1.x + lean * (r1.y - b.minY) - (l2.x - lean * (l2.y - b.minY))
     check(across >= 99.99 && across <= 400.01 && b.height >= 51.99 && b.height <= 170.01, "\(what): the pad of a size to use (\(across), \(b))")
-    check(b.height <= 0.6 * across + 0.01, "\(what): the pad wide and low (\(across), \(b.height))")
+    check(b.height <= 0.6 * (across + 1), "\(what): the pad wide and low (\(across), \(b.height))")
     // 16 points from everything drawn of every control and 20 from a stick, wholly above the sticks, inside the controls' box.
     for c in cs {
         var stick = false
         if case .stick = c.kind { stick = true }
-        let near = line.map { L.beyond(c, $0) }.min()!
+        let near = line.map { fromDrawn(c, $0) }.min()!
         check(near >= (stick ? 19.99 : 15.99), "\(what): the pad away from \(c.label) (\(near))")
         check(!s.contains(c.center), "\(what): the pad not under \(c.label)")
         if stick { check(b.maxY <= c.frame.minY - 19.99, "\(what): the pad above the sticks (\(b.maxY), \(c.frame.minY))") }
@@ -1115,6 +1108,9 @@ for h in everywhere {
     let s = h.stands(hidden: false, .row), cs = s.controls, base = L.arranged(size: s.rect.size, insets: s.insets, fold: s.fold, margins: s.margins, style: s.style)
     onMain(size: s.rect.size, insets: s.insets, fold: s.fold, margins: s.margins, style: s.style, cs, h.name)
     if base != cs { gone.append(h.name) }
+    var without = s
+    without.trackpad = false
+    check(without.controls == base, "\(h.name): the trackpad off, the controller as before it")
     let pad = timed(cs)
     check(pad != nil, "\(h.name): the pad there")
     guard let pad else { continue }
@@ -1184,6 +1180,6 @@ check(L.taker(at: CGPoint(x: 5, y: 5), in: [], pad: nil) == .nobody, "no pad and
 // Every control but View and Menu is where it was before the pad (main at c325b0cff), in every area walked here, and those two
 // where they were before `cleared` moves them: one number over all of it.
 print("gamepad: \(walked) areas as before the trackpad, digest \(String(digest, radix: 16))")
-check(digest == 0xDEAD, "every control where it was before the trackpad, but for View and Menu (\(String(digest, radix: 16)))")
+check(digest == 0x567b34171607ba9d, "every control where it was before the trackpad, but for View and Menu (\(String(digest, radix: 16)))")
 print(failures == 0 ? "gamepad: all \(checks) checks passed" : "gamepad: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

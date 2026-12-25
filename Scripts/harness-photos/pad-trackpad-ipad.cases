@@ -1,0 +1,9 @@
+# The trackpad in the middle of the touch controller on an iPad mini (pad-trackpad-duo.cases says what each case shows). With a
+# harness that knows the agents' iPad mini (--device ipad-mini, iOS 27.3).
+#   Scripts/harness-photos.sh Scripts/harness-photos/pad-trackpad-ipad.cases --device ipad-mini
+up                      -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillTouchPad 1
+side                    -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTouchPad 1 -SillPictureFill 1
+side-full               -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTouchPad 1 -SillFullScreen 1 -SillPictureFill 1
+up-finger               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillTouchPad 1 -SillTouchPadDemo 3 --log
+side-off                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTouchPad 1 -Sill.touchControllerTrackpad 0 -SillPictureFill 1
+settings                -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage controllers -Sill.touchController 1 --wait=6

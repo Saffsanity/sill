@@ -1,0 +1,27 @@
+# The trackpad in the middle of the touch controller (TouchPadTrackpad, docs/game-controller-plan.md §10) on the agents' Duo
+# (iOS 27.1), in every pose, against the mockup (Scripts/trackpad-mockup): one see-through trapezoid above the sticks; the
+# laptop pose with View and Menu beside LB and RB; -full the same place without Sill's controls; -off without it, which must
+# be main's; -finger with a finger on it (brighter; its console says which view a touch reaches); -note the line that says why no
+# game has the controller, in it; and its switch in Settings.
+#   Scripts/harness-photos.sh Scripts/harness-photos/pad-trackpad-duo.cases
+cover-upright           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1
+cover-side              -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillPictureFill 1 -SillVideoSize 1920x1080
+flat-side               -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill 1
+flat-upright            -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1
+book                    -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad 1 -SillPictureFill 1
+laptop                  -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1
+cover-upright-full      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreen 1 -SillTouchPad 1
+flat-side-full          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillTouchPad 1 -SillPictureFill 1
+laptop-full             -SillLayout 669x951 -SillHinge half --pose=laptop -SillFullScreen 1 -SillTouchPad 1
+flat-side-off           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -Sill.touchControllerTrackpad 0
+laptop-off              -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -Sill.touchControllerTrackpad 0
+flat-side-finger        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill 1 -SillTouchPadDemo 3 --log
+cover-upright-finger    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadDemo 3 --log
+laptop-finger           -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -SillTouchPadDemo 3 --log
+cover-upright-note      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadNote notReady
+flat-side-note          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote off -SillPictureFill 1
+book-note               -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad 1 -SillTouchPadNote notReady -SillPictureFill 1
+laptop-note             -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -SillTouchPadNote notReady
+settings                -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll gamepad -Sill.touchController 1 --wait=6
+settings-cover          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll gamepad -Sill.touchController 1 --wait=6
+settings-off            -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll gamepad --wait=6

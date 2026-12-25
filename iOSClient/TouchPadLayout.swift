@@ -150,14 +150,14 @@ enum TouchPadLayout {
     /// book pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
     /// rows as `Style.rows`, `margins` in their order (TouchPadRoom says which). Everything fits from 375 by 220 points
     /// (350 by 260, 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
-    /// fit short); in a smaller one, the least, tight, as it falls.
+    /// fit short); in a smaller one, the least, tight, as it falls. `trackpad`: with one in its middle.
     static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
-                         style: Style = .upright) -> [Control] {
+                         style: Style = .upright, trackpad: Bool = true) -> [Control] {
         let cs = arranged(size: size, insets: insets, fold: fold, margins: margins, style: style)
-        return style == .upright && fold == nil ? cleared(cs) : cs
+        return trackpad && style == .upright ? cleared(cs) : cs
     }
 
-    /// The arrangement before View and Menu leave the middle (`cleared`).
+    /// The arrangement before View and Menu leave the middle (`cleared`), and without the trackpad.
     static func arranged(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
                          style: Style = .upright) -> [Control] {
         // First with the sticks no more than a third of the way in (two thumbs' room between them, as the sketch's), then

@@ -491,7 +491,8 @@ own full screen: its green light says Exit Full Screen, and Aa is dimmed while i
 Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when the Mac has no picture of it),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
-stick pushed and A and RT held, `2` the D-pad up right and R3; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
+stick pushed and A and RT held, `2` the D-pad up right and R3, `3` a finger on its trackpad, with the console saying which view a
+touch on each control and on the trackpad reaches; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
 caps instead of buttons of their own; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`
 why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
 how low it goes on its side, `row` without it; `-SillPadDemo 1` a controller of GameController's own making connected and

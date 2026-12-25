@@ -72,9 +72,11 @@ enum TouchPadRoom {
         /// `verticalSpan`): what it is on the trackpad this place has without the controller, so the pointer moves as it does
         /// there. Upright that is the trackpad under the picture, on its side the whole picture (Trackpad mode's).
         var travel = CGSize.zero
+        /// The trackpad in its middle is on (GamepadPolicy.touchTrackpadKey).
+        var trackpad = true
         /// The controls there, in the place's own space.
         var controls: [TouchPadLayout.Control] {
-            TouchPadLayout.controls(size: rect.size, insets: insets, fold: fold, margins: margins, style: style)
+            TouchPadLayout.controls(size: rect.size, insets: insets, fold: fold, margins: margins, style: style, trackpad: trackpad)
         }
     }
 
@@ -165,9 +167,8 @@ enum TouchPadRoom {
     static let notePad = CGSize(width: 110, height: 60)
 
     /// Where the line that says why no game has the controller goes among `controls` (GamepadPolicy.waiting): between the
-    /// two hands' controls, over the sticks: upright under View and Menu, or, where those are between the D-pad and the
-    /// face buttons, between the shoulders at the top; on its side from the triggers' row down. Left of `fold` where there
-    /// is one. Clear of every control by TouchPadLayout.tightGap. Nil where it has no room: then Settings alone says it.
+    /// two hands' controls, over the sticks: upright under View and Menu; on its side from the triggers' row down. Left of
+    /// `fold` where there is one. Clear of every control by TouchPadLayout.tightGap. Nil where it has no room: then Settings alone says it.
     /// With the trackpad there (`pad`), inside that or nowhere, so no plate lies across its outline.
     static func note(controls: [TouchPadLayout.Control], pad: TouchPadTrackpad.Shape? = nil, fold: CGRect? = nil,
                      style: TouchPadLayout.Style = .upright) -> CGRect? {
@@ -191,8 +192,7 @@ enum TouchPadRoom {
             (left, right) = (dpad.maxX, fold?.minX ?? west.minX)
             (top, bottom) = (max(view.maxY, lb.maxY), stick.minY)
         } else {
-            (left, right) = (lb.maxX, rb.minX)
-            (top, bottom) = (lb.minY - TouchPadLayout.tightGap, min(dpad.minY, view.minY))
+            return nil      // View and Menu between the D-pad and the face buttons: no room at the shoulders either
         }
         // Over L3 and R3 too, where those are over their sticks toward the middle.
         for c in controls where c.kind == .button(.leftStick) || c.kind == .button(.rightStick) {
