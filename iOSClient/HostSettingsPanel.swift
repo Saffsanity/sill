@@ -770,6 +770,10 @@ struct HostSettingsPanel: View {
             .onAppear { if let landing { reader.scrollTo(landing.setting, anchor: Self.landingAnchor) } }
             .onChange(of: landing) { _, landing in if let landing { reader.scrollTo(landing.setting, anchor: Self.landingAnchor) } }
             .onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
+            // And Add a Favorite whole over the keyboard as it comes up with the menu.
+            .onChange(of: keyboardTop) { _, top in
+                if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
+            }
             #if DEBUG
             .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
             #endif
