@@ -4,10 +4,10 @@
 # SILL_SIGN_IN_CI (Settings › Secrets and variables › Actions › Variables):
 #
 # - Not set, or anything but true: verify only. It checks the tag against Packaging/Info.plist,
-#   runs the pure checks, builds Sill.app with Scripts/make-app.sh (signed ad hoc: the runner has
-#   no identity), makes the disk image with Scripts/make-dmg.sh (signed ad hoc too), and keeps the
-#   app, zipped, and the image as this run's two artifacts for 14 days. It uses no secret and
-#   creates no release.
+#   runs the pure checks, builds Sill.app with Scripts/make-app.sh (Sill Camera inside, as a
+#   release has; signed ad hoc: the runner has no identity), makes the disk image with
+#   Scripts/make-dmg.sh (signed ad hoc too), and keeps the app, zipped, and the image as this run's
+#   two artifacts for 14 days. It uses no secret and creates no release.
 # - true: sign and publish, in the environment release (Settings › Environments): only a tag v* may
 #   use it, the job waits for Noah's approval before it starts (Review deployments, on the run's
 #   page), and the secrets are that environment's, not the repository's. By hand, run it from the
@@ -17,9 +17,9 @@
 #   into a temporary keychain, the notary credentials into a profile in it, the Developer ID
 #   provisioning profile (the secret SILL_PROVISION_PROFILE) into
 #   Packaging/embedded.provisionprofile, so the release keeps its identity in the data-protection
-#   keychain as every release since 0.4.0 does, and Scripts/release.sh --publish builds Sill.app,
-#   has Apple notarize it, staples the ticket, checks a copy the way Gatekeeper will, puts the
-#   stapled app in the disk image and has Apple notarize that too, and creates the GitHub Release
+#   keychain as every release since 0.4.0 does, and Scripts/release.sh --publish builds Sill.app
+#   with Sill Camera inside (SILL_CAMERA_EXTENSION=1; it stops when a part is missing), has Apple notarize
+#   it, staples the ticket, checks a copy the way Gatekeeper will, puts the stapled app in the disk image and has Apple notarize that too, and creates the GitHub Release
 #   v<version> with Sill.dmg, Sill.zip and their .sha256 files, the files the site's download page
 #   links. The keychain is deleted at the end, whatever happened.
 #
@@ -63,7 +63,10 @@ jobs:
     if: vars.SILL_SIGN_IN_CI != 'true'
     # As in ci.yml: the image with Xcode 27 (macOS 27, public preview).
     runs-on: xcode-27
-    timeout-minutes: 90 # the pure checks alone took 50 minutes in CI on 0.7.1's tree (2026-12-21)
+    timeout-minutes: 150 # as ci.yml's build job: the pure checks alone took 85 minutes in CI on 2026-12-24
+    env:
+      # With Sill Camera, as the publish job builds it: what is checked here is what ships, but for its signature.
+      SILL_CAMERA_EXTENSION: '1'
     steps:
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,13 +155,16 @@ jobs:
     # environment that does not exist makes it, with no rule and no secret: the first step stops there.
     environment: release
     runs-on: xcode-27
-    timeout-minutes: 120 # 0.7.0 took 34 with 26 of them the pure checks; 0.7.1's took 50 in CI (2026-12-21)
+    timeout-minutes: 180 # the pure checks took 85 minutes in CI on 2026-12-24; then two builds and Apple, twice
     permissions:
       contents: write # the GitHub Release, with this repository's own token
     env:
       # Universal (Apple silicon and Intel, #62, #88) from 0.6.0 on, as the nightlies are: make-app.sh
       # builds both slices with lipo, and release.sh's check_signature checks each one.
       SILL_UNIVERSAL: '1'
+      # Sill Camera inside. release.sh stops before Apple is asked when it is missing, or when the app can't
+      # install it or make game controllers (the profile).
+      SILL_CAMERA_EXTENSION: '1'
     steps:
       # First, before anything is checked out or built. An environment without its secrets gives empty
       # strings, not an error, so a missing one is named here. And a run by hand starts from the tag it
