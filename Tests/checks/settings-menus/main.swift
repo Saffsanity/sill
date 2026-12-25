@@ -41,10 +41,10 @@ for row in settings {
 }
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
-check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
+check("the first screen: the callouts, the card, Full Screen, Favorites, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .favorites, .menus, .version])
 check("forty-nine settings in all", settings.count == 49)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
-      Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
+      Page.allCases.allSatisfy { p in !M.rows(p).contains { [.favorites, .menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
 
 // Which page each is on, as the brief groups them (a row it did not name: where its subject is).
@@ -172,13 +172,13 @@ check("menus keep their order", M.menus(phone) == Page.allCases.filter { M.menus
 // MARK: - A screen's two parts
 
 let firstAll = M.firstScreen(all)
-check("the first screen: the callouts, the card and Full Screen in the Mac's part, the menus and the version in this device's",
-      firstAll.mac == [.notices, .stream, .fullScreen] && firstAll.device == [.menus, .version])
+check("the first screen: the callouts, the card, Full Screen and Favorites in the first part, the menus and the version in the other",
+      firstAll.mac == [.notices, .stream, .fullScreen, .favorites] && firstAll.device == [.menus, .version])
 var noFull = all; noFull.fullScreen = false
-check("no Full Screen where the stream screen gives none", M.firstScreen(noFull).mac == [.notices, .stream])
-check("loading, or an older Mac, with no Full Screen: the line that says why alone", M.firstScreen({ var h = older; h.fullScreen = false; return h }()).mac == [.macStatus])
+check("no Full Screen where the stream screen gives none", M.firstScreen(noFull).mac == [.notices, .stream, .favorites])
+check("loading, or an older Mac, with no Full Screen: the line that says why, and Favorites", M.firstScreen({ var h = older; h.fullScreen = false; return h }()).mac == [.macStatus, .favorites])
 var olderFull = older; olderFull.fullScreen = true
-check("and with Full Screen", M.firstScreen(olderFull).mac == [.macStatus, .fullScreen])
+check("and with Full Screen", M.firstScreen(olderFull).mac == [.macStatus, .fullScreen, .favorites])
 let picture = M.content(.picture, all)
 check("Picture and Display: a refused change's callout over the Mac's rows, then This iPad over this device's",
       picture.mac == [.problem, .virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows]
@@ -332,9 +332,10 @@ check("the panel's source read, the pager's and Recording's", panel.count > 10_0
 // rowView: one case per row, each its own getter behind its own AnyView.
 var getters: [String: String] = [:]
 let pattern = try! NSRegularExpression(pattern: #"case \.([A-Za-z]+): return AnyView\(([A-Za-z]+)\)"#)
-for m in pattern.matches(in: panel, range: NSRange(panel.startIndex..., in: panel)) {
-    let r = Range(m.range(at: 1), in: panel)!, g = Range(m.range(at: 2), in: panel)!
-    getters[String(panel[r])] = String(panel[g])
+let rowView = panel.range(of: "private func rowView(").flatMap { a in panel.range(of: "\n    }\n", range: a.upperBound..<panel.endIndex).map { String(panel[a.lowerBound..<$0.upperBound]) } } ?? ""
+for m in pattern.matches(in: rowView, range: NSRange(rowView.startIndex..., in: rowView)) {
+    let r = Range(m.range(at: 1), in: rowView)!, g = Range(m.range(at: 2), in: rowView)!
+    getters[String(rowView[r])] = String(rowView[g])
 }
 check("rowView: a case for every row (\(getters.count) of \(Row.allCases.count))", Set(getters.keys) == Set(Row.allCases.map(\.rawValue)))
 check("rowView: a getter of its own for each", Set(getters.values).count == getters.count)
@@ -357,11 +358,13 @@ check("the menus card from SettingsMenus, with each summary where the look has t
       && panel.contains("ForEach(look.cards(shown), id: \\.self) { card in")
       && panel.contains("MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }"))
 check("Share Camera on: Camera: Front | Back, then Mirror Camera, off unless turned on, told to the camera, its line last",
-      panel.contains("                if sharing, row == .enabled {\n                    RowDivider()\n                    cameraPositionRow\n                    RowDivider()\n                    cameraMirrorRow\n                }\n")
+      panel.contains("                if cameraRowsUnder {\n                    RowDivider()\n                    one(.cameraPosition)\n                    RowDivider()\n                    one(.cameraMirror)\n                }\n")
+      && panel.contains("private var cameraRowsUnder: Bool { cameraShared && cameraRow == .enabled }")
+      && panel.contains("case .cameraMirror: return AnyView(cameraMirrorRow)")
       && panel.contains("@AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn")
       && panel.contains("Toggle(isOn: $cameraMirrored) {\n            Text(CameraPolicy.Copy.mirror)")
       && panel.contains(".onChange(of: cameraMirrored) { _, _ in\n            client.noteAction()\n            client.cameraMirrorChanged()")
-      && panel.contains("            if sharing, row == .enabled {\n                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))"))
+      && panel.contains("            if cameraRowsUnder {\n                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))"))
 check("Recording's footnote names Send Audio's menu as it is called",
       recording.contains("turn on Send Audio under \(M.page(of: .sendAudio)?.title ?? "?").\"") && !recording.contains("Sound and Microphone"))
 check("each group of rows one view, known by its Row, for the harness's scroll and its place", panel.contains("VStack(alignment: .leading, spacing: 0) { rowView(row) }")
@@ -370,7 +373,8 @@ check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
       panel.contains("back: goBack) { doneButton }") && panel.contains("if let top = deep.last {\n            if top == .test { client.connectionTester.stop() }") && pager.components(separatedBy: "Button(action: back)").count == 2
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
       && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack, held:")
-      && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
+      && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { escape() } }")
+      && panel.contains("private func escape() { addingFavorites ? closeAdding() : close() }"))
 check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
       && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")
       && panel.contains("if EdgeReveal.finishes("))
@@ -379,15 +383,15 @@ check("the swipe in holds nothing back", panel.contains("pan.cancelsTouchesInVie
 check("Settings opens on its first screen (no page stored anywhere)", panel.contains("@State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart")
       && panel.contains("#else\n        return nil\n        #endif\n    }\n\n") && !panel.contains("@AppStorage(\"Sill.settingsPage"))
 check("Stats for Nerds' switch, its .onChange and its footnote as the test build has them",
-      panel.contains("Toggle(isOn: $statsForNerds) {\n                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
+      panel.contains("Toggle(isOn: $statsForNerds) {\n            Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
 check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
-      && panel.contains("Toggle(isOn: $hidesAa) {\n                Text(AaButton.Copy.title).foregroundStyle(Palette.text)")
+      && panel.contains("Toggle(isOn: $hidesAa) {\n            Text(AaButton.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains("Footnote(text: AaButton.Copy.footnote)"))
 check("Even Motion's switch, its words, the pictures told at once",
-      panel.contains("Toggle(isOn: $evenMotion) {\n                Text(EvenMotion.title).foregroundStyle(Palette.text)")
-      && panel.contains(".onChange(of: evenMotion) { _, on in\n                FrameClock.setEven(on)")
+      panel.contains("Toggle(isOn: $evenMotion) {\n            Text(EvenMotion.title).foregroundStyle(Palette.text)")
+      && panel.contains(".onChange(of: evenMotion) { _, on in\n            FrameClock.setEven(on)")
       && panel.contains("Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)")
       && panel.contains("h.fastScreen = offersHighFrameRateAway\n")
       && panel.contains("_ = frameRateRevision\n        return EvenMotion.offered(screen: StreamClient.screenMaximumFPS())"))

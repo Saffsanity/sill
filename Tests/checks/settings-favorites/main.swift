@@ -1,0 +1,268 @@
+// Favorites on Settings' first screen (docs/settings-pane-plan.md, "Favorites"; Noah, 2026-12-25: "a favorites list that starts
+// empty with a button that says add a favorite … a search menu pops up. You search for the thing you want to favorite, you click it,
+// and it gets added … as many favorites as you want … a button that allows you to rearrange them and delete them").
+// SettingsMenus.Setting and SettingsFavorites from iOSClient/SettingsFavorites.swift, SettingsSearch from
+// iOSClient/SettingsSearch.swift; then HostSettingsPanel.swift and SettingsFavoritesView.swift (the two arguments) as text.
+//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsFavorites.swift iOSClient/SettingsSearch.swift Tests/checks/settings-favorites/main.swift -o .build/checks/settings-favorites/check
+import CoreGraphics
+import Foundation
+
+typealias M = SettingsMenus
+typealias Setting = SettingsMenus.Setting
+typealias Row = SettingsMenus.Row
+typealias Page = SettingsMenus.Page
+typealias List = SettingsFavorites
+var fails = 0, passes = 0
+func check(_ name: String, _ ok: Bool) { if !ok { fails += 1; print("FAIL", name) } else { passes += 1; print("ok  ", name) } }
+
+// MARK: - The names, for good
+
+// Every name a released Sill has kept favorites by. A new setting adds its own; none is ever taken out or changed. One whose row
+// is gone from Settings moves to `gone`, so that no other setting is ever given it.
+let names: Set<String> = [
+    "quality", "resolution", "frameRate", "fullScreen",
+    "virtualDisplay", "fillPicture", "virtualDesktop", "virtualDesktopApps", "hdr", "prioritizeSpeed", "startOnVirtual", "bringWindows",
+    "fillDesktop", "smoothing", "evenMotion", "largerPicture", "startInFullScreen", "shake", "pictureInPicture", "statsForNerds",
+    "sendAudio", "mute", "camera", "cameraPosition", "cameraMirror", "microphone",
+    "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate",
+    "textFields", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "arrowKeys", "functionKeys",
+    "standardFunctionKeys", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
+    "gameController", "touchController", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
+    "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
+    "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
+    "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "tour", "whatsNew", "thanks",
+]
+let gone: Set<String> = []
+let now = Setting.allCases.map(\.rawValue)
+check("every setting by the name it was released with", Set(now) == names.subtracting(gone))
+check("no two with one name, none with a name that went", Set(now).count == now.count && Set(now).isDisjoint(with: gone))
+check("a name is letters alone, so a comma parts two", now.allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isLetter) })
+check("where they are kept", List.key == "Sill.settingsFavorites")
+// Known by its group's name: that group's.
+for s in Setting.allCases { if let row = Row(rawValue: s.rawValue) { check("\(s.rawValue): in the group of its name", s.row == row) } }
+
+// MARK: - Every row of a menu's
+
+for page in Page.allCases {
+    let rows = M.rows(page).filter { $0.kind == .setting }
+    for row in rows { check("\(row.rawValue): a setting for its row", Setting.allCases.contains { $0.row == row }) }
+    check("\(page.rawValue): its settings in its rows' order",
+          Setting.allCases.filter { $0.menu == page }.map(\.row).reduce(into: [Row]()) { if $0.last != $1 { $0.append($1) } } == rows)
+}
+check("the first screen's own are never favorites, every other setting can be",
+      Setting.allCases.filter { !$0.canBeFavorite } == [.quality, .resolution, .frameRate, .fullScreen])
+check("App Icon and Around the Camera open their pictures", Setting.allCases.filter(\.pictures) == [.appIcon, .cameraCorner])
+check("three betas", Setting.allCases.filter(\.beta) == [.sendAudio, .camera, .microphone])
+
+// MARK: - What shows here
+
+var all = M.Here()
+all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWireless = true; all.awayFromHome = true; all.macHasSound = true
+all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
+all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
+all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
+all.appIcon = true; all.duo = true; all.fastScreen = true
+all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
+all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
+all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true
+check("everything: every setting", M.settings(all) == Setting.allCases)
+/// What goes with one thing of the Mac's or the device's.
+func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
+let goes: [(String, Set<Setting>, Set<Setting>)] = [
+    ("Fill the Picture", without { $0.fillPicture = false }, [.fillPicture]),
+    ("Open Apps on the Virtual Desktop", without { $0.virtualDesktopApps = false }, [.virtualDesktopApps]),
+    ("the Virtual Desktop", without { $0.virtualDesktop = false }, [.virtualDesktop, .virtualDesktopApps, .startOnVirtual]),
+    ("Bring Windows' second", without { $0.fillDesktop = false }, [.fillDesktop]),
+    ("the Mac's sound", without { $0.macHasSound = false }, [.mute, .recordSound]),
+    ("the camera's two", without { $0.cameraRowsUnder = false }, [.cameraPosition, .cameraMirror]),
+    ("the camera", without { $0.camera = false }, [.camera, .cameraPosition, .cameraMirror]),
+    ("Rotate", without { $0.rotate = false }, [.rotate]),
+    ("Share Clipboard off", without { $0.clipboardRowsUnder = false }, [.pasteRightAway, .clipboardImages, .paste]),
+    ("images", without { $0.clipboardImages = false }, [.clipboardImages]),
+    ("the arrows", without { $0.arrowKeys = false }, [.arrowKeys]),
+    ("Standard Function Keys", without { $0.standardFunctionKeys = false }, [.standardFunctionKeys]),
+    ("not on a Mac", without { $0.macKeyCommands = false }, [.macKeyCommands]),
+    ("no hardware keyboard", without { $0.optionAsCommand = false; $0.capsLock = false }, [.optionAsCommand, .capsLock]),
+    ("Caps Lock on a Mac", without { $0.capsLock = false }, [.capsLock]),
+    ("the Pencil's three", without { $0.pencilRowsUnder = false }, [.pencilIgnoresFingers, .pencilSmoothing, .pencilOutline]),
+    ("an iPhone", without { $0.iPad = false }, [.pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline]),
+    ("the folder's notices", without { $0.syncNotices = false }, [.syncNotices, .syncOwnNotices]),
+    ("this device's own among them", without { $0.syncOwnNotices = false }, [.syncOwnNotices]),
+    ("paired", without { $0.pairsHere = false }, [.pairDevice]),
+    ("another device than the Duo", without { $0.duo = false }, [.cameraCorner, .hingeDown]),
+]
+for (what, went, expected) in goes { check("\(what): \(expected.map(\.rawValue).sorted().joined(separator: ", ")) alone go", went == expected) }
+var older = M.Here(); older.macSettings = false
+check("a Mac whose settings have not come: none of its settings", M.settings(older).allSatisfy { !$0.row.macs })
+
+// MARK: - The list
+
+func list(_ stored: String) -> List { List(stored: stored) }
+let anywhere: (Setting) -> Bool = { _ in true }
+check("it starts empty", list("").names.isEmpty && list("").shown(anywhere).isEmpty && list("").stored == "")
+var three = list("")
+for s in [Setting.touchMode, .mute, .appIcon] { three.toggle(s) }
+check("one added goes to the end", three.shown(anywhere) == [.touchMode, .mute, .appIcon] && three.stored == "touchMode,mute,appIcon")
+check("kept and read again the same", list(three.stored) == three)
+var two = three; two.toggle(.mute)
+check("picked again it is out, the rest as they were", two.shown(anywhere) == [.touchMode, .appIcon] && !two.contains(.mute) && two.contains(.appIcon))
+var long = list("")
+for s in Setting.allCases { long.toggle(s) }
+check("as long as the person wants: every setting there is but the first screen's", long.shown(anywhere) == Setting.allCases.filter(\.canBeFavorite)
+      && long.names.count == names.count - 4)
+check("never one of the first screen's own", list("quality,mute,fullScreen").shown(anywhere) == [.mute])
+check("a name twice, a blank, a space: once", list("mute,,mute, touchMode ,").names == ["mute", "touchMode"])
+// Not there now: not shown, its place kept.
+let here = list("touchMode,rotate,mute,cameraCorner,appIcon")
+check("a setting without a row here is not shown", here.shown { $0 != .rotate && $0 != .cameraCorner } == [.touchMode, .mute, .appIcon])
+check("and is there again in its place when its row is", here.shown(anywhere) == [.touchMode, .rotate, .mute, .cameraCorner, .appIcon])
+var turned = here; turned.order([.appIcon, .touchMode, .mute])
+check("rearranged, what is not shown keeps its place", turned.names == ["appIcon", "rotate", "touchMode", "cameraCorner", "mute"])
+var future = list("fromTheFuture,mute,another,touchMode")
+check("a name this Sill does not know is not shown", future.shown(anywhere) == [.mute, .touchMode])
+future.toggle(.appIcon); future.toggle(.mute); future.order([.appIcon, .touchMode])
+check("and is kept, whatever is done to the rest", future.names == ["fromTheFuture", "another", "appIcon", "touchMode"])
+var odd = here; odd.order([.appIcon, .appIcon]); check("an order with one twice changes nothing", odd == here)
+odd.order([.appIcon, .microphone]); check("nor one with a setting that is no favorite", odd == here)
+check("one moved down and up, the others closing up", List.moved([.mute, .pinch, .hdr, .tour], from: 0, to: 2) == [.pinch, .hdr, .mute, .tour]
+      && List.moved([.mute, .pinch, .hdr, .tour], from: 3, to: 1) == [.mute, .tour, .pinch, .hdr] && List.moved([.mute], from: 0, to: 1) == [.mute])
+
+// MARK: - The drag
+
+func carried(_ by: CGFloat, from: Int = 2, of count: Int = 5, height: CGFloat = 44) -> FavoriteDrag { FavoriteDrag(from: from, count: count, height: height, by: by) }
+check("taken, it is where it was", carried(0).to == 2 && carried(0).offset == 0 && (0..<5).allSatisfy { carried(0).aside($0) == 0 })
+check("past the middle of the next it takes its place", carried(21).to == 2 && carried(23).to == 3 && carried(-23).to == 1 && carried(67).to == 4)
+check("those it passes make room, the others stay", (0..<5).map { carried(88).aside($0) } == [0, 0, 0, -44, -44] && (0..<5).map { carried(-88).aside($0) } == [44, 44, 0, 0, 0])
+check("past an end it gives a little and is the last or the first", carried(900).offset == 94 && carried(900).to == 4 && carried(-900).offset == -94 && carried(-900).to == 0)
+check("let go, it lands on its place", carried(60).landing == 44 && carried(900).landing == 88 && carried(10).landing == 0)
+for by in stride(from: CGFloat(-200), through: 200, by: 7) {
+    let d = carried(by), order = List.moved([.mute, .pinch, .hdr, .tour, .thanks], from: d.from, to: d.to)
+    // What is drawn as it lands is the new order laid out, so nothing jumps.
+    let before: [Setting] = [.mute, .pinch, .hdr, .tour, .thanks]
+    check("carried \(by): the new order stands where it was drawn", before.enumerated().allSatisfy { i, s in
+        CGFloat(i) * 44 + (i == d.from ? d.landing : d.aside(i)) == CGFloat(order.firstIndex(of: s)!) * 44 })
+}
+check("no rows, no place", carried(50, from: 0, of: 0).to == 0 && carried(50, height: 0).offset == 0)
+let speeds = stride(from: CGFloat(0), through: 400, by: 10).map { FavoriteDrag.scroll(at: $0, room: 400, top: 40) }
+check("the page goes along near its ends alone, faster nearer them", speeds.first == -FavoriteDrag.fastest && speeds.last == FavoriteDrag.fastest
+      && speeds == speeds.sorted() && FavoriteDrag.scroll(at: 200, room: 400, top: 40) == 0 && FavoriteDrag.scroll(at: 89, room: 400, top: 40) == 0
+      && FavoriteDrag.scroll(at: 351, room: 400, top: 40) == 0 && FavoriteDrag.scroll(at: 380, room: 400, top: 40) > 0)
+check("no room, no scrolling", FavoriteDrag.scroll(at: 10, room: 0) == 0 && FavoriteDrag.scroll(at: 10, room: 30, top: 40) == 0)
+check("the menu goes when pulled down far, or a little and fast", List.pulledAway(by: 111, speed: 0) && !List.pulledAway(by: 110, speed: 0)
+      && List.pulledAway(by: 25, speed: 701) && !List.pulledAway(by: 20, speed: 2000) && !List.pulledAway(by: 60, speed: 300))
+check("up it does not go", List.pull(-30) == 0 && List.pull(30) == 30)
+
+// MARK: - The search
+
+let mac = "Noah’s MacBook Pro"
+typealias Entry = SettingsSearch.Entry
+let entries: [Entry] = [
+    Entry(setting: .quality, title: "Quality", choices: ["Low", "Balanced"], notes: ["Applies to every device streaming from \(mac). The stream restarts for a moment."]),
+    Entry(setting: .frameRate, title: "Frame Rate", choices: ["30 fps", "60 fps"]),
+    Entry(setting: .hdr, title: "Color", choices: ["SDR", "HDR"], notes: ["HDR shows brighter highlights in HDR videos, photos and games."]),
+    Entry(setting: .statsForNerds, title: "Stats for Nerds", notes: ["Shows the stream’s figures over the picture: frames a second, round trip."]),
+    Entry(setting: .sendAudio, title: "Send Audio", notes: ["Beta. Turn this on to hear what streams on every connected device; \(mac) keeps playing it too."]),
+    Entry(setting: .mute, title: "Mute"),
+    Entry(setting: .touchMode, title: "Touch Mode", choices: ["Direct Touch", "Trackpad"], notes: ["Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag two fingers to scroll."]),
+    Entry(setting: .trackpadSpeed, title: "Trackpad Speed", notes: ["How far the pointer moves when you drag on the trackpad."]),
+    Entry(setting: .reverseScrolling, title: "Reverse Scrolling", notes: ["Turns a finger’s drag and the trackpad’s two-finger scroll around."]),
+    Entry(setting: .paste, title: "Paste on \(mac)"),
+    Entry(setting: .highFrameRateAway, title: "High Frame Rate Away", notes: ["Away from home, this iPhone asks for up to 120 fps instead of 60."]),
+    Entry(setting: .appIcon, title: "App Icon", choices: ["Original", "Sunshine"]),
+    Entry(setting: .whatsNew, title: "What’s New"),
+]
+let search = SettingsSearch(entries, mac: mac)
+func found(_ typed: String) -> [Setting] { search.hits(typed).map(\.setting) }
+check("nothing typed, nothing found", found("").isEmpty && found("  ").isEmpty && found("…").isEmpty)
+check("a name's word by its first letters, small or not", found("rev") == [.reverseScrolling] && found("REVERSE") == [.reverseScrolling])
+check("names first, then the everyday words, then the menu's name, then the notes", found("scroll") == [.reverseScrolling, .touchMode]
+      && search.hits("scroll").map(\.place) == [.title, .note])
+check("mouse, volume: words people have for it", found("mouse") == [.touchMode, .trackpadSpeed, .reverseScrolling] && found("volume") == [.sendAudio, .mute])
+check("a choice", found("sunshine") == [.appIcon] && search.hits("sunshine").first?.place == .plain && found("hdr").first == .hdr)
+check("a menu's name finds what is in it", Set(found("camera micro")) == [.sendAudio, .mute] && search.hits("sound").allSatisfy { $0.place <= .menu })
+check("every word typed must be there", found("trackpad sp") == [.trackpadSpeed] && found("trackpad pizza").isEmpty && found("pizza").isEmpty)
+check("not the middle of a word", !found("oll").contains(.reverseScrolling))
+check("a note from three letters on", found("ro").contains(.statsForNerds) == false && found("rou") == [.statsForNerds])
+check("the sentence that matched, where only it did", search.hits("round").first?.line == "Shows the stream’s figures over the picture: frames a second, round trip."
+      && search.hits("reverse").first?.line == nil)
+check("the Mac's name is no word of a setting's", found("macbook").isEmpty && found("noah").isEmpty && found("paste mac") == [.paste])
+check("without its apostrophe or its accent", found("whats") == [.whatsNew] && found("pasté") == [.paste])
+let groups = search.groups("trackpad")
+check("under their menus' names, in their places, the best menu first", groups.map(\.menu) == [.touch] && groups.first?.hits.map(\.setting) == [.trackpadSpeed, .touchMode, .reverseScrolling])
+check("the first screen's own by the Mac's name", search.groups("frame").map(\.menu) == [nil, .connection, .picture])
+check("a menu whose own name was typed first", search.groups("sound").first?.menu == .sound)
+check("every hit in one group", ["frame", "sound", "mouse", "hdr"].allSatisfy { t in search.groups(t).flatMap(\.hits).count == search.hits(t).count })
+check("everyday words for every setting, small ones", Setting.allCases.allSatisfy { !(SettingsSearch.everyday[$0] ?? "").isEmpty }
+      && SettingsSearch.everyday.values.allSatisfy { $0 == $0.lowercased() })
+// What is marked.
+func marked(_ text: String, _ typed: String) -> [String] { SettingsSearch.marks(text, typed, mac: mac).map { String(text[$0]) } }
+check("the letters typed, of each word that begins so", marked("Reverse Scrolling", "scroll") == ["Scroll"] && marked("Trackpad: the trackpad", "tr") == ["Tr", "tr"])
+check("the longer of two that fit", marked("Trackpad Speed", "t track") == ["Track"])
+check("an apostrophe in between is marked along", marked("What’s New", "whats") == ["What’s"])
+check("never in the Mac's name", marked("Paste on \(mac)", "pas mac") == ["Pas"])
+check("nothing typed, nothing marked", marked("Mute", "").isEmpty)
+let long1 = "Lets apps on \(mac), such as FaceTime or Zoom, use this iPhone’s camera as “Sill Camera” while one of them runs."
+let cut = SettingsSearch.excerpt(long1, "camera", mac: mac)
+check("a long sentence begins near what was found and ends at a word", cut.hasPrefix("… ") && cut.contains("camera as") && cut.count <= SettingsSearch.longest + 2)
+let ended = SettingsSearch.excerpt("Lets apps on it, such as FaceTime or Zoom, use this iPhone’s camera and more of it.", "lets", mac: mac)
+check("one found at its start is cut at its end alone", ended == "Lets apps on it, such as FaceTime or Zoom, use this iPhone’s …")
+check("a short one whole", SettingsSearch.excerpt("Off until you tap it.", "tap", mac: mac) == "Off until you tap it.")
+check("a note's sentences", SettingsSearch.sentences("One. Two? Up to 6.8 at most! And on") == ["One.", "Two?", "Up to 6.8 at most!", "And on"])
+let clip = "Text you copy is ready. With Paste on Mac Right Away off, Paste only puts it there. With Include Images on, images come too."
+let four = ["Share Clipboard", "Paste on Mac Right Away", "Include Images", "Paste on Mac"]
+check("a note of four rows, each its own sentences, the rest the first's", four.map { SettingsSearch.about($0, in: clip, titles: four).count } == [1, 1, 1, 0]
+      && SettingsSearch.about(four[0], in: clip, titles: four) == ["Text you copy is ready."])
+
+// MARK: - The words
+
+typealias Copy = SettingsFavorites.Copy
+check("the section's", Copy.title == "Favorites" && Copy.add == "Add a Favorite" && Copy.edit == "Edit" && Copy.done == "Done")
+check("the menu's", Copy.adding == "Add Favorites" && Copy.search == "Search settings" && Copy.none(" pizza ") == "No settings match “pizza”."
+      && Copy.always("Quality") == "Quality is always on the first page.")
+check("what a list being edited offers", Copy.delete == "Delete" && Copy.up == "Move Up" && Copy.down == "Move Down" && Copy.place("Mute", 2, of: 5) == "Mute, 2 of 5")
+
+// MARK: - The panel and the views
+
+let args = CommandLine.arguments
+func source(_ n: Int, _ path: String) -> String { (try? String(contentsOfFile: args.count > n ? args[n] : path, encoding: .utf8)) ?? "" }
+let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "iOSClient/SettingsFavoritesView.swift")
+check("the sources read", panel.count > 50_000 && views.count > 10_000)
+/// A declaration's text, to the line that closes it.
+func part(_ text: String, _ from: String) -> String {
+    guard let a = text.range(of: from), let b = text.range(of: "\n    }\n", range: a.upperBound..<text.endIndex) else { return "" }
+    return String(text[a.lowerBound..<b.upperBound])
+}
+func times(_ text: String, _ what: String) -> Int { text.components(separatedBy: what).count - 1 }
+let control = part(panel, "private func control(_ setting: SettingsMenus.Setting) -> AnyView {")
+for s in Setting.allCases {
+    check("\(s.rawValue): one row, wherever it is drawn", times(control, "        case .\(s.rawValue): return ") == 1)
+    check("\(s.rawValue): its menu, or the first screen, draws that one, once", times(panel, "one(.\(s.rawValue))") + times(panel, "pencilRow(.\(s.rawValue),") == 1)
+}
+check("a favorite is that row too, its pictures' a way to them", panel.contains("if setting.pictures { return AnyView(picturesRow(setting)) }")
+      && panel.contains("guard let refusal = refusal(setting) else { return control(setting) }") && panel.contains("open(menu, at: setting)"))
+// The names a search looks through are the rows' own.
+let titles = part(panel, "private func title(_ setting: SettingsMenus.Setting, mac: String) -> String {")
+let literal = try! NSRegularExpression(pattern: #"case \.(\w+): return "([^"]+)""#)
+for m in literal.matches(in: titles, range: NSRange(titles.startIndex..., in: titles)) {
+    let name = String(titles[Range(m.range(at: 1), in: titles)!]), title = String(titles[Range(m.range(at: 2), in: titles)!])
+    check("\(name): called as its row is", times(panel, "\"\(title)\"") >= 2)
+}
+check("kept on this device, for every Mac", panel.contains("@AppStorage(SettingsFavorites.key) private var storedFavorites = \"\"") && !part(panel, "private func keep(").contains("client.send"))
+check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) }"))
+check("what a controller's switch does goes with it, not with its menu", panel.contains("Text(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
+check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 2)
+check("the page follows the newest above the keyboard, its rows never laid out anew for it", panel.contains("DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) }")
+      && panel.contains("ClearOfKeyboard(top: addingFavorites ? keyboardTop : nil)") && panel.contains(".frame(minHeight: addingFavorites ? 100_000 : nil)"))
+check("Add a Favorite last and always there, but for Edit", views.contains("ForEach(Array(shown.enumerated()), id: \\.element) { i, setting in cell(i, setting) }\n                if !editing { addRow }\n"))
+check("Edit only when there is something to edit, waiting while favorites are added", views.contains("            if !shown.isEmpty {\n") && views.contains(".disabled(adding)"))
+check("the menu opens with the keyboard", views.contains(".onAppear { DispatchQueue.main.async { focused = true } }"))
+check("scrolling it puts the keyboard away", views.contains(".scrollDismissesKeyboard(.immediately)"))
+check("a tap in the menu leaves it open", views.contains("return Button { toggle(setting) } label: {"))
+check("VoiceOver: a line picked is selected; a row in Edit has Delete, Move Up and Move Down", views.contains(".accessibilityAddTraits(on ? .isSelected : [])")
+      && views.contains("Button(SettingsFavorites.Copy.delete) { delete(setting) }") && views.contains("{ step(i, -1) }") && views.contains("{ step(i, 1) }"))
+check("the page's scroll waits for the handle", views.contains("shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {\n            other.view is UIScrollView\n"))
+check("the page goes along only while it can", views.contains("guard speed != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
+check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))
+
+print("\(passes) passed, \(fails) failed")
+exit(fails == 0 ? 0 : 1)

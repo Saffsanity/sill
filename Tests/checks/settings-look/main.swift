@@ -5,7 +5,7 @@
 // SettingsMotion and SettingsPlace(Memory) from iOSClient/SettingsPlace.swift, played on a model of the pane's rows at the
 // Duo's sizes; SettingsLook from iOSClient/SettingsLook.swift; then SettingsPager.swift and HostSettingsPanel.swift (the two
 // arguments) as text.
-//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsPlace.swift iOSClient/SettingsLook.swift Tests/checks/settings-look/main.swift -o .build/checks/settings-look/check
+//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsFavorites.swift iOSClient/SettingsPlace.swift iOSClient/SettingsLook.swift Tests/checks/settings-look/main.swift -o .build/checks/settings-look/check
 import Foundation
 import CoreGraphics
 
@@ -55,6 +55,18 @@ check("how far down the room", seen(0, 9).share == 0 && seen(456, 900).share == 
 check("a group as tall as the room or taller: its top", seen(30, 300, 500, 500).share == 0 && seen(30, 300, 700, 500).share == 0)
 
 let menu = Mark.menu(.look), full = Mark.row(.fullScreen), stream = Mark.row(.stream), version = Mark.row(.version)
+let mute = Mark.favorite(.mute)
+check("scrolled down a long list of favorites: the favorite whole in view", Place.left([stream: seen(-300, 12, 200), mute: seen(20, 332), menu: seen(300, 612)])
+      == Place(mark: mute, share: seen(20, 332).share))
+check("one deleted is no place", {
+    var m = SettingsPlaceMemory()
+    m.laidOut("a", at: 0)
+    for (mark, from) in [(mute, CGFloat(332)), (menu, 612)] { m.stands(mark, seen(from, from), layout: "a", at: 0) }
+    for (mark, from) in [(mute, CGFloat(332)), (menu, 612)] { m.stands(mark, seen(from - 312, from), layout: "a", at: 2) }
+    let there = m.place?.mark
+    m.gone(mute)
+    return there == mute && m.place?.mark == menu
+}())
 check("rows at their top are left nowhere", Place.left([stream: seen(12, 12, 200), full: seen(212, 212)]) == nil && Place.left([:]) == nil)
 check("scrolled: the first row whole in view", Place.left([stream: seen(-188, 12, 200), full: seen(12, 212), menu: seen(300, 500)])
       == Place(mark: full, share: seen(12, 212).share))
@@ -405,7 +417,7 @@ check("and the slide itself is outside that", pagerBody.range(of: ".still()\n   
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
       && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection, covered: !deep.isEmpty)\n")
-      && panel.contains("            pages(layout)\n                .ignoresSafeArea(edges: .horizontal)\n"))
+      && panel.contains("            pages(layout)\n                .accessibilityHidden(addingFavorites && layout.arrangement != .twoColumns)\n                .overlay(alignment: .topLeading) { adder(layout, topInset: geo.safeAreaInsets.top) }\n                .ignoresSafeArea(edges: .horizontal)\n"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",
@@ -446,7 +458,7 @@ check("a page gone while a finger held it leaves the next one in its place", pag
 check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeStroke(from: pan, in: view)") && panel.contains("other.isEnabled = false\n                    other.isEnabled = true"))
 check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity.lettingGo }") && pagerBody.contains("let drawn = fades ? 0 : pull")
       && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))
-check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus ? nil : .row(row)))")
+check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus || row == .favorites ? nil : .row(row)))")
       && panel.contains(".modifier(SettingsMark(.menu(p)))"))
 check("the rows go back to their place whenever they are laid out again", scroller.contains(".settingsPlace(screen, reader)")
       && pager.contains("onAppear { screen.place.restore(reader, in: screen.layout) }") && pager.contains(".onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }"))

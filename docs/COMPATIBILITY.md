@@ -178,6 +178,9 @@ device keeps working with Macs from the first public build on, or each says why
   1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
   host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
   favorites themselves, the sort and Show Favorites are the device's own and never sent.
+- Settings' Favorites (2026-12-25, `SettingsFavorites`): which settings a device has in its list is that device's own, one list for
+  every Mac, kept there and never sent, so nothing of it depends on the Mac's version. Its names are for good on the device
+  (`SettingsMenus.Setting`): a later Sill never renames one, and keeps one it does not know.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at

@@ -346,3 +346,39 @@ screen is wider than tall and at least 800 by 560 points."
   it keeps that room under the way back.
 - **Recording's Stop** stands on the left page, whichever that is, so it is never slid away.
 - **Test Again** beside All Figures goes back a page as it starts: the figures are gone while a test runs.
+
+## Favorites (2026-12-25, branch `settings-favorites`)
+
+Noah, 2026-12-25: "What I want actually is a favorites list that starts empty with a button that says add a favorite. You click it,
+and then a search menu pops up. You search for the thing you want to favorite, you click it, and it gets added to the favorites
+list. While this menu is open, you can add as many favorites as you want. And next to the word favorites, there's a button that
+allows you to rearrange them and delete them. … Also, I want this list to be as long as the user wants." Of the mockup of it: "I'm
+very happy with this design. Favorites are this device's own. Yes, since the menu is used to search." (the keyboard comes up as
+the menu opens). Before: "a section under full screen that holds favorites"; no stars, nothing to touch and hold.
+
+- **What can be one** (`SettingsMenus.Setting`): every single row of a menu's, with a control or a value, that does something or
+  opens a page; so Mute without Send Audio, Include Images without Share Clipboard. Not the first screen's own four, which are in
+  view beside them, nor notes, nor Disconnect. App Icon and Around the Camera, whose pictures are too tall for a list, are rows that
+  say the one chosen and open their menu there, the setting lit for a moment.
+- **Its name for good**: the list is kept by a name of the setting's own, never its title, its place or its menu. A name is never
+  changed and never given again; one that goes is written down as gone (`Tests/checks/settings-favorites` has them all). A name this
+  Sill does not know, from a newer one, is kept and not shown.
+- **The list**: this device's own, one for every Mac, in the person's order, no limit, never sent. A favorite whose row is not there
+  now (the Mac does not have it, a switch it hangs under is off) is not shown and keeps its place.
+- **Where**: the first screen, under Full Screen, above Disconnect on two pages and above More Settings in one list. Empty, it is
+  the heading and Add a Favorite.
+- **A favorite is its menu's own row** (`HostSettingsPanel.control`), without the notes. Only where iOS refused what a switch asked
+  (the microphone, the camera, Photos) does the reason stand under it, since the switch went back off.
+- **Add Favorites**: over the right page of two, floating, the left page live and Edit waiting; up from the foot of the screen where
+  Settings is one list. Every setting under its menu's name with what it is set to; typing narrows it (`SettingsSearch`), and each
+  line then says its menu. A tap puts it in with a checkmark, a second takes it out. Done, Esc, ⌘., or a pull down by its title
+  closes it. Not a system sheet, for the reasons the pane is none.
+- **The search**: every word typed must begin a word of the setting: of its name; else of its choices and everyday words (mouse,
+  webcam, volume); else of its menu's name; else, from three letters on, of a note under it, whose sentence is then shown. Names
+  first. The Mac's own name counts for nothing.
+- **The keyboard** lies over the pane, which is laid out as though there were none. While favorites are added the first page's rows
+  end where it begins, and follow the newest.
+- **Edit**: a minus, which asks with Delete before it deletes, and a handle. "Favorites" and Done stay at the page's top for as long
+  as any of the list is in view. The handle is UIKit's long press, begun as the finger lands, and not a `List`'s own reordering: a
+  List scrolls itself, so inside the pane's page it could neither scroll the page at its ends nor leave the heading in sight.
+  VoiceOver has Delete, Move Up and Move Down on each row.

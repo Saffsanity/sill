@@ -628,8 +628,12 @@ the four looks of Settings' first screen for this run: SettingsLook; the look Si
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
 holding the page drawn back that far (that share of the screen's width; two pages side by side go with the finger), `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
 rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
-screen that size, folded or not, at the corner of this one; with `-SillSlowMotion 20` a photo at a wait shows one frame
-of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
+screen that size, folded or not, at the corner of this one; Favorites' own: `add` Add a Favorite tapped, `type <words>` typed in
+its search, `pick <setting>` that line tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…), `shut` its Done, `edit` Edit and
+Done, `minus <setting>` that row's minus, so Delete shows, `carry <setting> <pt>` that row held by its handle so far from its
+place; with `-SillSlowMotion 20` a photo at a wait shows one frame
+of a move), `-SillFavorites none|three|many|<setting>[,<setting>…]` (since 2026-12-25, Settings' Favorites
+for this run, nothing kept; without it the list this device keeps, `Sill.settingsFavorites`), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
 and all, in the mock too), `-SillMoveFrames 1` (the frames each of Sill's own moves draws a
 second, the latest three at the screen's foot; the whole of it, with Sill's work for one, on the console as "move frames:"
 lines, which every Debug build prints; on a device the foot's line shows without it while Stats for Nerds is on:
