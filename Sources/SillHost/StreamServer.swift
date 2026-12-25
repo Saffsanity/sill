@@ -178,6 +178,8 @@ final class StreamServer {
         /// Its hello said it shows a Mac's off-console view (`Hello.offConsoleView`; docs/off-console-plan.md):
         /// it is sent the view's window list (`broadcastList`), every other device the plain one.
         var viewsOffConsole = false
+        /// Its hello said its screen shows HDR (`Hello.hdr`): it alone is sent a 10-bit picture (`broadcast`).
+        var takesHDR = false
         /// Its hello's `camera` (docs/camera-plan.md §5): 1 or more from a device that reads kind 46 type 3,
         /// which goes to it alone (`sendCamera`); 0 for every other.
         var camera = 0
@@ -1725,6 +1727,7 @@ final class StreamServer {
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.soundRests = (hello.soundRests ?? 0) >= AudioRest.generation
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
+        client.takesHDR = HDRWire.deviceTakes(hello.hdr)
         client.camera = max(0, hello.camera ?? 0)
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
         client.takesStats = StatsWire.deviceTakes(hello.stats)
@@ -2517,7 +2520,9 @@ final class StreamServer {
     /// Thread-safe: hops onto the network queue. `picture`: what a frame or its parameter sets show
     /// (LockPolicy.Picture; nil counts as a window's), for the gate: from the moment the Mac reads locked
     /// nothing of it goes out but the placeholder (a frame withheld here is never counted against a link).
-    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil) {
+    /// `hdr`: a 10-bit picture in an HDR curve, which goes to no device that did not say it takes one: the coordinator
+    /// starts the stream again in 8 bits for it (HDRPolicy), and it waits for that stream's first keyframe.
+    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false) {
         let data = message.serialized()
         queue.async { [self] in
             if lockGate.withholds(message.kind, picture: picture) { withheld(message.kind, for: nil); return }
@@ -2551,6 +2556,11 @@ final class StreamServer {
                 // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
                 if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
                     if message.kind == .frame { Stats.shared.bump("net.rest") }
+                    continue
+                }
+                if hdr, !client.takesHDR {
+                    Stats.shared.bump("net.notHDR")
+                    client.needsKeyframe = true
                     continue
                 }
                 if message.kind == .parameterSets, !client.route.isRemote {
