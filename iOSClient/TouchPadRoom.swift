@@ -140,7 +140,7 @@ enum TouchPadRoom {
         var insets = TouchPadLayout.Insets(top: max(0, window.minY + safe.top - place.minY), left: max(0, window.minX + safe.left - place.minX),
                                            bottom: max(0, place.maxY - window.maxY + safe.bottom), right: max(0, place.maxX - window.maxX + safe.right))
         var out = Standing(rect: place.offsetBy(dx: shown.minX, dy: shown.minY),
-                           picture: screen.hidden ? screen.window : pane.offsetBy(dx: shown.minX, dy: shown.minY), insets: insets,
+                           picture: screen.hidden ? screen.window : pane, insets: insets,     // shown, the reader's space is the layouts' own
                            fold: fold.map { $0.offsetBy(dx: -place.minX, dy: -place.minY) }, style: style,
                            travel: CGSize(width: place.width, height: down))
         if let camera, !camera.isEmpty, insets.left > 0 || insets.right > 0, !camera.contains(where: { overlaps($0, place) }) {
