@@ -6420,7 +6420,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
         pads.quit()                  // every game controller removed
-        nativeTouch.quit()           // every finger lifted, the touchscreen removed
+        nativeTouch.quit()
         appDates.quit()              // when each app was last in front, as far as not written yet
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
