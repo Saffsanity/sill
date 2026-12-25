@@ -336,6 +336,11 @@ check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving �
                           "Keyframes asked for: 1"], "Picture: \(rows("Picture"))")
 check(sections[0].graphAfter == 2, "the graph after the second row")
 check(rows("Network") == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 · jitter 2 ms", "Received 412.3 MB"], "Network: \(rows("Network"))")
+var keyed = f; keyed.keyExchange = "Key exchange X25519MLKEM768 \u{00B7} quantum-safe"
+check(rows("Network", S.sections(keyed)) == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 \u{00B7} jitter 2 ms", "Key exchange X25519MLKEM768 \u{00B7} quantum-safe", "Received 412.3 MB"],
+      "the key exchange, after the round trip: \(rows("Network", S.sections(keyed)))")
+check(S.sections(keyed)[1].rows[2].spoken == "Key exchange X25519MLKEM768, quantum-safe" && S.copied(keyed, at: Date(timeIntervalSince1970: 0)).contains("Key exchange X25519MLKEM768"),
+      "\u{2026}spoken without its dot, and in the copy: it names nobody")
 check(rows("Mac") == ["Noah’s MacBook Pro", "Mac16,10 · macOS 27.2.1 · Sill 0.7.1", "Virtual Desktop 979×594 @2× · 120 Hz",
                       "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1 (encoder busy)"], "Mac: \(rows("Mac"))")
 check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)", "Thermal nominal · Low Power Mode off · battery 64%"],

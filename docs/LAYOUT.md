@@ -77,7 +77,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TLSGroupObserver.swift` (a framer right below TLS that copies each direction
   until its hello has passed, then steps aside; one report per connection, which
   Door logs on the Mac, "Home door: key exchange X25519MLKEM768 (0x11EC, …)", and
-  DeviceTLS on the device, "home: key exchange …"), `Pairing.swift` (`PairingCode`, `PairingProof`,
+  DeviceTLS on the device, "home: key exchange …"; the last ones kept with the parameters, so a side can ask
+  what its own ready connection agreed on, `keyExchange(of:dialed:)`), `KeyExchange.swift` (step 2: whether a
+  connection is quantum-safe, only from its two hellos, and the line either side shows for it, "Quantum-safe
+  connection" or what it needs; pure, `tls-hello`), `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
   `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
@@ -1162,7 +1165,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
   `LogWindow`, `MainMenu` (key
-  equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
+  equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane` (a device connected now says whether its connection is quantum-safe, KeyExchange)
   (Settings › Devices: Require pairing, Show the pairing window to screen
   sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock

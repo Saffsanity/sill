@@ -687,6 +687,15 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// The header's line about the connection's key exchange, about this Mac by name (KeyExchange.line).
+    private var keyExchangeLine: String? {
+        var system = KeyExchange.thisSystem
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "SillMockKeyExchange") == "olddevice" { system = 18 }   // the harness's older iPhone
+        #endif
+        return client.keyExchange?.line(.device(mac: client.macName.isEmpty ? "the Mac" : client.macName, device: device), ownSystem: system)
+    }
+
     private func headerRow(words: CGFloat?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -730,13 +739,20 @@ struct HostSettingsPanel: View {
                                 Text(line.text)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            // Whether this connection is quantum-safe, and what it needs when it is not (KeyExchange,
+                            // docs/post-quantum-plan.md, step 2). Nothing where the hellos were not read.
+                            if let line = keyExchangeLine {
+                                Text(line)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Palette.muted)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
                                                                rttMs: second?.rtt?.median)
-                                            + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
+                                            + (AwayCopy.headerLine(state.away)?.spoken ?? "")
+                                            + (keyExchangeLine.map { ". \($0)" } ?? ""))
                     }
                 }
                 // A locked Mac's lists have no windows while it shows nothing of itself (its LockPolicy,

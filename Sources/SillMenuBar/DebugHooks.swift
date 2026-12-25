@@ -491,6 +491,7 @@ enum DebugHooks {
                                    systemAudio: sample.systemAudio,
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
                                    accessibility: sample.accessibility,
+                                   keyExchanges: sample.keyExchanges, system: sample.system,
                                    actions: DevicesPane.Actions(), now: previewNow)
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -1533,6 +1534,8 @@ extension DebugHooks {
         var lockNotAfterUnlockHere = true
         var darkenSilencesSpeakers = false
         var systemAudio = DarkenPolicy.Speakers.Access.notAsked
+        var keyExchanges: [String: KeyExchange] = [:]
+        var system = KeyExchange.firstSystem
     }
 
     /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock,darkendrops}: Darken this
@@ -1586,6 +1589,7 @@ extension DebugHooks {
             + missing.map { ("lockscreenless-\($0.0)", screenless($0.1), true, false) }
     }
 
+    /// pane-devices-{quantumsafe,quantumsafeoldmac}: the key exchange's line under devices connected now (KeyExchange).
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
     /// the USB cable and seen over Wi-Fi at home, one by QR code and seen through Tailscale
     /// yesterday, one by code and never connected; Require pairing off (its warning); nothing paired
@@ -1604,6 +1608,12 @@ extension DebugHooks {
         return [
             DevicesPaneSample(name: "required", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "off", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .open), requirePairing: false),
+            // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
+            DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),
+                              keyExchanges: ["ipad": .sample(offered: true, chosen: true), "iphone": .sample(offered: false, chosen: false)]),
+            DevicesPaneSample(name: "quantumsafeoldmac", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
+                              keyExchanges: ["ipad": .sample(offered: true, chosen: false), "iphone": .sample(offered: false, chosen: false)],
+                              system: 15),
             DevicesPaneSample(name: "empty", status: RemoteStatus(homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),
                               showPairingWindowToScreenSharing: true),

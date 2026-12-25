@@ -45,6 +45,8 @@ struct Run {
     var failure: String?
     var clientSeen = Seen(), serverSeen = Seen()
     var observerBelow = (client: false, server: false)
+    /// What each end's own connection says it negotiated once ready (TLSGroupObserver.observation).
+    var clientAsks: TLSHello.Observation?, serverAsks: TLSHello.Observation?
 }
 
 /// One handshake: a server (both ALPNs, as a host) and a client of `alpn` pinning `pin`, the observer
@@ -66,6 +68,7 @@ func session(alpn: String, pin: Data, observe: Bool, viaRelayTo: ((NWEndpoint.Po
         accepted.append(c)
         c.stateUpdateHandler = { st in
             guard case .ready = st else { return }
+            run.serverAsks = TLSGroupObserver.observation(of: c, dialed: false)
             var got = 0
             func read() {
                 c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { d, _, fin, e in
@@ -99,6 +102,7 @@ func session(alpn: String, pin: Data, observe: Bool, viaRelayTo: ((NWEndpoint.Po
         case .ready:
             run.ready = true
             run.toReady = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e9
+            run.clientAsks = TLSGroupObserver.observation(of: c, dialed: true)
             let chunk = Data(repeating: 0x5A, count: min(payload, 1 << 20))
             var sent = 0
             func send() {
@@ -146,6 +150,8 @@ for alpn in [RemoteTLS.sessionALPN, RemoteTLS.pairingALPN] {
     eq(run.serverSeen.all.count, 1, "\(alpn): the server's observer reported once")
     eq(run.clientSeen.all.first, wire, "\(alpn): the client's observer saw what crossed the wire")
     eq(run.serverSeen.all.first, wire, "\(alpn): the server's observer saw what crossed the wire")
+    eq(run.clientAsks, wire, "\(alpn): the client's ready connection, asked, says what crossed the wire")
+    eq(run.serverAsks, wire, "\(alpn): the server's ready connection, asked, says what crossed the wire")
     print("  \(alpn): \(TLSHello.logLine(wire))")
     if osMajor >= 26 {
         check(wire.group == TLSHello.x25519MLKEM768 && wire.server?.isRetry == false,
@@ -160,6 +166,30 @@ for alpn in [RemoteTLS.sessionALPN, RemoteTLS.pairingALPN] {
     }
 }
 try? capturedOut.write(to: out.appendingPathComponent("captured.txt"), atomically: true, encoding: .utf8)
+
+let unobserved = session(alpn: RemoteTLS.sessionALPN, pin: mac.fingerprint, observe: false)
+check(unobserved.ready && unobserved.clientAsks == nil && unobserved.serverAsks == nil, "without the observer a connection says nothing of its key exchange")
+
+// The keeper by itself: a listener's connections share it, so each is found by its own peer alone.
+do {
+    func seen(_ group: UInt16) -> TLSHello.Observation {
+        .init(client: .init(groups: [group], keyShares: [group], offersTLS13: true, size: 1), server: .init(group: group, isRetry: false, version: 0x0304, size: 1))
+    }
+    func peer(_ port: UInt16) -> NWEndpoint { .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!) }
+    let hybrid = seen(TLSHello.x25519MLKEM768), classical = seen(TLSHello.x25519)
+    let box = TLSGroupObserver.Box { _, _ in }
+    box.keep(hybrid, peer(1001)); box.keep(classical, peer(1002))
+    eq(box.find([peer(1001)], dialed: false), hybrid, "two peers of one listener: the first its own")
+    eq(box.find([peer(1002)], dialed: false), classical, "  …the second its own")
+    eq(box.find([peer(1003)], dialed: false), nil, "  …a third, never seen, nothing")
+    eq(box.find([peer(1003)], dialed: true), nil, "a dial whose attempts disagree and whose address is not known: nothing")
+    box.keep(classical, peer(1001))
+    eq(box.find([peer(1001)], dialed: false), classical, "a port used again: the newer connection's")
+    eq(box.find([peer(1003)], dialed: true), classical, "a dial whose attempts all agree: what they agreed on")
+    eq(box.find([peer(1003)], dialed: false), nil, "  …never for an accepted connection")
+    for p in 2000..<(2000 + UInt16(TLSGroupObserver.Box.kept)) { box.keep(hybrid, peer(p)) }
+    eq(box.find([peer(1001)], dialed: false), nil, "the oldest are let go of")
+}
 
 let wrongPin = session(alpn: RemoteTLS.sessionALPN, pin: dev.fingerprint, observe: true)
 check(!wrongPin.ready, "a pin that does not match: never ready (\(wrongPin.failure ?? "no error"))")

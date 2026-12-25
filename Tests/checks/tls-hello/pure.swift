@@ -211,5 +211,35 @@ if let text = try? String(contentsOf: here.appendingPathComponent("captured.txt"
     print("note: no captured.txt beside the check; the captured cases are skipped")
 }
 
+// MARK: - KeyExchange: what a person is told (docs/post-quantum-plan.md, step 2)
+
+func exchange(offered: [Int], chose: Int?, failure: String? = nil) -> KeyExchange? {
+    let c = TLSHello.ClientHello(groups: offered.map { UInt16($0) }, keyShares: [], offersTLS13: true, size: 1)
+    let s = TLSHello.ServerHello(group: chose.map { UInt16($0) }, isRetry: false, version: 0x0304, size: 1)
+    return KeyExchange(TLSHello.Observation(client: c, server: s, failure: failure))
+}
+let hybrid = exchange(offered: [0x2A2A, 0x11EC, 0x001D], chose: 0x11EC)!
+let oldDevice = exchange(offered: [0x001D, 0x0017], chose: 0x001D)!           // iOS 17/18's hello
+let oldMac = exchange(offered: [0x11EC, 0x001D], chose: 0x001D)!              // macOS 14/15's answer to a new one
+check(hybrid.quantumSafe && !oldDevice.quantumSafe && !oldMac.quantumSafe, "quantum-safe by the group chosen alone, never by what was offered")
+check(hybrid.deviceOffered && !oldDevice.deviceOffered && oldMac.deviceOffered, "whether the device offered the hybrid, by its own hello")
+eq(exchange(offered: [0x11EC], chose: nil), nil, "a ServerHello without a share: not known")
+eq(exchange(offered: [0x11EC], chose: 0x11EC, failure: "an alert"), nil, "hellos that did not both pass: not known, whatever was read")
+eq(KeyExchange(TLSHello.Observation(client: nil, server: .init(group: 0x11EC, isRetry: false, version: 0x0304, size: 1))), nil, "no ClientHello: not known")
+let onMac = KeyExchange.Side.mac(device: "Kitchen iPad"), onDevice = KeyExchange.Side.device(mac: "Studio", device: "iPhone")
+for system in [14, 26, 27] {
+    eq(hybrid.line(onMac, ownSystem: system), "Quantum-safe connection", "the Mac's line, macOS \(system), hybrid")
+    eq(hybrid.line(onDevice, ownSystem: system), "Quantum-safe connection", "the device's line, iOS \(system), hybrid")
+}
+eq(oldDevice.line(onMac, ownSystem: 26), "Encrypted, not quantum-safe: needs iOS 26 or later on Kitchen iPad", "the Mac's, an older device")
+eq(oldMac.line(onMac, ownSystem: 15), "Encrypted, not quantum-safe: needs macOS 26 or later on this Mac", "the Mac's, an older Mac")
+eq(oldDevice.line(onMac, ownSystem: 25), "Encrypted, not quantum-safe: needs iOS 26 or later on Kitchen iPad and macOS 26 or later on this Mac", "the Mac's, both older")
+eq(oldMac.line(onMac, ownSystem: 26), "Encrypted, not quantum-safe", "the Mac's, both new enough and still classical: no system to blame")
+eq(oldMac.line(onDevice, ownSystem: 26), "Encrypted, not quantum-safe: needs macOS 26 or later on Studio", "the device's, an older Mac")
+eq(oldDevice.line(onDevice, ownSystem: 18), "Encrypted, not quantum-safe: needs iOS 26 or later on this iPhone", "the device's, an older device")
+eq(oldDevice.line(onDevice, ownSystem: 27), "Encrypted, not quantum-safe", "the device's, new enough and still classical: no system to blame")
+eq(hybrid.statsLine, "Key exchange X25519MLKEM768 \u{00B7} quantum-safe", "Stats for Nerds, hybrid")
+eq(oldDevice.statsLine, "Key exchange X25519 \u{00B7} not quantum-safe", "Stats for Nerds, classical")
+
 print(failures == 0 ? "tls-hello (pure): all passed" : "tls-hello (pure): \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

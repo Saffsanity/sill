@@ -1,10 +1,11 @@
-"""Mutants of Sources/StreamProtocol/TLSHello.swift (the pure half catches them) and
+"""Mutants of Sources/StreamProtocol/TLSHello.swift and KeyExchange.swift (the pure half catches them) and
 TLSGroupObserver.swift (the live half): each changes the file in one place, is compiled with its half
 by build.sh and must make it fail. usage: mutants.py ROOT"""
 import os, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 HELLO = "Sources/StreamProtocol/TLSHello.swift"
 OBSERVER = "Sources/StreamProtocol/TLSGroupObserver.swift"
+EXCHANGE = "Sources/StreamProtocol/KeyExchange.swift"
 MUTANTS = [
     # name, file, half, old, new
     ("TH1 the retry's random one bit off", HELLO, "pure", "0xCF, 0x21, 0xAD, 0x74", "0xCF, 0x20, 0xAD, 0x74"),
@@ -32,6 +33,17 @@ MUTANTS = [
     ("TO3 output consumed, not written", OBSERVER, "live", "return 0   // nothing consumed: written as it is below", "return buffer?.count ?? 0"),
     ("TO4 no report", OBSERVER, "live", "options[reportKey] = Box(report)", "options[reportKey] = nil"),
     ("TO5 reported before the ServerHello", OBSERVER, "live", "if o.isSettled { send(o, framer) }", "if o.client != nil { send(o, framer) }"),
+    ("TO6 a connection's hellos not kept", OBSERVER, "live", "        box?.keep(o, framer.remote)\n", ""),
+    ("TO7 an accepted connection takes another's", OBSERVER, "live", "guard dialed, let last = seen.last?.observation,", "guard let last = seen.last?.observation,"),
+    ("TO8 attempts that disagree still answer", OBSERVER, "live", "seen.allSatisfy({ KeyExchange($0.observation) == KeyExchange(last) }) else", "!seen.isEmpty else"),
+    ("TO9 a port's older connection first", OBSERVER, "live", "            seen.removeAll { $0.remote == name }      // a port used again: the newer connection's\n            seen.append((name, o))", "            seen.insert((name, o), at: 0)"),
+    ("TO10 kept without end", OBSERVER, "live", "if seen.count > Self.kept {", "if seen.count > 1 << 20 {"),
+    ("KE1 quantum-safe because offered", EXCHANGE, "pure", "quantumSafe = TLSHello.isPostQuantum(g)", "quantumSafe = client.groups.contains(where: TLSHello.isPostQuantum)"),
+    ("KE2 offered because chosen", EXCHANGE, "pure", "deviceOffered = client.groups.contains(where: TLSHello.isPostQuantum)", "deviceOffered = TLSHello.isPostQuantum(g)"),
+    ("KE3 this Mac blamed whatever it runs", EXCHANGE, "pure", "if ownOld { needs.append(\"macOS", "if true { needs.append(\"macOS"),
+    ("KE4 this device blamed whatever it runs", EXCHANGE, "pure", "if !deviceOffered, ownOld {", "if !deviceOffered {"),
+    ("KE5 the Mac blamed for a device that offered nothing", EXCHANGE, "pure", "if deviceOffered { needs.append(\"macOS", "if true { needs.append(\"macOS"),
+    ("KE6 a classical connection called safe", EXCHANGE, "pure", "guard !quantumSafe else { return Self.safe }", "guard quantumSafe else { return Self.safe }"),
 ]
 caught = 0
 for name, rel, half, old, new in MUTANTS:

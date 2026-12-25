@@ -44,7 +44,11 @@ extension StreamClient {
         guard always || now != macTrustSaid else { return }
         let was = macTrustSaid
         macTrustSaid = now
-        if let c = connection { sessionLink.prove(c, now != nil) }
+        if let c = connection {
+            sessionLink.prove(c, now != nil)
+            // A connection that has just become the session's: what its own handshake agreed on.
+            if always { keyExchange = TLSGroupObserver.keyExchange(of: c, dialed: true) }
+        }
         guard connection != nil else { return }
         #if DEBUG
         if now != was || always { print("trust: this session's Mac is \(now.map { "\($0), by its key" } ?? "not one this device paired with")") }
@@ -73,6 +77,7 @@ extension StreamClient {
     /// The session is over, or another begins: nothing of its Mac is known.
     func sessionKeyForgotten() {
         sessionKey = nil
+        keyExchange = nil
         settingsAsSent = nil
         macTrustSaid = nil
         SharedSwitches.sessionEnded(self)

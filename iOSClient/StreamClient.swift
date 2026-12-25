@@ -147,6 +147,11 @@ final class StreamClient: ObservableObject {
     /// the frame rate request and the slow-link callout); nil at home and while disconnected. Set at
     /// its first window list, with `connected`.
     @Published var remoteRoute: RemoteRoute?
+    /// Whether the session's connection is quantum-safe, as this device's own observer read its two hellos (KeyExchange;
+    /// docs/post-quantum-plan.md, step 2): the panel's header and Stats for Nerds say it. Read as the connection becomes the
+    /// session's (`macTrustChanged`); nil between sessions, on a plain connection and where the hellos were not read. Never
+    /// acted on.
+    @Published var keyExchange: KeyExchange?
 
     // Remote access (StreamClient+Remote.swift). Published on main; the DEBUG harness seeds them.
     /// The Macs this device paired with (SavedMacs), persisted in `SavedMacs.defaultsKey`.

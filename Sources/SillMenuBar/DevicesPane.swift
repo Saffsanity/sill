@@ -44,6 +44,7 @@ struct LiveDevicesPane: View {
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
                     connectionTest: model.coordinator?.status.snapshot.connectionTest,
+                    keyExchanges: model.coordinator?.status.snapshot.keyExchanges ?? [:],
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
                                                  rename: { model.renameDevice($0, to: $1) },
@@ -120,6 +121,10 @@ struct DevicesPane: View {
     var accessibility = true
     /// The last Connection Test a device ran with this Mac.
     var connectionTest: ConnectionTestNote?
+    /// Of each paired device connected now, by its id: whether its connection is quantum-safe (KeyExchange).
+    var keyExchanges: [String: KeyExchange] = [:]
+    /// This Mac's own major system version, for that line (fixed in the previews).
+    var system = KeyExchange.thisSystem
     let actions: Actions
     /// "Last connected 2 minutes ago" counts from here (fixed in the previews).
     var now: Date?
@@ -267,6 +272,7 @@ struct DevicesPane: View {
             }
             ForEach(status.paired) { device in
                 PairedDeviceRow(device: device, now: now,
+                                security: keyExchanges[device.id]?.line(.mac(device: device.name), ownSystem: system),
                                 remove: {
                                     // Said only once the keychain kept it: otherwise the device
                                     // would be trusted again at the next launch.
@@ -292,11 +298,13 @@ struct DevicesPane: View {
 }
 
 /// One paired device: its name (double-click to rename: Return saves, Esc cancels), how it paired,
-/// when and how it last connected (at home or from away), and Remove, with no confirmation since
-/// it only takes access away.
+/// when and how it last connected (at home or from away), while it is connected whether its connection is
+/// quantum-safe (`security`, KeyExchange.line; docs/post-quantum-plan.md, step 2), and Remove, with no
+/// confirmation since it only takes access away.
 struct PairedDeviceRow: View {
     let device: PairedDeviceSummary
     let now: Date?
+    var security: String?
     let remove: () -> Void
     let rename: (String) -> Void
     var useOwnName: () -> Void = {}
@@ -326,6 +334,7 @@ struct PairedDeviceRow: View {
                     .modifier(UseOwnNameAction(title: device.useOwnTitle, action: useOwnName))
             }
             Text(Self.detail(device, now: now ?? Date()))
+            if let security { Text(security) }
         }
         .contextMenu {
             Button("Rename\u{2026}") { startEditing() }

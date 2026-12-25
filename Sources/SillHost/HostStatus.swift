@@ -65,6 +65,12 @@ package struct HostStatusSnapshot: Equatable {
         package var microphone: Bool
         /// The Mac refuses its microphone for a minute (MicrophonePolicy.Host.refusedFor): the menu says so.
         package var microphoneRefused = false
+        /// Its key's fingerprint, as `PairedDeviceSummary.id` names a paired device; nil on a plain door.
+        package var pairedID: String?
+        /// Whether its connection's key exchange was quantum-safe, as this Mac's own observer read it (KeyExchange;
+        /// docs/post-quantum-plan.md, step 2): Settings › Devices says it. Nil where the hellos were not read, and on a
+        /// plain door. Shown, never acted on.
+        package var keyExchange: KeyExchange?
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -125,6 +131,11 @@ package struct HostStatusSnapshot: Equatable {
     /// The last Connection Test with a device (docs/connection-test-plan.md), for Settings › Devices.
     package var connectionTest: ConnectionTestNote?
     package var devices: [Device] = []
+    /// Each connected paired device's key exchange, by its `PairedDeviceSummary.id` (Settings › Devices); two
+    /// connections of one device (a move under way): the later one's.
+    package var keyExchanges: [String: KeyExchange] {
+        devices.reduce(into: [:]) { out, d in if let id = d.pairedID, let k = d.keyExchange { out[id] = k } }
+    }
     package var stream: Stream?
     /// Frames the encoder put out in the last stats second (the stats line's `enc.out`).
     package var encodedFPS = 0

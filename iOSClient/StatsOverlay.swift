@@ -209,6 +209,7 @@ final class StatsSampler: ObservableObject {
             f.route = client.route?.word
             f.macSide = StatsForNerds.MacSide(cameInOn: client.settings.host?.cameInOn)
         }
+        f.keyExchange = client.keyExchange?.statsLine
         f.roundTrip = s?.rtt.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.jitter = s?.jitterMs
         f.received = s?.received ?? 0
@@ -301,6 +302,7 @@ final class StatsSampler: ObservableObject {
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }
         f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_300_000
+        f.keyExchange = (MockCatalog.keyExchange() ?? .sample(offered: true, chosen: true)).statsLine
         f.macName = UserDefaults.standard.string(forKey: "SillMockMacName") ?? "Mac mini"
         f.macModel = "Mac16,10"; f.macOS = "27.2.1"; f.macSill = "0.7.1"
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
