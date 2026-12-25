@@ -402,9 +402,9 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     }
 
     /// The mode of a device that never chose one, with a Mac that has native touch. Noah, 2026-12-25: "Native touch should be
-    /// the default. Once we test the lock screen, of course." So once his test has passed, this one line becomes `.native`
-    /// (and the check's and its mutant's line with it).
-    static let defaultWhereOffered: TouchMode = .direct
+    /// the default. Once we test the lock screen, of course." His test of that day passed (real touches on the main display
+    /// and on the Virtual Desktop; at the lock screen they reach the lock screen alone, and he keeps them there).
+    static let defaultWhereOffered: TouchMode = .native
 
     /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
     static func offersNative(_ mac: Int?) -> Bool { mac != nil }

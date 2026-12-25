@@ -31,7 +31,7 @@ MUTANTS = [
     ("on macOS 27.2", P, "static let macOS = (major: 27, minor: 3)", "static let macOS = (major: 27, minor: 2)"),
     ("without the approval", P, "        if !mac.entitled { return .notApproved }\n", ""),
     ("without Accessibility", P, "        if !mac.accessibility { return .noAccessibility }\n", ""),
-    ("on the lock screen", P, "        if mac.lock == .screenLocked { return .locked }\n", ""),
+    ("a lock keeps the finger", P, "return (locked ? takeBack() : []) + settle()", "return settle()"),
     ("for another user", P, "        if mac.lock == .offConsole { return .otherUser }\n", ""),
     ("on a darkened screen", P, "        if mac.dark { return .darkened }\n", ""),
     ("with nothing shown", P, "        if !shown { return .nothingShown }\n", ""),
@@ -88,7 +88,7 @@ MUTANTS = [
     ("a finger that leaves without a word", D, "        gone.end = cancelled ? Finger.cancel : Finger.up\n", ""),
     ("iOS's cancel sent as a lift", D, "cancelled ? Finger.cancel : Finger.up", "Finger.up"),
     # Touch Mode
-    ("Native Touch the default before the test", T, "static let defaultWhereOffered: TouchMode = .direct", "static let defaultWhereOffered: TouchMode = .native"),
+    ("Direct Touch the default again", T, "static let defaultWhereOffered: TouchMode = .native", "static let defaultWhereOffered: TouchMode = .direct"),
     ("a third choice with every Mac", T, "offersNative(mac) ? allCases : [.direct, .trackpad]", "allCases"),
     ("Native Touch with a Mac that has none", T, "return mode == .native && !offersNative(mac) ? .direct : mode", "return mode"),
     ("a stray value is Native Touch", T, "TouchMode(rawValue: raw) ?? .direct\n        return", "TouchMode(rawValue: raw) ?? .native\n        return"),

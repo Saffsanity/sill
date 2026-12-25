@@ -545,7 +545,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")
     check(l.files == nil && !json(l).contains(#""files""#), "\(rd): no files (a device offers none)")
     check(l.sync == nil && !json(l).contains(#""sync""#), "\(rd): no sync (a device lists nothing)")
-    check(l.nativeTouch == nil && !json(l).contains("nativeTouch"), "\(rd): no nativeTouch (a device's fingers go as Direct Touch's)")
+    check(rd == .screenLocked ? l.nativeTouch == 2 : l.nativeTouch == nil && !json(l).contains("nativeTouch"), "\(rd): nativeTouch at the lock screen alone (a paired device's fingers land there; off console they go as Direct Touch's)")
     check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
     check(l.appDates == nil && !json(l).contains("appDates"), "\(rd): no appDates (a device asks for none)")
     check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")

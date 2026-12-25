@@ -121,7 +121,7 @@ check(why { $0.on = false } == .off, "off")
 for (v, no) in [((27, 2), P.No.oldMacOS), ((26, 9), .oldMacOS), ((27, 3), nil), ((27, 4), nil), ((28, 0), nil)] as [((Int, Int), P.No?)] { check(why { $0.macOS = v } == no, "macOS \(v)") }
 check(why { $0.entitled = false } == .notApproved, "no approval")
 check(why { $0.accessibility = false } == .noAccessibility, "no Accessibility")
-check(why { $0.lock = .screenLocked } == .locked && why { $0.lock = .offConsole } == .otherUser, "never while locked, nor for another user")
+check(why { $0.lock = .screenLocked } == nil && why { $0.lock = .offConsole } == .otherUser, "at this Mac's lock screen too (Noah, 2026-12-25); never for another user")
 check(why { $0.dark = true } == .darkened, "not while Sill keeps the screen dark")
 check(why(shown: false) == .nothingShown && why(on: nil) == .noDisplay, "nothing shown; on no display")
 check(why(on: target("not one")) == .noDisplay && why(on: target(w: 0)) == .noDisplay && why(on: target(h: 0)) == .noDisplay, "a display with no usable label or no size")
@@ -129,8 +129,8 @@ var turned = target(); turned.rotation = 90
 check(why(on: turned) == .turned, "a turned display"); turned.rotation = 360
 check(why(on: turned) == nil, "a whole turn is none")
 check(why(refused: [uuidA]) == .refused && why(refused: [uuidB]) == nil, "refused for that display alone")
-check(why { $0.on = false; $0.entitled = false; $0.lock = .screenLocked } == .off && why({ $0.lock = .screenLocked }, shown: false) == .locked, "the first reason said")
-for no in P.No.allCases where ![.off, .locked, .otherUser, .nothingShown].contains(no) { check(no.words.contains("Direct Touch"), "\(no) says what devices use") }
+check(why { $0.on = false; $0.entitled = false; $0.lock = .screenLocked } == .off && why({ $0.lock = .offConsole }, shown: false) == .otherUser && why({ $0.lock = .screenLocked }, shown: false) == .nothingShown, "the first reason said")
+for no in P.No.allCases where ![.off, .otherUser, .nothingShown].contains(no) { check(no.words.contains("Direct Touch"), "\(no) says what devices use") }
 
 // MARK: Where a finger lands
 
@@ -254,7 +254,16 @@ under("another display", { $0.update(shown: true, target: target(uuidB)) })
 under("the display's new size", { $0.update(shown: true, target: target(w: 1200)) }, stays: true)
 under("another window on it", { $0.sourceChanged() }, stays: true)
 under("nothing shown", { $0.update(shown: false, target: nil) })
-under("a lock", { var m = good; m.lock = .screenLocked; return $0.update(m) })
+under("a lock", { var m = good; m.lock = .screenLocked; return $0.update(m) }, stays: true)
+do {   // At the lock screen (Noah, 2026-12-25): the touchscreen is there, a finger lands, and the unlock takes it back.
+    var s = ready(); var m = good; m.lock = .screenLocked
+    _ = s.update(m)
+    check(s.isReady && s.why == nil, "locked: the touchscreen stays")
+    check(reports(s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: full, at: 1)).count == 1 && s.down.count == 1, "a finger lands at the lock screen")
+    let e = s.update(good)
+    check(Array(reports(e).prefix(2)) == [[R(id: 1, x: 0.5, y: 0.5, state: .cancelled)], [R(id: 1, x: 0.5, y: 0.5, state: .lifted)]] && s.down.isEmpty && !e.contains(.remove) && s.isReady,
+          "an unlock: taken back, and the touchscreen stays")
+}
 under("another user", { var m = good; m.lock = .offConsole; return $0.update(m) })
 under("Darken", { var m = good; m.dark = true; return $0.update(m) })
 under("the switch", { $0.update(off) })
@@ -335,7 +344,7 @@ check(reports(e) == [[R(id: 1, x: 0.4, y: 0.4, state: .lifted)]] && s.down.isEmp
 
 // MARK: Touch Mode
 
-check(TouchMode.defaultWhereOffered == .direct, "the default stays Direct Touch until Noah's lock screen test")
+check(TouchMode.defaultWhereOffered == .native, "the default is Native Touch where a Mac has it (Noah's lock screen test, 2026-12-25)")
 check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.native, .direct, .trackpad], "a third choice only with a Mac that has it, the first")
 check(TouchMode.stored("native") == .direct && TouchMode.stored("native", mac: 0) == .native, "Native Touch only with a Mac that has it")
 check(TouchMode.stored(nil) == .direct && TouchMode.stored(nil, mac: 2) == TouchMode.defaultWhereOffered && TouchMode.stored("", mac: 2) == TouchMode.defaultWhereOffered, "nothing chosen")

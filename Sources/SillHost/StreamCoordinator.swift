@@ -791,6 +791,8 @@ package final class StreamCoordinator {
     let nativeTouch: NativeTouchHub
     /// What the window list says of it: nil while it is not turned on.
     private var nativeTouchSaid: Int?
+    /// The lock's reading at the last push to NativeTouchHub (`pushNativeTouch`).
+    private var nativeTouchLock: LockPolicy.Reading = .unlocked
     /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
     private var touching: [ObjectIdentifier: (at: CFAbsoluteTime, x: Double, y: Double, one: Bool)] = [:]
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
@@ -3423,8 +3425,9 @@ package final class StreamCoordinator {
         case .clipboard:
             request = LockPolicy.clipboardRequest(clip)
         case .touches:
-            // Fingers: nothing lands while locked, whoever's (the touchscreen is gone: NativeTouchPolicy).
-            return .refuse(.input)
+            // Fingers are input as kind 8 is: a paired session's land at a locked screen (Noah, 2026-12-25), nobody's off
+            // console. Nothing of them lets anything go: a lock takes the touches back (NativeTouchState.update).
+            request = .input(letsGo: false)
         case .dictatedBreak:
             // Typing, as kind 8's text is: from whom the reading lets type, and nothing of it lets anything go.
             request = .input(letsGo: false)
@@ -9205,7 +9208,9 @@ package final class StreamCoordinator {
     private func pushNativeTouch() {
         let on = nativeTouch.testHook != nil || (isSillApp && UserDefaults.standard.bool(forKey: NativeTouchPolicy.key))
         guard on || nativeTouchSaid != nil else { return }
-        if lockReading.locked { touching = [:] }        // what lifts while locked is not heard
+        // A lock, an unlock, another user: the touches were taken back, so what lifts after it is no tap of ours.
+        if lockReading != nativeTouchLock || lockReading == .offConsole { touching = [:] }
+        nativeTouchLock = lockReading
         let v = ProcessInfo.processInfo.operatingSystemVersion
         nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
                                                  entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),

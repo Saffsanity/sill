@@ -20,7 +20,7 @@ pull request #565; no agent makes a touchscreen on his Mac).
 ## The fallback
 
 Whenever there can be no touchscreen the list says 0 and the device's next stroke is Direct Touch, by itself. The log says
-why: macOS before 27.3, no approval in this version, no Accessibility, the Mac locked or another user's, its screen
+why: macOS before 27.3, no approval in this version, no Accessibility, another user on the Mac's screen, its screen
 darkened, a window on no display, a display that is turned, or macOS not taking the touchscreen within 3 s (no event service, or
 the display never says it takes touches), after which that display is not tried again until Sill opens again.
 
@@ -28,7 +28,10 @@ the display never says it takes touches), after which that display is not tried 
 
 - **Whatever changes under a finger takes the touch back** (a cancel, then its lift), never lifts it: a lift would be a tap on
   whatever is there now. That finger then counts for nothing until it has left the glass.
-- **Gone while locked**, whatever the lock screen trial says: the touchscreen is removed at the lock and made again after.
+- **It stays at the lock screen** (Noah, 2026-12-25, after his lock screen trial: "I want to be able to use the touch
+  functionality on the lock screen. Don't remove it."). A paired device's fingers land on the lock screen as its clicks and
+  keys do; a lock and an unlock take back what is down. Off console (another user, the login window) there is none.
+  The first build removed it at the lock; that rule is gone from NativeTouchPolicy, LockPolicy's list and the coordinator.
 - **One device's fingers at a time**, since macOS would take two devices' fingers for one hand's gesture.
 - **Paired devices alone.** A touchscreen reaches further than a posted click.
 - **Not while Darken this Mac's screen is up:** it lights the screen at the first input that is not a device's, and a
@@ -40,13 +43,23 @@ the display never says it takes touches), after which that display is not tried 
 
 ## Once Noah's trials pass
 
-1. The default (his word): `TouchMode.defaultWhereOffered` in iOSClient/PointerPresence.swift from `.direct` to `.native`;
-   with it the check's line "the default stays Direct Touch …" and its mutant "Native Touch the default before the test".
+1. DONE 2026-12-25: the default (his word) is Native Touch where a Mac has it (`TouchMode.defaultWhereOffered`), with the
+   check's line and its mutant turned round.
 2. The hidden switch: `NativeTouchPolicy.key` gives way to a switch in Settings › Streaming (its words and default are his).
 3. If "touches land OFF" on the Virtual Desktop by the ratio of its size to its backing:
    `NativeTouchPolicy.spansBacking` to true.
-4. If touches reach the lock screen: nothing to change, since the touchscreen is gone while locked. If one kept through the lock
-   does something unexpected, that is a reason to look again at how soon it goes.
+4. DONE 2026-12-25: touches reach the lock screen, and he keeps them there (above).
+
+## Noah's trials, 2026-12-25 (his Mac, macOS 27.3.1; reports in the test app's folder, .build/touchprobe/reports)
+
+- **Real touches**, on the main display and on Sill's Virtual Desktop: a tap, a drag, a two-finger pinch, five taps (5 of 5
+  on the aim, 0 pt off) and a touch taken back (no tap). The pointer did not move. Made in 0.02 s, gone cleanly.
+- **Making a touchscreen needs the permission to post events** (on 27.3: Privacy & Security › System & App Protection
+  Override, Override System Protections). Without it IOHIDUserDeviceCreateWithProperties returns nothing, as in his first
+  run. Sill for Mac has it already; controllers never needed it. Whether Choose Apps is enough: not tried.
+- **Locked:** macOS marks each contact locked and gives it to the lock screen's own process; no app gets one (0 touch
+  updates in the test app's window, 11 a tap unlocked). He saw the text cursor leave the password field as the taps began,
+  and about 25 s after the lock his Apple Watch unlocked the Mac; whether the taps asked the watch is not known.
 
 ## Verified, and not
 

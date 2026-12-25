@@ -14,7 +14,8 @@ gone: the device leaves with a finger down: taken back, then the touchscreen rem
 refuse: macOS turns the touchscreen away: the list says 0, the log says why, and no report is made.
 cannot: a build that can't: 0 and why.
 off: without the hook, as every Mac today: the list says nothing, and kind 57 changes nothing.
-locked: the lists say nothing, the finger down is taken back and the touchscreen goes."""
+locked: at the lock screen native touch stays (Noah, 2026-12-25): the lists still say it, and the finger down as the lock
+comes is taken back."""
 import json, os, re, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,9 +115,9 @@ def main():
     lines, text, said = play(out, "locked", 9, [(2.0, {"on": True})] + held, {**log, "SILL_TEST_LOCKED_FILE": flag}, during=lock)
     lists = [l for l in text.splitlines() if "locked=1" in l]
     got = reports(lines)
-    verdict(bool(lists) and all("nativeTouch=" not in l for l in lists), f"locked: its lists say nothing of it ({len(lists)} locked lists)")
-    verdict(got == ["1 down 0.5000,0.5000", "1 cancelled 0.5000,0.5000", "1 lifted 0.5000,0.5000"] and any("touchscreen removed" in l for l in lines),
-            f"locked: the finger is taken back and the touchscreen goes: {got}")
+    verdict(bool(lists) and all("nativeTouch=" in l for l in lists), f"locked: its lists still say it ({len(lists)} locked lists)")
+    verdict(got == ["1 down 0.5000,0.5000", "1 cancelled 0.5000,0.5000", "1 lifted 0.5000,0.5000"],
+            f"locked: the finger down as the lock comes is taken back, and counts for nothing until it leaves: {got}")
 
     print(f"{sum(verdicts)} of {len(verdicts)} ok")
     return 0 if all(verdicts) else 1

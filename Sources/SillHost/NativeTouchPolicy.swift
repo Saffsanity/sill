@@ -22,7 +22,7 @@ struct NativeTouchPolicy {
 
     /// Why not, for the log and the window list. In the order they are looked at.
     enum No: String, Equatable, CaseIterable {
-        case off, oldMacOS, notApproved, noAccessibility, locked, otherUser, darkened, nothingShown, noDisplay, turned, refused
+        case off, oldMacOS, notApproved, noAccessibility, otherUser, darkened, nothingShown, noDisplay, turned, refused
 
         /// The log's words, after "Native Touch: ".
         var words: String {
@@ -31,7 +31,6 @@ struct NativeTouchPolicy {
             case .oldMacOS: return "this Mac needs macOS \(NativeTouchPolicy.macOS.major).\(NativeTouchPolicy.macOS.minor) or later. Devices use Direct Touch."
             case .notApproved: return "this version of Sill does not carry Apple’s approval for it. Devices use Direct Touch."
             case .noAccessibility: return "Sill needs Accessibility for it. Devices use Direct Touch."
-            case .locked: return "not while this Mac is locked."
             case .otherUser: return "not while another user is on this Mac’s screen."
             case .darkened: return "not while this Mac’s screen is darkened. Devices use Direct Touch."
             case .nothingShown: return "nothing is shown to a device."
@@ -89,7 +88,8 @@ struct NativeTouchPolicy {
         if (mac.macOS.major, mac.macOS.minor) < (macOS.major, macOS.minor) { return .oldMacOS }
         if !mac.entitled { return .notApproved }
         if !mac.accessibility { return .noAccessibility }
-        if mac.lock == .screenLocked { return .locked }
+        // At this Mac's lock screen it stays (Noah, 2026-12-25, after his lock screen trial: "I want to be able to use the touch
+        // functionality on the lock screen. Don't remove it."): a paired device's fingers land there as its clicks and keys do.
         if mac.lock == .offConsole { return .otherUser }
         if mac.dark { return .darkened }
         if !shown { return .nothingShown }
@@ -140,7 +140,8 @@ package enum NativeTouchSettings {
 /// - One device's fingers at a time: the first to touch has it until its last finger is gone, and another device's
 ///   fingers, or one's own that were down when the touches were taken back, count for nothing until they have all left.
 /// - Whatever ends the touchscreen under a finger takes the touches back first (a cancel, then the lift), so nothing is
-///   clicked and nothing stays held: another display, a lock, Darken, the switch, the device gone, its silence.
+///   clicked and nothing stays held: another display, another user, Darken, the switch, the device gone, its silence. A lock and
+///   an unlock take the touches back too, and the touchscreen stays: fingers land on the lock screen.
 struct NativeTouchState {
     typealias Session = ObjectIdentifier
     typealias Report = TouchscreenReports.Finger
@@ -182,8 +183,10 @@ struct NativeTouchState {
         guard new != mac else { return [] }
         // Turned off and on again asks macOS afresh.
         if mac.on, !new.on { refused = [] }
+        // The lock screen came up or went under a finger: it was aimed at what was there before.
+        let locked = mac.lock != new.lock
         mac = new
-        return settle()
+        return (locked ? takeBack() : []) + settle()
     }
 
     /// What the devices are shown now: a display (`target`), or something on none.
