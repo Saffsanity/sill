@@ -9,5 +9,7 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
+# The panel's text first, nothing compiled: every switch Settings draws is a setting the search and Favorites know.
+python3 "$here/rules.py" iOSClient/HostSettingsPanel.swift
 swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsFavorites.swift iOSClient/SettingsSearch.swift "$here/main.swift" -o "$out/check"
 "$out/check" iOSClient/HostSettingsPanel.swift iOSClient/SettingsFavoritesView.swift iOSClient/SettingsSearchView.swift

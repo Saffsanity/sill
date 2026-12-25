@@ -265,6 +265,8 @@ check("a row let go is in its new place in the change that lets it go", part(pan
 check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) }"))
 check("what a controller's switch does goes with it, not with its menu", panel.contains("RowName(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
 check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 2)
+check("nor the keyboard of a row's own field, which would stay up over the page that opens",
+      part(panel, "    private func leaveFavorites() {").contains("        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)\n"))
 check("the page follows the newest above the keyboard, its rows never laid out anew for it", panel.contains("DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) }")
       && panel.contains("ClearOfKeyboard(top: addingFavorites ? keyboardTop : nil)") && panel.contains(".frame(minHeight: addingFavorites ? 100_000 : nil)"))
 check("Add a Favorite last and always there, but for Edit", views.contains("ForEach(Array(shown.enumerated()), id: \\.element) { i, setting in cell(i, setting) }\n                if !editing { addRow }\n"))

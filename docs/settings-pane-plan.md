@@ -363,6 +363,9 @@ the menu opens). Before: "a section under full screen that holds favorites"; no 
 - **Its name for good**: the list is kept by a name of the setting's own, never its title, its place or its menu. A name is never
   changed and never given again; one that goes is written down as gone (`Tests/checks/settings-favorites` has them all). A name this
   Sill does not know, from a newer one, is kept and not shown.
+- **A new switch** is a `SettingsMenus.Setting` with a getter of its own (`…Control`) and its case in `control`, `title`, `state`,
+  `notes` and `choices`; its group draws it with `one(_:)`. Written straight into its group, as rows were until 2026-12-25, it would
+  show in its menu and be unknown to the search and to Favorites: `Tests/checks/settings-favorites/rules.py` fails on that.
 - **The list**: this device's own, one for every Mac, in the person's order, no limit, never sent. A favorite whose row is not there
   now (the Mac does not have it, a switch it hangs under is off) is not shown and keeps its place.
 - **Where**: the first screen, under Full Screen, above Disconnect on two pages and above More Settings in one list. Empty, it is

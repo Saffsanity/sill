@@ -2382,8 +2382,11 @@ struct HostSettingsPanel: View {
         withAnimation(pageMotion) { addingFavorites = false }
     }
 
-    /// Another page comes: neither the menu to add from nor Edit goes along, nor the search's keyboard; what is typed in it stays.
+    /// Another page comes: neither the menu to add from nor Edit goes along, nor the search's keyboard, nor that of a row's own field
+    /// (Name, as a favorite or where a search found it): the field stays under the page, or beside it out of sight, and would keep
+    /// the keyboard over what opened. What is typed in the search stays.
     private func leaveFavorites() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         seeking = false
         closeAdding()
         editingFavorites = false
@@ -2691,7 +2694,7 @@ struct HostSettingsPanel: View {
         case .pairDevice: return [pairNote(atHome: remoteRoute == nil && client.sessionAtHomeOverTLS)]
         case .highFrameRateAway: return [StreamFrameRate.awayFootnote(device: device), StreamFrameRate.awayWarning(bitrate: bitrateAway)]
         case .name: return [nameNote]
-        case .keepInBackground: return [BackgroundStay.footnote(mac: mac)]
+        case .keepInBackground: return [keepInBackgroundNote]
         case .unlock: return [UnlockPolicy.Copy.footnote(mac: mac, method: UnlockPasswordStore.availability().method ?? .faceID, device: device)]
         case .appIcon: return [AppIconChoice.Copy.footnote(device: device)]
         case .cameraCorner:
@@ -3012,7 +3015,14 @@ struct HostSettingsPanel: View {
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute {
+                        // The way this connection went, address by address, for a bug report (DialReport, #525): a long
+                        // press, as the version line's Copy.
+                        Footnote(text: "Connected \(r.phrase).")
+                            .contentShape(Rectangle())
+                            .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
+                            .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
+                    }
                 case .reaches:
                     Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
@@ -3037,6 +3047,11 @@ struct HostSettingsPanel: View {
     private func pairNote(atHome: Bool) -> String {
         atHome ? DiscoveryPolicy.HomeCopy.pairThisDeviceAtHome(mac: mac, device: device)
             : "Pair once to reach \(mac) through your VPN or the internet. \(mac) shows a code; scan it with this \(device)."
+    }
+
+    private func copyDial(_ route: RemoteRoute) {
+        client.noteAction()
+        UIPasteboard.general.string = client.copiedDial(route) ?? DialReport.result(connected: route.phrase)
     }
 
     /// With Remote Access off on the Mac: how to reach it away from home.
@@ -3208,7 +3223,13 @@ struct HostSettingsPanel: View {
         Rows {
             one(.keepInBackground)
         }
-        Footnote(text: BackgroundStay.footnote(mac: mac))
+        // Where Sill opens several windows (an iPad, the iPhone Duo), that it keeps one behind the others too (#359).
+        Footnote(text: keepInBackgroundNote)
+    }
+
+    private var keepInBackgroundNote: String {
+        BackgroundStay.footnote(mac: mac)
+            + (UIApplication.shared.supportsMultipleScenes ? WindowSessionPolicy.Copy.staysConnected : "")
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
