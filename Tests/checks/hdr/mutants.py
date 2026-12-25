@@ -48,6 +48,8 @@ M = [
     ("D1 made anew for each device that can't", P, "s.canMake && (s.displayHDR == true || s.everyDevice)", "s.canMake && s.everyDevice"),
     ("D2 made HDR for a device that can't", P, "s.canMake && (s.displayHDR == true || s.everyDevice)", "s.canMake"),
     ("D3 never made anew", P, "s.displayHDR.map { $0 != displayHDR(s) } ?? false", "false"),
+    ("D5 a Mac with no screen: said of an HDR display that Color left", P, "guard s.displayHDR == false, remakes(s) else { return nil }", "guard remakes(s) else { return nil }"),
+    ("D6 a Mac with no screen: said of a display as it should be", P, "guard s.displayHDR == false, remakes(s) else { return nil }", "guard s.displayHDR == false else { return nil }"),
     ("W1 PQ's white at 203 nits", P, "t * 100 / 10_000", "t * 203 / 10_000"),
     ("W2 HLG's white elsewhere", P, "exp((0.75 - c) / a)", "exp((0.63 - c) / a)"),
     ("E1 8 bits", P, "kVTProfileLevel_HEVC_Main10_AutoLevel", "kVTProfileLevel_HEVC_Main_AutoLevel"),

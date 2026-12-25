@@ -115,6 +115,21 @@ check(true, "a display once made as it should be stays")
 var toggled = Seen(choice: .hlg, macCan: true, shown: .sills(hdr: true), displayHDR: true, devices: [.yes])
 toggled.choice = .pq
 check(!P.remakes(toggled) && P.runs(toggled) == .pq, "between two HDR curves the display stays")
+for choice in HDRChoice.offered {
+    for made in [nil, false, true] as [Bool?] {
+        for device in [P.Takes.yes, .no, .waiting] {
+            for canMake in [true, false] {
+                var s = P.Seen(choice: choice, macCan: true, canMake: canMake, displayHDR: made, devices: [device])
+                s.shown = made.map { .sills(hdr: $0) } ?? .none
+                let waits = choice.isOn && made == false && device == .yes && canMake
+                check((P.noScreenLine(s) != nil) == waits, "a Mac with no screen, Color \(choice.rawValue), its display \(String(describing: made)), \(device), can \(canMake): waits \(waits)")
+                if made == true { check(P.runs(s) == (choice.isOn && device == .yes ? choice : .off), "…its HDR display sent in what Color says, at once") }
+            }
+        }
+    }
+}
+check(P.noScreenLine(P.Seen(choice: .pq, macCan: true, displayHDR: false, devices: [.yes]))
+      == "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again).", "its line")
 
 // MARK: White
 

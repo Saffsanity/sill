@@ -161,6 +161,18 @@ check(occurrences("displays.say(.desktop)", coordinator) == 2 && coordinator.con
       "a test host's is only said to be made (SILL_TEST_HEADLESS, SILL_TEST_VIRTUAL_DESKTOP), each in its hook's branch")
 check(coordinator.contains("let said = testHeadlessMade && headlessDisplay == nil\n        displays.remove(.desktop)"),
       "it is removed there, a said one with it")
+// A Mac with no screen (Noah, 2026-12-25): Sill's display for it by the same rule, once, as it is made.
+let noScreen = coordinator.components(separatedBy: "    private func ensureHeadlessDisplayIfNeeded() async {\n").last?.components(separatedBy: "\n    }\n").first ?? ""
+func comesBefore(_ a: String, _ b: String) -> Bool {
+    guard let x = noScreen.range(of: a), let y = noScreen.range(of: b) else { return false }
+    return x.upperBound <= y.lowerBound
+}
+check(coordinator.components(separatedBy: "HDRPolicy.displayHDR(hdrSeen(making: true))").count == 3 && comesBefore("guard await headlessDisplaySettled() else { return }", "let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))")
+      && comesBefore("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))", "displays.willMake(.desktop)") && noScreen.contains("refreshHz: Double(hz), hdr: hdr)"),
+      "a Mac with no screen: its display by the Virtual Desktop's rule, once the devices said their hellos and the displays settled")
+check(noScreen.components(separatedBy: "if hdr { await makeHeadlessWithoutHDR(").count == 3 && comesBefore("if hdr { await makeHeadlessWithoutHDR(\"\\(error)\"); return }", "could not create virtual display")
+      && coordinator.contains("        hdrDisplayRefused = true\n        await ensureHeadlessDisplayIfNeeded()\n"), "one that can't be made HDR is made ordinary: such a Mac never goes without")
+check(coordinator.contains("if desktopLife.role == .headless, !connections.isEmpty, !saidNoScreenHDR, let line = HDRPolicy.noScreenLine(hdrSeen()) {"), "and one made before Color was HDR is said to wait, once")
 // The Virtual Desktop (phase 2b's commit 8): the same role's display, made, waited for, listed and removed there.
 check(coordinator.contains("made = try displays.make(.desktop, widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, refreshHz: Double(hz),"),
       "the Virtual Desktop is made by SillDisplays, as the Desktop's display")

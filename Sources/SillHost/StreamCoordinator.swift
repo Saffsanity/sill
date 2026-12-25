@@ -473,9 +473,11 @@ package final class StreamCoordinator {
     private var testHDRRooms: [(screen: Int, room: Double, at: Double)] = []
     private var testRooms: [UInt32: Double] = [:]
     private var testDisplayHDR: Bool?
+    /// `HDRPolicy.noScreenLine` was said for the display there is, at the Color there is.
+    private var saidNoScreenHDR = false
     /// Whether this Mac can stream HDR at all (HDRPolicy.macCan): looked up once, by a host that could capture one.
     private lazy var hdrMacCan: Bool = {
-        if testHDR { return testVirtualDesktop }
+        if testHDR { return testVirtualDesktop || testHeadlessFile != nil }
         guard appKitLoop, !synthetic else { return false }
         #if arch(arm64)
         let silicon = true
@@ -2160,7 +2162,7 @@ package final class StreamCoordinator {
         // grace (SILL_TEST_VD_GRACE) stays.
         // HDR: the Virtual Desktop made anew for off to on and back. A choice made again is tried again.
         if old.hdr != next.hdr {
-            hdrRefused = false; hdrDisplayRefused = false
+            hdrRefused = false; hdrDisplayRefused = false; saidNoScreenHDR = false
             lookAtHDR()
         }
         if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
@@ -2296,6 +2298,10 @@ package final class StreamCoordinator {
             let asked = VirtualDesktopSize.device(space: vp.map(Self.space)) ?? VirtualDesktopSize.fallback
             let hz = VirtualDesktopSize.rate(screens: deviceScreens, asked: devicesAsk, limit: maxFPS)
             let device = vp == nil ? nil : matched.map { deviceName(id: $0) }
+            // HDR from its first settings, or never in its life: the Virtual Desktop's rule (HDRPolicy). The settle above is longer
+            // than a device's hello takes.
+            let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))
+            saidNoScreenHDR = false
             // The guard's marker from just before the private calls until Sill has lived with the display, or it failed (#380;
             // SillDisplays: `make`'s throw, `waitUntilUp`, a test host's `say`).
             displays.willMake(.desktop)
@@ -2303,6 +2309,7 @@ package final class StreamCoordinator {
                 // TEST ONLY: said, never made (SillDisplays.say); listed as Sill's from now on (`displaysNow`), at the size and
                 // rate a Mac's would be asked for.
                 displays.say(.desktop)
+                testDisplayHDR = hdr
                 desktopLife.made(.headless, at: CFAbsoluteTimeGetCurrent())   // a change of the Desktop's display, for the spacing
                 let cameHz = testVirtualDesktopKnobs.madeHz ?? hz       // SILL_TEST_VD_STEPS=made-30: macOS brings it up slower
                 headlessHz = Double(cameHz)
@@ -2311,6 +2318,7 @@ package final class StreamCoordinator {
                                                                     hz: cameHz, knobs: testVirtualDesktopKnobs)
                 catalog.keepsSills = true
                 print(VirtualDesktopSize.createdLine(came: asked, asked: asked, hz: cameHz, id: nil, device: device))
+                if hdr { print("HDR: that display is said to be an HDR one (TEST ONLY).") }
                 status.update { $0.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, hz: cameHz, device: device) }
                 lookAtDisplays(changed: true)
                 return
@@ -2320,8 +2328,9 @@ package final class StreamCoordinator {
                 // Made where every display of Sill's is (SillDisplays): the Desktop's identity ("Sill Desktop", 0x5111,
                 // 0x0002, serial 2: DesktopDisplays.role's `.sillDesktop`).
                 made = try displays.make(.desktop, widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale,
-                                         refreshHz: Double(hz))
+                                         refreshHz: Double(hz), hdr: hdr)
             } catch {
+                if hdr { await makeHeadlessWithoutHDR("\(error)"); return }
                 print("Headless display: could not create virtual display (\(error)).")
                 return
             }
@@ -2339,6 +2348,7 @@ package final class StreamCoordinator {
                 displays.remove(.desktop)
                 desktopLife.removed(at: CFAbsoluteTimeGetCurrent())
                 catalog.keepsSills = false
+                if hdr { await makeHeadlessWithoutHDR("the display never came up"); return }
                 print("Headless display: it never came up (asked \(asked.widthPt)×\(asked.heightPt) @\(asked.scale)× at \(hz) Hz); removed it.")
                 return
             }
@@ -2349,6 +2359,9 @@ package final class StreamCoordinator {
             headlessHz = Double(cameHz)
             headlessRefusedHz = nil
             print(VirtualDesktopSize.createdLine(came: came, asked: asked, hz: cameHz, id: d.displayID, device: device))
+            if hdr {
+                print(HDRPolicy.displayLine("Sill's display for this Mac, which has no screen,", id: d.displayID, reference: VirtualDisplay.isReference, room: VirtualStage.room(of: d.displayID)))
+            }
             status.update { $0.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: came.widthPt, heightPt: came.heightPt, scale: came.scale, hz: cameHz, device: device) }
         }
         await raiseHeadlessRate()
@@ -2361,6 +2374,14 @@ package final class StreamCoordinator {
             if onIt() { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
+    }
+
+    /// The HDR display for a Mac with no screen was not made or never came up (`why`): one line, no HDR display until it is
+    /// chosen again, and the ordinary one it always was in its place, so a Mac with no screen never goes without.
+    private func makeHeadlessWithoutHDR(_ why: String) async {
+        print(HDRPolicy.displayRefusedLine("Sill's display for this Mac, which has no screen, could not be made as an HDR display (\(why))"))
+        hdrDisplayRefused = true
+        await ensureHeadlessDisplayIfNeeded()
     }
 
     /// The rate Sill's headless display should go up to now, else nil (VirtualDesktopSize.raisesHeadlessRate; #561): only
@@ -5669,6 +5690,7 @@ package final class StreamCoordinator {
         desktopLife.removed(at: CFAbsoluteTimeGetCurrent())     // a change of the Desktop's display, for the spacing
         headlessHz = nil
         testVirtualDisplay = nil
+        testDisplayHDR = nil
         status.update { $0.sillDisplay = nil }
         lookAtDisplays(changed: true)
         print(line + (said ? " (TEST ONLY: none was made.)" : ""))
@@ -6674,7 +6696,7 @@ package final class StreamCoordinator {
         s.canMake = hdrCanMake && !hdrDisplayRefused
         s.software = useSoftwareEncoder && !testHDR
         s.shown = hdrShown(source ?? active) ?? .none
-        s.displayHDR = making ? nil : testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr
+        s.displayHDR = making ? nil : synthetic ? testDisplayHDR : headlessDisplay?.hdr
         s.devices = connections.keys.map { id in
             hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) } ?? .no
         }
@@ -6687,6 +6709,7 @@ package final class StreamCoordinator {
         switch source {
         case .none: return HDRPolicy.Shown.none
         case .desktop:
+            if testHDR, testHeadlessFile != nil { return testHeadlessMade ? .sills(hdr: testDisplayHDR == true) : HDRPolicy.Shown.none }
             guard !synthetic || testHDR, let id = desktopStreamDisplay else { return HDRPolicy.Shown.none }
             return hdrShown(on: id)
         case .window(let id):
@@ -6773,6 +6796,10 @@ package final class StreamCoordinator {
         publishHDR()
         guard !switching, !virtualDesktopChanging else { return }
         if HDRPolicy.remakes(hdrSeen()), desktopLife.role == .virtualDesktop { lookAtVirtualDesktop(); if active == .desktop { return } }
+        if desktopLife.role == .headless, !connections.isEmpty, !saidNoScreenHDR, let line = HDRPolicy.noScreenLine(hdrSeen()) {
+            print(line)
+            saidNoScreenHDR = true
+        }
         // The last device leaving ends the stream anyway: never started again for that.
         guard !connections.isEmpty, hdrOwes() else { return }
         Task { @MainActor in
