@@ -47,7 +47,7 @@ Scripts/recording-check/run.sh [case …]   # the recording rig (#284): StreamRe
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_STILL_AFTER=3 SILL_TEST_KEYFRAME_IGNORE=1 .build/release/SillHost --synthetic   # the first keyframe request ignored, as a Mac from before kind 44 ignores every one: the device asks again 4 s later
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_DESKTOP_FAIL=2 .build/release/SillHost --synthetic   # the first 2 Desktop starts fail, as ScreenCaptureKit's did on 2026-10-28 (1: the host's one more try streams; 2: a device asks again 10 s later)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_CAPTURE_STOP='3:-3821,hang*12' .build/release/SillHost --synthetic   # TEST ONLY: the test pattern's next starts follow a script, as macOS's capture can go (SECONDS:CODE runs, then stops by itself with that ScreenCaptureKit code; start:CODE fails; hang never answers, waited 1 s; ok runs; each with *N): the host starts again what streamed 0.25, 1, 2, 4, 8 and 15 s after, then gives up, saying why (CaptureRestart)
-Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|all]   # the restart's gate: synthetic hosts on loopback, each under a minute (~3 min in all; nothing captured, woken or posted)
+Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|away|all]   # the restart's gate: synthetic hosts on loopback, each under a minute (~3 min in all; nothing captured, woken or posted)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_POINTER_PATH=$T/path .build/release/SillHost --synthetic   # a scripted pointer on the test pattern, on 127.0.0.1 alone, never the hardware encoder
 python3 Scripts/sillclient.py PORT 6 desktop --pointer --move=0.25,0.25@3   # each kind 26 as it arrives; input goes only to a --synthetic host
 SILL_TEST_INPUT_LOG=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_POINTER_PATH=$T/path .build/release/SillHost --synthetic   # prints each event a dry run would post ("Test input: key 49 up (none)")
@@ -118,7 +118,7 @@ SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY=- SILL_APP_OUT=$T/Sill.app Scripts/ma
 cd <worktree> && SILL_CAMERA_EXTENSION=1 SILL_RELEASE_DRY_RUN=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_PROVISION_PROFILE=<worktree>/Packaging/embedded.provisionprofile Scripts/make-app.sh --release --install --open   # Noah: the camera's first real try, a Developer ID Sill.app with Sill Camera in /Applications (its profile with the System Extension capability adds com.apple.developer.system-extension.install and com.apple.security.device.camera; every camera build has NSCameraUsageDescription)
 log show --last 30m --style compact --predicate 'subsystem == "me.saffer.sill.mac.camera" OR process == "me.saffer.sill.mac.camera"'   # Noah: Sill Camera's own lines ("Sill Camera … started", "fed by Sill (pid …)", "refused a feed from pid … (reason): …") and CoreMediaIO's inside it; read only
 Scripts/camera-stamp.sh --list arm64 x86_64   # what Sill Camera's stamp covers (docs/camera-plan.md §25); without --list the stamp itself, which make-app.sh writes into the extension and Sill compares at each update. The stamp of an installed copy: /usr/libexec/PlistBuddy -c 'Print :SillCameraStamp' /Library/SystemExtensions/<UUID>/me.saffer.sill.mac.camera.systemextension/Contents/Info.plist
-Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slices, checked (place, Info.plist, Mach service name and app group, entitlements, the camera words, signatures, the app's seal over it), then the same build without SILL_CAMERA_EXTENSION (nothing of Sill Camera in it), each removed; never in /Applications, never activated
+Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slices, checked (place, Info.plist, Mach service name and app group, entitlements, the camera words, signatures, the app's seal over it), then the same build without SILL_CAMERA_EXTENSION (nothing of Sill Camera in it), each removed; never in /Applications, never activated; CI runs it on every pull request
 .build/release/SillMenuBar --synthetic -SillLogFile $T/app.log -deviceCamera 1 -SillCameraDryRun '0.5 approval; 2 complete'   # TEST ONLY: Sill.app's camera in the bare binary: its receiver (Use iPhone and iPad cameras from -deviceCamera or -SillSetAfter '<s> deviceCamera=1'), and Sill Camera's installation and feed as dry runs that ask macOS nothing and never touch CoreMediaIO ("Camera extension (dry run): would ask…", "Camera (dry run): Sill would look…"); -SillCameraDryRun scripts macOS's answers (approval, complete, reboot, replace:A>B, keep:A (Sill keeps the installed build A; follow it with fail:11, macOS's answer to that), fail:N, disabled, enabled, removed, removedreboot (removed once the Mac restarts), removefail:N), and without it the dry run answers as for a build with no Sill Camera inside; `defaults delete SillMenuBar cameraExtensionBuild` after a `complete`
 Scripts/camera-check/encoder.sh $T/device.bin   # TEST ONLY, under heavy.sh: the device's camera stream (CameraStream, CameraEncoder, CameraPattern) on the Mac's VideoToolbox SOFTWARE encoder and decoder, judged frame by frame; epoch 0 written as a fixture sillclient.py's --camera takes (SILL_CAMERA_FIXTURE=$T/device.bin live.py OUT live: the real receiver decodes the device's own frames)
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
@@ -127,8 +127,9 @@ Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
-Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1) and "Sill agents iPad" (iOS 27.0), shut down
+Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
+Scripts/harness-photos.sh Scripts/harness-photos/main-iphone.cases --device iphone --sheet   # the screens a person sees most on an ordinary iPhone, with contact sheets (contact-N.png); main-ipad-mini.cases with --device ipad-mini, main-ipad-pro.cases with --device ipad-pro. `--device ipad` is the iPad Pro
 Scripts/harness-photos.sh Scripts/harness-photos/duo-layout-state.cases   # the Duo folded, bent and turned while the mock runs in its own window (`-SillLayout device`, `--then=S:POSE|hinge=DEG|do=keyboard|photo`), each case's console beside its photo (`--log`)
 Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main   # Stats for Nerds in every pose, both sizes, and the overlay's CPU against the switch off (a case's --cpu=S: the app's CPU over S s after its photo, a share of one core)
 SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
@@ -164,7 +165,7 @@ Scripts/make-app.sh                     # .build/Sill.app, signed with the Apple
 Scripts/make-app.sh --install --open    # Noah: replace /Applications/Sill.app (a running one quits first), launch it
 SILL_UNIVERSAL=1 Scripts/make-app.sh    # .build/Sill.app for Apple silicon and Intel (arm64 and x86_64), as releases are since 0.6.0 (#62): twice the build time
 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' Scripts/make-app.sh --release   # M6
-SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh [--dry-run]   # M6: the notarized download (docs/release-checklist.md)
+SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh [--dry-run]   # M6: the notarized download (docs/release-checklist.md); refused before Apple is asked without Sill Camera inside, or without what lets Sill install it and make game controllers (the profile of 2026-12-23), which --dry-run only warns about
 Scripts/release-ios.sh                  # the iOS app for App Store Connect: archive, export .build/ios/export/Sill.ipa, check it; uploads nothing
 Scripts/release-ios.sh --bump --upload  # Noah: the next build to TestFlight (docs/release-checklist.md, TestFlight; --privacy-report, --print-version); the export and upload stopped past 10 and 15 min and tried once more; --asc PATH: a compiled Scripts/asc.swift to ask App Store Connect before an upload's second try
 Scripts/make-dmg.sh --sign - .build/Sill.app .build/Sill.dmg   # the download's disk image of any build, ad hoc (release.sh makes the real one)
@@ -498,11 +499,17 @@ Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when 
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
 stick pushed and A and RT held, `2` the D-pad up right and R3, `3` a finger on its trackpad, with the console saying which view a
 touch on each control and on the trackpad reaches, `4` one just landed there, its light halfway out; `-SillTouchPadPane drawn` the
+<<<<<<< HEAD
 trackpad's pane as iOS 17 to 25 draw it, on an iOS with Liquid Glass; `-SillTouchPadGlass 1` the whole controller in the system's
 Liquid Glass, a trial (iOS 26 on; docs/game-controller-plan.md §10, "Measuring it"): with either drawing and Stats for Nerds on, a Debug build writes
 `touch pad trial: …` once a minute on the console and to its Library/Caches/touch-pad-trial.txt; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
 caps instead of buttons of their own; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`
 why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
+=======
+trackpad's pane as iOS 17 to 25 draw it, on an iOS with Liquid Glass; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
+caps instead of buttons of their own; `-SillTouchPadNote on|off|notReady|unpaired|full|locked|offConsole|update`
+`on` games have it, so nothing is said; the others why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
+>>>>>>> b6b21e5010368dddfb05a87fd4e1b710d2158396
 how low it goes on its side, `row` without it; `-SillPadDemo 1` a controller of GameController's own making connected and
 held, with `-Sill.gameController 1`; a Debug build says every controller event on the console, "controller: …"; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
@@ -875,7 +882,7 @@ looked at (TourFeatures). `xcrun simctl launch --console-pty` streams the
 console; `--stdout=PATH` writes inside the simulated device's own file system.
 A fake screen wider than the
 simulator but fitting on its side (1133x744 on an upright iPad Pro 13") is
-drawn a quarter turn clockwise; `sips -r 270` the screenshot. One that fits
+drawn a quarter turn clockwise; `sips -r 270` the screenshot (Scripts/harness-photos.sh does, on its iPads and its iPhone). One that fits
 neither way (the Duo's or an iPad's size on an iPhone simulator) is drawn
 scaled down and laid out at its own size ("harness: 710x1000 drawn at 0.62");
 a phone's whole stream screen on that phone (440x894 on an 18 Pro Max, 402x812

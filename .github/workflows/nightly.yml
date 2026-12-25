@@ -11,8 +11,8 @@
 #     ID certificate into a temporary keychain, the notary key into a profile in it, the Developer ID
 #     provisioning profile into Packaging/embedded.provisionprofile (so the identity keychain is the
 #     data-protection one, as in a release), and Scripts/release.sh --nightly --publish: built
-#     universal (SILL_UNIVERSAL=1: Apple silicon and Intel), notarized, stapled and checked as a
-#     release is, as Sill-nightly-<yyyymmdd>-<sha7>.dmg and .zip
+#     universal (SILL_UNIVERSAL=1: Apple silicon and Intel) with Sill Camera inside
+#     (SILL_CAMERA_EXTENSION=1), notarized, stapled and checked as a release is, as Sill-nightly-<yyyymmdd>-<sha7>.dmg and .zip
 #     with their .sha256, on the rolling pre-release "nightly" (never "latest", which the update check
 #     reads; the seven newest nightlies kept). The keychain and the key files are deleted at the end
 #     whatever happened.
@@ -177,7 +177,7 @@ jobs:
     # environment without them gives empty strings: the mode step names what is missing.
     environment: nightly
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 180 # the pure checks took 85 minutes in CI on 2026-12-24; then two builds and Apple, twice
     permissions:
       contents: write # the pre-release "nightly", with this repository's own token
     env:
@@ -186,6 +186,10 @@ jobs:
       # Noah told #62 the next version's download will be: make-app.sh builds both slices with lipo, and
       # release.sh's check_signature checks each one. Releases are universal too from 0.6.0 on (release.yml).
       SILL_UNIVERSAL: '1'
+      # Sill Camera inside, as in a release (Noah, 2026-12-24), signed or ad hoc: the ad hoc build is the one a night
+      # publishes but for its signature. release.sh stops before Apple is asked when it is missing, or when the app
+      # can't install it or make game controllers (the profile).
+      SILL_CAMERA_EXTENSION: '1'
     steps:
       - name: Check out tonight's commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -3,17 +3,17 @@
 # and marks as easy to read over a bright, busy picture (`-SillPictureFill desktop`) as over black; what is held as clear to see
 # (-held: the left stick pushed, A and RT; -dpad: up right, and R3).
 #   Scripts/harness-photos.sh Scripts/harness-photos/pad-glass-duo.cases
-flat-side-bright            -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill desktop
-flat-side-bright-glass      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill desktop -SillTouchPadGlass 1
-flat-side-bright-held       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill desktop -SillTouchPadDemo 1
-flat-side-bright-held-glass -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill desktop -SillTouchPadDemo 1 -SillTouchPadGlass 1
-flat-side-bright-dpad       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill desktop -SillTouchPadDemo 2
-flat-side-bright-dpad-glass -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillPictureFill desktop -SillTouchPadDemo 2 -SillTouchPadGlass 1
-flat-side-dark              -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadDemo 1
-flat-side-dark-glass        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadDemo 1 -SillTouchPadGlass 1
-cover-side-bright           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillPictureFill desktop
-cover-side-bright-glass     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillPictureFill desktop -SillTouchPadGlass 1
-cover-upright               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadDemo 1
-cover-upright-glass         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadDemo 1 -SillTouchPadGlass 1
-flat-upright                -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1 -SillTouchPadDemo 2
-flat-upright-glass          -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1 -SillTouchPadDemo 2 -SillTouchPadGlass 1
+flat-side-bright            -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop
+flat-side-bright-glass      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop -SillTouchPadGlass 1
+flat-side-bright-held       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop -SillTouchPadDemo 1
+flat-side-bright-held-glass -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop -SillTouchPadDemo 1 -SillTouchPadGlass 1
+flat-side-bright-dpad       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop -SillTouchPadDemo 2
+flat-side-bright-dpad-glass -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop -SillTouchPadDemo 2 -SillTouchPadGlass 1
+flat-side-dark              -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 1
+flat-side-dark-glass        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 1 -SillTouchPadGlass 1
+cover-side-bright           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop
+cover-side-bright-glass     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill desktop -SillTouchPadGlass 1
+cover-upright               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 1
+cover-upright-glass         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 1 -SillTouchPadGlass 1
+flat-upright                -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 2
+flat-upright-glass          -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 2 -SillTouchPadGlass 1
