@@ -14,6 +14,9 @@ MUTANTS = [
     ("N2 only large positive ones refused", "        guard v.isFinite, abs(v) < most else { return \"–\" }\n", "        guard v.isFinite, v < most else { return \"–\" }\n"),
     ("N3 megabits of any size", "        guard v.isFinite, v > 0, v < most else { return \"0\" }\n", "        guard v.isFinite, v > 0 else { return \"0\" }\n"),
     ("N4 jitter of any size", "        return j.isFinite && j < most ? Int(j.rounded()) : nil\n", "        return j.isFinite ? Int(j.rounded()) : nil\n"),
+    # HDR
+    ("H1 how bright the screen goes left out", "        if let room = f.room { picture.append(Row(text: room, spoken: room.replacingOccurrences(of: \"×\", with: \" times\"))) }\n", ""),
+    ("H2 its × spoken as by", "spoken: room.replacingOccurrences(of: \"×\", with: \" times\")", "spoken: room.replacingOccurrences(of: \"×\", with: \" by \")"),
     # The ask
     ("A1 asked again every list", "        guard wanted != asked else { return (asked, .none) }\n", ""),
     ("A2 a stop to a Mac that does not read it", "        return (false, hostSends ? .stop : .none)\n", "        return (false, .stop)\n"),
@@ -178,7 +181,18 @@ for name, old, new, *where in MUTANTS:
                         os.path.join(ROOT, "iOSClient/FrameCushion.swift"), os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
+    # The check itself takes a second. One that has not ended in a minute is run once more: on 2026-12-24 a mutant (P5) stood still for
+    # ten minutes and ended the whole run, and by itself ended at once. One that does not end twice never passes the check.
+    r = None
+    for _ in range(2):
+        try:
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=60)
+            break
+        except subprocess.TimeoutExpired: pass
+    if r is None:
+        caught += 1
+        print(f"{name}: caught (it did not end, twice)")
+        continue
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

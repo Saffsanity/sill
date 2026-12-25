@@ -156,6 +156,9 @@ package struct HostStatusSnapshot: Equatable {
     package var sillDisplay: SillDisplay?
     /// The Virtual Desktop: whether this Mac can make it now and why not, and whether the Desktop shows it (phase 2b).
     package var virtualDesktop = VirtualDesktop()
+    /// HDR (HDRPolicy): whether this Mac can stream it, and what it does now.
+    package var hdrAvailable = false
+    package var hdr = HDRState()
     /// The guard for #380 holds (DisplayMakeGuard): Sill stopped while making a display two runs in a row, and makes none
     /// by itself until the person chooses Try Again in Settings › Virtual Display.
     package var displayMakeHeld = false
