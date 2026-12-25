@@ -1325,6 +1325,8 @@ final class StreamClient: ObservableObject {
     /// Bumped by the chip's Cancel while the Photos picker's items still load (`showFilesLocally`): the send
     /// they would lead to is dropped.
     var filesLocalToken = 0
+    /// Active `NSItemProvider` progress handles while dropped items are loading into the outbox.
+    var filesLoadingProgress: [Progress] = []
     /// When this session's transfer last moved (systemUptime): the device's auto-lock stays off meanwhile
     /// (DeviceIdlePolicy.Uses.transfer).
     var lastFileProgressAt: Double?
@@ -1340,6 +1342,7 @@ final class StreamClient: ObservableObject {
         files.onSyncSettled = { [weak self] in DispatchQueue.main.async { self?.tellSyncBoard { $0.settled(now: $1) } } }
         return files
     }()
+    lazy var pictureDrop: PictureDropController = PictureDrop.makeDelegate(for: self)
     /// Why this session's Mac shows nothing of itself (`WindowList.locked`, `offConsole`;
     /// docs/locked-mac-plan.md): its screen is locked, or it is switched to another user. Its lists have no
     /// windows then, it streams a black placeholder, and the Apps drawer and the Settings panel's header

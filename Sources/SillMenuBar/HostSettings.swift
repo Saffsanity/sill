@@ -83,6 +83,7 @@ final class HostSettings {
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
+        static let dropFilesIntoApps = "dropFilesIntoApps"
         static let unlockByDevices = "unlockByDevices"
         static let filesFolder = "filesFolder"
         static let syncFolder = "syncFolder"
@@ -365,6 +366,7 @@ final class HostSettings {
             Key.hdr: base.hdr.rawValue,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
+            Key.dropFilesIntoApps: base.dropFilesIntoApps,
             Key.unlockByDevices: base.unlockByDevices,
             // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
             Key.deviceControllers: base.deviceControllers,
@@ -427,6 +429,7 @@ final class HostSettings {
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
                             shareFiles: defaults.bool(forKey: Key.shareFiles),
+                            dropFilesIntoApps: defaults.bool(forKey: Key.dropFilesIntoApps),
                             filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 },
                             darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
                             darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
@@ -507,6 +510,7 @@ final class HostSettings {
         if config.hdr != old.hdr { defaults.set(config.hdr.rawValue, forKey: Key.hdr) }
         if config.fillPicture != old.fillPicture { defaults.set(config.fillPicture, forKey: Key.fillPicture) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.dropFilesIntoApps != old.dropFilesIntoApps { defaults.set(config.dropFilesIntoApps, forKey: Key.dropFilesIntoApps) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }

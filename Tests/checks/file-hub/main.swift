@@ -162,6 +162,30 @@ do {
     check(rig.last(.done)?.kept == ["empty 2"], "the same name again: empty 2")
 }
 
+// The app drop failed after saving, possibly while the Mac locked. The sender gets one done either way.
+for locked in [false, true] {
+    let rig = Rig(locked ? "drop-locked" : "save-only")
+    let ipad = connection()
+    var context = FileHub.Context()
+    context.share = true; context.folder = rig.folder; context.mac = "Studio"
+    context.peers[ObjectIdentifier(ipad)] = FileHub.Peer(name: "iPad", paired: true)
+    rig.hub.update(context)
+    let why = "app drops are off"
+    rig.hub.onDrop = { [gate = rig.gate] _, _, folder, names, reply in
+        check(listing(folder) == names, "the files are saved before the app drop is decided")
+        if locked { gate.set(.screenLocked) }
+        reply(.refused(why))
+    }
+    let bytes = Data("abc".utf8)
+    rig.offer(.offer(transfer: 9, files: [.init(id: 1, name: "a.pdf", size: 3)], drop: .init(x: 0.5, y: 0.5)), from: ipad)
+    rig.part(1, total: 3, offset: 0, bytes, from: ipad)
+    rig.offer(.end(transfer: 9, file: 1, sha256: sha(bytes)), from: ipad)
+    let reason = locked ? "Studio was locked" : why
+    check(rig.sent.filter { $0.knownOp == .done } == [.done(transfer: 9, kept: ["a.pdf"], place: "Downloads › Sill", dropRefused: reason)],
+          "the saved file, its folder and the reason the Mac did not drop it")
+    check((try? Data(contentsOf: rig.folder.appendingPathComponent("a.pdf"))) == bytes, "a declined drop keeps every byte")
+}
+
 // MARK: - Refusals, in the rule's order, nothing written
 
 do {

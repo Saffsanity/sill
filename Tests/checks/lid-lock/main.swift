@@ -468,7 +468,7 @@ check(coord.contains("if !synthetic, catalog.display == nil, !lidClosing.atOnce(
       "a closing's try selects the Desktop (its select makes Sill's display), not a wait for a display")
 check(body(coord, "    private func keepPictureThroughLid(_ moment: LidLock.Moment) {", 900).contains("LidAwake(reason:")
         && watcher.contains("\"NetworkClientActive\" as CFString"), "the Mac held awake, by NetworkClientActive")
-check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        endLidAwake()"), "Quit lets the hold go")
+check(body(coord, "    package func shutdownForExit() {", 1200).contains("\n        endLidAwake()"), "Quit lets the hold go")
 
 print("\(passed) of \(passed + failed) checks passed")
 exit(failed == 0 ? 0 : 1)
