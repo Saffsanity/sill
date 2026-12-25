@@ -33,8 +33,8 @@ What it does now:
   prints): so a log sent for support has it even when nobody asked.
 Nothing leaves the device otherwise. No Mac's name, address, window or person is in any of it.
 
-Verified 2026-12-25: `Tests/checks/last-close`, 77 checks; its 51 mutants, each pattern found once (their run's result is in the
-pull request). The app builds for the simulator (Debug). On the agents' iPhone simulator (iOS 27.3), one launch ended by a kill
+Verified 2026-12-25: `Tests/checks/last-close`, 79 checks; its 51 mutants: 49 caught, and the other two after
+a case was added for each. The app builds for the simulator (Debug). On the agents' iPhone simulator (iOS 27.3), one launch ended by a kill
 while on the screen: the next launch said it closed by itself, with the time, the version and the system, and so did the one
 after. A first launch said there is none.
 

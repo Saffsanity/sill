@@ -12,6 +12,7 @@ func run(_ pid: Int32 = 7) -> L.Run { L.Run(app: "Sill 0.8.0 (3000)", system: "i
 
 // The network, as iOS says it.
 same("Wi-Fi", L.Link.of(online: true, uses: [.wifi], available: [.wifi, .cellular]), .wifi)
+same("Wi-Fi in use, cellular listed first", L.Link.of(online: true, uses: [.wifi], available: [.cellular, .wifi]), .wifi)
 same("cellular", L.Link.of(online: true, uses: [.cellular], available: [.cellular]), .cellular)
 same("Ethernet", L.Link.of(online: true, uses: [.wired], available: []), .ethernet)
 same("a VPN over cellular", L.Link.of(online: true, uses: [.tunnel], available: [.tunnel, .cellular]), .cellular)
@@ -131,6 +132,7 @@ same("no session, in the background", L.story(with(other, bare), when: at),
      "Closed by itself after t100: Sill 0.8.0 (3000), iOS 27.1, network not known, in the background. No session yet. Too little memory, said 1 time. iOS's report: EXC_BAD_ACCESS.")
 var early = ends(.front); early.connected(.address, now: 201)
 check("connected, no picture", L.story(with(nil, early), when: at).contains("Connected since t201, by address, no picture yet."))
+check("nothing said of memory without a warning", !L.story(with(nil, early), when: at).contains("memory"))
 same("the ways", [L.Way.home, .vpn, .internet, .address].map(\.words), ["at home", "away, through a VPN", "away, over the internet", "by address"])
 same("copied: a run with nothing to tell", L.details(app: "Sill", device: "iPhone18,1, iOS 27.1", now: run(), kept: nil, exits: nil, when: at),
      "Sill\niPhone18,1, iOS 27.1\nNow: network not known\nNever closed by itself")
