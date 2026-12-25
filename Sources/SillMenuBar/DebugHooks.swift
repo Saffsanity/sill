@@ -24,7 +24,7 @@ import StreamProtocol
 ///                                              lockNotAfterUnlockHere, darkenSilencesSpeakers (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
-///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
+///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|90|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,

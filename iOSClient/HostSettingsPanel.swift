@@ -839,7 +839,8 @@ struct HostSettingsPanel: View {
     private var figuresFirst: some View { testRows(.figuresFirst) }
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
-        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, openFigures: openFigures)
+        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac,
+                           frameRates: SettingsChoices.frameRates(offered: client.settings.host?.frameRates), openFigures: openFigures)
     }
 
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.
@@ -1600,19 +1601,28 @@ struct HostSettingsPanel: View {
             }
             RowDivider()
             AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
-                // A Mac-held value such as 90 selects no segment, as on the Mac. 30 only on a Mac that takes it (#489:
-                // HostSettingsState.frameRates); an older one would refuse it.
-                Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
-                    ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
+                // As wide as its words where that fits; on a screen too narrow for four of them, as wide as the row. The
+                // priority: beside the title it is offered all the room there is, not its share with the spacer.
+                ViewThatFits(in: .horizontal) {
+                    ratePicker(shown).fixedSize()
+                    ratePicker(shown)
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
+                .layoutPriority(1)
             }
             if SettingsLook.shown.fullScreenInCard, let fullScreen {
                 RowDivider()
                 fullScreenRow(fullScreen)
             }
         }
+    }
+
+    /// A Mac-held value such as 75 selects no segment, as on the Mac. 30 and 90 only on a Mac that takes them (#489:
+    /// HostSettingsState.frameRates); an older one would refuse them.
+    private func ratePicker(_ shown: StreamSettings) -> some View {
+        Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
+            ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
+        }
+        .pickerStyle(.segmented)
     }
 
     /// Quality's menu. The row shows the quality's name alone ("Extreme"; "12 Mbps" for a bitrate set by hand on

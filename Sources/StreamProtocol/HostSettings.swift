@@ -332,9 +332,10 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// `keyRepeat`.
     public var virtualDesktopState: VirtualDesktopState?
     /// The Frame Rate limits this Mac takes from a device (`SettingsChoices.maxFPS`): from Sill for Mac 0.7.1 on, 30, 60
-    /// and 120 (#489); nil from Macs before, which take 60 and 120 alone and refuse 30. A device offers exactly these
-    /// (`SettingsChoices.frameRates(offered:)`), so it never asks an older Mac for 30; an older device shows a 30 this Mac
-    /// holds as it shows any other value it does not offer: no segment selected. Set after the initializer, as
+    /// and 120 (#489), and 90 from the first with it (2026-12-24); nil from Macs before, which take 60 and 120 alone and
+    /// refuse the others. A device offers exactly these (`SettingsChoices.frameRates(offered:)`), so it never asks an older Mac
+    /// for 30 or 90; an older device shows a 30 or a 90 this Mac holds as it shows any other value it does not offer: no
+    /// segment selected. Set after the initializer, as
     /// `virtualDesktopState`.
     public var frameRates: [Int]?
     /// This connection's microphone (`MicrophoneState`, Microphone.swift): whether the Mac wants its sound
@@ -492,9 +493,10 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
 /// these. The Mac itself can hold other values (a `defaults write`, a launch argument); a device
 /// shows those read-only and can replace them with one of these, never set one itself.
 public enum SettingsChoices {
-    /// Ascending, as the Mac's menu and Settings and a device's Frame Rate row list them. 30 is new in 0.7.1 (#489): a
-    /// host says it takes it in `HostSettingsState.frameRates`.
-    public static let maxFPS = [30, 60, 120]
+    /// Ascending, as the Mac's menu and Settings and a device's Frame Rate row list them. 30 is new in 0.7.1 (#489), 90
+    /// (Noah, 2026-12-24) after it, a step for a Mac whose encoder does not hold 120: a host says which it takes in
+    /// `HostSettingsState.frameRates`.
+    public static let maxFPS = [30, 60, 90, 120]
     /// What a Mac took before it said (`HostSettingsState.frameRates` nil): 60 and 120.
     public static let maxFPSBefore080 = [60, 120]
 

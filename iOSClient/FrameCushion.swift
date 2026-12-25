@@ -35,7 +35,7 @@ extension FramePace {
     /// One second of it.
     struct Even: Equatable {
         /// Refreshes that showed the frame before again, beyond those each frame of this stream has (one at the screen's own
-        /// rate, two for 60 on 120), while the Mac's frames came at the stream's rate; and those of them for which the Mac had
+        /// rate, two for 60 on 120, up to two for 75 and 90 on 120: `Evenness.share`), while the Mac's frames came at the stream's rate; and those of them for which the Mac had
         /// made no frame (it skipped a refresh of its own), which no device can fill.
         var repeats = 0
         var macs = 0
@@ -69,7 +69,7 @@ extension FramePace {
             let apart = stamp - before.stamp
             // Stood still, another session's clock, or a Mac whose clock was set: nothing to say of the time between.
             guard apart >= 0, apart <= Self.still else { last = (refresh, stamp); made = []; return }
-            let period = max(interval, period ?? interval), each = Int((period / interval).rounded())
+            let period = max(interval, period ?? interval), each = Self.share(period / interval)
             let runs = atStreamsRate(period)
             made.append(apart)
             if made.count > Self.run { made.removeFirst() }
@@ -81,6 +81,11 @@ extension FramePace {
             second.macs += min(max(0, steps - each), max(0, Int((apart / interval).rounded()) - each))
             second.longest = max(second.longest ?? 0, Spread.tenth(Double(steps) * interval * 1000))
         }
+
+        /// The most refreshes a frame has by the two rates alone, `apart` refreshes from one frame of the stream to the next.
+        /// Where that is no whole number some frames have one more than others. As a rhythm (90 on 120: one, one and two in
+        /// turn) the two are a frame's share and no repeat; a rare one (75 on 80: every fifteenth frame) is a hitch and counts.
+        static func share(_ apart: Double) -> Int { Int((apart + 0.2).rounded()) }
 
         /// The frames before this one came from the Mac at the stream's rate: a film of 30 in it repeats refreshes by nature.
         private func atStreamsRate(_ period: Double) -> Bool {
@@ -98,7 +103,7 @@ extension FramePace {
 
     /// Gives each frame a refresh of its own, in order: the first it can be ready for (`Lead`), or the one after it where the
     /// frame before has that one. Never later than that, so it holds a frame one refresh at most (8.3 ms at 120 Hz), and one
-    /// frame at most. For a stream slower than the screen (`period`: 60 on 120, 75 on 120) each is as many refreshes after the
+    /// frame at most. For a stream slower than the screen (`period`: 60, 75 and 90 on 120) each is as many refreshes after the
     /// last as the stream's frames are apart, the parts of a refresh kept for the next; it too is held one refresh at most. It starts empty and nothing is held until two frames come for one refresh; from then on a frame that
     /// comes late finds its refresh covered by the held one. A refresh nothing came for empties it, so a still picture, a stall
     /// or a slower stream is never held. While the picture moves it is never let go otherwise: that would cost a frame never

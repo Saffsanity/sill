@@ -67,6 +67,7 @@ MUTANTS = [
     ("D9 Full Screen in the card in c too", L, "var fullScreenInCard: Bool { self == .b }", "var fullScreenInCard: Bool { self == .b || self == .c }"),
     ("D10 c's shortest line first", L, "(1...items.count).reversed().map", "(1...items.count).map"),
     ("D11 every device's note left off", L, "return (parts + [applies]).joined(separator: \" \")", "return parts.joined(separator: \" \")"),
+    ("D30 90 fps said to take twice", L, "fps == 120 ? \"twice\" : fps == 90", "fps >= 90 ? \"twice\" : fps == 90"),
     ("D12 the rate said where this device does not show it", L, "if fps > 60, showsNote == nil {", "if fps > 60 {"),
     ("D13 the cable's note always", L, "if fastLink { parts.append(fastLinkNote) }", "parts.append(fastLinkNote)"),
     ("D14 a line where there is nothing to say", L, "        guard !items.isEmpty else { return [] }\n        switch self {\n        case .current", "        if items.isEmpty { return [\"\"] }\n        switch self {\n        case .current"),

@@ -320,6 +320,12 @@ for limit in [30, 60, 120] {
         check(VDS.rate(screens: [], asked: ask, limit: limit) == 120, "no device yet, \(words): 120 Hz")
     }
 }
+// A limit of 90 (2026-12-24) does not divide 120: the display of a 120 Hz screen refreshes at 90 with it, never at 120 for a stream
+// of 90 ("Let's not waste power unnecessarily"), and every other stays as it was.
+check(VDS.rate(screens: [120], asked: 120, limit: 90) == 90 && VDS.rate(screens: [nil], asked: 120, limit: 90) == 90 && VDS.rate(screens: [60, 120], asked: 120, limit: 90) == 90,
+      "a limit of 90, a 120 Hz screen: 90 Hz")
+check(VDS.rate(screens: [60], asked: 60, limit: 90) == 60, "…a 60 Hz screen: 60, which it asks")
+check(VDS.rate(screens: [120], asked: 60, limit: 90) == 120, "…a 120 Hz screen in Low Power Mode or away, asking 60: 120, every second refresh taken")
 check(VDS.fastest([60, 120]) == 120 && VDS.fastest([120, 60]) == 120 && VDS.fastest([60, 60]) == 60 && VDS.fastest([60, nil]) == 120
       && VDS.fastest([75, 60]) == 75, "several devices: the fastest screen's, one that does not say as 120")
 check(VDS.fastest([240]) == 120 && VDS.fastest([10]) == 24 && VDS.fastest([]) == 120 && VDS.fastest([nil]) == 120, "…held to 24 to 120")
@@ -1094,6 +1100,15 @@ check(want([120], left: [60], has: 60) == 120, "a faster screen come: its rate a
 let duoLife = [(120, 30), (120, 60), (120, 120), (60, 120), (60, 30), (120, 120)].map { VDS.rate(choice: 0, screens: [120], asked: $0.0, limit: $0.1) }
 check(duoLife.allSatisfy { VDS.rateStep(wanted: $0, asked: duoLife[0], locked: false, busy: false) == .nothing } && duoLife[0] == 120,
       "Noah's evening: made at 120 with the limit at 30, and never touched by a limit or Low Power Mode (\(duoLife))")
+// The limit at 90 on it: 90 in place, the stream one frame a refresh; back to 120, or down to 60 (every second of 120): made again.
+check(want([120], asked: 120, limit: 90) == 90 && VDS.rateStep(wanted: want([120], asked: 120, limit: 90), asked: 120, locked: false, busy: false) == .inPlace,
+      "the limit from 120 to 90: the Virtual Desktop to 90 in place")
+for back in [120, 60, 30] {
+    check(want([120], asked: 120, limit: back, has: 90) == 120 && VDS.rateStep(wanted: want([120], asked: 120, limit: back, has: 90), asked: 90, locked: false, busy: false) == .remake,
+          "…from 90 to \(back): made again at 120")
+}
+check(want([120], choice: 90, asked: 120) == 90 && want([120], choice: 90, asked: 120, limit: 90) == 90 && want([120], choice: 120, asked: 120, limit: 90) == 90
+      && want([120], choice: 90, asked: 120, limit: 30) == 90, "a Refresh Rate of 90, or of 120 with the limit at 90: 90")
 // An iPad mini on the Virtual Desktop, a limit changed, the Duo beside it, gone, back within the wait, gone for good.
 check(VDS.rate(choice: 0, screens: [60], asked: 60, limit: 120) == 60 && want([60], limit: 30, has: 60) == 60, "an iPad mini: made at 60, a limit touches nothing")
 check(VDS.rateStep(wanted: want([60, 120], asked: 120, has: 60), asked: 60, locked: false, busy: false) == .remake, "…the Duo joins: made again at 120")
@@ -1201,7 +1216,7 @@ var rateRng = RateMix(state: 20261220)
 var rateLives = 0, rateWrong = 0, rateInPlace = 0, rateRemade = 0, rateLater = 0, rateRaised = 0
 var rateFirst: [String] = []
 for _ in 0..<2000 {
-    let rates = [30, 60, 120]
+    let rates = [30, 60, 90, 120]
     let knobs = VDS.TestKnobs(late: Int.random(in: 0..<8, using: &rateRng) == 0, rateRefused: Int.random(in: 0..<8, using: &rateRng) == 0)
     var limit = rates.randomElement(using: &rateRng)!, choice = [0, 0, 30, 60, 90, 120].randomElement(using: &rateRng)!
     var sent: Set<Int> = [1, 2]
@@ -1229,7 +1244,7 @@ for _ in 0..<2000 {
         case 3:
             if sent.contains(1) {
                 sent.remove(1); left.left(screens[1]!, at: t, hold: 5)
-                if wanted() < asked, screens[1]! ?? 120 >= asked, choice == 0, [60, 120].contains(asked), [60, nil].contains(screens[2]!) {
+                if limit != 90, wanted() < asked, screens[1]! ?? 120 >= asked, choice == 0, [60, 120].contains(asked), [60, nil].contains(screens[2]!) {
                     rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("lowered the moment a faster screen left") }
                 }
             } else { sent.insert(1) }
@@ -1306,9 +1321,10 @@ for _ in 0..<2000 {
         }
     }
     rateLives += 1
-    // Said again without the rule's own code: the fastest screen connected, an older device's 120, 60 or 120 for every limit.
+    // Said again without the rule's own code: the fastest screen connected, an older device's 120, 60 or 120 for every limit
+    // but 90, which a stream of 90 (a device that asks 120) has as its display's rate.
     let plain = connected().map { $0 ?? 120 }
-    if choice == 0, !plain.isEmpty, plain.allSatisfy({ [60, 120].contains($0) }), wanted() != plain.max()! {
+    if choice == 0, !plain.isEmpty, plain.allSatisfy({ [60, 120].contains($0) }), wanted() != (limit == 90 && asks() == 120 ? 90 : plain.max()!) {
         rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("\(wanted()) for screens \(plain)") }
     }
     if display.readHz(at: t + 1) != wanted() { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("ended at \(display.hz), wanted \(wanted())") } }
@@ -1338,7 +1354,7 @@ for bad in ["", "Device", "1920x1080", "1920x1080@3", " main", "8192x8192@2", "3
 check(VS.id(VS.Size(widthPt: 1920, heightPt: 1080, scale: 2)) == "1920x1080@2", "an id, as VirtualDesktopState.size writes a size")
 check(VS.words("device") == "Match the device" && VS.words("main") == "Same as main display" && VS.words("1920x1080@2") == "1920 × 1080 (Retina)"
       && VS.words("3440x1440@1") == "3440 × 1440" && VS.words("nonsense") == "Match the device", "the choices' words")
-check(VS.rateChoices == [0, 30, 60, 120] && VS.rateWords(0) == "Automatic" && VS.rateWords(120) == "120 Hz" && VS.rateWords(75) == "75 Hz"
+check(VS.rateChoices == [0, 30, 60, 90, 120] && VS.rateWords(90) == "90 Hz" && VS.rateWords(0) == "Automatic" && VS.rateWords(120) == "120 Hz" && VS.rateWords(75) == "75 Hz"
       && VS.rateWords(23) == "Automatic" && VS.rateWords(121) == "Automatic", "the rates and their words (a typed one too)")
 check(VS.rate(choice: 0, screens: [120], asked: 120, limit: 120) == 120 && VS.rate(choice: 0, screens: [60], asked: 60, limit: 120) == 60
       && VS.rate(choice: 0, screens: [], asked: nil, limit: 30) == 120, "the rate: the device's screen's by default, 120 before any")
@@ -1428,7 +1444,7 @@ func olderChoice(_ id: String) -> VS.Choice? {
 }
 check(olderChoice("2752x2064@2") == nil && olderChoice("1920x1080@2") != nil && VS.choice("2752x2064@2") != nil,
       "an older Sill for Mac reads a typed size as none of its choices: Match the device, never a crash (HostConfig.validated)")
-check(VS.rateAllowed(90) && ![0, 30, 60, 120].contains(90), "…and a typed rate as none of its rates: the device's")
+check(VS.rateAllowed(75) && ![0, 30, 60, 120].contains(75), "…and a typed rate as none of its rates: the device's")
 
 // The budget: twice each way at 120 Hz, for every current iPhone's and iPad's screen (Xcode 27.1's simulator profiles).
 let budgets: [(String, Int)] = [
@@ -1487,7 +1503,8 @@ check(typed(1598, 1598, true) == "A Retina desktop needs at least 1600 pixels on
 check(typed(1920, 1080, false, 23) == "The refresh rate can be 24 to 120 Hz." && typed(1920, 1080, false, 121) == "The refresh rate can be 24 to 120 Hz."
       && typed(1920, 1080, false, nil) == "The refresh rate can be 24 to 120 Hz." && typed(1920, 1080, false, 24) == "1920x1080@1:24",
       "a rate out of 24 to 120 Hz, or not a number")
-check(typed(1920, 1080, false, 90) == "1920x1080@1:90", "90 Hz, which no picker offers: taken")
+check(typed(1920, 1080, false, 90) == "1920x1080@1:90", "90 Hz: taken")
+check(typed(1920, 1080, false, 75) == "1920x1080@1:75", "75 Hz, which no picker offers: taken")
 // The list's sizes: each one a person could type too, at 120 Hz within the largest current iPad's ceiling (so an iPad Pro
 // 13-inch takes every one of them as it is), and the nine of the plan.
 for s in VS.offered {
@@ -2078,7 +2095,8 @@ check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: nil, hz: nil) 
 check(Words.cardTitle(widthPt: 1218, heightPt: 800) == "Virtual Desktop · 1218×800", "the card's source row")
 check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(seconds: 30).contains("move to your main screen 30 seconds after no device shows it")
       && Words.pickersFootnote.contains("next time")
-      && Words.pickersFootnote.contains("Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop."), "Settings › Displays' switch and footnotes")
+      && Words.pickersFootnote.contains("Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 90 fps: there it refreshes at 90 Hz too, so the frames stay even.")
+      && Words.pickersFootnote.hasSuffix("90 and 120 fps need a ProMotion iPhone or iPad."), "Settings › Displays' switch and footnotes")
 check(Words.macFootnote(seconds: 5).contains("move to your main screen 5 seconds after no device shows it")
       && !Words.macFootnote(seconds: 5).contains("30"), "the footnote says the wait in force (Settings' 5 s by default)")
 check(Words.waitMacPicker == "Keep it after no device shows it", "Settings › Displays' wait, in the form of Stay dark after the last device leaves")

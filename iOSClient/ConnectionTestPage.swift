@@ -13,6 +13,8 @@ struct ConnectionTestRows: View {
     /// "iPhone" or "iPad", and the Mac's name.
     let device: String
     let mac: String
+    /// The Frame Rates its Mac takes from this device (SettingsChoices.frameRates).
+    let frameRates: [Int]
     /// Opens All Figures.
     let openFigures: () -> Void
 
@@ -21,7 +23,7 @@ struct ConnectionTestRows: View {
 
     private typealias Test = ConnectionTest
     private typealias Words = ConnectionTest.Words
-    private var viewer: Test.Viewer { .device(device, mac: mac) }
+    private var viewer: Test.Viewer { .device(device, mac: mac, frameRates: frameRates) }
 
     var body: some View {
         if let live = tester.live {
@@ -181,7 +183,7 @@ struct ConnectionTestRows: View {
             .padding(.bottom, 12)
             TestCard {
                 TestButton(title: copied ? Words.copied : Words.copy, symbol: copied ? "checkmark" : "doc.on.doc") {
-                    UIPasteboard.general.string = Words.copyText(r, when: Self.stamp(r))
+                    UIPasteboard.general.string = Words.copyText(r, when: Self.stamp(r), frameRates: frameRates)
                     copied = true
                     UIAccessibility.post(notification: .announcement, argument: Words.copied)
                 }

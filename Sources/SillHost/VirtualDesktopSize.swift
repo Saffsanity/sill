@@ -244,14 +244,16 @@ package enum VirtualDesktopSize {
     /// every second refresh, every fourth), never the display.
     ///
     /// The one exception keeps the frames even: a stream rate that does not divide the screens' (30 and 60 divide both 60 and
-    /// 120; an iPad's external display at 100 or 75 Hz, a limit of 60 on it) gets the highest rate under it that it does
-    /// (`evenRate`).
+    /// 120; a limit of 90 does not divide 120, nor 60 an iPad's external display at 100 or 75 Hz) gets the highest rate under
+    /// it that it does (`evenRate`). So with the Frame Rate at 90 the display of a 120 Hz device refreshes at 90 as well,
+    /// one frame a refresh and none drawn for nothing (Noah, 2026-12-23: "Let's not waste power unnecessarily"): lowered in
+    /// place from 120, made again to go back to 120, which a limit of 60 or 30 wants too.
     static func rate(screens: [Int?], asked: Int?, limit: Int) -> Int {
         evenRate(min(max(24, limit), max(24, asked ?? 60)), upTo: fastest(screens))
     }
 
     /// The highest refresh rate, `most` at most, that a stream of `stream` frames a second divides, so that its frames are a
-    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120; 100 for 50 and 100; 75 for 75; `most` for a faster one.
+    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120; 90 for 90; 100 for 50 and 100; 75 for 75; `most` for a faster one.
     static func evenRate(_ stream: Int, upTo most: Int) -> Int {
         stream >= most ? most : most / max(1, stream) * max(1, stream)
     }
@@ -380,9 +382,9 @@ package enum VirtualDesktopSize {
     package static var customRetinaLong: Int { 2 * phoneLong }
     package static var customRetinaShort: Int { 2 * phoneShort }
 
-    /// The refresh rates the picker offers: 0, Automatic (the default: the devices' fastest screen's, `rate`), then 30, 60 and 120 Hz; Custom… takes any of
+    /// The refresh rates the picker offers: 0, Automatic (the default: the devices' fastest screen's, `rate`), then 30, 60, 90 and 120 Hz; Custom… takes any of
     /// `customRates`.
-    package static let rateChoices = [0, 30, 60, 120]
+    package static let rateChoices = [0, 30, 60, 90, 120]
     /// A rate the person may type: a whole number of 24 (the least Sill streams at, `rate`) to 120 Hz (the most any iPhone
     /// or iPad shows).
     package static let customRates: ClosedRange<Int> = 24...120

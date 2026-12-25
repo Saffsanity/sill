@@ -309,6 +309,10 @@ device keeps working with Macs from the first public build on, or each says why
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
   0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
+- Frame Rate's 90 fps (2026-12-24): the same way in the same key, no new field: `SettingsChoices.maxFPS` is 30, 60, 90 and
+  120. A Mac without it says 30, 60 and 120, or nothing, so no device asks it for 90; a device without it offers the three it
+  knows of the four a Mac says and shows a 90 the Mac holds with no segment selected. The stream's rate itself is a number both
+  ends have always taken (a 75 Hz monitor's 75), so an older device plays a stream of 90.
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.

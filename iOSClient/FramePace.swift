@@ -38,8 +38,9 @@ enum FramePace {
 
     /// What to ask the screen for while anything moves (docs/frame-pacing-plan.md, "The screen at the stream's rate"; Noah,
     /// 2026-12-23: "Let's not waste power unnecessarily"): the slowest rate it has that shows each frame of the stream for as
-    /// many refreshes as the next, so 60 for a stream of 60 and 30 for one of 30; where it has none, its fastest: for 120, and
-    /// for 75, which 80 would show with one frame in sixteen twice as long as the others. `hand`: the person touches or moves
+    /// many refreshes as the next, so 60 for a stream of 60 and 30 for one of 30; where it has none, its fastest: for 120;
+    /// for 90, which 120 shows as three frames over every four refreshes (the third twice as long as the others) and 80 would
+    /// show ten short a second; and for 75, which 80 would show with one frame in sixteen twice as long as the others. `hand`: the person touches or moves
     /// something, or did a moment ago (`Hand`): never less than 60, as the touches come once a refresh.
     ///
     /// `stream`: the rate the Mac says it runs, else the one this device asked for. Nil, nothing asked and iOS decides: nothing

@@ -80,9 +80,10 @@ loses the most frames: the Mac's encoder, the way, or this device's screen.
 | Turn off Direct Wireless | it is on, the Mac is on Wi-Fi, and the Mac's router is slow to it, round trips are long or jumpy, or frames are lost on the way |
 | Move the device closer, or a better signal, or its cable | a cost of the way, and its router pings past their limits or iOS's "moderate" or "minimal"; iOS's word alone is only a figure |
 | Let it cool down | hot, and it is what limits the picture (or no picture was measured) |
-| Choose a lower Quality by name, 60 fps, the cable | frames lost on the way, and the Quality needs half or more of what gets through; with no picture measured, over 70% |
+| Choose a lower Quality by name, 90 or 60 fps, the cable | frames lost on the way, and the Quality needs half or more of what gets through; with no picture measured, over 70%; 90 only where that fits under 70%, and the Mac takes it |
 | Restart the router; replug the cable; move closer to the Mac | round trips past their limits with neither machine's link to blame; by the way the two connect |
 | Standard resolution, Prioritize Encoding Speed, 60 fps | the Mac's encoder makes the fewest of the frames, and a frame takes longer than its share; only what is not on already |
+| 90 fps, before those | the same at 120 fps, of a Mac that takes 90, whose frame took no longer than 11.1 ms and which made 90 of them a second |
 | Test again when the Mac is less busy | the same with quick frames |
 | Choose a lower Quality | frames lost on the way though the speed is plenty |
 | Low Power Mode off, 60 fps | on the machine that limits the picture |

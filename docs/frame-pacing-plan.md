@@ -188,7 +188,7 @@ where it has none, its fastest. While the person touches or moves something, and
 | The stream | asked at rest | while the hand moves | as before |
 |---|---|---|---|
 | 120 | 120 | 120 | 120 |
-| 75, 90, 100, any other over 60 | 120 | 120 | 120 |
+| 75, 90 (a choice since 2026-12-24, below), 100, any other over 60 | 120 | 120 | 120 |
 | 60 | 60 | 60 | nothing asked (an iPhone gives 60) |
 | 30 | 30 | 60 | nothing asked |
 | 24 | 24 | 120 | nothing asked |
@@ -216,6 +216,22 @@ On 120 the frames of 75 take one and two refreshes in turn (8.3 and 16.7 ms); on
 takes two, the hitch he sees. On 60 fifteen a second are never seen. So 120. For 60 and 30 their own rate is as even as 120 and costs
 6 to 13 ms of delay. What a rate saves in battery is not measured: nothing public says, and a simulator cannot.
 
+**90, a choice of Frame Rate since 2026-12-24** (Noah: "Add a new PR, 90 fps option"; a step for a Mac whose encoder does not hold
+120). By Apple's table no iPhone or iPad screen has 90, and 120 is no whole number of times 90. In the same model, a second:
+
+| | never shown | a refresh too long | longest | arriving to shown |
+|---|---|---|---|---|
+| 90 on 60 | 29.93 | 0.00 | 16.7 ms | 41.6 ms |
+| 90 on 80 | 9.94 | 0.00 | 12.5 ms | 35.2 ms |
+| 90 on 120, without | 1.24 | 0.13 | 25.0 ms | 17.2 ms |
+| 90 on 120 | 0.00 | 0.00 | 16.7 ms | 27.1 ms |
+
+So the screen is asked for 120, as for any rate over 60, and Even Motion gives three frames every four refreshes: 8.3, 8.3 and 16.7 ms
+in turn, in that steady rhythm and with every frame seen. That is as even as such a screen can show 90, and not as even as 60 (each frame two
+refreshes) or a 120 that is held. The third frame's second refresh is its share, not a repeat (`Evenness.share`): Stats for Nerds
+would else have counted 30 repeated a second for a perfect picture. The screen draws no less power than at 120; the Mac's encoder
+has a quarter less to do.
+
 **The touches.** UIKit hands them over once a refresh. Over 60 nothing changes: the ask is 120, at rest and under the hand, so the 114
 a second to the Mac stay and there is nothing to switch. At 60 they come 60 a second, as they did before. Only for a stream of 30 or less
 does the hand's rate differ, and it changes at the gesture's start and a second after its end, never during it.
@@ -231,9 +247,12 @@ capped at the screen's refreshes, in a second with a change the faster ones.
 
 **On the Duo:** `-SillFrameTest rates` (a Debug build, no Mac, a little over a minute, a photo at "Done"): A 60 with the screen asked for
 120, B 60 as before (without Even Motion), C 60 by the rule, D the same with the hand's 120 in between; E 75 by the rule (120), F asked for
-80, G asked for 75; H 30, I 30 with the hand's 60 in between; J 120.
+80, G asked for 75; H 30, I 30 with the hand's 60 in between; J 120;
+K 90 by the rule (120), L the same without Even Motion, M asked for 90.
 - Right: C as few dropped and repeated as A, and "screen 60 Hz"; E none repeated, longest 16.7; J as `motion`'s B.
 - F and G decide 75: G says what iOS gives for 75. If it says "screen 75 Hz" with nothing repeated, 75 belongs in `FramePace.slower`.
+- K none dropped, none repeated, longest 16.7 ms; M says what iOS gives for 90: "screen 90 Hz" with nothing repeated would put 90
+  in `FramePace.slower`.
 - Wrong: C drops where A does not (the lead is too short at 60), or I repeats more than about one a gesture.
 
 ## The simulator's run of 2026-12-23 (8ad7cfb37, 60 Hz, iOS 27.1)

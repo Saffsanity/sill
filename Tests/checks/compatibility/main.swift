@@ -774,17 +774,29 @@ check(Wire.decode(HostSettingsState.self, from: Wire.encode(appsState)) == appsS
 // 2026-12-15, #489: 30 fps. Kind 16's `frameRates`, the Frame Rate limits a Mac takes from a device, from Sill for Mac 0.7.1
 // on; a device offers exactly those (`SettingsChoices.frameRates(offered:)`), and with none said, 60 and 120, so an older
 // Mac, which refuses 30, is never asked for it. An older device skips the key; a 30 the Mac holds shows it no segment.
+// 2026-12-24: 90 the same way, in the same key: a Mac that says 30, 60 and 120 is never asked for it either.
 var ratesState = HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
 ratesState.frameRates = SettingsChoices.maxFPS
-check(json(ratesState).contains(#""frameRates":[30,60,120]"#), "kind 16 says the Mac takes 30, 60 and 120: \(json(ratesState))")
+check(json(ratesState).contains(#""frameRates":[30,60,90,120]"#), "kind 16 says the Mac takes 30, 60, 90 and 120: \(json(ratesState))")
 check(Wire.decode(HostSettingsState.self, from: Wire.encode(ratesState)) == ratesState, "…and round-trips whole")
 check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)).contains("frameRates"),
       "a Mac that says nothing: no key (every Mac before 0.7.1)")
 check(Wire.decode(OldState.self, from: Wire.encode(ratesState)) != nil, "an older device reads kind 16 and skips frameRates")
-check(SettingsChoices.maxFPS == [30, 60, 120], "a device may pick 30, 60 and 120 of a Mac that takes them")
-check(SettingsChoices.frameRates(offered: nil) == [60, 120], "a Mac that says nothing is offered 60 and 120 alone, never 30")
-check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a 0.7.1 Mac is offered 30 too")
-check(SettingsChoices.frameRates(offered: [120, 24, 60, 30, 240]) == [30, 60, 120],
+check(SettingsChoices.maxFPS == [30, 60, 90, 120], "a device may pick 30, 60, 90 and 120 of a Mac that takes them")
+check(SettingsChoices.frameRates(offered: nil) == [60, 120], "a Mac that says nothing is offered 60 and 120 alone, never 30 or 90")
+check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a Mac that takes 30 and not 90 is offered 30 too, never 90")
+check(SettingsChoices.frameRates(offered: [30, 60, 90, 120]) == [30, 60, 90, 120], "a Mac with 90 is offered all four")
+// The device before 90, by its own rule (HostSettings.swift until then), sent such a Mac's list and its setting of 90.
+func ratesOfDeviceBefore90(_ offered: [Int]?) -> [Int] { let takes = Set(offered ?? [60, 120]); return [30, 60, 120].filter(takes.contains) }
+var ninety = ratesState; ninety.settings.maxFPS = 90
+struct SettingsBefore90: Decodable, Equatable { var maxFPS: Int }
+struct StateBefore90: Decodable, Equatable { var settings: SettingsBefore90; var frameRates: [Int]? }
+let heard90 = Wire.decode(StateBefore90.self, from: Wire.encode(ninety))
+check(heard90 == StateBefore90(settings: SettingsBefore90(maxFPS: 90), frameRates: [30, 60, 90, 120]), "a device before 90 reads the list and a setting of 90 as plain numbers")
+check(ratesOfDeviceBefore90(heard90?.frameRates) == [30, 60, 120] && !ratesOfDeviceBefore90(heard90?.frameRates).contains(heard90!.settings.maxFPS),
+      "…and offers its own three, none of them chosen: never a wrong one")
+check(Wire.decode(OldState.self, from: Wire.encode(ninety))?.settings.maxFPS == 90, "…the first public build's too")
+check(SettingsChoices.frameRates(offered: [120, 24, 60, 90, 30, 240]) == [30, 60, 90, 120],
       "a later Mac's own choices: only those this device knows, ascending")
 check(SettingsChoices.frameRates(offered: []) == [], "a Mac that takes none from a device is offered none")
 let roomy = Viewport(width: 1376, height: 950, scale: nil, fps: 120, room: ViewportRoom(width: 1376, height: 1032))
