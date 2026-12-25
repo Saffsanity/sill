@@ -734,5 +734,91 @@ do {
     check(!r.box.all.dropFirst(before).contains { $0.1 == ObjectIdentifier(other) && $0.0.steps != nil }, "a device unpaired while its listing waits: no plan")
 }
 
+// MARK: - The Sill Folder's transfers have a switch of their own, and leave nothing behind (the review of 2026-12-21)
+
+do {
+    let r = Rig("own-switch")
+    let c = connection(), other = connection()
+    let syncDir = scratch.appendingPathComponent("own-switch-sync", isDirectory: true)
+    let staging = syncDir.appendingPathComponent(FileStore.stagingName, isDirectory: true)
+    try! fm.createDirectory(at: staging, withIntermediateDirectories: true)
+    try! Data("the Mac's".utf8).write(to: syncDir.appendingPathComponent("mac.txt"))
+    try! Data(count: 1000).write(to: staging.appendingPathComponent("left-by-a-crash"))
+    var ctx = FileHub.Context()
+    ctx.share = false; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, key: "own-key")
+    r.hub.update(ctx); r.flush()
+    let bytes = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) }), hash = sha(bytes)
+    // Share files off, the Sill Folder on: the round asks for the device's file and offers the Mac's.
+    r.offer(.syncList(folder: "0123456789abcdef", entries: [SyncEntry(name: "big.bin", size: 200_000, sha256: hash)], skipped: 0), from: c)
+    let out = r.sent.last { $0.knownOp == .offer && $0.sync == true }
+    check(out?.files?.map(\.name) == ["mac.txt"], "Share files off, the Sill Folder on: its file offered to the device")
+    check(staged(syncDir) == ["left-by-a-crash"], "nothing looked into before a file comes")
+    r.offer(.syncOffer(transfer: 9, files: [.init(id: 1, name: "big.bin", size: 200_000, sha256: hash)]), from: c)
+    check(r.last(.answer)?.accept == true, "and the device's taken")
+    check(!staged(syncDir).contains("left-by-a-crash"), "what a crash left half written in the Sill Folder is deleted first: \(staged(syncDir))")
+    r.part(1, total: 200_000, offset: 0, bytes.subdata(in: 0..<65_536), from: c)
+    check(staged(syncDir).count == 1, "under way: \(staged(syncDir))")
+    // Another device joins, then leaves: anything that changes what the coordinator knows.
+    ctx.peers[ObjectIdentifier(other)] = FileHub.Peer(name: "Test iPhone", paired: true)
+    r.hub.update(ctx); r.flush()
+    ctx.peers[ObjectIdentifier(other)] = nil
+    r.hub.update(ctx); r.flush()
+    check(!r.sent.contains { $0.knownOp == .cancel } && staged(syncDir).count == 1, "another device joined and left: neither transfer stopped: \(r.sent.filter { $0.knownOp == .cancel })")
+    var at = 65_536
+    while at < bytes.count { let n = min(65_536, bytes.count - at); r.part(1, total: 200_000, offset: UInt64(at), bytes.subdata(in: at..<(at + n)), from: c); at += n }
+    r.offer(.end(transfer: 9, file: 1, sha256: hash), from: c)
+    r.flush()
+    check((try? Data(contentsOf: syncDir.appendingPathComponent("big.bin"))) == bytes, "the device's file whole in the Sill Folder: \(listing(syncDir))")
+    // Its own switch still stops it.
+    ctx.sync = false
+    r.hub.update(ctx); r.flush()
+    check(r.sent.contains { $0.knownOp == .cancel && $0.transfer == out?.transfer && $0.reason == FileReason.off.rawValue }, "the Sill Folder's own switch off: its transfer stopped, the device told")
+}
+do {
+    // The other way round: Share files turned off stops a person's transfers both ways, beside the Sill Folder on.
+    let r = Rig("own-switch-person")
+    let c = connection()
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.folder = r.folder; ctx.sync = true
+    let syncDir = scratch.appendingPathComponent("own-switch-person-sync", isDirectory: true)
+    ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, key: "own-key-2")
+    r.hub.update(ctx); r.flush()
+    let mine = scratch.appendingPathComponent("own-mine.txt")
+    try! Data("mine".utf8).write(to: mine)
+    r.hub.send([mine], to: c); r.flush()
+    let toDevice = r.last(.offer)?.transfer
+    r.offer(.offer(transfer: 5, files: [.init(id: 1, name: "from.bin", size: 100_000)]), from: c)
+    r.part(1, total: 100_000, offset: 0, Data(count: 65_536), from: c)
+    check(toDevice != nil && staged(r.folder).count == 1, "a person's files under way both ways")
+    ctx.share = false
+    r.hub.update(ctx); r.flush()
+    let stopped = Set(r.sent.filter { $0.knownOp == .cancel && $0.reason == FileReason.off.rawValue }.compactMap(\.transfer))
+    check(stopped == Set([5, toDevice ?? 0]) && staged(r.folder).isEmpty, "Share files off: both stopped, the device told, nothing left: \(stopped)")
+}
+do {
+    // A quit deletes what it stops, in the Sill Folder too; before any sync offer it never looks there.
+    let r = Rig("own-quit")
+    let c = connection()
+    let syncDir = scratch.appendingPathComponent("own-quit-sync", isDirectory: true)
+    let staging = syncDir.appendingPathComponent(FileStore.stagingName, isDirectory: true)
+    try! fm.createDirectory(at: staging, withIntermediateDirectories: true)
+    var ctx = FileHub.Context()
+    ctx.share = false; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesSync: true, key: "own-key-3")
+    r.hub.update(ctx); r.flush()
+    let hash = sha(Data(count: 100_000))
+    r.offer(.syncList(folder: "0123456789abcdef", entries: [SyncEntry(name: "q.bin", size: 100_000, sha256: hash)], skipped: 0), from: c)
+    r.offer(.syncOffer(transfer: 3, files: [.init(id: 1, name: "q.bin", size: 100_000, sha256: hash)]), from: c)
+    r.part(1, total: 100_000, offset: 0, Data(count: 65_536), from: c)
+    try! Data(count: 10).write(to: staging.appendingPathComponent("stray"))
+    check(staged(syncDir).count == 2, "a file of the Sill Folder's under way, and a stray one: \(staged(syncDir))")
+    r.offer(.syncOffer(transfer: 4, files: [.init(id: 1, name: "q.bin", size: 100_000, sha256: hash)]), from: c)
+    check(staged(syncDir).contains("stray"), "deleted once a launch, never while files come")
+    r.hub.quit()
+    check(staged(syncDir).isEmpty, "a quit: nothing left in the Sill Folder's staging folder: \(staged(syncDir))")
+}
+
 print("file-hub: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

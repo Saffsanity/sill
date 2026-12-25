@@ -138,7 +138,15 @@ final class FileHub: @unchecked Sendable {
     /// The folders whose leftovers this launch has cleaned: each the first time a transfer is offered into
     /// it, never at launch, so a Mac whose devices never send a file never has Sill look into its Downloads
     /// (whether macOS asks about a folder Sill made at an earlier launch is not documented: the plan's §16).
+    /// The Sill Folder the same, from its first sync offer.
     private var cleaned = Set<URL>()
+    /// What a crash or a forced quit left half written in `store`'s staging folder deleted, once a launch, before the
+    /// first transfer into that folder.
+    private func cleanOnce(_ store: FileStore) {
+        guard cleaned.insert(store.destination).inserted else { return }
+        let gone = store.cleanLeftovers()
+        if gone > 0 { print("Files: deleted \(gone == 1 ? "1 partial file" : "\(gone) partial files") a transfer left before.") }
+    }
     private lazy var refusals = RefusalSummary(queue: queue, categories: FileReason.allCases.map(\.rawValue),
                                                format: FilesCopy.refusedLine)
     /// TEST ONLY (SILL_TEST_FILES_LOG=1, a test host): each decision with its sizes, never a name or a byte.
@@ -191,8 +199,9 @@ final class FileHub: @unchecked Sendable {
 
     // MARK: From the main actor
 
-    /// What the coordinator knows now. A switch turned off stops every transfer (`off`); a session no
-    /// longer paired, its own (`notPaired`); a session gone, its own (`lost`, nobody told). A new folder
+    /// What the coordinator knows now. Share files turned off stops every person's transfer (`off`), the Sill Folder's
+    /// own switch every one of its own (each switch its own transfers alone: until 2026-12-25, with Share files off, any
+    /// change here, a device that joined or left, stopped the Sill Folder's too); a session no longer paired, its own (`notPaired`); a session gone, its own (`lost`, nobody told). A new folder
     /// takes the next transfer; one on its way finishes where it began.
     func update(_ new: Context) {
         queue.async { [self] in
@@ -207,9 +216,12 @@ final class FileHub: @unchecked Sendable {
             }
             for id in old.peers.keys where new.peers[id] == nil || new.peers[id]?.paired != true { folderSync.forget(id); listings[id] = nil }
             for id in Set(incoming.keys).union(outgoing.keys) {
-                if !new.share { stop(id, .off, tellPeer: true) }
-                else if new.peers[id] == nil { stop(id, .lost, tellPeer: false) }
+                if new.peers[id] == nil { stop(id, .lost, tellPeer: false) }
                 else if new.peers[id]?.paired != true { stop(id, .notPaired, tellPeer: true) }
+                else if !new.share {
+                    if let i = incoming[id], i.sync == nil { perform(i.receiver.stop(.off, tellPeer: true), i, id: id, now: Self.clock()) }
+                    if let o = outgoing[id], !o.sync { perform(o.sender.stop(.off, tellPeer: true), o, id: id) }
+                }
             }
             if let p = pick {
                 if !new.share || !new.gives { closePick(.off, tellPeer: true) }
@@ -254,7 +266,7 @@ final class FileHub: @unchecked Sendable {
         queue.async { [self] in
             for id in Set(incoming.keys).union(outgoing.keys) { stop(id, .lost, tellPeer: true) }
             if pick != nil { closePick(.lost, tellPeer: true) }
-            if cleaned.contains(store.destination) { store.cleanLeftovers() }
+            for folder in cleaned { FileStore(destination: folder).cleanLeftovers() }
             done.signal()
         }
         _ = done.wait(timeout: .now() + 1)
@@ -441,11 +453,7 @@ final class FileHub: @unchecked Sendable {
                                     rateAdmits: rate.taken, runningFromDevice: incoming[id] == nil ? 0 : 1,
                                     runningOnMac: incoming.count, freeSpace: { [self] in testFree ?? store.freeSpace() })
         if let why { refuse(transfer, why, to: c); return }
-        // What a crash or a quit left half written goes before the first transfer into this folder.
-        if cleaned.insert(store.destination).inserted {
-            let gone = store.cleanLeftovers()
-            if gone > 0 { print("Files: deleted \(gone == 1 ? "1 partial file" : "\(gone) partial files") a transfer left before.") }
-        }
+        cleanOnce(store)
         do { try store.prepare() } catch {
             print("Files: could not make the folder for files from devices (\((error as? FileStore.Failure).map { "\($0)" } ?? "\(error)")).")
             refuse(transfer, (error as? FileStore.Failure)?.reason ?? .cantSave, to: c)
@@ -578,6 +586,7 @@ final class FileHub: @unchecked Sendable {
         let moves = why == nil ? folderSync.admit(o, from: id) : nil
         if why == nil, moves == nil { why = .declined }
         if let why { refuse(o.transfer, why, to: c); return }
+        cleanOnce(store)
         do { try store.prepare() } catch {
             refuse(o.transfer, (error as? FileStore.Failure)?.reason ?? .cantSave, to: c)
             folderSync.ended(id, toDevice: false, reason: FileReason.cantSave.rawValue)
