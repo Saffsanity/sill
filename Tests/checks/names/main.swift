@@ -114,6 +114,14 @@ check("hearing: a model is only filled in, never replaced", D.hearing(plain, own
 let renamedK = D.renaming(heardK, to: "  Den ")!
 check("renaming: sets the name and renamed, keeps the model", renamedK.name == "Den" && renamedK.renamed == true && renamedK.model == "iPad15,7")
 check("renaming: an empty name refused", D.renaming(heardK, to: "\u{200B} ") == nil)
+check("renaming: the name it shows by itself, unchanged: no rename, so it goes on following the device",
+      D.renaming(heardK, to: D.shown(heardK)) == nil && D.renaming(plain, to: " \(D.shown(plain)) ") == nil
+      && D.shown(D.hearing(heardK, own: "Studio iPad", modelID: nil)) == "Studio iPad")
+check("renaming: the Mac's own name for it once more is one still", D.renaming(renamedK, to: "Den") == renamedK && D.renaming(old062, to: old062.name)?.name == old062.name)
+check("short: a model description cut, any chosen name whole",
+      ["iPad (iPad14,1)", "iPhone (iPhone17,1)", "iPad (iPad16,6 simulator)"].map(D.short) == ["iPad", "iPhone", "iPad"]
+      && ["iPad (Noah)", "iPad (Kate)", "iPad", "Den (iPad14,1)", "iPad (iPad)", "iPad (iPad of Noah)", "Noah (work)", "(iPad14,1)", " (iPad14,1)", "iPad (iPad14,1", "192.168.1.3:50000", "",
+          "iPad \u{00B7} iPad15,7"].allSatisfy { D.short($0) == $0 })
 check("renaming: then the device's own name changes nothing shown", D.shown(D.hearing(renamedK, own: "Studio iPad", modelID: nil)) == "Den")
 check("usingOwn: its own name again", { let d = D.usingOwn(renamedK); return d.renamed == false && D.shown(d) == "Kitchen iPad" }())
 check("usingOwn: none of its own: its word, and the model description shown", { let d = D.usingOwn(D.renaming(plain, to: "X")!); return d.name == "iPad" && D.shown(d) == "iPad (iPad15,7)" }())
@@ -159,6 +167,15 @@ check("footnote names the computer name", MacNameWords.footnote(computer: "Noah�
 check("clash: only when the network registered another name",
       MacNameWords.clash(wanted: "Studio", registered: "Studio (2)") == "Another device on your network uses “Studio”, so this Mac shows as “Studio (2)”."
       && MacNameWords.clash(wanted: "Studio", registered: "Studio") == nil && MacNameWords.clash(wanted: "Studio", registered: nil) == nil)
+check("clash: not for the moment a rename takes to reach the network",
+      ["Noah\u{2019}s MacBook Pro", "Den (2)", "Den", "Stu (2)", "Studio Mac (2)", "Studio (B)", "Studio ()", "Studio(2)"].allSatisfy { MacNameWords.clash(wanted: "Studio", registered: $0) == nil }
+      && MacNameWords.clash(wanted: "Studio", registered: "Studio (11)") != nil && MacNameWords.clash(wanted: "Den (work)", registered: "Den (work) (2)") != nil)
+check("clash: a long name cut to make room for its number", {
+    let long = String(repeating: "a", count: 63)
+    return MacNameWords.clash(wanted: long, registered: String(repeating: "a", count: 59) + " (2)") != nil
+        && MacNameWords.clash(wanted: String(repeating: "a", count: 59) + " (2)", registered: String(repeating: "a", count: 59) + " (2)") == nil
+        && MacNameWords.clash(wanted: String(repeating: "a", count: 50), registered: String(repeating: "a", count: 40) + " (2)") == nil
+}())
 
 // MARK: CustomDeviceName (the device's own name; #199's key)
 
