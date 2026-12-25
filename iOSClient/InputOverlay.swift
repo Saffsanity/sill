@@ -2608,6 +2608,14 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The height of the last keyboard UIKit reported as itself on the Duo open flat and upright (DuoPane.flatHeight; the
     /// stream screen says): what its next keyboard is taken for while UIKit reports the laptop pose's page there.
     var lastFlat: CGFloat? = nil
+    /// What the person's keyboard is taken for while iOS reports it with no place (DuoPane.unplaced; the stream screen says,
+    /// DuoPane.unplacedFrame, on the screen; nil where nothing stands in).
+    var unplaced: CGRect? = nil {
+        didSet { if placeless, let unplaced, frame != nil, frame != unplaced { frame = unplaced } }
+    }
+    /// `frame` is that stand-in, not a report. iOS then answers a look or a reload no better, so none is made: the glass in the
+    /// laptop pose is the one the last readings say (`assume`).
+    private var placeless = false
     /// Readings are wanted (the laptop pose with the person's keyboard up), as the stream screen last said:
     /// until it says so, its first render there counts as settling.
     @Published private(set) var readingsWanted = false
@@ -2739,7 +2747,7 @@ final class KeyboardFrameMonitor: ObservableObject {
         let told = look()
         if !told {
             // Nothing to look at: assume at once what the last readings say (a show, a switch), and read.
-            if predict { assume(why) }
+            if predict || (placeless && read == nil) { assume(why) }
             startReloads(kind)
         }
         for delay in DuoPosture.keyboardLookDelays {
@@ -2771,7 +2779,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// looks are off and this one leaves the row room (then reloads check it).
     @discardableResult
     private func look() -> Bool {
-        guard wantsReadings, frame != nil else { return false }
+        guard wantsReadings, frame != nil, !placeless else { return false }
         guard let screen = holder?.window?.screen.bounds,
               let look = DuoPosture.keyboardLook(Self.keyboardViewFrames(holder?.window), reported: frame, screen: screen.size) else {
             #if DEBUG
@@ -2861,7 +2869,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     }
 
     private func startReloads(_ kind: DuoPosture.KeyboardChange, now: Bool = false) {
-        guard !reloadsStarted, wantsReadings, frame != nil else { return }
+        guard !reloadsStarted, wantsReadings, frame != nil, !placeless else { return }
         reloadsStarted = true
         if read == nil, !settling {
             settling = true
@@ -2953,9 +2961,16 @@ final class KeyboardFrameMonitor: ObservableObject {
         if let local = info[UIResponder.keyboardIsLocalUserInfoKey] as? Bool, !local { return }
         // The holder (`-SillKeyboardHolder`): iOS reports its few clear points as a keyboard shown; to Sill it is none.
         let hiding = Self.hides.contains(note.name) || holder?.holdsWithHolder == true
-        let begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
-        let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-        let now: CGRect? = hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil }
+        var begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
+        var end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        #if DEBUG
+        // `-SillKeyboardNoPlace 1`: every report as iOS sent them on Noah's Duo after Picture in Picture (DuoPane.unplaced),
+        // which no simulator does.
+        if UserDefaults.standard.bool(forKey: "SillKeyboardNoPlace") { begin = CGRect(x: 0, y: 408, width: 653, height: 0); end = begin }
+        #endif
+        let standIn = DuoPane.unplaced(end, hiding: hiding, personsUp: personsKeyboardUp,
+                                       screen: holder?.window?.screen.bounds.size ?? .zero, standIn: unplaced)
+        let now: CGRect? = standIn ?? (hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil })
         let at = Self.now()
         let duration = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0
         if duration > 0, note.name == UIResponder.keyboardWillShowNotification || note.name == UIResponder.keyboardWillHideNotification
@@ -2997,6 +3012,9 @@ final class KeyboardFrameMonitor: ObservableObject {
             stopSettling()
             return
         }
+        // The same again (four come with each show): the layout has it already.
+        if standIn != nil, placeless, frame == now { return }
+        placeless = standIn != nil
         if hiding {
             forget()
         } else if switchAwaitingReport {
@@ -3021,7 +3039,8 @@ final class KeyboardFrameMonitor: ObservableObject {
             }
         }
         #if DEBUG
-        if now != frame { print("keyboard frame: " + (now.map { "top \(Self.points($0.minY)), \(Self.points($0.height)) pt tall" } ?? "none")) }
+        if now != frame { print("keyboard frame: " + (now.map { "top \(Self.points($0.minY)), \(Self.points($0.height)) pt tall" } ?? "none")
+                                  + (placeless ? " (iOS gave it no place, \(Self.describe(end)): taken for this)" : "")) }
         #endif
         // Inside the keyboard's own animation: its frame, and a look made with it (the row comes with the keyboard).
         let publish = {
@@ -3046,6 +3065,12 @@ final class KeyboardFrameMonitor: ObservableObject {
                 waiting.forEach { $0.perform() }
             }
         }
+    }
+
+    /// Sill's input view holds the person's own keyboard, one drawn on the screen: no hardware keyboard is attached.
+    private var personsKeyboardUp: Bool {
+        guard let holder, holder.isFirstResponder, !holder.holdsForHardwareKeyboard else { return false }
+        return !HardwareKeyboardMonitor.shared.attached
     }
 
     /// Run once iOS has next placed a keyboard (the turn after its report); the caller keeps its own time limit.

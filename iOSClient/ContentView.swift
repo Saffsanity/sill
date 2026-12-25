@@ -171,7 +171,8 @@ struct ContentView: View {
 ///   (KeyboardFrameMonitor, DuoPosture.keyboardGlass). In the normal app too. `-SillKeyboardReadDelays
 ///   '0.05,0.1'` sets when the input views are reloaded after every change instead of
 ///   DuoPosture.keyboardReadDelays (empty: never), `-SillKeyboardReloadCap N` another cap than 40 in ten
-///   seconds: tests only (reloads under typing, the world with no reloads).
+///   seconds: tests only (reloads under typing, the world with no reloads). `-SillKeyboardNoPlace 1`: every report as
+///   Noah's Duo gave them after Picture in Picture, a line in another window's space (DuoPane.unplaced).
 /// * `-SillKeyboardGhostProbe 1` — from each show of the person's keyboard, every frame for 0.6 s, the keyboard's
 ///   windows' layers drawn in the top 40% of the screen (keys-flash, 2026-12-21: the Duo's letters over the picture):
 ///   `keyboard ghost: …` on the console and each show's summary in a label on the stream's window. In the normal app

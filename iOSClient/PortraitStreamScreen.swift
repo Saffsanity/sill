@@ -320,6 +320,11 @@ struct PortraitStreamScreen: View {
                   initial: true) { _, height in
             if !preview, let height { KeyboardFrameMonitor.shared.lastFlat = height }
         }
+        // What the person's keyboard is taken for here should iOS report it with no place (DuoPane.unplaced).
+        .onChange(of: DuoPane.unplacedFrame(size: size, fold: duoFold, band: duoFoldBand, lastFlat: keyboardFrame.lastFlat)?
+                    .offsetBy(dx: origin.x, dy: origin.y), initial: true) { _, frame in
+            if !preview { KeyboardFrameMonitor.shared.unplaced = frame }
+        }
         .onChange(of: duoFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
         .onDisappear { if !preview { KeyboardFrameMonitor.shared.setWantsReadings(false, controlsTop: 0) } }
         #if DEBUG

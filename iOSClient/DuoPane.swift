@@ -109,6 +109,32 @@ enum DuoPane {
         return DuoPosture.KeyboardGlass(top: size.height - (lastFlat ?? flatKeyboard))
     }
 
+    // MARK: A keyboard iOS gives no place
+
+    /// The frame the person's keyboard is taken for when iOS reports it with no place of its own, else nil (the report counts
+    /// as it is). Once Picture in Picture has shown Sill's picture, iOS can go on reporting every keyboard in that window's
+    /// space, as a line at its foot (0,408 653×0 and 0,567 935×0 on Noah's iPhone Duo, whatever the pose, while he typed on
+    /// it: his consoles of 2026-12-24; 0,951 669×0 is how it says none). Sill read that as no keyboard, so nothing moved for
+    /// it, and in the laptop pose, whose controls are all under it, no button was left to put it away (Noah, 2026-12-25).
+    /// - `end`: the report's end frame, on a `screen` of this size; `hiding`: it is a hide's.
+    /// - `personsUp`: Sill's input view holds the person's keyboard, and no hardware one is attached.
+    /// - `standIn`: what to take it for (`unplacedFrame`), which must be this screen's own.
+    static func unplaced(_ end: CGRect?, hiding: Bool, personsUp: Bool, screen: CGSize, standIn: CGRect?) -> CGRect? {
+        guard !hiding, personsUp, let end, end.height == 0, end.width > 0,
+              abs(end.width - screen.width) > 1 || abs(end.maxY - screen.height) > 1,
+              reportedTop(standIn, size: screen) != nil else { return nil }
+        return standIn
+    }
+
+    /// What such a keyboard is taken for on the inner display held upright, in this screen's space: in the laptop pose the page
+    /// iOS reports there for every keyboard (the glass is then as Sill last read it, or not known: the Keyboard toggle on the
+    /// picture); open flat the last keyboard reported there (`lastFlat`), else `flatKeyboard`. Nil everywhere else.
+    static func unplacedFrame(size: CGSize, fold: FoldInfo, band: CGRect?, lastFlat: CGFloat?) -> CGRect? {
+        guard case .known = fold, size.height > size.width, let band, band.width > band.height else { return nil }
+        let height = fold.horizontalBand != nil ? size.height - band.minY : lastFlat ?? flatKeyboard
+        return CGRect(x: 0, y: size.height - height, width: size.width, height: height)
+    }
+
     /// The foot the Keyboard toggle keeps its 8 pt above (DuoPosture.keyboardToggle): the picture's pane's, or the glass
     /// where that is higher, so a tall keyboard under a tall pane never covers the one button that puts it away.
     static func toggleFoot(paneBottom: CGFloat, glass: CGFloat?) -> CGFloat { min(paneBottom, glass ?? paneBottom) }
