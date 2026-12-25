@@ -12,10 +12,11 @@ import IOKit.hid
 /// What ties it to a display is `displayUUID`, a label Apple does not document: macOS's window server reads it once, as the
 /// device attaches, as a string, and turns away a touchscreen without a usable one (its own text, macOS 27.3.1: "digitizer
 /// service has no usable displayUUID property; treating as no digitizer added"). An update may change that, so making the
-/// device is not taken for success: `made` waits for macOS to put its event service on it (earlier reports are dropped)
-/// and for the display to say it takes touches (NSScreen.touchCapabilities, macOS 27), and a touchscreen that comes to
-/// neither within `patience` is removed: the policy then refuses that display, and devices use Direct Touch. While a
-/// Sidecar iPad already makes every display say so, the second look can tell nothing.
+/// device is not taken for success: `made` waits for macOS to put its event service on it (earlier reports are dropped),
+/// and a touchscreen that has none within `patience` is removed: the policy then refuses that display, and devices use
+/// Direct Touch. The display never says it takes touches (NSScreen.touchCapabilities stayed "none" for both displays all
+/// through Noah's trials of 2026-12-25, while real touches landed): the first build waited for that too, and so turned
+/// every touchscreen away after 3 s on his Mac ("macOS did not take the touchscreen for this display").
 ///
 /// Threading: every call on NativeTouchHub's queue, which is the device's dispatch queue too; the look at the screens hops
 /// to the main actor.
@@ -111,13 +112,7 @@ final class VirtualTouchscreen: @unchecked Sendable {
             guard let self, self.device === device else { return }       // removed meanwhile: nobody waits
             let late = ProcessInfo.processInfo.systemUptime - self.began > Self.patience
             guard Self.hasEventService(self.serial) else { return late ? made(false) : self.look(device, display: display, made: made) }
-            Task { @MainActor in
-                let takes = Self.takesTouches(display)
-                self.queue.async {
-                    guard self.device === device else { return }
-                    if takes { made(true) } else if late { made(false) } else { self.look(device, display: display, made: made) }
-                }
-            }
+            made(true)
         }
     }
 
@@ -139,13 +134,6 @@ final class VirtualTouchscreen: @unchecked Sendable {
             }
         }
         return false
-    }
-
-    /// Whether the display says it takes touches (macOS 27).
-    @MainActor private static func takesTouches(_ display: UInt32) -> Bool {
-        guard #available(macOS 27, *) else { return false }
-        let key = NSDeviceDescriptionKey("NSScreenNumber")
-        return NSScreen.screens.first { ($0.deviceDescription[key] as? NSNumber)?.uint32Value == display }?.touchCapabilities.contains(.multiTouch) == true
     }
 
     func report(_ fingers: [TouchscreenReports.Finger]) {

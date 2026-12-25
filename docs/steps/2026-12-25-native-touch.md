@@ -21,8 +21,8 @@ pull request #565; no agent makes a touchscreen on his Mac).
 
 Whenever there can be no touchscreen the list says 0 and the device's next stroke is Direct Touch, by itself. The log says
 why: macOS before 27.3, no approval in this version, no Accessibility, another user on the Mac's screen, its screen
-darkened, a window on no display, a display that is turned, or macOS not taking the touchscreen within 3 s (no event service, or
-the display never says it takes touches), after which that display is not tried again until Sill opens again.
+darkened, a window on no display, a display that is turned, or macOS not taking the touchscreen within 3 s (no event service; the first build also waited for the display to say
+it takes touches, which it never does: his first try in Sill, 2026-12-25, was turned away by that), after which that display is not tried again until Sill opens again.
 
 ## Decisions
 
