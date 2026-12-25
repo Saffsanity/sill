@@ -31,8 +31,9 @@ enum TouchPadGlassMaker {
 
 @available(iOS 26.0, *)
 private final class TouchPadGlass: UIView, TouchPadGlassDrawing {
-    /// Apple's own number for the dark under clear glass.
-    private static let dim: CGFloat = 0.3
+    /// The dark under clear glass. Apple's own number, 0.3, left the white names on a pale grey over a white window (202 of 255,
+    /// where today's drawing has 158): clear glass lifts what is under it by some 32. With this it is today's grey again.
+    private static let dim: CGFloat = 0.48
     private let dims = CAShapeLayer()
     private let pieces: UIVisualEffectView
     let caps = UIView()

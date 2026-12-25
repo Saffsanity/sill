@@ -316,8 +316,8 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   - *What is glass:* the sticks' dishes and caps, the D-pad's dish, the face buttons, LB, RB, LT, RT, View, Menu, L3 and R3, each at
     its own frame from `TouchPadLayout`: `UIVisualEffectView` with a `UIGlassEffect`, its corners `UICornerConfiguration.capsule()`
     (a circle where the frame is square), all but the caps in one `UIGlassContainerEffect` with no spacing, so none runs into another.
-    The clear variant over the picture, with black at 30 percent under each piece (Apple asks for a dimming layer under clear glass
-    that carries words); the regular one, dark, upright. The two are never on screen together.
+    The clear variant over the picture, with black at 48 percent under each piece (Apple asks for a dimming layer under clear glass
+    that carries words, and names 30; over a white window that left them on a grey far paler than today's, photographed 2026-12-25); the regular one, dark, upright. The two are never on screen together.
   - *What is not:* the D-pad's raised cross. UIKit's glass has no shape but a rounded rectangle, and a cross of SwiftUI's would be
     glass on the dish's glass, which it cannot see ("glass can not sample other glass", Apple). It is drawn on the dish as today, its
     lit arm too. The caps lie over glass as well: each is a piece of its own over its dish and shows the picture under it, not the dish.
