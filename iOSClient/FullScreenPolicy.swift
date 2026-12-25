@@ -485,13 +485,13 @@ enum FullScreenPolicy {
         /// Voice Control's names for it.
         static let inputLabels = ["Show Controls", "Show Sill"]
         /// Settings › This iPad › Full Screen.
-        static let rowTitle = "Full Screen"
-        static let rowHint = "Hides Sill’s controls."
-        static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back."
+        static let rowTitle = String(localized: "Full Screen")
+        static let rowHint = String(localized: "Hides Sill’s controls.")
+        static let footnote = String(localized: "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back.")
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
-        static let shakeTitle = "Shake to Show Controls"
-        static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }
+        static let shakeTitle = String(localized: "Shake to Show Controls")
+        static func shakeFootnote(device: String) -> String { String(localized: "Shaking your \(device) brings the controls back too.") }
         /// Under the row while Sill's window does not fill the screen.
-        static let notOffered = "Full Screen works while Sill fills the screen."
+        static let notOffered = String(localized: "Full Screen works while Sill fills the screen.")
     }
 }

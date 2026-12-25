@@ -1,8 +1,8 @@
 import Foundation
 import StreamProtocol
 
-/// The quality presets as this Mac's menu, Settings and card name them, in Sill.app's language.
-/// StreamProtocol's `name` and `title` stay English: the host's log, the wire and the device use them.
+/// The quality presets as both apps show them, in the main bundle’s language.
+/// StreamProtocol's `name` and `title` stay English: the host's log and the wire use them.
 extension QualityPreset {
     var localizedName: String {
         switch self {

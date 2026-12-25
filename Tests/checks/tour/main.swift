@@ -1363,7 +1363,7 @@ for vd in [nil, false, true] as [Bool?] { for apps in [nil, false, true] as [Boo
 check(newCombos == 864, "What's New's combinations: \(newCombos)")
 // Its words are their screens' own (the files this check does not compile, read as text).
 func source(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
-check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: \"\(TourPolicy.touchModeTitle)\", since: nil)")
+check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: String(localized: \"\(TourPolicy.touchModeTitle)\"), since: nil)")
       && TouchMode.trackpad.title == "Trackpad" && AppIconChoice.Copy.title == "App Icon", "Touch Mode's row, its Trackpad and App Icon as Settings writes them")
 check(source("iOSClient/KeyChords.swift").contains("static let title = \"\(TourPolicy.holdToLockTitle)\"")
       && source("iOSClient/KeyChords.swift").contains("static let lockAction = \"\(TourPolicy.holdToLockAction)\""), "Hold to Lock Modifiers and its action as ModifierLock words them")

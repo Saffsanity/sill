@@ -3,6 +3,22 @@
   "strings": {
     "": {},
     " · ": {},
+    "%@ and %@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ and %2$@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "「%@」和「%@」需要 USB 連接線或非常快的 Wi‑Fi；畫面延遲時請調低畫質。"
+          }
+        }
+      }
+    },
     "%@ answered, but Sill isn’t accepting remote connections there. Check that Sill is open and Remote Access is on. If you changed its port, connect at home once.": {
       "localizations": {
         "en": {
@@ -466,6 +482,16 @@
         }
       }
     },
+    "%@ Mbps": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ Mbps"
+          }
+        }
+      }
+    },
     "%@ no longer accepts this %@. Pair it again from Sill’s Settings on the Mac.": {
       "localizations": {
         "en": {
@@ -702,6 +728,38 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@ 的視窗操作"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ — %@ Mbps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ — %2$@ Mbps"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ — %@ Mbps"
           }
         }
       }
@@ -1022,6 +1080,16 @@
         }
       }
     },
+    "Applies to every device streaming from %@. The stream restarts for a moment.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "這些設定會套用到所有正在接收 %@ 串流的裝置。串流會短暫中斷後重新開始。"
+          }
+        }
+      }
+    },
     "Asking %@ for a code…": {
       "localizations": {
         "en": {
@@ -1154,6 +1222,33 @@
         }
       }
     },
+    "Away from home, this %@ asks for %lld fps, which halves the data your Mac sends.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Away from home, this %1$@ asks for %2$lld fps, which halves the data your Mac sends."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遠端連線時，這台 %1$@ 會要求使用 %2$lld fps，讓 Mac 傳送的資料量減半。"
+          }
+        }
+      }
+    },
+    "Balanced": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "平衡"
+          }
+        }
+      }
+    },
     "Beta": {
       "localizations": {
         "zh-Hant": {
@@ -1248,6 +1343,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他 App 貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的文字仍會送達。"
+          }
+        }
+      }
+    },
+    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. What a device sends with Paste still arrives.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他 App 貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -1618,6 +1723,16 @@
         }
       }
     },
+    "Custom — %@ Mbps": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自訂 — %@ Mbps"
+          }
+        }
+      }
+    },
     "Direct": {
       "localizations": {
         "en": {
@@ -1636,6 +1751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "直接連線"
+          }
+        }
+      }
+    },
+    "Direct Wireless Connection": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "無線直接連線"
           }
         }
       }
@@ -1706,12 +1831,33 @@
         }
       }
     },
+    "Don’t send %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "不要傳送 %@"
+          }
+        }
+      }
+    },
     "Drag to move the pointer. Tap to click, two fingers to scroll.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "needs_review",
             "value": "拖移可移動指標，輕點可模擬按一下滑鼠，用兩指滑動可捲動畫面。"
+          }
+        }
+      }
+    },
+    "Efficient": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "省流量"
           }
         }
       }
@@ -1756,6 +1902,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸入 %@ 上的配對碼"
+          }
+        }
+      }
+    },
+    "Extreme": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "極致"
           }
         }
       }
@@ -1824,6 +1981,26 @@
         }
       }
     },
+    "Full Screen": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "全螢幕"
+          }
+        }
+      }
+    },
+    "Full Screen works while Sill fills the screen.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sill 佔滿整個螢幕時才能使用全螢幕模式。"
+          }
+        }
+      }
+    },
     "Get it at %@": {
       "localizations": {
         "en": {
@@ -1887,6 +2064,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "群組：%@"
+          }
+        }
+      }
+    },
+    "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隱藏 Sill 的控制項，只保留串流畫面。從螢幕左側邊緣向右滑動即可再次顯示控制項。"
+          }
+        }
+      }
+    },
+    "Hides Sill’s controls.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隱藏 Sill 的控制項。"
+          }
+        }
+      }
+    },
+    "High": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "高"
+          }
+        }
+      }
+    },
+    "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
+          }
+        }
+      }
+    },
+    "Include images": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "包含影像"
           }
         }
       }
@@ -1961,6 +2189,43 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在搜尋此網路中及附近的 Mac"
+          }
+        }
+      }
+    },
+    "Low": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "低"
+          }
+        }
+      }
+    },
+    "Low Power Mode holds this %@ to %lld fps.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Low Power Mode holds this %1$@ to %2$lld fps."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "低耗電模式會將這台 %1$@ 的影格率限制在 %2$lld fps。"
+          }
+        }
+      }
+    },
+    "Lower latency when %@ is busy, at a softer picture.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "當 %@ 忙碌時，可降低延遲，但畫面會稍微模糊。"
           }
         }
       }
@@ -2697,6 +2962,16 @@
         }
       }
     },
+    "Prioritize Encoding Speed": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "優先考量編碼速度"
+          }
+        }
+      }
+    },
     "Privacy Policy": {
       "localizations": {
         "en": {
@@ -2719,12 +2994,33 @@
         }
       }
     },
+    "Pro": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "專業"
+          }
+        }
+      }
+    },
     "Quality": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "needs_review",
             "value": "畫質"
+          }
+        }
+      }
+    },
+    "Quality is per 60 fps; a 120 fps stream gets twice as much. %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "畫質以 60 fps 為基準。使用 120 fps 串流時，位元率會加倍。%@"
           }
         }
       }
@@ -3015,6 +3311,36 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "請在「隱私權與安全性」的「從其他 App 貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的文字仍會送達。"
+          }
+        }
+      }
+    },
+    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. What a device sends with Paste still arrives.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "請在「隱私權與安全性」的「從其他 App 貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
+          }
+        }
+      }
+    },
+    "Shake to Show Controls": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "搖動以顯示控制項"
+          }
+        }
+      }
+    },
+    "Shaking your %@ brings the controls back too.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "搖動 %@ 也能再次顯示控制項。"
           }
         }
       }
@@ -3448,6 +3774,16 @@
         }
       }
     },
+    "The window you pick moves onto an invisible display on %@ while it streams, so it keeps updating when covered.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "串流時，選取的視窗會移到 %@ 上看不見的虛擬顯示器。即使視窗被遮住，畫面也會持續更新。"
+          }
+        }
+      }
+    },
     "This %@": {
       "localizations": {
         "zh-Hant": {
@@ -3543,6 +3879,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "這台 %1$@ 沒有 %2$@ 的金鑰。請重新配對。"
+          }
+        }
+      }
+    },
+    "This %@ shows up to %lld fps.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "This %1$@ shows up to %2$lld fps."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "這台 %1$@ 最高可顯示 %2$lld fps。"
           }
         }
       }
@@ -3667,6 +4019,16 @@
         }
       }
     },
+    "Touch Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "觸控模式"
+          }
+        }
+      }
+    },
     "Turning this off disconnects this %@.": {
       "localizations": {
         "zh-Hant": {
@@ -3739,6 +4101,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸入 %@ 顯示的配對碼。"
+          }
+        }
+      }
+    },
+    "Ultra": {
+      "comment": "Quality preset",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "超高"
           }
         }
       }
@@ -3891,6 +4264,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "請更新這台 %1$@ 上的 Sill，以繼續使用 %2$@。需要 %3$@ 或更新版本。"
+          }
+        }
+      }
+    },
+    "Virtual Display": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "虛擬顯示器"
           }
         }
       }

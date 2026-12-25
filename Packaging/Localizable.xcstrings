@@ -1214,8 +1214,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Balanced"
+            "state": "needs_review",
+            "value": "平衡"
           }
         }
       }
@@ -2163,8 +2163,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Efficient"
+            "state": "needs_review",
+            "value": "省流量"
           }
         }
       }
@@ -2180,8 +2180,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Extreme"
+            "state": "needs_review",
+            "value": "極致"
           }
         }
       }
@@ -2427,8 +2427,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "High"
+            "state": "needs_review",
+            "value": "高"
           }
         }
       }
@@ -2792,8 +2792,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Low"
+            "state": "needs_review",
+            "value": "低"
           }
         }
       }
@@ -4050,8 +4050,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Pro"
+            "state": "needs_review",
+            "value": "專業"
           }
         }
       }
@@ -5741,8 +5741,8 @@
         },
         "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ultra"
+            "state": "needs_review",
+            "value": "超高"
           }
         }
       }

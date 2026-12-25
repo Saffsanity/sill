@@ -633,15 +633,15 @@ struct HostSettingsPanel: View {
                 // what it trades away.
                 Rows {
                     Toggle(isOn: binding(shown.prioritizeSpeed) { HostSettingsChange(prioritizeSpeed: $0) }) {
-                        RowTitle(title: "Prioritize Encoding Speed", since: client.settings.pendingSince(.prioritizeSpeed))
+                        RowTitle(title: String(localized: "Prioritize Encoding Speed"), since: client.settings.pendingSince(.prioritizeSpeed))
                     }
                     .rowFrame()
                 }
-                Footnote(text: "Lower latency when \(mac) is busy, at a softer picture.")
+                Footnote(text: String(localized: "Lower latency when \(mac) is busy, at a softer picture."))
                 Rows {
                     let unavailable = !state.virtualDisplayAvailable && !shown.virtualDisplay
                     Toggle(isOn: binding(shown.virtualDisplay) { HostSettingsChange(virtualDisplay: $0) }) {
-                        RowTitle(title: "Virtual Display", since: client.settings.pendingSince(.virtualDisplay))
+                        RowTitle(title: String(localized: "Virtual Display"), since: client.settings.pendingSince(.virtualDisplay))
                     }
                     // Off and impossible on this host: disabled, the reason under it. On, it can
                     // always be turned off, as from the Mac's own menu.
@@ -652,7 +652,7 @@ struct HostSettingsPanel: View {
                 if let note = state.virtualDisplayNote {
                     Footnote(text: note, warning: true)
                 } else {
-                    Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                    Footnote(text: String(localized: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered."))
                 }
                 // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
                 // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule
@@ -697,7 +697,7 @@ struct HostSettingsPanel: View {
                         Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
                     }
                 }
-                Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
+                Footnote(text: String(localized: "Applies to every device streaming from \(mac). The stream restarts for a moment."))
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
                 // is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
                 // from here for every device, as Quality is (Noah, 2026-10-27: the plan's Q8 revised): the
@@ -755,7 +755,7 @@ struct HostSettingsPanel: View {
                     let locked = Self.directWirelessLock(remote: remoteRoute != nil, takes: state.takesDirectWireless, mac: mac)
                     Rows {
                         Toggle(isOn: binding(direct) { HostSettingsChange(directWireless: $0) }) {
-                            RowTitle(title: "Direct Wireless Connection", since: client.settings.pendingSince(.directWireless))
+                            RowTitle(title: String(localized: "Direct Wireless Connection"), since: client.settings.pendingSince(.directWireless))
                         }
                         // A warning about turning it off, so only while the switch shows on and works.
                         .accessibilityHint(locked == nil && client.connectedDirectly && direct ? "Turning this off disconnects this \(device)." : "")
@@ -914,11 +914,11 @@ struct HostSettingsPanel: View {
     /// before anything scrolls.
     private func streamRows(_ shown: StreamSettings) -> some View {
         Rows {
-            AdaptiveRow(title: "Quality", since: client.settings.pendingSince(.bitrate)) {
+            AdaptiveRow(title: String(localized: "Quality"), since: client.settings.pendingSince(.bitrate)) {
                 qualityPicker(shown)
             }
             RowDivider()
-            AdaptiveRow(title: "Resolution", since: client.settings.pendingSince(.captureScale)) {
+            AdaptiveRow(title: String(localized: "Resolution"), since: client.settings.pendingSince(.captureScale)) {
                 Picker("Resolution", selection: binding(shown.captureScale) { HostSettingsChange(captureScale: $0) }) {
                     Text("Retina").tag(2.0)
                     Text("Standard").tag(1.0)
@@ -927,7 +927,7 @@ struct HostSettingsPanel: View {
                 .fixedSize()
             }
             RowDivider()
-            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
+            AdaptiveRow(title: String(localized: "Frame Rate"), since: client.settings.pendingSince(.maxFPS)) {
                 // A Mac-held value such as 90 selects no segment, as on the Mac.
                 Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
                     Text("60 fps").tag(60)
@@ -950,7 +950,7 @@ struct HostSettingsPanel: View {
             Picker("Quality", selection: selection) {
                 qualityChoices(shown)
             } currentValueLabel: {
-                Text(QualityPreset.name(forBitrate: shown.bitrate))
+                Text(QualityPreset.localizedName(forBitrate: shown.bitrate))
             }
             .pickerStyle(.menu)
             .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
@@ -962,10 +962,10 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private func qualityChoices(_ shown: StreamSettings) -> some View {
-        ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
+        ForEach(QualityPreset.allCases) { Text($0.localizedTitle).tag($0.rawValue) }
         if QualityPreset(rawValue: shown.bitrate) == nil {
             // Set by hand on the Mac: shown, never offered (the Mac's menu does the same).
-            Text(QualityPreset.title(forBitrate: shown.bitrate)).tag(shown.bitrate)
+            Text(QualityPreset.localizedTitle(forBitrate: shown.bitrate)).tag(shown.bitrate)
         }
     }
 
@@ -1260,7 +1260,7 @@ struct HostSettingsPanel: View {
         // segment chosen.
         if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
             Rows {
-                AdaptiveRow(title: "Touch Mode", since: nil) {
+                AdaptiveRow(title: String(localized: "Touch Mode"), since: nil) {
                     Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
                                                             set: { touchModeRaw = $0.rawValue })) {
                         ForEach(TouchMode.allCases, id: \.self) { mode in
@@ -1683,16 +1683,16 @@ struct HostSettingsPanel: View {
     /// for 60 fps.
     private var streamFooter: String {
         _ = powerState
-        var text = "Quality is per 60 fps; a 120 fps stream gets twice as much. " + QualityPreset.fastLinkNote
+        var text = String(localized: "Quality is per 60 fps; a 120 fps stream gets twice as much. \(QualityPreset.localizedFastLinkNote)")
         let away = client.awayCapsFrameRate
         let wanted = StreamClient.wantedFPS(remote: away)
         guard wanted < 120 else { return text }
         if away, StreamClient.wantedFPS() > wanted {
-            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends."
+            text += " " + String(localized: "Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends.")
         } else if ProcessInfo.processInfo.isLowPowerModeEnabled, StreamClient.screenMaximumFPS() >= 120 {
-            text += " Low Power Mode holds this \(device) to \(wanted) fps."
+            text += " " + String(localized: "Low Power Mode holds this \(device) to \(wanted) fps.")
         } else {
-            text += " This \(device) shows up to \(wanted) fps."
+            text += " " + String(localized: "This \(device) shows up to \(wanted) fps.")
         }
         return text
     }
