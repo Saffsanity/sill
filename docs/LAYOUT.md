@@ -156,7 +156,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder on disk, both ends: its listing, folders inside it too (with a hash cache on the Mac; none on the device, which
   uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
   place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only
-  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed; both
+  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed, an item that cannot be
+  read now held back by name, never read as emptied or deleted; both
   `Tests/checks/folder-sync`. `SyncNotices.swift` — what a device says over the picture when that folder syncs
   (docs/files-sync-plan.md §12): a round as events, a burst's words, and `Board`, which notice shows when; pure,
   `Tests/checks/sync-notices`. `ISOKeys.swift` — the ISO keyboards'
@@ -1867,7 +1868,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   reaches, `edgeToEdge`; Full Screen's room under the box only where no camera is read: the camera's column at the
   edge the safe area keeps, what iOS keeps of it read from the occlusions, how
   far the area under the bar reaches into it, what it leaves out under the bar,
-  full screen's room under the box); the landscape bar's room (`barHolds`, MacMenuButton.fits) and Spotlight on its side
+  full screen's room under the box); the bars' room (`barHolds`; narrower, `barRoom`: every button stays and the thumbnails give way first) and Spotlight on its side
   (`spotlightPlace`, issue #549: a bar button after Keyboard, else the Menus pull-down's first item, while the Desktop
   streams); where the fold lies, in the way or not (`foldBand`, for DuoPane); no reload of the input views inside the
   keyboard's own animation (`keyboardReloadWait`, keys-flash in the same step file); the harness's stand-ins (the fold, the cover's occlusions)
@@ -2131,7 +2132,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:
   as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
   (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
-  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
+  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it, Keyboard the last cap of both, `FunctionLine`; VoiceOver's actions, `Copy`; pure,
   Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera,
   grey while that is off, `live`, so no tap changes the row) right after
   shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
@@ -2343,8 +2344,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   app's one window's while exactly one window scene is connected, none with
   two or more; from each scene's `WindowSessionObserver`; asks for a rebuild)
   and `MacMenuButton` (the bars' Menus button: the bar's look, and
-  `MacMenuTrigger`'s clear UIButton with the pull-down over it; `fits`, where
-  a bar holds it and still a whole thumbnail).
+  `MacMenuTrigger`'s clear UIButton with the pull-down over it).
   `PointerPresence` (the rules of the one pointer sprite: the Mac's
   arrow while the Mac or another device moved it last, this device's own only
   for the portrait trackpad; a kind 26's freshness; the network queue's feed
