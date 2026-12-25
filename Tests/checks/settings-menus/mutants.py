@@ -1,4 +1,4 @@
-"""Mutants of iOSClient/SettingsMenus.swift, of the panel's text and of the project's stack size (docs/settings-pane-plan.md,
+"""Mutants of iOSClient/SettingsMenus.swift and SettingsBackDrag.swift, of the panel's text and of the project's stack size (docs/settings-pane-plan.md,
 "Menus"): each changes one of them in one place and must make the check (main.swift) fail. usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
@@ -7,8 +7,9 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
          "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift",
-         "recording": "iOSClient/RecordingPolicy.swift"}
-M, P, X, G, R = "model", "panel", "project", "pager", "recording"
+         "recording": "iOSClient/RecordingPolicy.swift",
+         "drag": "iOSClient/SettingsBackDrag.swift", "swipe": "iOSClient/SettingsBackSwipe.swift"}
+M, P, X, G, R, D, W = "model", "panel", "project", "pager", "recording", "drag", "swipe"
 MUTANTS = [
     # Which page, and the first screen.
     ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .camera, .microphone, .pinch]"),
@@ -118,7 +119,7 @@ MUTANTS = [
     ("G2 Disconnect on every page", P, "let foot = page == nil", "let foot = true"),
     ("G3 the first screen's rows by hand", P, "let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
      "let content = SettingsMenus.firstScreen(here)"),
-    ("G4 the swipe in holding the scroll back", P, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
+    ("G4 the swipe in holding the scroll back", W, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
     ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }",
      ".accessibilityAction(.escape, close)"),
     ("G6 the summary left off", P, "MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }",
@@ -126,7 +127,25 @@ MUTANTS = [
     ("G10 no ⌘[ back", G, "                    .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
     ("G11 no swipe back", G, "        .background(SettingsBackSwipe(active: open && !covered, moved:", "        .background(SettingsBackSwipe(active: false, moved:"),
     ("G12 the pager given no way back", P, "motion: pageMotion, back: goBack, held:", "motion: pageMotion, back: {}, held:"),
-    ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
+    ("G7 the swipe in by another rule", W, "return !sheet && pan.drag.begins", "return !sheet"),
+    ("S1 judged by the pan's own travel, 10 pt short, as before 2026-12-25", W, "let at = sample.location(in: view)", "let at = translation(in: view)"),
+    ("S2 told of a place only after UIKit has decided", W, "        if state == .possible, let finger, touches.contains(finger), let view {", "        super.touchesMoved(touches, with: event)\n        if state == .possible, let finger, touches.contains(finger), let view {",
+     "            }\n        }\n        super.touchesMoved(touches, with: event)\n", "            }\n        }\n"),
+    ("S3 the last stroke's answer kept", W, "        drag = SettingsBackDrag()\n        finger = nil\n", "        finger = nil\n"),
+    ("S4 always back at the lift", W, "if goes { back() } else { settle() }", "back()"),
+    ("S5 a slant at the pan's start refused", D, "return last.x > landing.x && abs(last.y - landing.y) <= last.x - landing.x", "return false"),
+    ("S6 any slant at the pan's start taken", D, "return last.x > landing.x && abs(last.y - landing.y) <= last.x - landing.x", "return true"),
+    ("S7 a refused stroke begins all the same", D, "case .notASwipe: return false", "case .notASwipe: return true"),
+    ("S8 a swipe never begins", D, "case .swipe: return true", "case .swipe: return false"),
+    ("S9 the safe area at the edge left out", D, "EdgeSwipe.reach(leftInset: inset)", "EdgeSwipe.band"),
+    ("S10 a finger beside another", D, "alone: alone))", "alone: true))"),
+    ("S11 any lift goes back", D, "EdgeReveal.finishes(translation: travel, velocity: velocity, width: width)", "true"),
+    ("S12 the lift's speed left out", D, "velocity: velocity, width: width)\n", "velocity: 0, width: width)\n"),
+    ("S13 the page not with the finger", D, "{ EdgeReveal.progress(translation: travel, width: width) }", "{ 0 }"),
+    ("S14 a refusal not said", D, "if case .notASwipe = verdict { return false }", ""),
+    ("S15 a row's press left to act at the swipe's lift", W, "                takeStroke(from: pan, in: view)\n", ""),
+    ("S16 Connection Test's pages given no way back", P, "motion: pageMotion, back: goBack,\n                                  held: heldPull, nests: nests,",
+     "motion: pageMotion, back: {},\n                                  held: heldPull, nests: nests,"),
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
     ("G13 Recording's footnote naming the menu as it was", R, "turn on Send Audio under Sound, Camera and Microphone.", "turn on Send Audio under Sound and Microphone."),
@@ -156,13 +175,15 @@ for name, which, *changes in MUTANTS:
         p = os.path.join(OUT, "mutant-" + os.path.basename(FILES[k]))
         open(p, "w", encoding="utf-8").write(text if k == which else originals[k])
         paths[k] = p
-    model = os.path.join(OUT, "SettingsMenus.swift")
-    open(model, "w", encoding="utf-8").write(open(paths[M], encoding="utf-8").read())
+    compiled = [os.path.join(ROOT, "iOSClient", f) for f in ("FullScreenPolicy.swift", "DuoPosture.swift", "PhonePortraitLayout.swift", "SettingsPane.swift")]
+    for k in (M, D):
+        compiled.append(os.path.join(OUT, os.path.basename(FILES[k])))
+        open(compiled[-1], "w", encoding="utf-8").write(open(paths[k], encoding="utf-8").read())
     if os.path.exists(exe): os.remove(exe)
-    c = subprocess.run(["swiftc", "-O", model, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    c = subprocess.run(["swiftc", "-O", *compiled, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R], paths[W]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

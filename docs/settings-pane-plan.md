@@ -228,8 +228,12 @@ app's own, then "settings looks good go for it".
   presentation), sliding over the first screen from the trailing edge as iOS's own navigation does (a fade under Reduce
   Motion), with "‹ Settings" back to the first screen and Done, which closes Settings from anywhere, as Esc and ⌘. do, on
   one line, and the page's name under them. Back also by ⌘[, VoiceOver's escape gesture on a page, and a swipe in from the
-  leading edge, which the page follows (`SettingsBackSwipe`: full screen's `EdgeSwipe` decides the start, `EdgeReveal` the
-  finish). Settings opens on its first screen each time, where it was left while this device stays connected. VoiceOver goes
+  leading edge, which the page follows (`SettingsBackSwipe`; `SettingsBackDrag` decides: full screen's `EdgeSwipe` the start,
+  within 24 pt of the edge or the safe area there where wider, `EdgeReveal` the finish, a third of the width, 80 pt at most, or
+  a flick; under Reduce Motion the page does not follow and goes back at the lift). On the first screen it does nothing. It
+  meets no other swipe: full screen's listens only while the controls are hidden, and they come back whenever Settings is
+  open; the bars' are under the pane; every row's controls begin 30 pt in, past the band. Judged from the finger's own
+  landing since 2026-12-25, when Noah asked for the swipe main already had: it had never been tried with a real finger. Settings opens on its first screen each time, where it was left while this device stays connected. VoiceOver goes
   to the new page's title, and back to the menu it came from. Disconnect ends the first screen alone; a page ends with its
   rows. `-SillSettingsScroll <key>` opens its row's page and scrolls there; `-SillSettingsPage <page>` opens a page.
 - **Around the fold**: the first screen's two parts are the Mac's (the card and Full Screen) and the menus with the
