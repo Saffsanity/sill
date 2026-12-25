@@ -33,4 +33,8 @@ width and ends at another, and `MARK` where a screenshot is taken: a screenshot 
 Also: twelve of the hardware-keyboard check's mutants had patterns that matched nothing since the standing hold; they are put
 right, and the standing hold has four of its own.
 
-VERIFIED_PLACE
+Verified 2026-12-25: `Tests/checks/hardware-keyboard`, 112 checks (16 for this), and its 72 mutants' patterns each found once
+(their run's result is in the pull request). The app type-checks.
+
+Not verified: that the flash is gone (once in some 80 openings since 2026-12-22, on a real Duo alone), and Picture in Picture on
+a device with this: no record says the Simulator shows it.
