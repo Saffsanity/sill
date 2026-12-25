@@ -3,21 +3,24 @@ import StreamProtocol
 
 /// Which controller the Mac says it has when it makes one of a device's (docs/game-controller-plan.md §3b, §3c).
 ///
-/// Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)". So it is `xbox`, an Xbox Wireless
+/// Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)". So it is an Xbox Wireless
 /// Controller of the Series X|S as it is over Bluetooth: its vendor and product, its version, its report descriptor and
 /// its reports (`XboxReports`), all of the one controller, because what knows the identity reads the bytes that
 /// controller sends without looking at what the descriptor says. Only the name is Sill's own.
 ///
-/// macOS shows the connection of every controller an app makes as "Virtual", whatever it was asked for (measured
+/// macOS shows the connection of every controller an app makes as "Virtual", whatever it was made with (measured
 /// 2026-12-24, macOS 27.3.1). macOS's own reader does not mind; Steam, and every game on the same library (SDL 3), takes an
 /// Xbox controller whose connection is not Bluetooth for one on a cable, waits for the cable's packets and reads nothing
-/// of `xbox` (§3c). The others are the ways out, each to be tried by hand (the Mac looks at the key once a second and makes
-/// the controllers again when it changed): `defaults write me.saffer.sill.mac SillControllerIdentity <one of these>`.
+/// of `xbox` (§3c). Asked once more when the controller exists, macOS does call it Bluetooth (Noah's Mac, 2026-12-25), and
+/// Steam reads it. So `xboxbluetooth` is what Sill makes, with `xboxboth` where macOS does not (`PadChoice`). Any one of them can be
+/// tried by hand (the Mac looks at the key once a second and makes the controllers again when it changed):
+/// `defaults write me.saffer.sill.mac SillControllerIdentity <one of these>`.
 ///
+/// - `xbox`: that controller, macOS never asked again: Steam reads nothing of it.
 /// - `xboxboth`: the same controller, each state sent both ways: as over Bluetooth, which macOS reads, and as on a cable,
 ///   which Steam reads; each passes over the other's (`XboxCableReports`).
 /// - `xboxbluetooth`: `xbox`, with macOS asked once more, right after the controller exists, to call its connection
-///   Bluetooth. Whether it does is in the log's line.
+///   Bluetooth. What macOS then calls it is in the log's line.
 /// - `playstation`: a DualShock 4 as it is on a cable (`DualShockReports`), which both read by its size, not its
 ///   connection. Games draw PlayStation's button symbols.
 /// - `plain`: the controller of Sill's own (PadReports) the Mac made until 2026-12-23.
@@ -29,9 +32,6 @@ package enum PadIdentity: String, CaseIterable {
     /// by a list of its own says that list's name for the vendor and product instead.
     package static let product = "Sill controller"
     package static let manufacturer = "Sill"
-
-    /// What the defaults key says; the Xbox controller for anything it does not know.
-    package init(setting: String?) { self = setting.flatMap(PadIdentity.init(rawValue:)) ?? .xbox }
 
     /// The controller it is, however it is sent.
     private enum Kind { case xbox, dualShock, plain }
@@ -48,7 +48,7 @@ package enum PadIdentity: String, CaseIterable {
     /// The Xbox controller's firmware 5.23: one of the versions that game libraries' lists have a map of buttons for. The
     /// DualShock 4's own.
     package var version: Int { switch kind { case .xbox: 0x0517; case .dualShock: 0x0100; case .plain: PadReports.version } }
-    /// The connection asked of macOS as the controller is made, which shows "Virtual" for all of them. An Xbox controller of
+    /// The connection asked of macOS as the controller is made, which shows "Virtual" for all of them until `asksAgain`. An Xbox controller of
     /// this product has Bluetooth's alone, and macOS's reader turns "USB" away; a DualShock 4 with these reports is on a cable.
     package var transport: String { switch kind { case .xbox: "Bluetooth Low Energy"; case .dualShock: "USB"; case .plain: PadReports.transport } }
     /// Whether macOS is asked for `transport` once more when the controller exists (VirtualPads).
@@ -92,6 +92,33 @@ package enum PadIdentity: String, CaseIterable {
         if kind == .xbox, button == .share { return "Record" }
         let order = switch kind { case .xbox: XboxReports.buttonOrder; case .dualShock: DualShockReports.buttonOrder; case .plain: PadReports.buttonOrder }
         return order.firstIndex(of: button).map { "button \($0 + 1)" }
+    }
+}
+
+/// Which controller the defaults key asks for (`PadIdentity.key`): the one it names, obeyed as it is; or, with no key or a
+/// word it does not know, Sill's own choice, which has a net under it.
+///
+/// Sill's choice (Noah, 2026-12-25, of `xboxbluetooth`: "Totally worked inside Slay the Spire. I assume that's the solution we're going to go
+/// with then?") rests on macOS taking the connection when it is asked again, which one Mac and one version of macOS have shown. Where the
+/// connection read back is still not Bluetooth, Steam would read nothing again, so the controller is made as `xboxboth`, which Steam
+/// reads whatever the connection is called. The two have different descriptors, so it is another controller, not the same one
+/// sending something else: VirtualPads lets the first go before it has sent a report, and makes the other.
+package enum PadChoice: Equatable {
+    case sills
+    case named(PadIdentity)
+
+    package init(setting: String?) { self = setting.flatMap(PadIdentity.init(rawValue:)).map(PadChoice.named) ?? .sills }
+
+    /// The controller made first.
+    package var first: PadIdentity {
+        switch self { case .sills: .xboxbluetooth; case .named(let i): i }
+    }
+
+    /// The controller to make in its place, `connection` being what macOS calls the first one's, read back after the asking
+    /// (nil: it says nothing); nil: the first one stays. Bluetooth is what Steam's library takes for it: a name that begins so.
+    package func instead(connection: String?) -> PadIdentity? {
+        guard self == .sills, connection?.hasPrefix("Bluetooth") != true else { return nil }
+        return .xboxboth
     }
 }
 

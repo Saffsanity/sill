@@ -126,7 +126,7 @@ lights as it arrives, and a line says which are still to press. System Settings 
 and its settings; nothing in it that lights as a button is pressed was found. Beside it `SillControllerLog` (docs/BUILD-AND-RUN.md)
 says what Sill handed macOS.
 
-## 3c. Steam reads nothing of it, and the ways out (2026-12-24)
+## 3c. Steam read nothing of it, and the way out (2026-12-24, settled 2026-12-25)
 
 Noah, 2026-12-24, his first evening with §3b's controller: "The touch controller doesn't seem to be working at all"; "I want this
 to work with regular Mac [controller support] as we set it up, as well as steam input". Then, with Steam Input turned off for the
@@ -162,16 +162,36 @@ every wired Xbox product.
 
 | Key's value | macOS's reader | Steam's reader | Steam and games show | What it costs |
 |---|---|---|---|---|
-| `xbox` (the default) | yes | no: the above | – | Steam Input off for each game |
-| **`xboxboth`** (recommended) | yes: report 1; 0x20 and 7 it drops | yes: 0x20 and 7; report 1 made one packet it passes over | an Xbox controller, A B X Y | the left stick up to 0.7 % off in macOS's report; two or three reports a state |
-| `xboxbluetooth` | as `xbox` | only if macOS takes the connection when asked again after the controller exists (InputConfig says it can be refused) | as `xbox` | rests on one property of macOS's; the log says at once |
+| `xbox` (the default until 2026-12-25) | yes | no: the above | – | Steam Input off for each game |
+| `xboxboth` (the net) | yes: report 1; 0x20 and 7 it drops | yes: 0x20 and 7; report 1 made one packet it passes over | an Xbox controller, A B X Y | the left stick up to 0.7 % off in macOS's report; two or three reports a state |
+| **`xboxbluetooth`** (what Sill makes) | as `xbox` | yes where macOS takes the connection when asked again after the controller exists: it did on Noah's Mac (InputConfig says it can be refused) | as `xbox` | rests on one property of macOS's; the log says at once |
 | `playstation` (the second) | yes: 64 bytes, connection not "Bluetooth"; asks a made-up one nothing | yes: a connection that is not Bluetooth is the cable, whose report this is; asks for 0x12 and 0x02, answered | a PS4 controller: ✕ ○ □ △ where Sill's pad has A B X Y | other symbols; Steam's own switch for PlayStation controllers; sticks in 255 steps; no Share |
 | DualSense | yes, after asks a made-up one has to answer | yes, by its size | a PS5 controller | as `playstation` with more to answer: not built |
 | Switch Pro | yes | only after a talk of commands and replies | a Switch controller | the most to imitate, A and B by Nintendo's places: not built |
 | `plain` | no (§3a) | by place, no map | an unknown joystick | macOS's half lost: not a way out |
 
 `xboxboth` rests on neither reader's view of the connection being changed: were it one day called Bluetooth, Steam would read report 1 and
-drop the rest. The default stays `xbox` until Noah's try picks one.
+drop the rest.
+
+**What Noah found** (2026-12-25, his Mac, macOS 27.3.1, a test build of this branch, Steam Input on, Slay the Spire 2):
+
+- `xboxboth`: "the controller responded to all of them." The log: "connection Virtual".
+- `xboxbluetooth`: "Your Xbox Bluetooth profile Totally worked inside Slay the Spire. I assume that's the solution we're going to go with
+  then?", after the game was started again; in Steam's Big Picture too. The log: "player 1's is Sill controller (xboxbluetooth, 045e:0b13,
+  connection Bluetooth Low Energy)". So macOS does take the connection when it is asked again.
+
+**The default since: `xboxbluetooth`, with `xboxboth` as a net under it** (`PadChoice.sills`; with no key, and for a word the key does not
+know). It is that controller as it really is, one report a state and the left stick exact, and nothing in it is made for one library's
+way of reading. What it rests on, that macOS takes the connection, one Mac and one version of macOS have shown. So Sill reads the connection back right after
+asking (the same reading as the log's), and `PadChoice.instead` decides: a name that begins with "Bluetooth", which is what Steam's library goes by, and the
+controller stays; anything else, or nothing, and it is made as `xboxboth`, which Steam reads whatever the connection is called. The log then
+says so: "Controllers: macOS calls player 1's connection Virtual, not Bluetooth, though asked again; made as xboxboth instead, so that Steam reads it too."
+
+The two have different descriptors, and macOS takes a descriptor only as a controller is made. So the net is not the same controller
+sending something else: the first is let go before it has sent a report, and the other made. On such a Mac a controller may be seen to
+come and go once, for a moment, each time one is made. No controller changes its reports while a game holds it.
+
+A word set by hand is obeyed as it is, with no net: `xboxbluetooth` by hand stays that even where macOS says "Virtual".
 
 **The controller stays** (Noah: "First it says in Xbox one controller is connected, and then it says it's disconnected"). Each of the
 removals in his log came as the device's list no longer had its controller, never at a cover or a turn (those keep it, §10): Touch
@@ -193,7 +213,7 @@ Now only silence the Mac listened to counts.
    secret `SILL_PROVISION_PROFILE` replaced, and the entitlement added to the release entitlements.
 2. **E2, with the Xbox identity (§3b):** System Settings › Game Controllers lists "Sill controller"; `see.html` in Safari shows
    every button; then a game launcher's controller tester and a game. (The plain one: §3a.)
-3. **Steam Input on (§3c):** the values of `SillControllerIdentity` one by one in Steam, beside the two listeners of `Scripts/pad-check/`.
+3. **Steam (§3c):** with Steam Input on, done on 2026-12-25. Left: a game with Steam Input off, and that a game sees one controller, not two.
 4. **Latency:** film a button and the screen at 240 fps (the scoping's E4).
 
 ## 5. Open (V list of the scoping, still open)

@@ -371,6 +371,10 @@ package enum PadCopy {
     package static func couldNotMakeLine(code: String) -> String {
         "Controllers: couldn’t make a game controller (\(code))."
     }
+    /// Sill's choice of controller with its net used (PadChoice.instead): which form, and why.
+    package static func insteadLine(player: Int, connection: String?, form: PadIdentity) -> String {
+        "Controllers: macOS calls player \(player)’s connection \(connection ?? "nothing"), not Bluetooth, though asked again; made as \(form.rawValue) instead, so that Steam reads it too."
+    }
     /// One player for Sill's Settings: "1: iPad (Xbox Wireless Controller)".
     package static func playerWords(_ p: GamepadHostPolicy.Player) -> String { "\(p.number): \(p.device) (\(p.name))" }
     /// "player 1", "players 1 and 2", "players 1, 2 and 3".

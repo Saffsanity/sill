@@ -579,9 +579,12 @@ do {
 // MARK: The Xbox controller (Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)")
 
 let xbox = PadIdentity.xbox
-check(PadIdentity.key == "SillControllerIdentity" && PadIdentity(setting: nil) == .xbox && PadIdentity(setting: "xbox") == .xbox
-      && PadIdentity(setting: "nonsense") == .xbox && PadIdentity(setting: "plain") == .plain && PadIdentity(setting: "xboxboth") == .xboxboth
-      && PadIdentity(setting: "xboxbluetooth") == .xboxbluetooth && PadIdentity(setting: "playstation") == .playstation, "the Xbox controller unless the key names another")
+check(PadIdentity.key == "SillControllerIdentity" && PadChoice(setting: nil) == .sills && PadChoice(setting: "nonsense") == .sills && PadChoice(setting: "") == .sills
+      && PadChoice.sills.first == .xboxbluetooth, "Sill's own choice unless the key names one: the Xbox controller, its connection asked for again (Noah, 2026-12-25)")
+for (word, i) in [("xbox", PadIdentity.xbox), ("xboxboth", .xboxboth), ("xboxbluetooth", .xboxbluetooth), ("playstation", .playstation), ("plain", .plain)] {
+    check(PadChoice(setting: word) == .named(i) && PadChoice.named(i).first == i && PadChoice.named(i) != .sills, "the key's \(word) is that one, by hand")
+}
+check(PadIdentity.allCases.count == 5, "every identity has its row above")
 check(PadIdentity.product == "Sill controller", "Noah's words for its name")
 check(xbox.vendorID == 0x045E && xbox.productID == 0x0B13 && xbox.version == 0x0517, "the Xbox Wireless Controller's vendor, product and a version of its firmware")
 check(PadIdentity.plain.vendorID == 0x1209 && PadIdentity.plain.productID == 0x0001 && PadIdentity.plain.version == 2 && PadIdentity.plain.transport == "Virtual"
@@ -834,7 +837,7 @@ func macReads(_ i: PadIdentity, _ all: [[UInt8]]) -> Named? {
     }
     return n
 }
-// Tonight's failure, as it was: macOS reads the default controller, Steam nothing at all of it, and all of it were its connection Bluetooth's.
+// The failure of 2026-12-24, as it was: macOS reads `xbox`, the default then, Steam nothing at all of it, and all of it were its connection Bluetooth's.
 do {
     let press = PadState(slot: 0, held: [.south, .up], lx: 20000)
     var steam = Steam(.xbox, connection: shown), other = Steam(.xbox, connection: "Bluetooth Low Energy"), n: UInt8 = 0
@@ -844,6 +847,23 @@ do {
     check(PadIdentity.allCases.filter(\.asksAgain) == [.xboxbluetooth] && PadIdentity.xboxbluetooth.descriptor == xbox.descriptor
           && PadIdentity.xboxbluetooth.report(for: press) == xbox.report(for: press) && PadIdentity.xboxbluetooth.transport == xbox.transport, "xboxbluetooth: the same controller, its connection asked for again")
 }
+// Sill's own choice and its net: whatever macOS calls the connection after it was asked again, both readers read the controller there is in the end.
+for (connection, stays) in [("Bluetooth Low Energy", true), ("Bluetooth", true), ("Virtual", false), ("USB", false), ("", false), ("bluetooth", false), (nil, false)] as [(String?, Bool)] {
+    let choice = PadChoice.sills, other = choice.instead(connection: connection), called = connection ?? "nothing"
+    check(other == (stays ? nil : .xboxboth), "called \(called): \(stays ? "it stays" : "both ways instead"): \(String(describing: other))")
+    // The one made instead was asked for once, so its connection is what macOS calls every such controller.
+    let i = other ?? choice.first
+    var steam = Steam(i, connection: other == nil ? called : shown), n: UInt8 = 0, last = PadState.neutral(slot: 0)
+    for s in [PadState(slot: 0, held: [.south, .up], rx: 32767, lt: 65535), PadState(slot: 0, held: [.home, .menu], ly: -32767), .neutral(slot: 0)] {
+        let all = i.reports(for: s, last: last, quiet: true, count: &n)
+        last = s
+        for r in all { steam.read(r) }
+        check(close(steam.now, said(s), 0.0075) && close(macReads(i, all), said(s), 0.0075), "called \(called), \(i.rawValue): Steam \(String(describing: steam.now)), macOS \(String(describing: macReads(i, all))), want \(said(s))")
+    }
+    check(PadIdentity.allCases.allSatisfy { PadChoice.named($0).instead(connection: connection) == nil }, "called \(called): a word set by hand is obeyed as it is")
+}
+check(PadCopy.insteadLine(player: 2, connection: "Virtual", form: .xboxboth)
+      == "Controllers: macOS calls player 2’s connection Virtual, not Bluetooth, though asked again; made as xboxboth instead, so that Steam reads it too.", "the net's line: which form, and why")
 /// The identities whose reports both readers take whatever macOS calls the connection: every state said to both, and read as `want`.
 let both: [(PadIdentity, Double)] = [(.xboxboth, 0.0075), (.playstation, 0.0085)]     // the most a stick or trigger is off, each its own steps
 func close(_ a: Named?, _ b: Named, _ by: Double) -> Bool {

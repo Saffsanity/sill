@@ -113,8 +113,8 @@ MUTANTS = [
     ("LT and RT swapped in the log", W, '[("LT", Double(state.lt) / 65535), ("RT", Double(state.rt) / 65535)]', '[("RT", Double(state.lt) / 65535), ("LT", Double(state.rt) / 65535)]'),
     ("the log says nothing of a button the controller lacks", W, 'identity.place(button) ?? "not on this controller"', 'identity.place(button) ?? "button 0"'),
     # The Xbox controller (Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)")
-    ("plain unless the key says another", I, "PadIdentity.init(rawValue:)) ?? .xbox }", "PadIdentity.init(rawValue:)) ?? .plain }"),
-    ("the key says nothing", I, "self = setting.flatMap(PadIdentity.init(rawValue:)) ?? .xbox", "self = .xbox"),
+    ("plain unless the key says another", I, "map(PadChoice.named) ?? .sills }", "map(PadChoice.named) ?? .named(.plain) }"),
+    ("the key says nothing", I, "self = setting.flatMap(PadIdentity.init(rawValue:)).map(PadChoice.named) ?? .sills", "self = .sills"),
     ("another name", I, 'product = "Sill controller"', 'product = "Sill Controller"'),
     ("the wired product, which speaks another protocol", I, "case .xbox: 0x0B13;", "case .xbox: 0x0B12;"),
     ("another vendor", I, "case .xbox: 0x045E;", "case .xbox: 0x045F;"),
@@ -166,6 +166,15 @@ MUTANTS = [
     ("the Xbox button's packet for the game", I, "[0x07, 0x20, count, 2,", "[0x07, 0x00, count, 2,"),
     ("the cable's report shorter in the descriptor", I, "0x85, 0x20, 0x09, 0x20, 0x95, 0x15,", "0x85, 0x20, 0x09, 0x20, 0x95, 0x14,"),
     ("xboxbluetooth asks nothing again", I, "asksAgain: Bool { self == .xboxbluetooth }", "asksAgain: Bool { false }"),
+    # Sill's own choice, and the net under it (Noah, 2026-12-25)
+    ("Sill's choice never asks again, as until 2026-12-25", I, "case .sills: .xboxbluetooth;", "case .sills: .xbox;"),
+    ("no net where macOS does not take the connection", I, "        return .xboxboth\n", "        return nil\n"),
+    ("the net a controller Steam does not read either", I, "        return .xboxboth\n", "        return .xbox\n"),
+    ("the net under a word set by hand too", I, "guard self == .sills, connection?", "guard connection?"),
+    ("the net where macOS took the connection", I, "guard self == .sills, connection?.hasPrefix(\"Bluetooth\") != true else", "guard self == .sills else"),
+    ("no net where macOS says no connection", I, "connection?.hasPrefix(\"Bluetooth\") != true", "connection?.hasPrefix(\"Bluetooth\") == false"),
+    ("only Low Energy taken for Bluetooth", I, "hasPrefix(\"Bluetooth\") != true", "hasPrefix(\"Bluetooth Low Energy\") != true"),
+    ("the net's line without its form", P, "made as \\(form.rawValue) instead", "made another way instead"),
     # The DualShock 4
     ("another PlayStation controller", I, "case .dualShock: 0x09CC;", "case .dualShock: 0x0CE7;"),
     ("the DualShock 4's report as over Bluetooth", I, "package static let reportLength = 64", "package static let reportLength = 10"),
