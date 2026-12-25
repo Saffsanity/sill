@@ -132,6 +132,9 @@ MUTANTS = [
     ("M49 the switch named otherwise", "static let title = \"Arrow Keys\"", "static let title = \"Arrows\""),
     ("M50 the group named otherwise", "static let group = \"Keys\"", "static let group = \"Key Row\""),
     ("M51 the footnote without the swipe", " Swipe the row to reach them.\"", "\""),
+    # The dots under the whole row's middle (2026-12-24).
+    ("M-dots the dots under the sliding line's own middle", "var dotsShift: CGFloat { (strip.capWidth + strip.gap) / 2 }", "var dotsShift: CGFloat { 0 }"),
+    ("M-dots2 the dots a whole cap over", "var dotsShift: CGFloat { (strip.capWidth + strip.gap) / 2 }", "var dotsShift: CGFloat { strip.capWidth + strip.gap }"),
 ]
 # The check must pass on the rule as it is first: a check that fails anyway catches every mutant for nothing.
 base = os.path.join(OUT, "unmutated")
