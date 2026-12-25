@@ -269,6 +269,10 @@ the header of its Settings panel, under how it is connected, and Stats for Nerds
 classical connection "needs" is read from the hellos too: a device whose hello offered no hybrid needs iOS 26, a Mac that
 was offered one and did not take it needs macOS 26, and a side that is new enough is never told that it is not ("Encrypted,
 not quantum-safe" alone). README's words wait for a real iPhone or iPad to show it (iOS's own TLS is still not measured).
+**Its look (Noah, 2026-12-25, on a mockup of two):** the line plain, in the grey of the lines around it, with Apple's shield
+with a checkmark in front, or a plain lock when not quantum-safe; a tap opens a card with a picture of the lattice, what it
+means and what was used (ConnectionDetails, ConnectionCard); the same mark, seven points, before Stats for Nerds' row. The
+connect screen says nothing, and nothing moves. An iPad's line says "iPadOS 26".
 
 **What.** The group becomes a fact of each connection (`KeyExchange.quantumSafe: Bool?`; nil = unknown).
 - Sill for Mac, Settings › Devices, a connected device's details: **"Quantum-safe connection"** or
@@ -308,7 +312,10 @@ when both run macOS 26 and iOS 26 or later", only once step 1 has shown it.
   the real one may be connected at the same time. On the device, it is as when a Mac answers with a new P-256 key ("‹Mac› has a new key
   since this iPhone paired. Tap it to pair again."). Without a pin, a wrong proof changes nothing.
 - **Shown** where step 2's line is: "Quantum-safe connection and identity" once both hold (these words are new: the plan had none), and
-  "‹name› didn’t prove its new identity" ten seconds into a session whose peer has a pin and sent no proof.
+  "‹name› didn’t show its newer key this time" ten seconds into a session whose peer has a pin and sent no proof (Noah, 2026-12-25;
+  it was "didn’t prove its new identity", which sounds like a fault where an older Sill can be all it is). The shield in front is
+  filled, the lattice's seven points joined and the other side's edge drawn only once the identity is proved. The card also tells an
+  older Sill ("has no newer key of its own yet") from a proof still to come ("hasn’t proved its newer key on this connection yet").
 - **Not here:** the QR link's `q=`, kind 18's `pqSig`, lanes. None is needed for the rest.
 
 **What.** Each Mac and each device on OS 26+ gets an **ML-DSA-65** key (seed, 32 bytes) in the Keychain
@@ -344,8 +351,8 @@ field in the Mac's trust list (`TrustedDevice`, HostIdentity.swift) and the devi
   would need `v` 2). Optional, later: the QR link gains `q=<ML-DSA fingerprint>` (PairLink ignores
   unknown parameters), so a device scanning it pins the Mac's ML-DSA key from the screen itself.
 - **Once pinned:** a proof that's present but wrong is always refused (the goodbye "removed" path).
-  A **missing** proof from a peer that has a pin is logged and shown ("‹Mac› didn't prove its new
-  identity") but not refused until step 6. That keeps an older Sill for Mac, reinstalled by hand, usable.
+  A **missing** proof from a peer that has a pin is logged and shown ("‹Mac› didn't show its newer
+  key this time") but not refused until step 6. That keeps an older Sill for Mac, reinstalled by hand, usable.
 
 **Kind 18.** `SignedMacInfo` gains an optional `pqSig` (ML-DSA over the same `info` bytes) once a device
 stores or forwards it outside a pinned session; until then it rides the session's proof. Not needed in 0.8.

@@ -44,8 +44,7 @@ struct LiveDevicesPane: View {
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
                     connectionTest: model.coordinator?.status.snapshot.connectionTest,
-                    keyExchanges: model.coordinator?.status.snapshot.keyExchanges ?? [:],
-                    quantumStandings: model.coordinator?.status.snapshot.quantumStandings ?? [:],
+                    connections: model.coordinator?.status.snapshot.connections(word: StatusText.routeWord) ?? [:],
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
                                                  rename: { model.renameDevice($0, to: $1) },
@@ -122,10 +121,8 @@ struct DevicesPane: View {
     var accessibility = true
     /// The last Connection Test a device ran with this Mac.
     var connectionTest: ConnectionTestNote?
-    /// Of each paired device connected now, by its id: whether its connection is quantum-safe (KeyExchange).
-    var keyExchanges: [String: KeyExchange] = [:]
-    /// And whether it proved its post-quantum identity (QuantumIdentity.Standing).
-    var quantumStandings: [String: QuantumIdentity.Standing] = [:]
+    /// Of each paired device connected now, by its id: what its connection is (ConnectionFacts).
+    var connections: [String: ConnectionFacts] = [:]
     /// This Mac's own major system version, for that line (fixed in the previews).
     var system = KeyExchange.thisSystem
     let actions: Actions
@@ -275,8 +272,7 @@ struct DevicesPane: View {
             }
             ForEach(status.paired) { device in
                 PairedDeviceRow(device: device, now: now,
-                                security: QuantumIdentity.lines(keyExchanges[device.id], quantumStandings[device.id] ?? .none,
-                                                                side: .mac(device: device.name), ownSystem: system),
+                                connection: connections[device.id], system: system,
                                 remove: {
                                     // Said only once the keychain kept it: otherwise the device
                                     // would be trusted again at the next launch.
@@ -303,17 +299,20 @@ struct DevicesPane: View {
 
 /// One paired device: its name (double-click to rename: Return saves, Esc cancels), how it paired,
 /// when and how it last connected (at home or from away), while it is connected whether its connection is
-/// quantum-safe, and its identity (`security`, QuantumIdentity.lines; docs/post-quantum-plan.md, steps 2 and 3), and Remove, with no
-/// confirmation since it only takes access away.
+/// quantum-safe (ConnectionLine; a click opens the card that says what protects it, ConnectionCard;
+/// docs/post-quantum-plan.md, steps 2 and 3), and Remove, with no confirmation since it only takes access away.
 struct PairedDeviceRow: View {
     let device: PairedDeviceSummary
     let now: Date?
-    var security: [String] = []
+    /// While it is connected and its hellos were read: what the line and its card say.
+    var connection: ConnectionFacts?
+    var system = KeyExchange.thisSystem
     let remove: () -> Void
     let rename: (String) -> Void
     var useOwnName: () -> Void = {}
 
     @State private var editing = false
+    @State private var showsConnection = false
     @State private var text = ""
     @FocusState private var focused: Bool
 
@@ -338,13 +337,35 @@ struct PairedDeviceRow: View {
                     .modifier(UseOwnNameAction(title: device.useOwnTitle, action: useOwnName))
             }
             Text(Self.detail(device, now: now ?? Date()))
-            ForEach(security, id: \.self) { Text($0) }
+            if let details = details() {
+                Button { showsConnection.toggle() } label: {
+                    ConnectionLine(details: details).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(details.spoken)
+                .accessibilityHint(ConnectionDetails.hint)
+                .popover(isPresented: $showsConnection, arrowEdge: .bottom) {
+                    ConnectionCard(details: details, corner: 0)
+                        .frame(width: ConnectionCard.width)
+                        .background(ConnectionCard.ground.padding(-80))       // the arrow's too
+                }
+            }
         }
         .contextMenu {
             Button("Rename\u{2026}") { startEditing() }
             if let use = device.useOwnTitle { Button(use, action: useOwnName) }
             Button("Remove", action: remove)
         }
+    }
+
+    /// Its two dates as they stand now; the pane draws the row again only as something about the device changes.
+    private func details() -> ConnectionDetails? {
+        guard var facts = connection else { return nil }
+        facts.pairedAt = device.pairedAt
+        return ConnectionDetails(facts, side: .mac(device: device.name, kind: KeyExchange.kind(model: device.model, name: device.name)),
+                                 ownSystem: system, now: now ?? Date())
     }
 
     private func startEditing() {

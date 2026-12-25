@@ -9,5 +9,9 @@ Noah, 2026-12-25: "One agent thing that I do want you to work on tonight is addi
 - Nobody pairs again: the first session in which both sides are new enough enrolls each side's key.
 - The device's side of a race: the Mac's proof can come before the device's main thread has said which Mac the connection is, so MacTrust
   hears kind 66 from any Mac and the judgement is made on the main thread, where an unpaired Mac's changes nothing.
-- A connection a session moves to proves itself anew: the header's line falls back to "Quantum-safe connection" for that moment.
+- A connection a session moves to proves itself anew: the header's line falls back to "Quantum-safe connection" for that moment, and
+  the card says that the newer key is not proved on this connection yet (`Standing.waiting`: the other side says it proves one).
+- The look and the words Noah chose on 2026-12-25 (docs/steps/2026-12-25-pqc-show.md): with the identity the shield is filled, the
+  mark's seven points are joined and the card draws the other side's edge; "didn’t show its newer key this time" for a missing proof.
+  What a person is told moved from `QuantumIdentity.lines` to `ConnectionDetails`, which both apps draw.
 - The mac-trust check's table has kind 66; a proof is shown never to wait for, or go to, another connection than its own.

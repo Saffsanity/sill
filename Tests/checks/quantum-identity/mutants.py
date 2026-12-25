@@ -1,8 +1,9 @@
-"""Mutants of QuantumIdentity.swift, QuantumKeys.swift and RemoteTLS.swift's exporter: each changes the file in one place, is
+"""Mutants of QuantumIdentity.swift, ConnectionDetails.swift's identity, QuantumKeys.swift and RemoteTLS.swift's exporter: each changes the file in one place, is
 compiled with the check by build.sh and must make it fail. usage: mutants.py ROOT [--patterns]   (--patterns: only that each still applies, nothing compiled)"""
 import os, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = "Sources/StreamProtocol/QuantumIdentity.swift"
+DETAILS = "Sources/StreamProtocol/ConnectionDetails.swift"
 KEYS = "Sources/StreamProtocol/QuantumKeys.swift"
 TLS = "Sources/StreamProtocol/RemoteTLS.swift"
 MUTANTS = [
@@ -26,12 +27,19 @@ MUTANTS = [
     ("QI17 a wrong proof let through with a pin", RULES, "case .bad: return pin == nil ? .ignored : .refuse", "case .bad: return .ignored"),
     ("QI18 a wrong proof refuses without a pin", RULES, "case .bad: return pin == nil ? .ignored : .refuse", "case .bad: return .refuse"),
     ("QI19 a later form refused", RULES, "case .unreadable: return .ignored", "case .unreadable: return pin == nil ? .ignored : .refuse"),
-    ("QI20 a proof taken out goes unsaid", RULES, "return graceOver && pin != nil ? .missing : .none", "return .none"),
-    ("QI21 an older peer called missing", RULES, "return graceOver && pin != nil ? .missing : .none", "return graceOver ? .missing : .none"),
-    ("QI22 missing before the wait is over", RULES, "return graceOver && pin != nil ? .missing : .none", "return pin != nil ? .missing : .none"),
+    ("QI20 a proof taken out goes unsaid", RULES, "return graceOver && pin != nil ? .missing : takes ? .waiting : .none", "return .none"),
+    ("QI21 an older peer called missing", RULES, "return graceOver && pin != nil ? .missing : takes ? .waiting : .none", "return graceOver ? .missing : takes ? .waiting : .none"),
+    ("QI22 missing before the wait is over", RULES, "return graceOver && pin != nil ? .missing : takes ? .waiting : .none", "return pin != nil ? .missing : takes ? .waiting : .none"),
     ("QI23 a short pin", RULES, "flatMap { $0.count == 32 ? $0 : nil }", "flatMap { $0.isEmpty ? nil : $0 }"),
-    ("QI24 a classical connection called safe", RULES, "exchange.quantumSafe && standing == .proved ? safeBoth", "standing == .proved ? safeBoth"),
-    ("QI25 the lines name the wrong side", RULES, "case .device(let mac, _): out.append(missing(mac))", "case .device(_, let device): out.append(missing(device))"),
+    ("QI26 a peer that proves one and has not is taken for one without", RULES, "takes ? .waiting : .none", ".none"),
+    ("QI24 a classical connection called safe", DETAILS, "mark = !safe ? .lock : standing", "mark = standing"),
+    ("QI25 the line names the wrong side", DETAILS, 'missing = standing == .missing ? "\\(other) didn', 'missing = standing == .missing ? "\\(me) didn'),
+    ("CD9 the missing key left out of the lines", DETAILS, "            more = missing\n", "            more = nil\n"),
+    ("CD10 a missing key with hellos not read goes unsaid", DETAILS, "guard let missing else { return nil }", "guard let missing, facts.exchange != nil else { return nil }"),
+    ("CD11 a proof still to come called an older Sill", DETAILS, "case .waiting where mark == .safe: said.append(\"\\(other) hasn\\u{2019}t proved its newer key on this connection yet.\")", "case .waiting where mark == .safe: said.append(\"The Sill on \\(peer) has no newer key of its own yet.\")"),
+    ("CD12 an identity said beside a classical connection", DETAILS, "case .proved where mark == .both:", "case .proved:"),
+    ("CD13 the row says proved before it is", DETAILS, '"Not proved yet"', '"ML-DSA-65, proved"'),
+    ("CD14 the missing key's row says pairing", DETAILS, '"Newer key not shown"', '"From pairing"'),
     ("QK1 a new key over one that cannot be read", KEYS, '        } catch { return .unusable("\\(error)") }\n        guard let stored = make', '        } catch {}\n        guard let stored = make'),
     ("QK2 a key used that was not given back", KEYS, "guard try read() == stored else", "guard try read() == stored || true else"),
     ("QK3 a key used that could not be kept", KEYS, "            try write(stored)\n", "            try? write(stored); return .signer(signer(stored)!, made: true)\n"),

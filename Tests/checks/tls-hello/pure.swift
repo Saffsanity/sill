@@ -226,20 +226,64 @@ check(hybrid.deviceOffered && !oldDevice.deviceOffered && oldMac.deviceOffered, 
 eq(exchange(offered: [0x11EC], chose: nil), nil, "a ServerHello without a share: not known")
 eq(exchange(offered: [0x11EC], chose: 0x11EC, failure: "an alert"), nil, "hellos that did not both pass: not known, whatever was read")
 eq(KeyExchange(TLSHello.Observation(client: nil, server: .init(group: 0x11EC, isRetry: false, version: 0x0304, size: 1))), nil, "no ClientHello: not known")
-let onMac = KeyExchange.Side.mac(device: "Kitchen iPad"), onDevice = KeyExchange.Side.device(mac: "Studio", device: "iPhone")
+let onMac = KeyExchange.Side.mac(device: "Kitchen iPad", kind: "iPad"), onDevice = KeyExchange.Side.device(mac: "Studio", device: "iPhone")
 for system in [14, 26, 27] {
     eq(hybrid.line(onMac, ownSystem: system), "Quantum-safe connection", "the Mac's line, macOS \(system), hybrid")
     eq(hybrid.line(onDevice, ownSystem: system), "Quantum-safe connection", "the device's line, iOS \(system), hybrid")
 }
-eq(oldDevice.line(onMac, ownSystem: 26), "Encrypted, not quantum-safe: needs iOS 26 or later on Kitchen iPad", "the Mac's, an older device")
+eq(oldDevice.line(onMac, ownSystem: 26), "Encrypted, not quantum-safe: needs iPadOS 26 or later on Kitchen iPad", "the Mac's, an older iPad: its system by its own name")
+eq(oldDevice.line(.mac(device: "Pro", kind: "iPhone"), ownSystem: 26), "Encrypted, not quantum-safe: needs iOS 26 or later on Pro", "the Mac's, an older iPhone")
 eq(oldMac.line(onMac, ownSystem: 15), "Encrypted, not quantum-safe: needs macOS 26 or later on this Mac", "the Mac's, an older Mac")
-eq(oldDevice.line(onMac, ownSystem: 25), "Encrypted, not quantum-safe: needs iOS 26 or later on Kitchen iPad and macOS 26 or later on this Mac", "the Mac's, both older")
+eq(oldDevice.line(onMac, ownSystem: 25), "Encrypted, not quantum-safe: needs iPadOS 26 or later on Kitchen iPad and macOS 26 or later on this Mac", "the Mac's, both older")
 eq(oldMac.line(onMac, ownSystem: 26), "Encrypted, not quantum-safe", "the Mac's, both new enough and still classical: no system to blame")
 eq(oldMac.line(onDevice, ownSystem: 26), "Encrypted, not quantum-safe: needs macOS 26 or later on Studio", "the device's, an older Mac")
 eq(oldDevice.line(onDevice, ownSystem: 18), "Encrypted, not quantum-safe: needs iOS 26 or later on this iPhone", "the device's, an older device")
+eq(oldDevice.line(.device(mac: "Studio", device: "iPad"), ownSystem: 18), "Encrypted, not quantum-safe: needs iPadOS 26 or later on this iPad", "the device's, an older iPad")
 eq(oldDevice.line(onDevice, ownSystem: 27), "Encrypted, not quantum-safe", "the device's, new enough and still classical: no system to blame")
 eq(hybrid.statsLine, "Key exchange X25519MLKEM768 \u{00B7} quantum-safe", "Stats for Nerds, hybrid")
 eq(oldDevice.statsLine, "Key exchange X25519 \u{00B7} not quantum-safe", "Stats for Nerds, classical")
+eq(KeyExchange.kind(model: "iPad14,1", name: "Studio"), "iPad", "an iPad by its model")
+eq(KeyExchange.kind(model: "iPhone17,1", name: "Not an iPad"), "iPhone", "an iPhone by its model, whatever its name")
+eq(KeyExchange.kind(model: nil, name: "Kitchen iPad"), "iPad", "no model: by its name")
+eq(KeyExchange.kind(model: nil, name: "Pro"), "iPhone", "neither says: an iPhone")
+
+// MARK: - ConnectionDetails: the line and the card a tap on it opens (Noah, 2026-12-25)
+
+var calendar = Calendar(identifier: .gregorian)
+calendar.timeZone = TimeZone(identifier: "America/New_York")!
+let us = Locale(identifier: "en_US")
+let noon = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 12))!
+/// The system's formats put a narrow no-break space before AM.
+func plain(_ s: String) -> String { s.replacingOccurrences(of: "\u{202F}", with: " ") }
+func card(_ e: KeyExchange, _ side: KeyExchange.Side, own: Int = 27, route: String? = "Wi\u{2011}Fi", ago: Double? = 78 * 60, pairedDays: Double? = 22) -> ConnectionDetails {
+    ConnectionDetails(ConnectionFacts(exchange: e, route: route, since: ago.map { noon.addingTimeInterval(-$0) }, pairedAt: pairedDays.map { noon.addingTimeInterval(-$0 * 86_400) }),
+                      side: side, ownSystem: own, now: noon, calendar: calendar, locale: us)!
+}
+func rows(_ d: ConnectionDetails) -> [String] { d.rows.map { plain("\($0.name): \($0.value)") } }
+let good = card(hybrid, onDevice)
+eq(good.mark, .safe, "the card, quantum-safe: its mark")
+eq(good.line, "Quantum-safe connection", "\u{2026}its line"); eq(good.title, "Quantum-safe connection", "\u{2026}its title")
+eq([good.me, good.other], ["This iPhone", "Studio"], "\u{2026}its two sides, this one first")
+eq(good.sentences, ["A recording of this connection should stay closed, even to a quantum computer.", "The Sill on Studio has no newer key of its own yet."], "\u{2026}what it means")
+eq(rows(good), ["Key exchange: X25519MLKEM768", "Identity: From pairing", "Connected: Wi\u{2011}Fi, since 10:42 AM", "Paired: Dec 3"], "\u{2026}its rows")
+let old = card(oldDevice, onMac)
+eq(old.mark, .lock, "the card, classical: a plain lock")
+eq(old.line, oldDevice.line(onMac, ownSystem: 27), "\u{2026}its line is KeyExchange's, with what it needs"); eq(old.title, "Encrypted, not quantum-safe", "\u{2026}its title without")
+eq([old.me, old.other], ["This Mac", "Kitchen iPad"], "\u{2026}its two sides, on the Mac")
+eq(old.sentences, ["Computers today can\u{2019}t open it. A recording might be opened one day, with a large enough quantum computer.",
+                   "Needs iPadOS 26 or later on Kitchen iPad."], "\u{2026}what it means, and what it needs")
+eq(rows(old).first, "Key exchange: X25519", "\u{2026}the group that was used")
+eq(card(oldMac, onMac).sentences.count, 1, "both new enough and still classical: nothing it needs is said")
+eq(card(hybrid, .device(mac: "the Mac", device: "iPad")).other, "The Mac", "a Mac that said no name")
+eq(rows(card(hybrid, onDevice, pairedDays: nil)), ["Key exchange: X25519MLKEM768", "Connected: Wi\u{2011}Fi, since 10:42 AM"], "not paired: no identity and no date claimed")
+eq(card(hybrid, onDevice, pairedDays: nil).sentences.count, 1, "\u{2026}nor a word on its key")
+eq(good.more, nil, "one line alone")
+eq(rows(card(hybrid, onDevice, route: "through Tailscale", ago: 59))[2], "Connected: Through Tailscale, just now", "a route in words begins the row; the first minute is just now")
+eq(rows(card(hybrid, onDevice, ago: 60))[2], "Connected: Wi\u{2011}Fi, since 11:59 AM", "\u{2026}and no longer")
+eq(rows(card(hybrid, onDevice, ago: 86_400))[2], "Connected: Wi\u{2011}Fi, since Dec 24, 12:00 PM", "since another day: with its day")
+eq(rows(card(hybrid, onDevice, route: nil))[2], "Connected: Since 10:42 AM", "a route nobody can say")
+eq(rows(card(hybrid, onDevice, route: nil, ago: nil)).count, 3, "neither: no row")
+eq(rows(card(hybrid, onDevice, pairedDays: 400)).last, "Paired: Nov 20, 2025", "paired in another year")
 
 print(failures == 0 ? "tls-hello (pure): all passed" : "tls-hello (pure): \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

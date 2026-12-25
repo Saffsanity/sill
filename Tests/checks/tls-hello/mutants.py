@@ -1,4 +1,4 @@
-"""Mutants of Sources/StreamProtocol/TLSHello.swift and KeyExchange.swift (the pure half catches them) and
+"""Mutants of Sources/StreamProtocol/TLSHello.swift, KeyExchange.swift and ConnectionDetails.swift (the pure half catches them) and
 TLSGroupObserver.swift (the live half): each changes the file in one place, is compiled with its half
 by build.sh and must make it fail. usage: mutants.py ROOT"""
 import os, subprocess, sys, tempfile
@@ -6,6 +6,7 @@ ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 HELLO = "Sources/StreamProtocol/TLSHello.swift"
 OBSERVER = "Sources/StreamProtocol/TLSGroupObserver.swift"
 EXCHANGE = "Sources/StreamProtocol/KeyExchange.swift"
+DETAILS = "Sources/StreamProtocol/ConnectionDetails.swift"
 MUTANTS = [
     # name, file, half, old, new
     ("TH1 the retry's random one bit off", HELLO, "pure", "0xCF, 0x21, 0xAD, 0x74", "0xCF, 0x20, 0xAD, 0x74"),
@@ -44,6 +45,17 @@ MUTANTS = [
     ("KE4 this device blamed whatever it runs", EXCHANGE, "pure", "if !deviceOffered, ownOld {", "if !deviceOffered {"),
     ("KE5 the Mac blamed for a device that offered nothing", EXCHANGE, "pure", "if deviceOffered { needs.append(\"macOS", "if true { needs.append(\"macOS"),
     ("KE6 a classical connection called safe", EXCHANGE, "pure", "guard !quantumSafe else { return Self.safe }", "guard quantumSafe else { return Self.safe }"),
+    ("KE7 a quantum-safe connection needs something", EXCHANGE, "pure", "        guard !quantumSafe else { return nil }\n", ""),
+    ("KE8 an iPad's system called iOS", EXCHANGE, "pure", 'kind == "iPad" ? "iPadOS" : "iOS"', 'kind == "iPad" ? "iOS" : "iOS"'),
+    ("KE9 the name before the model", EXCHANGE, "pure", "(model ?? name).contains", "(name + (model ?? \"\")).contains"),
+    ("CD1 the shield for a classical connection", DETAILS, "pure", "mark = !safe ? .lock :", "mark ="),
+    ("CD2 the good sentence always", DETAILS, "pure", "said.append(safe ? Self.safeSentence : Self.classicalSentence)", "said.append(Self.safeSentence)"),
+    ("CD3 what it needs left out", DETAILS, "pure", '        if let needs = facts.exchange?.needs(side, ownSystem: ownSystem) { said.append("Needs \\(needs).") }\n', ""),
+    ("CD4 an identity claimed for a peer that is not paired", DETAILS, "pure", 'case .none: if facts.pairedAt != nil {', 'case .none: if true {'),
+    ("CD5 just now for ten minutes", DETAILS, "pure", "timeIntervalSince(since) < 60", "timeIntervalSince(since) < 600"),
+    ("CD6 another day's time without its day", DETAILS, "pure", "calendar.isDate(since, inSameDayAs: now) ? clock", "true ? clock"),
+    ("CD7 another year's date without its year", DETAILS, "pure", "thisYear ? style : style.year()", "style"),
+    ("CD8 the title with what it needs", DETAILS, "pure", "KeyExchange.safe : KeyExchange.classical", "KeyExchange.safe : exchange.line(side, ownSystem: ownSystem)"),
 ]
 caught = 0
 for name, rel, half, old, new in MUTANTS:

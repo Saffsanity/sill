@@ -402,6 +402,24 @@ for rule in rules {
     check("\(rule.name) (\(gridLayouts) layouts)" + (rule.firstFailure.map { ": first at \($0)" } ?? ""), rule.firstFailure == nil)
 }
 
+// MARK: - The connection's card
+
+func cards(_ w: CGFloat, _ h: CGFloat, _ fold: FoldInfo = .known(nil)) -> Layout { Layout(size: CGSize(width: w, height: h), bottomInset: 34, fold: fold) }
+check("the card comes up from the bottom on a phone, either way round, and on the Duo's cover",
+      [cards(393, 793), cards(734, 393), cards(382, 678), cards(594, 466)].allSatisfy { $0.cardPlace == .sheet })
+check("in the middle of an iPad and of the Duo open flat, either way round",
+      [cards(744, 1133), cards(1366, 1024), cards(951, 669), cards(669, 951)].allSatisfy { $0.cardPlace == .centre && $0.cardWidth == 430 })
+check("a narrow or a low iPad window has the sheet", cards(599, 1000).cardPlace == .sheet && cards(1000, 599).cardPlace == .sheet && cards(600, 600).cardPlace == .centre)
+check("8 pt from each side of a narrow screen, never wider than 430", cards(393, 793).cardWidth == 377 && cards(320, 568).cardWidth == 304 && cards(734, 393).cardWidth == 430)
+do {
+    let book = cards(951, 669, .known(CGRect(x: 455.5, y: 0, width: 40, height: 669))), laptop = cards(669, 951, .known(CGRect(x: 0, y: 455.5, width: 669, height: 40)))
+    check("beside a fold it is this device's page, as wide as its column", book.arrangement == .twoColumns && book.cardPlace == .page && book.cardWidth == 423.5
+          && laptop.arrangement == .twoPages && laptop.cardPlace == .page && laptop.cardWidth == 430)
+}
+check("a finger closes it by drawing it far enough or throwing it, never upward",
+      SettingsPane.closesCard(drawn: 91, heading: 91) && SettingsPane.closesCard(drawn: 20, heading: 221)
+      && !SettingsPane.closesCard(drawn: 90, heading: 220) && !SettingsPane.closesCard(drawn: -5, heading: 400))
+
 // MARK: - Closing
 
 typealias Close = SettingsPane.Close

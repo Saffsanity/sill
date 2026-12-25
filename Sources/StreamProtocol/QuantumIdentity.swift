@@ -139,42 +139,22 @@ public enum QuantumIdentity {
         }
     }
 
-    // MARK: What a person is told
+    // MARK: Where a session stands
 
-    /// Where a session stands. `missing`: this peer has a pin and `grace` passed without its proof (an older Sill put back, a
-    /// key that could not be read, or somebody who took the field out): shown and logged, never refused (step 6 is that).
-    public enum Standing: Equatable, Sendable { case none, proved, missing }
+    /// What a person is told of it is ConnectionDetails'.
+    public typealias Standing = ConnectionFacts.Standing
 
     /// How long after a session begins a proof may take: it is the peer's first message or two, so this is for a slow link.
     public static let grace: Double = 10
 
-    /// The standing once `verdict` came, or once `grace` passed without one (`nil`). A proof that says nothing (`ignored`) is no
-    /// proof: the wait for one goes on, and ends in `missing` with a pin.
-    public static func standing(_ verdict: Verdict?, pin: Data?, graceOver: Bool) -> Standing {
+    /// The standing once `verdict` came, or without one (`nil`), before `grace` passed or after; `takes`: the peer says it
+    /// proves an identity. A proof that says nothing (`ignored`) is no proof: the wait for one goes on, and ends in `missing`
+    /// with a pin.
+    public static func standing(_ verdict: Verdict?, pin: Data?, graceOver: Bool, takes: Bool) -> Standing {
         switch verdict {
         case .enroll?, .proved?: return .proved
         case .refuse?: return .missing
-        case .ignored?, nil: return graceOver && pin != nil ? .missing : .none
+        case .ignored?, nil: return graceOver && pin != nil ? .missing : takes ? .waiting : .none
         }
     }
-
-    /// The lines under a connected device in Sill for Mac's Settings › Devices, and in the header of the device's Settings: the
-    /// connection's (KeyExchange), which says the identity too once both hold, and one more when a proof is missing.
-    public static func lines(_ exchange: KeyExchange?, _ standing: Standing, side: KeyExchange.Side, ownSystem: Int) -> [String] {
-        var out: [String] = []
-        if let exchange {
-            out.append(exchange.quantumSafe && standing == .proved ? safeBoth : exchange.line(side, ownSystem: ownSystem))
-        }
-        if standing == .missing {
-            switch side {
-            case .mac(let device): out.append(missing(device))
-            case .device(let mac, _): out.append(missing(mac))
-            }
-        }
-        return out
-    }
-
-    public static let safeBoth = "Quantum-safe connection and identity"
-    /// `peer` a name, or "the Mac" for one that said none.
-    public static func missing(_ peer: String) -> String { "\(peer == "the Mac" ? "The Mac" : peer) didn\u{2019}t prove its new identity" }
 }

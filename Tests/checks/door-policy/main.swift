@@ -1098,18 +1098,38 @@ check("chargeBeforeKey: every shared place held while it waited: what holding it
       && near(D.chargeBeforeKey(held: 0.2, contended: true), 0.1) && near(D.chargeBeforeKey(held: 3, contended: true), 0.6)
       && near(D.chargeBeforeKey(held: 4, contended: true), 1.1))
 
-check("stall: the deadline's cut counts as timed out, however long it held", [0, 4, 10].allSatisfy { D.stall(timedOut: true, held: $0) == "timedOut" })
+check("stall: the deadline's cut counts as timed out, however long it held", [0, 4, 10].allSatisfy { D.stall(timedOut: true, held: $0, failedHere: false) == "timedOut" })
 check("stall: the other end's close after 2 s or more counts as closed; sooner, nothing (a dial's loser, a port check), as before",
-      D.stall(timedOut: false, held: 2) == "closed" && D.stall(timedOut: false, held: 9.9) == "closed"
-      && D.stall(timedOut: false, held: 1.99) == nil && D.stall(timedOut: false, held: 0) == nil)
+      D.stall(timedOut: false, held: 2, failedHere: false) == "closed" && D.stall(timedOut: false, held: 9.9, failedHere: false) == "closed"
+      && D.stall(timedOut: false, held: 1.99, failedHere: false) == nil && D.stall(timedOut: false, held: 0, failedHere: false) == nil)
+check("stall: one macOS failed on this Mac's side counts as failed, however soon; one the deadline cut stays timed out",
+      [0, 0.01, 1.99, 5].allSatisfy { D.stall(timedOut: false, held: $0, failedHere: true) == "failed" } && D.stall(timedOut: true, held: 4, failedHere: true) == "timedOut")
+check("failed on this Mac's side: ENOTCONN alone, never the other end's reset, close or silence, or a path that went",
+      D.failedHere(errno: ENOTCONN) && [ECONNRESET, ECONNABORTED, ETIMEDOUT, EPIPE, ENETDOWN, ENETUNREACH, EHOSTUNREACH, ECANCELED, 0].allSatisfy { !D.failedHere(errno: $0) })
+/// The minute's counts, as the Door makes them.
+func ends(timedOut: Int = 0, closed: Int = 0, failed: Int = 0, from: String = "") -> [String: Int] {
+    ["timedOut": timedOut, "closed": closed, "failed": failed].filter { $0.value > 0 }
+        .reduce(into: [:]) { $0[from.isEmpty ? $1.key : D.stallCount($1.key, from: from)] = $1.value }
+}
 check("stall line: the home door's",
-      D.stallLine(.home, timedOut: 4, closed: 1) == "Home door: 5 connections in the last minute never finished their TLS handshake (4 timed out, 1 closed by the other end after waiting), so no key was checked and none counts as a refusal. A firewall or a content filter on this Mac may be holding them.")
+      D.stallLine(.home, ends(timedOut: 4, closed: 1)) == "Home door: 5 connections in the last minute never finished their TLS handshake (4 timed out, 1 closed by the other end after waiting), so no key was checked and none counts as a refusal. A firewall or a content filter on this Mac may be holding them.")
 check("stall line: the remote door's, for one",
-      D.stallLine(.remote, timedOut: 1, closed: 0) == "Remote access: 1 connection in the last minute never finished its TLS handshake (1 timed out, 0 closed by the other end after waiting), so no key was checked and it doesn’t count as a refusal. A firewall or a content filter on this Mac may be holding it.")
+      D.stallLine(.remote, ends(timedOut: 1)) == "Remote access: 1 connection in the last minute never finished its TLS handshake (1 timed out, 0 closed by the other end after waiting), so no key was checked and it doesn’t count as a refusal. A firewall or a content filter on this Mac may be holding it.")
 check("stall line: one closed by the other end alone is one connection too",
-      D.stallLine(.home, timedOut: 0, closed: 1).hasPrefix("Home door: 1 connection in the last minute never finished its TLS handshake (0 timed out, 1 closed"))
-check("stall line: never a refusal's word", ![D.stallLine(.home, timedOut: 3, closed: 2), D.stallLine(.remote, timedOut: 1, closed: 0)]
+      D.stallLine(.home, ends(closed: 1)).hasPrefix("Home door: 1 connection in the last minute never finished its TLS handshake (0 timed out, 1 closed"))
+check("stall line: never a refusal's word", ![D.stallLine(.home, ends(timedOut: 3, closed: 2, failed: 1)), D.stallLine(.remote, ends(timedOut: 1))]
     .contains { $0.contains("unpaired") || $0.contains("refused") || $0.contains("backed off") })
+check("stall line: names where they came from, each source once, whatever its ends",
+      D.stallLine(.home, [D.stallCount("timedOut", from: "192.168.1.30 on en0"): 3, D.stallCount("closed", from: "192.168.1.30 on en0"): 1, D.stallCount("timedOut", from: "fe80::1c30%en0"): 1])
+      == "Home door: 5 connections in the last minute never finished their TLS handshake (4 timed out, 1 closed by the other end after waiting), so no key was checked and none counts as a refusal. They came from 192.168.1.30 on en0 and fe80::1c30%en0. A firewall or a content filter on this Mac may be holding them.")
+check("stall line: one, and where it came from",
+      D.stallLine(.remote, ends(timedOut: 1, from: "100.64.0.7 on utun4")).contains("it doesn’t count as a refusal. It came from 100.64.0.7 on utun4. A firewall"))
+check("stall line: those macOS failed on this Mac's side are named, and counted",
+      D.stallLine(.home, ends(timedOut: 1, failed: 2, from: "10.0.0.5 on en0")).hasPrefix(
+        "Home door: 3 connections in the last minute never finished their TLS handshake (1 timed out, 0 closed by the other end after waiting, 2 failed on this Mac’s side), "))
+check("names: one, two, four, and more than four as three and how many more",
+      D.names([]) == "" && D.names(["a"]) == "a" && D.names(["a", "b"]) == "a and b" && D.names(["a", "b", "c", "d"]) == "a, b, c and d"
+      && D.names(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more")
 
 // Contention: which waits pay for their hold.
 var cn = Places()

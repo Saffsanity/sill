@@ -76,12 +76,16 @@ for (c, pin, paired, want) in table {
     eq(Q.judge(c, pin: pin, paired: paired), want, "\(c == .bad ? "a wrong proof" : c == .unreadable ? "one that cannot be judged" : "a good proof"), \(pin == nil ? "no pin" : pin == mine ? "its pin" : "another's pin"), \(paired ? "paired" : "not paired")")
 }
 for (v, pin, over, want) in [(Q.Verdict.enroll(mine), Data?.none, false, Q.Standing.proved), (.proved, mine, false, .proved), (.proved, mine, true, .proved),
-                             (.ignored, mine, false, .none), (.ignored, mine, true, .missing), (.ignored, nil, true, .none), (.refuse, mine, false, .missing)] {
-    eq(Q.standing(v, pin: pin, graceOver: over), want, "standing: \(v == .ignored ? "nothing said" : "a verdict"), \(pin == nil ? "no pin" : "a pin"), the wait \(over ? "over" : "on")")
+                             (.ignored, mine, false, .waiting), (.ignored, mine, true, .missing), (.ignored, nil, true, .waiting), (.refuse, mine, false, .missing)] {
+    eq(Q.standing(v, pin: pin, graceOver: over, takes: true), want, "standing: \(v == .ignored ? "nothing said" : "a verdict"), \(pin == nil ? "no pin" : "a pin"), the wait \(over ? "over" : "on")")
 }
-eq(Q.standing(nil, pin: mine, graceOver: true), .missing, "a peer with a pin that sent nothing: missing, once the wait is over (the field taken out, an older Sill)")
-eq(Q.standing(nil, pin: mine, graceOver: false), Q.Standing.none, "  …not before")
-eq(Q.standing(nil, pin: nil, graceOver: true), Q.Standing.none, "a peer without a pin that sent nothing: nothing to say (an older peer)")
+for takes in [false, true] {
+    eq(Q.standing(nil, pin: mine, graceOver: true, takes: takes), .missing, "a peer with a pin that sent nothing: missing, once the wait is over, whatever it says (the field taken out, an older Sill)")
+}
+eq(Q.standing(nil, pin: mine, graceOver: false, takes: false), Q.Standing.none, "  …not before")
+eq(Q.standing(nil, pin: mine, graceOver: false, takes: true), .waiting, "  …one that says it proves one: awaited")
+eq(Q.standing(nil, pin: nil, graceOver: true, takes: true), .waiting, "  …for as long as it takes, with nothing to miss")
+eq(Q.standing(nil, pin: nil, graceOver: true, takes: false), Q.Standing.none, "a peer without a pin that sent nothing: nothing to say (an older peer)")
 eq(Q.pin(Base64URL.encode(mine)), mine, "a pin, read back")
 for bad in [nil, "", "x", Base64URL.encode(mine.dropLast()), Base64URL.encode(mine + [0]), "not base64!"] as [String?] {
     eq(Q.pin(bad), nil, "\(bad ?? "none") is no pin")
@@ -90,16 +94,38 @@ for bad in [nil, "", "x", Base64URL.encode(mine.dropLast()), Base64URL.encode(mi
 // MARK: - The words
 
 let hybrid = KeyExchange.sample(offered: true, chosen: true), classical = KeyExchange.sample(offered: false, chosen: false)
-let onMac = KeyExchange.Side.mac(device: "Kitchen iPad"), onDevice = KeyExchange.Side.device(mac: "Studio", device: "iPhone")
-eq(Q.lines(hybrid, .none, side: onMac, ownSystem: 27), ["Quantum-safe connection"], "the connection alone, as step 2 has it")
-eq(Q.lines(hybrid, .proved, side: onMac, ownSystem: 27), ["Quantum-safe connection and identity"], "both, on the Mac")
-eq(Q.lines(hybrid, .proved, side: onDevice, ownSystem: 27), ["Quantum-safe connection and identity"], "both, on the device")
-eq(Q.lines(hybrid, .missing, side: onMac, ownSystem: 27), ["Quantum-safe connection", "Kitchen iPad didn\u{2019}t prove its new identity"], "a device with a pin and no proof")
-eq(Q.lines(hybrid, .missing, side: onDevice, ownSystem: 27), ["Quantum-safe connection", "Studio didn\u{2019}t prove its new identity"], "a Mac with a pin and no proof")
-eq(Q.lines(classical, .proved, side: onMac, ownSystem: 27), ["Encrypted, not quantum-safe: needs iOS 26 or later on Kitchen iPad"], "a classical connection is never called safe, whoever proved what")
-eq(Q.lines(nil, .proved, side: onMac, ownSystem: 27), [], "hellos not read: nothing about them")
-eq(Q.lines(nil, .missing, side: .device(mac: "the Mac", device: "iPad"), ownSystem: 27), ["The Mac didn\u{2019}t prove its new identity"], "a Mac that said no name begins the line")
-eq(Q.lines(nil, .missing, side: onDevice, ownSystem: 27), ["Studio didn\u{2019}t prove its new identity"], "  …a missing proof is still said")
+let onMac = KeyExchange.Side.mac(device: "Kitchen iPad", kind: "iPad"), onDevice = KeyExchange.Side.device(mac: "Studio", device: "iPhone")
+let noName = KeyExchange.Side.device(mac: "the Mac", device: "iPad"), noon = Date(timeIntervalSince1970: 1_798_218_000)
+func told(_ e: KeyExchange?, _ s: Q.Standing, _ side: KeyExchange.Side) -> ConnectionDetails? {
+    ConnectionDetails(ConnectionFacts(exchange: e, standing: s, pairedAt: noon.addingTimeInterval(-86_400)), side: side, ownSystem: 27, now: noon)
+}
+func lines(_ e: KeyExchange?, _ s: Q.Standing, _ side: KeyExchange.Side) -> [String] { told(e, s, side).map { [$0.line, $0.more].compactMap { $0 } } ?? [] }
+func identity(_ d: ConnectionDetails?) -> String? { d?.rows.first { $0.name == "Identity" }?.value }
+eq(lines(hybrid, .none, onMac), ["Quantum-safe connection"], "the connection alone, as step 2 has it")
+eq(lines(hybrid, .waiting, onMac), ["Quantum-safe connection"], "a proof still to come: no more than that")
+eq(lines(hybrid, .proved, onMac), ["Quantum-safe connection and identity"], "both, on the Mac")
+eq(lines(hybrid, .proved, onDevice), ["Quantum-safe connection and identity"], "both, on the device")
+eq(lines(hybrid, .missing, onMac), ["Quantum-safe connection", "Kitchen iPad didn\u{2019}t show its newer key this time"], "a device with a pin and no proof")
+eq(lines(hybrid, .missing, onDevice), ["Quantum-safe connection", "Studio didn\u{2019}t show its newer key this time"], "a Mac with a pin and no proof")
+eq(told(hybrid, .missing, onDevice)?.spoken, "Quantum-safe connection. Studio didn\u{2019}t show its newer key this time", "  \u{2026}both spoken")
+eq(lines(classical, .proved, onMac), ["Encrypted, not quantum-safe: needs iPadOS 26 or later on Kitchen iPad"], "a classical connection is never called safe, whoever proved what")
+eq(lines(nil, .proved, onMac), [], "hellos not read: nothing about them")
+eq(lines(nil, .waiting, onMac), [], "  \u{2026}nor of a proof still to come")
+eq(lines(nil, .missing, noName), ["The Mac didn\u{2019}t show its newer key this time"], "a Mac that said no name begins the line")
+eq(lines(nil, .missing, onDevice), ["Studio didn\u{2019}t show its newer key this time"], "  \u{2026}a missing proof is still said")
+eq(told(nil, .missing, onDevice)?.title, "Encrypted connection", "  \u{2026}its card claims no more than that")
+eq([told(hybrid, .none, onMac), told(hybrid, .waiting, onMac), told(hybrid, .missing, onMac), told(hybrid, .proved, onMac), told(classical, .proved, onMac), told(nil, .missing, onMac)].map { $0?.mark },
+   [.safe, .safe, .safe, .both, .lock, .lock], "the mark: joined only where both hold, a lock where the connection is classical or not known")
+eq(told(hybrid, .proved, onDevice)?.title, "Quantum-safe connection and identity", "the card's title, both")
+let stays = "A recording of this connection should stay closed, even to a quantum computer."
+eq(told(hybrid, .proved, onDevice)?.sentences, [stays, "Studio proved who it is with a key made for that too."], "the card, both")
+eq(told(hybrid, .none, onDevice)?.sentences, [stays, "The Sill on Studio has no newer key of its own yet."], "the card, an older Sill")
+eq(told(hybrid, .none, noName)?.sentences.last, "The Sill on the Mac has no newer key of its own yet.", "  \u{2026}on a Mac that said no name")
+eq(told(hybrid, .waiting, onDevice)?.sentences, [stays, "Studio hasn\u{2019}t proved its newer key on this connection yet."], "the card, a proof still to come")
+eq(told(hybrid, .missing, onDevice)?.sentences, [stays, "Studio showed the key from pairing, but not its newer one. An older Sill on it can be the reason."], "the card, a key missing")
+eq(told(classical, .proved, onDevice)?.sentences.count, 1, "the card, classical: nothing of an identity that is no help to it")
+eq([Q.Standing.none, .waiting, .proved, .missing].map { identity(told(hybrid, $0, onMac)) }, ["From pairing", "Not proved yet", "ML-DSA-65, proved", "Newer key not shown"], "the card's Identity row")
+check(identity(told(hybrid, .proved, onMac))!.hasPrefix(Q.algorithm), "  \u{2026}by the algorithm's own name")
 
 // MARK: - The keys: made once, used only once kept, never replaced
 

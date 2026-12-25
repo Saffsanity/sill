@@ -73,6 +73,8 @@ package struct HostStatusSnapshot: Equatable {
         package var keyExchange: KeyExchange?
         /// Whether it proved its post-quantum identity on this connection (QuantumDesk; step 3).
         package var quantumStanding = QuantumIdentity.Standing.none
+        /// When this connection began.
+        package var since: Date?
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -133,14 +135,12 @@ package struct HostStatusSnapshot: Equatable {
     /// The last Connection Test with a device (docs/connection-test-plan.md), for Settings › Devices.
     package var connectionTest: ConnectionTestNote?
     package var devices: [Device] = []
-    /// Each connected paired device's key exchange, by its `PairedDeviceSummary.id` (Settings › Devices); two
-    /// connections of one device (a move under way): the later one's.
-    package var keyExchanges: [String: KeyExchange] {
-        devices.reduce(into: [:]) { out, d in if let id = d.pairedID, let k = d.keyExchange { out[id] = k } }
-    }
-    /// The same for its post-quantum identity, where there is something to say.
-    package var quantumStandings: [String: QuantumIdentity.Standing] {
-        devices.reduce(into: [:]) { out, d in if let id = d.pairedID, d.quantumStanding != .none { out[id] = d.quantumStanding } }
+    /// What each connected paired device's connection is, by its `PairedDeviceSummary.id` (Settings › Devices); two
+    /// connections of one device (a move under way): the later one's. `word`: a route's, as the menu's card says it.
+    package func connections(word: (Device) -> String?) -> [String: ConnectionFacts] {
+        devices.reduce(into: [:]) { out, d in
+            if let id = d.pairedID { out[id] = ConnectionFacts(exchange: d.keyExchange, standing: d.quantumStanding, route: word(d), since: d.since) }
+        }
     }
     package var stream: Stream?
     /// Frames the encoder put out in the last stats second (the stats line's `enc.out`).
@@ -421,6 +421,10 @@ package struct RemoteStatus: Equatable {
     /// DoorPolicy.olderSillTry: a TLS 1.2 client fails the same way, but once), for the menu's
     /// "An iPhone or iPad Needs Sill Updated" (10 minutes from it).
     package var olderDeviceAt: Date?
+    /// Devices' connections stall one after another before Sill sees a byte of them, with none through since
+    /// (StallRun, issue #314): the menu's "Devices Can’t Finish Connecting", until one gets in or ten minutes
+    /// pass without another.
+    package var connectionsStall = false
 
     package init(remoteAccess: Bool = false, internetAccess: Bool = false, listener: Listener = .off, addresses: [MacAddress] = [],
                  vpnDown: [String] = [], lanAddress: String? = nil, router: Router = .off, addressName: String = "",

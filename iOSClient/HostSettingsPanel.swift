@@ -90,7 +90,7 @@ struct HostSettingsPanel: View {
 
     /// Where VoiceOver goes as the pane or a page opens, and as a page closes: the first screen's title (the Mac's name), the
     /// page's, or the menu it was opened from.
-    enum HeaderFocus: Hashable { case first, page, menu(SettingsMenus.Page) }
+    enum HeaderFocus: Hashable { case first, page, connection, menu(SettingsMenus.Page) }
     @AccessibilityFocusState private var headerFocus: HeaderFocus?
     /// Two seconds on this connection and still no state: the Mac runs a Sill without settings.
     @State private var olderMac = false
@@ -268,6 +268,8 @@ struct HostSettingsPanel: View {
     @State private var testPlace = SettingsPlaceKeeper()
     @State private var figuresPlace = SettingsPlaceKeeper()
     private var firstPlace: SettingsPlaceKeeper { SettingsPlaceKeeper.first(of: client) }
+    /// The card about the connection is open (ConnectionPane), from its line in the header.
+    @State private var showsConnection = HostSettingsPanel.connectionAtStart
     /// Reduce Motion: a page fades in and out instead of sliding.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
@@ -381,6 +383,8 @@ struct HostSettingsPanel: View {
                           width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
                           nests: page == .connection, covered: !deep.isEmpty)
                 .ignoresSafeArea(edges: .horizontal)
+                .accessibilityHidden(showsConnection && layout.cardPlace != .page && connectionDetails != nil)
+                .overlay(alignment: .topLeading) { AnyView(connectionPane(layout)) }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -397,13 +401,13 @@ struct HostSettingsPanel: View {
         .accessibilityAddTraits(.isModal)
         // On a page, VoiceOver's escape gesture goes back to the first screen, as it does in a navigation; there, it
         // closes Settings. Done, Esc and ⌘. close it from anywhere.
-        .accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }
+        .accessibilityAction(.escape) { if showsConnection { closeConnection() } else if page != nil { goBack() } else { close() } }
         // Settings closed: a test it runs is over (its picture would come back to a screen that shows it).
         .onDisappear { if !deep.isEmpty { client.connectionTester.stop() } }
         // Esc on a hardware keyboard closes it, with priority over the text and focus systems, as the
         // tour's and the pairing overlay's do: SwiftUI's `.cancelAction` shortcut on Done (kept for
         // ⌘.) does not ask for priority (docs/hardware-keyboard-plan.md §1).
-        .background(EscapeKey(action: close))
+        .background(EscapeKey(action: { if showsConnection { closeConnection() } else { close() } }))
         // The Files rows' pickers, here once: the rows sit in `middle`, which ViewThatFits lays out twice.
         .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { client.sendFiles(FilePickers.sources(files: urls)) }
@@ -687,15 +691,62 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// The header's lines about the connection's key exchange and the Mac's post-quantum identity, by its name
-    /// (QuantumIdentity.lines).
-    private var quantumLines: [String] {
-        var system = KeyExchange.thisSystem
+    /// What the header's line and its card say about this connection; nil where its hellos were not read.
+    private var connectionDetails: ConnectionDetails? {
+        var system = KeyExchange.thisSystem, pairedAt = client.provenMacID.flatMap(client.savedMac)?.pairedAt
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "SillMockKeyExchange") == "olddevice" { system = 18 }   // the harness's older iPhone
+        if let mock = UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
+            if mock == "olddevice" { system = 18 }              // the harness's older iPhone
+            pairedAt = pairedAt ?? MockCatalog.pairedAt
+        }
         #endif
-        return QuantumIdentity.lines(client.keyExchange, client.quantumStanding,
-                                     side: .device(mac: client.macName.isEmpty ? "the Mac" : client.macName, device: device), ownSystem: system)
+        let facts = ConnectionFacts(exchange: client.keyExchange, standing: client.quantumStanding, route: remoteRoute?.phrase ?? client.route?.word, since: client.connectedAt, pairedAt: pairedAt)
+        return ConnectionDetails(facts, side: .device(mac: mac, device: device), ownSystem: system, now: Date())
+    }
+
+    /// Whether this connection is quantum-safe, and what it needs when it is not, and the Mac's identity (docs/post-quantum-plan.md, steps
+    /// 2 and 3): a line under the readout, which a tap opens. Its 44 pt lie over the lines beside it, which take no tap.
+    private func connectionLine(_ details: ConnectionDetails) -> some View {
+        Button {
+            client.noteAction()
+            withAnimation(pageMotion) { showsConnection = true }
+        } label: {
+            ConnectionLine(details: details)
+                .padding(.vertical, 12)
+                .padding(.trailing, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .padding(.trailing, -12)
+        .font(.footnote)
+        .foregroundStyle(Palette.muted)
+        .accessibilityLabel(details.spoken)
+        .accessibilityHint(ConnectionDetails.hint)
+        .accessibilityFocused($headerFocus, equals: .connection)
+    }
+
+    private func connectionPane(_ layout: SettingsPane.Layout) -> some View {
+        ConnectionPane(details: showsConnection ? connectionDetails : nil, layout: layout, fades: reduceMotion, motion: pageMotion,
+                       focus: $headerFocus, back: closeConnection) { doneButton }
+    }
+
+    private func closeConnection() {
+        client.noteAction()
+        withAnimation(pageMotion) { showsConnection = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
+            headerFocus = .connection
+        }
+    }
+
+    /// DEBUG `-SillConnectionDetails 1`: the card open as Settings opens, for a harness photo.
+    private static var connectionAtStart: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillConnectionDetails")
+        #else
+        return false
+        #endif
     }
 
     private func headerRow(words: CGFloat?) -> some View {
@@ -741,22 +792,15 @@ struct HostSettingsPanel: View {
                                 Text(line.text)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            // Whether this connection is quantum-safe, and what it needs when it is not (KeyExchange,
-                            // docs/post-quantum-plan.md, step 2). Nothing where the hellos were not read.
-                            // And its post-quantum identity: proved, or missing though this device knows it (QuantumIdentity).
-                            ForEach(quantumLines, id: \.self) { line in
-                                Text(line)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
                         }
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Palette.muted)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
                                                                rttMs: second?.rtt?.median)
-                                            + (AwayCopy.headerLine(state.away)?.spoken ?? "")
-                                            + quantumLines.map { ". \($0)" }.joined())
+                                            + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
                     }
+                    if let details = connectionDetails { connectionLine(details) }
                 }
                 // A locked Mac's lists have no windows while it shows nothing of itself (its LockPolicy,
                 // docs/locked-mac-plan.md): why, under the readout, its own element for VoiceOver.
@@ -1731,7 +1775,14 @@ struct HostSettingsPanel: View {
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute {
+                        // The way this connection went, address by address, for a bug report (DialReport, #525): a long
+                        // press, as the version line's Copy.
+                        Footnote(text: "Connected \(r.phrase).")
+                            .contentShape(Rectangle())
+                            .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
+                            .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
+                    }
                 case .reaches:
                     Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
@@ -1754,6 +1805,11 @@ struct HostSettingsPanel: View {
                 Footnote(text: Self.turnOnRemoteAccess(mac))
             }
         }
+    }
+
+    private func copyDial(_ route: RemoteRoute) {
+        client.noteAction()
+        UIPasteboard.general.string = client.copiedDial(route) ?? DialReport.result(connected: route.phrase)
     }
 
     /// With Remote Access off on the Mac: how to reach it away from home.
@@ -2007,7 +2063,9 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: BackgroundStay.footnote(mac: mac))
+        // Where Sill opens several windows (an iPad, the iPhone Duo), that it keeps one behind the others too (#359).
+        Footnote(text: BackgroundStay.footnote(mac: mac)
+                 + (UIApplication.shared.supportsMultipleScenes ? WindowSessionPolicy.Copy.staysConnected : ""))
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this

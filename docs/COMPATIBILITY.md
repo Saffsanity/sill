@@ -235,8 +235,8 @@ device keeps working with Macs from the first public build on, or each says why
   sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
   offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
   refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
-  `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
-  unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
+  `syncList`'s optional `held` names the device's items that are there but left out of the round (a file over 2 GB, a
+  file or a folder unreadable now, a folder with all it holds), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
   own (polish-071), and its optional `did` lists the Mac's own steps for the device's notices (files-followups; left out
   when the plan would not fit with it). A Mac without `held` read a held file as gone: the field came before any public build.
   Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
@@ -266,6 +266,11 @@ device keeps working with Macs from the first public build on, or each says why
   later one needs a later generation, and a host presses nothing for a name it does not know. To any other
   host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
   F12, keys every host has had since the first public build.
+  A scroll gesture's and its
+  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
+  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
+  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
+  every device before, the deltas follow the fingers.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word

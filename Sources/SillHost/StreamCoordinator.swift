@@ -1180,6 +1180,7 @@ package final class StreamCoordinator {
                                                        route: link, remoteRoute: route.label)
                 device.pairedID = route.fingerprint.map(Base64URL.encode)
                 device.keyExchange = exchange
+                device.since = Date()
                 self.status.update { $0.devices.append(device) }
                 // Admitted while the Mac was deciding a change that cuts it off (Remove, Require pairing,
                 // Remote Access or internet access: the decision saved it, a keychain write or its prompt,
@@ -5105,7 +5106,7 @@ package final class StreamCoordinator {
         switch event {
         case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }; needsFocus = true
         case .scroll: needsFocus = false
-        case .scrollGesture(let phase, _, _): guard phase == .began else { return }; needsFocus = false
+        case .scrollGesture(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .key(_, let down, _): guard down else { return }; needsFocus = true
         // A switch of the input source is a key too: with macOS's per-window sources it belongs to the app in front.
@@ -5232,7 +5233,7 @@ package final class StreamCoordinator {
     private func injectorProbePoint(_ event: InputEvent) -> CGPoint? {
         guard let rect = currentSourceRect() else { return nil }
         switch event {
-        case .pointer(_, let x, let y), .scroll(let x, let y, _, _), .scrollGesture(_, let x, let y),
+        case .pointer(_, let x, let y), .scroll(let x, let y, _, _), .scrollGesture(_, let x, let y, _),
              .magnify(_, let x, let y, _), .rotate(_, let x, let y, _):
             return InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale)
         default: return nil

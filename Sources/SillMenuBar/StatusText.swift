@@ -22,6 +22,8 @@ struct StatusPresentation: Equatable {
             case allowScreenRecording, allowAccessibility, showRemoteAccess, showDevices
             /// Settings › General, where the macOS firewall's line has the command that unblocks Sill.
             case showGeneral
+            /// System Settings on this page: something of macOS's or another app's is in the way (StallRun).
+            case openSystemSettings(URL)
             /// Settings › Streaming, where Sill Camera's line says what to do.
             case showStreaming
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
@@ -144,6 +146,14 @@ enum StatusText {
         if let firewallBlocks {
             attention.append(.init(title: "Devices Can’t Connect", subtitle: firewallBlocks, action: .showGeneral))
         }
+        // Devices reach this Mac, and something holds their connections before Sill sees a byte (StallRun, issue #314).
+        // Not beside either line above: with one of those nobody gets this far, and it says why.
+        let stalls = !homeDoorClosed && firewallBlocks == nil && s.remote?.connectionsStall == true
+        if stalls {
+            attention.append(.init(title: StallRun.title, subtitle: StallRun.subtitle(firewallOff: s.firewall == .off),
+                                   action: URL(string: StallRun.settings).map { .openSystemSettings($0) } ?? StatusPresentation.Attention.Action.none))
+        }
+
         // Sill Camera, which macOS did not start (docs/camera-plan.md §25).
         let cameraNotice = CameraExtensionPolicy.menuNotice(camera)
         if let cameraNotice {
@@ -151,11 +161,11 @@ enum StatusText {
         }
 
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
-        // waiting to pair, a closed home door, a firewall that blocks Sill and a Sill Camera that didn't start need the user too; an
-        // older device is only news.
+        // waiting to pair, a closed home door, a firewall that blocks Sill, something that holds every
+        // connection and a Sill Camera that didn't start need the user too; an older device is only news.
         let glyph: StatusGlyph.State
         if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
-            || firewallBlocks != nil || cameraNotice != nil
+            || firewallBlocks != nil || stalls || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
         } else if s.stream != nil {
@@ -479,7 +489,7 @@ enum StatusText {
     /// connect screen and Settings panel use; nil when neither says (loopback, an interface of no
     /// known kind). Either is kept whole when a detail wraps: a remote label's spaces are no-break
     /// ones (the source row wrapped "through" and "Tailscale" onto two lines), as Wi-Fi's hyphen is.
-    private static func routeWord(_ d: HostStatusSnapshot.Device) -> String? {
+    static func routeWord(_ d: HostStatusSnapshot.Device) -> String? {
         if let remote = d.remoteRoute { return remote.replacingOccurrences(of: " ", with: "\u{00A0}") }
         return d.route.map(word)
     }

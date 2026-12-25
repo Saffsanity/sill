@@ -15,7 +15,9 @@ extension StreamClient {
         guard QuantumIdentity.isSupported, let c, quantumAsked !== c, provenMacID != nil, let peer = sessionKey else { return }
         quantumAsked = c
         DispatchQueue.main.asyncAfter(deadline: .now() + QuantumIdentity.grace) { [weak self] in self?.quantumWaited(c) }
-        guard QuantumIdentity.takes(said) else { return }
+        quantumTakes = QuantumIdentity.takes(said)
+        guard quantumTakes else { return }
+        if quantumJudged !== c { quantumStanding = .waiting }
         // The hello of this very connection said the same, so the Mac's comes too.
         Self.quantumQueue.async { [link = sessionLink] in
             guard let own = DeviceIdentity.existing()?.fingerprint, let signer = DeviceQuantumIdentity.signer(),
@@ -64,13 +66,13 @@ extension StreamClient {
             return
         case .proved, .ignored: break
         }
-        quantumStanding = QuantumIdentity.standing(verdict, pin: pin, graceOver: false)
+        quantumStanding = QuantumIdentity.standing(verdict, pin: pin, graceOver: false, takes: true)
     }
 
     private func quantumWaited(_ c: NWConnection) {
         guard connection === c, quantumJudged !== c else { return }
         let pin = provenMacID.flatMap(savedMac).flatMap { QuantumIdentity.pin($0.quantumPin) }
-        quantumStanding = QuantumIdentity.standing(nil, pin: pin, graceOver: true)
+        quantumStanding = QuantumIdentity.standing(nil, pin: pin, graceOver: true, takes: quantumTakes)
         #if DEBUG
         if quantumStanding == .missing { print("identity: the Mac didn't prove the post-quantum key this device knows") }
         #endif

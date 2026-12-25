@@ -17,6 +17,8 @@ final class QuantumDesk {
         let name: String
         var verdict: QuantumIdentity.Verdict?
         var helloSeen = false
+        /// Its hello says it proves an identity.
+        var takes = false
         var wait: Task<Void, Never>?
     }
     private var sessions: [ObjectIdentifier: Session] = [:]
@@ -67,7 +69,9 @@ final class QuantumDesk {
     func hello(_ id: ObjectIdentifier, said: Int?, secret: Data?) {
         guard var s = sessions[id], !s.helloSeen else { return }
         s.helloSeen = true
+        s.takes = QuantumIdentity.takes(said)
         sessions[id] = s
+        if s.takes, s.verdict == nil { onStanding?(id, .waiting) }
         guard QuantumIdentity.takes(said), let own = remote?.identity?.fingerprint, let signer = key(), let server else { return }
         let connection = s.connection, peer = s.key, name = s.name
         // Off the main actor: the Secure Enclave takes about 12 ms.
@@ -117,12 +121,12 @@ final class QuantumDesk {
         }
         s.verdict = verdict
         sessions[id] = s
-        onStanding?(id, QuantumIdentity.standing(verdict, pin: record.pin, graceOver: false))
+        onStanding?(id, QuantumIdentity.standing(verdict, pin: record.pin, graceOver: false, takes: true))
     }
 
     private func waited(_ id: ObjectIdentifier) {
         guard let s = sessions[id], let remote else { return }
-        let standing = QuantumIdentity.standing(s.verdict, pin: remote.quantumPin(of: s.key).pin, graceOver: true)
+        let standing = QuantumIdentity.standing(s.verdict, pin: remote.quantumPin(of: s.key).pin, graceOver: true, takes: s.takes)
         guard standing == .missing else { return }
         print("Identity: \(s.name) didn\u{2019}t prove the post-quantum key this Mac knows (an older Sill there, or somebody took it out); it is served all the same.")
         onStanding?(id, standing)

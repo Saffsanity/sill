@@ -40,29 +40,41 @@ public struct KeyExchange: Equatable, Sendable {
 
     /// Which side says it.
     public enum Side: Equatable, Sendable {
-        /// Sill for Mac about a connected device, by the name the Mac shows for it.
-        case mac(device: String)
+        /// Sill for Mac about a connected device, by the name the Mac shows for it; `kind` "iPad" for an iPad, whose system
+        /// has a name of its own, else "iPhone".
+        case mac(device: String, kind: String)
         /// The device about its Mac; `device` is the word for itself, "iPhone" or "iPad".
         case device(mac: String, device: String)
     }
 
-    /// The line. A classical connection says what it needs: the side whose hello lacked the group, by what the hellos
+    /// What a classical connection needs to be quantum-safe: the side whose hello lacked the group, by what the hellos
     /// said. `ownSystem` is this side's own major version, so a side that is new enough is never told that it is not
-    /// (its TLS left the group out for a reason of its own): the line then says only what is true.
-    public func line(_ side: Side, ownSystem: Int) -> String {
-        guard !quantumSafe else { return Self.safe }
+    /// (its TLS left the group out for a reason of its own): nil then, and for a connection that needs nothing.
+    public func needs(_ side: Side, ownSystem: Int) -> String? {
+        guard !quantumSafe else { return nil }
         let ownOld = ownSystem < Self.firstSystem
         var needs: [String] = []
         switch side {
-        case .mac(let device):
-            if !deviceOffered { needs.append("iOS \(Self.firstSystem) or later on \(device)") }
+        case .mac(let device, let kind):
+            if !deviceOffered { needs.append("\(Self.system(kind)) \(Self.firstSystem) or later on \(device)") }
             if ownOld { needs.append("macOS \(Self.firstSystem) or later on this Mac") }
         case .device(let mac, let device):
-            if !deviceOffered, ownOld { needs.append("iOS \(Self.firstSystem) or later on this \(device)") }
+            if !deviceOffered, ownOld { needs.append("\(Self.system(device)) \(Self.firstSystem) or later on this \(device)") }
             if deviceOffered { needs.append("macOS \(Self.firstSystem) or later on \(mac)") }
         }
-        return needs.isEmpty ? Self.classical : "\(Self.classical): needs \(needs.joined(separator: " and "))"
+        return needs.isEmpty ? nil : needs.joined(separator: " and ")
     }
+
+    /// The line, with what the connection needs where it is not quantum-safe.
+    public func line(_ side: Side, ownSystem: Int) -> String {
+        guard !quantumSafe else { return Self.safe }
+        return Self.classical + (needs(side, ownSystem: ownSystem).map { ": needs \($0)" } ?? "")
+    }
+
+    /// An iPad's system goes by its own name.
+    private static func system(_ kind: String) -> String { kind == "iPad" ? "iPadOS" : "iOS" }
+    /// "iPad" or "iPhone", from the model a device says ("iPad14,1", "iPad (iPad14,1)"), else from its name.
+    public static func kind(model: String?, name: String) -> String { (model ?? name).contains("iPad") ? "iPad" : "iPhone" }
 
     public static let safe = "Quantum-safe connection"
     public static let classical = "Encrypted, not quantum-safe"
