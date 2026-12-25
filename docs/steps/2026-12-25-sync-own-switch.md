@@ -19,3 +19,8 @@ Verified: `file-hub` (three new parts: the Sill Folder's two transfers through a
 Share files off, the file whole; its own switch and Share files' each stopping its own; a crash's leftover deleted before
 the first file, not again, and a quit leaving nothing).
 Not verified: the new mutants (listed, patterns found once each; heavy work waited for Noah's test), a real device.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; the loopback gates `sync` (24 of 24) and
+`syncdeep` (25 of 25). The eight new mutants of `file-hub`: seven caught, one missed (the leftovers deleted at every offer:
+the second offer of the check was refused before the folder was looked at). A second device's file taken beside the first's
+catches it: 142 checks, 8 of 8.
