@@ -138,7 +138,8 @@ microphone is in use.
   `me.saffer.sill.mac` (`AddDeviceClient`); any other client's writes are dropped and the microphone
   stays silent. A bundle ID can be imitated by a local process; the residual risk is named in §9.
 - **Nothing else.** No Mach services, no network (`AudioServerPlugIn_Network` absent), no files, no
-  custom properties but its version (`CFBundleVersion`, Sill's build). It knows nothing of devices,
+  custom properties but its version (`CFBundleVersion`, its own since 2026-12-25, raised only when it changes; it was
+  Sill's build, so every new Sill offered an update of it). It knows nothing of devices,
   pairing or the network; Sill.app does all of that.
 - **From Apple's sample**, standard C, its license file kept beside it (Apple's sample code licence,
   compatible with Apache-2.0). Never from a GPL-licensed driver. The real-time path is C, as Apple's is;

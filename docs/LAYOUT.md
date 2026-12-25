@@ -11,7 +11,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   docs/microphone-plan.md §3.2): `SillMicrophone.c` (two devices on one clock, "Sill Microphone", input, and the
   hidden "Sill Microphone Feed", output, only Sill.app's bundle ID may run it; a one-second ring stamped by sample
   time carries the feed to the microphone; real-time IO without locks), `Info.plist` (the CFPlugIn factory and
-  type, bundle ID `me.saffer.sill.microphone`; make-app.sh sets its versions). Not a SwiftPM target:
+  type, bundle ID `me.saffer.sill.microphone`; its CFBundleVersion is its own, raised only when the plug-in changes:
+  `Tests/checks/mic-setup/versions.txt`). Not a SwiftPM target:
   `Scripts/make-app.sh` builds it with clang for arm64 and x86_64 into `Sill.app/Contents/Library/Audio/Sill
   Microphone.driver` and signs it before the app; release.sh's `check_signature` checks it;
   `Tests/checks/mic-plugin` runs it against a stand-in Host. Installed only by a person, from Sill's Settings.

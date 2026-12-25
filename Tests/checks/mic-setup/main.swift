@@ -2,6 +2,7 @@
 // is read, every word Sill for Mac says of it (the Settings section, its row in Settings › Permissions, the menu),
 // and the scripts macOS's administrator prompt runs: their quoting (run through /bin/sh and osascript, which only
 // echo), their order, and what they refuse.
+import CryptoKit
 import Foundation
 
 var failures = 0
@@ -143,6 +144,41 @@ do {
     _ = sh("tmp=\(M.quote(copy)); /bin/ln -s \(M.quote(home.path))/outside \(there)/Contents/Resources/link; " + after)
     check(sh("/usr/bin/stat -f %Sp \(M.quote(home.path))/outside") == "-rw-------\n" && sh("/usr/bin/xattr \(M.quote(home.path))/outside").contains("sill.check"),
           "a link in it leads none of the steps to another file")
+}
+
+// The plug-in's own version (versions.txt): raised when, and only when, the plug-in changes, so a new Sill offers an update
+// of it, with an administrator's password, only then. Until 2026-12-25 it was the app's build number: every Sill did.
+do {
+    /// Why a table of versions, with the plug-in as it is now, is wrong; nil when it is right.
+    func wrong(_ table: String, version: Int?, digest: String) -> String? {
+        let rows = table.split(separator: "\n").filter { !$0.hasPrefix("#") }.map { $0.split(separator: " ").map(String.init) }
+        guard rows.allSatisfy({ $0.count == 3 && Int($0[0]) != nil && $0[2].count == 64 }), let last = rows.last else { return "not a table of versions" }
+        let numbers = rows.map { Int($0[0])! }
+        guard zip(numbers, numbers.dropFirst()).allSatisfy({ $0 < $1 }), Set(rows.map { $0[2] }).count == rows.count else { return "a version does not rise, or a plug-in stands twice" }
+        guard numbers[0] >= 10_000 else { return "a version under 10000, where the app's build numbers were" }
+        guard last[2] == digest else { return "the plug-in changed: raise CFBundleVersion in Sources/SillMicrophone/Info.plist by 1 and add the line “\((version ?? 0) + (version == numbers.last ? 1 : 0)) <date> \(digest)”" }
+        return version == numbers.last ? nil : "Info.plist says \(version ?? -1), the table \(last[0])"
+    }
+    let a = String(repeating: "a", count: 64), b = String(repeating: "b", count: 64)
+    let one = "# words\n10000 2026-12-25 \(a)\n", two = one + "10001 2027-01-01 \(b)\n"
+    check(wrong(one, version: 10_000, digest: a) == nil && wrong(two, version: 10_001, digest: b) == nil, "a version of its own")
+    check(wrong(one, version: 10_000, digest: b)?.contains("raise") == true && wrong(two, version: 10_001, digest: a) != nil, "a plug-in that changed under the same version: refused")
+    check(wrong(two, version: 10_000, digest: b) != nil && wrong(one, version: 10_001, digest: a) != nil, "a version raised for the same plug-in, or not raised: refused")
+    check(wrong(one + "10000 2027-01-01 \(b)\n", version: 10_000, digest: b) != nil && wrong("9999 2026-12-25 \(a)\n", version: 9999, digest: a) != nil && wrong("", version: 1, digest: a) != nil,
+          "a version used twice, one among the app's build numbers, no table: refused")
+    let read = { (p: String) in (try? String(contentsOfFile: p, encoding: .utf8)) ?? "" }
+    let plist = read("Sources/SillMicrophone/Info.plist"), source = read("Sources/SillMicrophone/SillMicrophone.c")
+    let version = M.buildNumber((try? PropertyListSerialization.propertyList(from: Data(plist.utf8), format: nil) as? [String: Any])?["CFBundleVersion"])
+    // What the plug-in is: its code and its Info.plist but for the version itself.
+    let rest = plist.replacingOccurrences(of: "<string>\(version ?? -1)</string>", with: "")
+    let digest = SHA256.hash(data: Data((source + rest).utf8)).map { String(format: "%02x", $0) }.joined()
+    let why = wrong(read("Tests/checks/mic-setup/versions.txt"), version: version, digest: digest)
+    check(!source.isEmpty && why == nil, "Sill Microphone's version: \(why ?? "")")
+    let made = read("Scripts/make-app.sh").split(separator: "\n").filter { !$0.hasPrefix("#") && $0.contains("$driver/Contents/Info.plist") }
+    check(made.contains { $0.contains("cp Sources/SillMicrophone/Info.plist") } && !made.contains { $0.contains("Set :CFBundleVersion") },
+          "make-app.sh leaves it alone: \(made)")
+    check(M.state(installed: version, bundled: version, feedFound: true) == .setUp, "a new Sill with the same plug-in: no update offered")
+    check(M.state(installed: 3258, bundled: version, feedFound: true) == .old, "a copy from before, numbered as the app's builds were: updated once")
 }
 
 print("mic-setup: \(failures == 0 ? "all passed" : "\(failures) failed")")

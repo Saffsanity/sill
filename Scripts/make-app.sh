@@ -182,11 +182,13 @@ cp "$icon_out"/compiled/* "$stage/Contents/Resources/" 2>/dev/null || true
 # Sill Microphone (docs/microphone-plan.md §3.2, §5.4): the Audio Server Plug-in, C, built for both
 # architectures whatever SILL_UNIVERSAL says (coreaudiod's driver service runs the Mac's own), into
 # Contents/Library/Audio, where Sill's Settings installs it from with the system's own password prompt.
-# Its version is the app's build number. Signed below, before the app, with the same identity.
+# Its CFBundleVersion is its own (Sources/SillMicrophone/Info.plist), never the app's build number: Settings offers an
+# update, which asks for an administrator's password and restarts the Mac's sound, when the copy in Sill has a higher
+# one than the installed copy. Raised only when the plug-in changes (Tests/checks/mic-setup/versions.txt).
+# Signed below, before the app, with the same identity.
 driver="$stage/Contents/Library/Audio/Sill Microphone.driver"
 mkdir -p "$driver/Contents/MacOS"
 cp Sources/SillMicrophone/Info.plist "$driver/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$stage/Contents/Info.plist")" "$driver/Contents/Info.plist"
 xcrun clang -std=c11 -O2 -Wall -Wno-unused-parameter -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 -bundle \
     -framework CoreFoundation -o "$driver/Contents/MacOS/Sill Microphone" Sources/SillMicrophone/SillMicrophone.c
