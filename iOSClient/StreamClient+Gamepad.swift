@@ -221,7 +221,8 @@ final class GamepadLink {
         seenChanged()
     }
 
-    /// It disconnected (PadReader): off the list, so the Mac unplugs its player.
+    /// It disconnected (PadReader): off the list, so the Mac unplugs its player. Combined, the others' player lets go of what this
+    /// one held, at once: the state without it goes now, not with the next beat a quarter of a second on.
     fileprivate func detach(_ c: GCController) {
         guard let slot = slots.removeValue(forKey: ObjectIdentifier(c)) else { return }
         controllers[slot] = nil
@@ -230,6 +231,7 @@ final class GamepadLink {
         seenChanged()
         sendList()
         updateHeartbeat()
+        pump()
     }
 
     /// One report of a controller (PadReader), read only while Game Controller is on.
