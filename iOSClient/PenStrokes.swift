@@ -314,18 +314,18 @@ struct PencilSettings: Equatable {
 
     /// The words under Pencil Pressure and Tilt: what it does, or why a Pencil is the mouse.
     static func pressureFootnote(on: Bool, hostPencil: Int?, mac: String) -> String {
-        guard on else { return "Apple Pencil works as a mouse while this is off." }
-        guard macTakes(hostPencil) else { return "Update Sill on \(mac) to use this." }
-        return "Apple Pencil draws with pressure and tilt in Mac apps that support drawing tablets."
+        guard on else { return String(localized: "Apple Pencil works as a mouse while this is off.") }
+        guard macTakes(hostPencil) else { return String(localized: "Update Sill on \(mac) to use this.") }
+        return String(localized: "Apple Pencil draws with pressure and tilt in Mac apps that support drawing tablets.")
     }
     static let ignoreFingersFootnote =
-        "While Apple Pencil touches the screen, and for half a second after it lifts, your hand and fingers send nothing to the Mac."
-    static let smoothingFootnote = "Steadies slow, shaky lines before they reach the Mac. The line follows the tip a little behind."
-    static let brushOutlineFootnote = "While Apple Pencil hovers, shows the drawing app’s own brush outline under it."
+        String(localized: "While Apple Pencil touches the screen, and for half a second after it lifts, your hand and fingers send nothing to the Mac.")
+    static let smoothingFootnote = String(localized: "Steadies slow, shaky lines before they reach the Mac. The line follows the tip a little behind.")
+    static let brushOutlineFootnote = String(localized: "While Apple Pencil hovers, shows the drawing app’s own brush outline under it.")
 
     /// The rows' titles.
-    static let pressureTitle = "Pencil Pressure and Tilt"
-    static let ignoreFingersTitle = "Ignore Fingers While Drawing"
-    static let smoothingTitle = "Smooth Pencil Lines"
-    static let brushOutlineTitle = "Brush Outline While Hovering"
+    static let pressureTitle = String(localized: "Pencil Pressure and Tilt")
+    static let ignoreFingersTitle = String(localized: "Ignore Fingers While Drawing")
+    static let smoothingTitle = String(localized: "Smooth Pencil Lines")
+    static let brushOutlineTitle = String(localized: "Brush Outline While Hovering")
 }

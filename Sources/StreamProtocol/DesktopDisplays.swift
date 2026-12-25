@@ -279,7 +279,7 @@ public enum DesktopDisplays {
     public static let maxDots = 6
 
     /// VoiceOver's label for today's button: with one stop, and from a Mac before this.
-    public static let todaysLabel = "Show the full Mac desktop"
+    public static var todaysLabel: String { String(localized: "Show the full Mac desktop") }
 
     /// VoiceOver's hint while a tap takes the Mac back from an app in its full screen.
     public static let returnsHint = "Goes back from the full-screen app to the desktop."
@@ -288,7 +288,7 @@ public enum DesktopDisplays {
     public static let desktopSymbol = "desktopcomputer"
     public static let virtualSymbol = "rectangle.dashed"
     /// The Virtual Desktop's label under its symbol.
-    public static let virtualLabel = "Virtual"
+    public static var virtualLabel: String { String(localized: "Virtual") }
 
     /// The Desktop button as a device draws it and VoiceOver reads it.
     public struct Button: Equatable {
@@ -342,8 +342,8 @@ public enum DesktopDisplays {
     /// The button's words under its symbol: "Desktop" with one stop, from a Mac before this, or when which
     /// one is not known; "Virtual" on the Virtual Desktop's stop (`virtual`); else "Desktop 2".
     public static func label(displays: Int?, current: Int?, virtual: Int? = nil) -> String {
-        guard let n = shown(displays: displays, current: current) else { return "Desktop" }
-        return n == virtual ? virtualLabel : "Desktop \(n)"
+        guard let n = shown(displays: displays, current: current) else { return String(localized: "Desktop") }
+        return n == virtual ? virtualLabel : String(localized: "Desktop \(n)")
     }
 
     /// Whether the Desktop button's tap asks for the next stop (kind 47) rather than picking the Desktop:

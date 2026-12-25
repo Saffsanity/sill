@@ -42,7 +42,7 @@ public enum TextScale {
 
     /// "Off", or the scale with trailing zeros dropped and "×" after it: 0.5×, 1×, 1.25×.
     public static func title(at position: Double) -> String {
-        position == off ? "Off" : number(position) + "×"
+        position == off ? String(localized: "Off") : number(position) + "×"
     }
 
     /// 0.5, 0.75, 1, 1.25, 1.5: trailing zeros dropped, and "1" rather than "1.0".
@@ -55,7 +55,7 @@ public enum TextScale {
 
     /// What VoiceOver speaks: "Off", or "1.25 times".
     public static func spoken(at position: Double) -> String {
-        position == off ? "Off" : number(position) + " times"
+        position == off ? String(localized: "Off") : String(localized: "\(number(position)) times")
     }
 
     /// The detent one step along for an accessibility increment (`up`) or decrement, stopping at the ends.

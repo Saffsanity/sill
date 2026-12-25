@@ -114,7 +114,7 @@ struct MacMenuTrigger: UIViewRepresentable {
                 if isOpen { onOpen() } else { onClose() }
             }
         }
-        button.accessibilityLabel = "\(client.menus.app ?? "Mac") menus"
+        button.accessibilityLabel = String(localized: "\(client.menus.app ?? "Mac") menus")
         let top = client.menus.top
         guard context.coordinator.built != top || context.coordinator.builtSpotlight != (spotlight != nil) else { return }
         context.coordinator.built = top

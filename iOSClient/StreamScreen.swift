@@ -2743,7 +2743,7 @@ struct StreamScreen: View {
             .overlay { RecordingLight(client: client, linkLineShown: streamLine != nil) }
             .overlay(alignment: .top) { LinkLineView(text: streamLine, lines: streamLineLines) }
             // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
-            .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName,
+            .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? String(localized: "The Mac") : client.macName,
                                             show: { showChrome(by: "an assistive technology") }) }
             .clipShape(streamShape(square))
             .overlay(streamShape(square).strokeBorder(Color.white.opacity(square ? 0 : 0.09), lineWidth: 1))
@@ -3061,8 +3061,8 @@ private struct TopBar: View {
                     .transition(.opacity.lettingGo)
             }
 
-            button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
-                   accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
+            button(open: keyboardShown, symbol: "keyboard", label: String(localized: "Keyboard"),
+                   accessibilityLabel: keyboardShown ? String(localized: "Hide the keyboard") : String(localized: "Show the keyboard"),
                    action: { setSettings(false, false); toggleKeyboard() })
                 .padding(.leading, foldGap(beside + 1))
                 .opacity(scaleOpen ? 0 : 1)
@@ -3092,8 +3092,9 @@ private struct TopBar: View {
                 .padding(.leading, parting?.pillGap ?? 0)
 
             // Leave's old slot: Disconnect is the Settings panel's pinned last row now.
-            button(open: settingsOpen, symbol: "gearshape", label: "Settings",
-                   accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.macName.isEmpty ? "the Mac" : client.macName)",
+            button(open: settingsOpen, symbol: "gearshape", label: String(localized: "Settings"),
+                   accessibilityLabel: settingsOpen ? String(localized: "Close settings")
+                       : client.macName.isEmpty ? String(localized: "Settings for the Mac") : String(localized: "Settings for \(client.macName)"),
                    action: { setSettings(!settingsOpen, true) })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
@@ -3358,7 +3359,7 @@ struct TextScaleControl: View {
         )
         .onDisappear { open = false }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Text size")
+        .accessibilityLabel(String(localized: "Text size"))
         .accessibilityValue(TextScale.spoken(at: position))
         .accessibilityHint(available ? "" : unavailableHint)
         // Always adjustable, so Aa stays one view and one accessibility element when a window starts or
@@ -3396,7 +3397,7 @@ struct TextScaleControl: View {
                     Rectangle().fill(Palette.barLabel.opacity(0.6))
                         .frame(width: 2, height: 9)
                         .offset(x: x(value) - 1, y: midY - 4.5)
-                    Text(value == TextScale.off ? "Off" : TextScale.number(value))
+                    Text(value == TextScale.off ? String(localized: "Off") : TextScale.number(value))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(value == live ? Palette.text : Palette.barLabel)
                         .frame(width: step, alignment: .center)
@@ -3741,7 +3742,7 @@ struct WindowLightsMenu: View {
                 .position(x: x, y: y)
                 .transition(.scale(scale: 0.8, anchor: below ? .top : .bottom).combined(with: .opacity).lettingGo)
             }
-            .accessibilityLabel("\(window.appName) window actions")
+            .accessibilityLabel(String(localized: "\(window.appName) window actions"))
         }
     }
 
@@ -4086,7 +4087,7 @@ struct AppDrawer: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
-                .accessibilityLabel("Search apps on this Mac")
+                .accessibilityLabel(String(localized: "Search apps on this Mac"))
                 .focused($searchFocused)
                 // Its placeholder, whole or shorter, never cut short: the sort button takes some of its room (a phone in
                 // Display Zoom, a Mac of a long name).

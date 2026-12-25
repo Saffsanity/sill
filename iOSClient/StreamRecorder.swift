@@ -300,7 +300,7 @@ final class StreamRecorder: @unchecked Sendable {
     private func open(_ n: Int, sets: Data) {
         guard failure == nil else { return }
         guard let ps = ParameterSets(encoded: sets), let format = Self.formatDescription(ps) else {
-            fail("the picture’s format couldn’t be read")
+            fail(String(localized: "the picture’s format couldn’t be read"))
             return
         }
         let fm = FileManager.default

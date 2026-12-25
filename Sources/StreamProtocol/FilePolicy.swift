@@ -659,13 +659,13 @@ public struct FileSender: Equatable, Sendable {
 /// iOSClient/FilesCopy+Device.swift, the Mac's menu and Settings in StatusText and SettingsPanes.
 public enum FilesCopy {
     /// Where the Mac keeps files from devices, as its menu, its log and a device say it.
-    public static let defaultPlace = "Downloads › Sill"
+    public static let defaultPlace = String(localized: "Downloads › Sill")
 
     /// A reason as the person reads it. `mac`, `device`: the names; `name`: the file it is about, if one;
     /// `message`: the other end's own words for a reason this build does not know (cleaned here).
     public static func reasonLine(_ reason: String, mac: String, device: String, name: String? = nil,
                                   message: String? = nil) -> String {
-        let file = name.map { "“\($0)”" } ?? "The file"
+        let file = name.map { "“\($0)”" } ?? String(localized: "The file")
         switch FileReason(rawValue: reason) {
         case .off?: return "\(mac) doesn’t take files now."
         case .notPaired?: return "Files go only between paired devices."
@@ -689,7 +689,7 @@ public enum FilesCopy {
         case .tookTooLong?: return "Nobody chose files on \(mac) for \(Int(FilePolicy.panelLimit / 60)) minutes, so it stopped asking."
         case nil:
             let own = SafeText.label(message ?? "", limit: 200)
-            return own.isEmpty ? "\(mac) couldn’t take the files." : own
+            return own.isEmpty ? String(localized: "\(mac) couldn’t take the files.") : own
         }
     }
 
