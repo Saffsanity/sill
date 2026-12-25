@@ -29,22 +29,22 @@ mini-up-none               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSet
 mini-up-three              -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three
 mini-up-many               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many
 mini-up-many-end           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll fullScreen; 2 edit; 3 edit' --wait=6
-mini-up-add                -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites none -SillSettingsGo '1 add' --wait=5
-mini-up-add-rising         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSlowMotion 20 -SillSettingsGo '1 add' --wait=4
-mini-up-add-picked         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 pick pinch; 3.5 pick mute' --wait=7
-mini-up-add-many           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 add; 3 pick pinch' --wait=7
-mini-up-type-scroll        -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --wait=6
-mini-up-type-trackpad      -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type trackpad sp' --wait=6
-mini-up-type-none          -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type pizza' --wait=6
-mini-up-type-first         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type quality' --wait=6
-mini-up-shut               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites none -SillSettingsGo '1 add; 3 pick mute; 4 shut' --wait=7
+mini-up-add                -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add' --wait=5
+mini-up-add-rising         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSlowMotion 20 -SillSettingsGo '1 add' --wait=4
+mini-up-add-picked         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 pick pinch; 3.5 pick mute' --wait=7
+mini-up-add-many           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites many -SillSettingsGo '1 add; 3 pick pinch' --wait=7
+mini-up-type-scroll        -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --wait=6
+mini-up-type-trackpad      -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type trackpad sp' --wait=6
+mini-up-type-none          -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type pizza' --wait=6
+mini-up-type-first         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type quality' --wait=6
+mini-up-shut               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add; 3 pick mute; 4 shut' --wait=7
 mini-up-edit               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit' --wait=4
 mini-up-edit-delete        -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
 mini-up-edit-carry         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 carry touchMode 52' --wait=5
 mini-up-edit-many          -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit' --wait=5
 mini-up-ax3                -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
-mini-up-ax3-add            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 add' --wait=5
+mini-up-ax3-add            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 add' --wait=5
 mini-up-ax3-edit           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
 mini-up-rtl-edit           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 edit; 2 minus touchMode' --wait=5
-mini-up-rtl-add            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 add; 3 type scroll' --wait=6
+mini-up-rtl-add            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 add; 3 type scroll' --wait=6
 pro-add                    -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 add' --wait=5
