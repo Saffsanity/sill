@@ -657,6 +657,15 @@ check(speeds.map(\.label).first == "0.5×" && TrackpadSpeed.standard.label == "1
       && TrackpadSpeed.rowTitle == "Trackpad Speed" && TrackpadSpeed.reset == "Reset", "the row's words")
 
 // 1.0× is the pad's constant before the setting, TrackpadSurface.travel = 1.25, bit for bit.
+check(TrackpadStrokeStart.firstStep(CGPoint(x: 1, y: 1), after: 2) == nil,
+      "small motion at touch-down does not move the cursor")
+check(TrackpadStrokeStart.firstStep(CGPoint(x: 0, y: -2), after: 2) == nil,
+      "at the slop boundary there is no movement yet")
+check(TrackpadStrokeStart.firstStep(CGPoint(x: 2.25, y: 0), after: 2) == CGPoint(x: 0.25, y: 0),
+      "the first movement excludes the travel consumed by the dead zone")
+let firstDiagonal = TrackpadStrokeStart.firstStep(CGPoint(x: -3, y: 4), after: 2)!
+check(abs(firstDiagonal.x + 1.8) < 0.00001 && abs(firstDiagonal.y - 2.4) < 0.00001,
+      "a diagonal first step preserves direction and removes two points of travel")
 check(TrackpadSpeed.standard.travel == 1.25, "1.0×: 1.25 frames for a stroke across the pad, as before")
 check(speeds.allSatisfy { abs($0.travel - 1.25 * CGFloat($0.tenths) / 10) < 1e-12 }, "each its multiple of it")
 
