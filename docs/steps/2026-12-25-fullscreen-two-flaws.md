@@ -1,4 +1,4 @@
-**Two small flaws of a window in the Mac's full screen: its app hidden, and a tab switched there (2026-12-25, branch `fullscreen-two-flaws` from main at 582cc2a).**
+**Two small flaws of a window in the Mac's full screen: its app hidden, and a tab switched there (2026-12-25, branch `fullscreen-two-flaws` from main at 582cc2a; PR #672).**
 
 What was left when `fullscreen-exit` (#649) merged (docs/steps/2026-12-24-fullscreen-exit.md). Both are in `FullScreenExit`; the
 catalog hands it two more readings; the coordinator is as it was.
@@ -21,3 +21,6 @@ catalog hands it two more readings; the coordinator is as it was.
 - **`fs-follow-app` (#668)** judges another app's window, and only while the watched one is still in full screen. It changes
   `FullScreenPick` and the coordinator, this `FullScreenExit` and the catalog.
 - **No loopback gate covers it:** a test host never reads the Mac's windows (SILL_TEST_NO_SCREEN).
+- **Verified:** the release build at 16a67e292; `full-screen-exit` 372,109 checks, 20,000 random exits among them, and its 78
+  mutants of 78, 13 of them new; `full-screen-windows` 703,846 checks; `catalog-windows` 107; `windows-by-id` 2,004.
+- **Not proved:** no real window was put in full screen, hidden, or had a tab switched there. That is Noah's try (the pull request's steps).
