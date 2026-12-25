@@ -121,9 +121,10 @@ check("rearranged, what is not shown keeps its place", turned.names == ["appIcon
 var future = list("fromTheFuture,mute,another,touchMode")
 check("a name this Sill does not know is not shown", future.shown(anywhere) == [.mute, .touchMode])
 future.toggle(.appIcon); future.toggle(.mute); future.order([.appIcon, .touchMode])
-check("and is kept, whatever is done to the rest", future.names == ["fromTheFuture", "another", "appIcon", "touchMode"])
-var odd = here; odd.order([.appIcon, .appIcon]); check("an order with one twice changes nothing", odd == here)
-odd.order([.appIcon, .microphone]); check("nor one with a setting that is no favorite", odd == here)
+check("and is kept, whatever is done to the rest", future.names == ["fromTheFuture", "another", "appIcon", "touchMode"]
+      && future.stored == "fromTheFuture,another,appIcon,touchMode")
+var odd = here; odd.order([.appIcon, .mute, .mute]); check("an order with one twice changes nothing", odd == here)
+odd.order([.microphone, .appIcon]); check("nor one with a setting that is no favorite", odd == here)
 check("one moved down and up, the others closing up", List.moved([.mute, .pinch, .hdr, .tour], from: 0, to: 2) == [.pinch, .hdr, .mute, .tour]
       && List.moved([.mute, .pinch, .hdr, .tour], from: 3, to: 1) == [.mute, .tour, .pinch, .hdr] && List.moved([.mute], from: 0, to: 1) == [.mute])
 
@@ -169,6 +170,7 @@ let entries: [Entry] = [
     Entry(setting: .paste, title: "Paste on \(mac)"),
     Entry(setting: .highFrameRateAway, title: "High Frame Rate Away", notes: ["Away from home, this iPhone asks for up to 120 fps instead of 60."]),
     Entry(setting: .appIcon, title: "App Icon", choices: ["Original", "Sunshine"]),
+    Entry(setting: .cameraCorner, title: "Around the Camera"),
     Entry(setting: .whatsNew, title: "What’s New"),
 ]
 let search = SettingsSearch(entries, mac: mac)
@@ -190,7 +192,8 @@ check("without its apostrophe or its accent", found("whats") == [.whatsNew] && f
 let groups = search.groups("trackpad")
 check("under their menus' names, in their places, the best menu first", groups.map(\.menu) == [.touch] && groups.first?.hits.map(\.setting) == [.trackpadSpeed, .touchMode, .reverseScrolling])
 check("the first screen's own by the Mac's name", search.groups("frame").map(\.menu) == [nil, .connection, .picture])
-check("a menu whose own name was typed first", search.groups("sound").first?.menu == .sound)
+check("a menu whose own name was typed first", search.groups("sound").first?.menu == .sound
+      && search.groups("camera").map(\.menu) == [.sound, .look] && search.hits("camera").first?.setting == .cameraCorner)
 check("every hit in one group", ["frame", "sound", "mouse", "hdr"].allSatisfy { t in search.groups(t).flatMap(\.hits).count == search.hits(t).count })
 check("everyday words for every setting, small ones", Setting.allCases.allSatisfy { !(SettingsSearch.everyday[$0] ?? "").isEmpty }
       && SettingsSearch.everyday.values.allSatisfy { $0 == $0.lowercased() })
@@ -228,6 +231,7 @@ func source(_ n: Int, _ path: String) -> String { (try? String(contentsOfFile: a
 let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "iOSClient/SettingsFavoritesView.swift")
 check("the sources read", panel.count > 50_000 && views.count > 10_000)
 check("what the first rows' note says of frames is found as Frame Rate's", panel.contains("filter { $0.contains(\" fps\") == (setting == .frameRate) }"))
+check("the newest favorite followed as it is added", panel.contains(".onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("Add a Favorite kept whole over the keyboard as it comes up with the menu", panel.contains("if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
       views.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
