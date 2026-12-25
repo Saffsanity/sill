@@ -835,7 +835,7 @@ package final class StreamCoordinator {
     /// `camera` 0 while it is off; nil (the CLI) takes none and says nothing of a camera, as before.
     package init(config: HostConfig, synthetic: Bool = false, appKitLoop: Bool, remote: RemoteAccess? = nil,
                  homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false,
-                 microphoneFeed: Bool = false, cameraOutput: CameraOutput? = nil) throws {
+                 microphoneFeed: Bool = false, cameraOutput: CameraOutput? = nil, wiredHomeOnly: Bool = false) throws {
         var config = config.validated()
         if !appKitLoop { config.virtualDisplay = false }
         self.config = config
@@ -938,7 +938,7 @@ package final class StreamCoordinator {
             }
         }
         // The test pattern is for test clients, not devices.
-        server = try StreamServer(advertise: !synthetic, home: home, testHooks: testHooks)
+        server = try StreamServer(advertise: !synthetic, home: home, testHooks: testHooks, wiredHomeOnly: wiredHomeOnly)
         server.macName = macName                           // the update goodbye names this Mac (DeviceGate)
         server.testCableMbps = cable.mbps                  // TEST ONLY: SILL_TEST_CABLE_MBPS
         TestHooks.reportIgnored(testHost: server.isTestHost)

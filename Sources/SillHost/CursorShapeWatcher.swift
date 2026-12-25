@@ -5,9 +5,10 @@ import StreamProtocol
 /// Streams the Mac's current cursor shape to the clients, so the pointer they draw themselves
 /// turns into an I-beam over text, a hand over a link, a resize arrow at an edge, exactly as on
 /// the Mac. `NSCursor.currentSystem` is the cursor the window server is showing, whichever app
-/// owns it. Polled at 20 Hz on the main queue only while a source is streaming.
+/// owns it. Polled at up to 20 Hz only while a source is streaming.
 ///
-/// Cost matters here: this runs on the main thread beside the coordinator. The first version
+/// Reading the system cursor can take hundreds of milliseconds in WindowServer. Keep that call
+/// and its image work off the main actor, where the coordinator handles input. The first version
 /// fingerprinted a TIFF of every representation (the arrow's is 583 KB across four sizes up to
 /// 280×400) at ~1.4 ms per poll, about as much CPU as the whole streaming pipeline. Now the
 /// fingerprint is the hotspot, the point size and the pixels of the smallest bitmap (a few KB);
@@ -31,12 +32,27 @@ final class CursorShapeWatcher {
         }
     }
 
+    /// Only values cross from the reader to the main actor. The cursor and its images stay on the reader.
+    struct Shape: Sendable {
+        let hash: Int
+        let blob: Data
+        let standard: Bool
+    }
+
+    private let queue = DispatchQueue(label: "sill.cursorShape", qos: .userInitiated, autoreleaseFrequency: .workItem)
+    private let read: @Sendable (Int?) -> Shape?
+    private var reading = false
+    private var generation: UInt = 0
     private var timer: DispatchSourceTimer?
     private var lastHash: Int?
     private var pace = CursorPace()
 
     /// Input from a device: what it does to the cursor shows at once.
     func used() { pace.used(at: ProcessInfo.processInfo.systemUptime) }
+
+    init(read: @escaping @Sendable (Int?) -> Shape? = { CursorShapeWatcher.readShape(lastHash: $0) }) {
+        self.read = read
+    }
 
     private func start() {
         let t = DispatchSource.makeTimerSource(queue: .main)
@@ -48,6 +64,7 @@ final class CursorShapeWatcher {
 
     private func stop() {
         timer?.cancel(); timer = nil
+        generation &+= 1
         lastHash = nil
         pace = CursorPace()
     }
@@ -56,31 +73,51 @@ final class CursorShapeWatcher {
     private static let anyInput = CGEventType(rawValue: ~0)
 
     private func poll() {
+        // Skip ticks during a slow read, even across a stop and restart. Never queue up old shapes.
+        guard running, !reading else { return }
         if let any = Self.anyInput,
            !pace.reads(events: CGEventSource.counterForEventType(.combinedSessionState, eventType: any),
                        at: ProcessInfo.processInfo.systemUptime) { return }
-        guard let cursor = NSCursor.currentSystem else { return }
+        reading = true
+        queue.async { [weak self, read, lastHash, generation] in
+            let shape = read(lastHash)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.reading = false
+                // The stream may have stopped (including a lock) and another started during the read.
+                guard self.running, self.generation == generation, let shape else { return }
+                self.publish(shape)
+            }
+        }
+    }
+
+    private nonisolated static func readShape(lastHash: Int?) -> Shape? {
+        guard let cursor = NSCursor.currentSystem else { return nil }
         let image = cursor.image
         let hash = Self.fingerprint(of: image, hotspot: cursor.hotSpot)
-        guard hash != lastHash else { return }
+        guard hash != lastHash else { return nil }
         // The representation nearest 2× the point size: what a Retina device draws, without the
         // 5× and 10× assets some system cursors carry.
         let wanted = image.size.width * 2
         guard let rep = image.representations.min(by: { abs(CGFloat($0.pixelsWide) - wanted) < abs(CGFloat($1.pixelsWide) - wanted) }),
-              let png = Self.png(of: rep) else { return }
-        lastHash = hash   // only once the PNG exists, so a failed encode is retried next poll
+              let png = Self.png(of: rep) else { return nil }
         let blob = CursorShapeBlob.encode(hotspot: cursor.hotSpot, size: image.size, png: png)
         let widths = image.representations.compactMap { ($0 as? NSBitmapImageRep)?.pixelsWide }
         let standard = CursorClass.isStandard(fingerprint: hash, standards: Self.standards, bitmapWidths: widths,
                                               pointWidth: Double(image.size.width))
-        current = blob
-        currentIsStandard = standard
-        onChange?(blob, standard)
+        return Shape(hash: hash, blob: blob, standard: standard)
+    }
+
+    private func publish(_ shape: Shape) {
+        lastHash = shape.hash   // only once the PNG exists, so a failed encode is retried next poll
+        current = shape.blob
+        currentIsStandard = shape.standard
+        onChange?(shape.blob, shape.standard)
         Stats.shared.bump("cursor.shape")
     }
 
     /// AppKit's standard cursors, fingerprinted once in this process (CursorClass).
-    private static let standards: Set<Int> = {
+    private nonisolated static let standards: Set<Int> = {
         var cursors: [NSCursor] = [.arrow, .iBeam, .iBeamCursorForVerticalLayout, .pointingHand, .closedHand, .openHand, .crosshair,
                                    .resizeLeft, .resizeRight, .resizeLeftRight, .resizeUp, .resizeDown, .resizeUpDown,
                                    .disappearingItem, .operationNotAllowed, .dragLink, .dragCopy, .contextualMenu]
@@ -104,7 +141,7 @@ final class CursorShapeWatcher {
         return textCursors.contains(fingerprint(of: cursor.image, hotspot: cursor.hotSpot))
     }
 
-    private static func fingerprint(of image: NSImage, hotspot: NSPoint) -> Int {
+    private nonisolated static func fingerprint(of image: NSImage, hotspot: NSPoint) -> Int {
         var hasher = Hasher()
         hasher.combine(hotspot.x); hasher.combine(hotspot.y)
         hasher.combine(image.size.width); hasher.combine(image.size.height)
@@ -117,7 +154,7 @@ final class CursorShapeWatcher {
         return hasher.finalize()
     }
 
-    private static func png(of rep: NSImageRep) -> Data? {
+    private nonisolated static func png(of rep: NSImageRep) -> Data? {
         if let bitmap = rep as? NSBitmapImageRep { return bitmap.representation(using: .png, properties: [:]) }
         guard let cg = rep.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         return NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])

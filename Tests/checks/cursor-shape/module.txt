@@ -1,0 +1,5 @@
+flags: -parse-as-library -package-name sill
+Sources/StreamProtocol/*.swift
+Sources/SillHost/CursorClass.swift
+Sources/SillHost/CursorShapeWatcher.swift
+Sources/SillHost/Stats.swift

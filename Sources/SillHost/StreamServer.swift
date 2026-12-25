@@ -556,6 +556,7 @@ final class StreamServer {
     /// A test host (DoorPolicy.isTestHost: it does not advertise and is not Sill.app's own
     /// executable): the only kind the TEST ONLY hooks touch.
     private let testHost: Bool
+    private let wiredHomeOnly: Bool
     private var peerToPeer = false                   // what `listener` was built with
     private var wantedPeerToPeer = false             // the newest request: `direct.offered`
     /// Direct Wireless Connection: the setting, and whether it rests (DirectRest).
@@ -599,7 +600,8 @@ final class StreamServer {
     /// for its test registration (SILL_TEST_SERVICE_TYPE, above). `home`: how the home door speaks.
     /// `testHooks`: false for Sill.app's own executable, which honours no TEST ONLY hook that bears
     /// on who gets in (docs/home-pairing-plan.md §4.3).
-    init(serviceType: String = "_sill._tcp", advertise: Bool = true, home: HomeDoorMode = .plain, testHooks: Bool = true) throws {
+    init(serviceType: String = "_sill._tcp", advertise: Bool = true, home: HomeDoorMode = .plain, testHooks: Bool = true,
+         wiredHomeOnly: Bool = false) throws {
         let queue = DispatchQueue(label: "sill.net", qos: .userInteractive)
         self.queue = queue
         let test = DoorPolicy.isTestHost(advertises: advertise, bundled: !testHooks)
@@ -618,6 +620,7 @@ final class StreamServer {
             serviceIsTest = false
         }
         testHost = test
+        self.wiredHomeOnly = wiredHomeOnly
         (deviceFloor, testGoodbye) = Self.gateSettings(testHost: test)
         homeMode = home
         var door: Door?
@@ -625,7 +628,8 @@ final class StreamServer {
         homeDoor = door
         // TEST ONLY: SILL_TEST_LOOPBACK, on a test host alone (anywhere else TestHooks says it is ignored).
         if test, Self.testLoopback { print("Test listener: loopback only (SILL_TEST_LOOPBACK); reach this host at 127.0.0.1.") }
-        listener = try Self.makeListener(peerToPeer: false, port: nil, tls: door?.tlsOptions(), loopback: test && Self.testLoopback)
+        listener = try Self.makeListener(peerToPeer: false, port: nil, tls: door?.tlsOptions(),
+                                         loopback: test && Self.testLoopback, wiredHomeOnly: wiredHomeOnly)
         listener.service = makeService()
         wire(listener)
         door?.server = self
@@ -801,7 +805,7 @@ final class StreamServer {
     /// TCP otherwise, exactly as before; on 127.0.0.1 alone with `loopback` (a test host's
     /// SILL_TEST_LOOPBACK).
     private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, tls: NWProtocolTLS.Options?,
-                                     loopback: Bool) throws -> NWListener {
+                                     loopback: Bool, wiredHomeOnly: Bool) throws -> NWListener {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         // A client that vanishes without closing (app killed, Wi-Fi gone) would otherwise stay
@@ -820,7 +824,8 @@ final class StreamServer {
             params.serviceClass = .interactiveVideo   // WMM video class on Wi-Fi: shorter queues, higher priority
             params.includePeerToPeer = peerToPeer     // Direct Wireless Connection only (see the MARK above)
         }
-        if loopback { Self.bindToLoopback(params, port: port); return try NWListener(using: params) }
+        ListenerInterfaces.configureHome(params, port: port, loopback: loopback, wiredHomeOnly: wiredHomeOnly)
+        if loopback { return try NWListener(using: params) }
         if let port { return try NWListener(using: params, on: port) }
         return try NWListener(using: params)
     }
@@ -828,14 +833,8 @@ final class StreamServer {
     /// The same, in this door's mode: a replacement speaks as the listener it replaces, on 127.0.0.1
     /// alone when that one was (SILL_TEST_LOOPBACK).
     private func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?) throws -> NWListener {
-        try Self.makeListener(peerToPeer: peerToPeer, port: port, tls: homeDoor?.tlsOptions(), loopback: loopbackOnly)
-    }
-
-    /// TEST ONLY (SILL_TEST_LOOPBACK): `params` accept only on the loopback interface, bound to
-    /// 127.0.0.1 on `port` (any when nil). Both doors' listeners.
-    static func bindToLoopback(_ params: NWParameters, port: NWEndpoint.Port?) {
-        params.requiredInterfaceType = .loopback
-        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port ?? .any)
+        try Self.makeListener(peerToPeer: peerToPeer, port: port, tls: homeDoor?.tlsOptions(),
+                              loopback: loopbackOnly, wiredHomeOnly: wiredHomeOnly)
     }
 
     /// The listener's handlers. Each first checks that `l` is still the listener, so the callbacks
