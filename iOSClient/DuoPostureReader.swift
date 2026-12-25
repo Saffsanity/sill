@@ -288,6 +288,19 @@ extension BarMetrics {
                              showsTextSize: showsTextSize)
         return (bar, book.stripWidth)
     }
+
+    /// This bar in a row `width` wide less its padding, with `buttons` buttons (DuoPosture.barRoom): itself where it holds them
+    /// and a whole thumbnail, else its buttons and gaps as they fit, and whether it has thumbnails at all.
+    func holding(buttons: Int, width: CGFloat) -> (bar: BarMetrics, thumbnails: Bool) {
+        let room = DuoPosture.barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+        guard room.buttonWidth != buttonWidth || room.gap != gap else { return (self, room.strip != nil) }
+        let bar = BarMetrics(height: height, padding: padding, gap: room.gap,
+                             buttonWidth: room.buttonWidth, buttonHeight: buttonHeight, buttonSpacing: buttonSpacing,
+                             thumbWidth: thumbWidth, thumbHeight: thumbHeight, thumbRadius: thumbRadius,
+                             thumbSpacing: thumbSpacing, thumbPad: thumbPad, thumbFade: thumbFade,
+                             showsTextSize: showsTextSize)
+        return (bar, room.strip != nil)
+    }
 }
 
 extension PortraitMetrics {
