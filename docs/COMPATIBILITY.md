@@ -225,7 +225,9 @@ device keeps working with Macs from the first public build on, or each says why
 - Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
   build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
   a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
-  could see on a dark Mac) is the first, `tookTooLong` (0.7.1, nobody used its panel for 3 minutes) the second. The op
+  could see on a dark Mac) is the first, `tookTooLong` (0.7.1, nobody used its panel for 3 minutes) the second. Those words go in English whatever language the Mac is set to
+  (`FilesCopy.wireLine`), as every sentence a Mac sends for a device to show: the two may differ in language and in version
+  (Tests/checks/localization). The op
   `picking` (0.7.1) answers a device's own `pick`: its Open panel is up, `inPicture` or on the Mac's screen; a device before
   it ignores the op and goes on saying to choose on the Mac.
 - The Sill Folder (docs/files-sync-plan.md, the files-sync draft): no new kind. Kind 49 gains the ops

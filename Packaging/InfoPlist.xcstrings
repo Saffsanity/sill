@@ -47,7 +47,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sillは、同じネットワーク上のiPhoneやiPadからこのMacを見つけられるようにして、このMacのウインドウをストリーミングします。"
+            "value" : "ローカルネットワーク上のMacを探します。"
           }
         }
       }

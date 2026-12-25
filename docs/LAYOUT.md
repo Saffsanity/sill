@@ -1259,10 +1259,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   facts, the steps of both modes, the quiet wait and the hold, the relaunch, the
   watcher and the quit, the wait at launch for a Sill that is quitting, the clean-up
   after a start).
-- `Packaging/Localizable.xcstrings` — Sill for Mac's String Catalog (English keys, Japanese), which
-  `Scripts/make-app.sh` compiles into Sill.app; `Packaging/ja.lproj/InfoPlist.strings` the Info.plist's
-  prompts in Japanese; `Scripts/sync-strings.sh` brings the catalog up to the source (docs/DEVELOPMENT.md,
-  Translations). `iOSClient/Localizable.xcstrings` and `iOSClient/InfoPlist.xcstrings` are the iOS app's.
+- `Packaging/Localizable.xcstrings` — Sill for Mac's String Catalog (English keys, Japanese), and
+  `Packaging/InfoPlist.xcstrings` its permission prompts, which `Scripts/make-app.sh` compiles into Sill.app;
+  `iOSClient/Localizable.xcstrings` and `iOSClient/InfoPlist.xcstrings` are the iOS app's. `Scripts/sync-strings.sh`
+  brings them up to the source, `Scripts/strings.py` turns a language into a table for a translator and back
+  (docs/DEVELOPMENT.md, Translations), `Tests/checks/localization` holds them to each other.
 - `Packaging/` — Sill.app's `Info.plist` and the development entitlements
   (get-task-allow only), the release's (`SillRelease.entitlements`:
   `com.apple.application-identifier`, the team and the keychain group, signed

@@ -86,7 +86,7 @@ has(server, """
     """, "at a wake, a waiting try runs at once")
 has(coordinator, "let woke = note.name == NSWorkspace.didWakeNotification", "the coordinator tells a wake from the screens' sleep")
 has(coordinator, "if woke { self?.server.retryFailedListenerNow() }", "a wake tries a failed listener now")
-has(status, "return (\"Not Visible on the Network\", ListenerRetry.subtitle(error: error))", "the menu says Sill is trying again")
+has(status, "return (String(localized: \"Not Visible on the Network\"), ListenerRetry.subtitle(error: error))", "the menu says Sill is trying again")
 
 print(failures == 0 ? "listener-retry: all passed" : "listener-retry: \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

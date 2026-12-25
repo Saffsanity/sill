@@ -2588,21 +2588,42 @@ is missing shows the English.
   (`VirtualDesktopWords.note` and its parts, `virtualDesktopName`, the sound's
   notes), so a device and a Mac of different builds read each other as
   before; Sill.log and the harness's lines; macOS's own errors.
-- Sill for Mac: `Packaging/Localizable.xcstrings`, a String Catalog, which
-  `make-app.sh` compiles into Sill.app (`xcstringstool compile`) with
-  `Packaging/<language>.lproj/InfoPlist.strings` (the Local Network prompt).
-  After changing the words the Mac shows, `Scripts/sync-strings.sh` adds the
-  new keys and marks the stale ones (it exports each module's strings with
-  `-emit-localized-strings` and runs `xcstringstool sync`); translate what it
-  added in Xcode or in the JSON.
-- Sill for iPhone and iPad: `iOSClient/Localizable.xcstrings` and
-  `InfoPlist.xcstrings` (the camera and Local Network prompts), which Xcode
-  extracts as it builds.
-- Another language: its code in `CFBundleLocalizations` (Packaging/Info.plist)
-  and the iOS project's regions, its translations in the catalogs, and an
-  `InfoPlist.strings` beside ja's.
+- Where it is: `Packaging/Localizable.xcstrings` (Sill for Mac, compiled into
+  Sill.app by `make-app.sh`) and `iOSClient/Localizable.xcstrings` (compiled
+  by Xcode), with an `InfoPlist.xcstrings` beside each for the permission
+  prompts. A sentence StreamProtocol says is in both.
+- After changing words a person reads, run `Scripts/sync-strings.sh` and commit
+  the catalogs with the change: it adds the new keys and marks the ones the
+  source no longer says (`--drop-stale` takes them out). It needs Xcode, builds
+  nothing and takes about four minutes. `Tests/checks/localization` fails
+  until then. What must stay English though it looks like words for people
+  goes in that check's `english.txt`, with why.
 - To look: Sill.app's executable with `-AppleLanguages "(ja)"`; on the
   device, the app's language in Settings › Apps › Sill.
+
+### Adding a language, or finishing one
+
+You need a spreadsheet, not Xcode. German (`de`) as the example:
+
+1. `Scripts/strings.py export de > de.csv` writes every sentence of both apps:
+   the English, the translation, its state, which app says it.
+2. Fill in Translation. `%@` stands for a name and `%lld` for a number: keep
+   each once. In another order, number them as they come in the English:
+   `%2$@ … %1$@`. Use Apple's own words for macOS and iOS (Settings,
+   Accessibility, Screen Recording), never translate "Sill", and keep it plain
+   and short. State is `translated` for what someone who speaks the language has
+   read, `needs review` for a draft. A row left empty shows the English.
+3. `Scripts/strings.py import de de.csv` puts them into the catalogs, or says
+   which rows have a placeholder wrong and changes nothing.
+4. For a new language, `Scripts/strings.py add de` lists it in both apps.
+5. `Tests/checks/localization/run.sh`, then a pull request with the four
+   catalogs, `Packaging/Info.plist` and the iOS project.
+
+`Scripts/strings.py missing ja` lists what a language still lacks. A language
+whose nouns have more forms than one and many (Polish, Russian) needs its counts
+written as plural variations, in Xcode or in the catalog's JSON: the table leaves
+those out, and the check says when a form is missing. If you can't run the
+scripts, ask for the table in an issue and attach it filled in.
 
 ## Test tools
 

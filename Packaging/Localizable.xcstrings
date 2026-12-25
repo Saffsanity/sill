@@ -491,7 +491,16 @@
       }
     },
     "%@ round trip" : {},
-    "%@ seconds" : {},
+    "%@ seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@秒"
+          }
+        }
+      }
+    },
     "%@ shows Sill Camera’s words, not %@’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why." : {
       "localizations" : {
         "en" : {
@@ -538,6 +547,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ window: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のウインドウ：%2$@"
           }
         }
       }
@@ -739,7 +754,16 @@
         }
       }
     },
-    "%lld files" : {},
+    "%lld files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個のファイル"
+          }
+        }
+      }
+    },
     "%lld fps" : {},
     "%lld fps · frame age %@ · RTT %@" : {
       "localizations" : {
@@ -854,7 +878,16 @@
       }
     },
     "%lld seconds left" : {},
-    "%lld windows" : {},
+    "%lld windows" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個のウインドウ"
+          }
+        }
+      }
+    },
     "%llu bytes" : {},
     ", " : {
       "comment" : "Between the items of a list but the last two",
@@ -894,7 +927,16 @@
       }
     },
     "1 second left" : {},
-    "1 window" : {},
+    "1 window" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1個のウインドウ"
+          }
+        }
+      }
+    },
     "A Mac with no screen" : {
       "localizations" : {
         "ja" : {
@@ -2443,8 +2485,26 @@
         }
       }
     },
-    "Full Screen" : {},
-    "Full screen" : {},
+    "Full Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルスクリーン"
+          }
+        }
+      }
+    },
+    "Full screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルスクリーン"
+          }
+        }
+      }
+    },
     "Game Controllers" : {},
     "General" : {
       "localizations" : {
@@ -2992,7 +3052,16 @@
         }
       }
     },
-    "Minimize window" : {},
+    "Minimize window" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウをしまう"
+          }
+        }
+      }
+    },
     "Minimized" : {},
     "Move %@ closer to %@." : {
       "localizations" : {
@@ -3498,7 +3567,16 @@
         }
       }
     },
-    "Open Settings" : {},
+    "Open Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を開く"
+          }
+        }
+      }
+    },
     "Open Sill on your iPhone or iPad. This Mac appears as “%@”." : {
       "localizations" : {
         "ja" : {
@@ -3989,6 +4067,12 @@
             "state" : "new",
             "value" : "Receiving %1$@ from %2$@"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@から%1$@を受信中"
+          }
         }
       }
     },
@@ -4349,7 +4433,16 @@
         }
       }
     },
-    "Send" : {},
+    "Send" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信"
+          }
+        }
+      }
+    },
     "Send Audio (Beta)" : {
       "localizations" : {
         "ja" : {
@@ -4362,7 +4455,16 @@
     },
     "Send Files To" : {},
     "Send Files to %@" : {},
-    "Send Files to %@…" : {},
+    "Send Files to %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にファイルを送信…"
+          }
+        }
+      }
+    },
     "Send audio (beta)" : {
       "localizations" : {
         "ja" : {
@@ -4389,6 +4491,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Sending %1$@ to %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を%2$@に送信中"
           }
         }
       }
@@ -5895,7 +6003,16 @@
         }
       }
     },
-    "This %@" : {},
+    "This %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%@"
+          }
+        }
+      }
+    },
     "This %@ has no microphone to use right now." : {},
     "This %@’s have its name in brackets." : {},
     "This Mac" : {},
@@ -6276,7 +6393,16 @@
     "Update Sill Microphone…" : {},
     "Update Sill on %@ to sync a folder." : {},
     "Update Sill on %@ to test its side." : {},
-    "Update Sill on %@ to use this." : {},
+    "Update Sill on %@ to use this." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これを使うには、%@のSillをアップデートしてください。"
+          }
+        }
+      }
+    },
     "Update and Disconnect" : {},
     "Update cancelled. %@" : {
       "localizations" : {
@@ -7198,7 +7324,16 @@
       }
     },
     "the %@" : {},
-    "the Mac" : {},
+    "the Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
     "the app changed while Sill was installing it" : {
       "localizations" : {
         "ja" : {

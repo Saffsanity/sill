@@ -125,6 +125,8 @@ SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/ru
 RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
 Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
+Scripts/sync-strings.sh                 # after changing words a person reads: the String Catalogs brought up to the source (~4 min, builds nothing; --drop-stale takes out what nobody says any more)
+Scripts/strings.py missing|export|add ja | import ja ja.csv   # a language as one table for a translator, and back (docs/DEVELOPMENT.md, Translations)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down

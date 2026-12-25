@@ -6041,7 +6041,16 @@
     "SDR at %lld fps" : {
       "extractionState" : "manual"
     },
-    "Save" : {},
+    "Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
+    },
     "Save %lld to Photos" : {
       "localizations" : {
         "ja" : {
@@ -8348,7 +8357,16 @@
       }
     },
     "Trackpad Speed" : {},
-    "Try Again" : {},
+    "Try Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度試す"
+          }
+        }
+      }
+    },
     "Turn off Direct Wireless Connection. It takes %@ off its Wi‑Fi for moments." : {
       "extractionState" : "manual"
     },
@@ -8944,7 +8962,16 @@
         }
       }
     },
-    "Window" : {},
+    "Window" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウ"
+          }
+        }
+      }
+    },
     "Windows and Desktop" : {
       "localizations" : {
         "ja" : {
