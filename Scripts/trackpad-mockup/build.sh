@@ -12,5 +12,5 @@ for f in GamepadPolicy TouchPadLayout TouchPadRoom TouchPadTrackpad PhonePortrai
     sed '/^import StreamProtocol$/d' "$WT/iOSClient/$f.swift" > "$T/src/$f.swift"
 done
 cp "$HERE/main.swift" "$T/src/main.swift"
-swiftc -package-name sill "$T"/src/*.swift -o "$T/draw"
+swiftc -O -package-name sill "$T"/src/*.swift -o "$T/draw"
 "$T/draw" "$OUT"
