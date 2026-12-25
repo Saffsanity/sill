@@ -11,6 +11,8 @@ import StreamProtocol
 final class AppModel {
     let settings: HostSettings
     let permissions: PermissionsModel
+    /// Sill Microphone's install, update, sound restart and removal (Settings › Streaming and Permissions).
+    let microphoneInstaller = MicrophoneInstaller()
     let loginItem = LoginItemModel()
     /// The update check (GitHub's releases feed): the menu's "Sill 0.4 Is Available…" and Settings ›
     /// General's section. Started once the host has started, or could not.
@@ -18,6 +20,15 @@ final class AppModel {
     /// Update Now: the one-click update of the release the check offers (docs/one-click-update-plan.md).
     /// Not available without an update key compiled in (UpdateManifest.releaseKeys).
     let updater: AppUpdater
+    /// Sill Camera (docs/camera-plan.md, step 8): its installation, and Sill's feed into it, which the host's camera
+    /// receiver hands the frames of the device that shares its camera. Neither touches macOS until the host is up and
+    /// Use iPhone and iPad cameras is on; in the bare binary both are TEST ONLY dry runs.
+    let camera: CameraExtensionManager
+    let cameraSink: CameraSink
+    /// The feed's status, for Settings › Streaming (CameraSink.onStatus, brought to the main actor).
+    private(set) var cameraSinkStatus: CameraExtensionPolicy.Sink = .stopped
+    /// The switch as last handed to Sill Camera's installation and feed (nil before the host is up).
+    @ObservationIgnored private var cameraSwitchApplied: Bool?
     /// `--synthetic`: the Desktop streams a test pattern and the host stays off Bonjour, exactly
     /// as with the CLI's flag. No onboarding in this mode.
     let synthetic = CommandLine.arguments.contains("--synthetic")
@@ -56,8 +67,12 @@ final class AppModel {
     @ObservationIgnored var onPresentation: ((StatusPresentation) -> Void)?
     @ObservationIgnored var showSettings: ((SettingsTab?) -> Void)?
     @ObservationIgnored var showLog: (() -> Void)?
+    /// Sill's Open panels for files to a device: the menu's Send Files to ‹device›… and a device's Get Files.
+    @ObservationIgnored let filePanels = FilePanels()
     /// Shows the pairing window with this offer (or brings it forward with the same code).
     @ObservationIgnored var showPairing: ((RemoteAccess.PairingOffer) -> Void)?
+    /// The offer `showPairing` shows now went to a terminal: in front, without the keyboard.
+    @ObservationIgnored private(set) var pairingShowsQuietly = false
     /// The pairing window, if it shows a code, brought forward and key; false when it shows none.
     @ObservationIgnored var bringPairingForward: (() -> Bool)?
     /// Closes the pairing window as its Cancel does; false when it was not on screen.
@@ -70,6 +85,8 @@ final class AppModel {
     @ObservationIgnored private var loggedStatus: String?
     @ObservationIgnored private var napActivity: NSObjectProtocol?
     @ObservationIgnored private var napHold = NapHold.none
+    /// Pairing from the terminal's socket (TerminalPairing), once the host is up.
+    @ObservationIgnored private var terminalPairing: TerminalPairingServer?
     /// Recomputes the presentation when a menu item that lasts a while runs out with nothing else
     /// changing then (the older-device item's 10 minutes).
     @ObservationIgnored private var presentationExpiry: Task<Void, Never>?
@@ -79,6 +96,21 @@ final class AppModel {
         let settings = HostSettings()
         self.settings = settings
         permissions = PermissionsModel(settings: settings)
+        // Made here, asking nothing: the previews render from this model and exit before `start`.
+        let sink = CameraSink(dryRun: !Self.bundled)
+        cameraSink = sink
+        let cameraSystem: CameraExtensionSystem = Self.bundled
+            ? SystemCameraExtension() : DryRunCameraExtension(script: DebugHooks.cameraDryRunScript())
+        let manager = CameraExtensionManager(facts: CameraExtensionManager.facts(real: Self.bundled, defaults: .standard),
+                                             system: cameraSystem, defaults: .standard)
+        // An activation macOS completed: the feed's wait for Sill Camera's device counts from now.
+        manager.onActivated = { [sink] in sink.activated() }
+        // Its switch on again in System Settings: looked for at once. And one macOS does not start, said back.
+        manager.onSwitchedOn = { [sink] in sink.switchedOn() }
+        sink.onNotStarting = { [weak manager] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { manager?.notStarting() } }
+        }
+        camera = manager
         let updates = UpdateChecker(configuration: DebugHooks.updateConfiguration(testPattern: CommandLine.arguments.contains("--synthetic")),
                                     automatic: settings.updateCheck)
         self.updates = updates
@@ -132,10 +164,16 @@ final class AppModel {
         // Sill.app's code in a folder that is not a .app (a renamed copy, a link to its executable):
         // one line on why it takes no test hook. Nothing for Sill.app where it belongs, or the bare binary.
         if let note = AppIdentity.note(Self.launchIdentity) { print(note) }
+        // How the last run ended, when it did not quit (LastRun, issue #380).
+        if Self.bundled { LastRun.Store.begin() }
         observePresentation()
         // The lock notifications: the ask rule's second witness that this Mac is locked
         // (SessionLock), beside the session dictionary the CLI has alone.
         SessionLock.shared.watchNotifications()
+        // Sill Camera is fed only while this account is on the Mac's screen (CameraSink's note; the hang of 2026-12-21).
+        SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }
+        // A stuck Sill that an update's watcher still watches is that watcher's (ReopenPolicy's update).
+        Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }
         Task { @MainActor in
             do {
                 // The identity before the coordinator: its TXT record (the tag, and `p` for Require
@@ -151,13 +189,21 @@ final class AppModel {
                 let c = try StreamCoordinator(config: settings.config, synthetic: synthetic, appKitLoop: true, remote: remote,
                                               homePairing: true, testHooks: !Self.bundled,
                                               hostVersion: SillVersion(Self.version) != nil ? Self.version : nil,
-                                              displayGuard: Self.bundled)
+                                              displayGuard: Self.bundled,
+                                              // Sill Microphone's feed: Sill.app's own, whose bundle ID alone the plug-in
+                                              // takes it from (docs/microphone-plan.md §3.2); never a synthetic host's.
+                                              microphoneFeed: Self.bundled && !synthetic, cameraOutput: cameraSink)
                 c.keepRunningOnListenerFailure()
                 coordinator = c
-                // One path from the controls to the host, synchronous: the host's target equals
-                // settings.config at every main-actor turn, so a device's change and a menu click
-                // never undo each other.
-                settings.onChange = { [settings, weak c] in c?.setTarget(settings.config) }
+                // Files to a device (docs/files-plan.md §7.5): a device's Get Files from ‹Mac›… shows Sill's Open
+                // panel, which FileHub closes for its own reasons. Set before the start, so the first window
+                // list says the Mac gives files (`files` 2).
+                c.onFilesPick = { [filePanels, weak c] id, name, transfer, view in
+                    filePanels.pick(device: id, name: StatusText.shortName(name), transfer: transfer, view: view, coordinator: c)
+                }
+                c.onFilesPickClosed = { [filePanels] id, transfer in filePanels.close(device: id, transfer: transfer) }
+                c.onFilesPickMoved = { [filePanels] id, transfer, display in filePanels.follow(device: id, transfer: transfer, display: display) }
+                wireSettings(to: c)
                 // A device's change goes through HostSettings like a menu click: saved (only the keys
                 // it changed) and shown live in Settings and the menu. Laid over settings.config, never
                 // over the host's value: over the away quality for a device away from home, which
@@ -168,10 +214,25 @@ final class AppModel {
                     settings.config = away ? settings.config.applyingAway(change) : settings.config.applying(change)
                     return settings.config
                 }
+                // Direct Wireless Connection is used (DirectUse): no hint that it isn't.
+                c.onDirectSession = { [settings] in settings.directUsed() }
+                // The app icon a paired device shows, for the menu bar's (issue #495).
+                c.onDeviceIcon = { [settings, weak remote] key, icon in
+                    settings.deviceIconHeard(icon, from: key, paired: Set(remote?.pairedPrefixes ?? []))
+                }
                 // Not in HostConfig (it moves no listener): handed over on its own.
                 remote.setAddressName(settings.remoteAddressName)
                 settings.onAddressNameChange = { [settings, weak remote] in remote?.setAddressName(settings.remoteAddressName) }
+                // This Mac's name for Sill (Settings › General): before the first registration, then at once.
+                c.setMacName(settings.macName)
+                settings.onMacNameChange = { [settings, weak c] in c?.setMacName(settings.macName) }
                 await c.start(preselect: nil, promptForPermissions: false)
+                let terminal = TerminalPairingServer(model: self)
+                terminal.start()
+                terminalPairing = terminal
+                // Sill Camera, once the host is up: with the switch on, the launch's activation request (an
+                // active Sill Camera answers at once) and Sill's feed; with it off, nothing.
+                applyCameraSwitch()
                 Stats.shared.startPrinting()
                 print("Sill \(Self.version) (\(Self.build)) running from \(Bundle.main.bundlePath); log file \(HostLog.shared.fileURL?.path ?? "none")")
                 // Off by default, and worth seeing in a log someone sends (issue #108).
@@ -189,6 +250,54 @@ final class AppModel {
             // Never before the host is up, and also when it could not start: a newer Sill may be the fix.
             startUpdates()
         }
+    }
+
+    /// One path from the controls to the host, synchronous: the host's target equals settings.config at every
+    /// main-actor turn, so a device's change and a menu click never undo each other. Sill Camera's installation and
+    /// feed follow the switch after it, and the feed's status comes to the main actor for Settings › Streaming.
+    private func wireSettings(to c: StreamCoordinator) {
+        settings.onChange = { [settings, weak c, weak self] in
+            c?.setTarget(settings.config)
+            self?.applyCameraSwitch()
+            settings.noteDirectUse()
+        }
+        settings.noteDirectUse()
+        cameraSink.onStatus = { [weak self] status in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.cameraSinkStatus = status } }
+        }
+    }
+
+    // MARK: Sill Camera
+
+    /// Use iPhone and iPad cameras to Sill Camera's installation and Sill's feed into it, once the host is up and at
+    /// each change (the host's receiver follows the switch itself, through setTarget). Off asks macOS nothing.
+    private func applyCameraSwitch() {
+        guard coordinator != nil else { return }
+        cameraSink.setFillsUpright(settings.config.cameraFillsUpright)
+        let on = settings.config.deviceCamera
+        guard on != cameraSwitchApplied else { return }
+        cameraSwitchApplied = on
+        cameraSink.setEnabled(on)
+        camera.switchChanged(on)
+    }
+
+    /// Remove Sill Camera… (Settings › Streaming), the one way Sill removes it: the feed stops first, so nothing feeds
+    /// Sill Camera while macOS removes it (and may ask for an administrator); then the request, whose one line says so;
+    /// then the switch, which finds Sill Camera's side already off and writes no "stays installed" line.
+    func removeSillCamera() {
+        cameraSink.setEnabled(false)
+        camera.remove()
+        settings.config.deviceCamera = false
+    }
+
+    /// What Settings › Streaming's camera section says: the switch, Sill Camera's installation and feed, and the app
+    /// using it with a device's camera (the status card's camera field).
+    var cameraState: CameraExtensionState {
+        let device = coordinator?.status.snapshot.devices.first { $0.camera != nil }
+        let use = device.map { CameraExtensionPolicy.Use(app: $0.camera, device: StatusText.shortName($0.name ?? $0.endpoint)) }
+        // Turned on before the host is up (or between two of its turns): starting, as it will be.
+        if settings.config.deviceCamera, !camera.model.switchOn { return .starting }
+        return CameraExtensionPolicy.shown(camera.model, sink: cameraSinkStatus, use: use)
     }
 
     // MARK: Updates
@@ -221,6 +330,9 @@ final class AppModel {
         let store = makeIdentityStore()
         let remote = RemoteAccess(store: store)
         if let problem = remote.identityProblem { print("Remote access unavailable: \(problem)") }
+        // The version the connect screen shows beside the Mac's row (#496): a nightly's build too; none for "dev".
+        let nightly = Bundle.main.object(forInfoDictionaryKey: "SillChannel") as? String == UpdateManifest.nightlyTag
+        remote.advertisedVersion = VersionTXT.value(version: Self.version, build: Self.build, nightly: nightly)
         remote.restoreSeen(settings.remoteDevicesSeen())
         remote.onSeen = { [weak self, weak remote] prefix, at, route in
             let keep = Set(remote?.pairedPrefixes ?? [])
@@ -316,12 +428,23 @@ final class AppModel {
     /// The host's remote access, once the coordinator is up.
     var remote: RemoteAccess? { coordinator?.remote }
 
+    /// Send Files to ‹device›… in the menu: the Open panel, its files to that device.
+    func sendFiles(to target: HostStatusSnapshot.FileTarget) {
+        filePanels.send(to: target, coordinator: coordinator)
+    }
+
     /// Pair iPhone or iPad… (the menu, the panes, -SillPairAfter): opens a pairing window, or
     /// brings the open one forward with its code (one a device opened becomes the remote door's too).
     func pairDevice() {
         // A window up already comes forward at once; the offer made again (with addresses, when a
         // device opened it) follows once the remote door's port and addresses are known.
         _ = bringPairingForward?()
+        remote?.openPairing(requestedBy: nil)
+    }
+
+    /// `Sill --pair-code` (TerminalPairing): the window the menu's item opens, or the open one's code again, without
+    /// bringing Sill forward (the offer shows quietly, `pairingShowsQuietly`).
+    func pairFromTerminal() {
         remote?.openPairing(requestedBy: nil)
     }
 
@@ -345,12 +468,27 @@ final class AppModel {
     func removeDevice(_ id: String) -> String? {
         let prefix = coordinator?.status.snapshot.remote?.paired.first { $0.id == id }?.keyPrefix
         if let problem = remote?.remove(fingerprint: id) { return problem }
-        if let prefix { settings.forgetRemoteDevice(prefix) }
+        if let prefix {
+            settings.forgetRemoteDevice(prefix)
+            settings.forgetDeviceIcon(prefix)
+        }
         return nil
+    }
+
+    /// The device the menu bar icon follows now, by the name this Mac shows it with ("iPhone"); nil while it follows none
+    /// (the switch off, nothing said yet), or before the paired devices are read.
+    var menuBarIconDevice: String? {
+        guard settings.menuBarIconFollows, let key = settings.deviceIcons.latest?.key else { return nil }
+        return coordinator?.status.snapshot.remote?.paired.first { $0.keyPrefix == key }.map { StatusText.shortName($0.name) }
     }
 
     func renameDevice(_ id: String, to name: String) {
         remote?.rename(fingerprint: id, to: name)
+    }
+
+    /// Settings › Devices' Use “‹own›”: the device's own name again (DeviceNames.usingOwn).
+    func useDeviceOwnName(_ id: String) {
+        remote?.useOwnName(fingerprint: id)
     }
 
     /// The pairing window's Turn On Remote Access: the Mac user's click. A pairing never turns it
@@ -367,7 +505,11 @@ final class AppModel {
             try? FileIdentityStore.writePrivate(Data(offer.url.utf8), to: dir.appendingPathComponent("pairing.url"))
             try? FileIdentityStore.writePrivate(Data(offer.code.utf8), to: dir.appendingPathComponent("pairing.code"))
         }
+        // A terminal that asked for a code (`Sill --pair-code`) gets this one; the window shows it too, in front
+        // but without taking the keyboard from whoever may be at the Mac.
+        pairingShowsQuietly = terminalPairing?.offered(offer) ?? false
         showPairing?(offer)
+        pairingShowsQuietly = false
     }
 
     // MARK: Status
@@ -393,7 +535,8 @@ final class AppModel {
                            permissions: PermissionState(screenRecording: permissions.screenRecording,
                                                         accessibility: permissions.accessibility),
                            startupError: startupError, hasCoordinator: coordinator != nil, now: Date(),
-                           virtualDesktopOn: settings.config.virtualDesktop)
+                           virtualDesktopOn: settings.config.virtualDesktop, camera: cameraState,
+                           pairingWindowShown: settings.showPairingWindowToScreenSharing)
     }
 
     /// The older-device item ends 10 minutes after the connection it tells of, when nothing else

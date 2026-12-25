@@ -16,10 +16,13 @@ extension HostConfig {
     /// it only to a host that has it; so is Open Apps on the Virtual Desktop, from 2026-11-29 on.
     func streamSettings(away: Bool) -> StreamSettings {
         let pair = effective(away: away)
-        return StreamSettings(maxFPS: maxFPS, bitrate: pair.bitrate, captureScale: Double(pair.captureScale),
+        var settings = StreamSettings(maxFPS: maxFPS, bitrate: pair.bitrate, captureScale: Double(pair.captureScale),
                               prioritizeSpeed: prioritizeSpeed, virtualDisplay: virtualDisplay,
                               directWireless: directWireless, sendAudio: sendAudio, virtualDesktop: virtualDesktop,
                               virtualDesktopApps: virtualDesktopApps)
+        settings.fillPicture = fillPicture
+        settings.hdr = hdr.rawValue
+        return settings
     }
 
     /// This config with a device's change laid over it; nil fields keep their value. `package`:
@@ -35,6 +38,8 @@ extension HostConfig {
         if let v = change.sendAudio { c.sendAudio = v }
         if let v = change.virtualDesktop { c.virtualDesktop = v }
         if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }
+        if let v = change.fillPicture { c.fillPicture = v }
+        if let v = change.hdr { c.hdr = HDRChoice.read(v) }
         return c
     }
 
@@ -53,7 +58,7 @@ extension HostConfig {
 }
 
 /// What a device may change on this host. There is no generic "write a default": a device moves
-/// these seven knobs, to exactly the Mac menu's values, and nothing else. From a connection the Mac
+/// these knobs, to exactly the Mac menu's values, and nothing else. From a connection the Mac
 /// counts as away, its bitrate and capture scale land on the away pair (`applyingAway`): the same
 /// whitelist decides both routes. Remote access, its port and
 /// internet access can never enter this whitelist: they widen who reaches the Mac, and only the
@@ -70,7 +75,9 @@ extension HostConfig {
 /// is a main reason to want one, and the remote door admits paired keys only (open decision 11 (a) of
 /// docs/virtual-desktop-plan.md as revised 2026-11-18). Open Apps on the Virtual Desktop (2026-11-29) is set as the
 /// Virtual Desktop's own switch is: from a paired session alone, home or away, on or off (it moves the Mac's windows
-/// onto Sill's display, and back). Share Clipboard stays the Mac's alone.
+/// onto Sill's display, and back). Fill the Picture (2026-12-21) changes the size a window streams at, as a
+/// device's Aa and turning it do, so any device sets it, home or away. HDR (HDRPolicy) makes the Virtual Desktop
+/// anew, so it is set as that is: from a paired session alone, home or away. Share Clipboard stays the Mac's alone.
 enum DeviceSettings {
     /// The fields of `c` a device may set: exactly the Mac menu's choices (`SettingsChoices`), and
     /// the virtual display on only where this host can run it (off is always allowed), and Direct
@@ -91,9 +98,12 @@ enum DeviceSettings {
     /// field is copied by name, so one added to `HostSettingsChange` but not here is dropped without a
     /// refusal or a log line (StreamProtocol's HostSettings.swift lists every place a new setting goes).
     /// No defaults: the caller says where the change came from, so a new caller cannot leave it open.
-    static func accepted(_ c: HostSettingsChange, virtualDisplayAvailable: Bool, virtualDesktopAvailable: Bool, fromRemote: Bool,
+    static func accepted(_ c: HostSettingsChange, virtualDisplayAvailable: Bool, virtualDesktopAvailable: Bool, hdrAvailable: Bool = false,
+                         fromRemote: Bool,
                          paired: Bool) -> (HostSettingsChange, refused: [String]) {
         var ok = HostSettingsChange(prioritizeSpeed: c.prioritizeSpeed, sendAudio: c.sendAudio)
+        // Fill the Picture either way from anywhere: how the window streaming is sized, as Aa is.
+        ok.fillPicture = c.fillPicture
         var refused: [String] = []
         if let v = c.directWireless {
             if fromRemote {
@@ -130,6 +140,17 @@ enum DeviceSettings {
                 refused.append("apps on the virtual desktop (only a paired device)")
             } else {
                 ok.virtualDesktopApps = v
+            }
+        }
+        if let v = c.hdr {
+            if !paired {
+                refused.append("color (only a paired device)")
+            } else if HDRChoice(rawValue: v) == nil {
+                refused.append("color \(v.prefix(16))")
+            } else if v != HDRChoice.off.rawValue, !hdrAvailable {
+                refused.append("color \(v) (this Mac cannot stream HDR)")
+            } else {
+                ok.hdr = v
             }
         }
         return (ok, refused)

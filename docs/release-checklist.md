@@ -129,7 +129,7 @@ serves the root or `/docs`, never `/site`. So:
       after the release whose builds the change describes (part 2, the last item):
 - Words on main for a release not out yet are marked: each block sits between `<!-- Name: …`
   and `<!-- /Name -->` (the Remote Access markers are another matter: they stay, for a build
-  without it). None is open since 0.7.0: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
+  without it). Open since 0.7.0: `Full screen on the Mac` (support.html, #422). 0.6.0 (2026-11-02) shipped the words of the Clipboard,
   Keyframe, Display wake, Other languages, Sound, Tiles, Reverse Scrolling, Pairing window,
   Virtual Display, Aa Off, Thumbnail hold, Firewall, Tour 0.6, Locked Mac and Pinch zoom markers,
   and its words commit (7871d5c) took their marker lines out of `site/` and kept the words; 0.6.1
@@ -240,12 +240,24 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       `com.apple.developer.team-identifier` 9B2KKVM937 and `keychain-access-groups`
       `9B2KKVM937.*`, which covers the group `9B2KKVM937.me.saffer.sill.mac`. It expires
       **2044‑09‑22** (Apple issues them for 18 years).
+- [x] **Made again 2026-11-24, for Sill Camera** (docs/camera-plan.md §15): the App ID gained the
+      System Extension capability on the developer site, and the profile, made again under the
+      same name for the same certificate, grants `com.apple.developer.system-extension.install` as
+      well as the three above. Without it a Sill.app may not ask macOS to install Sill Camera, and
+      `SILL_CAMERA_EXTENSION=1 make-app.sh --release` says "this build cannot install it (no System
+      Extension capability in its signature)". UUID `1060f5c5-e71e-4a19-a64a-615998aade9e`; it
+      expires **2044‑11‑19**. This is the profile every build from then on embeds, with or without
+      Sill Camera; the profile of 2026‑09‑27 (SHA‑256 `4f9f99b0…d996ed65`) is the one in every
+      build before it.
 - Where it lives: `Packaging/embedded.provisionprofile` (git‑ignored; the copy make-app.sh embeds),
-      backed up as `~/Library/Developer/Xcode/UserData/Provisioning Profiles/18e9509f-5498-4533-ba59-293461a61a0d.provisionprofile`
-      and as the download, `~/Downloads/Sill_Developer_ID.provisionprofile`; all three byte for
-      byte the same (SHA‑256 `4f9f99b0…d996ed65`). It holds no secret (Apple's signature, the
+      backed up as `~/Library/Developer/Xcode/UserData/Provisioning Profiles/1060f5c5-e71e-4a19-a64a-615998aade9e.provisionprofile`
+      and as the download, `~/Downloads/Sill_Developer_ID_Nov_24.provisionprofile`; all three byte
+      for byte the same (SHA‑256 `27e71540…717083e7`). It holds no secret (Apple's signature, the
       public certificate, the entitlements), and the developer site downloads it again at any time.
-      `SILL_PROVISION_PROFILE` points make-app.sh at another copy.
+      `SILL_PROVISION_PROFILE` points make-app.sh at another copy. GitHub's environments `release`
+      and `nightly` hold the same file in their secret of that name since 2026‑11‑24 (Releasing
+      from GitHub Actions › Secrets and variables): after making the profile again, replace it
+      there too, or a nightly embeds the old one.
 - Check: `security cms -D -i Packaging/embedded.provisionprofile` prints its plist; a Mac profile
       names the app `Entitlements › com.apple.application-identifier` (`application-identifier` is
       the iOS key, and an app signed with it is killed at launch: docs/keychain-plan.md §9b).
@@ -496,6 +508,15 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       number; and Sill.app's update check compares only release tags with the version it runs,
       so a build of main saying 0.7.0 is offered nothing until a release newer than 0.7.0 exists.
       The release's tag then names a commit of main that already says its number.
+- [ ] The thanks list, in the release's pull request, before either app is built (both apps carry it
+      built in, never fetched, issue #154): refresh `Sources/SillMenuBar/Thanks.swift` and
+      `site/contribute.html`'s Sponsors and Contributors together. Its `asOf` and the page's "As of"
+      the month; the sponsors the public ones on github.com/sponsors/Saffsanity as a visitor sees them,
+      by the name and account shown there, in the page's order (by name); the private ones only as
+      their count (`privateSponsors`, the page's "N more who sponsor privately" in words); the
+      contributors, merged pull requests by others, each with what it brought and its number.
+      `Tests/checks/run-all.sh thanks` fails while the file and the page differ, naming the first
+      difference.
 - [ ] A Mac release and a device build that need each other (a change to the home door or the wire
       that older builds on the other side can't follow): the release notes say which versions go
       together, the device build is uploaded first (App Store Connect takes 5 to 30 minutes to
@@ -649,10 +670,8 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       2026-11-16, the privacy page dated November 16, 2026; 0.7.0's from its release, the privacy page
       dated the day the site goes out);
       words marked for a release not out yet stay out of them (part 1 §3).
-- [ ] `site/contribute.html` with it: refresh its "As of" month, its sponsors (the public ones on
-      github.com/sponsors/Saffsanity as a visitor sees them, by the name shown there; the private
-      ones only as "N more who sponsor privately") and its contributors (merged pull requests by
-      others, each with what it brought).
+- [ ] `site/contribute.html` with it: its Sponsors and Contributors were refreshed in the release's pull
+      request with the apps' list (the thanks item above), so they go out as the apps have them.
 
 ### The pairing release: Sill for Mac 0.4.0 with Sill for iPhone and iPad 0.5 (2)
 
@@ -1548,7 +1567,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
   "Included usage alerts" mail you at 90% and 100% of them.
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
-- One CI run takes about 10 minutes (under 15): about $0.60 once the included minutes are gone,
+- One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
+  136): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
   use a week's share; making the repository public ends the question. A verify-only release

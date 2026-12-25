@@ -522,13 +522,23 @@ do {
     let refused = H.pointerPath(synthetic: true, environment: ["SILL_TEST_POINTER_PATH": bad])
     check(refused.path == nil && refused.line == "SILL_TEST_POINTER_PATH=\(bad) ignored: line 3 is not \"T X Y\" (seconds, then points).",
           "a bad file is refused whole: \(String(describing: refused.line))")
-    check(H.softwareEncoder(synthetic: true, environment: [:]) == (false, nil), "no variable: software only is off, silently")
+    check(H.softwareEncoder(synthetic: true, environment: [:]) == (false, nil, nil), "no variable: software only is off, silently")
     check(H.softwareEncoder(synthetic: true, environment: ["SILL_TEST_SOFTWARE_ENCODER": "1"])
-          == (true, "Test encoder: software only (SILL_TEST_SOFTWARE_ENCODER); the hardware encoder is never probed."), "=1 on a synthetic host")
-    check(H.softwareEncoder(synthetic: false, environment: ["SILL_TEST_SOFTWARE_ENCODER": "1"])
-          == (false, "SILL_TEST_SOFTWARE_ENCODER ignored: only a --synthetic host takes it."), "a real host ignores it")
-    check(H.softwareEncoder(synthetic: true, environment: ["SILL_TEST_SOFTWARE_ENCODER": "yes"])
-          == (false, "SILL_TEST_SOFTWARE_ENCODER=yes ignored: 1 turns it on."), "another value is ignored")
+          == (true, nil, "Test encoder: software only (SILL_TEST_SOFTWARE_ENCODER); the hardware encoder is never probed."),
+          "=1 on a synthetic host, at the software encoder's own 60")
+    check(H.softwareEncoder(synthetic: true, environment: ["SILL_TEST_SOFTWARE_ENCODER": "120"])
+          == (true, 120, "Test encoder: software only, up to 120 fps (SILL_TEST_SOFTWARE_ENCODER); the hardware encoder is never probed."),
+          "=120: at up to 120")
+    check(H.softwareEncoder(synthetic: true, environment: ["SILL_TEST_SOFTWARE_ENCODER": "61"]).most == 61, "=61: the least that says a rate")
+    for ignored in ["yes", "60", "0", "121", "-120", "1.5"] {
+        check(H.softwareEncoder(synthetic: true, environment: ["SILL_TEST_SOFTWARE_ENCODER": ignored])
+              == (false, nil, "SILL_TEST_SOFTWARE_ENCODER=\(ignored) ignored: 1 turns it on, 61 to 120 lets it run at that many frames a second."),
+              "\(ignored) is ignored")
+    }
+    for value in ["1", "120"] {
+        check(H.softwareEncoder(synthetic: false, environment: ["SILL_TEST_SOFTWARE_ENCODER": value])
+              == (false, nil, "SILL_TEST_SOFTWARE_ENCODER ignored: only a --synthetic host takes it."), "a real host ignores \(value)")
+    }
     // SILL_TEST_NO_SCREEN, the same four: its line is PointerWatch.swift's too, and until 2026-11-12
     // nothing checked it (the mutants run of that day: its `guard value == "1"` made the software
     // encoder's mutant's pattern match twice, so that mutant was never applied).

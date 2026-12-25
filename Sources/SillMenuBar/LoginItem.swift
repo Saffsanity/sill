@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SillHostCore
 import ServiceManagement
 
 /// Launch at login, through SMAppService.mainApp. The system's status is the truth and nothing is
@@ -27,7 +28,7 @@ final class LoginItemModel {
 
     func refresh() {
         guard available else { return }
-        let now = SMAppService.mainApp.status
+        let now = MainWork.run("asking macOS for Launch at Login") { SMAppService.mainApp.status }
         if now != status { status = now }
     }
 

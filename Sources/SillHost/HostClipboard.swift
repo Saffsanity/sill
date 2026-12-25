@@ -490,6 +490,7 @@ final class HostClipboard {
         }
 
         private func write(_ fill: (NSPasteboardItem) -> Void) {
+            MainWork.began("a device's clipboard")
             queue.sync {
                 let prepared = self.board.prepareForNewContents(with: .currentHostOnly)
                 let item = NSPasteboardItem()

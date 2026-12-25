@@ -26,6 +26,11 @@ enum SettingsPane {
     static let footGap: CGFloat = 16
     /// Under Disconnect at the foot of the laptop pose's upper page, over the fold.
     static let foldGap: CGFloat = 12
+    /// Between a menu's page's way back and the page's name under it, at the ordinary text size (it grows with the text):
+    /// the pane's margin, which the header keeps from the screen's top and the rows from the header, and clear of the way
+    /// back's tap area, 11 pt past its words (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
+    /// settings button").
+    static let titleGap: CGFloat = 16
 
     /// A scroll view's edges, from its leading one (the pure layout's names for SwiftUI's `Edge.Set`).
     struct Edges: OptionSet, Equatable {
@@ -143,6 +148,14 @@ enum SettingsPane {
             return CGRect(x: from, y: scroll.minY, width: max(0, to - from), height: scroll.height)
         }
 
+        /// The pane's whole width in that space, from the screen's leading edge to its trailing one, the insets beside the
+        /// stream screen in it: x is 0 or less, the leading inset. The first screen and a menu's page are each this wide
+        /// (SettingsPager), so a page slides from the screen's own edge.
+        var span: (x: CGFloat, width: CGFloat) {
+            let from = min(macScroll.minX, deviceScroll.minX), to = max(macScroll.maxX, deviceScroll.maxX)
+            return (from, to - from)
+        }
+
         /// A screen rect (left to right) in the leading-edge space.
         private static func leading(_ r: CGRect, width: CGFloat, rightToLeft: Bool) -> CGRect {
             rightToLeft ? CGRect(x: width - r.maxX, y: r.minY, width: r.width, height: r.height) : r
@@ -215,9 +228,15 @@ enum SettingsPane {
 
     // MARK: - Closing
 
-    /// The pane's motion: up from the bottom edge as it opens, down as it closes; a fade under Reduce Motion.
-    static let openSeconds: Double = 0.35
+    /// The pane's motion: up from the bottom edge as it opens, down as it closes; a fade under Reduce Motion. A menu's page
+    /// comes and goes in `openSeconds` too. They are over then (`Animation.settling`): the spring of "0.35 s" they were until
+    /// 2026-12-24 looked at rest by then and went on for 1.1 s.
+    static let openSeconds: Double = 0.45
     static let closeSeconds: Double = 0.25
+
+    /// How far the pane comes up and goes down: its own height, and the ground it has over that, under the status bar
+    /// (`topInset`), so before it comes and once it has gone none of it is on the screen.
+    static func travel(height: CGFloat, topInset: CGFloat) -> CGFloat { max(0, height) + max(0, topInset) }
 
     /// The ways the pane closes, by what comes after it (StreamScreen's `closeSettings`).
     enum Close: String, CaseIterable {

@@ -6,6 +6,7 @@ import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(WT, "Sources/SillHost/VirtualDisplay.swift")
 ACCEPTED = 'expected.first == "B" ? [expected, "c" + expected.dropFirst()] : [expected]'
+CAS_RULE = "        !(builtIn && lidClosed) || sleepDisabled\n"
 MUTANTS = [
     # TypeEncoding.accepted
     ("a BOOL return only as B (the c spelling dropped)", ACCEPTED,
@@ -162,6 +163,15 @@ MUTANTS = [
     ("the lid's sense turned around (asleep counted only with the lid closed)",
      "static func realDisplays(active: Int, online: Int, lidClosed: Bool) -> Int { online }",
      "static func realDisplays(active: Int, online: Int, lidClosed: Bool) -> Int { lidClosed ? online : active }"),
+    # A closed lid's own screen (#517)
+    ("0.7.0's rule back: a closed lid's own screen counted as asleep, not gone", CAS_RULE, "        true\n"),
+    ("every display gone with the lid closed (monitors too)", CAS_RULE, "        !lidClosed || sleepDisabled\n"),
+    ("the own screen gone whatever the lid", CAS_RULE, "        !builtIn || sleepDisabled\n"),
+    ("sleep disabled not read (case D's working screen gone)", CAS_RULE, "        !(builtIn && lidClosed)\n"),
+    ("the own screen gone only with sleep disabled", CAS_RULE, "        !(builtIn && lidClosed) || !sleepDisabled\n"),
+    ("the scripted own screen a monitor", '            case ["builtin"]: displays.append(TestDisplay(kind: .real, active: true, builtIn: true))\n',
+     '            case ["builtin"]: displays.append(TestDisplay(kind: .real, active: true))\n'),
+    ("the scripted sleep disabled left out", '            case ["sleep", "disabled"]: sleepDisabled = true\n', ""),
     # The screens' sleep (Noah's test of 2026-11-12, 03:56)
     ("made while the screens sleep",
      "            guard !asleep else { return .asleep }\n", ""),
@@ -238,8 +248,16 @@ MUTANTS = [
      "        guard let mode = listedMode(size) ?? CGDisplayCopyDisplayMode(displayID) else { return nil }\n"),
     ("listsUsable for a mode not usable", "func listsUsable(_ size: ModeSize) -> Bool { listedMode(size)?.isUsableForDesktopGUI() == true }",
      "func listsUsable(_ size: ModeSize) -> Bool { listedMode(size) != nil }"),
-    ("init applies the asked mode alone", "let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz)",
-     "let settings = try Self.newSettings([modes[0]], scale: scale, refreshHz: refreshHz)"),
+    ("init applies the asked mode alone", "let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)",
+     "let settings = try Self.newSettings([modes[0]], scale: scale, refreshHz: refreshHz, hdr: hdr)"),
+    ("an HDR display's first settings without HDR", "newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)", "newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: false)"),
+    ("an HDR display that follows its device loses HDR", "newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)", "newSettings(list, scale: scale, refreshHz: rate, hdr: false)"),
+    ("every display an HDR one", "            hdr ? try Runtime.newMode(", "            true ? try Runtime.newMode("),
+    ("HDR's method called with other types", 'encoding: "@@:IIdI")', 'encoding: "@@:IId")'),
+    ("an HDR display that is no reference display", "        if hdr, isReference { try Runtime.setBool(settings, referenceAPI.selector, true) }\n", ""),
+    ("every display a reference one", "if hdr, isReference { try", "if isReference { try"),
+    ("the reference's method called with other types", 'selector: "setIsReference:", encoding: "v@:B")', 'selector: "setIsReference:", encoding: "v@:I")'),
+    ("said to be a reference display whatever macOS has", "encoding: referenceAPI.encoding) == nil", "encoding: referenceAPI.encoding) != nil"),
     ("switchMode to a size the display was not made with", "guard displayID != 0, modesListed.contains(size) else { return false }",
      "guard displayID != 0 else { return false }"),
 ]

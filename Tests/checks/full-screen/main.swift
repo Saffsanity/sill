@@ -95,6 +95,14 @@ check(EdgeSwipe.reach(leftInset: 0) == 24 && EdgeSwipe.reach(leftInset: 10) == 2
 check(swipes(line(from: 50, 200, to: 250, 200, speed: 600, band: 59)), "on an iPhone's side, a swipe in from 50 pt (inside its 59 pt margin)")
 check(swipes(line(from: 59, 200, to: 259, 200, speed: 600, band: 59)), "from exactly the wider band's edge")
 check(why(line(from: 59.5, 200, to: 259, 200, speed: 600, band: 59)) == .outsideBand, "half a point past the wider band is the Mac's")
+// A finger that landed on a control which stands at the edge (the touch controller's D-pad, 2026-12-22) is the control's from
+// its landing, wherever in the band; beside the control the edge is the swipe's as ever.
+check(EdgeSwipe.reach(leftInset: 0, onControl: true) == 0 && EdgeSwipe.reach(leftInset: 84, onControl: true) == 0, "no band on a control")
+for x in [14.0, 23, 60] {
+    let thumb = line(from: x, 300, to: x + 60, 300, speed: 500, band: EdgeSwipe.reach(leftInset: 84, onControl: true))
+    check(why(thumb) == .outsideBand && thumb.run().decidedAt == 0, "a thumb on the D-pad \(x) pt in, pushed right, is the D-pad's at its landing")
+    check(swipes(line(from: x, 300, to: x + 200, 300, speed: 500, band: EdgeSwipe.reach(leftInset: 84))), "beside it, a swipe in from \(x) pt")
+}
 // Judged at 8 pt on either axis, never before.
 var near = EdgeSwipe()
 _ = near.began(x: 4, y: 300, t: 0, band: 24)
@@ -403,6 +411,72 @@ check(!FullScreenPolicy.offered(window: CGRect(x: 433, y: 0, width: 700, height:
 check(!FullScreenPolicy.offered(window: CGRect(x: 60, y: 40, width: 900, height: 600), screen: screen), "a Stage Manager window is not")
 check(!FullScreenPolicy.offered(window: .zero, screen: screen), "no window, nothing offered")
 
+// #472, "the bar stays": every iPad's screen in points (those iPadOS 17 and later run on), both ways round. A window that fills
+// it is offered Full Screen in Full Screen Apps, in Windowed Apps (a full-size window with its corner handle, as the
+// reporter's 11-inch iPad Pro has it) and in Stage Manager's full screen; one short of any edge by a point is not, nor any
+// tile, Slide Over window, one under a menu bar or one beside Stage Manager's strip.
+let iPads: [(String, CGFloat, CGFloat)] = [
+    ("iPad mini (6th generation, A17 Pro)", 744, 1133), ("iPad mini (5th), iPad (6th)", 768, 1024), ("iPad (7th to 9th)", 810, 1080),
+    ("iPad (10th, A16), iPad Air 11-inch", 820, 1180), ("iPad Air (3rd), iPad Pro 10.5-inch", 834, 1112),
+    ("iPad Pro 11-inch (1st to 4th)", 834, 1194), ("iPad Pro 11-inch (M4, M5)", 834, 1210),
+    ("iPad Pro 12.9-inch, iPad Air 13-inch", 1024, 1366), ("iPad Pro 13-inch (M4, M5)", 1032, 1376),
+]
+for (name, w, h) in iPads {
+    for size in [CGSize(width: w, height: h), CGSize(width: h, height: w)] {
+        let whole = CGRect(origin: .zero, size: size)
+        let (W, H) = (size.width, size.height), half = (W / 2).rounded(.down), third = (W / 3).rounded(.down)
+        check(FullScreenPolicy.offered(window: whole, screen: whole), "\(name) \(Int(W))×\(Int(H)): a window that fills it")
+        for (what, window) in [
+            ("a point short of the left edge", CGRect(x: 1, y: 0, width: W - 1, height: H)), ("a point short of the top", CGRect(x: 0, y: 1, width: W, height: H - 1)),
+            ("a point short of the right edge", CGRect(x: 0, y: 0, width: W - 1, height: H)), ("a point short of the bottom", CGRect(x: 0, y: 0, width: W, height: H - 1)),
+            ("the left half", CGRect(x: 0, y: 0, width: half, height: H)), ("the right half", CGRect(x: W - half, y: 0, width: half, height: H)),
+            ("a third", CGRect(x: third, y: 0, width: third, height: H)), ("Slide Over", CGRect(x: W - 385, y: 10, width: 375, height: H - 20)),
+            ("under a 24-point menu bar", CGRect(x: 0, y: 24, width: W, height: H - 24)), ("beside Stage Manager's strip", CGRect(x: 80, y: 32, width: W - 100, height: H - 52)),
+        ] { check(!FullScreenPolicy.offered(window: window, screen: whole), "\(name) \(Int(W))×\(Int(H)): \(what) is not offered it") }
+    }
+}
+// With the controls hidden a window smaller for a moment brings nothing back, one that stays so does; shown, it counts at once.
+check(FullScreenPolicy.windowBears == 2.5, "two and a half seconds")
+check(FullScreenPolicy.covers(smallerFor: nil, hidden: true) && FullScreenPolicy.covers(smallerFor: nil, hidden: false), "a window that covers the screen covers it")
+check(FullScreenPolicy.covers(smallerFor: 0, hidden: true) && FullScreenPolicy.covers(smallerFor: 2, hidden: true) && FullScreenPolicy.covers(smallerFor: 2.4, hidden: true),
+      "hidden, smaller for a second or two (Noah's iPad mini, 2026-11-12): they stay hidden")
+check(!FullScreenPolicy.covers(smallerFor: 2.5, hidden: true) && !FullScreenPolicy.covers(smallerFor: 60, hidden: true), "smaller for good: they come back")
+check(!FullScreenPolicy.covers(smallerFor: 0, hidden: false), "shown: Settings' row says at once that the window does not fill the screen")
+// A hide that did not start says why, but where what stopped it is on screen itself; and the Mac's log hears both ways.
+for reason in FullScreenPolicy.ShowReason.allCases {
+    let line = FullScreenPolicy.Copy.refusedLine(reason, mac: "Mac mini")
+    check((line == nil) == (reason == .tour || reason == .pairing), "\(reason.rawValue): \(line ?? "no line")")
+    check(FullScreenPolicy.Copy.refusedNote(reason) == "Full Screen: the controls stayed (\(reason.rawValue)).", "its note for the Mac's log")
+}
+let refusals = FullScreenPolicy.ShowReason.allCases.compactMap { FullScreenPolicy.Copy.refusedLine($0, mac: "Mac mini") }
+check(Set(refusals).count == 4 && refusals.allSatisfy { $0.count < 60 && $0.hasSuffix(".") }, "short, and each its own but the locked Mac's two (\(refusals))")
+check(FullScreenPolicy.Copy.refusedLine(.locked, mac: "Mac mini") == "Full Screen works once Mac mini is unlocked.", "the locked Mac's names it")
+check(FullScreenPolicy.Copy.refusedLine(.window, mac: "x") == FullScreenPolicy.Copy.notOffered, "a window that does not fill the screen: the row's own words")
+check(FullScreenPolicy.Copy.refusedLine(nil, mac: "Mac mini") == "Close what’s open over the picture first.", "something open")
+check(FullScreenPolicy.Copy.refusedNote(nil) == "Full Screen: the controls stayed (something is open over the picture).", "…and its note")
+check(FullScreenPolicy.Copy.cameBackNote(FullScreenPolicy.ShowReason.window.rawValue)
+      == "Full Screen: the controls came back by themselves (the window no longer fills the screen).", "the note as they come back with nobody asking")
+// The words under Settings' row: what it does, or why it is gray, whatever makes it so.
+check(FullScreenPolicy.Copy.rowNote(nil, mac: "Mac mini") == FullScreenPolicy.Copy.footnote, "a row that works: what it does")
+for reason in FullScreenPolicy.ShowReason.allCases {
+    check(FullScreenPolicy.Copy.rowNote(reason, mac: "Mac mini") == FullScreenPolicy.Copy.refusedLine(reason, mac: "Mac mini") ?? FullScreenPolicy.Copy.footnote,
+          "\(reason.rawValue): the row says so")
+}
+check(FullScreenPolicy.Copy.rowNote(.locked, mac: "Mac mini") == "Full Screen works once Mac mini is unlocked."
+      && FullScreenPolicy.Copy.rowNote(.window, mac: "x") == FullScreenPolicy.Copy.notOffered, "a locked Mac's names it; a small window's as it was")
+// The stream screen's wiring, as text: the window's coverage goes through the rule, and only a person's own tap is told why.
+let streamScreen = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../iOSClient/StreamScreen.swift"),
+                                encoding: .utf8)) ?? ""
+check(streamScreen.contains("            onCoverage: { windowCovers($0) },") && streamScreen.contains("coversScreen = FullScreenPolicy.covers(smallerFor: since.map { now - $0 }, hidden: chrome != .shown)"),
+      "the window's coverage goes by the rule")
+check(streamScreen.contains("            try? await Task.sleep(for: .seconds(FullScreenPolicy.windowBears))\n            if !Task.isCancelled { windowCovers(false) }"),
+      "…and is looked at again at the end of the moment")
+check(streamScreen.contains("            if !hideChrome(by: \"Settings › Full Screen\", keyboardWasUp: keyboard) { refuseHide() }")
+      && streamScreen.components(separatedBy: "refuseHide()").count == 3, "Settings › Full Screen says why it hid nothing; Start in Full Screen, which waits its turn, never does")
+check(streamScreen.contains("        if !person { client.noteForMac(FullScreenPolicy.Copy.cameBackNote(why)) }"), "the Mac's log hears of controls that came back by themselves alone")
+check(streamScreen.contains("HostSettingsPanel.FullScreenRow(offered: FullScreenPolicy.hideAllowed(s),\n")
+      && streamScreen.contains("note: FullScreenPolicy.Copy.rowNote(FullScreenPolicy.mustShow(s), mac: macWords), hide: hideFromSettings)"), "the row's words go by what makes it gray")
+
 typealias S = FullScreenPolicy.Situation
 check(FullScreenPolicy.mustShow(S()) == nil, "nothing calls the interface back while a window streams")
 let reasons: [(S, FullScreenPolicy.ShowReason)] = [
@@ -417,6 +491,101 @@ check(FullScreenPolicy.mustShow(S(somethingOpen: true)) == nil, "something open 
 check(FullScreenPolicy.hideAllowed(S()), "a hide is allowed while a window streams")
 check(!FullScreenPolicy.hideAllowed(S(somethingOpen: true)), "no hide while something is open over the stream")
 for (s, reason) in reasons { check(!FullScreenPolicy.hideAllowed(s), "no hide while \(reason.rawValue) would bring it back") }
+
+// Start in Full Screen (#416): once, at a session's start, as soon as a hide may start, only with the switch on; the
+// reviews of the 0.7.1 test build (review-071-ios-ui, 3 and 10): never again in the session, and after the tour.
+let t0 = Date(timeIntervalSince1970: 1_000), t1 = Date(timeIntervalSince1970: 2_000)
+check(FullScreenPolicy.startKey == "Sill.startInFullScreen", "the switch's key")
+typealias Start = FullScreenPolicy.Start
+func at(_ s: S = S(), on: Bool = true, session: Date? = t0, decided: Bool = true, used: Bool = false) -> Start.Look {
+    Start.Look(switchOn: on, session: session, tourDecided: decided, used: used, situation: s)
+}
+/// Whether each look of a fresh screen hides the controls, in turn.
+func hides(_ looks: [Start.Look]) -> [Bool] {
+    var start = Start()
+    return looks.map { look in
+        let hides = start.look(look)
+        if hides { start.hid() }
+        return hides
+    }
+}
+check(hides([at()]) == [true], "on, a new session streaming: the controls hide")
+check(hides([at(on: false), at(on: false)]) == [false, false], "off (the default): they never hide by themselves")
+check(hides([at(), at(), at()]) == [true, false, false], "once in a session: controls brought back stay")
+check(hides([at(), at(session: nil), at(session: t1)]) == [true, false, true], "a reconnect is a new session: they hide again")
+check(hides([at(), at(session: t1)]) == [true, true], "one that begins over another whose end nobody looked at too")
+check(hides([at(session: nil), at(session: nil)]) == [false, false], "not while disconnected")
+check(hides([at(S(somethingOpen: true)), at()]) == [false, true], "not while something is open over the stream, then")
+// The tour first: it points at the controls, and passed at every start while they had just hidden.
+check(hides([at(decided: false), at(S(tour: true)), at()]) == [false, false, true], "not before the tour has decided, nor under it or What's New: after")
+// What belongs to a start is waited out, whatever the person does meanwhile (unlocking the Mac, picking an app).
+for s in [S(tour: true), S(pairing: true), S(lockCover: true), S(offConsoleView: true), S(streaming: false), S(somethingOpen: true)] {
+    check(hides([at(s), at(s, used: true), at(used: true)]) == [false, false, true], "a start waits for it, then hides: \(s)")
+}
+// What does not (the link's line, a window that does not fill the screen) holds it up only until the person uses the session.
+for (s, name) in [(S(linkLine: true), "the link's line"), (S(coversScreen: false), "a window that does not fill the screen")] {
+    check(hides([at(s), at(s), at()]) == [false, false, true], "\(name) clears before the person did anything: they hide")
+    check(hides([at(s), at(s, used: true), at(used: true)]) == [false, false, false], "\(name) clears after the person used the session: they stay")
+    check(hides([at(s), at(used: true), at(used: true)]) == [false, false, false], "and when both are seen at one look")
+}
+check(hides([at(S(linkLine: true)), at(session: t1, used: true)]) == [false, true], "a start held up in one session says nothing of the next")
+check(hides([at(used: true)]) == [true], "a touch in the second before the tour decides ends no start")
+do {
+    // The tour comes up in the same moment as it decides: the look still says "nothing is up", and the screen, which knows
+    // better, refuses the hide. The start was over there and then, and the controls stayed after What's New (seen in the photos).
+    var start = Start()
+    check(start.look(at()), "the look, a moment behind: hide")
+    check(!start.look(at(S(tour: true))), "What's New is on screen: wait")
+    check(start.look(at()), "and once it is gone they hide after all, since they had not hidden")
+    start.hid()
+    check(!start.look(at()), "hidden: over")
+}
+// Turned on in the middle of a session, in Settings here or by another window: "each time you connect" is from the next one.
+check(hides([at(on: false), at(S(somethingOpen: true)), at(), at(session: t1)]) == [false, false, false, true], "turned on in Settings: from the next session")
+check(hides([at(on: false), at(), at()]) == [false, false, false], "turned on by another window: this one's controls stay")
+check(hides([at(decided: false), at(on: false), at()]) == [false, false, false], "off and on again: the same")
+
+// A session through its life, as StreamClient's clock and the stream screen keep it: what hid the controls, and when.
+struct Screen {
+    var clock = SessionClock(), start = Start(), on = true, s = S(), hides: [String] = []
+    /// The rule before: marked by the connection's own time.
+    var startedFor: Date?, hidesBefore: [String] = []
+    mutating func look(_ when: String) {
+        if start.look(at(s, on: on, session: clock.beganAt)) { start.hid(); hides.append(when) }
+        if on, let c = clock.connectedAt, startedFor != c, FullScreenPolicy.hideAllowed(s) { hidesBefore.append(when); startedFor = c }
+    }
+}
+func time(_ t: Double) -> Date { Date(timeIntervalSince1970: t) }
+do {
+    var screen = Screen()
+    screen.clock.began(at: time(100)); screen.look("the start")
+    screen.look("the person brought the controls back")
+    screen.clock.moved(at: time(500)); screen.look("the cable plugged in")
+    screen.clock.moved(at: time(900)); screen.look("the cable pulled")
+    check(screen.hides == ["the start"], "once in a session, whatever connection carries it: \(screen.hides)")
+    check(screen.hidesBefore == ["the start", "the cable plugged in", "the cable pulled"], "the rule before hid them at every move: \(screen.hidesBefore)")
+    check(screen.clock.connectedAt == time(900) && screen.clock.beganAt == time(100), "a move: the connection's time is its own, the session's is kept")
+    screen.clock.ended(); screen.look("between sessions")
+    check(screen.clock == SessionClock() && screen.hides.count == 1, "ended: neither, and nothing hides")
+    screen.clock.began(at: time(1_000)); screen.look("the next session")
+    check(screen.hides == ["the start", "the next session"], "the next session hides them again")
+    screen.clock.began(at: time(2_000))
+    check(screen.clock.beganAt == time(2_000), "a session that begins over one whose end nobody said is its own")
+}
+do {
+    // Turned on in Settings during a session, then Done, then the cable: nothing until the next session.
+    var screen = Screen(); screen.on = false
+    screen.clock.began(at: time(100)); screen.look("the start, the switch off")
+    screen.s.somethingOpen = true; screen.on = true; screen.look("turned on in Settings")
+    screen.s.somethingOpen = false; screen.look("Done")
+    check(screen.hides.isEmpty, "turned on in the middle of a session: the controls stay")
+    check(screen.hidesBefore == ["Done"], "the rule before hid them as Settings closed")
+    screen.clock.moved(at: time(500)); screen.look("a move")
+    screen.clock.ended(); screen.look("between"); screen.clock.began(at: time(3_000)); screen.look("the next session")
+    check(screen.hides == ["the next session"], "and hide from the next session on: \(screen.hides)")
+}
+check(FullScreenPolicy.Copy.startTitle == "Start in Full Screen", "the switch's title")
+check(FullScreenPolicy.Copy.startFootnote == "Hides Sill’s controls each time you connect, once the picture comes.", "the switch's words")
 
 // MARK: - The shake and the Settings rows
 

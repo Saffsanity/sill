@@ -64,6 +64,17 @@ public enum VirtualDesktopWords {
     /// The switch on a session the Mac does not say is paired: disabled, and why.
     public static func unpaired(mac: String) -> String { "Only a device paired with \(mac) can change this." }
 
+    // MARK: Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22), a device's own switch, off by default
+
+    /// The switch, after "Applies to every device…" and above Bring Windows to the Desktop (Title Case, as the panel's rows).
+    public static let startRow = "Start on the \(name)"
+    /// Its footnote: what it does with the Virtual Desktop's switch on (`virtualDesktopOn`); dimmed while that is off, what
+    /// it needs.
+    public static func startFootnote(virtualDesktopOn on: Bool, mac: String) -> String {
+        on ? "Connecting goes straight to the \(name) instead of \(mac)’s main screen. If it can’t be made, the main screen shows."
+           : "With \(name) on, connecting can go straight to it instead of \(mac)’s main screen."
+    }
+
     // MARK: Sill for Mac (Settings › Displays, the status menu, the card)
 
     /// Settings › Displays' switch.
@@ -79,7 +90,7 @@ public enum VirtualDesktopWords {
     /// Its choices: "5 seconds", "30 seconds".
     public static func waitChoice(seconds: Int) -> String { "\(seconds) second\(seconds == 1 ? "" : "s")" }
     /// Under the Resolution and Refresh Rate pickers.
-    public static let pickersFootnote = "A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad."
+    public static let pickersFootnote = "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad."
     /// Beside a size more than 4096 pixels wide.
     public static let wideFootnote = "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly."
     /// Its status while it can be made and nothing shows it.
@@ -108,7 +119,7 @@ public enum VirtualDesktopWords {
     /// The card's title for the Desktop on it: "Virtual Desktop · 1218×800".
     public static func cardTitle(widthPt: Int, heightPt: Int) -> String { "\(name) · \(widthPt)×\(heightPt)" }
 
-    // MARK: Open Apps on the Virtual Desktop (the host's VirtualDesktopApps; Noah, 2026-11-29), on by default
+    // MARK: Open Apps on the Virtual Desktop (the host's VirtualDesktopApps; Noah, 2026-11-29), on by default; for 0.7.x Macs
 
     /// The switch on a device's Settings panel, beside the Virtual Desktop's own (Title Case, as the panel's rows).
     public static let appsRow = "Open Apps on the \(name)"
@@ -117,8 +128,6 @@ public enum VirtualDesktopWords {
         on ? "An app you open from the Apps list while you’re on the \(name) opens there. One that’s open already moves its window over, and back when the \(name) goes."
            : "With \(name) on, an app you open from the Apps list while you’re on it opens there."
     }
-    /// Sill for Mac's switch in Settings › Displays, under the Virtual Desktop's own (sentence case, as Settings' rows).
-    public static let appsMacSwitch = "Open apps on the \(name)"
-    /// Its footnote there.
-    public static let appsMacFootnote = "While a device shows the \(name), an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the \(name) goes. A window picked from the device’s thumbnails streams alone, as always."
+    // Sill for Mac's own row and footnote for it went on 2026-12-15: Bring Windows to the Desktop, a device's own switch,
+    // took its place (StreamProtocol's DesktopPick). These two stay for a device with a Mac on Sill 0.7.x.
 }

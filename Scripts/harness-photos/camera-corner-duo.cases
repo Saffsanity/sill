@@ -1,0 +1,33 @@
+# The style around the iPhone Duo's cover camera (CameraCorner, docs/steps/2026-12-20-duo-corner.md): each style in
+# both closed poses, the Mac Battery's colours and its charging bolt, a Mac without a battery (Dots shown), the Settings
+# panel's row, and the five other poses, unchanged.
+#   Scripts/harness-photos.sh Scripts/harness-photos/camera-corner-duo.cases --baseline origin/main
+side-none         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner none
+side-ripples      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner ripples
+side-dots         -SillLayout 678x466 -SillHinge closed --pose=closed-side
+side-sunrays      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner sunRays
+side-battery      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery
+side-charging     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 57,charging
+side-low15        -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 15
+side-red          -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 9,charging
+side-nobattery    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery none
+side-nothingread  -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner ripples -SillCoverBox none
+up-none           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner none
+up-ripples        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner ripples
+up-dots           -SillLayout 466x678 -SillHinge closed --pose=closed-upright
+up-sunrays        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner sunRays
+up-battery        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery
+up-charging       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 100,charging
+up-low20          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 20
+up-red            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 4
+up-olderMac       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery unknown
+up-settings       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll camera --wait=5
+side-settings     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSettings 1 -SillSettingsScroll camera --wait=5
+up-settings-old   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll camera -SillMockBattery none --wait=5
+# The five other poses (the inner display): the same as main's.
+book              -SillLayout 951x669 -SillHinge half --pose=book
+laptop            -SillLayout 669x951 -SillHinge half --pose=laptop
+flat-landscape    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape
+flat-portrait     -SillLayout 669x951 -SillHinge flat
+# The Settings panel's new row on the inner display too (differs from main's: the row).
+flat-settings     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll camera --wait=5

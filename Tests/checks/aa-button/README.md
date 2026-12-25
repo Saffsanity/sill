@@ -1,0 +1,5 @@
+# `aa-button`
+
+**Checks:** Hide Aa When It Can’t Be Used (Settings, Look; Noah, 2026-12-23: "instead of greying out the Aa 1x button, if this toggle is on, hide it when not applicable"; `AaButton`): off by default and under its own key; off, the bar always has Aa, whatever streams; on, only while it can be used (`TextScale.selectable`: a window streams, not in the Mac's full screen, not in the off-console view), gone at once as the Desktop or such a window streams, and while nothing streams kept for a second after a window it sized, never after anything else (so a window off the Mac's list for a moment moves nothing, and a connection that starts on the Desktop never shows it); an open ruler folds before the button leaves; whole sessions of picks, step by step; and the switch's words. Where the other buttons go without it is in `duo` (Spotlight's place) and `phone-portrait` (a phone's row)
+
+**Compiles:** `Sources/StreamProtocol/*.swift` and `iOSClient/AaButton.swift` (`module.txt`, `-package-name sill`), with `main.swift`

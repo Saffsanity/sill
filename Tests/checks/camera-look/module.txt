@@ -1,0 +1,6 @@
+# Compiled as one module by ../module.py with main.swift: Sill Camera's look at the program that asks to feed it, with the
+# read pass it runs with and the rules that judge it (Foundation and Security only, nothing of CoreMediaIO).
+Sources/CameraFeed/CameraFeedLook.swift
+Sources/CameraFeed/CameraFeedPass.swift
+Sources/CameraFeed/CameraFeedPolicy.swift
+flags: -package-name sill

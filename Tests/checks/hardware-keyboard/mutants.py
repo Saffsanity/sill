@@ -91,6 +91,16 @@ MUTANTS = [
     ("K9 the footnote without ⌘Q's exception", " ⌘Q still quits Sill.", ""),
     ("K10 the switch's key renamed (a stored choice lost)", "    static let key = \"Sill.macKeyCommands\"\n",
      "    static let key = \"Sill.macShortcuts\"\n"),
+    # Keyboard When Apps Opens (AppsKeyboard, issue #447)
+    ("A1 on by default: the keyboard covers the list (#534)", "    static let key = \"Sill.appsKeyboard\"\n    static let defaultOn = false\n",
+     "    static let key = \"Sill.appsKeyboard\"\n    static let defaultOn = true\n"),
+    ("A2 the switch ignored", "searches && !up && (switchOn || attached)", "searches && !up && attached"),
+    ("A3 a hardware keyboard's keys go nowhere with the switch off", "searches && !up && (switchOn || attached)", "searches && !up && switchOn"),
+    ("A4 the person's own keyboard taken from the Mac", "searches && !up && (switchOn || attached)", "searches && (switchOn || attached)"),
+    ("A5 a locked Mac's list takes the keyboard", "searches && !up && (switchOn || attached)", "!up && (switchOn || attached)"),
+    ("A6 nothing stored read as on", "NSString(string: $0).boolValue } ?? defaultOn", "NSString(string: $0).boolValue } ?? true"),
+    ("A8 a launch argument's string read as the default", "stored as? Bool ?? (stored as? String).map { NSString(string: $0).boolValue } ?? defaultOn", "stored as? Bool ?? defaultOn"),
+    ("A7 the switch's key renamed (a stored choice lost)", "    static let key = \"Sill.appsKeyboard\"\n", "    static let key = \"Sill.appsSearch\"\n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

@@ -18,11 +18,13 @@ struct LiveDevicesPane: View {
         DevicesPane(status: model.coordinator?.status.snapshot.remote ?? RemoteStatus(),
                     requirePairing: Binding(get: { settings.config.requirePairing }, set: { model.setRequirePairing($0) }),
                     showPairingWindowToScreenSharing: $settings.showPairingWindowToScreenSharing,
+                    terminalPairing: $settings.terminalPairing,
                     offConsoleView: $settings.config.offConsoleView,
                     lockAfterSession: $settings.config.lockAfterSession,
                     lockSleepsDisplay: $settings.config.lockSleepsDisplay,
                     lockOnlyAfterAway: $settings.config.lockOnlyAfterAway,
                     lockWait: $settings.config.lockWait,
+                    unlockByDevices: $settings.config.unlockByDevices,
                     darkenScreen: $settings.darkenScreenOn,
                     darkenOnlyAway: $settings.darkenOnlyAway,
                     darkenKeysLock: $settings.config.darkenKeysLock,
@@ -41,9 +43,12 @@ struct LiveDevicesPane: View {
                     requirePairingProblem: model.requirePairingProblem,
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
+                    connectionTest: model.coordinator?.status.snapshot.connectionTest,
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
-                                                 rename: { model.renameDevice($0, to: $1) }))
+                                                 rename: { model.renameDevice($0, to: $1) },
+                                                 useOwnName: { model.useDeviceOwnName($0) },
+                                                 testThisMac: { await model.coordinator?.testThisMac() }))
             .onAppear { model.coordinator?.lookAtDisplaysForLock() }
     }
 }
@@ -61,12 +66,18 @@ struct DevicesPane: View {
         /// Nil when the device was removed; otherwise why it is still paired.
         var remove: (String) -> String? = { _ in nil }
         var rename: (String, String) -> Void = { _, _ in }
+        /// Use “‹own›”: the Mac's name for the device gone, the device's own shown again (DeviceNames.usingOwn).
+        var useOwnName: (String) -> Void = { _ in }
+        /// Connection Test's own: this Mac's link, router and internet (ConnectionTestSection).
+        var testThisMac: () async -> ConnectionTest.Report? = { nil }
     }
 
     let status: RemoteStatus
     @Binding var requirePairing: Bool
     /// Screen Sharing and other remote desktop apps show the pairing window (off by default).
     @Binding var showPairingWindowToScreenSharing: Bool
+    /// `Sill --pair-code` in Terminal or over SSH shows a code after this Mac's password (TerminalPairing; on by default).
+    @Binding var terminalPairing: Bool
     /// Show this account while another user is on the screen (HostConfig.offConsoleView; docs/off-console-plan.md).
     @Binding var offConsoleView: Bool
     /// Lock this Mac when the last device leaves (HostConfig.lockAfterSession; docs/privacy-mode-plan.md, part 1), and
@@ -77,6 +88,9 @@ struct DevicesPane: View {
     @Binding var lockSleepsDisplay: Bool
     @Binding var lockOnlyAfterAway: Bool
     @Binding var lockWait: HostConfig.LockWait
+    /// Let devices unlock this Mac (HostConfig.unlockByDevices; kind 51, UnlockTyping; docs/unlock-biometric-plan.md),
+    /// beside the lock's switches, off by default.
+    @Binding var unlockByDevices: Bool
     /// Darken this Mac's screen (HostConfig.darkenScreen; docs/privacy-mode-plan.md, part 2), and the rows shown under it
     /// while it is on: Only while a device is away from home (HostSettings.darkenOnlyAway, which the scope is made from:
     /// DarkenPolicy.scope), A key or click on this Mac locks it (HostConfig.darkenKeysLock), Hide the pointer too
@@ -104,6 +118,8 @@ struct DevicesPane: View {
     /// Sill has Accessibility (PermissionsModel): without it a key on the dark Mac goes unnoticed, so the darkening's
     /// section says so while keys lock.
     var accessibility = true
+    /// The last Connection Test a device ran with this Mac.
+    var connectionTest: ConnectionTestNote?
     let actions: Actions
     /// "Last connected 2 minutes ago" counts from here (fixed in the previews).
     var now: Date?
@@ -149,6 +165,12 @@ struct DevicesPane: View {
                 Toggle("Show the pairing window to screen sharing", isOn: $showPairingWindowToScreenSharing)
             } footer: {
                 Footnote("Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window.")
+            }
+            // Pairing from the terminal (issue #180, TerminalPairing): read at each request.
+            Section {
+                Toggle(TerminalPairing.toggle, isOn: $terminalPairing)
+            } footer: {
+                Footnote(TerminalPairing.footnote)
             }
             // The off-console view (docs/off-console-plan.md, issue #316): at once, no restart; the Mac's alone.
             Section {
@@ -218,7 +240,14 @@ struct DevicesPane: View {
                                                                            unlockHere: darkenScreen && lockNotAfterUnlockHere)
                                           : PrivacyPolicy.Words.footnoteOff)
             }
+            // Let devices unlock this Mac (kind 51, docs/unlock-biometric-plan.md): at once, no restart; the Mac's alone.
+            Section {
+                Toggle(UnlockTyping.Words.toggle, isOn: $unlockByDevices)
+            } footer: {
+                Footnote(unlockByDevices ? UnlockTyping.Words.footnoteOn : UnlockTyping.Words.footnoteOff)
+            }
             pairedDevices
+            ConnectionTestSection(last: connectionTest, testThisMac: actions.testThisMac, now: now)
         }
     }
 
@@ -249,14 +278,15 @@ struct DevicesPane: View {
                                         removeProblem = nil
                                     }
                                 },
-                                rename: { actions.rename(device.id, $0) })
+                                rename: { actions.rename(device.id, $0) },
+                                useOwnName: { actions.useOwnName(device.id) })
             }
             Button("Pair iPhone or iPad…") { actions.pair() }
                 .disabled(unavailable != nil)
         } header: {
             Text("Paired Devices")
         } footer: {
-            Footnote("A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here.")
+            Footnote("A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac.")
         }
     }
 }
@@ -269,6 +299,7 @@ struct PairedDeviceRow: View {
     let now: Date?
     let remove: () -> Void
     let rename: (String) -> Void
+    var useOwnName: () -> Void = {}
 
     @State private var editing = false
     @State private var text = ""
@@ -288,15 +319,23 @@ struct PairedDeviceRow: View {
                     .onExitCommand { editing = false }
             } else {
                 Text(device.name)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .onTapGesture(count: 2) { startEditing() }
                     .accessibilityAction(named: "Rename") { startEditing() }
+                    .modifier(UseOwnNameAction(title: device.useOwnTitle, action: useOwnName))
             }
             Text(Self.detail(device, now: now ?? Date()))
+        }
+        .contextMenu {
+            Button("Rename\u{2026}") { startEditing() }
+            if let use = device.useOwnTitle { Button(use, action: useOwnName) }
+            Button("Remove", action: remove)
         }
     }
 
     private func startEditing() {
-        text = device.name
+        text = device.renameField ?? device.name
         editing = true
         focused = true
     }
@@ -305,6 +344,9 @@ struct PairedDeviceRow: View {
     /// with the QR code · last connected yesterday through Tailscale".
     static func detail(_ device: PairedDeviceSummary, now: Date) -> String {
         var out = "Paired \(day(device.pairedAt, now: now))"
+        // The model where the title does not show it, and what a renamed device calls itself (docs/names-plan.md).
+        if let model = device.model, !model.isEmpty, !device.name.contains(model) { out = "\(model) \u{00B7} " + out }
+        if let calls = device.callsItself { out = "\(calls) \u{00B7} " + out }
         if let method = device.displayMethod { out += " \(method)" }
         if let seen = device.lastSeen {
             let formatter = RelativeDateTimeFormatter()
@@ -320,5 +362,14 @@ struct PairedDeviceRow: View {
     static func day(_ date: Date, now: Date) -> String {
         let sameYear = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now)
         return sameYear ? date.formatted(.dateTime.month(.abbreviated).day()) : date.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+}
+
+/// VoiceOver's "Use “Noah’s iPad”" beside Rename on a renamed device's name; nothing on any other.
+private struct UseOwnNameAction: ViewModifier {
+    let title: String?
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        if let title { content.accessibilityAction(named: title, action) } else { content }
     }
 }
