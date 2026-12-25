@@ -44,9 +44,27 @@ enum UpdateInstallPolicy {
         /// Ed25519 public keys (base64): the release's manifest must be signed with one. Empty: Update
         /// Now is not offered at all.
         let updateKeys: [String]
+        /// ML-DSA-65 public keys (base64): with any, a release needs the post-quantum file beside its manifest too, signed with
+        /// one (docs/post-quantum-plan.md, step 5). Empty: nothing of it is read.
+        var quantumKeys: [String] = []
         /// The nightly key's public halves (`UpdateManifest.nightlyKeys`): for the nightly channel's manifests
         /// only, never a release's (plan §16.2).
         var nightlyKeys: [String] = []
+    }
+
+    /// Whether a release's post-quantum signature is asked for.
+    enum QuantumNeed: Equatable, Sendable {
+        /// This Sill carries no post-quantum key: as before there was one.
+        case none
+        /// It carries one, and this macOS cannot check it: as before, and the log says so.
+        case cannotCheck
+        /// It must be there, and hold.
+        case required
+    }
+
+    /// `supported`: this macOS has ML-DSA (UpdateManifest.checksQuantum).
+    static func quantumNeed(keys: [String], supported: Bool) -> QuantumNeed {
+        keys.isEmpty ? .none : supported ? .required : .cannotCheck
     }
 
     enum RequiredEntitlement: Equatable, Sendable {
@@ -76,6 +94,9 @@ enum UpdateInstallPolicy {
         /// A stop for the release (UpdateManifest.Stop), read when the release lists it; nil reads none
         /// (the switch for the whole mechanism: plan §10, Q10).
         var stopName: String? = nil
+        /// The post-quantum signature of the release's manifest (UpdateManifest.Quantum), read only where it is needed
+        /// (`QuantumNeed.required`); nil for a channel that has none.
+        var quantumName: String? = nil
         /// The nightly channel's: its pre-release's tag ("nightly"), and the manifest kind it takes. Nil for
         /// releases (a tag "v" and a version).
         var channelTag: String? = nil
@@ -135,7 +156,7 @@ enum UpdateInstallPolicy {
     /// it).
     static func assetURL(tag: String, name: String, endpoints: Endpoints) -> URL? {
         guard strictTag(tag) != nil || (endpoints.channelTag != nil && tag == endpoints.channelTag),
-              name == endpoints.assetName || name == endpoints.manifestName || name == endpoints.stopName else { return nil }
+              name == endpoints.assetName || name == endpoints.manifestName || name == endpoints.stopName || name == endpoints.quantumName else { return nil }
         return URL(string: endpoints.downloadPrefix + tag + "/" + name)
     }
 
@@ -446,6 +467,10 @@ enum UpdateInstallPolicy {
         let manifest: Asset
         /// A stop listed beside them (read before anything is downloaded).
         var stop: Asset? = nil
+        /// The manifest's post-quantum signature, where it is needed (nil: none listed, or not asked for), and the key that
+        /// made it, once it held (for the log).
+        var quantum: Asset? = nil
+        var quantumKeyID: String? = nil
         /// A nightly's build, as its signed manifest names it (UpdateInstaller.prepare's nightly path).
         var build: Int? = nil
         var channel = UpdateManifest.Channel.release
@@ -467,7 +492,7 @@ enum UpdateInstallPolicy {
     /// nightly's own version (`overNightly`: this Sill is a nightly) goes on to its manifest, whose signed build
     /// decides (UpdateInstaller.prepare; plan §16.3). The nightly channel's answer is `nightlyListing`'s, never this.
     static func releaseToInstall(_ body: Data, offeredTag: String, running: SillVersion, endpoints: Endpoints,
-                                 overNightly: Bool = false) -> Result<Release, Failure> {
+                                 overNightly: Bool = false, quantum: QuantumNeed = .none) -> Result<Release, Failure> {
         guard endpoints.channelTag == nil else { return .failure(.releaseUnreadable("the nightly channel's answer")) }
         guard body.count <= maxReleaseBytes,
               let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
@@ -480,11 +505,12 @@ enum UpdateInstallPolicy {
             return .failure(.releaseUnreadable("a draft or a prerelease"))
         }
         guard version > running || (overNightly && version == running) else { return .failure(.releaseNotNewer) }
-        switch releaseAssets(object, tag: tag, endpoints: endpoints) {
+        switch releaseAssets(object, tag: tag, endpoints: endpoints, quantum: quantum) {
         case .failure(let f): return .failure(f)
         case .success(let a):
             guard let manifest = a.manifest else { return .failure(.notSigned) }
-            return .success(Release(tag: tag, version: version, zip: a.zip, manifest: manifest, stop: a.stop,
+            if quantum == .required, a.quantum == nil { return .failure(.notQuantumSigned) }
+            return .success(Release(tag: tag, version: version, zip: a.zip, manifest: manifest, stop: a.stop, quantum: a.quantum,
                                     publishedAt: (object["published_at"] as? String).flatMap(UpdateManifest.date),
                                     releaseID: releaseID(object)))
         }
@@ -492,8 +518,10 @@ enum UpdateInstallPolicy {
 
     /// A release's assets (the zip, its manifest, a stop) at the URLs Sill builds from `tag`, each one of its name,
     /// uploaded, of a possible size, with GitHub's digest when it sent one. No zip: unreadable; no manifest: nil
-    /// (not signed for Update Now).
-    static func releaseAssets(_ object: [String: Any], tag: String, endpoints: Endpoints) -> Result<(zip: Asset, manifest: Asset?, stop: Asset?), Failure> {
+    /// (not signed for Update Now). The manifest's post-quantum signature is looked at only where it is `required`: to a
+    /// Sill without a key for it, or on a macOS that can't check it, it is a file like any other, whatever it is.
+    static func releaseAssets(_ object: [String: Any], tag: String, endpoints: Endpoints,
+                              quantum need: QuantumNeed = .none) -> Result<(zip: Asset, manifest: Asset?, stop: Asset?, quantum: Asset?), Failure> {
         guard let assets = object["assets"] as? [[String: Any]] else { return .failure(.releaseUnreadable("no assets")) }
         func asset(_ name: String, sizes: ClosedRange<Int64>) -> Result<Asset?, Failure> {
             let matches = assets.filter { $0["name"] as? String == name }
@@ -524,6 +552,13 @@ enum UpdateInstallPolicy {
             case .success(let a): stop = a
             }
         }
+        var quantum: Asset?
+        if need == .required, let name = endpoints.quantumName {
+            switch asset(name, sizes: 1...Int64(UpdateManifest.Quantum.maxBytes)) {
+            case .failure(let f): return .failure(f)
+            case .success(let a): quantum = a
+            }
+        }
         switch (asset(endpoints.assetName, sizes: endpoints.minAssetBytes...endpoints.maxAssetBytes),
                 asset(endpoints.manifestName, sizes: 1...Int64(UpdateManifest.maxBytes))) {
         case (.failure(let f), _), (_, .failure(let f)):
@@ -531,7 +566,7 @@ enum UpdateInstallPolicy {
         case (.success(.none), _):
             return .failure(.releaseUnreadable("no \(endpoints.assetName)"))
         case (.success(let zip?), .success(let manifest)):
-            return .success((zip, manifest, stop))
+            return .success((zip, manifest, stop, quantum))
         }
     }
 
@@ -680,6 +715,10 @@ enum UpdateInstallPolicy {
         case releaseUnreadable(String)
         /// The release has no signed manifest: Noah has not signed it for Update Now (yet).
         case notSigned
+        /// This Sill has a post-quantum update key, and the release has no post-quantum signature.
+        case notQuantumSigned
+        /// It has one that does not hold.
+        case quantum(UpdateManifest.Problem)
         case noConnection(String)
         case github(Int)
         case manifest(UpdateManifest.Problem)
@@ -767,6 +806,8 @@ enum UpdateInstallPolicy {
         case .releaseNotNewer: return couldNot("the release isn’t newer than this Sill")
         case .releaseUnreadable: return couldNot("GitHub’s answer wasn’t a release Sill can install")
         case .notSigned: return "Sill \(offered) isn’t signed with Sill’s update key yet, so it can’t be installed from here. Try again later, or open its release page."
+        case .notQuantumSigned: return "Sill \(offered) isn’t signed with Sill’s post-quantum update key yet, so it can’t be installed from here. Try again later, or open its release page."
+        case .quantum(let p): return couldNot(quantumWords(p))
         case .noConnection: return couldNot("this Mac couldn’t reach GitHub")
         case .github(let status): return couldNot("GitHub answered with an error (HTTP \(status))")
         case .manifest(let p): return couldNot(updateKeyWords(p))
@@ -807,6 +848,16 @@ enum UpdateInstallPolicy {
         }
     }
 
+    /// The same for its post-quantum signature.
+    static func quantumWords(_ p: UpdateManifest.Problem) -> String {
+        switch p {
+        case .noKey, .badKey: return "this Sill has no usable post-quantum update key"
+        case .unknownKey: return "the release is signed with a post-quantum update key this Sill doesn’t know"
+        case .badSignature, .otherManifest: return "the release’s signature with Sill’s post-quantum update key isn’t valid"
+        default: return "the release’s signature with Sill’s post-quantum update key can’t be read"
+        }
+    }
+
     /// The old copy was not put back: where it is when it is kept whole, else (it was not the old copy,
     /// whole, any more) the download.
     private static func lost(running: SillVersion, keptAt: String?) -> String {
@@ -824,6 +875,8 @@ enum UpdateInstallPolicy {
         case .releaseNotNewer: return "the latest release is not newer"
         case .releaseUnreadable(let why): return "the release is not one to install (\(why))"
         case .notSigned: return "the release has no signed manifest yet"
+        case .notQuantumSigned: return "the release has no post-quantum signature, which this Sill has a key for"
+        case .quantum(let p): return "the manifest’s post-quantum signature: \(p.text)"
         case .noConnection(let why): return "no connection (\(why))"
         case .github(let status): return "HTTP \(status)"
         case .manifest(let p): return "the manifest: \(p.text)"
@@ -1242,6 +1295,7 @@ extension UpdateInstallPolicy.Trust {
         // security pass's N10 a: the code refuses it, not only the check), and the tests' key, which anyone can make,
         // for nothing.
         updateKeys: UpdateManifest.releaseKeys.filter { !UpdateManifest.nightlyKeys.contains($0) && $0 != UpdateManifest.testPublicKey },
+        quantumKeys: UpdateManifest.releaseQuantumKeys,
         nightlyKeys: UpdateManifest.nightlyKeys.filter { !UpdateManifest.releaseKeys.contains($0) && $0 != UpdateManifest.testPublicKey })
 }
 
@@ -1263,6 +1317,7 @@ extension UpdateInstallPolicy.Endpoints {
         apiOrigins: ["https://api.github.com"],
         downloadPrefix: "https://github.com/Saffsanity/sill/releases/download/",
         assetName: "Sill.zip", manifestName: "Sill.zip.manifest", stopName: "Sill.zip.stop",
+        quantumName: "Sill.zip.manifest-pq",
         redirectOrigins: ["https://release-assets.githubusercontent.com", "https://objects.githubusercontent.com"],
         redirectPathPrefix: "/github-production-release-asset",
         maxRedirects: 3, minAssetBytes: 1 << 10, maxAssetBytes: 64 << 20)

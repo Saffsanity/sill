@@ -54,6 +54,15 @@ struct UpdateManifest: Equatable, Sendable {
     /// the switch doesn't show.
     static let nightlyKeys: [String] = ["LdPr0TWuzpFrPlCivrH1UGypmw65S2fQ76diCh+loRo="]
 
+    /// The post-quantum halves of the update key (docs/post-quantum-plan.md, step 5): ML-DSA-65 public keys (raw 1952 bytes,
+    /// base64), made by Noah beside the Ed25519 one with Scripts/sign-update.sh --new-pq-key. **None yet**, and while there is
+    /// none Update Now is exactly as it was: nothing more is read, asked for or said. With one here, a Sill on macOS 26 or
+    /// later installs a release only when both keys signed it: the Ed25519 one its manifest, this one the file beside it
+    /// (`Quantum`). A release without that file is then refused, so leaving it out gets nobody past it. On macOS 14 and 15,
+    /// whose CryptoKit has no ML-DSA, the release is checked as before, and the log says so. The first release that carries a
+    /// key here must have the file beside it, and so must every later one: Scripts/sign-update.sh signs neither without both.
+    static let releaseQuantumKeys: [String] = []
+
     static let firstLine = "Sill update 1"
     /// A nightly's manifest: its own first line, so that neither kind can ever be read as the other.
     static let nightlyFirstLine = "Sill nightly 1"
@@ -97,6 +106,9 @@ struct UpdateManifest: Equatable, Sendable {
         /// A compiled-in key that is not a usable Ed25519 public key.
         case badKey
         case badSignature
+        /// A post-quantum file (`Quantum`) that is larger than its own cap, or that signs another manifest than the one read.
+        case quantumTooLarge
+        case otherManifest
 
         var text: String {
             switch self {
@@ -107,6 +119,8 @@ struct UpdateManifest: Equatable, Sendable {
             case .unknownKey(let id): return "it is signed with a key this Sill doesn’t have (\(id))"
             case .badKey: return "this Sill’s key is not usable"
             case .badSignature: return "its signature is not valid"
+            case .quantumTooLarge: return "it is larger than 8 KB"
+            case .otherManifest: return "it signs another manifest"
             }
         }
     }
@@ -388,6 +402,84 @@ extension UpdateManifest {
         }
         return groups.joined(separator: " ")
     }
+}
+
+// MARK: The post-quantum signature
+
+extension UpdateManifest {
+    /// `Sill.zip.manifest-pq`, beside the manifest: the same release's word by the ML-DSA-65 key, which a quantum computer
+    /// that forges Ed25519 (and Apple's signatures) would not forge. A file of its own, because every Sill out there refuses a
+    /// manifest with a line after its signature, or one past 4 KB, and an ML-DSA signature alone is 4.4 KB of base64. It signs
+    /// the manifest whole, by its SHA-256, so it stands for that release and no other. ASCII, at most 8 KB, exactly:
+    ///
+    ///     Sill update pq 1
+    ///     manifest-sha256 <SHA-256 of the exact bytes of Sill.zip.manifest>
+    ///     signed 2026-12-30T09:00:00Z
+    ///     key 1a2b3c4d
+    ///     signature <4412 characters of base64: ML-DSA-65 over every byte before this line>
+    ///
+    /// Not for a stop: a stop only ever keeps a release from being installed, one that does not check out does too, and
+    /// whoever could forge one could as well delete the genuine one. Not for nightlies, whose key is GitHub's to use.
+    struct Quantum: Equatable, Sendable {
+        static let firstLine = "Sill update pq 1"
+        static let maxBytes = 8192
+        static let keyBytes = 1952, signatureBytes = 3309
+        let manifestSHA256: String
+        let signedAt: Date
+        /// The first 8 hex digits of the SHA-256 of the ML-DSA public key's raw bytes.
+        let keyID: String
+    }
+
+    /// Whether this macOS can check one: CryptoKit has ML-DSA from macOS 26 on.
+    static var checksQuantum: Bool { if #available(macOS 26, *) { return true } else { return false } }
+
+    /// The lines its signature covers.
+    static func quantumText(manifest: Data, signedAt: Date, keyID: String) -> String {
+        "\(Quantum.firstLine)\nmanifest-sha256 \(hex(manifest))\nsigned \(dateText(signedAt))\nkey \(keyID)\n"
+    }
+
+    /// The post-quantum signature of `manifest` (the exact bytes read), if `data` is exactly of its form, names that manifest
+    /// and is signed by one of `keys` (the one its key line names). Every key in the list must be usable, or none is trusted.
+    static func verifyQuantum(_ data: Data, of manifest: Data, keys: [String]) -> Result<Quantum, Problem> {
+        guard !keys.isEmpty else { return .failure(.noKey) }
+        guard data.count <= Quantum.maxBytes else { return .failure(.quantumTooLarge) }
+        let bytes = [UInt8](data)
+        guard bytes.last == 0x0A, !bytes.contains(where: { $0 != 0x0A && !(0x20...0x7E).contains($0) }) else { return .failure(.notText) }
+        var lines = String(decoding: bytes, as: UTF8.self).components(separatedBy: "\n")
+        lines.removeLast()
+        guard lines.count == 5, lines[0] == Quantum.firstLine else { return .failure(.format("first")) }
+        func value(_ i: Int, _ key: String) -> String? { lines[i].hasPrefix(key + " ") ? String(lines[i].dropFirst(key.count + 1)) : nil }
+        guard let sha256 = value(1, "manifest-sha256"), isHex(sha256, count: 64) else { return .failure(.format("manifest-sha256")) }
+        guard let signedText = value(2, "signed"), let signedAt = date(signedText) else { return .failure(.format("signed")) }
+        guard let keyID = value(3, "key"), isHex(keyID, count: 8) else { return .failure(.format("key")) }
+        guard let signatureText = value(4, "signature"), let signature = Data(base64Encoded: signatureText),
+              signature.count == Quantum.signatureBytes, signature.base64EncodedString() == signatureText else { return .failure(.format("signature")) }
+        let signedEnd = lines[0..<4].reduce(0) { $0 + $1.utf8.count + 1 }
+        if let problem = checkQuantum(Data(bytes[0..<signedEnd]), signature, keyID: keyID, keys: keys) { return .failure(problem) }
+        guard sha256 == hex(manifest) else { return .failure(.otherManifest) }
+        return .success(Quantum(manifestSHA256: sha256, signedAt: signedAt, keyID: keyID))
+    }
+
+    /// `check`, for the ML-DSA keys.
+    private static func checkQuantum(_ signed: Data, _ signature: Data, keyID wanted: String, keys: [String]) -> Problem? {
+        guard #available(macOS 26, *) else { return .badKey }
+        var publicKeys: [(id: String, key: MLDSA65.PublicKey)] = []
+        for text in keys {
+            guard let raw = usableQuantumKey(text), let key = try? MLDSA65.PublicKey(rawRepresentation: raw) else { return .badKey }
+            publicKeys.append((keyID(raw), key))
+        }
+        let named = publicKeys.filter { $0.id == wanted }
+        guard !named.isEmpty else { return .unknownKey(wanted) }
+        return named.contains { $0.key.isValidSignature(signature, for: signed) } ? nil : .badSignature
+    }
+
+    /// The raw 1952 bytes of a base64 ML-DSA-65 public key, else nil. (It has no weak points to refuse, as Ed25519 has.)
+    static func usableQuantumKey(_ base64: String) -> Data? {
+        guard let raw = Data(base64Encoded: base64), raw.count == Quantum.keyBytes, raw.base64EncodedString() == base64 else { return nil }
+        return raw
+    }
+
+    private static func hex(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 }
 
 // MARK: The signer's prompt
