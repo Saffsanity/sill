@@ -59,6 +59,11 @@ check(P.screen(registered: 0, got: 0, state: 1) == .locked && P.screen(registere
 check(P.screen(registered: 1, got: 0, state: 0) == .unreadable && P.screen(registered: 0, got: 2, state: 0) == .unreadable,
       "a registration or a read that failed: unreadable")
 check(P.screenStateName == "com.apple.sessionagent.screenIsLocked", "the screen's notify name")
+// loginwindow posts a lock under the state's own name and an unlock under another (its log, 2026-12-21): both are heard.
+check(P.screenUnlockedName == "com.apple.sessionagent.screenIsUnlocked" && P.screenNames(state: P.screenStateName) == [P.screenStateName, P.screenUnlockedName],
+      "the state's name, then the unlock's: \(P.screenNames(state: P.screenStateName))")
+check(P.screenNames(state: "me.saffer.sill.test.x") == ["me.saffer.sill.test.x", "me.saffer.sill.test.x.unlocked"],
+      "a test's own name has its own unlock's, never macOS's: \(P.screenNames(state: "me.saffer.sill.test.x"))")
 
 check(P.session(nil) == .noDictionary, "no session dictionary (no GUI session): none")
 check(P.session([:]) == .offConsole, "a dictionary without kCGSSessionOnConsoleKey: off console")
@@ -387,7 +392,7 @@ check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDe
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .cursorKind, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera]
+                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -396,8 +401,9 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         switch kind {
         // A window's frames always; the display's where the rule does not let it stream (a locked screen does, off console never).
         case .frame, .parameterSets: want = (picture ?? .window) == .window || (picture == .display && !P.allowed(rd).display)
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: want = true
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: want = true
         case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
+        case .appDates: want = true  // what runs here and when, as the app list
         default: want = false
         }
     }
@@ -513,14 +519,17 @@ full.keyRepeat = 1
 full.recordings = 1
 full.inputSource = 1             // issue #482: this Mac's input source follows a device's keyboard, and its Caps Lock switches it
 full.capsLockSwitches = true
+full.specialKeys = 1             // issue #297: this Mac takes the function row as its icons say
 full.desktopDisplays = 2
 full.desktopDisplay = 1
 full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
 full.desktopVirtual = 2          // phase 2b: the second stop the Virtual Desktop
+full.desktopReturns = true       // an app in the Mac's full screen, which the Desktop button goes back from
 full.camera = 1
 full.files = 1
 full.sync = 1
 full.gamepads = 1
+full.appDates = 1
 full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
@@ -530,15 +539,18 @@ for rd in [Reading.screenLocked, .offConsole] {
     let l = P.list(full, reading: rd)
     check(l.inputSource == nil && l.capsLockSwitches == nil && !json(l).contains("inputSource") && !json(l).contains("capsLock"),
           "\(rd): no switch of the input source (the login window has its own), and a device's Caps Lock types a password's capitals")
+    check(l.specialKeys == nil && !json(l).contains("specialKeys"), "\(rd): no brightness, Spotlight or media keys (a device's function row sends the plain F keys)")
     check(l.windows.isEmpty && l.clipboard == nil && !json(l).contains("clipboard"), "\(rd): no windows, no clipboard")
     check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")
     check(l.files == nil && !json(l).contains(#""files""#), "\(rd): no files (a device offers none)")
     check(l.sync == nil && !json(l).contains(#""sync""#), "\(rd): no sync (a device lists nothing)")
     check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
+    check(l.appDates == nil && !json(l).contains("appDates"), "\(rd): no appDates (a device asks for none)")
     check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
     check(l.desktopVirtual == nil && !json(l).contains("desktopVirtual"), "\(rd): no Virtual Desktop's stop either (phase 2b)")
+    check(l.desktopReturns == nil && !json(l).contains("desktopReturns"), "\(rd): nor anything to go back from")
     check(l.locked == true && json(l).contains(#""locked":true"#), "\(rd): `locked` true")
     check(rd == .offConsole ? (l.offConsole == true && json(l).contains(#""offConsole":true"#)) : (l.offConsole == nil && !json(l).contains("offConsole")),
           "\(rd): `offConsole` \(rd == .offConsole ? "true" : "left out")")
@@ -659,6 +671,24 @@ check(P.line(P.Change(from: .screenLocked, to: .offConsole)) == "Locked: another
       "off console's line")
 check(P.line(P.Change(from: .offConsole, to: .unlocked)) == P.unlockedLine
       && P.unlockedLine == "Unlocked: this Mac's screen is unlocked; devices see its windows again.", "the unlock's line")
+// A lock that only means macOS did not answer (#380: twice, 1.1 and 1.3 s after Sill removed a display): said so, and still a
+// lock; any witness that says locked, or off console, has the line it always had.
+var busy = P.Witnesses()
+busy.console = .thisUser; busy.screen = .unlocked; busy.session = .unanswered
+check(P.reading(busy) == .screenLocked && P.onlyUnanswered(busy), "the session's dictionary did not answer, everything else says unlocked: locked, and only for that")
+for (what, change) in [("the dictionary said locked", { $0.session = .screenLocked }), ("it answered unlocked", { $0.session = .unlocked }), ("it was never asked", { $0.session = .notRead }),
+                       ("the screen's state says locked", { $0.screen = .locked }), ("the screen's state could not be read", { $0.screen = .unreadable }),
+                       ("a lock was notified", { $0.screenNote = .screenLocked }), ("a switch away was notified", { $0.consoleNote = .offConsole }),
+                       ("another user is on the console", { $0.console = .otherUser }), ("a test host's file says locked", { $0.test = .screenLocked })] as [(String, (inout P.Witnesses) -> Void)] {
+    var w = busy
+    change(&w)
+    check(!P.onlyUnanswered(w), "not only for that: \(what)")
+}
+let unansweredLine = P.line(P.Change(from: .unlocked, to: .screenLocked), unanswered: true)
+check(unansweredLine?.hasPrefix("Locked: macOS did not say within 0.5 s whether this Mac's screen is locked, and Sill counts it as locked until it does; nothing else says it is.") == true
+      && unansweredLine?.contains("only a paired device types at it") == true, "its line (\(unansweredLine ?? "nil"))")
+check(P.line(P.Change(from: .screenLocked, to: .offConsole), unanswered: true) == P.line(P.Change(from: .screenLocked, to: .offConsole))
+      && P.line(P.Change(from: .screenLocked, to: .unlocked), unanswered: true) == P.unlockedLine, "the other lines as they were")
 check(P.menuNote == "The Mac is locked.", "the menus' note")
 // The displays as a lock or an unlock finds them (#298: a Mac with no active display turns its password away).
 check(P.displaysLine(online: 2, active: 0, asleep: 2, sills: 0, standIn: 0) == "Displays: 2 online, 0 active, 2 asleep, 0 Sill's, 0 macOS's stand-in.",
@@ -799,9 +829,10 @@ for kind in gateKinds { for picture in pictures {
     switch kind {
     case .audio: want = !a.sound
     case .clipboard: want = !a.clipboard
-    case .cursorShape, .cursorKind, .macPointer: want = !a.pointer   // kind 50 describes the cursor shape after it
+    case .cursorShape, .cursorKind, .macPointer, .textFocus: want = !a.pointer   // kind 50 describes the cursor shape after it
     case .fileChunk, .fileTransfer: want = true          // nothing a device sends acts in the view, nor goes to it
     case .camera: want = true   // off console the camera is refused, the view or not
+    case .appDates: want = true  // no All apps in the view: nothing asks, and when the apps were used is not its to say
     default: want = false
     }
     check(got == want, "the view: kind \(kind.rawValue) (\(picture.map { "\($0)" } ?? "no picture")) \(want ? "withheld" : "sent")")
@@ -839,6 +870,9 @@ check(P.stricter(.take, .letGo) == .letGo && P.stricter(.letGo, .refuse(.input))
 let viewList = P.list(full, reading: .offConsole, offConsoleView: true)
 check(viewList.windows == full.windows && viewList.locked == true && viewList.offConsole == true && viewList.offConsoleView == true
       && viewList.clipboard == nil && json(viewList).contains(#""offConsoleView":true"#), "the view's list: the windows, `locked`, `offConsole` and `offConsoleView`, no clipboard")
+var withDock = full; withDock.windows[0].minimized = true
+check(P.list(withDock, reading: .offConsole, offConsoleView: true).windows == Array(full.windows.dropFirst()) && P.list(withDock, reading: .unlocked).windows == withDock.windows,
+      "the view's list: none of the windows in the Dock (nothing could bring one out); unlocked, with them")
 check(viewList.camera == nil && !json(viewList).contains("camera"), "the view's list: no camera")
 check(viewList.files == nil, "the view's list: no files (nothing a device sends acts in the view)")
 check(viewList.desktopDisplays == nil && viewList.desktopDisplay == nil && viewList.desktopDisplayNames == nil && !json(viewList).contains("desktopDisplay")
@@ -943,6 +977,19 @@ check(LockedMac.blindLine.contains("password field may not show") && LockedMac.b
 let hv = Hello(appVersion: "0.6.1", device: "iPad", offConsoleView: LockedMac.viewGeneration)
 check(Wire.decode(Hello.self, from: Wire.encode(hv))?.offConsoleView == 1 && Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.6.0"}"#.utf8))?.offConsoleView == nil
       && !json(Hello(appVersion: "0.6.0")).contains("offConsoleView"), "the hello's `offConsoleView`: 1 from this device, nil (and left out) before")
+
+// The gate keeps the console's own witness as SessionLock last read it: Sill.app's camera feed goes by its changes
+// (SessionLock.onScreen), whatever the off-console view's switch says.
+do {
+    let g = LockGate(.unlocked)
+    check(!g.consoleTaken, "not taken until read so")
+    g.setConsoleTaken(true)
+    check(g.consoleTaken, "taken: another session holds the console")
+    g.setOffConsoleView(true); g.set(.offConsole); g.setUnlocking(true)
+    check(g.consoleTaken, "nothing else of the gate changes it")
+    g.setConsoleTaken(false)
+    check(!g.consoleTaken, "back")
+}
 
 // MARK: - The coordinator's glue
 

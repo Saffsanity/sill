@@ -21,6 +21,9 @@ import Foundation
 /// before a night asleep is a night old. An empty list of displays (none active, or the call failed)
 /// says nothing about the display, and the age decides.
 ///
+/// Also when a window's thumbnail is taken again, and when it is sent (`takesThumbnail`, `sendsThumbnail`): until
+/// 2026-12-23 every one taken went out, the same picture over and over, and each made a device draw its bar again.
+///
 /// Pure: Foundation only, checked on its own with swiftc (Tests/checks/catalog-look).
 enum CatalogLook {
     /// Why the catalog looks again before a capture is built from it.
@@ -79,6 +82,28 @@ enum CatalogLook {
         if s < 48 * 3600 { return "\(Int(s / 3600)) h" }
         return "\(Int(s / 86400)) days"
     }
+
+    // MARK: The windows' thumbnails
+
+    /// The streamed window's thumbnail while its picture stands still: seldom, in case something changed that no frame told.
+    static let stillThumbnailInterval: TimeInterval = 30
+
+    /// Whether a window's thumbnail is taken again at this pass. `age`: seconds since the last one was taken, nil when
+    /// none was since the devices last needed every one (one joined, the Mac was unlocked); `changed`: its title or size
+    /// did since. A window not streamed: every `interval`. The streamed one (`streamed`): every pass while it changes, and
+    /// every `stillThumbnailInterval` once it stood still, no frame of its picture having come since the thumbnail
+    /// (`repaintedAt`, `takenAt`, by one clock; `repaintedAt` nil where no frame tells: every pass, as before).
+    static func takesThumbnail(age: TimeInterval?, changed: Bool, interval: TimeInterval, streamed: Bool,
+                               repaintedAt: TimeInterval?, takenAt: TimeInterval) -> Bool {
+        guard let age, !changed else { return true }
+        guard streamed else { return age >= interval }
+        guard let repaintedAt, repaintedAt < takenAt else { return true }
+        return age >= stillThumbnailInterval
+    }
+
+    /// Whether a thumbnail just taken goes to the devices: not when it is byte for byte the last one, which they have,
+    /// unless one of them has not had it (`first`).
+    static func sendsThumbnail(_ picture: Data, last: Data?, first: Bool) -> Bool { first || picture != last }
 
     /// A Duration in seconds (the catalog's clock and its poll interval are Durations).
     static func seconds(_ d: Duration) -> TimeInterval {

@@ -38,3 +38,31 @@ minutes and then says it stopped trying: it waits for the Mac's row.
 swipe's way from it. `ScrollMark` sets it on every event of a gesture and its coast. With Reverse Scrolling on the device the
 deltas go against the fingers, and marking those too would have turned swipes that are right today, so a gesture the device
 turned around says so: `InputEvent.scrollGesture`'s optional `reversed`, which an older host skips.
+
+**Verified (2026-12-22, macOS 27.3, before main was merged in):** `swift build -c release` and the iOS app; the pure checks window-session
+(211 cases), dial-report (111), scroll-mark (52), hardware-keyboard, remote-rules (300); every mutant of window-session (44), dial-report (40),
+scroll-mark (12), hardware-keyboard (54), browser-wait (26) and remote-rules' new and touched ones (12). `Scripts/keyboard-check/live.py`
+22 of 22, with three swipes across: only the one Reverse Scrolling turned around says "against the fingers". A swipe's events built and read
+back as an app reads them, three runs: the fingers went left and the app hears left. In the Duo's simulator a Mac with no address: the
+reconnect dialed nothing for 20 s, and a tap said the new words; and, told that it is an iPad with Full Keyboard Access on, iPadOS's focus
+was on the picture and Space reached the Mac (0.7.0 typed it there too, so the simulator never showed #471's fault).
+
+**The windows of #359 were never seen to work.** All five simulator trials of 2026-12-22 (a window behind another for 10 s, with Stay
+Connected and without, a window closed in front and behind, Sill put away for 3 and 25 s) ended within a second or two, because the Debug
+build itself ended: `StreamScreen.coverDecisions`, a line of the Debug console alone, wrote a null rectangle's infinite edge as an `Int`. main
+has the same line (a crash report of 2026-12-23 names it). It is mended here; the trials have not been run again. No photo of the line under a
+failed dial was taken either (the simulator had stopped).
+
+**Main merged in (2026-12-25; 91f081a2).** Nothing of this branch was in main in another form (#582 and #581, which it stood on, are). Conflicts, both sides kept:
+`HostSettingsPanel.swift` (main's `BackgroundStay` has the switch's title and footnote; the sentence about several windows follows it),
+`InputOverlay.swift` and `TrackpadView.swift` (a coast has main's `rate` and this branch's `reversed`), `project.pbxproj`,
+`Scripts/keyboard-check/live.py` (the swipe is a part of its own, `swipe`), hardware-keyboard's check, mutants and README, COMPATIBILITY,
+BUILD-AND-RUN and LAYOUT. What main changed under it:
+- *Stay Connected in the Background is on unless turned off since 2026-12-22.* The rule here is as it was, so by default a window nobody can
+  see now stays connected while Sill runs on, as it does on main, and only with the switch off does it let go after ten seconds. A closed
+  window's session ends whatever the switch says. A window kept that way still takes its picture (`DeviceTakes` goes by the whole app).
+- *The picture holds the keyboard all session (the standing hold).* iPadOS's focus is asked for as a hardware keyboard is attached, which
+  now is the usual moment.
+- hardware-keyboard's mutants M1 to M3, M7, M8, M11, M12, M17, M18, M24, M25 and M28 had matched nothing since that hold came: written anew.
+Checked on 2026-12-25 with no build of the apps on this Mac: the pure checks the files belong to, a type-check of every file with a conflict
+and of the others touched (the iOS ones as Debug and as Release), and that every mutant's pattern is found once. No mutant was run.

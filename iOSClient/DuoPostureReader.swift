@@ -35,6 +35,8 @@ struct DuoEnvironment: Equatable {
     var windowOcclusions: [CGRect]? = nil
     /// The window's frame in that space (the harness: its fake display, in the display's space).
     var window: CGRect? = nil
+    /// The inner display's camera in that space, in use or not (SystemDots.innerCamera); read only while the Duo is open.
+    var innerCamera: CGRect? = nil
 
     enum Source: Equatable {
         case reservedRegions
@@ -69,7 +71,7 @@ extension EnvironmentValues {
     }
 
     /// Where the fold lies across the stream screen, in the way or not (DuoPosture.foldBand): only the keyboard's rule
-    /// reads it (DuoPosture.keyboardFold); the layouts go by `duoFold`.
+    /// reads it (DuoPane.reportsLaptopPage); the layouts go by `duoFold`.
     var duoFoldBand: CGRect? {
         get { self[DuoFoldBandKey.self] }
         set { self[DuoFoldBandKey.self] = newValue }
@@ -113,19 +115,22 @@ private struct DuoPostureReader: ViewModifier {
     struct WindowReading: Equatable {
         var occlusions: [CGRect]
         var frame: CGRect
+        var camera: CGRect?
     }
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content
-                .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge, windowOcclusions: window?.occlusions, window: window?.frame))
+                .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge, windowOcclusions: window?.occlusions, window: window?.frame,
+                                                                innerCamera: window?.camera))
                 // Over the whole window: what iOS reports as occluded, wherever it is (a reader inside the safe area gets
                 // nothing of what lies outside it on the device).
                 .background {
                     GeometryReader { geo in
                         let frame = geo.frame(in: .global)
+                        let camera = SystemDots.innerCamera(geo.reservedRegions(kind: .occlusion, options: .includeInactive).map(\.frame), size: geo.size)
                         let now = WindowReading(occlusions: geo.reservedRegions(kind: .occlusion).map { $0.frame.offsetBy(dx: frame.minX, dy: frame.minY) },
-                                                frame: frame)
+                                                frame: frame, camera: camera?.offsetBy(dx: frame.minX, dy: frame.minY))
                         Color.clear.onChange(of: now, initial: true) { _, now in window = now }
                     }
                     .ignoresSafeArea()
@@ -267,11 +272,12 @@ private struct DuoLogger: ViewModifier {
 extension BarMetrics {
     /// This bar in the book pose (DuoPosture.bookBar): the right group's buttons and gaps as they
     /// clear the fold, the strip's width so that it ends short of it (nil: as before). Unchanged
-    /// anywhere else. `spotlightBeside`: Spotlight is in the bar beside Menus (DuoPosture.spotlightPlace puts it
+    /// anywhere else. `spotlightBeside`: Spotlight is in the bar beside both Menus and Aa (DuoPosture.spotlightPlace puts it
     /// there only where the group keeps its size; DEBUG `-SillSpotlightPlace bar` anywhere).
     func clearing(_ fold: FoldInfo, width: CGFloat, spotlightBeside: Bool = false) -> (bar: BarMetrics, stripWidth: CGFloat?) {
         // Menus, Aa, Keyboard, Desktop and Settings: Menus counted whether or not it shows, so the
-        // bar never moves when the Mac's menus come and go (Spotlight takes its room while it does not show).
+        // bar never moves when the Mac's menus come and go (Spotlight takes its room while it does not show). Aa too
+        // (AaButton): the buttons keep their size as it comes and goes, and Spotlight takes its room.
         let book = DuoPosture.bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
                                       compactButtonWidth: BarMetrics.compact.buttonWidth, buttons: spotlightBeside ? 6 : 5)
         guard book.stripWidth != nil else { return (self, nil) }
@@ -290,13 +296,18 @@ extension PortraitMetrics {
 }
 
 extension StreamClient {
-    /// The Duo open flat, upright: the picture pane's shape (DuoPosture.paneAspect). The Mac fits a
-    /// window to the pane once Aa is set, or on the virtual display; never the Desktop.
+    /// The Duo open flat, upright: the picture pane's shape (DuoPosture.paneAspect): the picture's own, but where the Mac
+    /// gives the picture the pane's (DuoPane.macFitsPicture: a window with Aa set or on Sill's display, the Virtual
+    /// Desktop).
     func duoPaneAspect(textScale: Double?) -> CGFloat {
-        var window = false
-        if case .window = active { window = true }
-        let fitted = window && (textScale != nil || settings.host?.stream?.onVirtualDisplay == true)
-        return DuoPosture.paneAspect(video: videoSize, fitsWindowToPane: fitted)
+        let streaming: DuoPane.Streaming
+        switch active {
+        case .none: streaming = .nothing
+        case .window: streaming = .window(scaled: textScale != nil, onVirtualDisplay: settings.host?.stream?.onVirtualDisplay == true)
+        case .desktop: streaming = .desktop(virtual: hostDesktopVirtual != nil && hostDesktopVirtual == hostDesktopDisplay,
+                                            matchesDevice: settings.host?.virtualDesktopState?.matchesDevice)
+        }
+        return DuoPosture.paneAspect(video: videoSize, fitsWindowToPane: DuoPane.macFitsPicture(streaming))
     }
 }
 

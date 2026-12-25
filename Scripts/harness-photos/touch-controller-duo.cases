@@ -3,6 +3,8 @@
 # in the trackpad's place (the laptop pose below the fold, open flat, the cover with the key row's place too), at rest and
 # with a stick pushed and A and RT held (-SillTouchPadDemo 1); full screen sideways and upright; and the Settings rows
 # (Game Controller, Touch Controller; no Layout row). Main has none of it.
+# Since 2026-12-23 the D-pad as a dish with a raised cross, up right held (-SillTouchPadDemo 2, with R3), and L3 and R3 beside
+# the sticks; the cap- cases are the other way to have those two, named on the sticks' caps (-SillTouchPadClicks cap).
 #   Scripts/harness-photos.sh Scripts/harness-photos/touch-controller-duo.cases
 flat-side               -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1
 flat-side-held          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadDemo 1
@@ -12,6 +14,12 @@ book                    -SillLayout 951x669 -SillHinge half --pose=book -SillTou
 laptop                  -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1
 laptop-held             -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -SillTouchPadDemo 1
 flat-upright            -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1
+flat-side-dpad          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadDemo 2
+cover-side-dpad         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad 1 -SillTouchPadDemo 2
+cover-upright-dpad      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadDemo 2
+flat-upright-dpad       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillTouchPad 1 -SillTouchPadDemo 2
+cap-flat-side           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadClicks cap
+cap-cover-upright       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadClicks cap
 cover-upright           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1
 cover-upright-held      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadDemo 1
 flat-fullscreen         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillTouchPad 1

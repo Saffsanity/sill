@@ -416,10 +416,13 @@ def run_unlock(out):
             verdict(got == ["typed", "tooSoon", "untypable", "unlocked", "unlocked"], f"on: the paired session's answers, in order: {got}")
             urefused = re.findall(r"token \d+: (\w+)", ul)
             verdict(urefused == ["notPaired"], f"on: the unpaired session refused: {urefused}")
-            typed = h.all(r"^Unlock from .*: typed its password at this Mac's lock screen \((\d+) key events in ([\d.]+) ms\)")
-            n = int(re.search(r"\((\d+) key events", typed[0][1]).group(1)) if typed else 0
-            ms = float(re.search(r"in ([\d.]+) ms", typed[0][1]).group(1)) if typed else -1
-            verdict(len(typed) == 1 and n >= 6 + 2 * len(pw) + 2, f"on: typed once, {n} key events (⌘A, Delete, {len(pw)} keys with their Shifts, Return), in {ms} ms")
+            typed = h.all(r"^Unlock from .*: typed its password at this Mac's lock screen\.$")
+            verdict(len(typed) == 1 and not h.all(r"^Unlock from .*(key event| ms\b)"),
+                    "on: the log says that it typed, once, and nothing that tells how long the password is")
+            counted = h.all(r"^Test input: the unlock was \d+ key events in [\d.]+ ms$")      # a test host's own line
+            n = int(re.search(r"was (\d+) key events", counted[0][1]).group(1)) if counted else 0
+            ms = float(re.search(r"in ([\d.]+) ms", counted[0][1]).group(1)) if counted else -1
+            verdict(len(counted) == 1 and n >= 6 + 2 * len(pw) + 2, f"on: typed once, {n} key events (⌘A, Delete, {len(pw)} keys with their Shifts, Return), in {ms} ms")
             keys = h.all(r"^Test input: key \d+ (down|up)", 6.5, 9.9)
             verdict(not keys, f"on: the test log names no key of the password: {keys[:2]}")
             verdict(bool(re.search(r"unlockTyping=2", pl)), "on: the paired session's lists say unlockTyping=2")

@@ -31,8 +31,10 @@ struct MenuEntry: Equatable {
         case showPairingRequest(name: String, showing: Bool)
         /// Sill 0.4 Is Available…: the release's page on GitHub, in the browser (UpdateChecker).
         case openUpdate(URL)
-        /// Send Files to ‹device›…: the Open panel, its files to that device (its connection, its short name).
-        case sendFiles(ObjectIdentifier, name: String)
+        /// The answer to the hint that Direct Wireless Connection isn’t used (DirectUse): off, or kept on.
+        case answerDirectHint(turnOff: Bool)
+        /// Send Files to ‹device›…: the Open panel, its files to that device.
+        case sendFiles(HostStatusSnapshot.FileTarget)
         /// Stop Transfer: that device's transfer one way stops (the device told).
         case stopFiles(ObjectIdentifier, toDevice: Bool)
         /// Show in Finder: the files from devices the card says were received.
@@ -85,7 +87,7 @@ enum MenuBuilder {
     static func entries(presentation p: StatusPresentation, config: HostConfig, login: LoginState,
                         permissions: PermissionState,
                         update: (offer: UpdatePolicy.Offer, running: SillVersion)? = nil,
-                        install: UpdateMenuState = .none) -> [MenuEntry] {
+                        install: UpdateMenuState = .none, directHint: Bool = false) -> [MenuEntry] {
         var menu: [MenuEntry] = [MenuEntry(kind: .card, title: p.header)]
         for a in p.attention {
             let action: MenuEntry.Action = switch a.action {
@@ -94,6 +96,7 @@ enum MenuBuilder {
             case .showRemoteAccess: .showSettingsTab(.remoteAccess)
             case .showDevices: .showSettingsTab(.devices)
             case .showGeneral: .showSettingsTab(.general)
+            case .showStreaming: .showSettingsTab(.streaming)
             case .pairingRequest(let name, let showing): .showPairingRequest(name: name, showing: showing)
             case .none: .none
             }
@@ -112,6 +115,14 @@ enum MenuBuilder {
                                       subtitle: UpdatePolicy.menuSubtitle(running: update.running), action: .openUpdate(update.offer.url)))
             }
         }
+        // Direct Wireless Connection on for two weeks and never used (DirectUse): said until it is answered, once. Like an
+        // update it needs nothing of the person, so no warning and no glyph.
+        if directHint {
+            menu.append(MenuEntry(kind: .item, title: DirectWirelessWords.hintTitle, subtitle: DirectWirelessWords.hintSubtitle, children: [
+                MenuEntry(kind: .item, title: DirectWirelessWords.turnOff, action: .answerDirectHint(turnOff: true)),
+                MenuEntry(kind: .item, title: DirectWirelessWords.keepOn, action: .answerDirectHint(turnOff: false)),
+            ]))
+        }
         menu.append(.separator)
 
         // Files (docs/files-plan.md §7.5, FilesMenu): Stop Transfer for each transfer running and Show in Finder for
@@ -123,8 +134,7 @@ enum MenuBuilder {
             filesGroup.append(MenuEntry(kind: .item, title: FilesMenu.showInFinder, action: .revealFiles(p.fileReveal)))
         }
         let send = { (c: FilesMenu.Choice) -> MenuEntry in
-            let t = p.fileTargets[c.index]
-            return MenuEntry(kind: .item, title: c.title, action: .sendFiles(t.id, name: t.name))
+            MenuEntry(kind: .item, title: c.title, action: .sendFiles(p.fileTargets[c.index]))
         }
         switch FilesMenu.item(names: p.fileTargets.map(\.name)) {
         case .none: break
@@ -173,7 +183,7 @@ enum MenuBuilder {
         // How Sill runs on this Mac, not the picture: devices reach it over peer-to-peer Wi-Fi too.
         // Here as well as in Settings because it is situational (on in a café, off at home).
         menu.append(MenuEntry(kind: .item, title: "Direct Wireless Connection",
-                              subtitle: "No shared network needed; Wi\u{2011}Fi streams can stutter",
+                              subtitle: p.directWirelessNote,
                               checked: config.directWireless, action: .setDirectWireless(!config.directWireless)))
         // Opens the pane rather than toggling: turning it on is worth reading what it does, and the
         // internet switch stays one deliberate step deeper, never in the menu.
@@ -221,7 +231,7 @@ enum MenuBuilder {
         let update = (model.updater.offered ?? model.updates.offer).flatMap { offer in model.updates.runningVersion.map { (offer: offer, running: $0) } }
         if update != nil { model.updater.refresh() }
         return entries(presentation: model.presentation, config: model.settings.config, login: login, permissions: permissions,
-                       update: update, install: model.updater.menu)
+                       update: update, install: model.updater.menu, directHint: model.settings.directHintDue)
     }
 
     /// The menu as text, for the previews: "✓" checked, "⚠" attention, "(off)" disabled.
@@ -264,7 +274,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private let model: AppModel
     private let card: NSHostingView<LiveStatusCard>
-    private var glyph: StatusGlyph.State?
+    private var glyph: (state: StatusGlyph.State, icon: MenuBarIcon)?
     private var menuOpen = false
     /// Files dragged onto the icon (FilesMenu.drop): a clear view over the button that takes drags, never clicks.
     private let drop = IconDrop()
@@ -296,6 +306,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         drop.decide = { [weak self] urls in self?.dropAnswer(urls) ?? .refused }
         drop.take = { [weak self] urls, answer in self?.take(urls, answer) }
+        // Another drawing (issue #495): a device's app icon, the switch, a choice in Settings.
+        model.settings.onMenuBarIconChange = { [weak self] in self?.show(model.presentation) }
         show(model.presentation)
     }
 
@@ -313,7 +325,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .refused: break
         case .send(let index):
             guard targets.indices.contains(index) else { return }
-            model.coordinator?.sendFiles(urls, toDevice: targets[index].id)
+            model.coordinator?.sendFiles(urls, to: targets[index])
         case .choose:
             dropped = urls
             // Never popUp from the drag's own callback: a Timer on the run loop opens it (the modal-loop rule).
@@ -334,7 +346,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         for c in FilesMenu.dropChoices(names: targets.map(\.name)) {
             let item = NSMenuItem(title: c.title, action: #selector(dropChosen(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = DropChoice(device: targets[c.index].id, urls: dropped)
+            item.representedObject = DropChoice(device: targets[c.index], urls: dropped)
             choices.addItem(item)
         }
         dropped = []
@@ -342,22 +354,28 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private final class DropChoice {
-        let device: ObjectIdentifier
+        let device: HostStatusSnapshot.FileTarget
         let urls: [URL]
-        init(device: ObjectIdentifier, urls: [URL]) { self.device = device; self.urls = urls }
+        init(device: HostStatusSnapshot.FileTarget, urls: [URL]) { self.device = device; self.urls = urls }
     }
 
     @objc private func dropChosen(_ sender: NSMenuItem) {
         guard let choice = sender.representedObject as? DropChoice else { return }
-        model.coordinator?.sendFiles(choice.urls, toDevice: choice.device)
+        model.coordinator?.sendFiles(choice.urls, to: choice.device)
     }
 
     /// The glyph, tooltip and accessibility label for a new presentation.
     func show(_ p: StatusPresentation) {
         guard let button = item.button else { return }
-        if glyph != p.glyph {
-            glyph = p.glyph
-            button.image = StatusGlyph.image(p.glyph)
+        let icon = model.settings.menuBarIcon
+        if glyph?.state != p.glyph || glyph?.icon != icon {
+            // One line per change of drawing, and none for the original a launch starts with.
+            if glyph?.icon != icon, glyph != nil || icon != .standard {
+                print(MenuBarIcon.Copy.line(icon, follows: model.settings.menuBarIconFollows,
+                                            said: model.settings.deviceIcons.latest?.icon, from: model.menuBarIconDevice))
+            }
+            glyph = (p.glyph, icon)
+            button.image = StatusGlyph.image(p.glyph, icon: icon)
         }
         button.toolTip = p.tooltip
         button.setAccessibilityLabel(p.accessibilityLabel)
@@ -438,7 +456,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .showPairing: model.pairDevice()
         case .showPairingRequest(let name, let showing): model.showPairingRequest(name: name, showing: showing)
         case .openUpdate(let url): NSWorkspace.shared.open(url)   // the browser; no modal loop
-        case .sendFiles(let id, let name): model.sendFiles(to: id, name: name)   // the Open panel's `begin`
+        case .answerDirectHint(let turnOff): model.settings.answerDirectHint(turnOff: turnOff)
+        case .sendFiles(let target): model.sendFiles(to: target)   // the Open panel's `begin`
         case .stopFiles(let id, let toDevice): model.coordinator?.stopFiles(device: id, toDevice: toDevice)
         case .revealFiles(let urls): NSWorkspace.shared.activateFileViewerSelecting(urls)
         case .quit: NSApp.terminate(nil)

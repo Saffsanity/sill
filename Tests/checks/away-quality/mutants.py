@@ -91,6 +91,11 @@ MUTANTS = [
     ("AQ-C2 the cameras' change unnamed", H + "HostConfig.swift",
      '        if deviceCamera != new.deviceCamera { parts.append("device cameras \\(onOff(deviceCamera)) → \\(onOff(new.deviceCamera))") }\n', ""),
     ("AQ-C3 the cameras' switch never stored", H + "HostConfig.swift", "        self.deviceCamera = deviceCamera\n", "        self.deviceCamera = false\n"),
+    # Crop an upright picture to fill the frame (§24): on in both, named, stored.
+    ("AQ-C4 an upright picture whole unless asked", H + "HostConfig.swift", "cameraFillsUpright: Bool = true) {", "cameraFillsUpright: Bool = false) {"),
+    ("AQ-C5 the crop's change unnamed", H + "HostConfig.swift",
+     '        if cameraFillsUpright != new.cameraFillsUpright { parts.append("upright pictures cropped to fill \\(onOff(cameraFillsUpright)) → \\(onOff(new.cameraFillsUpright))") }\n', ""),
+    ("AQ-C6 the crop's switch never stored", H + "HostConfig.swift", "        self.cameraFillsUpright = cameraFillsUpright\n", "        self.cameraFillsUpright = true\n"),
     # Under it (run 6 of PR #400, Noah, 2026-11-24): Stay dark after the last device leaves (5 s) and Hide the pointer too (on).
     # (Their pattern since #452 put Open Apps on the Virtual Desktop on their line, and vd-keep the Virtual Desktop's wait under it.)
     ("AQ-D10 standard stays dark 30 s", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,\n",
@@ -260,6 +265,23 @@ MUTANTS = [
      "                              virtualDesktopApps: nil)"),
     ("AQ-VA12 the apps reported as the Virtual Desktop's switch", H + "DeviceSettings.swift",
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
+    # HDR (HostConfig.hdr): off by default, a paired device's to set.
+    ("AQ-H1 HDR on by default", H + "HostConfig.swift", "package var hdr = HDRChoice.off", "package var hdr = HDRChoice.pq"),
+    ("AQ-H8 HLG kept though not offered", H + "HostConfig.swift", " { didSet { hdr = hdr.asOffered } }", ""),
+    ("AQ-H2 HDR not reported", H + "DeviceSettings.swift", "        settings.hdr = hdr.rawValue\n", ""),
+    ("AQ-H3 HDR from any session", H + "DeviceSettings.swift", "        if let v = c.hdr {\n            if !paired {", "        if let v = c.hdr {\n            if false {"),
+    ("AQ-H4 HDR on a Mac that can't", H + "DeviceSettings.swift", "v != HDRChoice.off.rawValue, !hdrAvailable {", "false {"),
+    ("AQ-H5 any word taken for HDR", H + "DeviceSettings.swift", "HDRChoice(rawValue: v) == nil {", "false {"),
+    ("AQ-H6 HDR off refused with it unavailable", H + "DeviceSettings.swift", "v != HDRChoice.off.rawValue, !hdrAvailable {", "!hdrAvailable {"),
+    ("AQ-H7 a device's HDR laid over nothing", H + "DeviceSettings.swift", "        if let v = change.hdr { c.hdr = HDRChoice.read(v) }\n", ""),
+    # Fill the Picture (issue #518; HostConfig.fillPicture): on by default, any device's to set.
+    ("AQ-F1 off by default", H + "HostConfig.swift", "package var fillPicture = true", "package var fillPicture = false"),
+    ("AQ-F2 its change unnamed", H + "HostConfig.swift", "        if fillPicture != new.fillPicture { parts.append(", "        if false { parts.append("),
+    ("AQ-F3 its change said backwards", H + "HostConfig.swift", 'fill the picture \\(onOff(fillPicture)) → \\(onOff(new.fillPicture))', 'fill the picture \\(onOff(new.fillPicture)) → \\(onOff(fillPicture))'),
+    ("AQ-F4 not reported to devices", H + "DeviceSettings.swift", "        settings.fillPicture = fillPicture\n", "        settings.fillPicture = nil\n"),
+    ("AQ-F5 a device's dropped", H + "DeviceSettings.swift", "        ok.fillPicture = c.fillPicture\n", ""),
+    ("AQ-F6 a device's laid over nothing", H + "DeviceSettings.swift", "        if let v = change.fillPicture { c.fillPicture = v }\n", ""),
+    ("AQ-F7 a device's laid over Virtual Display", H + "DeviceSettings.swift", "        if let v = change.fillPicture { c.fillPicture = v }\n", "        if let v = change.fillPicture { c.fillPicture = v; c.virtualDisplay = v }\n"),
     # The Virtual Desktop's wait (2026-11-29; HostConfig.virtualDesktopWait): 5 s by default, the Mac's alone.
     ("AQ-W1 standard keeps the Virtual Desktop 30 s", H + "HostConfig.swift", "                                             virtualDesktopWait: .short,\n",
      "                                             virtualDesktopWait: .long,\n"),

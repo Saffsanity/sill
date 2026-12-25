@@ -33,11 +33,24 @@ the Desktop, and prints one verdict per rule:
   counts; no Headless display line at all.
 Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution and refresh of client device"):
 - size: a screenless Mac, locked (#298); an iPad mini's viewport (1133×744 at 30 Hz, a rate the software encoder can
-  show held) asks for the Desktop: made at 1218×800 at 30 Hz for it; an iPhone at 60 joins: the Desktop stays at 30.
-- nosize: a client that sends no viewport: #200's 1920×1080 at 60, and the line says no device's screen is known.
+  show held) asks for the Desktop: made at 1218×800 for it, at 120 Hz as for every device that does not say its screen's rate (2026-12-23); the Desktop at the
+  iPad's 30, and at 60 while an iPhone at 60 is there, the display left alone.
+- screen60: the same Mac, an iPad mini that says its 60 Hz screen (Noah, 2026-12-23): made at 60 Hz; an iPhone in Low Power Mode with
+  a 120 Hz screen, asking 60, joins and leaves: it stays at 60 (nothing wants more; it is raised in place when a stream does).
+- nosize: a client that sends no viewport: #200's 1920×1080, at 120 Hz, and the line says no device's screen is known.
+- software120: a late 120 fps viewport leaves the software stream and its headless display alone.
+- raise (#561, on #568's machine): a display macOS brought up at 30 Hz (SILL_TEST_VD_STEPS=made-30) goes up to 60 in place when an iPhone at 60 joins,
+  the Desktop started again once at 60; the iPhone gone, the stream is the iPad's 30 again and the display stays at 60.
+- raiseno: a said display that will not change its rate (SILL_TEST_VD_STEPS=made-30,rate-refused): it stays at 30, asked once
+  however many viewports come, and once more when a device connects after the last one left.
 - guard: the guard for #380 (SILL_TEST_MAKE_GUARD, a folder of the test's own): the last run left a marker with one
   stop kept: two in a row, it holds; the Desktop with no real screen makes nothing, one line; the marker taken.
 - guardok: one stop kept and no marker: made as before, the marker gone, the count back to 0.
+- guardkill: #380's own pattern: two runs killed a second after their display came up, each a stop; the third makes none. Then a
+  run that lives five seconds with its display before it is killed: no stop, and the count back to 0. (0.7.0 fails it: there the
+  marker and the count went as soon as a display was up, so the guard never held.)
+- hang: #380's other cause: the main queue held for seven seconds soon after the display came up. The log says so within six, not
+  after the watch's minute, and that it answers again.
 - offconsole: Sill's display made on a screenless Mac, then another user on the screen: removed at once (it would be
   their displays); back on the console with no screen: made again after the return's two seconds.
 - kept: Sill's display made, then the device leaves: kept with no device connected (Watch.release keeps it while no real
@@ -55,7 +68,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|offconsole|kept|
+                                        lidclose|tapwake|ownlid|ownlidawake|size|screen60|nosize|software120|raise|raiseno|guard|guardok|guardkill|hang|offconsole|kept|
                                         switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -468,12 +481,27 @@ def run_size(out):
     c2 = client(h, out, "size-c2", 8, ["desktop", "--hello=0.6.3", "--device=iPhone", f"--raw9={iphone}@0.2"], start=8.0)
     c1.join(); c2.join(); h.at(19.0); h.stop()
     created = h.first(CREATED)
-    verdict(created[1] is not None and created[1].startswith("Headless display: created 1218×800 pt @2× at 30 Hz ")
+    verdict(created[1] is not None and created[1].startswith("Headless display: created 1218×800 pt @2× at 120 Hz ")
             and re.search(TEST_LINE + r" for iPad mini, its screen\.$", created[1]) is not None,
-            f"made at the asking iPad mini's size, grown to 800, at its 30 Hz: {created[1]!r}")
+            f"made at the asking iPad mini's size, grown to 800, at 120 Hz whatever it asks: {created[1]!r}")
     rates = streaming_fps(h, created[0] or 99)
-    verdict(rates and all(r == 30 for r in rates), f"the Desktop's rate held to Sill's display's 30 Hz, the iPhone's 60 joining too: {rates}")
+    verdict(rates == [30, 60, 30], f"the Desktop at the iPad's 30, at 60 while the iPhone is there: {rates}")
+    verdict(not h.all(RAISED), "the display's rate never changed")
     verdict(len(h.all(CREATED)) == 1, f"one display for both: {h.all(CREATED)}")
+
+
+def run_screen60(out):
+    print("== screen60: a screenless Mac; an iPad mini that says its 60 Hz screen, then a 120 Hz iPhone in Low Power Mode", flush=True)
+    d, l = files(out, "screen60", STANDIN, "0")
+    h = Host(out, "screen60", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    ipad = '{"width":1133,"height":744,"fps":60,"screen":{"pixelWidth":1488,"pixelHeight":2266,"scale":2,"phone":false,"hz":60}}'
+    iphone = '{"width":852,"height":393,"fps":60,"screen":{"pixelWidth":1179,"pixelHeight":2556,"scale":3,"phone":true,"hz":120}}'
+    c1 = client(h, out, "screen60-c1", 14, ["desktop", "--hello=0.8.0", "--device=iPad mini", f"--raw9={ipad}@0.2"], start=1.0)
+    c2 = client(h, out, "screen60-c2", 5, ["desktop", "--hello=0.8.0", "--device=iPhone", f"--raw9={iphone}@0.2"], start=8.0)
+    c1.join(); c2.join(); h.at(16.0); h.stop()
+    created = h.first(CREATED)[1]
+    verdict(created is not None and created.startswith("Headless display: created 1218×800 pt @2× at 60 Hz "), f"made at its screen's 60 Hz: {created!r}")
+    verdict(len(h.all(CREATED)) == 1 and not h.all(RAISED), "one display, its rate never changed")
 
 
 def run_nosize(out):
@@ -483,8 +511,58 @@ def run_nosize(out):
     c = client(h, out, "nosize-c1", 8, ["desktop"], start=1.0)
     c.join(); h.at(11.0); h.stop()
     created = h.first(CREATED)[1]
-    verdict(created == "Headless display: created 1920×1080 pt @2× at 60 Hz (TEST ONLY: none made, SILL_TEST_HEADLESS) at 1920×1080: no device's screen known yet.",
-            f"no viewport: #200's 1920×1080 at 60, said so: {created!r}")
+    verdict(created == "Headless display: created 1920×1080 pt @2× at 120 Hz (TEST ONLY: none made, SILL_TEST_HEADLESS) at 1920×1080: no device's screen known yet.",
+            f"no viewport: #200's 1920×1080, at 120 Hz, said so: {created!r}")
+
+
+def run_software120(out):
+    print("== software120: a late 120 fps viewport on the software encoder", flush=True)
+    d, l = files(out, "software120", STANDIN, "0")
+    h = Host(out, "software120", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "software120-c1", 10, ["desktop", "--fps=60", "--fps-after=120@6"], start=1.0)
+    c.join(); h.stop()
+    made_at, created = h.first(CREATED)
+    verdict(created is not None and " at 120 Hz " in created and len(h.all(CREATED)) == 1,
+            f"one display made at 120 Hz: {created!r}")
+    rates = streaming_fps(h, made_at or 99)
+    verdict(rates == [60], f"the late 120 fps request did not restart the 60 fps software stream: {rates}")
+
+
+RAISED = r"^Headless display: (\d+) Hz now \(was (\d+) Hz\), in place in (\d+) ms: "
+REFUSED = r"^Headless display: did not take (\d+) Hz in place \(applySettings: answered NO, after \d+ ms\); it stays at (\d+) Hz until a device connects again\."
+
+
+def run_raise(out):
+    print("== raise: come up at 30 Hz, an iPad at 30 on it, an iPhone at 60 joins", flush=True)
+    d, l = files(out, "raise", STANDIN, "0")
+    h = Host(out, "raise", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_VD_STEPS": "made-30"})
+    a = client(h, out, "raise-ipad", 18, ["desktop", "--fps=30", "--panel=1133x744", "--device=iPad mini"], start=1.0)
+    b = client(h, out, "raise-iphone", 6, ["none", "--no-select", "--fps=60", "--device=iPhone"], start=7.0)
+    a.join(); b.join(); h.stop()
+    made_at, created = h.first(CREATED)
+    verdict(created is not None and " at 30 Hz " in created and len(h.all(CREATED)) == 1, f"one display, made at 30 Hz: {created!r}")
+    at, line = h.first(RAISED)
+    m = re.match(RAISED, line or "")
+    verdict(m is not None and m.group(1) == "60" and m.group(2) == "30" and 250 <= int(m.group(3)) <= 900 and len(h.all(RAISED)) == 1,
+            f"60 Hz in place, once: {line!r}")
+    rates = streaming_fps(h, made_at or 99)
+    verdict(rates == [30, 60, 30], f"the Desktop at 30, once more at 60, and at the iPad's 30 once the iPhone left: {rates}")
+    verdict(len(h.all(r"^Headless display: ")) == len(h.all(CREATED)) + len(h.all(RAISED)) + len(h.all(LOOKING)), "the display stays at 60 Hz: no other line of it")
+
+
+def run_raiseno(out):
+    print("== raiseno: a display that will not change its rate", flush=True)
+    d, l = files(out, "raiseno", STANDIN, "0")
+    h = Host(out, "raiseno", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_VD_STEPS": "made-30,rate-refused"})
+    a = client(h, out, "raiseno-a", 10, ["desktop", "--fps=30", "--fps-after=60@4", "--fps-after=60@6", "--room-after=1100x700@7"], start=1.0)
+    a.join()
+    b = client(h, out, "raiseno-b", 7, ["desktop", "--fps=60"], start=13.0)
+    b.join(); h.stop()
+    refused = h.all(REFUSED)
+    verdict(len(refused) == 2 and refused[0] < 12.5 < refused[1], f"asked once in each session: {refused}")
+    verdict(len(h.all(CREATED)) == 1 and not h.all(REMOVED), "the display stays: it is the Mac's only screen")
+    rates = streaming_fps(h, 0)
+    verdict(bool(rates) and set(rates) == {30}, f"the Desktop at the display's own 30 throughout: {rates}")
 
 
 def run_guard(out):
@@ -527,6 +605,63 @@ def run_guardok(out):
     verdict(not os.path.exists(os.path.join(g, "making-display")), "the marker gone once it was made")
     stops = open(os.path.join(g, "display-make-stops")).read().strip()
     verdict(stops == "0", f"a display that came up resets the count: {stops}")
+
+
+def run_guardkill(out):
+    print("== guardkill: two runs killed a second after their display came up (#380); then one that lived with it", flush=True)
+    g = os.path.join(out, "guardkill.dir")
+    os.makedirs(g, exist_ok=True)
+    for f in ("making-display", "display-make-stops"):
+        try: os.remove(os.path.join(g, f))
+        except FileNotFoundError: pass
+
+    def stops():
+        try: return open(os.path.join(g, "display-make-stops")).read().strip()
+        except FileNotFoundError: return "0"
+
+    def life(n, lives):
+        """A run whose device asks for the Desktop on a screenless Mac, killed `lives` seconds after its display came up (or 6 s
+        after its start when none did): the host, and when that was."""
+        d, l = files(out, f"guardkill{n}", STANDIN, "0")
+        h = Host(out, f"guardkill{n}", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_MAKE_GUARD": g})
+        c = client(h, out, f"guardkill{n}-c1", int(lives) + 8, ["desktop"], start=0.5)
+        made = h.wait_for(CREATED, 0.5, 6.0)
+        if made is not None: h.at(made + lives)
+        os.killpg(h.p.pid, signal.SIGKILL); h.p.wait()       # a crash, as far as the next run can tell
+        h.stop(); c.join()
+        return h, made
+
+    STOPPED = r"^Sill stopped while making a display last time"
+    first, made = life(1, 1.0)
+    verdict(made is not None and first.first(STOPPED)[0] is None, f"the first run makes its display: {made}")
+    verdict(os.path.exists(os.path.join(g, "making-display")), "killed a second after: its marker is there")
+    second, made = life(2, 1.0)
+    line = second.first(STOPPED)[1]
+    verdict(line is not None and "after 2 runs in a row it makes none by itself" in line and stops() == "1", f"the second counts one stop, and tries: {line!r}")
+    verdict(made is not None, f"it makes one: {made}")
+    third, made = life(3, 1.0)
+    verdict(stops() == "2" and "2 runs in a row" in (third.first(STOPPED)[1] or ""), f"the third counts two: {third.first(STOPPED)[1]!r}")
+    verdict(made is None and len(third.all(GUARD_HELD)) == 1, f"and makes none, saying so once: {third.all(CREATED)} {third.all(GUARD_HELD)}")
+    write(os.path.join(g, "display-make-stops"), "1\n")       # one stop kept, as the second run had
+    fourth, made = life(4, 6.0)
+    verdict(made is not None and not os.path.exists(os.path.join(g, "making-display")) and stops() == "0",
+            f"killed after six seconds with its display: no marker, the count {stops()}")
+    fifth, made = life(5, 0.2)
+    verdict(fifth.first(STOPPED)[0] is None and made is not None, f"no stop at the next launch, and a display: {made}")
+
+
+def run_hang(out):
+    print("== hang: the main queue held for 7.5 s soon after the display came up (#380)", flush=True)
+    d, l = files(out, "hang", STANDIN, "0")
+    h = Host(out, "hang", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_MAIN_STALL": "5 7.5"})
+    c = client(h, out, "hang-c1", 14, ["desktop"], start=0.5)
+    c.join(); h.at(17.0); h.stop()
+    made = h.first(CREATED)[0]
+    hung, line = h.first(r"^Watch: Sill's main thread has not answered for ")
+    back = h.all(r"^Watch: Sill's main thread answers again")
+    verdict(made is not None and made < 4.5, f"the display is there before the hold (at 5 s): {made}")
+    verdict(hung is not None and 9.5 <= hung <= 11.8 and " for 5 s " in line, f"said five to six seconds into it: {hung} {line!r}")
+    verdict(len(h.all(r"^Watch: Sill's main thread has not answered")) == 1 and len(back) == 1 and 12.3 <= back[0] <= 14.0, f"once, and that it answers again: {back}")
 
 
 OFF_CONSOLE_REMOVED = r"^Headless display: this session is off the console; removed Sill's display"
@@ -584,17 +719,19 @@ def run_switchoff(out):
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
-    which = sys.argv[2] if len(sys.argv) > 2 else "all"
+    which = sys.argv[2:] or ["all"]          # one gate or several
     if not os.path.exists(HOST): sys.exit(f"live.py: no {HOST} (swift build -c release)")
     for name, run in (("switch", run_switch), ("view", run_view), ("screenless", run_screenless), ("flicker", run_flicker),
                       ("waiting", run_waiting), ("sleep", run_sleep), ("goneasleep", run_goneasleep), ("dropoff", run_dropoff),
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
-                      ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
+                      ("size", run_size), ("screen60", run_screen60), ("nosize", run_nosize), ("software120", run_software120),
+                      ("raise", run_raise), ("raiseno", run_raiseno), ("guard", run_guard), ("guardok", run_guardok),
+                      ("guardkill", run_guardkill), ("hang", run_hang),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
                       ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),
                       ("lidalone", run_lidalone)):
-        if which in (name, "all"): run(out)
+        if name in which or "all" in which: run(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")
     sys.exit(1 if bad else 0)

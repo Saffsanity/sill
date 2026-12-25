@@ -9,6 +9,13 @@ import CoreMedia
 import CoreVideo
 import QuartzCore
 
+/// HDR's stand-ins: every encoder here is an 8-bit one, which asks for none of its properties.
+enum HDRChoice { case off }
+enum HDRPolicy {
+    static let sillsSaid = 5.0
+    static func encoderProperties(_ c: HDRChoice, room: Double) -> [(key: CFString, value: CFTypeRef, must: Bool)] { [] }
+}
+
 final class UnfairLock {
     private let p: UnsafeMutablePointer<os_unfair_lock>
     init() { p = .allocate(capacity: 1); p.initialize(to: os_unfair_lock()) }
@@ -283,6 +290,7 @@ let kVTCompressionPropertyKey_DataRateLimits = "DataRateLimits" as CFString
 let kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality = "PrioritizeEncodingSpeedOverQuality" as CFString
 let kVTEncodeFrameOptionKey_ForceKeyFrame = "ForceKeyFrame" as CFString
 let kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder = "EnableHardwareAcceleratedVideoEncoder" as CFString
+let kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder = "RequireHardwareAcceleratedVideoEncoder" as CFString
 
 // MARK: - StreamProtocol's and SillHostCore's names
 
@@ -294,6 +302,7 @@ final class Stats {
     private let lock = UnfairLock()
     private var counts: [String: Int] = [:]
     func bump(_ key: String) { lock.run { counts[key, default: 0] += 1 } }
+    func time(_ key: String, _ seconds: Double) {}
     func take() -> [String: Int] { lock.run { defer { counts = [:] }; return counts } }
 }
 

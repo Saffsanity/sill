@@ -5,9 +5,10 @@ import Foundation
 import StreamProtocol
 #endif
 
-/// One of the nine settings a device can change on the Mac.
+/// One of the eleven settings a device can change on the Mac.
 enum SettingsField: CaseIterable, Hashable {
     case maxFPS, bitrate, captureScale, prioritizeSpeed, virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps
+    case fillPicture, hdr
 }
 
 extension HostSettingsState {
@@ -44,6 +45,8 @@ extension HostSettingsChange {
         if sendAudio != nil { f.append(.sendAudio) }
         if virtualDesktop != nil { f.append(.virtualDesktop) }
         if virtualDesktopApps != nil { f.append(.virtualDesktopApps) }
+        if fillPicture != nil { f.append(.fillPicture) }
+        if hdr != nil { f.append(.hdr) }
         return f
     }
 
@@ -59,12 +62,28 @@ extension HostSettingsChange {
         case .sendAudio: HostSettingsChange(sendAudio: sendAudio)
         case .virtualDesktop: HostSettingsChange(virtualDesktop: virtualDesktop)
         case .virtualDesktopApps: HostSettingsChange(virtualDesktopApps: virtualDesktopApps)
+        case .fillPicture: .fillPicture(fillPicture)
+        case .hdr: .hdr(hdr)
         }
+    }
+
+    /// A change of Fill the Picture alone, which the initializer does not take (issue #518).
+    static func fillPicture(_ on: Bool?) -> HostSettingsChange {
+        var c = HostSettingsChange()
+        c.fillPicture = on
+        return c
+    }
+
+    /// A change of HDR alone (HDRChoice's word), the same way.
+    static func hdr(_ word: String?) -> HostSettingsChange {
+        var c = HostSettingsChange()
+        c.hdr = word
+        return c
     }
 
     /// This change with `other`'s fields added (the token stays this one's).
     func adding(_ other: HostSettingsChange) -> HostSettingsChange {
-        HostSettingsChange(token: token, maxFPS: other.maxFPS ?? maxFPS, bitrate: other.bitrate ?? bitrate,
+        var sum = HostSettingsChange(token: token, maxFPS: other.maxFPS ?? maxFPS, bitrate: other.bitrate ?? bitrate,
                            captureScale: other.captureScale ?? captureScale,
                            prioritizeSpeed: other.prioritizeSpeed ?? prioritizeSpeed,
                            virtualDisplay: other.virtualDisplay ?? virtualDisplay,
@@ -72,6 +91,9 @@ extension HostSettingsChange {
                            sendAudio: other.sendAudio ?? sendAudio,
                            virtualDesktop: other.virtualDesktop ?? virtualDesktop,
                            virtualDesktopApps: other.virtualDesktopApps ?? virtualDesktopApps)
+        sum.fillPicture = other.fillPicture ?? fillPicture
+        sum.hdr = other.hdr ?? hdr
+        return sum
     }
 }
 
@@ -97,12 +119,12 @@ extension HostSettingsChange {
 ///    sent on this connection.
 /// 8. Nothing is sent on its own: only `pick`, called from a control's action, produces a change.
 /// 9. A field this Mac did not report (nil in its state: an older host; Direct Wireless, Send
-///    Audio, the Virtual Desktop and Open Apps on the Virtual Desktop) is never sent, so an older host
+///    Audio, the Virtual Desktop, Open Apps on the Virtual Desktop, Fill the Picture and HDR) is never sent, so an older host
 ///    is never asked for what it cannot show. A property of the model, not of the view.
 /// 10. Direct Wireless is never sent on a session the Mac says is not paired (`sessionPaired` false:
 ///    an unpaired key at a door that lets any device in, or a plain door): the Mac takes it only
 ///    from a paired device, and the panel disables the switch there (`takesDirectWireless`).
-/// 11. The Virtual Desktop, and Open Apps on the Virtual Desktop, are sent only on a session the Mac
+/// 11. The Virtual Desktop, Open Apps on the Virtual Desktop, and HDR, are sent only on a session the Mac
 ///    says is paired (`sessionPaired` true, `takesVirtualDesktop`): the Mac takes them from a paired
 ///    device alone, home or away (phase 2b; 2026-11-29).
 struct SettingsLedger: Equatable {
@@ -138,10 +160,13 @@ struct SettingsLedger: Equatable {
             if field == .sendAudio, shown.sendAudio == nil { continue }
             if field == .virtualDesktop, shown.virtualDesktop == nil { continue }
             if field == .virtualDesktopApps, shown.virtualDesktopApps == nil { continue }
+            if field == .fillPicture, shown.fillPicture == nil { continue }
+            if field == .hdr, shown.hdr == nil { continue }
             // Rules 10 and 11: the Mac would refuse it.
             if field == .directWireless, host?.takesDirectWireless == false { continue }
             if field == .virtualDesktop, host?.takesVirtualDesktop != true { continue }
             if field == .virtualDesktopApps, host?.takesVirtualDesktop != true { continue }
+            if field == .hdr, host?.takesVirtualDesktop != true { continue }
             let single = change.only(field)
             guard single.applied(to: shown) != shown else { continue }
             pending[field] = Entry(change: single, token: token, sentAt: now)

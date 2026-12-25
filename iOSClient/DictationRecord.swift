@@ -78,6 +78,36 @@ enum DictationRecord {
         if entries.count > capacity { entries.removeFirst(entries.count - capacity) }
     }
 
+    // MARK: A line that goes to the Mac twice (Noah, 2026-12-22: "repeated twice ABAB")
+
+    /// The line being typed on the Mac, until its line break: of a line that ended only its length and a hash of
+    /// this run are kept (its letters and digits, small), for `againWithin` seconds.
+    private static var line = ""
+    private static var ended: [(count: Int, hash: Int, at: Double)] = []
+    /// A line with fewer letters and digits than this may well be said twice ("yes").
+    static let shortestLine = 6
+    static let againWithin = 60.0
+
+    /// What went to the Mac at `now`: `erased` backspaces, then `text`. Whether a line ended in it that had gone
+    /// before (a second time with the words before it, as "how are you" and then "hello there" again): its letters
+    /// and digits, else nil.
+    static func sent(_ text: String, erased: Int = 0, at now: Double) -> Int? {
+        line.removeLast(min(max(erased, 0), line.count))
+        var again: Int?
+        for character in text {
+            guard character == "\n" || character == "\r" || character == "\r\n" else { line.append(character); continue }
+            let said = Array(line.lowercased().filter { $0.isLetter || $0.isNumber })
+            line = ""
+            ended.removeAll { now - $0.at > againWithin }
+            guard said.count >= shortestLine else { continue }
+            if let before = ended.first(where: { $0.count <= said.count && $0.hash == said.suffix($0.count).hashValue }) {
+                again = before.count
+            }
+            ended.append((said.count, said[...].hashValue, now))
+        }
+        return again
+    }
+
     /// Everything kept, as the text Settings copies: a header line, then a line a call.
     static func text(header: String) -> String {
         ([header] + entries.map(line)).joined(separator: "\n")
@@ -86,6 +116,8 @@ enum DictationRecord {
     static func clear() {
         entries = []
         lastAt = nil
+        line = ""
+        ended = []
     }
 
     /// Settings' row and its words.

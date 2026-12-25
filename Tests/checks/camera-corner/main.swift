@@ -72,8 +72,8 @@ for s in C.Style.allCases {
               "moves: \(s) front \(front) reduce \(reduce) low power \(low)")
     } } }
 }
-check(C.frameRate.maximum <= 30 && C.frameRate.minimum <= C.frameRate.preferred && C.frameRate.preferred <= C.frameRate.maximum
-      && C.frameRate.minimum >= 10 && C.frameRate.preferred <= 15, "a low frame rate, 30 at most")
+check(C.rest.maximum <= 30 && C.rest.minimum <= C.rest.preferred && C.rest.preferred <= C.rest.maximum && C.rest.minimum >= 10,
+      "alone, at 30 a second at most (its pace beside what else moves: Tests/checks/full-rate)")
 
 // MARK: Where
 func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
@@ -438,14 +438,24 @@ for i in 0..<C.rayCount {
 }
 
 // MARK: The Mac Battery
-check(C.tint(100) == .green && C.tint(21) == .green, "green above 20%")
-check(C.tint(20) == .amber && C.tint(11) == .amber, "amber at 20% and under")
-check(C.tint(10) == .red && C.tint(1) == .red && C.tint(0) == .red, "red at 10% and under")
+// The colours are iOS's at every level (Noah, 2026-12-22): red at 20% and under, green above it and on power, yellow in
+// the Mac's Low Power Mode.
+for p in 0...100 {
+    let onBattery = C.tint(MacBattery(percent: p)), onPower = C.tint(MacBattery(percent: p, charging: true))
+    check(onBattery == (p <= 20 ? .red : .green), "\(p)% on its battery: \(onBattery)")
+    check(onPower == .green, "\(p)% on power: green, whatever the level")
+    check(C.tint(MacBattery(percent: p, lowPower: true)) == .yellow
+          && C.tint(MacBattery(percent: p, charging: true, lowPower: true)) == .yellow, "\(p)% in Low Power Mode: yellow, on power too")
+}
+check(C.lowPercent == 20 && C.tint(.noBattery) == .green, "20% is low; no battery is no warning")
 check(C.fill(57) == 0.57 && C.fill(0) == 0 && C.fill(100) == 1 && C.fill(130) == 1 && C.fill(-5) == 0, "the ring is the level")
 check(C.Copy.percent(57) == "57%", "the percent")
 check(C.Copy.value(.macBattery, battery: charging) == "Mac Battery, 57 percent, charging"
       && C.Copy.value(.macBattery, battery: some) == "Mac Battery, 57 percent" && C.Copy.value(.dots, battery: charging) == "Dots",
       "VoiceOver's value")
+check(C.Copy.value(.macBattery, battery: MacBattery(percent: 57, lowPower: true)) == "Mac Battery, 57 percent, Low Power Mode"
+      && C.Copy.value(.macBattery, battery: MacBattery(percent: 9, charging: true, lowPower: true)) == "Mac Battery, 9 percent, charging, Low Power Mode",
+      "VoiceOver hears what the yellow says")
 check(C.Copy.footnote(mac: "Studio", batteryOffered: true).contains("Studio’s charge")
       && !C.Copy.footnote(mac: "Studio", batteryOffered: false).contains("Studio"), "the footnote")
 
@@ -456,8 +466,16 @@ check(json(MacBattery(percent: 57, charging: true)) == #"{"charging":true,"perce
 check(json(MacBattery(percent: 57, charging: false)) == #"{"percent":57}"# && json(MacBattery(percent: 57)) == #"{"percent":57}"#,
       "not charging: left out")
 check(json(MacBattery.noBattery) == "{}" && json(MacBattery(percent: nil, charging: true)) == "{}", "no battery: {}")
+check(json(MacBattery(percent: 57, charging: true, lowPower: true)) == #"{"charging":true,"lowPower":true,"percent":57}"#
+      && json(MacBattery(percent: 57, lowPower: false)) == #"{"percent":57}"# && json(MacBattery(percent: nil, lowPower: true)) == "{}",
+      "Low Power Mode said only while it is on, and never without a battery")
+// A device from before Low Power Mode was said reads the rest and skips it; a Mac from before it reads as off.
+struct Before: Codable, Equatable { var percent: Int?; var charging: Bool? }
+check(try! JSONDecoder().decode(Before.self, from: enc.encode(MacBattery(percent: 57, charging: true, lowPower: true))) == Before(percent: 57, charging: true),
+      "an older device skips lowPower")
+check(try! JSONDecoder().decode(MacBattery.self, from: Data(#"{"percent":57}"#.utf8)).lowPower == nil, "an older Mac: not in Low Power Mode as far as known")
 check(MacBattery(percent: 140).percent == 100 && MacBattery(percent: -3).percent == 0, "kept within 0 to 100")
-for b in [MacBattery(percent: 57, charging: true), MacBattery(percent: 3), .noBattery] {
+for b in [MacBattery(percent: 57, charging: true), MacBattery(percent: 3), MacBattery(percent: 3, lowPower: true), .noBattery] {
     check(try! JSONDecoder().decode(MacBattery.self, from: enc.encode(b)) == b, "round trip: \(b)")
 }
 var list = WindowList(macName: "Mac", windows: [], active: .desktop)
@@ -472,6 +490,8 @@ struct OlderList: Decodable { var macName: String; var windows: [WindowInfo] }
 check((try? JSONDecoder().decode(OlderList.self, from: enc.encode(list)))?.macName == "Mac", "an older device's list skips it")
 check((try? JSONDecoder().decode(MacBattery.self, from: Data(#"{"percent":50,"later":1}"#.utf8)))?.percent == 50, "a later field skipped")
 check(MacBattery.reading(present: true, current: 57, maximum: 100, charging: true) == MacBattery(percent: 57, charging: true), "a reading")
+check(MacBattery.reading(present: true, current: 57, maximum: 100, charging: false, lowPower: true) == MacBattery(percent: 57, lowPower: true)
+      && MacBattery.reading(present: false, current: 57, maximum: 100, charging: false, lowPower: true) == .noBattery, "a reading in Low Power Mode")
 check(MacBattery.reading(present: true, current: 4, maximum: 7, charging: nil) == MacBattery(percent: 57)
       && MacBattery.reading(present: true, current: 2, maximum: 3, charging: false) == MacBattery(percent: 67), "a reading's percent, rounded")
 check(MacBattery.reading(present: false, current: 57, maximum: 100, charging: true) == .noBattery
@@ -479,6 +499,9 @@ check(MacBattery.reading(present: false, current: 57, maximum: 100, charging: tr
       && MacBattery.reading(present: true, current: nil, maximum: 100, charging: false) == .noBattery, "no battery, or no sense: none")
 check(MacBattery.test("57") == .some(MacBattery(percent: 57)) && MacBattery.test("57,charging") == .some(MacBattery(percent: 57, charging: true))
       && MacBattery.test(" 8 , Charging") == .some(MacBattery(percent: 8, charging: true)), "the test hook's words")
+check(MacBattery.test("57,lowpower") == .some(MacBattery(percent: 57, lowPower: true))
+      && MacBattery.test("57,charging,lowpower") == .some(MacBattery(percent: 57, charging: true, lowPower: true))
+      && MacBattery.test("57,lowpower,charging") == nil, "the test hook's Low Power Mode")
 check(MacBattery.test("none") == .some(MacBattery.noBattery) && MacBattery.test("unknown") == .some(nil), "none and unknown")
 check(MacBattery.test("101") == nil && MacBattery.test("-1") == nil && MacBattery.test("57,full") == nil && MacBattery.test("") == nil
       && MacBattery.test("57,charging,x") == nil && MacBattery.test("x") == nil, "anything else does not parse")
@@ -510,6 +533,54 @@ let said = got.words
 got.lock.unlock()
 check(said == [MacBattery(percent: 57), MacBattery(percent: 58, charging: true), .noBattery, nil, MacBattery(percent: 9)],
       "each change handed on once, a repeat never: \(said)")
+
+// MARK: iOS's disc at the cover's camera, while a dot shows (Noah, 2026-12-23: "make the picture smaller so that it doesn't
+// overlap in portrait and landscape"; next/row-toggles/noah-*.jpg)
+let boxUp = r(384, 0, 82, 84), boxSide = r(0, 0, 84, 82), lensTurned = r(611.7, 399.7, 37, 37)
+let discUp = C.disc([lensUp, boxUp], screen: screenUp), discSide = C.disc([lensSide, boxSide], screen: screenSide)
+check(near(discUp, r(395.7, 25.3, 45, 66.09), 0.02) && near(discSide, r(25.3, 25.3, 45, 66.09), 0.02),
+      "down from the lens both ways up, to 87.4 as measured, and 4 pt: \(String(describing: discUp)) \(String(describing: discSide))")
+check(near(C.disc([lensTurned, r(594, 384, 84, 82)], screen: screenSide), r(607.7, 374.61, 45, 87.18), 0.02), "the other way round: as far up as down")
+check(C.disc(nil, screen: screenUp) == nil && C.disc([lensUp], screen: screenUp) == nil, "no camera read: no disc")
+// Full Screen: the Virtual Desktop sized to the space, and the shapes of the table.
+let vdUp = CGSize(width: 1398, height: 1810), vdSide = CGSize(width: 2034, height: 1174)
+let vdUpNow = C.fullScreenPicture(roomsUp, video: vdUp, disc: discUp), vdSideNow = C.fullScreenPicture(roomsSide, video: vdSide, disc: discSide)
+check(near(vdUpNow, r(6.43, 91.39, 453.13, 586.61), 0.1), "upright: the Virtual Desktop's picture under the disc, in the middle, 0.972 of its size: \(vdUpNow)")
+check(near(vdSideNow, r(14.48, 91.39, 649.04, 374.61), 0.1), "on its side: the same, 0.957: \(vdSideNow)")
+for (shape, rooms) in [(vdUp, roomsUp), (vdSide, roomsSide)] {
+    check(C.fullScreenPicture(rooms, video: shape, disc: nil) == C.fullScreenPicture(rooms, video: shape), "no disc: the regular, largest size")
+}
+check(C.fullScreenPicture(roomsUp, video: shapes[0].1, disc: discUp) == C.fullScreenPicture(roomsUp, video: shapes[0].1)
+      && C.fullScreenPicture(roomsSide, video: shapes[2].1, disc: discSide) == C.fullScreenPicture(roomsSide, video: shapes[2].1),
+      "a picture the disc does not reach (16:9 upright, 4:3 beside the camera) stays as it is")
+let wide = C.fullScreenPicture(roomsSide, video: shapes[1].1, disc: discSide)
+check(near(wide, r(0, 91.39, 678, 290.57), 0.02), "21:9 on its side: moved 4 pt down, no smaller: \(wide)")
+check(near(C.fullScreenPicture(roomsSide, video: .zero, disc: discSide), r(0, 91.39, 678, 374.61), 0.02), "no picture yet: the room under the disc")
+// With the controls: on its side the panel is edge to edge under the bar (78 pt), upright it is beside the column.
+let barPanel = r(0, 78, 678, 388)
+check(abs(C.discInset(panel: barPanel, video: CGSize(width: 1608, height: 1000), disc: discSide) - 13.39) < 0.02, "under the bar: 13.4 pt lower")
+check(abs(C.discInset(panel: barPanel, video: .zero, disc: discSide) - 13.39) < 0.02, "no picture yet: as one that fills the panel")
+check(abs(C.discInset(panel: barPanel.offsetBy(dx: -84, dy: 0), video: vdSide, disc: discSide?.offsetBy(dx: -84, dy: 0)) - 13.39) < 0.02, "in the reader's own space")
+check(C.discInset(panel: barPanel, video: vdSide, disc: nil) == 0, "no disc: 0")
+check(C.discInset(panel: barPanel, video: CGSize(width: 1200, height: 1600), disc: discSide) == 0, "a tall window in the middle, clear of it: 0")
+check(C.discInset(panel: r(8, 8, 366, 229), video: CGSize(width: 1600, height: 1000), disc: discUp) == 0, "upright with the controls the picture is beside the column: 0")
+check(C.discInset(panel: r(8, 86, 578, 372), video: vdSide, disc: C.disc([lensTurned, r(594, 384, 84, 82)], screen: screenSide)) == 0, "the other way round, beside it: 0")
+check(C.discInset(panel: r(0, 78, 678, 388), video: vdSide, disc: r(300, 420, 45, 45)) == 0, "never down to a disc in the lower half")
+// The sweep of above, with the disc: never under it or the hole, its shape, on the screen, no larger than at rest, only as small as
+// the room under the disc makes it, and untouched where the disc does not reach it.
+var discFailures = 0
+for ratio in stride(from: 0.2, through: 5.0, by: 0.05) {
+    let shape = CGSize(width: 1000 * ratio, height: 1000)
+    for (rooms, lens, box) in [(roomsUp, lensUp, boxUp), (roomsSide, lensSide, boxSide), (roomsTurned, lensTurned, r(594, 384, 84, 82))] {
+        let sc = rooms.screen, d = C.disc([lens, box], screen: sc)!
+        let rest = C.fullScreenPicture(rooms, video: shape), p = C.fullScreenPicture(rooms, video: shape, disc: d)
+        var ok = !onHole(p, d) && !onHole(p, rooms.hole) && abs(p.width / p.height - ratio) < 0.001 && p.minX >= -0.001 && p.minY >= -0.001
+            && p.maxX <= sc.maxX + 0.001 && p.maxY <= sc.maxY + 0.001 && p.width <= rest.width + 0.001 && p.width >= rest.width * 0.95
+        if !onHole(rest, d) { ok = ok && p == rest }
+        if !ok { discFailures += 1; print("  disc: \(ratio) on \(sc.size): \(p), at rest \(rest)") }
+    }
+}
+check(discFailures == 0, "the disc: every shape clear of it, in every way of holding the cover")
 
 print(failures == 0 ? "camera-corner: all \(checks) checks pass" : "camera-corner: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

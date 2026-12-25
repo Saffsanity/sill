@@ -105,6 +105,11 @@ final class AppModel {
                                              system: cameraSystem, defaults: .standard)
         // An activation macOS completed: the feed's wait for Sill Camera's device counts from now.
         manager.onActivated = { [sink] in sink.activated() }
+        // Its switch on again in System Settings: looked for at once. And one macOS does not start, said back.
+        manager.onSwitchedOn = { [sink] in sink.switchedOn() }
+        sink.onNotStarting = { [weak manager] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { manager?.notStarting() } }
+        }
         camera = manager
         let updates = UpdateChecker(configuration: DebugHooks.updateConfiguration(testPattern: CommandLine.arguments.contains("--synthetic")),
                                     automatic: settings.updateCheck)
@@ -159,10 +164,16 @@ final class AppModel {
         // Sill.app's code in a folder that is not a .app (a renamed copy, a link to its executable):
         // one line on why it takes no test hook. Nothing for Sill.app where it belongs, or the bare binary.
         if let note = AppIdentity.note(Self.launchIdentity) { print(note) }
+        // How the last run ended, when it did not quit (LastRun, issue #380).
+        if Self.bundled { LastRun.Store.begin() }
         observePresentation()
         // The lock notifications: the ask rule's second witness that this Mac is locked
         // (SessionLock), beside the session dictionary the CLI has alone.
         SessionLock.shared.watchNotifications()
+        // Sill Camera is fed only while this account is on the Mac's screen (CameraSink's note; the hang of 2026-12-21).
+        SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }
+        // A stuck Sill that an update's watcher still watches is that watcher's (ReopenPolicy's update).
+        Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }
         Task { @MainActor in
             do {
                 // The identity before the coordinator: its TXT record (the tag, and `p` for Require
@@ -191,6 +202,7 @@ final class AppModel {
                     filePanels.pick(device: id, name: StatusText.shortName(name), transfer: transfer, view: view, coordinator: c)
                 }
                 c.onFilesPickClosed = { [filePanels] id, transfer in filePanels.close(device: id, transfer: transfer) }
+                c.onFilesPickMoved = { [filePanels] id, transfer, display in filePanels.follow(device: id, transfer: transfer, display: display) }
                 wireSettings(to: c)
                 // A device's change goes through HostSettings like a menu click: saved (only the keys
                 // it changed) and shown live in Settings and the menu. Laid over settings.config, never
@@ -201,6 +213,12 @@ final class AppModel {
                 c.onDeviceSettingsChange = { [settings] change, away in
                     settings.config = away ? settings.config.applyingAway(change) : settings.config.applying(change)
                     return settings.config
+                }
+                // Direct Wireless Connection is used (DirectUse): no hint that it isn't.
+                c.onDirectSession = { [settings] in settings.directUsed() }
+                // The app icon a paired device shows, for the menu bar's (issue #495).
+                c.onDeviceIcon = { [settings, weak remote] key, icon in
+                    settings.deviceIconHeard(icon, from: key, paired: Set(remote?.pairedPrefixes ?? []))
                 }
                 // Not in HostConfig (it moves no listener): handed over on its own.
                 remote.setAddressName(settings.remoteAddressName)
@@ -241,7 +259,9 @@ final class AppModel {
         settings.onChange = { [settings, weak c, weak self] in
             c?.setTarget(settings.config)
             self?.applyCameraSwitch()
+            settings.noteDirectUse()
         }
+        settings.noteDirectUse()
         cameraSink.onStatus = { [weak self] status in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.cameraSinkStatus = status } }
         }
@@ -253,6 +273,7 @@ final class AppModel {
     /// each change (the host's receiver follows the switch itself, through setTarget). Off asks macOS nothing.
     private func applyCameraSwitch() {
         guard coordinator != nil else { return }
+        cameraSink.setFillsUpright(settings.config.cameraFillsUpright)
         let on = settings.config.deviceCamera
         guard on != cameraSwitchApplied else { return }
         cameraSwitchApplied = on
@@ -408,8 +429,8 @@ final class AppModel {
     var remote: RemoteAccess? { coordinator?.remote }
 
     /// Send Files to ‹device›… in the menu: the Open panel, its files to that device.
-    func sendFiles(to id: ObjectIdentifier, name: String) {
-        filePanels.send(to: id, name: name, coordinator: coordinator)
+    func sendFiles(to target: HostStatusSnapshot.FileTarget) {
+        filePanels.send(to: target, coordinator: coordinator)
     }
 
     /// Pair iPhone or iPad… (the menu, the panes, -SillPairAfter): opens a pairing window, or
@@ -447,8 +468,18 @@ final class AppModel {
     func removeDevice(_ id: String) -> String? {
         let prefix = coordinator?.status.snapshot.remote?.paired.first { $0.id == id }?.keyPrefix
         if let problem = remote?.remove(fingerprint: id) { return problem }
-        if let prefix { settings.forgetRemoteDevice(prefix) }
+        if let prefix {
+            settings.forgetRemoteDevice(prefix)
+            settings.forgetDeviceIcon(prefix)
+        }
         return nil
+    }
+
+    /// The device the menu bar icon follows now, by the name this Mac shows it with ("iPhone"); nil while it follows none
+    /// (the switch off, nothing said yet), or before the paired devices are read.
+    var menuBarIconDevice: String? {
+        guard settings.menuBarIconFollows, let key = settings.deviceIcons.latest?.key else { return nil }
+        return coordinator?.status.snapshot.remote?.paired.first { $0.keyPrefix == key }.map { StatusText.shortName($0.name) }
     }
 
     func renameDevice(_ id: String, to name: String) {
@@ -504,7 +535,7 @@ final class AppModel {
                            permissions: PermissionState(screenRecording: permissions.screenRecording,
                                                         accessibility: permissions.accessibility),
                            startupError: startupError, hasCoordinator: coordinator != nil, now: Date(),
-                           virtualDesktopOn: settings.config.virtualDesktop,
+                           virtualDesktopOn: settings.config.virtualDesktop, camera: cameraState,
                            pairingWindowShown: settings.showPairingWindowToScreenSharing)
     }
 

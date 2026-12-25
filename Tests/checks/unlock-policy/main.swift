@@ -1,10 +1,10 @@
 // UnlockPolicy (iOSClient/UnlockPolicy.swift) on its own (docs/unlock-biometric-plan.md):
 //   - The offer: only this session's own locked screen, only a session the Mac says is paired (nil from a host from
-//     before it counts as not), only over TLS to the saved Mac itself (`verified`), only a Mac that types the password
+//     before it counts as not), only the saved Mac itself by its key (`verified`), only a Mac that types the password
 //     itself (`hostTypes`: kind 51 with its switch on), only with a password kept, only with Face ID or Touch ID
 //     ready (locked out: it says so); none while an answer is awaited; after a typing, nothing for `retryAfter`, then
 //     "still locked"; every combination against an oracle.
-//   - verified: TLS, the connection's own signed kind 18 naming a saved Mac, the one the password is kept for.
+//   - verified is not this file's: MacTrust.proven, the one rule for everything of this device's own (mac-trust).
 //   - The Mac's answer: its own token only, typed waits, any other result back to idle with its note; no answer in
 //     `answerWait`, back to idle.
 //   - mayType: asked again after the check: locked, paired, verified and a Mac that types it.
@@ -106,16 +106,11 @@ check(o(.typed(at: 100), now: 104.9) == nil, "nothing within 5 s of a typing")
 check(o(.typed(at: 100), now: 105) == .stillLocked, "still locked at exactly 5 s")
 check(o(paired: nil) == nil, "a host from before says nothing: no button")
 check(o(host: false) == nil, "a Mac that doesn't type it itself (no kind 51, or its switch off): no button, never typed from here")
-check(o(verified: false) == nil, "a session not verified to be the saved Mac over TLS: no button, the password never sent")
+check(o(verified: false) == nil, "a session not verified to be the saved Mac by its key: no button, the password never sent")
 check(o(availability: .noPasscode) == nil && o(availability: .none) == nil && o(availability: .notEnrolled(.faceID)) == nil,
       "no Face ID or Touch ID ready: no button")
 check(o(availability: .lockedOut(.faceID)) == .lockedOut && o(.waiting(token: 1, at: 0), availability: .lockedOut(.faceID)) == .lockedOut,
       "locked out: it says so, whatever the phase")
-
-// verified.
-for plain in [false, true] { for saved in [false, true] { for same in [false, true] {
-    check(U.verified(plain: plain, macInfoSaved: saved, sameMac: same) == (!plain && saved && same), "verified \(plain) \(saved) \(same)")
-}}}
 
 // Whether the Mac types it itself.
 check(!U.hostTypes(nil) && !U.hostTypes(0) && !U.hostTypes(-1), "nil, 0 and nonsense: no")
@@ -233,6 +228,18 @@ for _ in 0..<2_000 {
     let gone = U.orphans(kept: kept, saved: saved)
     check(gone.isSubset(of: kept) && gone.isDisjoint(with: saved) && kept.subtracting(gone).isSubset(of: saved),
           "orphans: only kept passwords, never a saved Mac's, and every unsaved one: \(kept) \(saved)")
+}
+
+// Whether Face ID is there, asked of the system once and kept (review-071-ios-input, 18): the views read it at every redraw.
+do {
+    var asked = 0, kept = U.Kept<U.Availability>(), system = U.Availability.ready(.faceID)
+    func read() -> U.Availability { kept.get { asked += 1; return system } }
+    for _ in 0..<1_000 { _ = read() }
+    check(asked == 1 && read() == .ready(.faceID), "a thousand redraws: asked once (\(asked))")
+    system = .lockedOut(.faceID)
+    check(read() == .ready(.faceID), "kept until told to look")
+    kept.lookAgain()
+    check(read() == .lockedOut(.faceID) && read() == .lockedOut(.faceID) && asked == 2, "after a check, or Sill back in front: asked again, once (\(asked))")
 }
 
 print("unlock-policy: \(checks) checks, \(failures) failures")

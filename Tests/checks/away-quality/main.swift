@@ -439,6 +439,59 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// HDR (HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
+// device; set from a paired session alone, home or away, as the Virtual Desktop, on only where this Mac can, off always,
+// and to one of its three words alone; moving no other knob.
+do {
+    check(standard.hdr == .off && HostConfig.app.hdr == .off, "standard and app: HDR off")
+    var pq = standard
+    pq.hdr = .pq
+    eq(standard.changes(to: pq), "Color SDR → HDR", "changes: HDR")
+    eq(pq.changes(to: standard), "Color HDR → SDR", "changes: and back")
+    check(pq.validated().hdr == .pq && pq.streamSettings(away: true).hdr == "pq" && standard.streamSettings(away: false).hdr == "off", "kept by validated, and reported")
+    func change(_ w: String) -> HostSettingsChange { var c = HostSettingsChange(token: 1); c.hdr = w; return c }
+    for remote in [false, true] {
+        for paired in [false, true] {
+            for can in [false, true] {
+                for w in ["off", "hlg", "pq", "PQ", "dolby"] {
+                    let (ok, refused) = DeviceSettings.accepted(change(w), virtualDisplayAvailable: true, virtualDesktopAvailable: true, hdrAvailable: can,
+                                                                fromRemote: remote, paired: paired)
+                    let takes = paired && (w == "off" || (can && ["hlg", "pq"].contains(w)))
+                    check(ok.hdr == (takes ? w : nil) && refused.isEmpty == takes, "HDR \(w) (away \(remote), paired \(paired), the Mac can \(can)): \(takes ? "taken" : "refused")")
+                }
+            }
+        }
+    }
+    check(standard.applying(change("pq")) == pq && standard.applyingAway(change("pq")) == pq && pq.applying(change("off")) == standard
+          && pq.applying(HostSettingsChange(maxFPS: 60)).hdr == .pq, "it moves no other knob, and a change without it leaves it")
+    check(standard.applying(change("hlg")) == standard && pq.applying(change("hlg")) == standard, "HLG, which no Mac offers, from a test build's device: SDR")
+}
+
+// Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;
+// named in the log's line both ways, kept by `validated`, reported to every device, and any device's to set, on or off, from
+// home or away, paired or not, as Virtual Display's off is; moving no other knob.
+do {
+    check(standard.fillPicture && HostConfig.app.fillPicture, "standard and app: Fill the Picture on")
+    var off = standard
+    off.fillPicture = false
+    eq(standard.changes(to: off), "fill the picture on → off", "changes: Fill the Picture")
+    eq(off.changes(to: standard), "fill the picture off → on", "changes: and back")
+    check(!off.validated().fillPicture && standard.validated().fillPicture, "validated keeps it either way")
+    check(standard.streamSettings(away: false).fillPicture == true && off.streamSettings(away: true).fillPicture == false, "reported to a device as it is, home or away")
+    for value in [true, false] {
+        var change = HostSettingsChange(token: 1)
+        change.fillPicture = value
+        for (vd, remote, paired) in [(true, false, true), (false, true, false), (false, false, false), (true, true, true)] {
+            let (ok, refused) = DeviceSettings.accepted(change, virtualDisplayAvailable: vd, virtualDesktopAvailable: false, fromRemote: remote, paired: paired)
+            check(ok.fillPicture == value && refused.isEmpty, "a device sets it \(value ? "on" : "off") (away \(remote), paired \(paired))")
+        }
+        var wants = standard
+        wants.fillPicture = value
+        check(standard.applying(change) == wants && standard.applyingAway(change) == wants && off.applying(change) == wants, "and it moves no other knob")
+    }
+    check(off.applying(HostSettingsChange(maxFPS: 60)).fillPicture == false, "a change without it leaves it")
+}
+
 // Wait before locking (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has"; HostConfig.lockWait, Settings ›
 // Devices under Lock this Mac when the last device leaves), the Mac's alone like the dark's: 30 s in `standard` and `app`
 // and in a HostConfig made without it (the lock's old wait, so no Mac's changes by itself), the two waits' seconds,
@@ -561,14 +614,14 @@ do {
     }
     var typedSize = standard
     typedSize.virtualDesktopSize = "2752x2064@2"; typedSize.virtualDesktopHz = 90
-    eq(standard.changes(to: typedSize), "virtual desktop size Match the device → Custom: 5504 × 4128 pixels, Retina, virtual desktop rate Match the device → 90 Hz",
+    eq(standard.changes(to: typedSize), "virtual desktop size Match the device → Custom: 5504 × 4128 pixels, Retina, virtual desktop rate Automatic → 90 Hz",
        "changes: a typed size and rate, in pixels")
     var sized = standard
     sized.virtualDesktopSize = "1920x1080@2"; sized.virtualDesktopHz = 60
-    eq(standard.changes(to: sized), "virtual desktop size Match the device → 1920 × 1080 (Retina), virtual desktop rate Match the device → 60 Hz",
+    eq(standard.changes(to: sized), "virtual desktop size Match the device → 1920 × 1080 (Retina), virtual desktop rate Automatic → 60 Hz",
        "changes: its size and rate")
     var mainSized = standard; mainSized.virtualDesktopSize = "main"
-    eq(sized.changes(to: mainSized), "virtual desktop size 1920 × 1080 (Retina) → Same as main display, virtual desktop rate 60 Hz → Match the device",
+    eq(sized.changes(to: mainSized), "virtual desktop size 1920 × 1080 (Retina) → Same as main display, virtual desktop rate 60 Hz → Automatic",
        "changes: back, by words")
     check(standard.applying(HostSettingsChange(token: 1, maxFPS: 60, virtualDesktop: true)).virtualDesktopSize == "device"
           && sized.applyingAway(HostSettingsChange(bitrate: 8_000_000)).virtualDesktopSize == "1920x1080@2",
@@ -628,6 +681,27 @@ do {
     check(on.applying(all).deviceCamera && on.applyingAway(all).deviceCamera
           && !standard.applying(all).deviceCamera && !standard.applyingAway(all).deviceCamera,
           "a device's change never moves it, at home or away")
+
+    // Crop an upright picture to fill the frame (docs/camera-plan.md §24), under it and the Mac's alone too: on, as with
+    // Continuity Camera, in both and in a HostConfig made without it.
+    check(standard.cameraFillsUpright && HostConfig.app.cameraFillsUpright && made.cameraFillsUpright, "standard and app: an upright picture fills the frame")
+    var whole = standard
+    whole.cameraFillsUpright = false
+    eq(standard.changes(to: whole), "upright pictures cropped to fill on → off", "changes: the crop's switch")
+    eq(whole.changes(to: standard), "upright pictures cropped to fill off → on", "changes: and back")
+    check(!whole.validated().cameraFillsUpright && standard.validated().cameraFillsUpright, "validated keeps it either way")
+    check(!whole.applying(all).cameraFillsUpright && !whole.applyingAway(all).cameraFillsUpright && standard.applyingAway(all).cameraFillsUpright,
+          "a device's change never moves it")
+    let kept = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                          virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                          requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
+                          lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
+                          darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
+                          cameraFillsUpright: false)
+    check(!kept.cameraFillsUpright, "a HostConfig made with it off has it off")
 }
 
 // Open Apps on the Virtual Desktop (2026-11-29; VirtualDesktopApps): on in `standard` and `app` (Noah: "a settings toggle (on

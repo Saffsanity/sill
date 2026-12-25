@@ -378,6 +378,13 @@ check("kind 58 is Stats for Nerds' (macStats); 57 and 59 unknown (skipped); the 
       header(58)?.kind == .macStats && header(57)?.kind == .unknown && header(59)?.kind == .unknown
       && StreamMessage.maxHostPayload(for: .macStats) >= StatsWire.maxPayload
       && StreamMessage.maxClientPayload(for: .macStats, clipboardImages: false) >= StatsWire.maxPayload)
+check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a piece of its padding within both caps",
+      header(62)?.kind == .connectionTest && header(61)?.kind == .unknown
+      && StreamMessage.maxHostPayload(for: .connectionTest) >= ConnectionTest.Limits.piece
+      && StreamMessage.maxClientPayload(for: .connectionTest, clipboardImages: false) >= ConnectionTest.Limits.piece
+      && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
+check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes); 66 unknown (skipped)",
+      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .unknown)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)
@@ -393,6 +400,22 @@ check("kind 22 decodes an unknown reason as a string", Wire.decode(Goodbye.self,
 func audioPackets(_ epoch: Int, _ seq: UInt32, _ start: Bool, _ packets: [Data]) -> Data {
     AudioMessage.packets(AudioPackets(epoch: epoch, seq: seq, segmentStart: start, packets: packets)).serialized()
 }
+// A header's time (2026-12-21): what a peer sends as one is one, or 0. A device and a Mac count with it in whole numbers.
+func stamped(_ ts: Double) -> Double? { StreamMessage.parseHeader(StreamMessage(kind: .frame, timestamp: ts, isKeyframe: false, payload: Data()).serialized())?.timestamp }
+check("a header's time comes back as it was sent", stamped(1_798_000_000.123456) == 1_798_000_000.123456 && stamped(0) == 0 && stamped(-5.5) == -5.5 && stamped(12.25) == 12.25)
+check("what is no time reads as 0", [Double.nan, .signalingNaN, .infinity, -.infinity, 1e300, -1e300, 1e11, .greatestFiniteMagnitude].allSatisfy { stamped($0) == 0 })
+// The Mac's cursor (kind 14): a shape some Mac could draw, or none.
+func cursor(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> (hotspot: CGPoint, size: CGSize, png: Data)? {
+    CursorShapeBlob.decode(CursorShapeBlob.encode(hotspot: CGPoint(x: x, y: y), size: CGSize(width: w, height: h), png: Data([1, 2, 3])))
+}
+check("a cursor's shape round-trips", cursor(4, 5.5, 28, 40).map { $0.hotspot == CGPoint(x: 4, y: 5.5) && $0.size == CGSize(width: 28, height: 40) && $0.png == Data([1, 2, 3]) } == true)
+check("a large one, its hotspot outside it, too", cursor(-30, 200, 2048, 128) != nil)
+for (what, c) in [("no width", cursor(0, 0, 0, 20)), ("a height below nothing", cursor(0, 0, 20, -1)), ("a width that is no number", cursor(0, 0, .nan, 20)),
+                  ("an endless height", cursor(0, 0, 20, .infinity)), ("a hotspot that is no number", cursor(.nan, 0, 20, 20)),
+                  ("an endless hotspot", cursor(0, -.infinity, 20, 20)), ("a size past any cursor's", cursor(0, 0, 2049, 20)), ("a hotspot as far away", cursor(0, 1e30, 20, 20))] {
+    check("a cursor with \(what) is none", c == nil)
+}
+
 // The plan's example: the first packet of a segment, epoch 3, 162 bytes of AAC-ELD.
 let eld = Data((0..<162).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ 1) })
 let audioExample = audioPackets(3, 0, true, [eld])
@@ -653,6 +676,27 @@ check("inputSource: a window list carries both, by these names",
       && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""inputSource":1"#)
       && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""capsLockSwitches":true"#))
 
+// MARK: - The function row as its icons say (issue #297): InputEvent.specialKey, SpecialKey, WindowList.specialKeys
+for key in SpecialKey.allCases {
+    let event = InputEvent.specialKey(name: key.rawValue, modifiers: 1 << 17)
+    check("specialKey \(key.rawValue) round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("specialKey: the JSON's names are the floor's (specialKey, name, modifiers)",
+      Wire.decode(InputEvent.self, from: Data(#"{"specialKey":{"name":"volumeUp","modifiers":0}}"#.utf8)) == .specialKey(name: "volumeUp", modifiers: 0)
+      && String(decoding: Wire.encode(InputEvent.specialKey(name: "mute", modifiers: 0)), as: UTF8.self).contains(#""specialKey":{"#))
+check("specialKey: a name from a later device decodes, for the host to press nothing",
+      Wire.decode(InputEvent.self, from: Data(#"{"specialKey":{"name":"keyboardLight","modifiers":0}}"#.utf8)) == .specialKey(name: "keyboardLight", modifiers: 0))
+check("specialKey: a host before it cannot decode the case, which is why it is sent the plain F keys",
+      Wire.decode(InputEventBefore.self, from: Wire.encode(InputEvent.specialKey(name: "mute", modifiers: 0))) == nil)
+var specialList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("specialKeys: a window list without it says nil (a host before it), and has no key for it",
+      specialList.specialKeys == nil && Wire.decode(WindowList.self, from: Wire.encode(specialList)).map { $0.specialKeys == nil } == true
+      && !String(decoding: Wire.encode(specialList), as: UTF8.self).contains("specialKeys"))
+specialList.specialKeys = SpecialKey.generation
+check("specialKeys: a window list carries the generation, by this name",
+      Wire.decode(WindowList.self, from: Wire.encode(specialList))?.specialKeys == 1
+      && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""specialKeys":1"#))
+
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
 check("text scale: without Off (the virtual display) it is the five scales", TextScale.detents(offered: false) == [0.5, 0.75, 1.0, 1.25, 1.5])
@@ -722,6 +766,10 @@ check("text scale: Aa can be used while a window streams", TextScale.selectable(
 check("text scale: not while the Desktop streams", !TextScale.selectable(streaming: .desktop))
 check("text scale: not while nothing streams", !TextScale.selectable(streaming: .none))
 check("text scale: VoiceOver hears a dimmed Aa is for a window", TextScale.unavailableHint == "Available for a window.")
+check("text scale: not for a window in the Mac's full screen, which nothing sizes (issue #457)",
+      !TextScale.selectable(streaming: .window(102), fullScreen: true) && TextScale.selectable(streaming: .window(102), fullScreen: false)
+      && !TextScale.selectable(streaming: .desktop, fullScreen: true) && !TextScale.selectable(streaming: .none, fullScreen: false))
+check("text scale: and VoiceOver hears when it is", TextScale.fullScreenHint == "Available once the window is out of full screen.")
 
 print(fails == 0 ? "ALL PASS (\(passes) checks)" : "\(fails) FAILED of \(passes + fails)")
 exit(Int32(min(fails, 100)))

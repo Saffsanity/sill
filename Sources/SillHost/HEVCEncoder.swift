@@ -57,6 +57,8 @@ final class HEVCEncoder {
     private let fps: Int
     private let bitrate: Int
     private let prioritizeSpeed: Bool
+    let hdr: HDRChoice
+    private let room: Double
     /// The session frames go into. It changes only in `submit`, on `encodeQueue`, when a new one
     /// replaces it; read there and in `deinit`.
     private var session: VTCompressionSession?
@@ -81,23 +83,34 @@ final class HEVCEncoder {
     /// The serial of the newest encoder created so far.
     static var latestSerial: Int { serialLock.lock(); defer { serialLock.unlock() }; return lastSerial }
 
+    /// A picture on its way in: the capture's, stamped with the time it was captured at, or (`again`) the last one once
+    /// more for a keyframe, whose stamp is no time of its own.
+    private struct Frame {
+        let buffer: CVPixelBuffer
+        let pts: CMTime
+        var again = false
+    }
+
     // Guarded by `lock`.
     private let lock = NSLock()
     /// The frame inside VideoToolbox, the one waiting behind it, whether the session is dead, and
     /// what the next frame to go in carries (its timestamp, a requested keyframe).
-    private var mailbox = EncoderMailbox<(CVPixelBuffer, CMTime)>()
+    private var mailbox: EncoderMailbox<Frame>
     /// Forced keyframes VideoToolbox dropped and we asked for again (bounded, see `submit`).
     private var forcedRetries = 0
     /// Most recent captured frame. ScreenCaptureKit only delivers frames when the window repaints,
     /// so a client that connects while the window is static would otherwise never get a keyframe.
     private var lastFrame: CVPixelBuffer?
     private var lastFrameAt: CFTimeInterval = 0
+    /// The newest picture given to it: what the Connection Test gives back at its end (ConnectionTestPicture). Any thread.
+    var lastPicture: CVPixelBuffer? { lock.lock(); defer { lock.unlock() }; return lastFrame }
     /// The watchdog gave up on this session (not `abandon`): its deinit says whether the frame came back.
     private var hungReported = false
     /// Stats for Nerds (docs/stats-plan.md): the time each frame that came back encoded spent inside VideoToolbox since
     /// the last `takeEncodeTimes`, as a count, a sum and the longest: the turnaround `frameReturned` measures already
-    /// for the slow state, added up, nothing more per frame.
-    private var encodeTimes = (count: 0, sum: 0.0, longest: 0.0)
+    /// for the slow state, added up, nothing more per frame. And `age`, from its capture to its coming back: what the Mac's
+    /// side adds to a picture before it goes out, the wait in the mailbox included (a re-encode has none).
+    private var encodeTimes = (count: 0, sum: 0.0, longest: 0.0, ages: 0, age: 0.0, oldest: 0.0)
     /// Watches the stream's session for the slow state; nil when it is never replaced (a quiet probe,
     /// the software encoder, or `replacesSlowSessions` off). The launch probe has one, and its one
     /// frame never meets the rule.
@@ -127,8 +140,10 @@ final class HEVCEncoder {
         return n != 0
     }()
 
+    /// `hdr`: the curve of the 10-bit frames it is given (HDRPolicy.encoderProperties), and `room`, how many times white they
+    /// can be; off: today's 8-bit ones.
     init(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool, software: Bool = false,
-         quiet: Bool = false) throws {
+         quiet: Bool = false, hdr: HDRChoice = .off, room: Double = HDRPolicy.sillsSaid) throws {
         self.width = width
         self.height = height
         self.software = software
@@ -136,9 +151,15 @@ final class HEVCEncoder {
         self.fps = fps
         self.bitrate = bitrate
         self.prioritizeSpeed = prioritizeSpeed
+        self.hdr = hdr
+        self.room = room
+        // A hardware stream session at a high rate lets a second frame in beside the one being encoded
+        // (EncoderSecondPlace has why and the measurements); a probe's session (quiet) keeps one, as before.
+        mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
+                                                                          stored: UserDefaults.standard.string(forKey: EncoderSecondPlace.key)))
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
-                                       software: software)
+                                       software: software, hdr: hdr, room: room)
         if !software, !quiet, Self.replacingSlowSessions { slowState = EncoderSlowState(now: CACurrentMediaTime()) }
 
         let t = DispatchSource.makeTimerSource(queue: watchdogQueue)
@@ -171,7 +192,7 @@ final class HEVCEncoder {
     /// A session with this encoder's settings, ready for its first frame: the stream's first, and
     /// each one that replaces a session settled in the slow state.
     private static func makeSession(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool,
-                                    software: Bool) throws -> VTCompressionSession {
+                                    software: Bool, hdr: HDRChoice, room: Double) throws -> VTCompressionSession {
         var s: VTCompressionSession?
         var spec: [CFString: Any] = [:]
         if software { spec[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder] = false }
@@ -190,11 +211,21 @@ final class HEVCEncoder {
         // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
         // every working stream so far has used.
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
-        set(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
+        // Not the stream's rate for a hardware session: the engine goes slow after three seconds' worth of frames at the
+        // rate it is told (HEVCLevel). The level that rate makes it declare is put right in `handle`.
+        set(kVTCompressionPropertyKey_ExpectedFrameRate,
+            HEVCLevel.expected(fps: fps, software: software, stored: UserDefaults.standard.string(forKey: HEVCLevel.key)) as CFNumber)
         set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
         set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
         if prioritizeSpeed || software, #available(macOS 14.0, *) {
             set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
+        }
+        // HDR: Main 10 in the chosen curve, over the 8-bit profile above. A colour refused would show wrong on every device.
+        for p in HDRPolicy.encoderProperties(hdr, room: room) {
+            let status = VTSessionSetProperty(session, key: p.key, value: p.value)
+            guard status != noErr else { continue }
+            print("HDR: the encoder refused \(p.key) (\(status))")
+            if p.must { VTCompressionSessionInvalidate(session); throw EncoderError.create(status) }
         }
         VTCompressionSessionPrepareToEncodeFrames(session)
         return session
@@ -276,7 +307,7 @@ final class HEVCEncoder {
         var admission: Admission?
         var lookAgainIn: CFTimeInterval?
         if now - lastFrameAt >= Self.stillAfter {
-            if let last = lastFrame { admission = admitLocked(last, pts: reencodePTS(), fromCapture: false, now: now) }
+            if let last = lastFrame { admission = admitLocked(Frame(buffer: last, pts: reencodePTS(), again: true), now: now) }
         } else {
             lookAgainIn = lastFrameAt + Self.stillAfter + 0.01 - now
         }
@@ -297,38 +328,55 @@ final class HEVCEncoder {
         var admission: Admission?
         if mailbox.keyframeRequested, !mailbox.dead, !mailbox.frameOnItsWay, now - lastFrameAt >= Self.stillAfter,
            let last = lastFrame {
-            admission = admitLocked(last, pts: reencodePTS(), fromCapture: false, now: now)
+            admission = admitLocked(Frame(buffer: last, pts: reencodePTS(), again: true), now: now)
         }
         lock.unlock()
         if let admission { count(admission) }
     }
 
+    /// When the capture last gave a frame, which it does as the picture changes (CACurrentMediaTime); nil before the first.
+    /// Any thread.
+    var repaintedAt: CFTimeInterval? { lock.withLock { lastFrameAt > 0 ? lastFrameAt : nil } }
+
+    /// Every connected device says it takes no picture now (the server's `pictureRests`): a captured frame is kept as the
+    /// last one, for the keyframe the first device back asks for, and none is encoded. Set before the first frame.
+    var rests: (() -> Bool)?
+
     /// Capture queue. Returns at once.
     func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+        let resting = rests?() == true
         lock.lock()
         let now = CACurrentMediaTime()
+        // A session's first frame always goes in: it brings the parameter sets.
+        if resting, !mailbox.dead, lastFrame != nil {
+            lastFrame = pixelBuffer
+            lastFrameAt = now
+            lock.unlock()
+            bump("enc.rest")
+            return
+        }
         if !mailbox.dead { slowState?.captured(at: now) }
-        let admission = admitLocked(pixelBuffer, pts: pts, fromCapture: true, now: now)
+        let admission = admitLocked(Frame(buffer: pixelBuffer, pts: pts), now: now)
         lock.unlock()
         count(admission)
     }
 
-    private typealias Admission = EncoderMailbox<(CVPixelBuffer, CMTime)>.Admission
+    private typealias Admission = EncoderMailbox<Frame>.Admission
 
     /// Under `lock`: a new frame goes in, waits in the mailbox, or is dropped. A frame let in is
     /// queued on `encodeQueue` before the lock is released, so the queue's order is the order the
     /// frames were let in, whichever thread let each in (the capture queue, the network queue, the
     /// main actor, VideoToolbox's callback thread): `async` never waits, and the capture queue
     /// still never waits on VideoToolbox.
-    private func admitLocked(_ pixelBuffer: CVPixelBuffer, pts: CMTime, fromCapture: Bool, now: CFTimeInterval) -> Admission {
-        let admission = mailbox.admit((pixelBuffer, pts), now: now)
+    private func admitLocked(_ frame: Frame, now: CFTimeInterval) -> Admission {
+        let admission = mailbox.admit(frame, now: now)
         if admission != .dropped {
-            lastFrame = pixelBuffer
+            lastFrame = frame.buffer
             // A re-encode of the last frame is not a repaint: it must not make the window look live
             // to the next requestKeyframe, or a retry after a dropped keyframe would do nothing.
-            if fromCapture { lastFrameAt = now }
+            if !frame.again { lastFrameAt = now }
         }
-        if case .goesIn(let id) = admission { encodeQueue.async { [weak self] in self?.submit(pixelBuffer, pts: pts, id: id) } }
+        if case .goesIn(let id) = admission { encodeQueue.async { [weak self] in self?.submit(frame, id: id) } }
         return admission
     }
 
@@ -350,11 +398,11 @@ final class HEVCEncoder {
 
     /// encodeQueue: frames go into VideoToolbox one after another, in the order they were let in,
     /// one inside at a time (`EncoderMailbox`).
-    private func submit(_ pixelBuffer: CVPixelBuffer, pts requested: CMTime, id: Int) {
+    private func submit(_ frame: Frame, id: Int) {
         guard var session else { return }
         lock.lock()
         let now = CACurrentMediaTime()
-        let handOver = mailbox.handOver(id, pts: requested, now: now)
+        let handOver = mailbox.handOver(id, pts: frame.pts, now: now)
         // A new session is waiting (the slow state): this frame goes into it. The old one holds no
         // frame now, since this one was let in only once the last came back.
         var retired: VTCompressionSession?
@@ -393,13 +441,14 @@ final class HEVCEncoder {
             print("TEST: holding frame \(id) of the hardware HEVC \(width)×\(height) session for \(Int(TestHang.hold)) s before it goes in (SILL_TEST_ENCODER_HANG)")
             Thread.sleep(forTimeInterval: TestHang.hold)
         }
-        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: pts,
+        let captured: CMTime? = frame.again ? nil : frame.pts
+        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: frame.buffer, presentationTimeStamp: pts,
                                                      duration: .invalid, frameProperties: props, infoFlagsOut: nil) { [weak self] status, _, sampleBuffer in
             guard let self else { return }
             // A session the watchdog gave up on may still cough up late output. Its clients have
             // moved on to a new session (new size, new parameter sets): never forward it.
             let bytes = status == noErr ? sampleBuffer.map { CMSampleBufferGetTotalSampleSize($0) } : nil
-            guard self.frameReturned(id, bytes: bytes) else { return }
+            guard self.frameReturned(id, bytes: bytes, captured: captured) else { return }
             guard status == noErr, let sampleBuffer else {
                 self.bump("enc.error")
                 // VideoToolbox dropped the frame (real-time mode over its data-rate cap). A forced
@@ -416,7 +465,7 @@ final class HEVCEncoder {
             // would call a transient error a hang and drop the stream to the software encoder.
             bump("enc.refused")
             if forced { retryKeyframe() }
-            frameReturned(id, bytes: nil)
+            frameReturned(id, bytes: nil, captured: nil)
         }
     }
 
@@ -432,23 +481,33 @@ final class HEVCEncoder {
     /// VT callback thread (or `submit` on a refusal): the frame's place is free; the waiting frame,
     /// if there is one, takes it. Returns false when the session is dead, so late output is not
     /// forwarded. A duplicate notice for a frame already back (an error status *and* a handler
-    /// call) frees nothing. `bytes`: it came back encoded, this long (nil: refused or dropped).
+    /// call) frees nothing. `bytes`: it came back encoded, this long (nil: refused or dropped). `captured`: when the
+    /// capture stamped it (nil: a re-encode, or none).
     @discardableResult
-    private func frameReturned(_ id: Int, bytes: Int?) -> Bool {
+    private func frameReturned(_ id: Int, bytes: Int?, captured: CMTime?) -> Bool {
         lock.lock()
         let now = CACurrentMediaTime()
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
         var event: EncoderSlowState.Event?
-        if let bytes, !mailbox.dead, let inside = mailbox.inside, inside.id == id, inside.handed {
+        // A frame's own turn: from its hand-over, or from when the frame before it came back if it went in beside one.
+        if let bytes, !mailbox.dead, let inside = mailbox.inside(id), inside.handed {
             let turnaround = now - inside.since
             event = slowState?.returned(turnaround: turnaround, bytes: bytes, at: now)
             encodeTimes.count += 1
             encodeTimes.sum += turnaround
             encodeTimes.longest = max(encodeTimes.longest, turnaround)
+            time("enc.ms", turnaround)
+            if let captured {
+                let age = max(0, CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), captured)))
+                encodeTimes.ages += 1
+                encodeTimes.age += age
+                encodeTimes.oldest = max(encodeTimes.oldest, age)
+                time("enc.age", age)
+            }
         }
         let outcome = mailbox.returned(id, now: now)
         // Queued before the lock is released, like every frame let in (`admitLocked`).
-        if case .next(let (pb, pts), let next) = outcome { encodeQueue.async { [weak self] in self?.submit(pb, pts: pts, id: next) } }
+        if case .next(let frame, let next) = outcome { encodeQueue.async { [weak self] in self?.submit(frame, id: next) } }
         lock.unlock()
         if let event { slowStateSays(event) }
         switch outcome {
@@ -457,15 +516,17 @@ final class HEVCEncoder {
         }
     }
 
-    /// Stats for Nerds: the average and the longest time a frame spent inside VideoToolbox since the last call, in
-    /// milliseconds, and starts counting again; nil when no frame came back encoded since. Any thread.
-    func takeEncodeTimes() -> (averageMs: Double, longestMs: Double)? {
+    /// Stats for Nerds: the average and the longest time a frame spent inside VideoToolbox since the last call, and from
+    /// its capture to its coming back (nil when every one was a re-encode), in milliseconds, and starts counting again;
+    /// nil when no frame came back encoded since. Any thread.
+    func takeEncodeTimes() -> (averageMs: Double, longestMs: Double, ageMs: Double?, oldestMs: Double?)? {
         lock.lock()
         let t = encodeTimes
-        encodeTimes = (0, 0, 0)
+        encodeTimes = (0, 0, 0, 0, 0, 0)
         lock.unlock()
         guard t.count > 0 else { return nil }
-        return (t.sum / Double(t.count) * 1000, t.longest * 1000)
+        return (t.sum / Double(t.count) * 1000, t.longest * 1000,
+                t.ages > 0 ? t.age / Double(t.ages) * 1000 : nil, t.ages > 0 ? t.oldest * 1000 : nil)
     }
 
     /// watchdogQueue, every 0.5 s. `encodeQueue` may be blocked inside VideoToolbox for good at this
@@ -499,9 +560,9 @@ final class HEVCEncoder {
     /// on (making one takes tens of ms, which must count against no frame's clock); `submit` hands
     /// the next frame to it. One that cannot be made leaves the stream on the old one.
     private func makeReplacement() {
-        let (w, h, fps, bitrate, speed) = (width, height, fps, bitrate, prioritizeSpeed)
+        let (w, h, fps, bitrate, speed, hdr, room) = (width, height, fps, bitrate, prioritizeSpeed, hdr, room)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: false)
+            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: false, hdr: hdr, room: room)
             guard let self else { if let made { HEVCEncoder.retire(made) }; return }
             self.lock.lock()
             let taken = made != nil && !self.mailbox.dead
@@ -540,6 +601,11 @@ final class HEVCEncoder {
         if !quiet { Stats.shared.bump(key) }
     }
 
+    /// Every time it keeps, likewise.
+    private func time(_ key: String, _ seconds: CFTimeInterval) {
+        if !quiet { Stats.shared.time(key, seconds) }
+    }
+
     private func handle(_ sb: CMSampleBuffer) {
         var isKey = true
         if let arr = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[CFString: Any]],
@@ -549,6 +615,12 @@ final class HEVCEncoder {
         var ps: ParameterSets?
         if isKey, let desc = CMSampleBufferGetFormatDescription(sb) {
             ps = Self.parameterSets(from: desc)
+            // A hardware session was told a rate far over the stream's (HEVCLevel): its VPS and SPS get the tier and
+            // the level the stream's own size, rate and bitrate ask for. A set that cannot be read goes as it is.
+            if !software, let made = ps {
+                let declared = HEVCLevel.declared(width: width, height: height, fps: fps, bitrate: bitrate)
+                ps = ParameterSets(nalUnitHeaderLength: made.nalUnitHeaderLength, sets: made.sets.map { HEVCLevel.rewrite($0, to: declared) ?? $0 })
+            }
             lock.lock(); forcedRetries = 0; lock.unlock()
         }
         guard let block = CMSampleBufferGetDataBuffer(sb) else { return }

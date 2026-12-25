@@ -1,0 +1,5 @@
+# `special-keys`
+
+**Checks:** a device's press of a key of an Apple keyboard's function row as its icon says (issue #297; `SpecialKey`, `SpecialKeys`): the twelve names as they go on the wire, once each and never renamed; what each is on the Mac: brightness, Mission Control, Spotlight, dictation and Do Not Disturb a key of its own whose events CoreGraphics makes with fn (made and read, never posted), none of them a key a device's keyboard sends, Mission Control's the trackpad gestures' own; the media keys and the volume the buttons of `ev_keymap.h` by its own numbers, in the system event NSEvent reads back; the down with the modifiers held or said (never Caps Lock) and fn, the up with only what is still held, so nothing is left for the next click; dictation alone needing the streamed window's app in front; a press of each with every set of modifiers
+
+**Compiles:** `Sources/SillHost/SpecialKeys.swift` and `Sources/StreamProtocol/SpecialKey.swift` with `KeyStrokes.swift`, `KeyEventFlags.swift`, `GestureChords.swift` and StreamProtocol's `Input.swift` as one module (`module.txt`, `-package-name sill`)

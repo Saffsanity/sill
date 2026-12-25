@@ -31,6 +31,9 @@ package protocol CameraOutput: AnyObject {
     /// Whether Sill Camera is ready now; then `onReady` for every change.
     var ready: Bool { get }
     func start()
+    /// What the app that uses Sill Camera sees, and how many pictures went to Sill Camera since this was last asked: once
+    /// a second, for the log's line (CameraWatch).
+    func sight() -> CameraSight
 }
 
 /// What Sill Camera shows while no frame is live, as the receiver tells its output (CameraHostPolicy.Feed): nothing
@@ -78,6 +81,8 @@ final class CameraReceiver: @unchecked Sendable {
     private var keys: [Int: String] = [:]
     private var paired: [Int: Bool] = [:]
     private var nextID = 1
+    /// What a device said before `joined` (EarlyMessages): read then.
+    private var early = EarlyMessages<(StreamMessage, NWConnection, LockPolicy.Reading)>()
     private var decoder: CameraDecoder?
     /// After a new decoder or a failed decode: frames wait for a keyframe (the header's flag).
     private var awaitingKeyframe = true
@@ -86,6 +91,10 @@ final class CameraReceiver: @unchecked Sendable {
     private var advertised: Int?
     private var timer: DispatchSourceTimer?
     private var decodedCount = 0
+    /// The path's last second, for the log's line on what the app sees (CameraWatch): the holder's pictures taken, their
+    /// bytes, and those decoded.
+    private var watch = CameraWatch()
+    private var second = (arrived: 0, bytes: 0, decoded: 0)
     /// Bytes of kind 46 handed over by the network queue and not yet dealt with here; past `maxBacklog` a
     /// frame is dropped before it is queued (latency beats quality).
     private let backlog = OSAllocatedUnfairLock(initialState: 0)
@@ -106,7 +115,7 @@ final class CameraReceiver: @unchecked Sendable {
     }
 
     /// Starts: the switch, the lock's reading and Sill Camera's readiness pushed in, the output's
-    /// callbacks set, the grace's tick every second.
+    /// callbacks set (the grace's tick: `keepTime`).
     func start(switchOn: Bool) {
         output.onApp = { [weak self] use in
             let app = use.map { CameraHostPolicy.AppUse(name: $0.name, width: $0.width, height: $0.height, fps: $0.fps) }
@@ -118,13 +127,27 @@ final class CameraReceiver: @unchecked Sendable {
             handle(.switchChanged(switchOn))
             handle(.readyChanged(output.ready))
             handle(.unlockedChanged(unlocked))
-            let t = DispatchSource.makeTimerSource(queue: queue)
-            t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
-            t.setEventHandler { [weak self] in self?.handle(.tick) }
-            t.resume()
-            timer = t
             output.start()
         }
+    }
+
+    /// The grace's tick, every second, only while there is something to count: a session, an offer, or what a device said
+    /// before its session. With no device connected Sill's camera wakes nothing.
+    private func keepTime() {
+        guard timer == nil, !policy.resting || !early.isEmpty else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            handle(.tick)
+            early.expire(at: now)
+            closeSecond()
+            guard policy.resting, early.isEmpty else { return }
+            timer?.cancel()
+            timer = nil
+        }
+        t.resume()
+        timer = t
     }
 
     // MARK: From the coordinator (the main actor): sessions, the trust list, the lock, the switch
@@ -142,12 +165,14 @@ final class CameraReceiver: @unchecked Sendable {
             keys[id] = key.map { Base64URL.encode($0) }
             paired[id] = isPaired
             handle(.joined(id, key: keys[id], paired: isPaired, name: name, away: away, reads: true))
+            for (message, connection, arrived) in early.take(oid, at: now) { take(message, from: connection, arrived: arrived) }
         }
     }
 
     func left(_ connection: NWConnection) {
         let oid = ObjectIdentifier(connection)
         queue.async { [self] in
+            _ = early.take(oid, at: now)
             guard let id = ids.removeValue(forKey: oid) else { return }
             handle(.left(id))
             connections[id] = nil; names[id] = nil; keys[id] = nil; paired[id] = nil
@@ -184,19 +209,20 @@ final class CameraReceiver: @unchecked Sendable {
     // MARK: From the network queue: kind 46
 
     /// A kind 46 from `connection`, with the lock's reading as it arrived. Never waits: past `maxBacklog`
-    /// bytes not yet dealt with, a frame is dropped here and counted.
+    /// bytes not yet dealt with, a frame is dropped here and counted, as is anything else but a small message
+    /// (MediaBacklog).
     func received(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
         let size = message.payload.count
         let taken = backlog.withLock { pending -> Bool in
-            guard pending + size <= Self.maxBacklog || message.payload.first != CameraMessage.typeFrame else { return false }
+            guard MediaBacklog.takes(size: size, pending: pending, most: Self.maxBacklog, sample: message.payload.first == CameraMessage.typeFrame,
+                                     small: CameraMessage.maxFormatPayload) else { return false }
             pending += size
             return true
         }
         guard taken else { Stats.shared.bump("cam.dropped.backlog"); return }
-        let oid = ObjectIdentifier(connection)
         queue.async { [self] in
             defer { backlog.withLock { $0 -= size } }
-            take(message, from: oid, arrived: arrived)
+            take(message, from: connection, arrived: arrived)
         }
     }
 
@@ -206,10 +232,29 @@ final class CameraReceiver: @unchecked Sendable {
 
     private func handle(_ event: CameraHostPolicy.Event) {
         apply(policy.handle(event, at: now))
+        keepTime()
     }
 
-    private func take(_ message: StreamMessage, from oid: ObjectIdentifier, arrived: LockPolicy.Reading) {
-        guard let id = ids[oid] else { Stats.shared.bump("cam.refused.unknown"); return }
+    /// The path's second: whether the app sees the device's picture, and if not, why, in one line.
+    private func closeSecond() {
+        let sight = output.sight()
+        let line = watch.second(policy.live.map { live in
+            CameraWatch.Second(app: live.app, device: live.device, asked: live.fps, arrived: second.arrived, kbps: second.bytes * 8 / 1000,
+                               decoded: second.decoded, handed: sight.handed, shows: sight.shows, why: sight.why, fitted: sight.fitted)
+        }, at: now)
+        second = (0, 0, 0)
+        if let line { print(line) }
+    }
+
+    private func take(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
+        guard let id = ids[ObjectIdentifier(connection)] else {
+            // Not a session yet (EarlyMessages): what it says of itself waits for `joined`.
+            let waits = early.hold((message, connection, arrived), from: ObjectIdentifier(connection), sample: message.payload.first == CameraMessage.typeFrame,
+                                   size: message.payload.count, small: CameraMessage.maxFormatPayload, at: now)
+            Stats.shared.bump(waits ? "cam.early" : "cam.refused.unknown")
+            keepTime()
+            return
+        }
         // Judged at the more restrictive of the reading as it arrived and the reading now (LockPolicy): what a
         // device sent while this Mac was locked never acts after the unlock.
         if case .refuse = LockPolicy.decide(.camera, arrived: arrived, now: gate.reading, paired: paired[id] ?? false) {
@@ -225,6 +270,8 @@ final class CameraReceiver: @unchecked Sendable {
             let r = policy.takesFrame(id, epoch: frame.epoch, at: now)
             apply(r.effects)
             guard r.take else { return }
+            second.arrived += 1
+            second.bytes += message.payload.count
             decode(frame, from: id, keyframe: message.isKeyframe, captured: message.timestamp)
         case .demand:
             Stats.shared.bump("cam.dropped.wrongWay")   // type 3 goes Mac → device only
@@ -251,6 +298,7 @@ final class CameraReceiver: @unchecked Sendable {
         guard status == noErr, let image else { failed(d, status: status); return }
         Stats.shared.bump("cam.decoded")
         decodedCount += 1
+        second.decoded += 1
         if liveSaid.map({ $0.session != d.session || $0.epoch != d.epoch }) ?? true {
             liveSaid = (d.session, d.epoch)
             let mbps = d.format.bitrate.map { String(format: ", %.1f Mbps", Double($0) / 1_000_000) } ?? ""
@@ -349,6 +397,10 @@ final class CameraDecoder: @unchecked Sendable {
             parameterSetSizes: ps.sets.map(\.count), nalUnitHeaderLength: Int32(ps.nalUnitHeaderLength),
             extensions: nil, formatDescriptionOut: &desc)
         guard status == noErr, let desc else { return .failure(OSStatusError(status)) }
+        // The picture these make must be the size the format says, whose bounds were checked: the parameter sets could
+        // else have this Mac decode pictures of any size (the security review of 2026-12-21, finding 10).
+        let size = CMVideoFormatDescriptionGetDimensions(desc)
+        guard Int(size.width) == format.width, Int(size.height) == format.height else { return .failure(OSStatusError(kVTVideoDecoderBadDataErr)) }
         let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: pixelFormat,
                                            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
         var spec: [CFString: Any] = [:]
@@ -414,27 +466,33 @@ final class CameraTestOutput: CameraOutput, @unchecked Sendable {
     init(hook: CameraTestHook.Hook) { self.hook = hook }
 
     func start() {
-        let t0 = DispatchTime.now()
-        for (at, step) in hook.script {
-            DispatchQueue.global().asyncAfter(deadline: t0 + at) { [weak self] in
-                guard let self else { return }
-                switch step {
-                case .on(let w, let h, let fps, let name):
-                    print("Test camera: \(name) opens Sill Camera at \(w)×\(h), \(fps) fps.")
-                    self.onApp?(CameraAppUse(name: name, width: w, height: h, fps: fps))
-                case .off:
-                    print("Test camera: no app uses Sill Camera.")
-                    self.onApp?(nil)
-                case .notReady:
-                    print("Test camera: Sill Camera not ready.")
-                    self.onReady?(false)
-                case .ready:
-                    print("Test camera: Sill Camera ready.")
-                    self.onReady?(true)
-                }
+        Self.play(hook.script) { [weak self] step in
+            guard let self else { return }
+            switch step {
+            case .on(let w, let h, let fps, let name):
+                print("Test camera: \(name) opens Sill Camera at \(w)×\(h), \(fps) fps.")
+                self.onApp?(CameraAppUse(name: name, width: w, height: h, fps: fps))
+            case .off:
+                print("Test camera: no app uses Sill Camera.")
+                self.onApp?(nil)
+            case .notReady:
+                print("Test camera: Sill Camera not ready.")
+                self.onReady?(false)
+            case .ready:
+                print("Test camera: Sill Camera ready.")
+                self.onReady?(true)
             }
         }
     }
+
+    /// The hook's script, each step at its time from now.
+    static func play(_ script: [(at: Double, step: CameraTestHook.Step)], _ step: @escaping (CameraTestHook.Step) -> Void) {
+        let t0 = DispatchTime.now()
+        for entry in script { DispatchQueue.global().asyncAfter(deadline: t0 + entry.at) { step(entry.step) } }
+    }
+
+    /// This one only counts: it says nothing of what an app sees (CameraTestApp does).
+    func sight() -> CameraSight { CameraSight() }
 
     func feedChanged(_ show: CameraShow) {
         let words: String
@@ -453,9 +511,9 @@ final class CameraTestOutput: CameraOutput, @unchecked Sendable {
         if !Self.writePNG(image, to: url) { print("Test camera: could not write \(url.path).") }
     }
 
-    /// A BGRA pixel buffer as a PNG.
-    static func writePNG(_ image: CVPixelBuffer, to url: URL) -> Bool {
-        guard CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA else { return false }
+    /// A pixel buffer as a PNG: BGRA as it is, anything else (an app's NV12) through a pixel transfer first.
+    static func writePNG(_ picture: CVPixelBuffer, to url: URL) -> Bool {
+        guard let image = bgra(picture) else { return false }
         CVPixelBufferLockBaseAddress(image, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(image) else { return false }
@@ -467,5 +525,14 @@ final class CameraTestOutput: CameraOutput, @unchecked Sendable {
               let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return false }
         CGImageDestinationAddImage(dest, cg, nil)
         return CGImageDestinationFinalize(dest)
+    }
+
+    private static func bgra(_ picture: CVPixelBuffer) -> CVPixelBuffer? {
+        if CVPixelBufferGetPixelFormatType(picture) == kCVPixelFormatType_32BGRA { return picture }
+        var made: CVPixelBuffer?, transfer: VTPixelTransferSession?
+        guard CVPixelBufferCreate(nil, CVPixelBufferGetWidth(picture), CVPixelBufferGetHeight(picture), kCVPixelFormatType_32BGRA, nil, &made) == kCVReturnSuccess,
+              VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer) == noErr, let image = made, let session = transfer,
+              VTPixelTransferSessionTransferImage(session, from: picture, to: image) == noErr else { return nil }
+        return image
     }
 }

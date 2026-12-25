@@ -16,6 +16,8 @@ import SillAudio
 /// no device finds: `SILL_TEST_AUDIO_CHUNK=1024` makes 1024-frame chunks every 21.3 ms (the 512-frame
 /// packets, headless); `SILL_TEST_AUDIO_PAUSE=S@T[,S@T…]` makes nothing for S seconds from T seconds
 /// after the tone starts, then goes on from where the clock is (a gap: a new segment);
+/// `SILL_TEST_AUDIO_SILENT=S@T[,S@T…]` keeps the chunks coming with every sample zero for S seconds from T seconds on, as
+/// an app that plays nothing does (AudioQuiet);
 /// `SILL_TEST_AUDIO_END=S[,S…]` ends the n-th start of a tone in this process by itself S seconds after
 /// it starts, as the system stops a capture (0: that start fails, as "Start stream fail" does), and the
 /// starts after the list run on: the pipeline's own retry, headless (issue #365). Each prints one line
@@ -30,6 +32,7 @@ final class SyntheticAudio: AudioSource, @unchecked Sendable {   // its state is
     private let pitch: Double
     private let chunkFrames: Int
     private let pauses: [(at: Double, seconds: Double)]
+    private let silences: [(at: Double, seconds: Double)]
     /// SILL_TEST_AUDIO_END's seconds, one for each start of a tone in this process, in order.
     private let ends: [Double]
     private let testLines: [String]
@@ -66,22 +69,24 @@ final class SyntheticAudio: AudioSource, @unchecked Sendable {   // its state is
             }
         }
         chunkFrames = chunk
-        var pauses: [(Double, Double)] = []
-        if let raw = env["SILL_TEST_AUDIO_PAUSE"], !raw.isEmpty {
-            let parsed = raw.split(separator: ",").map { part -> (Double, Double)? in
+        func spells(_ key: String, _ does: String) -> [(at: Double, seconds: Double)] {
+            guard let raw = env[key], !raw.isEmpty else { return [] }
+            let parsed = raw.split(separator: ",").map { part -> (at: Double, seconds: Double)? in
                 let p = part.split(separator: "@")
                 guard p.count == 2, let s = Double(p[0]), let t = Double(p[1]), s > 0, s.isFinite, t >= 0, t.isFinite else { return nil }
-                return (t, s)
+                return (at: t, seconds: s)
             }
             if parsed.contains(where: { $0 == nil }) {
-                lines.append("SILL_TEST_AUDIO_PAUSE=\(raw) ignored: S@T[,S@T…], seconds.")
-            } else {
-                pauses = parsed.compactMap { $0 }.sorted { $0.0 < $1.0 }
-                lines.append("Test audio: the tone pauses " + pauses.map { "\(Self.seconds($0.1)) s at \(Self.seconds($0.0)) s" }.joined(separator: ", ")
-                             + " (SILL_TEST_AUDIO_PAUSE).")
+                lines.append("\(key)=\(raw) ignored: S@T[,S@T…], seconds.")
+                return []
             }
+            let spells = parsed.compactMap { $0 }.sorted { $0.at < $1.at }
+            lines.append("Test audio: the tone \(does) " + spells.map { "\(Self.seconds($0.seconds)) s at \(Self.seconds($0.at)) s" }.joined(separator: ", ")
+                         + " (\(key)).")
+            return spells
         }
-        self.pauses = pauses.map { (at: $0.0, seconds: $0.1) }
+        pauses = spells("SILL_TEST_AUDIO_PAUSE", "pauses")
+        silences = spells("SILL_TEST_AUDIO_SILENT", "is silent")
         var ends: [Double] = []
         if let raw = env["SILL_TEST_AUDIO_END"], !raw.isEmpty {
             let parsed = raw.split(separator: ",").map { Double($0).flatMap { $0 >= 0 && $0.isFinite ? $0 : nil } }
@@ -167,8 +172,10 @@ final class SyntheticAudio: AudioSource, @unchecked Sendable {   // its state is
             nextFrame = Int(((now - hostAtFrame0) * Self.sampleRate).rounded(.up))
         }
         while hostAtFrame0 + Double(nextFrame + chunkFrames) / Self.sampleRate <= now {
-            let chunk = PCMChunk(samples: tone.samples(from: nextFrame, frames: chunkFrames), channels: 2,
-                                 sampleRate: Self.sampleRate, hostTime: hostAtFrame0 + Double(nextFrame) / Self.sampleRate)
+            let at = Double(nextFrame) / Self.sampleRate
+            let silent = silences.contains { at >= $0.at && at < $0.at + $0.seconds }
+            let chunk = PCMChunk(samples: silent ? [Float](repeating: 0, count: chunkFrames * 2) : tone.samples(from: nextFrame, frames: chunkFrames),
+                                 channels: 2, sampleRate: Self.sampleRate, hostTime: hostAtFrame0 + Double(nextFrame) / Self.sampleRate)
             nextFrame += chunkFrames
             onPCM?(chunk)
         }

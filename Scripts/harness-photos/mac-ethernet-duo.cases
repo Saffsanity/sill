@@ -1,0 +1,12 @@
+# Stats for Nerds' Network row with the Mac's end of the session (2026-12-22, docs/steps/2026-12-22-prefer-ethernet.md):
+# "Wi‑Fi, to the Mac’s Ethernet" on the iPhone Duo open, as a book, closed upright and on its side, and an iPhone upright,
+# with a Mac that says nothing beside it; the strip, which names this device's own link alone. The agents' Duo (iOS 27.1).
+#   Scripts/harness-photos.sh Scripts/harness-photos/mac-ethernet-duo.cases
+flat-side-panel     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac ethernet
+flat-side-before    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full
+flat-side-strip     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats compact -SillStatsMac ethernet
+book-panel          -SillLayout 951x669 -SillHinge half --pose=book -SillStats full -SillStatsMac ethernet
+cover-up-panel      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillStats full -SillStatsMac ethernet
+cover-side-panel    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillStats full -SillStatsMac ethernet
+phone-up-panel      -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillStats full -SillStatsMac ethernet
+panel-light         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillStatsMac ethernet --appearance=light

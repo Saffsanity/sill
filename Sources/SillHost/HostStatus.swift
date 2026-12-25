@@ -63,6 +63,8 @@ package struct HostStatusSnapshot: Equatable {
         /// Its microphone is Sill Microphone's input now (MicrophoneReceiver: the holder, while an app records from
         /// it). The menu's line and its row say so (StatusText).
         package var microphone: Bool
+        /// The Mac refuses its microphone for a minute (MicrophonePolicy.Host.refusedFor): the menu says so.
+        package var microphoneRefused = false
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -120,6 +122,8 @@ package struct HostStatusSnapshot: Equatable {
     }
 
     package var network: Network = .starting
+    /// The last Connection Test with a device (docs/connection-test-plan.md), for Settings › Devices.
+    package var connectionTest: ConnectionTestNote?
     package var devices: [Device] = []
     package var stream: Stream?
     /// Frames the encoder put out in the last stats second (the stats line's `enc.out`).
@@ -152,6 +156,9 @@ package struct HostStatusSnapshot: Equatable {
     package var sillDisplay: SillDisplay?
     /// The Virtual Desktop: whether this Mac can make it now and why not, and whether the Desktop shows it (phase 2b).
     package var virtualDesktop = VirtualDesktop()
+    /// HDR (HDRPolicy): whether this Mac can stream it, and what it does now.
+    package var hdrAvailable = false
+    package var hdr = HDRState()
     /// The guard for #380 holds (DisplayMakeGuard): Sill stopped while making a display two runs in a row, and makes none
     /// by itself until the person chooses Try Again in Settings › Virtual Display.
     package var displayMakeHeld = false
@@ -189,12 +196,14 @@ package struct HostStatusSnapshot: Equatable {
         package init(id: ObjectIdentifier, transfer: FilesMenu.Transfer) { self.id = id; self.transfer = transfer }
     }
 
-    /// A device Sill's menu may send files to.
+    /// A device Sill's menu may send files to: its connection as the menu shows it, and its paired key, which says whose
+    /// the files are if the connection is another by the time they are chosen (FilesMenu.route).
     package struct FileTarget: Equatable {
         package let id: ObjectIdentifier
+        package let key: Data
         package var name: String
 
-        package init(id: ObjectIdentifier, name: String) { self.id = id; self.name = name }
+        package init(id: ObjectIdentifier, key: Data, name: String) { self.id = id; self.key = key; self.name = name }
     }
     /// The Mac's sound while it is wanted (Send Audio on, something streams, a device plays it); nil
     /// otherwise.
@@ -202,12 +211,17 @@ package struct HostStatusSnapshot: Equatable {
     /// Sill Microphone's setup (SillMicrophoneFeed, MicrophoneSetup): Sill.app's Settings and Permissions show it;
     /// nil on a host without the feed (the CLI, a test host).
     package var microphoneSetup: MicrophoneSetup.State?
+    /// What Settings says of Sill Microphone's sound when it keeps stopping (MicrophoneSetup.Copy.restless); nil otherwise.
+    package var microphoneTrouble: String?
     /// What the macOS firewall does to devices connecting to this host (FirewallRule), as last asked:
     /// at launch, when the listener comes up, when Sill.app's menu or Settings › General opens, when a
     /// device gets in while it said none could. Nil before the first answer. While it blocks them,
     /// Settings › General shows why with the Terminal command that unblocks Sill, and the menu says
     /// "Devices Can’t Connect".
     package var firewall: FirewallRule.Verdict?
+    /// Direct Wireless Connection is on and rests, because a device is connected another way (DirectRest): the
+    /// menu's subtitle under its item.
+    package var directResting = false
     /// Lock this Mac when the last device leaves (PrivacyLock; docs/privacy-mode-plan.md, part 1): Settings › Devices'
     /// warning under the switch, and whether a wait runs, for Sill.app's App Nap hold.
     package var privacyLock = PrivacyLockStatus()
@@ -299,9 +313,10 @@ package struct PrivacyLockStatus: Equatable {
     /// A wait after the last device left, or a lock's confirmation, runs: Sill.app holds App Nap off meanwhile, so
     /// the wait's ticks keep their time.
     package var pending = false
-    /// This Mac had no display to type its password at when Sill last looked (rule 10, issue #298).
-    package var noDisplay = false
-    /// Why the last lock Sill asked for did not happen, in Settings' words; nil once one did, and before any.
+    /// Why this Mac had no display a device could type its password at when Sill last looked (rule 10, issue #298); nil
+    /// when it had one.
+    package var noDisplay: PrivacyPolicy.NoDisplay?
+    /// Why the last lock did not happen, in Settings' words; nil once one did, and before any.
     package var failure: String?
 
     package init() {}
@@ -454,4 +469,13 @@ package final class HostStatus {
         change(&next)
         if next != snapshot { snapshot = next; onChange?() }
     }
+}
+
+/// A Connection Test's result and the name Sill for Mac shows for the device it was with. The name stays on this Mac.
+package struct ConnectionTestNote: Codable, Equatable {
+    package var report: ConnectionTest.Report
+    package var device: String
+    /// Where Sill.app keeps the last one (UserDefaults).
+    static let key = "Sill.connectionTest"
+    package init(report: ConnectionTest.Report, device: String) { self.report = report; self.device = device }
 }

@@ -22,6 +22,8 @@ struct StatusPresentation: Equatable {
             case allowScreenRecording, allowAccessibility, showRemoteAccess, showDevices
             /// Settings › General, where the macOS firewall's line has the command that unblocks Sill.
             case showGeneral
+            /// Settings › Streaming, where Sill Camera's line says what to do.
+            case showStreaming
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
             /// a window opened on the Mac, asked by that device (its paired-style name).
             case pairingRequest(name: String, showing: Bool)
@@ -43,6 +45,8 @@ struct StatusPresentation: Equatable {
     var virtualDisplayNote: String
     /// Under the menu's Virtual Desktop item (phase 2b): off, on, shown on a device, or why it cannot be made.
     var virtualDesktopNote: String
+    /// Under the menu's Direct Wireless Connection item: what it does and costs, or that it rests (DirectWirelessWords).
+    var directWirelessNote = DirectWirelessWords.menuSubtitle(resting: false)
     var tooltip: String
     var accessibilityLabel: String
     /// The name devices see this Mac as, once Bonjour has registered it.
@@ -89,7 +93,7 @@ enum StatusText {
     /// `virtualDesktopOn`: the Virtual Desktop's switch (HostConfig.virtualDesktop), for its menu item's subtitle.
     static func present(snapshot s: HostStatusSnapshot, permissions: PermissionState,
                         startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false,
-                        pairingWindowShown: Bool = false) -> StatusPresentation {
+                        camera: CameraExtensionState = .off(installed: false), pairingWindowShown: Bool = false) -> StatusPresentation {
         let (header, explanation) = headline(s, permissions, startupError, hasCoordinator)
         // A device recording the stream (#284) is said first, whatever else the headline says (test
         // pattern mode and Screen Recording off included): the one thing #284 asks the Mac to say.
@@ -140,13 +144,18 @@ enum StatusText {
         if let firewallBlocks {
             attention.append(.init(title: "Devices Can’t Connect", subtitle: firewallBlocks, action: .showGeneral))
         }
+        // Sill Camera, which macOS did not start (docs/camera-plan.md §25).
+        let cameraNotice = CameraExtensionPolicy.menuNotice(camera)
+        if let cameraNotice {
+            attention.append(.init(title: cameraNotice.title, subtitle: cameraNotice.subtitle, action: .showStreaming))
+        }
 
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
-        // waiting to pair, a closed home door and a firewall that blocks Sill need the user too; an
+        // waiting to pair, a closed home door, a firewall that blocks Sill and a Sill Camera that didn't start need the user too; an
         // older device is only news.
         let glyph: StatusGlyph.State
         if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
-            || firewallBlocks != nil
+            || firewallBlocks != nil || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
         } else if s.stream != nil {
@@ -164,10 +173,11 @@ enum StatusText {
                                   source: sourceRow(s), devices: s.devices.flatMap { [deviceRow($0)] + cameraRow($0) }, attention: attention,
                                   virtualDisplayNote: virtualDisplayNote(s),
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
+                                  directWirelessNote: DirectWirelessWords.menuSubtitle(resting: s.directResting),
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
-                                  fileTargets: s.fileTargets.map { .init(id: $0.id, name: shortName($0.name)) },
+                                  fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
                                   files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
     }
 
@@ -324,9 +334,11 @@ enum StatusText {
     }
 
     /// Under the header while a device's microphone is Sill Microphone's input (`Device.microphone`): "Sill
-    /// Microphone hears iPad."; nil while none is.
+    /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
     static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
-        guard let d = s.devices.first(where: \.microphone) else { return nil }
+        guard let d = s.devices.first(where: \.microphone) else {
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+        }
         return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
     }
 
@@ -477,6 +489,7 @@ enum StatusText {
     private static func word(_ route: ClientLink.Route) -> String {
         switch route {
         case .wired: return "Wired"
+        case .ethernet: return "Ethernet"
         case .wifi: return "Wi\u{2011}Fi"
         case .direct: return "Direct"
         }

@@ -362,8 +362,8 @@ check(row({ $0.list = 0; $0.state = S(state: S.off) }) == .shown(enabled: false,
 check(row({ $0.list = 0; $0.state = S(state: S.notReady) }) == .shown(enabled: false, footnote: "Set up Sill Microphone in Sill’s settings on Studio to use this."),
       "Sill Microphone not set up")
 check(row({ $0.state = S(state: S.unpaired) }) == .shown(enabled: false, footnote: "Pair this iPad with Studio to use its microphone there."), "unpaired")
-check(row({ $0.state = S(state: S.refused) }) == .shown(enabled: true, footnote: "Studio stopped taking this iPad’s microphone for a minute."), "refused")
-check(row({ _ in }) == .shown(enabled: true, footnote: "Turn this on to use this iPad’s microphone on Studio: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes."),
+check(row({ $0.state = S(state: S.refused) }) == .shown(enabled: true, footnote: "Studio stopped taking this iPad’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."), "refused")
+check(row({ _ in }) == .shown(enabled: true, footnote: "Turn this on to use this iPad’s microphone on Studio: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."),
       "off, the Mac ready")
 check(row({ $0.state = S(state: S.another, codecs: ["aac-eld"], device: "iPhone") }) == .shown(enabled: true, footnote: "Studio is using iPhone’s microphone. Turn this on to use this iPad’s instead."),
       "off, another device's in use")
@@ -380,7 +380,27 @@ check(row({ $0.switchOn = true; $0.state = S(state: "later", codecs: ["aac-eld"]
       "an unknown state reads as off")
 check(P.Copy.rowTitle == "Share Microphone" && P.Copy.rowSpoken(mac: "Studio", device: "iPad") == "Send this iPad’s microphone to Studio", "the row's title and VoiceOver")
 check(P.Copy.openSettings == "Open Settings", "the button")
-check(P.Copy.light == "Microphone" && P.Copy.lightSpoken(mac: "Studio") == "Studio hears this microphone", "the sign over the stream")
+check(P.Copy.keySpoken(on: false, heard: false, mac: "Studio") == "Off" && P.Copy.keySpoken(on: true, heard: false, mac: "Studio") == "On"
+      && P.Copy.keySpoken(on: true, heard: true, mac: "Studio") == "On. Studio hears this microphone.", "Mic in the key row, its state spoken")
+/// Mic in the key row, for a paired device at a Mac that takes it (its list's 1), changed as `edit` has it.
+func key(_ edit: (inout P.Device) -> Void = { _ in }) -> Bool {
+    var d = P.Device()
+    d.connected = true
+    d.list = MicrophoneCodec.generation
+    d.state = S(state: S.idle, codecs: ["aac-eld"])
+    edit(&d)
+    return P.offersKey(d)
+}
+check(key() && key { $0.switchOn = true }, "the key while the Mac takes it, Share Microphone off or on")
+check(key { $0.state = nil } && key { $0.state = S(state: S.inUse, codecs: ["aac-eld"]) }
+      && key { $0.state = S(state: S.another, codecs: ["aac-eld"], device: "iPhone") } && key { $0.state = S(state: S.refused) },
+      "before kind 16 says anything, in use, another device's, and while the Mac rests from it")
+check(key { $0.permission = .denied }, "the permission refused: the key is there, its tap says why")
+check(!key { $0.permission = .denied; $0.list = 0 }, "but not at a Mac whose switch is off")
+check(!key { $0.list = 0 } && !key { $0.list = nil } && !key { $0.state = S(state: S.off) } && !key { $0.state = S(state: S.notReady) }
+      && !key { $0.state = S(state: S.unpaired) } && !key { $0.state = S(state: "later") },
+      "none with the Mac's switch off, an older Mac, Sill Microphone not set up, an unpaired device, a state this build does not know")
+check(!key { $0.connected = false } && !key { $0.locked = true }, "none without a session or at a locked Mac")
 
 // MARK: - The Mac's rule
 
@@ -396,7 +416,7 @@ func states(_ fx: [H.Effect]) -> [Int: S?] {
 func lines(_ fx: [H.Effect]) -> [String] { fx.compactMap { if case .line(let l) = $0 { return l } else { return nil } } }
 func playout(_ fx: [H.Effect]) -> H.Effect? { fx.last { if case .playout = $0 { return true }; if case .noPlayout = $0 { return true }; return false } }
 
-check(H.grace == 10 && H.maxOffersPerSecond == 10 && H.maxEpochsPerMinute == 6 && H.maxSoundPerSecond == 1.5 && H.soundWindow == 2
+check(H.grace == 10 && H.maxOffersPerSecond == 10 && H.maxEpochsPerMinute == 30 && H.maxSoundPerSecond == 1.5 && H.soundWindow == 2
       && H.refusedFor == 60 && H.silenceAfter == 2 && H.refusalLineSpacing == 60, "the Mac's limits")
 var h = H()
 var fx = h.handle(.joined(1, key: "kA", paired: true, name: "iPad"), at: 0)
@@ -478,6 +498,19 @@ _ = g.handle(.joined(5, key: "kA", paired: true, name: "iPad"), at: 11.95)
 fx = g.handle(.format(5, F()), at: 11.95)
 check(g.holder == "kA" && g.wanted(5, at: 12) && states(fx)[5] == .some(S(state: S.inUse, codecs: ["aac-eld"])), "a reconnect within the grace keeps it, without a claim")
 _ = g.handle(.tick, at: 30)
+// Nothing to count without a session or an offer: the Mac's side then keeps no time (`resting`).
+do {
+    var q = H(); ready(&q)
+    _ = q.handle(.appChanged(true), at: 0)
+    check(q.resting, "no device: at rest, an app using Sill Microphone or not")
+    _ = q.handle(.joined(1, key: "kA", paired: true, name: "iPad"), at: 1)
+    check(!q.resting, "a session: its limits and silences are counted")
+    _ = q.handle(.format(1, F(claim: true)), at: 1)
+    _ = q.handle(.left(1), at: 2)
+    check(!q.resting, "gone with its offer standing: the grace is counted")
+    _ = q.handle(.tick, at: 13)
+    check(q.resting && q.holder == nil, "the grace over: at rest again")
+}
 check(g.holder == "kA", "and the grace is over for nobody")
 // An end from a session that no longer says the offer (the old connection of a move, a window no longer
 // chosen) ends nothing.
@@ -573,15 +606,33 @@ check(lim.refusal(1, at: 60.6) == nil && states(fx)[1] == .some(S(state: S.idle,
 var ep = H(); ready(&ep); _ = ep.handle(.appChanged(true), at: 0)
 _ = ep.handle(.joined(1, key: "k", paired: true, name: "iPad"), at: 0)
 _ = ep.handle(.format(1, F(claim: true)), at: 0)
-for i in 0..<6 { _ = ep.handle(.format(1, epoch(i)), at: Double(i) * 5) }
-check(ep.refusal(1, at: 30) == nil, "six epochs a minute: taken")
-fx = ep.handle(.format(1, epoch(6)), at: 30)
-check(ep.refusal(1, at: 30) == .refused && lines(fx) == ["Microphone: iPad started more than 6 recordings in a minute: refused for a minute."], "the seventh: refused")
+for i in 0..<30 { _ = ep.handle(.format(1, epoch(i)), at: Double(i)) }
+check(ep.refusal(1, at: 30) == nil, "thirty epochs a minute: taken")
+fx = ep.handle(.format(1, epoch(30)), at: 30)
+check(ep.refusal(1, at: 30) == .refused && lines(fx) == ["Microphone: iPad started more than 30 recordings in a minute: refused for a minute."], "the thirty-first: refused")
+// 2026-12-22: the minute over, the device offers again (a plain offer, no epoch). Judged by the epochs that had led to the
+// refusal, it was refused for another minute, and so on for as long as the session lasted.
+_ = ep.handle(.tick, at: 90)
+check(ep.refusal(1, at: 90) == nil, "the minute over: idle")
+fx = ep.handle(.format(1, F(claim: true)), at: 90.2)
+check(ep.refusal(1, at: 90.2) == nil && ep.holder != nil && lines(fx).allSatisfy { !$0.contains("refused") }, "its next offer is taken, not refused again: \(lines(fx))")
+fx = ep.handle(.format(1, epoch(40)), at: 90.4)
+check(ep.refusal(1, at: 90.4) == nil && ep.takesPackets(1, epoch: 40, packets: 10, framesPerPacket: 480, at: 90.6).take, "and its recording is heard")
+// A device refused for its epochs that offers the moment it may, whatever the moment: always taken.
+for wait in [60.0, 60.001, 60.5, 61, 75, 119, 600] {
+    var again = H(); ready(&again); _ = again.handle(.appChanged(true), at: 0)
+    _ = again.handle(.joined(1, key: "k", paired: true, name: "iPad"), at: 0)
+    for i in 0...30 { _ = again.handle(.format(1, epoch(i)), at: Double(i) * 0.2) }      // the loop: five a second
+    check(again.refusal(1, at: 6) == .refused, "31 epochs in 6 s: refused")
+    _ = again.handle(.tick, at: 6 + wait)
+    _ = again.handle(.format(1, F(claim: true)), at: 6 + wait)
+    check(again.refusal(1, at: 6 + wait) == nil, "\(wait) s later an offer is taken")
+}
 var ep2 = H(); ready(&ep2); _ = ep2.handle(.appChanged(true), at: 0)
 _ = ep2.handle(.joined(1, key: "k", paired: true, name: "iPad"), at: 0)
 _ = ep2.handle(.format(1, F(claim: true)), at: 0)
-for i in 0..<7 { _ = ep2.handle(.format(1, epoch(i)), at: Double(i) * 10.1) }
-check(ep2.refusal(1, at: 61) == nil, "seven epochs over more than a minute: taken")
+for i in 0..<31 { _ = ep2.handle(.format(1, epoch(i)), at: Double(i) * 2.01) }
+check(ep2.refusal(1, at: 61) == nil, "thirty-one epochs over more than a minute: taken")
 // Sound: 1.5 s a second over 2 s, at the edge.
 var snd = H(); ready(&snd); _ = snd.handle(.appChanged(true), at: 0)
 _ = snd.handle(.joined(1, key: "k", paired: true, name: "iPad"), at: 0)

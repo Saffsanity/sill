@@ -141,6 +141,8 @@ MUTANTS = [
     ("Desktop steps with one screen", "if features.desktopStops < 2 {", "if features.desktopStops < 1 {"),
     ("Desktop never steps", "if features.desktopStops < 2 {", "if true {"),
     ("the Virtual Desktop's stop not named", "} else if features.virtualDesktopStop {", "} else if false {"),
+    ("the Virtual Desktop first unless said", "    var virtualDesktopFirst = false\n", "    var virtualDesktopFirst = true\n"),
+    ("the Virtual Desktop always last", 'features.virtualDesktopFirst ? "first" : "last"', '"last"'),
     ("Desktop's tap under VoiceOver", 'let again = voiceOver ? "choose it again" : "tap it again"', 'let again = "tap it again"'),
     ("a phone's bar hint without Menus while it shows", 'case .phone: hint = features.menus ? "Under the picture: Desktop in the first row, the windows and Menus in the second."',
      'case .phone: hint = features.menus && false ? "Under the picture: Desktop in the first row, the windows and Menus in the second."'),

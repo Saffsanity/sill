@@ -15,7 +15,8 @@ struct FilesShared: Equatable {
 }
 
 // Files and photos, this device's side of the session (docs/files-plan.md §8): the Mac's word (`files` in its
-// window list, `sessionPaired` in kind 16) decides what the Files rows offer (FilePolicy.deviceOffers); the rows'
+// window list, `sessionPaired` in kind 16, read through MacTrust.heard: never paired unless this device's own record
+// says it paired with this very Mac) decides what the Files rows offer (FilePolicy.deviceOffers); the rows'
 // pickers, a file shared into Sill and the share sheet's question hand sources to DeviceFiles, which sends them
 // on the session's connection; its snapshots come back here for the chip, the rows, VoiceOver, the background
 // task that lets a transfer outlast Sill leaving the screen for a while, the device's auto-lock and the moves a
@@ -78,9 +79,78 @@ extension StreamClient {
 
     /// The line under the switch, nil where the row is not shown (the CLI, nothing of the Mac's yet).
     var syncState: SyncCopy.DeviceState? {
-        SyncCopy.deviceState(on: Self.syncFolderOn, hostSync: hostSync, hostVersion: hostVersion, syncs: syncs, running: syncStatus.running,
+        SyncCopy.deviceState(on: Self.syncFolderOn, hostSync: hostSync, hostVersion: hostVersion,
+                             paired: settings.host?.sessionPaired != false, syncs: syncs, running: syncStatus.running,
                              lastRefusal: syncStatus.refusal, skipped: syncStatus.skipped, unreadable: syncStatus.unreadable,
                              unread: syncStatus.unread)
+    }
+
+    // MARK: The Sill Folder's notices (docs/files-sync-plan.md §12)
+
+    /// This device's switch, Show Sync Notices, under Sync the Sill Folder: on unless turned off (Noah, 2026-12-22: "When a
+    /// sync event happens, show a notification on the screen"). With it on, a line in the chips' corner says what the Mac
+    /// changed in the folder. The device's own preference, never sent; read at each event.
+    static let syncNoticesKey = "Sill.syncNotices"
+    static var syncNoticesOn: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: syncNoticesKey) == nil || defaults.bool(forKey: syncNoticesKey)
+    }
+
+    /// Under it, Include This iPhone’s Changes: off unless turned on. With it on, a line also says when a change made on this
+    /// device has reached the Mac.
+    static let syncOwnNoticesKey = "Sill.syncOwnNotices"
+    static var syncOwnNoticesOn: Bool { UserDefaults.standard.bool(forKey: syncOwnNoticesKey) }
+
+    /// No other chip has the corner, and Sill is on the screen: a notice of the folder's may come up there.
+    private var syncNoticeHasPlace: Bool {
+        clipboardAppActive && !FileChip.transferShows(self) && !clipboardChip && clipboardNote == nil && recordingNote == nil
+    }
+
+    /// Tells the board (SyncNotices.Board) what happened, by the switches as they are, and shows what it says now; it is
+    /// looked at again at the time it names.
+    func tellSyncBoard(_ change: (inout SyncNotices.Board, Double) -> Void = { _, _ in }) {
+        #if DEBUG
+        if syncNoticeHeld { return }
+        #endif
+        let now = ProcessInfo.processInfo.systemUptime
+        syncBoard.set(on: Self.syncNoticesOn, own: Self.syncOwnNoticesOn)
+        change(&syncBoard, now)
+        syncBoardLook?.cancel()
+        syncBoardLook = nil
+        let again = syncBoard.look(now: now, free: syncNoticeHasPlace, mac: macWord, device: Self.deviceWord)
+        if syncNotice != syncBoard.shown {
+            #if DEBUG
+            if let n = syncBoard.shown, n.id != syncNotice?.id { print("sync notice: \(n.text)" + (n.detail.map { " " + $0 } ?? "")) }
+            #endif
+            syncNotice = syncBoard.shown
+        }
+        guard let again else { return }
+        let work = DispatchWorkItem { [weak self] in self?.tellSyncBoard() }
+        syncBoardLook = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, again - now), execute: work)
+    }
+
+    /// The chip with notice `id` came on the screen, or left it: its time runs only while it is there and Sill is active.
+    /// VoiceOver hears it as it first comes.
+    func syncNoticeSeen(_ id: Int, _ onScreen: Bool) {
+        if onScreen { syncNoticeOnScreen = id } else if syncNoticeOnScreen == id { syncNoticeOnScreen = nil }
+        if onScreen, syncNoticeSpoken != id, let n = syncNotice, n.id == id {
+            syncNoticeSpoken = id
+            UIAccessibility.post(notification: .announcement, argument: n.spoken)
+        }
+        tellSyncBoard { [active = clipboardAppActive] in $0.seen(id, onScreen && active, now: $1) }
+    }
+
+    /// Sill came to the front, or left it: the notice's time with it.
+    func syncNoticeAppChanged(active: Bool) {
+        guard let id = syncNoticeOnScreen else { return }
+        tellSyncBoard { $0.seen(id, active, now: $1) }
+    }
+
+    /// The person hid the line that follows files on their way here; they keep coming.
+    func hideSyncNotice() {
+        tellSyncBoard { board, _ in board.hide() }
+        noteAction()
     }
 
     // MARK: Files from the Mac
@@ -126,7 +196,8 @@ extension StreamClient {
         fileIn = s
         fileInExpiry?.cancel()
         fileInExpiry = nil
-        let newPhase = was?.serial != s.serial || !Self.samePhase(was?.phase, s.phase)
+        // Get Files waiting on the Mac, then in this picture, is said again: where to look changed.
+        let newPhase = was?.serial != s.serial || !Self.samePhase(was?.phase, s.phase) || was?.inPicture != s.inPicture && s.phase == .picking
         if newPhase, let words = DeviceFilesCopy.incomingAnnouncement(s, mac: macWord, device: Self.deviceWord) {
             UIAccessibility.post(notification: .announcement, argument: words)
         }
@@ -303,6 +374,7 @@ extension StreamClient {
         hostFiles = nil
         hostSync = nil
         updateFilesContext()
+        tellSyncBoard { board, _ in board.clear() }
         lastFileProgressAt = nil
     }
 

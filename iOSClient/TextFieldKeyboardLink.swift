@@ -1,0 +1,198 @@
+import StreamProtocol
+import SwiftUI
+
+/// What the session tells Keyboard for Text Fields (`StreamClient.onTextField`).
+enum TextFieldEvent {
+    /// The Mac's kind 64.
+    case focus(TextFocus)
+    /// The person clicked on the Mac, at a fraction of the picture (nil where it is not known).
+    case click(CGPoint?)
+    /// The person pressed Spotlight here, which opens or closes it on the Mac (KeyChord.spotlight).
+    case spotlight
+}
+
+/// Keyboard for Text Fields on the stream screen (TextFieldKeyboard has the rule): the InputOverlayProxy's, so one per
+/// stream screen, outliving a rotation. It hears the session through `took`, the keyboard's own changes from the proxy, and
+/// brings the keyboard up and puts it away through it, the way the Keyboard button does. Main thread.
+final class TextFieldKeyboardLink: ObservableObject {
+    /// How far down the picture's pane the field last tapped is, in points, while the cursor is in it or the keyboard up
+    /// (TextFieldLift).
+    @Published private(set) var tapped: Double?
+    /// Where the app's window begins on the screen, as of the last click (an iPad's window beside another): the keyboard's
+    /// frame is the screen's.
+    private(set) var window = CGPoint.zero
+    private var clicked: Double?
+    private unowned let proxy: InputOverlayProxy
+    private(set) var rule = TextFieldKeyboard()
+    /// Full Screen has the controls hidden, and the keyboard with them (StreamScreen).
+    var fullScreen = false
+    private var due: DispatchWorkItem?
+
+    init(_ proxy: InputOverlayProxy) { self.proxy = proxy }
+
+    private var situation: TextFieldKeyboard.Situation {
+        .init(switchOn: StreamClient.textFieldKeyboardOn, hardwareKeyboard: proxy.policy.attached,
+              open: !proxy.policy.takers.isEmpty, fullScreen: fullScreen)
+    }
+
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    func took(_ event: TextFieldEvent) {
+        switch event {
+        case .focus(let focus):
+            if focus.tap == true { tapped = clicked } else if !focus.editable, !rule.up { tapped = nil }
+            act(rule.heard(inField: focus.editable, tap: focus.tap == true, at: Self.now, situation))
+        case .click(let place):
+            clicked = place.flatMap(down)
+            rule.click()
+        case .spotlight: act(rule.spotlight(situation))
+        }
+        wait()
+    }
+
+    /// How far down the pane a fraction of the picture is drawn now (the input view fills the pane, and the picture may be
+    /// zoomed in it).
+    private func down(_ place: CGPoint) -> Double? {
+        guard let view = proxy.view else { return nil }
+        let picture = HEVCDisplayView.videoRect(in: view.bounds, videoSize: view.videoSize, screenScale: view.window?.screen.scale)
+        guard !picture.isEmpty else { return nil }
+        window = view.window.map { $0.convert(CGPoint.zero, to: $0.screen.coordinateSpace) } ?? .zero
+        let at = CGPoint(x: picture.minX + place.x * picture.width, y: picture.minY + place.y * picture.height)
+        return Double(view.zoom.zoomedPoint(at, in: view.bounds.size).y)
+    }
+
+    /// The person's keyboard as it is now (the proxy, after each change of it).
+    func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {
+        rule.keyboard(up: up, by: cause)
+        if !up, cause != .aside, tapped != nil {
+            // A turn later: the keyboard can go as SwiftUI takes the layout down.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.rule.up, !self.rule.inField else { return }
+                self.tapped = nil
+            }
+        }
+        wait()
+    }
+
+    private func act(_ step: TextFieldKeyboard.Step?) {
+        guard let step else { return }
+        #if DEBUG
+        print("text field: the keyboard " + (step == .raise ? "comes up" : "goes away") + " by itself")
+        #endif
+        proxy.byItself(up: step == .raise)
+    }
+
+    #if DEBUG
+    /// `-SillTextField '<event>@<s>[;…]'` (ContentView's contract): what a Mac and a hand would do, s seconds in, with
+    /// neither: `tap` and `tap-low` (a tap in a text field in the middle or at the foot of the picture), `field` and
+    /// `leave` (the cursor comes to one, or leaves it, by itself), `spotlight` (its button) and `button` (the Keyboard
+    /// button). In the harness's mock and in a session.
+    func runLaunchArgument() {
+        for part in (UserDefaults.standard.string(forKey: "SillTextField") ?? "").split(separator: ";") {
+            let words = part.split(separator: "@")
+            guard words.count == 2, let at = Double(words[1]), at >= 0 else { continue }
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+                guard let self else { return }
+                print("text field: -SillTextField \(words[0]) at \(words[1]) s")
+                switch words[0] {
+                case "tap": self.took(.click(CGPoint(x: 0.5, y: 0.5))); self.took(.focus(TextFocus(editable: true, tap: true)))
+                case "tap-low": self.took(.click(CGPoint(x: 0.5, y: 0.94))); self.took(.focus(TextFocus(editable: true, tap: true)))
+                case "field": self.took(.focus(TextFocus(editable: true)))
+                case "leave": self.took(.focus(TextFocus(editable: false)))
+                case "spotlight": self.took(.spotlight)
+                case "button": self.proxy.toggleKeyboard()
+                default: break
+                }
+            }
+        }
+    }
+    #endif
+
+    /// Looks again when the rule's wait is over.
+    private func wait() {
+        due?.cancel()
+        due = nil
+        guard let at = rule.leavesAt else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.due = nil
+            self.act(self.rule.due(at: Self.now, self.situation))
+        }
+        due = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, at - Self.now), execute: work)
+    }
+}
+
+// MARK: - The field in view
+
+/// On a screen on its side, the picture (and the input view over it) moved up so the field just tapped shows over the
+/// keyboard (TextFieldLift), with the keyboard's own motion. It alone watches the keyboard's frame, so nothing else of the
+/// stream screen is drawn again.
+struct TextFieldInView: ViewModifier {
+    @ObservedObject var link: TextFieldKeyboardLink
+    @ObservedObject private var keyboard = KeyboardFrameMonitor.shared
+    /// The pane on the screen: the moved picture's place without the move.
+    @State private var pane = CGRect.zero
+
+    init(_ link: TextFieldKeyboardLink) { self.link = link }
+
+    private var lift: Double {
+        TextFieldLift.lift(tapped: link.tapped, pane: pane.offsetBy(dx: link.window.x, dy: link.window.y), keyboard: keyboard.frame)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: -lift)
+            .animation(.easeOut(duration: 0.25), value: link.tapped)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { pane = $0 }
+    }
+}
+
+// MARK: - The session's side (kind 64)
+
+extension StreamClient {
+    /// This device's switch (`TextFieldKeyboard`): on unless turned off, never sent as such.
+    static var textFieldKeyboardOn: Bool { TextFieldKeyboard.on(stored: UserDefaults.standard.object(forKey: TextFieldKeyboard.key)) }
+
+    /// The Mac's window list came: whether it says where taps land.
+    func hostTextFocusChanged(_ said: Int?) {
+        if hostTextFocus != said { hostTextFocus = said }
+        updateTextFocusAsk()
+    }
+
+    /// Tells the Mac to stop looking at its text fields while the switch is off, and to go on once it is on again
+    /// (TextFieldKeyboard.ask): at each window list, at the switch, after a move. Main thread.
+    func updateTextFocusAsk() {
+        let step = TextFieldKeyboard.ask(hostSays: TextFocus.hostSays(hostTextFocus), switchOn: Self.textFieldKeyboardOn,
+                                         stopped: textFocusStopped)
+        textFocusStopped = step.stopped
+        guard let ask = step.send else { return }
+        send(.textFocus, payload: Wire.encode(TextFocusAsk(stop: ask == .stop)))
+        #if DEBUG
+        print("text field: told the Mac to " + (ask == .stop ? "stop looking" : "look again"))
+        #endif
+    }
+
+    /// A kind 64, on the network queue: for the stream screen's keyboard.
+    func receiveTextFocus(_ data: Data) {
+        guard let focus = Wire.decode(TextFocus.self, from: data) else { return }
+        let from = connection
+        DispatchQueue.main.async { [weak self] in
+            // Nothing a replaced connection said describes this one's Mac.
+            guard let self, self.connection === from else { return }
+            self.onTextField?(.focus(focus))
+        }
+    }
+
+    /// Input on its way to the Mac: a click of the person's, or Spotlight's ⌘Space, for a Mac that says kind 64.
+    func textFieldInput(_ event: InputEvent) {
+        guard TextFocus.hostSays(hostTextFocus) else { return }
+        if case .pointer(.leftUp, let x, let y) = event {
+            onTextField?(.click(CGPoint(x: x, y: y)))
+        } else if event == KeyChord.spotlight[1] {
+            // A turn later, once the chord's keys are up again: bringing the keyboard up takes iOS a moment, and a Space
+            // still down on the Mac meanwhile would repeat there.
+            DispatchQueue.main.async { [weak self] in self?.onTextField?(.spotlight) }
+        }
+    }
+}

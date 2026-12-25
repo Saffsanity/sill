@@ -92,6 +92,8 @@ package final class RemoteAccess {
     private var homeUnavailable: String?
     private var announcedHomeDoor = false
     private var reachability: Reachability?
+    /// This Mac's Ethernet beside its Wi-Fi, as the Bonjour record says it (EthernetOffer).
+    private var ethernet: EthernetWatch?
     private var reach: Reachability.Snapshot?
     private var router: RouterAddress?
     private var routerInterface: String?
@@ -200,8 +202,22 @@ package final class RemoteAccess {
         askLimits = AskLimits(seconds: AskLimits.testSeconds(testHost: testHost, environment: ProcessInfo.processInfo.environment))
         guard let identity else { publish(); return }
         let tls = homeTLS, box = trust, version = advertisedVersion
-        server.txtRecord = {
-            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version)
+        // This Mac's Ethernet, while it has it beside its Wi-Fi (EthernetOffer): said to the paired devices in the record,
+        // with the port the listener has by then, and again at every change.
+        let ethernet = EthernetWatch(onChange: { [weak server] offer in server?.ethernetChanged(EthernetOffer.line(offer)) })
+        server.txtRecord = { [weak server] in
+            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version,
+                               ethernet: ethernet.said.flatMap { said in server?.port.map { EthernetTXT.Place(address: said.address, port: $0, link: said.link) } })
+        }
+        server.recordNamesPort = { ethernet.said != nil }
+        self.ethernet = ethernet
+        if testHost {
+            if let script = ProcessInfo.processInfo.environment["SILL_TEST_ETHERNET"].flatMap(EthernetOffer.testScript) {
+                server.testEthernet = { ethernet.said?.address }
+                ethernet.start(script: script)
+            }
+        } else {
+            ethernet.start(script: nil)
         }
         let door = RemoteServer(server: server, identity: identity, trust: trust)
         door.onListener = { [weak self] state in Task { @MainActor in self?.listenerChanged(state) } }
@@ -533,6 +549,8 @@ package final class RemoteAccess {
     var onNamesChanged: (() -> Void)?
     /// When each key's record was last written for a name it heard, and the write waiting (DeviceNames.writeDelay).
     private var nameWrites: [String: Double] = [:]
+    /// When each key's last change of name counted (DeviceNames.hearsChange).
+    private var nameHeard: [String: Double] = [:]
     private var nameWritePending: Set<String> = []
 
     /// A paired device named itself `own` (nil: none) in its hello or stats, `modelID` its hardware identifier:
@@ -544,6 +562,11 @@ package final class RemoteAccess {
         let next = DeviceNames.hearing(paired[i], own: own, modelID: modelID)
         guard next != paired[i] else { return }
         let before = DeviceNames.shown(paired[i]), was = paired[i].ownName
+        if was != next.ownName {
+            let now = Date().timeIntervalSince1970
+            guard DeviceNames.hearsChange(last: nameHeard[next.fingerprint], now: now) else { return }      // with a later report
+            nameHeard[next.fingerprint] = now
+        }
         paired[i] = next
         if was != next.ownName {
             print("Devices: \(before) (key \(RemoteIdentity.shortName(fingerprint))…) now calls itself "

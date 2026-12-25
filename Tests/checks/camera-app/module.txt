@@ -3,4 +3,5 @@
 Sources/SillMenuBar/CameraExtensionState.swift
 Sources/CameraFeed/CameraFeedPolicy.swift
 Sources/CameraFeed/CameraSinkPolicy.swift
+Sources/CameraFeed/CameraFitPolicy.swift
 flags: -package-name sill

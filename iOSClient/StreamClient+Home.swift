@@ -331,7 +331,8 @@ extension StreamClient {
         case .pairingRequired: door = .pairingRequired
         case .open: door = .open
         }
-        return DiscoveryPolicy.RowRecord(tag: txt[RecognitionTag.txtKey], door: door, version: VersionTXT.shown(txt[VersionTXT.key]))
+        return DiscoveryPolicy.RowRecord(tag: txt[RecognitionTag.txtKey], door: door, version: VersionTXT.shown(txt[VersionTXT.key]),
+                                         ethernet: txt[EthernetTXT.key])
     }
 
     // MARK: The session gate over TLS
@@ -1151,10 +1152,21 @@ extension StreamClient {
     /// IPv4 and IPv6, a link-local IPv6 one with the scope the kernel embeds in it
     /// (DiscoveryPolicy.unscoped drops it).
     static func ownAddresses() -> [(interface: String, address: [UInt8])] {
-        var out: [(interface: String, address: [UInt8])] = []
+        ownNetworks().map { ($0.interface, $0.address) }
+    }
+
+    /// The same with each address's prefix length: this device's own networks (0 when it has no mask).
+    static func ownNetworks() -> [(interface: String, address: [UInt8], prefix: Int)] {
+        var out: [(interface: String, address: [UInt8], prefix: Int)] = []
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0, let first = list else { return [] }
         defer { freeifaddrs(list) }
+        /// A mask's one bits, as far as the mask goes: its own length may leave the zeros at its end out.
+        func ones(_ mask: UnsafeMutablePointer<sockaddr>?, at offset: Int, of count: Int) -> Int {
+            guard let mask else { return 0 }
+            let bytes = max(0, min(count, Int(mask.pointee.sa_len) - offset)), raw = UnsafeRawPointer(mask)
+            return (0..<bytes).reduce(0) { $0 + raw.load(fromByteOffset: offset + $1, as: UInt8.self).nonzeroBitCount }
+        }
         for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
             let i = entry.pointee
             guard let addr = i.ifa_addr, i.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
@@ -1162,10 +1174,10 @@ extension StreamClient {
             switch Int32(addr.pointee.sa_family) {
             case AF_INET:
                 let a = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
-                out.append((name, withUnsafeBytes(of: a) { Array($0) }))
+                out.append((name, withUnsafeBytes(of: a) { Array($0) }, ones(i.ifa_netmask, at: 4, of: 4)))
             case AF_INET6:
                 let a = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
-                out.append((name, withUnsafeBytes(of: a) { Array($0) }))
+                out.append((name, withUnsafeBytes(of: a) { Array($0) }, ones(i.ifa_netmask, at: 8, of: 16)))
             default:
                 break
             }

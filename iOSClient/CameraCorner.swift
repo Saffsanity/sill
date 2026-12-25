@@ -104,10 +104,23 @@ enum CameraCorner {
         style.moves && front && !reduceMotion && !lowPower
     }
 
-    /// The frame rate the animations ask the render server for (CAFrameRateRange): as low as still looks smooth for
-    /// motion this slow (7 pt a second at most: half a point a frame at 15), never above 30; what it costs is measured in
-    /// docs/steps/2026-12-20-duo-corner.md.
-    static let frameRate = (minimum: Float(10), maximum: Float(20), preferred: Float(15))
+    /// How fast a moving style is drawn (Noah, 2026-12-23, of every animation at up to 120 a second: "That should include the
+    /// pill effects"; docs/full-rate-plan.md, "The style round the camera"): at the screen's full rate whenever the screen runs
+    /// at it anyway, for the picture, a finger or anything of Sill's that moves (ScreenPace), a change of style among them; else,
+    /// the style alone moving, at `rest`. A style never stops, so at the full rate always it would hold the whole screen there
+    /// for as long as the cover shows, a still picture beside it.
+    enum Pace: Equatable { case full, rest }
+
+    /// `true`: at the full rate always, whatever the rest of the screen does (Noah's to choose; the cost is in the plan).
+    static let alwaysFull = false
+    /// What the animations ask the render server for with nothing else moving (CAFrameRateRange).
+    static let rest = (minimum: Float(20), maximum: Float(30), preferred: Float(30))
+    /// The screen at rest again, the style goes on at the full rate this long: a picture that stops and starts (typing) does not
+    /// change it each time.
+    static let paceHolds = 1.0
+
+    /// The pace now: `fast`, the screen runs at its full rate for something else; `since`, how long it has not.
+    static func pace(fast: Bool, since: Double) -> Pace { alwaysFull || fast || since < paceHolds ? .full : .rest }
 
     // MARK: Where
 
@@ -320,6 +333,58 @@ enum CameraCorner {
     static func fullScreenSpace(_ rooms: FullScreenRooms) -> CGRect {
         guard rooms.upright else { return rooms.under }
         return rooms.beside.width * rooms.beside.height > rooms.under.width * rooms.under.height ? rooms.beside : rooms.under
+    }
+
+    // MARK: iOS's disc at the cover's camera, while a dot shows
+
+    /// How far iOS's disc reaches down from the lens's centre, in lens radii: while the microphone or a camera runs (SystemDots.disc)
+    /// iOS lengthens the camera's cut-out downwards, however the cover is held, to hold its dot. On Noah's six screenshots of
+    /// 2026-12-23 it ends 87.4 pt down upright and on its side, the lens's centre at 47.8 and its radius 18.5, no wider than the
+    /// lens. iOS does not report it: the picture went on starting 74.3 pt down on them, which is the lens as iOS reports it
+    /// and `lensMargin`.
+    static let discReach: CGFloat = 2.14
+    /// What the picture keeps from it. Less than the 8 pt round the lens: the disc shows only where it covers the picture.
+    static let discMargin: CGFloat = 4
+
+    /// What iOS's disc takes of a cover `screen`, `discMargin` round it, from what iOS reports as occluded there; nil where no
+    /// camera is read. With the camera in the lower half (the cover on its side, the other way round, of which there is no
+    /// screenshot) as far upwards too.
+    static func disc(_ occlusions: [CGRect]?, screen: CGRect) -> CGRect? {
+        guard let lens = camera(occlusions, screen: screen)?.lens else { return nil }
+        let reach = discReach * min(lens.width, lens.height) / 2
+        let top = lens.midY > screen.midY ? lens.midY - reach : lens.minY
+        let disc = CGRect(x: lens.minX, y: top, width: lens.width, height: lens.midY + reach - top)
+        return disc.insetBy(dx: -discMargin, dy: -discMargin).intersection(screen)
+    }
+
+    /// Where the picture goes in Full Screen on the cover while iOS's disc shows (`disc`; nil: it does not): where it goes at rest
+    /// (`fullScreenPicture`) if that is clear of the disc, whichever room it is in; else the largest of its shape in the room
+    /// under the disc, moved just far enough into it. Never into the other room, so it only ever gets a little smaller where it
+    /// is. The space the Mac is told (`fullScreenSpace`) stays: a Virtual Desktop keeps its size, its windows and its stream, and
+    /// its picture is scaled meanwhile (to 0.957 on its side, 0.972 upright).
+    static func fullScreenPicture(_ rooms: FullScreenRooms, video: CGSize, disc: CGRect?) -> CGRect {
+        let rest = fullScreenPicture(rooms, video: video)
+        guard let disc, overlaps(rest, disc) else { return rest }
+        let u = rooms.under
+        let room = disc.midY <= rooms.screen.midY
+            ? CGRect(x: u.minX, y: max(u.minY, disc.maxY), width: u.width, height: u.maxY - max(u.minY, disc.maxY))
+            : CGRect(x: u.minX, y: u.minY, width: u.width, height: min(u.maxY, disc.minY) - u.minY)
+        let size = fit(video, in: room)
+        guard size.width > 0, size.height > 0 else { return room }
+        return CGRect(x: rooms.screen.midX - size.width / 2,
+                      y: min(max(rooms.screen.midY - size.height / 2, room.minY), room.maxY - size.height),
+                      width: size.width, height: size.height)
+    }
+
+    /// With the controls showing: how much lower the picture's `panel` starts while iOS's disc shows (`disc`; nil: it does not), both
+    /// in one space: down to the disc's end where the picture, of `video`'s shape in the panel's middle, would lie under it;
+    /// else 0, and always 0 upright, where the panel is beside the camera's column. The Mac is told the panel without it.
+    static func discInset(panel: CGRect, video: CGSize, disc: CGRect?) -> CGFloat {
+        guard let disc, disc.midY < panel.midY else { return 0 }
+        let fitted = fit(video, in: panel)
+        let size = fitted.width > 0 ? fitted : panel.size
+        let picture = CGRect(x: panel.midX - size.width / 2, y: panel.midY - size.height / 2, width: size.width, height: size.height)
+        return overlaps(picture, disc) ? disc.maxY - panel.minY : 0
     }
 
     /// Two rectangles share some area (more than a hair: touching edges do not).
@@ -623,11 +688,18 @@ enum CameraCorner {
 
     // MARK: The Mac Battery
 
-    /// The ring's colour: green, amber at 20% and under, red at 10% and under.
-    enum Tint: Equatable { case green, amber, red }
-    static func tint(_ percent: Int) -> Tint {
-        percent <= 10 ? .red : (percent <= 20 ? .amber : .green)
+    /// The level's colour, as iOS colours its own battery at every level (Noah, 2026-12-22: "match iOS's colors at all
+    /// percentages, including 20%"), for the Mac's: yellow while the Mac is in Low Power Mode, whatever the level and on
+    /// power too; else green on power, whatever the level; else red at 20% and under, and green above. Sources:
+    /// docs/steps/2026-12-22-small-1222.md.
+    enum Tint: Equatable { case green, yellow, red }
+    static func tint(_ battery: MacBattery) -> Tint {
+        if battery.lowPower == true { return .yellow }
+        if battery.charging == true { return .green }
+        return (battery.percent ?? 100) <= lowPercent ? .red : .green
     }
+    /// iOS's low battery: at this and under.
+    static let lowPercent = 20
 
     /// How much of the ring is filled, 0 to 1, from the top going clockwise.
     static func fill(_ percent: Int) -> CGFloat { CGFloat(min(100, max(0, percent))) / 100 }
@@ -652,6 +724,7 @@ enum CameraCorner {
         static func value(_ style: Style, battery: MacBattery?) -> String {
             guard style == .macBattery, let percent = battery?.percent else { return style.name }
             return "Mac Battery, \(percent) percent" + (battery?.charging == true ? ", charging" : "")
+                + (battery?.lowPower == true ? ", Low Power Mode" : "")
         }
         /// The percent beside the ring.
         static func percent(_ percent: Int) -> String { "\(percent)%" }

@@ -120,6 +120,7 @@ struct PointerControl {
         switch event {
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate: return true
         case .text, .key, .inputSource: return false
+        case .specialKey: return false
         }
     }
 

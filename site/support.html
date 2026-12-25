@@ -63,6 +63,10 @@
   <p>To use Sill from another room, keep the display on longer: on your Mac, open System Settings › Lock Screen and choose when the display turns off when inactive. To keep your Mac itself awake, stop it from sleeping by itself in System Settings › Energy (Energy Saver on macOS 14), or Battery on a laptop.</p>
   <p>Sill for Mac wakes your Mac’s display when your iPhone or iPad connects, and keeps it on while you use your Mac from the device, the way using your Mac does. Left alone, the display turns off by your Mac’s own setting and the picture goes black. To wake it again, move the pointer, scroll, or press the Command key on a keyboard attached to your iPhone or iPad; Shift alone doesn’t reach your Mac. Sill can’t wake a Mac that’s asleep, or turn on the display of a laptop with its lid closed: a Mac with no working screen gets <a href="#no-screen">a display of Sill’s own</a> instead.</p>
 
+  <h2 id="protected-video">A film or show plays black on your Mac</h2>
+  <p>Many streaming services protect their video, and macOS hides such a video on every screen while any app captures your Mac’s screen. Sill captures it while your iPhone or iPad is connected, so in Safari and in the service’s own app the video goes black on your Mac too, and its sound goes on. It comes back when you disconnect.</p>
+  <p>That protection is macOS’s, and Sill doesn’t get around it. If the video stays black with nothing connected to Sill, another app is capturing the screen: a recorder, a meeting, or a docking station’s display software. To watch while your iPhone or iPad is connected, try the service in Chrome or Firefox, where it often plays, or in its app on your iPhone or iPad.</p>
+
   <h2 id="picture-stopped">The picture stops until you reopen Sill</h2>
   <p>If your Mac’s picture stopped on your iPhone or iPad and came back only after you quit and reopened Sill for Mac, update Sill for Mac. From 0.7.0 on, when macOS stops its screen capture, Sill for Mac starts it again by itself.</p>
   <ol>
@@ -79,10 +83,12 @@
   <p>Sill needs Accessibility to click, scroll and type for you. On your Mac, open System Settings › Privacy &amp; Security › Accessibility and turn on Sill. It works right away.</p>
 
   <h2 id="keyboard">Using a keyboard or trackpad with your iPhone or iPad</h2>
-  <p>With a keyboard attached to your iPhone or iPad, such as a Magic Keyboard, what you type goes to your Mac as soon as its picture shows, Esc and shortcuts included. You don’t need the Keyboard button. It brings up your device’s keyboard bar, and from there the on-screen keyboard. While Sill’s settings, the Apps list or the tour is open, your keys stay with it, so Esc closes the settings or skips the tour.</p>
+  <p>With a keyboard attached to your iPhone or iPad, such as a Magic Keyboard, what you type goes to your Mac as soon as its picture shows, Esc and shortcuts included. You don’t need the Keyboard button. It brings up your device’s keyboard bar, and from there the on-screen keyboard. While Sill’s settings, the Apps list or the tour is open, your keys stay with it, so Esc closes the settings or skips the tour, and what you type in the Apps list searches it.</p>
+  <p>Without a keyboard attached, the Apps list opens without the on-screen one. Tap its search box to type. To have the keyboard come up with the list, turn on <strong>Keyboard When Apps Opens</strong> under Keys in Sill’s Settings on your device.</p>
   <p>Your iPhone or iPad keeps a few shortcuts for itself, such as ⌘Space, ⌘Tab and ⇧⌘4, so they never reach your Mac. To press them there, choose an Option key for <strong>Use Option as ⌘</strong> under Keys in Sill’s Settings on your device. Option-Space is then ⌘Space on your Mac, and Option-Tab switches its apps. The row shows while a keyboard is attached.</p>
   <p>If you use a Hyper key (⌃⌥⇧⌘), choose Hyper Key for <strong>Caps Lock</strong> in the same place, then hold Caps Lock with another key. An app that remaps keys on your Mac, such as Karabiner-Elements, changes only the keyboards attached to the Mac.</p>
   <p>Over the picture, two fingers on the trackpad scroll the window under the pointer, and so does a mouse’s scroll wheel.</p>
+  <p>Without a keyboard attached, the on-screen keyboard can come up by itself when you tap a text field on your Mac, and go away when you leave the field. Turn on Keyboard for Text Fields under Keyboard and Dictation in Settings on your iPhone or iPad. To have the keyboard come up with the Apps list too, turn on Keyboard When Apps Opens under Keys, on the same page.</p>
   <p>In Terminal, iTerm2 and other terminal apps on your Mac, Control-[ types the same as Esc.</p>
   <p>To keep ctrl, opt, cmd or shift on without holding it, turn on Hold to Lock Modifiers under Keys in Settings on your iPhone or iPad. Then touch and hold one of those keys in Sill’s key row for a second: a small lock shows on it, and it stays on until you tap it again, so cmd held once and z typed three times is three undos.</p>
   <p>On iPhone, turn on Arrow Keys under Keys in Settings, and the key row scrolls sideways to the four arrows. Held upright, the key row stays above whichever keyboard comes up, even one taller than Apple’s own; Hide Thumbnails While Typing, under This iPhone, puts the window thumbnails away while the keyboard is up.</p>
@@ -107,6 +113,12 @@
 
   <h2 id="window-controls">Closing, minimizing or moving a window</h2>
   <p>Touch and hold a window’s thumbnail in Sill’s bar: after half a second, its close, minimize and full-screen buttons show beside it. Keep holding and drag to move the thumbnail to another place in the bar. To hold longer or shorter, from 0.2 to 2 seconds, use Hold to Show Window Controls under This iPad (This iPhone on iPhone) in Settings on your iPhone or iPad.</p>
+
+  <!-- Full screen on the Mac: for the release after 0.7.0 (#422, #456, #457). -->
+  <h2 id="mac-full-screen">An app in full screen on your Mac</h2>
+  <p>An app that’s in full screen on your Mac stays in Sill’s bar, even while your Mac shows something else. Tap its thumbnail, and your Mac goes to that app. You see it as it is there: still in full screen, in the shape of your Mac’s screen. Tap another window, and your Mac goes back to that one.</p>
+  <p>To take the app out of full screen, touch and hold its thumbnail, then tap the green button. While it’s in full screen, Sill doesn’t resize it, so Aa is dimmed.</p>
+  <!-- /Full screen on the Mac -->
 
   <h2 id="drag">Dragging with your finger on the picture</h2>
   <p>To drag on your Mac with your finger, such as a window by its title bar, a slider or a selection of text, touch and hold the picture a moment, then move your finger: what’s under it moves with your finger until you lift it. To right-click, touch and hold, then lift your finger without moving it: the right-click happens as you lift. To have touching and holding right-click at once instead, while your finger is still down, turn off Hold, Then Drag under This iPad (This iPhone on iPhone) in Settings on your iPhone or iPad.</p>
@@ -157,7 +169,8 @@
   <ul>
     <li>Turn it on in the Sill menu on your Mac, or in Sill’s settings under General. An iPhone or iPad you paired can also turn it on or off in its Settings<!-- Remote Access: take this out for a release without Remote Access. -->, but not while it’s connected through Remote Access<!-- /Remote Access -->.</li>
     <li>If nothing is listed on your iPhone or iPad, tap Search Nearby. Your Mac then shows as Direct.<!-- Remote Access: take this out for a release without Remote Access. --> An iPhone or iPad you already paired lists your Mac as Remote instead, with no Search Nearby: it looks for your Mac nearby by itself only if Direct Wireless Connection was on the last time the two connected on the same network or over a USB cable (a connection through a VPN doesn’t count). If it wasn’t, connect them once over a USB cable while it’s on, then unplug.<!-- /Remote Access --></li>
-    <li>Leave it off when your devices share a network. While it’s on, the Wi-Fi on your Mac keeps stepping away from its network, and streams over Wi-Fi can stutter.</li>
+    <li>It rests while a device is connected another way, so it doesn’t slow your stream. Another device can’t connect directly until that one leaves.</li>
+    <li>Leave it off when your devices share a network. While it’s on and no device is connected, the Wi-Fi on your Mac pauses for a moment about twice a second.</li>
     <li>While it’s on, anyone nearby with Sill can find your Mac. Only devices you paired can connect, unless you turn off Require pairing.</li>
   </ul>
 
