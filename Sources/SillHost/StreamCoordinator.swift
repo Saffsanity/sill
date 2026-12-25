@@ -2155,6 +2155,7 @@ package final class StreamCoordinator {
         if old.sendAudio != next.sendAudio, !switching { audioFollow() }
         // A Mac with no screen's switch (Settings › Virtual Display), Sill's display's alone, never the pipeline's.
         if old.headlessDisplay != next.headlessDisplay { headlessSwitched(on: next.headlessDisplay) }
+        if old.hdr != next.hdr { saidNoScreenHDR = false }
         // The Virtual Desktop's switch (Settings › Displays, the menu, a paired device): its stop and its display, at once.
         if old.virtualDesktop != next.virtualDesktop { virtualDesktopSwitched(on: next.virtualDesktop) }
         // How long it stays once no device shows it (Settings › Displays; the Mac's alone): the rule looks again at once, so a
@@ -2162,7 +2163,7 @@ package final class StreamCoordinator {
         // grace (SILL_TEST_VD_GRACE) stays.
         // HDR: the Virtual Desktop made anew for off to on and back. A choice made again is tried again.
         if old.hdr != next.hdr {
-            hdrRefused = false; hdrDisplayRefused = false; saidNoScreenHDR = false
+            hdrRefused = false; hdrDisplayRefused = false
             lookAtHDR()
         }
         if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
@@ -6696,10 +6697,11 @@ package final class StreamCoordinator {
         s.canMake = hdrCanMake && !hdrDisplayRefused
         s.software = useSoftwareEncoder && !testHDR
         s.shown = hdrShown(source ?? active) ?? .none
-        s.displayHDR = making ? nil : synthetic ? testDisplayHDR : headlessDisplay?.hdr
+        s.displayHDR = making ? nil : testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr
         s.devices = connections.keys.map { id in
             hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) } ?? .no
         }
+        if testHeadlessMade, !making { s.displayHDR = testDisplayHDR }        // TEST ONLY: one that is only said
         return s
     }
 
