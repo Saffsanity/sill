@@ -1434,6 +1434,8 @@ extension DebugHooks {
             UpdateNowSample(name: "failed-notarized", install: pane(.failed(.bundle(.notNotarized)))),
             UpdateNowSample(name: "failed-codesignature", install: pane(.failed(.bundle(.invalidSignature(-67061))))),
             UpdateNowSample(name: "failed-notsigned", install: pane(.failed(.notSigned))),
+            UpdateNowSample(name: "failed-notquantumsigned", install: pane(.failed(.notQuantumSigned))),
+            UpdateNowSample(name: "failed-quantum", install: pane(.failed(.quantum(.badSignature)))),
             UpdateNowSample(name: "failed-updatekey", install: pane(.failed(.manifest(.badSignature)))),
             UpdateNowSample(name: "failed-otherkey", install: pane(.failed(.manifest(.unknownKey("1a2b3c4d"))))),
             UpdateNowSample(name: "failed-mismatch", install: pane(.failed(.manifestMismatch("sha256")))),
