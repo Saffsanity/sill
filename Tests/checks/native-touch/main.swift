@@ -271,6 +271,10 @@ under("Accessibility taken away", { var m = good; m.accessibility = false; retur
 under("the device's Touch Mode", { $0.asks(false, A) })
 under("the device gone", { $0.gone(A) })
 under("the device not among those there", { $0.keep([]) })
+// While another device still asks, the touchscreen stays, and the one that leaves or changes its mode has its fingers taken
+// back all the same (the mutants' first run, 2026-12-25: without these two a finger could stay down on the Mac).
+under("the device's Touch Mode, another still asking", { _ = $0.asks(true, B); return $0.asks(false, A) }, stays: true)
+under("the device gone, another still asking", { _ = $0.asks(true, B); return $0.gone(A) }, stays: true)
 under("Sill quits", { $0.quit() })
 under("its silence", { $0.tick(at: 1 + NativeTouch.silence) }, stays: true)
 under("a wake", { $0.bar(A) }, stays: true)

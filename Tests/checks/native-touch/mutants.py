@@ -83,7 +83,7 @@ MUTANTS = [
     ("asked for in another app", D, "mac != nil && connected && inFront", "mac != nil && connected"),
     ("asked of a Mac that has none", D, "mode == .native && mac != nil && connected", "mode == .native && connected"),
     ("a number used again at once", D, "        last = id\n", ""),
-    ("eleven fingers from the device", D, ", down.count < NativeTouch.fingers else { return nil }", " else { return nil }"),
+    ("an eleventh finger takes a number in use", D, ".first(where: { !taken.contains($0) }) else { return nil }", ".first else { return nil }"),
     ("a move that is none sent", D, "if now != was { down[touch] = now; changed = true }", "down[touch] = now; changed = true"),
     ("a finger that leaves without a word", D, "        gone.end = cancelled ? Finger.cancel : Finger.up\n", ""),
     ("iOS's cancel sent as a lift", D, "cancelled ? Finger.cancel : Finger.up", "Finger.up"),

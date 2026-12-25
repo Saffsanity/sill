@@ -34,7 +34,8 @@ struct NativeTouchStroke {
 
     /// A finger landed at `place` of the frame, nil outside the picture. What goes to the Mac, nil for nothing.
     mutating func landed(_ touch: Int, at place: Place?) -> [Finger]? {
-        guard let place, down[touch] == nil, down.count < NativeTouch.fingers else { return nil }
+        // Ten at most: with ten down every number is taken, and the search below finds none.
+        guard let place, down[touch] == nil else { return nil }
         let taken = Set(down.values.map(\.id))
         guard let id = (1...NativeTouch.fingers).map({ (last + $0 - 1) % NativeTouch.fingers + 1 }).first(where: { !taken.contains($0) }) else { return nil }
         last = id
