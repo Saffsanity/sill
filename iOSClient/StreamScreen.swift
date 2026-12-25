@@ -611,6 +611,23 @@ struct StreamScreen: View {
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity.lettingGo)
                 }
+                // The Mac's encoder can't hold the rate in HDR (HDRNotice): what is wrong and three ways out, on the
+                // trackpad where one shows, so the picture stays clear, else in the picture's corner; not while something is
+                // open over the stream.
+                if linkLineAllowed, let about = client.hdrNotice.shows, let state = client.settings.host, let fps = state.stream?.fps,
+                   let place = tourTargets[.trackpad] ?? tourTargets[.stream] {
+                    let onPad = tourTargets[.trackpad] != nil
+                    HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, rate: fps, about: about,
+                                  levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
+                                  choose: { client.changeSettings($0.change); client.hdrNotice.close() },
+                                  close: { withAnimation(.easeOut(duration: 0.2)) { client.hdrNotice.close() } })
+                        .frame(maxWidth: onPad ? HDRNoticeCard.widest : HDRNoticeCard.inPicture)
+                        .padding(onPad ? 4 : 24)
+                        .frame(width: place.width, height: place.height, alignment: onPad ? .bottom : .bottomTrailing)
+                        .position(x: place.midX, y: place.midY)
+                        // It has buttons: while it fades out it takes no touch (SettingsPager's `lettingGo`, full-rate's rule).
+                        .transition(.opacity.lettingGo)
+                }
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
                 // overlay, and away while the Apps list is open, which lies over the picture too (StatsForNerds.draws). In

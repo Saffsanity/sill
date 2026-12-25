@@ -606,6 +606,14 @@ final class StreamClient: ObservableObject {
         didSet { if oldValue != pictureInPictureOffered { routeSmoothing() } }
     }
 
+    /// The curve of the picture that streams, as its own format says (HEVCDisplayView.onHDR): `off` is today's 8-bit one. The
+    /// system's layer alone draws an HDR one, whatever Picture Smoothing says. Main thread.
+    @Published private(set) var hdrPicture = HDRChoice.off {
+        didSet { if oldValue.isOn != hdrPicture.isOn { routeSmoothing() } }
+    }
+    /// The notice when the Mac's encoder can't hold the rate in HDR (HDRNotice), of this session. Main thread.
+    @Published var hdrNotice = HDRNotice()
+
     /// Picture Smoothing (PictureSmoothing): Automatic draws with the system's video layer, today's path exactly;
     /// every other level with Sill's own renderer and that level's filter. A change between those levels draws
     /// the last frame again; a change of who draws starts at a keyframe (`HEVCDisplayView.useRoute`). Main thread.
@@ -629,7 +637,7 @@ final class StreamClient: ObservableObject {
     /// frames on the stream's queue. From the level, Picture in Picture's offer and its state. Main thread.
     func routeSmoothing() {
         let route = PictureSmoothing.route(smoothing, metal: smoothingRenderer != nil, pipOffered: pictureInPictureOffered,
-                                           pipActive: pictureInPictureState.active)
+                                           pipActive: pictureInPictureState.active, hdr: hdrPicture.isOn)
         // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
         let handover = PictureSmoothing.handover(from: smoothingRoute, to: route)
         smoothingRoute = route
@@ -655,6 +663,7 @@ final class StreamClient: ObservableObject {
         let view = HEVCDisplayView(frame: .zero)
         view.renderQueue = queue
         view.onVideoSize = { [weak self] size in self?.videoSize = size }
+        view.onHDR = { [weak self] curve in self?.hdrPicture = curve }
         // The picture interrupted, then back (HEVCDisplayView.checkLayer): KeyframeRecovery decides
         // when to ask the Mac for a keyframe, which a still window never sends by itself.
         view.onNeedsKeyframe = { [weak self] in
@@ -1582,6 +1591,10 @@ final class StreamClient: ObservableObject {
         macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
         macNicknames = MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey))
         #endif
+        // Whether this screen shows HDR, for the hello; again as Sill comes back in front (another display, another screen of
+        // the Duo's).
+        HDRScreen.look()
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in HDRScreen.look() }
         // Picture Smoothing (PictureSmoothing): this device's level, as stored; and again whenever any window's
         // Settings changes it, since it is the device's, not one window's.
         let storedSmoothing = PictureSmoothing.stored(UserDefaults.standard.string(forKey: PictureSmoothing.defaultsKey))
@@ -3006,8 +3019,10 @@ final class StreamClient: ObservableObject {
     /// (AppIconNow, issue #495), both read as it is made, so a change since goes with it.
     /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
     /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
+    /// `hdr`: this device's screen shows HDR (HDRScreen), so a Mac may send it a 10-bit picture.
     static func helloPayload(pinned: Bool, starts: Bool = true) -> Data {
         var hello = helloBase
+        if HDRScreen.shows { hello.hdr = HDRWire.generation }
         if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
@@ -3652,6 +3667,7 @@ final class StreamClient: ObservableObject {
         status = "Connected to \(hostName)"
         soundAcrossMove = macHasSound
         settings.reset()
+        hdrNotice = HDRNotice()
         settingsProblem = nil
         settingsExpiry?.cancel()
         settingsExpiry = nil
@@ -4801,6 +4817,7 @@ final class StreamClient: ObservableObject {
         lastKeyframeAskAt = nil
         // Nothing of a Mac's settings outlives its connection: the next one sends them afresh.
         settings.reset()
+        hdrNotice = HDRNotice()
         soundAcrossMove = nil
         settingsProblem = nil
         sessionClock.ended()
@@ -6202,6 +6219,7 @@ extension StreamClient {
         microphoneStateChanged(state.microphone)
         // Share Camera: this connection's word on the camera (StreamClient+Camera).
         cameraStateChanged(state.camera)
+        hdrNotice.heard(state.hdr)
         if state.answering != nil { settingsProblem = nil }
         if !refused.isEmpty { settingsRefusals += 1 }
         scheduleSettingsExpiry()
