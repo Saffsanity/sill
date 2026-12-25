@@ -37,3 +37,8 @@ app goes into full screen on a display made a moment before, and what the device
 **Known**: after such a return the Desktop shows the app in full screen, as it did when the device left. The Desktop button
 then steps to the next display and does not go back to the desktop underneath: no device picked that app since (`DesktopReturn`). A
 three-finger swipe, or a pick of a window on that desktop, goes there.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; `virtual-desktop` (135,172 checks),
+`vd-apps` (128) and `desktop-pick` (182); the 12 new and changed mutants of `virtual-desktop`, all 80 of `vd-apps`, Q1 and Q2
+of `desktop-pick`, every one caught; the loopback gates `desktop-check` bring (27 of 27) and apps (25 of 25), which move no
+real window.
