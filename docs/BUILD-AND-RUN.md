@@ -127,8 +127,9 @@ Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
-Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1) and "Sill agents iPad" (iOS 27.0), shut down
+Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
+Scripts/harness-photos.sh Scripts/harness-photos/main-iphone.cases --device iphone --sheet   # the screens a person sees most on an ordinary iPhone, with contact sheets (contact-N.png); main-ipad-mini.cases with --device ipad-mini, main-ipad-pro.cases with --device ipad-pro. `--device ipad` is the iPad Pro
 Scripts/harness-photos.sh Scripts/harness-photos/duo-layout-state.cases   # the Duo folded, bent and turned while the mock runs in its own window (`-SillLayout device`, `--then=S:POSE|hinge=DEG|do=keyboard|photo`), each case's console beside its photo (`--log`)
 Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main   # Stats for Nerds in every pose, both sizes, and the overlay's CPU against the switch off (a case's --cpu=S: the app's CPU over S s after its photo, a share of one core)
 SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
@@ -871,7 +872,7 @@ looked at (TourFeatures). `xcrun simctl launch --console-pty` streams the
 console; `--stdout=PATH` writes inside the simulated device's own file system.
 A fake screen wider than the
 simulator but fitting on its side (1133x744 on an upright iPad Pro 13") is
-drawn a quarter turn clockwise; `sips -r 270` the screenshot. One that fits
+drawn a quarter turn clockwise; `sips -r 270` the screenshot (Scripts/harness-photos.sh does, on its iPads and its iPhone). One that fits
 neither way (the Duo's or an iPad's size on an iPhone simulator) is drawn
 scaled down and laid out at its own size ("harness: 710x1000 drawn at 0.62");
 a phone's whole stream screen on that phone (440x894 on an 18 Pro Max, 402x812

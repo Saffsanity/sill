@@ -2750,9 +2750,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after its keys UIKit there counts a hardware keyboard for good).
 - `Scripts/harness-photos/` — the DEBUG harness photographed on the agents' shared simulators,
   never one an agent makes for itself: `Scripts/agent-simulators.sh create` makes them once ("Sill
-  agents Duo", iPhone Duo on iOS 27.1, and "Sill agents iPad", iPad Pro 13-inch (M5) on iOS 27.0,
-  whose 27.1 runtimes take only the Duo) and `list` shows their state and size;
-  `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad] [--repo DIR]`
+  agents Duo", iPhone Duo on iOS 27.1, whose runtimes take only the Duo; since 2026-12-24, on iOS 27.3, "Sill agents
+  iPad mini", iPad mini (A17 Pro), "Sill agents iPad Pro", iPad Pro 11-inch (M5), and "Sill agents iPhone", iPhone 17)
+  and `list` shows their state and size;
+  `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad-mini|ipad-pro|iphone] [--repo DIR] [--sheet]`
   builds each commit's committed tree once (cached by commit and Xcode build in
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
@@ -2768,6 +2769,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
-  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free
+  a Duo size or `-SillHinge` on an iPad or the iPhone, and building or a first boot under 25 GB free
   (`SILL_DISK_FLOOR_GB`, the day's floor from DISK-FLOOR.txt, in its place); it never
-  taps or types and needs no `no-device.sh` (no host, no encoder, stills only).
+  taps or types and needs no `no-device.sh` (no host, no encoder, stills only). `--device ipad`, which the
+  `*-ipad.cases` files say, is the iPad Pro (their 13-inch screens drawn scaled down there; the 13-inch simulator went
+  with iOS 27.0). A screen on its side is turned back in the iPads' and the iPhone's photos, and `--sheet` makes contact
+  sheets of twelve (`contactsheet.swift`). `main-ipad-mini.cases`, `main-ipad-pro.cases` and `main-iphone.cases`: the
+  screens a person sees most, upright, on their side and in Split View and Slide Over, 71, 71 and 67 photos
+  (docs/steps/2026-12-24-sim-273.md: what would be a fault in each). Its rules are checked by `Tests/checks/harness-photos`.
