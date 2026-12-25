@@ -32,6 +32,15 @@ enum SettingsPane {
     /// settings button").
     static let titleGap: CGFloat = 16
 
+    /// The card a tap on the connection's line opens (ConnectionPane).
+    enum CardPlace: Equatable { case sheet, centre, page }
+    static let maxCard: CGFloat = 430
+    static let cardGap: CGFloat = 8
+    /// A screen at least this wide and this tall has the card in its middle (an iPad's, the Duo's open flat).
+    static let cardCentres: CGFloat = 600
+    /// Whether a finger that lets go of the sheet closes it: drawn down far enough, or thrown there.
+    static func closesCard(drawn: CGFloat, heading: CGFloat) -> Bool { drawn > 0 && (drawn > 90 || heading > 220) }
+
     /// A scroll view's edges, from its leading one (the pure layout's names for SwiftUI's `Edge.Set`).
     struct Edges: OptionSet, Equatable {
         let rawValue: Int
@@ -187,6 +196,19 @@ enum SettingsPane {
         /// page, where they share the row with Done.
         var headerWords: CGFloat? {
             arrangement == .twoColumns ? max(0, mac.width - 2 * Self.headerInset) : nil
+        }
+
+        /// Where the connection's card goes (ConnectionPane): beside a fold on this device's page, so nothing lies across it;
+        /// up from the bottom where the screen is narrow or low; in the middle of any other.
+        var cardPlace: SettingsPane.CardPlace {
+            if arrangement != .oneColumn { return .page }
+            return size.width >= SettingsPane.cardCentres && size.height >= SettingsPane.cardCentres ? .centre : .sheet
+        }
+
+        /// How wide the card is there: its page's column, or the screen less the gap at each side; never wider than its picture
+        /// looks right at.
+        var cardWidth: CGFloat {
+            min(SettingsPane.maxCard, cardPlace == .page ? device.width : max(0, size.width - 2 * SettingsPane.cardGap))
         }
 
         /// The edges of each part's scroll view where iOS's own scroll edge effect (iOS 26 and later: a blur that

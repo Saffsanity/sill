@@ -90,7 +90,7 @@ struct HostSettingsPanel: View {
 
     /// Where VoiceOver goes as the pane or a page opens, and as a page closes: the first screen's title (the Mac's name), the
     /// page's, or the menu it was opened from.
-    enum HeaderFocus: Hashable { case first, page, menu(SettingsMenus.Page) }
+    enum HeaderFocus: Hashable { case first, page, connection, menu(SettingsMenus.Page) }
     @AccessibilityFocusState private var headerFocus: HeaderFocus?
     /// Two seconds on this connection and still no state: the Mac runs a Sill without settings.
     @State private var olderMac = false
@@ -268,6 +268,8 @@ struct HostSettingsPanel: View {
     @State private var testPlace = SettingsPlaceKeeper()
     @State private var figuresPlace = SettingsPlaceKeeper()
     private var firstPlace: SettingsPlaceKeeper { SettingsPlaceKeeper.first(of: client) }
+    /// The card about the connection is open (ConnectionPane), from its line in the header.
+    @State private var showsConnection = HostSettingsPanel.connectionAtStart
     /// Reduce Motion: a page fades in and out instead of sliding.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
@@ -381,6 +383,8 @@ struct HostSettingsPanel: View {
                           width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
                           nests: page == .connection, covered: !deep.isEmpty)
                 .ignoresSafeArea(edges: .horizontal)
+                .accessibilityHidden(showsConnection && layout.cardPlace != .page && connectionDetails != nil)
+                .overlay(alignment: .topLeading) { AnyView(connectionPane(layout)) }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -397,13 +401,13 @@ struct HostSettingsPanel: View {
         .accessibilityAddTraits(.isModal)
         // On a page, VoiceOver's escape gesture goes back to the first screen, as it does in a navigation; there, it
         // closes Settings. Done, Esc and ⌘. close it from anywhere.
-        .accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }
+        .accessibilityAction(.escape) { if showsConnection { closeConnection() } else if page != nil { goBack() } else { close() } }
         // Settings closed: a test it runs is over (its picture would come back to a screen that shows it).
         .onDisappear { if !deep.isEmpty { client.connectionTester.stop() } }
         // Esc on a hardware keyboard closes it, with priority over the text and focus systems, as the
         // tour's and the pairing overlay's do: SwiftUI's `.cancelAction` shortcut on Done (kept for
         // ⌘.) does not ask for priority (docs/hardware-keyboard-plan.md §1).
-        .background(EscapeKey(action: close))
+        .background(EscapeKey(action: { if showsConnection { closeConnection() } else { close() } }))
         // The Files rows' pickers, here once: the rows sit in `middle`, which ViewThatFits lays out twice.
         .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { client.sendFiles(FilePickers.sources(files: urls)) }
@@ -434,6 +438,7 @@ struct HostSettingsPanel: View {
         #endif
         // VoiceOver goes to the new page's title, and back to the menu it came from.
         .onChange(of: page) { old, new in
+            if new != nil { showsConnection = false }       // beside the fold the first screen's rows can open one with the card there
             if new == nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
@@ -687,6 +692,65 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// What the header's line and its card say about this connection; nil where its hellos were not read.
+    private var connectionDetails: ConnectionDetails? {
+        guard let exchange = client.keyExchange else { return nil }
+        var system = KeyExchange.thisSystem, pairedAt = client.provenMacID.flatMap(client.savedMac)?.pairedAt
+        #if DEBUG
+        if let mock = UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
+            if mock == "olddevice" { system = 18 }              // the harness's older iPhone
+            pairedAt = pairedAt ?? MockCatalog.pairedAt
+        }
+        #endif
+        let facts = ConnectionFacts(exchange: exchange, route: remoteRoute?.phrase ?? client.route?.word, since: client.connectedAt, pairedAt: pairedAt)
+        return ConnectionDetails(facts, side: .device(mac: mac, device: device), ownSystem: system, now: Date())
+    }
+
+    /// Whether this connection is quantum-safe, and what it needs when it is not (KeyExchange, docs/post-quantum-plan.md, step
+    /// 2): a line under the readout, which a tap opens. Its 44 pt lie over the lines beside it, which take no tap.
+    private func connectionLine(_ details: ConnectionDetails) -> some View {
+        Button {
+            client.noteAction()
+            withAnimation(pageMotion) { showsConnection = true }
+        } label: {
+            ConnectionLine(details: details)
+                .padding(.vertical, 12)
+                .padding(.trailing, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .padding(.trailing, -12)
+        .font(.footnote)
+        .foregroundStyle(Palette.muted)
+        .accessibilityLabel(details.line)
+        .accessibilityHint(ConnectionDetails.hint)
+        .accessibilityFocused($headerFocus, equals: .connection)
+    }
+
+    private func connectionPane(_ layout: SettingsPane.Layout) -> some View {
+        ConnectionPane(details: showsConnection ? connectionDetails : nil, layout: layout, fades: reduceMotion, motion: pageMotion,
+                       focus: $headerFocus, back: closeConnection) { doneButton }
+    }
+
+    private func closeConnection() {
+        client.noteAction()
+        withAnimation(pageMotion) { showsConnection = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
+            headerFocus = .connection
+        }
+    }
+
+    /// DEBUG `-SillConnectionDetails 1`: the card open as Settings opens, for a harness photo.
+    private static var connectionAtStart: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillConnectionDetails")
+        #else
+        return false
+        #endif
+    }
+
     private func headerRow(words: CGFloat?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -738,6 +802,7 @@ struct HostSettingsPanel: View {
                                                                rttMs: second?.rtt?.median)
                                             + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
                     }
+                    if let details = connectionDetails { connectionLine(details) }
                 }
                 // A locked Mac's lists have no windows while it shows nothing of itself (its LockPolicy,
                 // docs/locked-mac-plan.md): why, under the readout, its own element for VoiceOver.

@@ -114,6 +114,13 @@ MUTANTS = {
                               "var waitsForClose: Bool { self == .tour || self == .fullScreen || self == .overlay }"),
     "M31 a slower close": ("static let closeSeconds: Double = 0.25", "static let closeSeconds: Double = 0.4"),
     "M32 its top left at the screen's foot": ("{ max(0, height) + max(0, topInset) }", "{ max(0, height) }"),
+    "M33 the card over the fold": ("            if arrangement != .oneColumn { return .page }\n", ""),
+    "M34 the card in the middle of a low screen": ("size.width >= SettingsPane.cardCentres && size.height >= SettingsPane.cardCentres", "size.width >= SettingsPane.cardCentres"),
+    "M35 the card in the middle of a narrow screen": ("size.width >= SettingsPane.cardCentres && size.height >= SettingsPane.cardCentres", "size.height >= SettingsPane.cardCentres"),
+    "M36 a card as wide as the screen": ("min(SettingsPane.maxCard, cardPlace == .page", "max(0, cardPlace == .page"),
+    "M37 a page's card as wide as the screen": ("cardPlace == .page ? device.width :", "false ? device.width :"),
+    "M38 thrown and not closed": ("drawn > 0 && (drawn > 90 || heading > 220)", "drawn > 90"),
+    "M39 closed by a finger drawing up": ("drawn > 0 && (drawn > 90 || heading > 220)", "drawn > 90 || heading > 220"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

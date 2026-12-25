@@ -948,7 +948,10 @@ The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover
 (`-SillLayout 466x678 -SillHinge closed` or `678x466`, `--pose=closed-upright|closed-side`; the harness stands in
 for the camera and its box on both sides, `-SillCoverBox none` for nothing read, which draws nothing),
 `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses it for the run (the normal app too), and
-`-SillMockBattery 57,charging|57,lowpower|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
+`-SillMockKeyExchange hybrid|olddevice|oldmac|classical` gives the mock's connection a key exchange (docs/post-quantum-plan.md, step 2:
+the panel header's line and Stats for Nerds' row): quantum-safe, an older iPhone or iPad (iOS 18), an older Mac, or a classical one
+between two new systems; no line without it; `-SillConnectionDetails 1` opens the card a tap on that line opens with Settings
+(ConnectionPane). `-SillMockBattery 57,charging|57,lowpower|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
 `unknown` an older one: no Mac Battery offered, Dots shown). The console prints `camera corner: layers …` each time
 its layers are made and `camera corner: swiped to …`, and (2026-12-20, docs/steps/2026-12-20-duo-real.md) on a device
 with a hinge, or one that reports a reserved region, `duo: cover: <connect screen|stream screen>: …` each time what it

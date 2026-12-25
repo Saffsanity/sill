@@ -1149,6 +1149,9 @@ package final class StreamCoordinator {
         }
 
         server.onClientConnected = { [weak self] connection, route, link in
+            // What its own two hellos said (TLSGroupObserver; KeyExchange, docs/post-quantum-plan.md, step 2), for
+            // Settings › Devices: read once, here, for a session's key exchange never changes.
+            let exchange = route.encrypted ? TLSGroupObserver.keyExchange(of: connection, dialed: false) : nil
             Task { @MainActor in
                 guard let self else { return }
                 MainWork.began("a device's arrival")
@@ -1160,10 +1163,12 @@ package final class StreamCoordinator {
                 self.privacy.joined(away: route.isAway)
                 // A paired device shows its paired name until its own stats arrive, and a remote one
                 // its route; a home device its link (Wired, Wi-Fi, Direct) as soon as it is known.
-                self.status.update {
-                    $0.devices.append(HostStatusSnapshot.Device(id: id, endpoint: "\(connection.endpoint)", name: route.pairedName,
-                                                                route: link, remoteRoute: route.label))
-                }
+                var device = HostStatusSnapshot.Device(id: id, endpoint: "\(connection.endpoint)", name: route.pairedName,
+                                                       route: link, remoteRoute: route.label)
+                device.pairedID = route.fingerprint.map(Base64URL.encode)
+                device.keyExchange = exchange
+                device.since = Date()
+                self.status.update { $0.devices.append(device) }
                 // Admitted while the Mac was deciding a change that cuts it off (Remove, Require pairing,
                 // Remote Access or internet access: the decision saved it, a keychain write or its prompt,
                 // while this registration waited behind it, out of `cutOff`'s sight): cut off now, before

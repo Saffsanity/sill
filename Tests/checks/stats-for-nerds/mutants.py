@@ -77,6 +77,8 @@ MUTANTS = [
      "        if let name = f.macName, !name.isEmpty { mac.append(Row(text: name, spoken: name)) }\n"),
     ("W3 no time in the copy", "        var lines = [\"Sill Stats for Nerds\", timestamp(date, timeZone: timeZone)]\n", "        var lines = [\"Sill Stats for Nerds\"]\n"),
     ("W4 the Mac's version not copied", "        if let m = f.macSill { versions.append(\"Sill for Mac \\(m)\") }\n", ""),
+    ("W4b the key exchange's row left out", "        if let keys = f.keyExchange { network.append(Row(text: keys, spoken: keys.replacingOccurrences(of: \" · \", with: \", \"), mark: f.keyMark)) }\n", ""),
+    ("W4c its mark left out", ", mark: f.keyMark)) }", ")) }"),
     ("W5 an older Mac says nothing", "            mac.append(Row(text: Copy.olderMac, spoken: Copy.olderMac))\n", ""),
     ("W6 an older Mac shows the encoder rows", "        if f.olderMac {\n", "        if false {\n"),
     ("W7 a battery row without a battery", "        if let b = f.macBattery {\n", "        if let b = Optional(f.macBattery ?? 0) {\n"),
