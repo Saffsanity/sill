@@ -26,3 +26,14 @@ Found on the way:
   one. The menu's list and, while it is open, the first page's rows now end at the keyboard's top.
 - The first page's rows may be laid out without a scroll view, where they fit. While favorites are added they always have one, so the
   page can follow; rows that scrolled already are not laid out anew for it, and stay where they were.
+- A stored value (`@AppStorage`) comes back in a change of its own, so the list is also held as it was changed here
+  (`changedFavorites`): a row let go is in its new place in the very change that takes it from under the finger.
+
+Verified: settings-favorites (437, new), settings-menus (505), settings-look (917), settings-pane (640), full-rate (57 rules), tour, hdr,
+text-field-keyboard, full-screen, thumbnail-hold, dictation-record, names and repo-rules pass. Every changed or new Swift file of the app
+type-checks against the iOS 27.1 SDK, as Debug and as Release.
+
+Not verified: the app was not built (Noah was testing on this Mac), so nothing of it has been seen: not the drag, a finger on the handle,
+the page going along at its ends, the keyboard, the motions, VoiceOver, the largest type or right to left. The photo cases are written,
+not taken: settings-favorites-duo.cases (54) and settings-favorites-ipad.cases (45). No mutant was run; the patterns of
+settings-favorites' 52 and the three other checks' were matched by text, each found once.

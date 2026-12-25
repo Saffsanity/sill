@@ -59,6 +59,7 @@ MUTANTS = [
     ("F3 the menu to add from left open under another page", P, "        leaveFavorites()\n        landing = nil\n", "        landing = nil\n"),
     ("F4 the newest not followed", P, "DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) }", ""),
     ("F5 Game Controller's effect in its menu alone", P, "        .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }\n", ""),
+    ("F7 a row let go back in its old place for a moment", P, "        changedFavorites = list.stored\n", ""),
     ("F6 moving under Reduce Motion", P, "Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }", "Animation? { .easeOut(duration: 0.28) }"),
     ("G1 Add a Favorite gone once there is one", V, "if !editing { addRow }", "if shown.isEmpty { addRow }"),
     ("G2 Edit with nothing to edit", V, "            if !shown.isEmpty {\n", "            if true {\n"),
