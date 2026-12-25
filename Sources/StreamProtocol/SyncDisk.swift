@@ -59,6 +59,8 @@ public final class SyncDisk {
     private var came: [String: (sha256: String, at: Double)] = [:]
     /// TEST ONLY (the folder-sync check): what happens between `place`'s look at a file and its move.
     var beforeSwap: (() -> Void)?
+    /// TEST ONLY (the folder-sync check): what happens while `place` reads the version that came out.
+    var afterSwap: (() -> Void)?
     /// TEST ONLY (the folder-sync check): how the next name of an open folder is read, so a read can fail half way.
     var nextName: (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = { readdir($0) }
     /// The folders the last whole listing saw, and those made since: `make` makes none past SyncPolicy.maxFolders.
@@ -442,9 +444,10 @@ public final class SyncDisk {
     ///
     /// The version it replaces goes out by `away`, under its own name, as a removed file does (2026-12-21: until then it
     /// was lost), unless it is a step of one edit on the other side (`keepsOld`; `sha256`, the new file's, is remembered for
-    /// that). The two change places in one move (RENAME_SWAP), so the folder never lacks the file, and what came out must be
-    /// the version the plan saw: one saved here in that moment goes back, and the round after sees it. A volume that cannot
-    /// swap replaces, as before.
+    /// that) and is deleted. Kept or not, the two change places in one move (RENAME_SWAP), so the folder never lacks the file,
+    /// and what came out must be the version the plan saw: one saved here in that moment goes back, and the round after sees
+    /// it. Saved here once more while that was read, the newest stays and the one before it goes out by `away`. A volume that
+    /// cannot swap replaces, as before.
     public func place(_ staged: URL, as name: String, base: String?, sha256: String? = nil, away: ((URL) throws -> Void)? = nil,
                       at time: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard SyncPaths.valid(name, depth: SyncPaths.maxDepth), !Self.isAlias(staged) else { return false }
@@ -457,12 +460,20 @@ public final class SyncDisk {
         func move(_ flags: Int32) -> Bool { renameatx_np(AT_FDCWD, staged.path, pfd, last, UInt32(flags)) == 0 }
         beforeSwap?()
         let done: Bool
-        if let base, let away, keepsOld(name, base, at: time) {
+        if let base {
+            let keep = keepsOld(name, base, at: time) ? away : nil
             if move(RENAME_SWAP) {
-                done = Self.sha256(of: staged) == base && Self.putAway(staged, named: last, by: away)
-                if !done { _ = move(RENAME_SWAP) }
+                afterSwap?()
+                done = Self.sha256(of: staged) == base && (keep.map { Self.putAway(staged, named: last, by: $0) } ?? (unlink(staged.path) == 0))
+                if !done {
+                    let back = move(RENAME_SWAP), left = Self.sha256(of: staged)
+                    if let sha256, let away, left != sha256 {       // not known to be the received file: a version saved here
+                        if back, left != nil { _ = move(RENAME_SWAP) }
+                        _ = Self.putAway(staged, named: last, by: away)
+                    }
+                }
             } else { done = errno == ENOTSUP && move(0) }
-        } else { done = move(base == nil ? RENAME_EXCL : 0) }
+        } else { done = move(RENAME_EXCL) }
         guard done else { return false }
         forget(name)
         came = came.filter { time - $0.value.at < Self.oneEdit }
