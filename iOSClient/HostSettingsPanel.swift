@@ -186,6 +186,9 @@ struct HostSettingsPanel: View {
     /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on; read by StreamClient (`gamepadsChanged`)
     /// and the stream screens (TouchPadLayer), never sent.
     @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
+    /// Combine Controllers (GamepadPolicy): off unless turned on; read by StreamClient (`gamepadsChanged`), never sent but
+    /// in what it makes of the controllers.
+    @AppStorage(GamepadPolicy.combineSwitchKey) private var combineControllersOn = false
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -2258,7 +2261,8 @@ struct HostSettingsPanel: View {
                  + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
     }
 
-    /// Game Controller (GamepadPolicy): the switch, then each controller with its player and what the Mac said.
+    /// Game Controller, Touch Controller and Combine Controllers (GamepadPolicy), each with its footnote, then the controllers
+    /// there are.
     @ViewBuilder private var gameController: some View {
         Rows {
             Toggle(isOn: $gameControllerOn) {
@@ -2267,8 +2271,7 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
-        GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
-                           device: device, mac: mac)
+        GameControllerNote(client: client, on: gameControllerOn, device: device, mac: mac)
         // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
         Rows {
@@ -2280,6 +2283,17 @@ struct HostSettingsPanel: View {
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
         // Why no game has it yet, while it is on, then what it does.
         TouchControllerNote(client: client, on: touchControllerOn, mac: mac)
+        // Combine Controllers: all of them one player on the Mac, for a game that takes one.
+        Rows {
+            Toggle(isOn: $combineControllersOn) {
+                Text(GamepadPolicy.combineTitle).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        .onChange(of: combineControllersOn) { _, _ in client.gamepadsChanged() }
+        Footnote(text: GamepadPolicy.combineFootnote(device: device, mac: mac))
+        ConnectedControllers(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
+                             combined: combineControllersOn)
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -3313,20 +3327,61 @@ private struct PendingSpinner: View {
 
 /// A group's footer: small, muted, from the leading edge; orange with a warning sign for a problem.
 /// `top` 0 continues the footer above it.
-/// Game Controller's footnote: each controller with its player and, live, what it reads (PadReadings, ten times a second
-/// while Settings shows), then why no game has them (GamepadPolicy.footnote).
+/// Game Controller's footnote (GamepadPolicy.footnote).
 private struct GameControllerNote: View {
+    @ObservedObject var client: StreamClient
+    let on: Bool
+    let device: String
+    let mac: String
+    var body: some View {
+        Footnote(text: GamepadPolicy.footnote(on: on, device: device, mac: mac, waiting: client.controllersWaiting, found: client.controllerFound))
+    }
+}
+
+/// Connected Controllers (GamepadPolicy.rows): each controller with its player on the Mac and, live, what it reads (PadReadings,
+/// ten times a second while Settings shows and something changes). Nothing at all when there is none.
+private struct ConnectedControllers: View {
     @ObservedObject var client: StreamClient
     @ObservedObject var readings: PadReadings
     let pads: Bool
     let touch: Bool
-    let device: String
-    let mac: String
+    let combined: Bool
     var body: some View {
-        Footnote(text: GamepadPolicy.footnote(on: GamepadPolicy.noteOn(pads: pads, touch: touch, waiting: client.controllersWaiting),
-                                              device: device, mac: mac, waiting: client.controllersWaiting,
-                                              controllers: client.gamepadLines(pads: pads, readings: readings.lines)))
+        let rows = client.controllerRows(pads: pads, touch: touch, combined: combined, readings: readings.lines)
+        if !rows.isEmpty {
+            Text(GamepadPolicy.listTitle)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
+            Rows {
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id { RowDivider() }
+                    VStack(alignment: .leading, spacing: 2) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { name(row); Spacer(minLength: 8); status(row) }
+                            VStack(alignment: .leading, spacing: 2) { name(row); status(row) }
+                        }
+                        if let detail = row.detail {
+                            Text(detail)
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(Palette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .rowFrame()
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.bottom, 12)
+        }
     }
+    private func name(_ row: GamepadPolicy.Row) -> some View { Text(row.name).foregroundStyle(Palette.text) }
+    private func status(_ row: GamepadPolicy.Row) -> some View { Text(row.status).foregroundStyle(Palette.muted) }
 }
 
 /// Touch Controller's footnote (GamepadPolicy.touchFootnote).

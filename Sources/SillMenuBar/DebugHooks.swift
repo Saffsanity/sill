@@ -671,6 +671,7 @@ enum DebugHooks {
         let controllerSamples: [(String, Bool, Bool, [String])] = [
             ("off", false, true, []), ("notapproved", true, false, []), ("none", true, true, []),
             ("players", true, true, ["1: iPad (Xbox Wireless Controller)", "2: iPhone (DualSense Wireless Controller)"]),
+            ("combined", true, true, ["1: iPad (Touch Controller + Xbox Wireless Controller)"]),
         ]
         for (sampleName, on, canMake, players) in controllerSamples {
             for (name, appearance) in appearances {

@@ -15,7 +15,8 @@ import StreamProtocol
 ///    game when a controller comes back to that slot. A player goes when its device's pairing goes, the switch goes off,
 ///    or another user is on the Mac's screen; when its session ends and no session of the same key comes back
 ///    within `grace` (a move or a quick reconnect keeps the player, and the game sees no disconnect); and an `away` one when
-///    four are there and a fifth controller wants its place.
+///    four are there and a fifth controller wants its place. A device with Combine Controllers on (`PadList.combined`) has one
+///    player: any other of its players goes at once, or a game would go on seeing a second controller.
 /// 3. **The watchdog:** a player holding anything with no state for `quiet` goes neutral, with one line. Only silence this Mac
 ///    listened to counts: when the clock itself stood still (`stall`: the Mac busy, Sill not run), the states of that time are
 ///    waiting to be read, and a held button stays held.
@@ -110,8 +111,8 @@ package struct GamepadHostPolicy: Sendable {
     package private(set) var mac = Mac()
     package private(set) var peers: [Session: Peer] = [:]
     package private(set) var players: [Player] = []
-    /// The players a device has a controller for now.
-    package var playing: [Player] { players.filter { !$0.away } }
+    /// The players a device has a controller for now, by number.
+    package var playing: [Player] { players.filter { !$0.away }.sorted { $0.number < $1.number } }
     private var tickedAt: Double?
     /// Each session's controllers as its last list gave them: slot → name.
     private var lists: [Session: [UInt8: String]] = [:]
@@ -191,14 +192,21 @@ package struct GamepadHostPolicy: Sendable {
         refusalSaid[session] = nil
         let peer = peers[session]!
         var named: [UInt8: String] = [:]
-        for pad in list.pads ?? [] { if let s = pad.slot { named[UInt8(s)] = Gamepad.name(pad.name) } }
+        for pad in list.pads ?? [] { if let s = pad.slot { named[UInt8(s)] = pad.title } }
         lists[session] = named
         var effects: [Effect] = []
+        if list.combined == true {
+            for p in players where p.key == peer.key && p.slot != Gamepad.combinedSlot && named[p.slot] == nil { effects += remove(p.number) }
+        }
         for p in players where p.key == peer.key && named[p.slot] == nil { effects += putAway(p.number, session) }
         turnedAway[session] = turnedAway[session]?.filter { named[$0] != nil }
         for slot in named.keys.sorted() {
             effects += join(session, peer: peer, slot: slot, now: now)
-            if let i = players.firstIndex(where: { $0.key == peer.key && $0.slot == slot }) { players[i].name = named[slot]! }
+            if let i = players.firstIndex(where: { $0.key == peer.key && $0.slot == slot }), players[i].name != named[slot]! {
+                // Another controller in the same place, or one more or fewer combined there: the same player to the game.
+                players[i].name = named[slot]!
+                effects.append(.line(PadCopy.joinedLine(device: peer.name, controller: named[slot]!, player: players[i].number)))
+            }
         }
         return effects
     }
@@ -296,7 +304,8 @@ package struct GamepadHostPolicy: Sendable {
             players[i].device = peer.name
             guard players[i].away else { return [] }
             players[i].away = false
-            return [.line(PadCopy.joinedLine(device: peer.name, controller: lists[session]?[slot] ?? players[i].name, player: players[i].number))]
+            players[i].name = lists[session]?[slot] ?? players[i].name
+            return [.line(PadCopy.joinedLine(device: peer.name, controller: players[i].name, player: players[i].number))]
         }
         var effects: [Effect] = []
         if players.count >= Gamepad.maxPads, let unused = players.first(where: \.away) { effects += remove(unused.number) }

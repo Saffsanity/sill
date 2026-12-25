@@ -94,6 +94,23 @@ var edge = Data([2]); edge.append(Data(("{\"x\":\"" + String(repeating: "x", cou
 check(edge.count == 4096 && PadList(payload: edge) != nil, "a list of exactly 4,096 bytes is read")
 check(PadList(payload: Data([2]) + Data("[".utf8)) == nil, "broken JSON is refused")
 
+// Combine Controllers (2026-12-25): two fields more, left out by every device that does not combine.
+check(json(PadList(pads: [PadList.Pad(slot: 0, name: "A")])) == #"{"pads":[{"name":"A","slot":0}]}"#, "not combined: a list as it always was: \(json(PadList(pads: [PadList.Pad(slot: 0, name: "A")])))")
+let together = PadList(pads: [PadList.Pad(slot: 0, kind: "other", name: "Combined Controllers", parts: ["Touch Controller", "Xbox Wireless Controller"])], combined: true)
+check(json(together) == #"{"combined":true,"pads":[{"kind":"other","name":"Combined Controllers","parts":["Touch Controller","Xbox Wireless Controller"],"slot":0}]}"#, "combined: \(json(together))")
+check(PadList(payload: together.encoded()) == together, "it round-trips: \(String(describing: PadList(payload: together.encoded())))")
+check(Gamepad.combinedSlot == 0, "the one slot")
+do {
+    // A host before it: the same list, one controller by its name.
+    struct Before: Codable { struct Pad: Codable { var slot: Int?; var kind: String?; var name: String?; var has: [String]? }; var pads: [Pad]? }
+    let read = Wire.decode(Before.self, from: together.encoded().dropFirst())
+    check(read?.pads?.count == 1 && read?.pads?[0].name == "Combined Controllers", "an older host reads one controller")
+}
+check(together.pads![0].title == "Touch Controller + Xbox Wireless Controller", "what the Mac calls it")
+check(PadList.Pad(name: "DualSense").title == "DualSense" && PadList.Pad().title == "Controller" && PadList.Pad(name: "DualSense", parts: ["DualSense"]).title == "DualSense", "one alone: its own name")
+check(PadList.Pad(name: "x", parts: Array(repeating: "a\nb" + String(repeating: "c", count: 60), count: 9)).title.components(separatedBy: " + ").map(\.count) == [40, 40, 40, 40]
+      && !PadList.Pad(name: "x", parts: ["a\nb", "c"]).title.contains("\n"), "four parts at most, each a clean line of 40")
+
 // MARK: Type 4
 let status = PadStatus(state: .on, players: [PadStatus.Player(slot: 0, player: 2)])
 check(json(status) == #"{"players":[{"player":2,"slot":0}],"state":"on"}"#, "type 4's JSON: \(json(status))")

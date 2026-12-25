@@ -107,6 +107,18 @@ enum TouchPadDebug {
         false
         #endif
     }
+    /// `-SillTouchPadWay up|upright|right|downright|down|downleft|left|upleft`: that way of the D-pad held, for a photo.
+    static var way: PadButtons? {
+        #if DEBUG
+        let names: [String: PadButtons] = ["up": .up, "upright": [.up, .right], "right": .right, "downright": [.down, .right], "down": .down,
+                                           "downleft": [.down, .left], "left": .left, "upleft": [.up, .left]]
+        return UserDefaults.standard.string(forKey: "SillTouchPadWay").flatMap { names[$0] }
+        #else
+        nil
+        #endif
+    }
+    /// TRIAL, for the photos the choice is made from: `-SillTouchPadArms pointed`.
+    static var arms: TouchPadLayout.DpadArms { UserDefaults.standard.string(forKey: "SillTouchPadArms") == "pointed" ? .pointed : .short }
     /// How low it goes on its side: Sill's own, or the other two drawn for Noah to choose from.
     static var side: TouchPadLayout.Side {
         #if DEBUG
@@ -190,7 +202,7 @@ final class TouchPadView: UIView, EdgeBandControl {
         controls = now
         tracker.cancelAll()
         rebuild()
-        if demo > 0 { pose() }
+        if demo > 0 || TouchPadDebug.way != nil { pose() }
         emit()
         // Told after this layout pass, never inside SwiftUI's update.
         let rects = now.map(\.hit)
@@ -253,6 +265,11 @@ final class TouchPadView: UIView, EdgeBandControl {
             case .stick(right: false) where demo == 1:
                 _ = tracker.began(100 + n, at: c.center, time: 0, controls: controls)
                 tracker.moved(100 + n, to: CGPoint(x: c.center.x + c.radius * 0.55, y: c.center.y - c.radius * 0.5), controls: controls)
+            case .dpad where TouchPadDebug.way != nil:
+                let way = TouchPadDebug.way!
+                func share(_ more: PadButtons, _ less: PadButtons) -> CGFloat { way.contains(more) ? 0.5 : way.contains(less) ? -0.5 : 0 }
+                _ = tracker.began(100 + n, at: CGPoint(x: c.center.x + c.radius * share(.right, .left), y: c.center.y + c.radius * share(.down, .up)),
+                                  time: 0, controls: controls)
             case .dpad where demo == 2:
                 _ = tracker.began(100 + n, at: CGPoint(x: c.center.x + c.radius * 0.5, y: c.center.y - c.radius * 0.5), time: 0, controls: controls)
             case .button(.rightStick) where demo == 2:
@@ -369,17 +386,20 @@ final class TouchPadView: UIView, EdgeBandControl {
 
 /// The D-pad as an Xbox controller's is made (Noah, 2026-12-23: "make it shaped like an Xbox DPAD with 8 directions"): a
 /// round dish with a cross raised in it, its four arms reaching for the rim, and between them the dish's four corners, which
-/// are the diagonals. The direction held lights: an arm, or for a diagonal both its arms and the corner between them.
+/// are the diagonals. The direction held lights: an arm, or for a diagonal both its arms, as one shape that nowhere lies on
+/// itself (TouchPadLayout.dpadLight), and the corner between them.
 private final class DpadLayer: CALayer {
-    private var arms: [(PadButtons, CAShapeLayer)] = []
+    private let light = CAShapeLayer()
+    private let radius: CGFloat
     private var corners: [(PadButtons, CAShapeLayer)] = []
 
     init(frame: CGRect) {
+        let r = min(frame.width, frame.height) / 2, c = CGPoint(x: r, y: r)
+        radius = r
         super.init()
         self.frame = frame
-        let r = min(frame.width, frame.height) / 2, c = CGPoint(x: r, y: r)
         // The arms: 0.56 of the radius across, ending just inside the rim, their outer corners rounded.
-        let half = r * 0.28, reach = r * 0.9, round = r * 0.1
+        let half = r * TouchPadLayout.dpadHalf, reach = r * TouchPadLayout.dpadReach, round = r * TouchPadLayout.dpadRound
         func shape(_ path: CGPath, _ white: CGFloat) -> CAShapeLayer {
             let l = CAShapeLayer()
             l.path = path
@@ -402,28 +422,30 @@ private final class DpadLayer: CALayer {
         for (i, way) in ([[.up, .right], [.down, .right], [.down, .left], [.up, .left]] as [PadButtons]).enumerated() {
             corners.append((way, shape(turned(wedge, i), 0.1)))
         }
-        // The cross in one piece, then each arm's own light over it: from the middle's edge to its end.
+        // The cross in one piece, then what is lit of it, then the arms' marks.
         let bar = CGPath(roundedRect: CGRect(x: -reach, y: -half, width: 2 * reach, height: 2 * half), cornerWidth: round, cornerHeight: round, transform: nil)
         let cross = shape(turned(bar, 0).union(turned(bar, 1)), 0.3)
         cross.strokeColor = UIColor.white.withAlphaComponent(0.55).cgColor
         cross.lineWidth = 1
-        let arm = CGPath(roundedRect: CGRect(x: -half, y: -reach, width: 2 * half, height: reach), cornerWidth: round, cornerHeight: round, transform: nil)
+        light.position = c
+        light.fillColor = UIColor.white.withAlphaComponent(0.5).cgColor
+        addSublayer(light)
         let point = CGMutablePath()
         let tip = r * 0.13
         point.addLines(between: [CGPoint(x: 0, y: -r * 0.76), CGPoint(x: tip, y: -r * 0.76 + tip * 1.3), CGPoint(x: -tip, y: -r * 0.76 + tip * 1.3)])
         point.closeSubpath()
-        for (i, way) in [PadButtons.up, .right, .down, .left].enumerated() {
-            arms.append((way, shape(turned(arm, i), 0.5)))
-            _ = shape(turned(point, i), 0.85)
-        }
+        for i in 0..<4 { _ = shape(turned(point, i), 0.85) }
         show([])
     }
 
-    override init(layer: Any) { super.init(layer: layer) }
+    override init(layer: Any) {
+        radius = (layer as? DpadLayer)?.radius ?? 0
+        super.init(layer: layer)
+    }
     required init?(coder: NSCoder) { fatalError("not used") }
 
     func show(_ held: PadButtons) {
-        for (way, arm) in arms { arm.isHidden = !held.contains(way) }
+        light.path = TouchPadLayout.dpadLight(held, radius: radius, arms: TouchPadDebug.arms)
         for (way, corner) in corners { corner.fillColor = UIColor.white.withAlphaComponent(held.isSuperset(of: way) ? 0.5 : 0.1).cgColor }
     }
 }

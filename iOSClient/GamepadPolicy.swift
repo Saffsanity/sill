@@ -18,6 +18,8 @@ import StreamProtocol
 /// for as long as the device is connected (GamepadHostPolicy): a controller leaves the list when it disconnects or its switch goes
 /// off, and at nothing else, so no look at Settings, no turn of the device and no move of the session to another connection makes
 /// a game lose its player.
+///
+/// With Combine Controllers on, all of them are one to the Mac (`Combiner`, `list`): made one here, so every Mac takes them.
 enum GamepadPolicy {
     /// Game Controller, this device's switch: off unless turned on (Noah, 2026-12-15: "Toggles on both sides, off by
     /// default").
@@ -261,24 +263,23 @@ enum GamepadPolicy {
 
     static let title = "Game Controller"
 
-    /// The footnote under the switch. Off: what it does. On: what this device sees, whatever the Mac says of it: each
-    /// controller with what it reads (`controllers`, `controllerLine` and `readout`), or that there is none and where to
-    /// pair one; then why no game has them, while none has (`waiting`). Until 2026-12-22 the Mac's word stood in place of
-    /// the controllers: with a Mac that can't make one yet, which is every Mac so far, a controller iOS had handed over
-    /// had no line here and looked as if it had never been found (Noah, his Xbox controller: "Didn't work … at all, it
-    /// worked in other iOS applications").
-    static func footnote(on: Bool, device: String, mac: String, waiting: String?, controllers: [String]) -> String {
-        guard on else { return "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable." }
-        let seen = controllers.isEmpty ? ["No controller found. Pair one in Settings › Bluetooth, or plug one in."] : controllers
-        return (seen + [waiting].compactMap { $0 }).joined(separator: "\n")
+    /// The footnote under the switch. Off: what it does. On: where to pair a controller while there is none (`found`), and why no
+    /// game has them while none has (`waiting`); else what it does. What this device sees stands in Connected Controllers
+    /// (`rows`), whatever the Mac says of it (Noah, 2026-12-22, his Xbox controller with a Mac that couldn't make one yet:
+    /// "Didn't work … at all, it worked in other iOS applications").
+    static func footnote(on: Bool, device: String, mac: String, waiting: String?, found: Bool) -> String {
+        let what = "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable."
+        guard on else { return what }
+        let said = [found ? nil : "No controller found. Pair one in Settings › Bluetooth, or plug one in.", waiting].compactMap { $0 }
+        return said.isEmpty ? what : said.joined(separator: "\n")
     }
 
     /// Whether Sill reads a controller iOS handed over: one with the extended gamepad's elements (every console's), or with
     /// an A button and a stick or a D-pad at least, whatever iOS calls its profile.
     static func reads(extended: Bool, a: Bool, stick: Bool, dpad: Bool) -> Bool { extended || (a && (stick || dpad)) }
 
-    /// The line of a controller Sill does not read (`reads`), so that it is never silently missing.
-    static func unreadLine(name: String) -> String { "\(name): Sill can’t read this controller." }
+    /// Under the name of a controller Sill does not read (`reads`), so that it is never silently missing.
+    static let unread = "Sill can’t read this controller."
 
     /// What this device has: each controller's name by its slot, the touch controller's slot while it is plugged in on the
     /// Mac, and the names of the controllers Sill does not read (`reads`).
@@ -288,14 +289,42 @@ enum GamepadPolicy {
         var unread: [String] = []
     }
 
-    /// The lines under the switch: each controller with its player on the Mac (`players`, by slot) and under it what it reads
-    /// now (`readings`, `readout`), by slot, then those Sill does not read. Real controllers while Game Controller is on
-    /// (`pads`); the touch controller whenever it is plugged in.
-    static func lines(_ seen: Seen, pads: Bool, players: [Int: Int], readings: [UInt8: String]) -> [String] {
-        seen.names.keys.sorted().filter { pads || $0 == seen.touch }.map { slot in
-            let line = controllerLine(name: seen.names[slot] ?? "Controller", player: players[Int(slot)])
-            return readings[slot].map { line + "\n" + $0 } ?? line
-        } + (pads ? seen.unread.map(unreadLine) : [])
+    // MARK: Connected Controllers (Noah, 2026-12-24: "show connected controllers in the controllers settings page")
+
+    static let listTitle = "Connected Controllers"
+
+    /// One controller in the list: its name, which player it is on the Mac, and a line under it.
+    struct Row: Equatable, Identifiable {
+        let id: Int
+        var name: String
+        var status: String
+        var detail: String?
+    }
+
+    /// The list: every controller iOS reports, by slot, whatever the switches say, and the touch controller while its switch is
+    /// on; then those Sill does not read. Nothing when there is none. `pads`, `touch`, `combined`: the three switches;
+    /// `players`: the Mac's word, by the slot it knows (`macSlot`); `readings`: what each reads now (`readout`); `joins`: the
+    /// session's Mac would take a controller now, so a touch controller not on screen yet comes when Settings closes.
+    static func rows(_ seen: Seen, pads: Bool, touch: Bool, combined: Bool, players: [Int: Int], readings: [UInt8: String], joins: Bool) -> [Row] {
+        let mine = seen.names.keys.sorted().filter { touch || $0 != seen.touch }
+        let playing = mine.filter { pads || $0 == seen.touch }
+        var rows = mine.map { slot -> Row in
+            let player = playing.contains(slot) ? players[Int(macSlot(slot, combined: combined))] : nil
+            return Row(id: Int(slot), name: seen.names[slot] ?? "Controller", status: status(player: player, together: combined && playing.count > 1),
+                       detail: playing.contains(slot) ? readings[slot] : nil)
+        }
+        if touch, seen.touch == nil {
+            rows.append(Row(id: Gamepad.maxPads, name: touchName, status: status(player: nil, together: false),
+                            detail: joins && seen.names.count < Gamepad.maxPads ? "Joins when Settings closes." : nil))
+        }
+        return rows + seen.unread.enumerated().map { Row(id: Gamepad.maxPads + 1 + $0.offset, name: $0.element, status: status(player: nil, together: false), detail: unread) }
+    }
+
+    /// A controller's player, "Player 1", or "Player 1, combined" where others are the same one; no player for a number that is
+    /// none's.
+    static func status(player: Int?, together: Bool) -> String {
+        guard let n = playerIndex(player) else { return "Not in use" }
+        return "Player \(n + 1)" + (together ? ", combined" : "")
     }
 
     /// Why no game on the Mac has this device's controllers now, in words, or nil while they reach games. A Mac whose list
@@ -320,11 +349,6 @@ enum GamepadPolicy {
         }
     }
 
-    /// Whether Game Controller's footnote speaks of the Mac and the controllers: its own switch on; or Touch Controller's
-    /// alone while its controller reaches games (its line is there then). While it does not, Touch Controller's own
-    /// footnote says why (`touchFootnote`), once.
-    static func noteOn(pads: Bool, touch: Bool, waiting: String?) -> Bool { pads || (touch && waiting == nil) }
-
     // MARK: Words (the touch controller)
 
     /// Touch Controller, this device's switch: off unless turned on.
@@ -342,8 +366,89 @@ enum GamepadPolicy {
         return waiting + " " + what
     }
 
-    /// One line per controller: "Xbox Wireless Controller · Player 1" (no player for a number that is none's).
-    static func controllerLine(name: String, player: Int?) -> String {
-        playerIndex(player).map { "\(name) · Player \($0 + 1)" } ?? name
+    // MARK: Combine Controllers (Noah, 2026-12-24: "Make it a toggle in controller settings off by default")
+
+    /// Combine Controllers, this device's switch: off unless turned on. Off, the touch controller and each controller connected
+    /// to the device are players of their own on the Mac, which a game that takes only its first controller does not expect.
+    static let combineSwitchKey = "Sill.combineControllers"
+    static let combineTitle = "Combine Controllers"
+
+    static func combineFootnote(device: String, mac: String) -> String {
+        "The Touch Controller and every controller connected to this \(device) are one player on \(mac); when this is off, each is its own player."
+    }
+
+    /// The slot by which the Mac knows the controller in `slot`.
+    static func macSlot(_ slot: UInt8, combined: Bool) -> UInt8 { combined ? Gamepad.combinedSlot : slot }
+
+    /// Several controllers as one: every button held on any of them, each trigger as far as the one pulled furthest, and each
+    /// stick, left and right for itself, from the controller that pushes it furthest from its centre (never a sum: two
+    /// half-pushed sticks are no full push). Of two pushed alike, the first given.
+    static func union(_ states: [PadState]) -> PadState {
+        var all = PadState.neutral(slot: Gamepad.combinedSlot)
+        func far(_ x: Int16, _ y: Int16) -> Int { Int(x) * Int(x) + Int(y) * Int(y) }
+        for s in states {
+            all.held.formUnion(s.held)
+            all.lt = max(all.lt, s.lt)
+            all.rt = max(all.rt, s.rt)
+            if far(s.lx, s.ly) > far(all.lx, all.ly) { (all.lx, all.ly) = (s.lx, s.ly) }
+            if far(s.rx, s.ry) > far(all.rx, all.ry) { (all.rx, all.ry) = (s.rx, s.ry) }
+        }
+        return all
+    }
+
+    /// The device's controllers on their way into the coalescer: each as it is, or with Combine Controllers on all as one, in
+    /// `Gamepad.combinedSlot`. A controller that goes leaves the others' buttons as they are and lets go of its own.
+    struct Combiner: Equatable {
+        private(set) var on = false
+        /// What each controller that is there reads, by slot.
+        private(set) var parts: [UInt8: PadState] = [:]
+
+        init() {}
+
+        /// The states in the order of their slots, so that of two sticks pushed alike it is always the same one.
+        private var all: PadState { GamepadPolicy.union(parts.sorted { $0.key < $1.key }.map(\.value)) }
+
+        /// A controller is there; nothing is read of it yet.
+        mutating func attach(_ slot: UInt8) { if parts[slot] == nil { parts[slot] = .neutral(slot: slot) } }
+
+        /// A controller's reading.
+        mutating func read(_ state: PadState, into c: inout Coalescer) {
+            parts[state.slot] = state
+            c.read(on ? all : state)
+        }
+
+        /// A controller is gone. The last one, or one that was a player of its own, is forgotten (Coalescer.detach).
+        mutating func detach(_ slot: UInt8, from c: inout Coalescer) {
+            parts[slot] = nil
+            if !on { c.detach(slot) } else if parts.isEmpty { c.detach(Gamepad.combinedSlot) } else if c.newest[Gamepad.combinedSlot] != nil { c.read(all) }
+        }
+
+        /// The switch: what every controller holds goes on under the slots the Mac now has.
+        mutating func turn(_ on: Bool, _ c: inout Coalescer) {
+            guard on != self.on else { return }
+            self.on = on
+            for slot in c.newest.keys { c.detach(slot) }
+            guard !parts.isEmpty else { return }
+            if on { c.read(all) } else { for (_, state) in parts.sorted(by: { $0.key < $1.key }) { c.read(state) } }
+        }
+
+        /// Sending stopped: every controller neutral until it reports again, as in the coalescer (`Coalescer.leave`).
+        mutating func leave() { for slot in parts.keys { parts[slot] = .neutral(slot: slot) } }
+    }
+
+    /// The list for the Mac (type 2) of the controllers there are: each its own, or combined, one in `Gamepad.combinedSlot` that
+    /// names what it is made of, and the word that the device has no other.
+    static func list(_ pads: [PadList.Pad], combined: Bool) -> PadList {
+        let pads = pads.sorted { ($0.slot ?? 0) < ($1.slot ?? 0) }
+        guard combined else { return PadList(pads: pads) }
+        guard var one = pads.first else { return PadList(pads: [], combined: true) }
+        one.slot = Int(Gamepad.combinedSlot)
+        if pads.count > 1 {
+            one.kind = Set(pads.map(\.family)).count == 1 ? one.kind : "other"
+            one.name = "Combined Controllers"
+            one.has = Set(pads.flatMap { $0.has ?? [] }).sorted()
+            one.parts = pads.map { $0.name ?? "Controller" }
+        }
+        return PadList(pads: [one], combined: true)
     }
 }
