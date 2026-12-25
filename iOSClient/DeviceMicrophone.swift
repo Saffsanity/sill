@@ -80,7 +80,7 @@ enum DeviceMicrophone {
     ///
     /// Each start waits for the route to settle, `settle` seconds, twice as long at each one more in the window, and a start that
     /// fails is followed by the next: until 2026-12-25 it was started at once and given up at its first failure, and an iPad mini
-    /// said "no microphone" half a second after every start. A start that gives no sound at all in `silentAfter` seconds counts as
+    /// said "no microphone" within about a second of every start. A start that gives no sound at all in `silentAfter` seconds counts as
     /// one that failed, at most `mostSilent` times in a row.
     struct Restarts: Equatable {
         static let most = 5

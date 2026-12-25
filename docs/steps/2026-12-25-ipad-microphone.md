@@ -4,10 +4,11 @@ says this iPad has no microphone to use right now." An iPad mini (iPad14,1, iPad
 microphone had worked two hours before.
 
 **What the Mac's log shows.** Six starts between 05:26:36 and 05:27:47, each the same. "is Sill Microphone's input now" is the first
-type 1 with a codec, which the device sends once its voice engine has started. In the same second or the next (at most 0.55 s later in
+type 1 with a codec, which the device sends once its voice engine has started. In the same second or the next (at most 0.57 s later in
 the two starts the counters bound most closely) the Mac counted a second `mic.formats` without a second such line: the same epoch,
-which is the device's pause (`unavailable`), sent while it still counted as recording. No packet (`mic.in`) ever came. At each start
-after the first the Mac counted three plain offers where a fresh switch sends one: the offers of a device whose last start had failed
+which is the device's pause (`unavailable`), sent while it still counted as recording. No packet (`mic.in`) ever came. A seventh start, at 05:35:47, went the same way
+within 0.47 s. At each start
+after a failed one in the same running Sill the Mac counted three plain offers where a fresh switch sends one: the offers of a device whose last start had failed
 (`Hold.why` `.noMicrophone`: free, then not while the engine starts, then free again). So `AudioOutput.onMicrophoneFailed` came after
 `onMicrophoneStarted`, and the audio session's `isInputAvailable` was not what said "no microphone".
 
@@ -35,7 +36,7 @@ failure are in the code, and both are gone now:
 **The three hellos in 45 seconds.** 05:27:00: the same running Sill (the switch, which lives in memory and is off at every launch, was
 still on 28 ms after the hello), 16 s after the last failed start and with no pause for the background before it; what ended that
 connection is not in the log. 05:27:26 and 05:27:44: Sill opened afresh (the switch off, turned on 1.4 to 2 s later), each after the
-device had said it was no longer in front. The microphone's start ended no session: each connection outlived its failed start by 8 s
+device had said it was no longer in front. The microphone's start ended no session: each connection outlived its failed start by 7 s
 or more, the last by minutes.
 
 **Verified.** `mic-device`: 78 checks (the waits; routes that settle in 0 to 3 s are caught within twice that and 0.4 s, where the rule
