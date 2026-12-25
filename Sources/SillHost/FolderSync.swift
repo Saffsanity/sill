@@ -150,8 +150,15 @@ package final class FolderSync {
             return
         }
         let mine = disk.list(depth: depth)
+        // The folder itself cannot be read now: what it holds is not known, so nothing is planned from it.
+        guard !mine.unknown else {
+            send(.syncRefused(.cantRead), c)
+            print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it can’t be read now.")
+            return
+        }
         // More items than a listing holds: which are listed would shift, so an item missing from it is not one deleted.
-        // A file that is too big or cannot be read now is held back by name instead (the plan leaves it alone).
+        // A file that is too big, and a file or folder that cannot be read now, is held back by name instead (the plan
+        // leaves it alone).
         guard mine.complete else {
             send(.syncRefused(.tooMany), c)
             print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it holds more than 1,000 items or "
@@ -159,7 +166,7 @@ package final class FolderSync {
             return
         }
         if mine.unreadable > 0 {
-            print("Sync: " + (mine.unreadable == 1 ? "1 file" : "\(mine.unreadable) files") + " in the Sill Folder can’t be read now, left out until "
+            print("Sync: " + (mine.unreadable == 1 ? "1 item" : "\(mine.unreadable) items") + " in the Sill Folder can’t be read now, left out until "
                   + (mine.unreadable == 1 ? "it can." : "they can."))
         }
         var index = loadIndex(key)
