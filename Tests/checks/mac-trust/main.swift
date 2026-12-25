@@ -43,10 +43,10 @@ check(MacTrust.proven(connectionKey: Data(), paired: [.init(macID: "X", key: Dat
 
 // Out: with any Mac, only with a proven one; every other number never.
 let outAny: Set<UInt8> = [6, 7, 8, 9, 10, 12, 15, 17, 21, 23, 25, 27, 28, 32, 44, 45, 47, 54, 55, 56, 58, 62, 63, 64, 65]
-let outProven: Set<UInt8> = [34, 46, 48, 49, 51]
+let outProven: Set<UInt8> = [34, 46, 48, 49, 51, 66]
 // In.
 let inAny: Set<UInt8> = [0, 1, 2, 3, 4, 5, 11, 13, 14, 16, 18, 22, 24, 26, 43, 50, 55, 56, 58, 62, 63, 64]
-let inProven: Set<UInt8> = [32, 34, 46, 49, 51]
+let inProven: Set<UInt8> = [32, 34, 46, 49, 51, 66]
 for raw in UInt8.min...UInt8.max {
     for proven in [false, true] {
         let goes = outAny.contains(raw) || (proven && outProven.contains(raw))
