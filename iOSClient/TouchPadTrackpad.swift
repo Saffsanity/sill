@@ -2,8 +2,8 @@ import Foundation
 import CoreGraphics
 
 /// The touch controller's trackpad (docs/game-controller-plan.md §10): its shape in the room TouchPadLayout's controls leave
-/// in the middle. Not in the app yet: Noah has a mockup drawn from it to say yes or no to
-/// (Scripts/trackpad-mockup), and until then nothing draws it or gives it a touch. Pure; checked with Tests/checks/gamepad.
+/// in the middle. TouchPadView draws it and lays Sill's own trackpad (TrackpadSurface) in it; Scripts/trackpad-mockup draws it
+/// on every device. Pure; checked with Tests/checks/gamepad.
 ///
 /// **One plain shape, away from the controls** (Noah, 2026-12-25, of the first mockup, whose pad filled the room and went
 /// round the sticks: "I don't want that entire area to have a weird oblong cutout", "you don't want someone's finger sliding
@@ -69,6 +69,12 @@ enum TouchPadTrackpad {
         /// Whether a touch at `p` is the pad's: what is drawn is what it takes. No control's drawing is within `margin` of it.
         func contains(_ p: CGPoint) -> Bool { path.contains(p) }
         var bounds: CGRect { path.boundingBoxOfPath }
+        /// The room for words in it: as wide as it is `inset` over its foot, that far off its top and foot.
+        var inside: CGRect {
+            guard pieces.count == 8, case .line(let right, let left) = pieces[4], case .arc(_, let r, _, _, _) = pieces[3] else { return .zero }
+            let b = bounds, inset: CGFloat = 6, round = (r * r - (r - inset) * (r - inset)).squareRoot()
+            return CGRect(x: left.x - round, y: b.minY + inset, width: right.x - left.x + 2 * round, height: b.height - 2 * inset).insetBy(dx: 2, dy: 0)
+        }
         /// In square points, by Green's theorem over the pieces.
         var area: CGFloat {
             pieces.reduce(0) { sum, piece in
@@ -81,7 +87,8 @@ enum TouchPadTrackpad {
         }
     }
 
-    /// The pad among `controls` (TouchPadLayout.controls); nil where there is no room for a useful one.
+    /// The pad among `controls` (TouchPadLayout.controls); nil where there is no room for a useful one. A few milliseconds in
+    /// a release build at the most: asked for only when the controls change.
     static func shape(controls: [TouchPadLayout.Control]) -> Shape? {
         func control(_ k: TouchPadLayout.Kind) -> TouchPadLayout.Control? { controls.first { $0.kind == k } }
         guard let view = control(.button(.view)), let menu = control(.button(.menu)),
@@ -102,17 +109,21 @@ enum TouchPadTrackpad {
         let lowest = min(min(l.frame.minY, r.frame.minY) - stickMargin, box.maxY)
         let from = box.minX, to = box.maxX
         let step = max(2, (lowest - box.minY) / 60)
-        func best(about x: CGFloat) -> Trapezoid? {
-            var found: Trapezoid?
+        func best(about x: CGFloat, over start: Trapezoid? = nil) -> Trapezoid? {
+            var found = start
             let reach = min(x - from, to - x, widest / 2)
             guard reach >= least.width / 2 else { return nil }
             var top = box.minY
             while top + least.height <= lowest {
-                var foot = min(lowest, top + highest)
+                // The least pad with the roundest corners is part of every pad from here down: where it does not fit, none does.
+                let open = leans.filter { Trapezoid(x: x, top: top, foot: top + least.height, half: least.width / 2, lean: $0, corner: corner.upperBound).clear(of: stops) }
+                var foot = open.isEmpty ? top : min(lowest, top + highest)
                 while foot - top >= least.height {
-                    for lean in leans {
-                        let h = foot - top
-                        var t = Trapezoid(x: x, top: top, foot: foot, half: max(least.width / 2, h / tallest / 2), lean: lean)
+                    for lean in open {
+                        // The narrowest that would be larger than the one found (`area`): one look says no for nearly
+                        // every height, so only those that do better are widened as far as they go.
+                        let h = foot - top, better = found.map { (($0.area + 1) / h + lean * h) / 2 } ?? 0
+                        var t = Trapezoid(x: x, top: top, foot: foot, half: max(least.width / 2, h / tallest / 2, better), lean: lean)
                         guard t.half <= reach, t.clear(of: stops) else { continue }
                         var most = reach
                         if !Trapezoid(x: x, top: top, foot: foot, half: most, lean: lean).clear(of: stops) {
@@ -135,7 +146,7 @@ enum TouchPadTrackpad {
         // In the middle of View and Menu; only where nothing fits there (an iPhone SE upright, whose X button reaches further in
         // than its D-pad), wherever near it the largest fits.
         if let even = best(about: middle) { return even.shape }
-        return stride(from: middle - 48, through: middle + 48, by: 4).compactMap(best).max { $0.area < $1.area }?.shape
+        return stride(from: middle - 48, through: middle + 48, by: 4).reduce(nil) { best(about: $1, over: $0) ?? $0 }?.shape
     }
 
     /// A control to keep away from: the line down its middle, and how far from that line the pad must stay.
@@ -146,10 +157,16 @@ enum TouchPadTrackpad {
     /// The pad before its corners are rounded: about `x`, from `top` to `foot`, `half` its width at the top, each side coming in
     /// `lean` for each point down.
     private struct Trapezoid {
-        var x: CGFloat, top: CGFloat, foot: CGFloat, half: CGFloat, lean: CGFloat
+        let x: CGFloat, top: CGFloat, foot: CGFloat
+        var half: CGFloat
+        let lean: CGFloat, corner: CGFloat
+        /// `corner`: its corners' radius, by its height unless given.
+        init(x: CGFloat, top: CGFloat, foot: CGFloat, half: CGFloat, lean: CGFloat, corner: CGFloat? = nil) {
+            (self.x, self.top, self.foot, self.half, self.lean) = (x, top, foot, half, lean)
+            self.corner = corner ?? min(max((foot - top) * cornerShare, TouchPadTrackpad.corner.lowerBound), TouchPadTrackpad.corner.upperBound)
+        }
         var height: CGFloat { foot - top }
         var footHalf: CGFloat { half - lean * height }
-        var corner: CGFloat { min(max(height * cornerShare, TouchPadTrackpad.corner.lowerBound), TouchPadTrackpad.corner.upperBound) }
         var area: CGFloat { (half + footHalf) * height }
         /// A side's length for each point it goes down.
         private var slant: CGFloat { (1 + lean * lean).squareRoot() }

@@ -8,7 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; WT="$(cd "$HERE/../.." && pwd)"; OUT="$1"
 [ -n "$OUT" ] || { echo "usage: $0 OUT.html" >&2; exit 2; }
 mkdir "$T/src"
 cp "$WT"/Sources/StreamProtocol/*.swift "$T/src/"
-for f in GamepadPolicy TouchPadLayout TouchPadRoom TouchPadTrackpad PhonePortraitLayout DuoPosture FullScreenPolicy; do
+for f in GamepadPolicy TouchPadLayout TouchPadRoom TouchPadTrackpad PhonePortraitLayout DuoPosture DuoPane FullScreenPolicy; do
     sed '/^import StreamProtocol$/d' "$WT/iOSClient/$f.swift" > "$T/src/$f.swift"
 done
 cp "$HERE/main.swift" "$T/src/main.swift"

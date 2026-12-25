@@ -67,8 +67,9 @@ MUTANTS = [
     # TouchMode (issue #178)
     ("TouchMode defaults to trackpad", "raw.flatMap(TouchMode.init(rawValue:)) ?? .direct", "raw.flatMap(TouchMode.init(rawValue:)) ?? .trackpad"),
     ("TouchMode read without its case", "raw.flatMap(TouchMode.init(rawValue:)) ?? .direct", "raw.flatMap { TouchMode(rawValue: $0.lowercased()) } ?? .direct"),
-    ("TouchMode.showsPointer ignores trackpad mode in landscape", "isPortrait || mode == .trackpad", "isPortrait"),
-    ("TouchMode.showsPointer ignores portrait in direct mode", "isPortrait || mode == .trackpad", "mode == .trackpad"),
+    ("TouchMode.showsPointer ignores trackpad mode in landscape", "isPortrait || mode == .trackpad || controllerTrackpad", "isPortrait || controllerTrackpad"),
+    ("TouchMode.showsPointer ignores the touch controller's trackpad", "isPortrait || mode == .trackpad || controllerTrackpad", "isPortrait || mode == .trackpad"),
+    ("TouchMode.showsPointer ignores portrait in direct mode", "isPortrait || mode == .trackpad || controllerTrackpad", "mode == .trackpad || controllerTrackpad"),
     # Who takes what lands on the picture in Trackpad mode (the review's decision 4)
     ("the Pencil kept by the trackpad over the picture", "arrival == .finger ? .trackpad : .picture", "arrival == .finger || arrival == .pencil ? .trackpad : .picture"),
     ("a connected trackpad's click kept by the trackpad", "arrival == .finger ? .trackpad : .picture", "arrival == .finger || arrival == .pointerClick ? .trackpad : .picture"),

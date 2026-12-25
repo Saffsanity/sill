@@ -7,13 +7,17 @@ import StreamProtocol
 /// keyboard is down), the picture's pane held sideways, the same in and out of Full Screen, so it stays the same view, a
 /// finger on it and all, while Sill's controls go and come around it. Shown while `shown` (StreamClient.touchPadShown: its
 /// switch, a session, Sill in front, nothing over the stream), or in the DEBUG harness with `-SillTouchPad 1`
-/// (`-SillTouchPadDemo 1`: a stick pushed and two buttons held, `2`: the D-pad up right and R3 held, for photos).
+/// (`-SillTouchPadDemo 1`: a stick pushed and two buttons held, `2`: the D-pad up right and R3 held, `3`: a finger on the
+/// trackpad, for photos).
 struct TouchPadLayer: View {
     let shown: Bool
     /// Where it stands, in the stream screen's space, and what its controls keep clear of there.
     let standing: TouchPadRoom.Standing
     /// Why no game on the Mac has it now (StreamClient.controllersWaiting), said on it; nil while games have it.
     let waiting: String?
+    /// The trackpad in its middle, Sill's own with everything it acts by; nil with its switch off
+    /// (GamepadPolicy.touchTrackpadKey).
+    let trackpad: TrackpadView?
     /// Each change of the controller's state, nil as its view goes (GamepadLink.touch). Main thread.
     let onState: (PadState?) -> Void
     /// Where the controls take touches, in the controller's own space (TouchPadView.onControls).
@@ -25,7 +29,7 @@ struct TouchPadLayer: View {
         if TouchPadDebug.shows(shown) {
             GeometryReader { geo in
                 let frame = geo.frame(in: .named(TourSpace.name))
-                TouchPadOverlay(standing: standing, note: said, demo: TouchPadDebug.demo, onState: onState,
+                TouchPadOverlay(standing: standing, note: said, trackpad: trackpad, demo: TouchPadDebug.demo, onState: onState,
                                 onControls: { rects in if rects != controlRects { controlRects = rects } })
                     // Stats for Nerds keeps off every control's touch (docs/stats-plan.md, "Wiring for the drafts").
                     .preference(key: StatsKeepOffKey.self, value: controlRects.map { $0.offsetBy(dx: frame.minX, dy: frame.minY) })
@@ -90,7 +94,7 @@ enum TouchPadDebug {
         nil
         #endif
     }
-    /// What is held for a photo: 0 nothing, 1 a stick, A and RT, 2 the D-pad up right and R3.
+    /// What is held for a photo: 0 nothing, 1 a stick, A and RT, 2 the D-pad up right and R3, 3 the trackpad.
     static var demo: Int {
         #if DEBUG
         UserDefaults.standard.integer(forKey: "SillTouchPadDemo")
@@ -120,6 +124,7 @@ enum TouchPadDebug {
 struct TouchPadOverlay: UIViewRepresentable {
     var standing: TouchPadRoom.Standing
     var note: String?
+    var trackpad: TrackpadView?
     var demo = 0
     var onState: (PadState?) -> Void
     /// The controls' touch rectangles in the view's space, each time the arrangement changes (Stats for Nerds keeps off
@@ -132,6 +137,7 @@ struct TouchPadOverlay: UIViewRepresentable {
         view.onState = onState
         view.onControls = onControls
         view.demo = demo
+        view.hand(trackpad, context.environment)
         if view.standing != standing { view.standing = standing }
         if view.note != note { view.note = note }
     }
@@ -141,8 +147,12 @@ struct TouchPadOverlay: UIViewRepresentable {
 
 /// The touch controller's UIKit view: every finger tracked on its own (multi-touch), each change of the state handed on
 /// at once from `touchesMoved` (no recognizer, no animation, nothing between the touch and GamepadLink). It takes only
-/// the touches that land on a control (`point(inside:)`); under it the picture takes none (PictureTouchSink) and upright
-/// it stands in the trackpad's place.
+/// the touches that land on a control or on its trackpad (TouchPadLayout.taker); under it the picture takes none
+/// (PictureTouchSink) and upright it stands in the trackpad's place.
+///
+/// The trackpad in the middle is Sill's own (TrackpadSurface, its recognizers, settings and all), a view in this one: a
+/// touch belongs to the view it landed on until it lifts, so a thumb that slides off a stick over the trackpad still steers,
+/// and a finger that slides off the trackpad presses nothing. This view draws its outline.
 final class TouchPadView: UIView, EdgeBandControl {
     /// Where it stands and what its controls keep clear of (TouchPadRoom.standing): nothing here asks the window.
     var standing: TouchPadRoom.Standing { didSet { setNeedsLayout() } }
@@ -163,6 +173,11 @@ final class TouchPadView: UIView, EdgeBandControl {
     private var cross: DpadLayer?
     private var ways: PadButtons = []
     private let tap = UIImpactFeedbackGenerator(style: .light)
+    /// The trackpad's outline, nil with its switch off or no room for it; found once for each arrangement.
+    private var pad: TouchPadTrackpad.Shape?
+    private var surface: TrackpadSurface?
+    private var wantsPad = false, hasLooked = false
+    private let padLayer = CAShapeLayer()
 
     init(standing: TouchPadRoom.Standing) {
         self.standing = standing
@@ -186,37 +201,110 @@ final class TouchPadView: UIView, EdgeBandControl {
         super.layoutSubviews()
         var now = standing.controls
         if TouchPadDebug.capClicks { now.removeAll { $0.kind == .button(.leftStick) || $0.kind == .button(.rightStick) } }
-        guard now != controls else { return }
+        let moved = now != controls
+        guard moved || wantsPad != hasLooked else { return }
         controls = now
-        tracker.cancelAll()
-        rebuild()
-        if demo > 0 { pose() }
-        emit()
+        pad = wantsPad ? TouchPadTrackpad.shape(controls: now) : nil
+        hasLooked = wantsPad
+        placePad()
+        if moved {
+            tracker.cancelAll()
+            rebuild()
+            if demo > 0 { pose() }
+            emit()
+        } else {
+            placeNote()
+        }
         // Told after this layout pass, never inside SwiftUI's update.
-        let rects = now.map(\.hit)
+        let rects = now.map(\.hit) + [pad?.bounds].compactMap { $0 }
         DispatchQueue.main.async { [weak self] in self?.onControls(rects) }
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        TouchPadLayout.control(at: point, in: controls) != nil
+        TouchPadLayout.taker(at: point, in: controls, pad: pad) != .nobody
     }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard super.hitTest(point, with: event) != nil else { return nil }
+        return TouchPadLayout.taker(at: point, in: controls, pad: pad) == .trackpad ? surface : self
+    }
+
+    // MARK: The trackpad
+
+    /// What its trackpad acts by, at each update; nil: none.
+    func hand(_ trackpad: TrackpadView?, _ environment: EnvironmentValues) {
+        if (trackpad != nil) != wantsPad {
+            wantsPad = trackpad != nil
+            setNeedsLayout()
+        }
+        guard var trackpad else { return }
+        // Lit while a finger is on it.
+        let count = trackpad.onFingers
+        trackpad.onFingers = { [weak self] n in
+            self?.lightPad(n > 0)
+            count(n)
+        }
+        let made = surface ?? trackpad.surface()
+        surface = made
+        trackpad.hand(to: made, environment)
+    }
+
+    /// The trackpad and its outline where `pad` is; gone with it.
+    private func placePad() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        padLayer.path = pad?.path
+        CATransaction.commit()
+        lightPad(demo == 3)
+        guard let pad, let surface else {
+            padLayer.removeFromSuperlayer()
+            surface?.removeFromSuperview()
+            if !wantsPad { surface = nil }
+            return
+        }
+        layer.insertSublayer(padLayer, at: 0)
+        surface.frame = pad.bounds
+        if surface.superview == nil { insertSubview(surface, at: 0) }
+    }
+
+    /// See-through with a thin white outline (Noah's mockup, 2026-12-25), a little brighter while a finger is on it; dark
+    /// under the line that says why no game has the controller, which is in it then.
+    private func lightPad(_ lit: Bool) {
+        padLit = lit
+        let says = noteLabel.superview != nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        padLayer.fillColor = says && !lit ? NoteLabel.plate.cgColor : UIColor.white.withAlphaComponent(lit ? 0.14 : 0.05).cgColor
+        padLayer.strokeColor = UIColor.white.withAlphaComponent(lit ? 1 : 0.85).cgColor
+        padLayer.lineWidth = 1.5
+        CATransaction.commit()
+    }
+    private var padLit = false
 
     // MARK: Touches
 
+    // The trackpad's own come here too, up the responder chain: they are not the controller's.
+    private func own(_ touches: Set<UITouch>) -> Set<UITouch> { touches.filter { $0.view === self } }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = own(touches)
+        guard !touches.isEmpty else { return }
         for t in touches { _ = tracker.began(id(t), at: t.location(in: self), time: t.timestamp, controls: controls) }
         emit()
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = own(touches)
+        guard !touches.isEmpty else { return }
         for t in touches { tracker.moved(id(t), to: t.location(in: self), controls: controls) }
         emit()
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lift(own(touches)) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(own(touches)) }
 
     private func lift(_ touches: Set<UITouch>) {
+        guard !touches.isEmpty else { return }
         var clicked: PadButtons = []
         for t in touches { clicked.formUnion(tracker.ended(id(t), time: t.timestamp, controls: controls)) }
         if !clicked.isEmpty {
@@ -268,7 +356,7 @@ final class TouchPadView: UIView, EdgeBandControl {
 
     private func rebuild() {
         noteLabel.removeFromSuperview()
-        layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        layer.sublayers?.forEach { if $0 !== padLayer, $0 !== surface?.layer { $0.removeFromSuperlayer() } }
         bases = []; knobs = [:]; marks = []; cross = nil
         let scale = traitCollection.displayScale
         for (i, c) in controls.enumerated() {
@@ -332,12 +420,13 @@ final class TouchPadView: UIView, EdgeBandControl {
 
     /// The line that says why no game has the controller, under every control's touch; none where it has no room.
     private func placeNote() {
-        guard let note, let rect = TouchPadRoom.note(controls: controls, fold: standing.fold, style: standing.style) else {
+        defer { if pad != nil { lightPad(padLit) } }
+        guard let note, let rect = TouchPadRoom.note(controls: controls, pad: pad, fold: standing.fold, style: standing.style) else {
             noteLabel.removeFromSuperview()
             return
         }
-        // Over the picture as low as it goes, just over the sticks.
-        noteLabel.say(note, in: rect, low: standing.style != .upright)
+        // Over the picture as low as it goes, just over the sticks; in the trackpad, on that.
+        noteLabel.say(note, in: rect, low: standing.style != .upright && pad == nil, plate: pad == nil)
         if noteLabel.superview == nil { addSubview(noteLabel) }
     }
 
@@ -433,11 +522,10 @@ private final class DpadLayer: CALayer {
 /// the controller's value.
 private final class NoteLabel: UIView {
     private let label = UILabel()
-    private static let pad = CGSize(width: 10, height: 6)
+    static let plate = UIColor.black.withAlphaComponent(0.55)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor.black.withAlphaComponent(0.55)
         layer.cornerRadius = 10
         layer.cornerCurve = .continuous
         isUserInteractionEnabled = false
@@ -448,10 +536,12 @@ private final class NoteLabel: UIView {
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// `low`: at the foot of `rect`, else in its middle.
-    func say(_ text: String, in rect: CGRect, low: Bool) {
+    /// `low`: at the foot of `rect`, else in its middle. `plate`: on a dark one; else the text alone.
+    func say(_ text: String, in rect: CGRect, low: Bool, plate: Bool) {
+        let pad = plate ? CGSize(width: 10, height: 6) : .zero
+        backgroundColor = plate ? Self.plate : .clear
         label.text = text
-        let room = CGSize(width: rect.width - 2 * Self.pad.width, height: rect.height - 2 * Self.pad.height)
+        let room = CGSize(width: rect.width - 2 * pad.width, height: rect.height - 2 * pad.height)
         var size = CGSize.zero
         for points in stride(from: CGFloat(13), through: 10, by: -1) {
             label.font = .systemFont(ofSize: points, weight: .medium)
@@ -459,9 +549,9 @@ private final class NoteLabel: UIView {
             if size.height <= room.height { break }
         }
         size = CGSize(width: min(size.width.rounded(.up), room.width), height: min(size.height.rounded(.up), room.height))
-        let height = size.height + 2 * Self.pad.height
-        frame = CGRect(x: rect.midX - size.width / 2 - Self.pad.width, y: low ? rect.maxY - height : rect.midY - height / 2,
-                       width: size.width + 2 * Self.pad.width, height: height)
-        label.frame = CGRect(origin: CGPoint(x: Self.pad.width, y: Self.pad.height), size: size)
+        let height = size.height + 2 * pad.height
+        frame = CGRect(x: rect.midX - size.width / 2 - pad.width, y: low ? rect.maxY - height : rect.midY - height / 2,
+                       width: size.width + 2 * pad.width, height: height)
+        label.frame = CGRect(origin: CGPoint(x: pad.width, y: pad.height), size: size)
     }
 }

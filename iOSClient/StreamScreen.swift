@@ -323,6 +323,8 @@ struct StreamScreen: View {
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// The trackpad in the middle of the touch controller (`touchPad`): on unless turned off.
+    @AppStorage(GamepadPolicy.touchTrackpadKey) private var controllerTrackpad = GamepadPolicy.touchTrackpadDefaultOn
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
     /// the arrangement keeps until the panel closes; nil while it is closed. The panel hangs under row
     /// 1, which the arrangement moves by the picture's growth (157 pt on an 18 Pro Max), so a change
@@ -535,10 +537,11 @@ struct StreamScreen: View {
                 // Under Settings, which covers all of it, nothing for VoiceOver either (the pane is modal too).
                 .modifier(HiddenUnderSettings(hidden: settingsOpen))
                 // The pointer sprite follows the layout and touch mode: the trackpad's arrow shows in
-                // the laptop layout (unless full screen hides the trackpad) or when Trackpad mode is chosen
-                // (#178), and a rotation or mode change re-renders it at once; the Mac's arrow stays.
+                // the laptop layout (unless full screen hides the trackpad), when Trackpad mode is chosen (#178) or while
+                // the touch controller has its trackpad, and a rotation or mode change re-renders it at once; the Mac's arrow stays.
                 .onChange(of: TouchMode.showsPointer(isPortrait: DuoLayout.of(geo.size).isPortrait && !hidden,
-                                                     mode: TouchMode.stored(touchModeRaw)), initial: true) { _, show in
+                                                     mode: TouchMode.stored(touchModeRaw),
+                                                     controllerTrackpad: controllerTrackpad && TouchPadDebug.shows(client.touchPadShown)), initial: true) { _, show in
                     client.setPointerLayout(portrait: show)
                 }
                 // The clipboard's chip on screen or not: its 20 s run only while it is, and VoiceOver
@@ -2129,17 +2132,51 @@ struct StreamScreen: View {
                 let closed = posture.hinge == .closed && CameraCorner.camera(read, screen: whole) != nil
                 let screen = TouchPadRoom.Screen(size: geo.size, hidden: hidden, safe: safe, posture: posture,
                                                  camera: closed ? CameraCorner.kept(read, screen: whole) : nil)
-                TouchPadLayer(shown: client.touchPadShown,
-                              standing: TouchPadRoom.standing(screen, touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect),
-                                                              side: TouchPadDebug.side),
-                              waiting: client.controllersWaiting, onState: { [client] in client.gamepads.touch($0) })
+                let place = touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect)
+                let standing = TouchPadRoom.standing(screen, place, side: TouchPadDebug.side, video: client.videoSize)
+                TouchPadLayer(shown: client.touchPadShown, standing: standing,
+                              waiting: client.controllersWaiting,
+                              trackpad: controllerTrackpad ? touchPadTrackpad(standing.travel, keys: touchPadKeys(place, hidden: hidden)) : nil,
+                              onState: { [client] in client.gamepads.touch($0) })
                     .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
                     .modifier(HiddenUnderSettings(hidden: settingsOpen))
+                    // Follow the Pointer, as for the trackpad upright (PortraitStreamScreen).
+                    .environment(\.trackpadFollow, TrackpadFollow(
+                        zoom: { [zoom] in zoom.zoom },
+                        follow: { [zoom, client, screenScale] point in
+                            zoom.followTrackpadPointer(point, videoSize: client.videoSize, screenScale: screenScale)
+                        }))
             }
         }
         // The Duo open flat, upright: the trackpad begins under the picture's own shape, and a Virtual Desktop takes
         // another in Full Screen. The controller keeps the place it had.
         .onChange(of: hidden ? shownAspect : aspect, initial: true) { _, now in if !hidden { shownAspect = now } }
+    }
+
+    /// Whether a key row is on screen beside the touch controller, so its latch and lock ride a click there as on the usual
+    /// trackpad (ModifierLock.carried): upright, a phone's only with the keyboard up.
+    private func touchPadKeys(_ place: TouchPadRoom.Layout, hidden: Bool) -> Bool {
+        switch place {
+        case .side: return ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
+        case .halves: return ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: false)
+        case .phone(_, let keyRow): return ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: !keyRow)
+        }
+    }
+
+    /// The trackpad in the touch controller's middle: the usual one (TrackpadView, as PortraitStreamScreen's `trackpad` hands
+    /// it on), a finger's travel on it measured as there (`travel`).
+    private func touchPadTrackpad(_ travel: CGSize, keys: Bool) -> TrackpadView {
+        TrackpadView(send: { client.sendInput($0) },
+                     setPointer: { client.setOwnPointer($0, from: .trackpad) },
+                     feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
+                     onFingers: { client.trackpadFingers($0) },
+                     latched: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                     onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                     locked: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                     verticalSpan: travel.height,
+                     horizontalSpan: travel.width,
+                     sendGesture: { client.sendGesture($0, fingers: $1) },
+                     fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
     }
 
     /// The layout with the controls shown, as the touch controller's place needs it: the numbers `layouts` draws it by.

@@ -68,6 +68,10 @@ enum TouchPadRoom {
         var style: TouchPadLayout.Style
         /// On the cover, edge to edge.
         var wide = false
+        /// What a finger's travel on the controller's trackpad is measured against (TrackpadSurface's `horizontalSpan` and
+        /// `verticalSpan`): what it is on the trackpad this place has without the controller, so the pointer moves as it does
+        /// there. Upright that is the trackpad under the picture, on its side the whole picture (Trackpad mode's).
+        var travel = CGSize.zero
         /// The controls there, in the place's own space.
         var controls: [TouchPadLayout.Control] {
             TouchPadLayout.controls(size: rect.size, insets: insets, fold: fold, margins: margins, style: style)
@@ -81,15 +85,16 @@ enum TouchPadRoom {
     /// On the cover the insets are the whole margin.
     static let coverMargins = [TouchPadLayout.Margin(edge: 0, gap: TouchPadLayout.gap), TouchPadLayout.Margin(edge: 0, gap: TouchPadLayout.tightGap)]
 
-    /// Where the controller stands on `screen` in `layout`, on its side arranged as `side`.
-    static func standing(_ screen: Screen, _ layout: Layout, side: TouchPadLayout.Side = .row) -> Standing {
+    /// Where the controller stands on `screen` in `layout`, on its side arranged as `side`. `video`: the picture's size, for
+    /// `travel` alone.
+    static func standing(_ screen: Screen, _ layout: Layout, side: TouchPadLayout.Side = .row, video: CGSize = .zero) -> Standing {
         let shown = screen.shown
         // From here on in the layouts' own space, as they lay themselves out with the controls shown.
         func inShown(_ r: CGRect) -> CGRect { r.offsetBy(dx: -shown.minX, dy: -shown.minY) }
         let posture = DuoPosture(hinge: screen.posture.hinge, fold: screen.posture.fold.map(inShown))
         let camera = screen.camera?.map(inShown)
         let pose = posture.pose(shown.size), folded = posture.info(in: shown.size)
-        let place: CGRect
+        let place: CGRect, down: CGFloat
         var style = TouchPadLayout.Style.upright, fold: CGRect?
         switch layout {
         case .side(let bar):
@@ -107,22 +112,27 @@ enum TouchPadRoom {
                 place = CGRect(x: paneInset, y: under.minY + paneInset, width: max(0, under.width - 2 * paneInset),
                                height: max(0, under.height - 2 * paneInset))
             }
+            down = place.height
         case .halves(let controls, let side, let foot, let aspect):
             let from = DuoPosture.portraitSplit(shown.size, folded, aspect: aspect, controls: controls).controls
             place = CGRect(x: side, y: from + controls - foot, width: max(0, shown.width - 2 * side), height: max(0, shown.height - from - controls))
+            down = PhonePortraitLayout.tallPictureSpan(padWidth: place.width, video: video)
+                ?? DuoPane.padSpan(pad: place.size, video: video, fold: folded) ?? place.height
         case .phone(let keyboard, let keyRowShown):
             // The Duo's cover: the rows run on over the camera's column below it (PhonePortraitLayout.Column).
             let width = DuoPosture.coverColumn(pose, trailingInset: screen.safe.right)
             let column = width > 0 ? PhonePortraitLayout.Column.reading(CGRect(x: shown.width, y: 0, width: width, height: shown.height), occlusions: camera) : nil
             let rows = PhonePortraitLayout(size: CGSize(width: shown.width + width, height: shown.height), keyboard: keyboard, column: column)
             place = TouchPadLayout.Placement.phoneArea(trackpad: rows.trackpad, keys: rows.keys, keyRowShown: keyRowShown)
+            down = rows.trackpadSpan(video: video)
         }
         // How far the window's safe area reaches into the place on each side.
         let window = inShown(screen.window), safe = screen.safe
         var insets = TouchPadLayout.Insets(top: max(0, window.minY + safe.top - place.minY), left: max(0, window.minX + safe.left - place.minX),
                                            bottom: max(0, place.maxY - window.maxY + safe.bottom), right: max(0, place.maxX - window.maxX + safe.right))
         var out = Standing(rect: place.offsetBy(dx: shown.minX, dy: shown.minY), insets: insets,
-                           fold: fold.map { $0.offsetBy(dx: -place.minX, dy: -place.minY) }, style: style)
+                           fold: fold.map { $0.offsetBy(dx: -place.minX, dy: -place.minY) }, style: style,
+                           travel: CGSize(width: place.width, height: down))
         if let camera, !camera.isEmpty, insets.left > 0 || insets.right > 0, !camera.contains(where: { overlaps($0, place) }) {
             // The same at both sides, so the two hands' controls mirror each other about the screen's middle.
             let edge = max(0, coverSide - (place.minX - window.minX), coverSide - (window.maxX - place.maxX))
@@ -151,12 +161,21 @@ enum TouchPadRoom {
     /// Narrower than this it wraps to so many lines that it needs as much height too (an iPhone upright).
     static let noteNarrow: CGFloat = 96
     static let noteMost: CGFloat = 280
+    /// The least of the trackpad's inside that holds it.
+    static let notePad = CGSize(width: 110, height: 60)
 
     /// Where the line that says why no game has the controller goes among `controls` (GamepadPolicy.waiting): between the
     /// two hands' controls, over the sticks: upright under View and Menu, or, where those are between the D-pad and the
     /// face buttons, between the shoulders at the top; on its side from the triggers' row down. Left of `fold` where there
     /// is one. Clear of every control by TouchPadLayout.tightGap. Nil where it has no room: then Settings alone says it.
-    static func note(controls: [TouchPadLayout.Control], fold: CGRect? = nil, style: TouchPadLayout.Style = .upright) -> CGRect? {
+    /// With the trackpad there (`pad`), inside that or nowhere, so no plate lies across its outline.
+    static func note(controls: [TouchPadLayout.Control], pad: TouchPadTrackpad.Shape? = nil, fold: CGRect? = nil,
+                     style: TouchPadLayout.Style = .upright) -> CGRect? {
+        if let pad {
+            var room = pad.inside
+            if let fold { room.size.width = min(room.width, fold.minX - TouchPadLayout.tightGap - room.minX) }
+            return room.width >= notePad.width && room.height >= notePad.height ? room : nil
+        }
         func frame(_ k: TouchPadLayout.Kind) -> CGRect? { controls.first { $0.kind == k }?.frame }
         guard let dpad = frame(.dpad), let west = frame(.button(.west)), let stick = frame(.stick(right: false)),
               let view = frame(.button(.view)), let menu = frame(.button(.menu)), let lt = frame(.trigger(right: false)),

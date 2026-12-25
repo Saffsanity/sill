@@ -28,7 +28,8 @@ import Foundation
 ///     this device, the on-screen trackpad    portrait    this device's own, until another input takes over (Q1)
 ///     this device, the on-screen trackpad    landscape   hidden
 ///     this device, the picture as a          any         this device's own, as the on-screen trackpad's in
-///       trackpad (TouchMode.trackpad)                    portrait (`portrait` is true then: TouchMode.showsPointer)
+///       trackpad (TouchMode.trackpad), or the            portrait (`portrait` is true then: TouchMode.showsPointer)
+///       touch controller's trackpad
 ///     this device, a finger on the stream,   any         hidden
 ///       typing, a hardware key, the iPad's
 ///       own trackpad or mouse
@@ -402,9 +403,10 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// Whether the sprite may show this device's own trackpad pointer (`PointerPresence.portrait`, through
     /// StreamClient.setPointerLayout): in the laptop layouts, whose on-screen trackpad it is (`isPortrait`, false
     /// while full screen hides that trackpad), and in every layout while the picture itself is a trackpad, full
-    /// screen included.
-    static func showsPointer(isPortrait: Bool, mode: TouchMode) -> Bool {
-        isPortrait || mode == .trackpad
+    /// screen included; and wherever the touch controller has its trackpad (`controllerTrackpad`, GamepadPolicy), which
+    /// stands over the picture on its side and stays in full screen.
+    static func showsPointer(isPortrait: Bool, mode: TouchMode, controllerTrackpad: Bool = false) -> Bool {
+        isPortrait || mode == .trackpad || controllerTrackpad
     }
 
     // MARK: Who takes what lands on the picture in Trackpad mode
