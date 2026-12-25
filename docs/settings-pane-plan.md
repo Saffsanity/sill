@@ -34,7 +34,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
 - **Arranged by the screen and the fold** (the rule is `SettingsPane.Layout`'s):
   - *One column* on every screen without a fold to keep to (Noah, 2026-11-23: "Settings should not be 2
     columns, please make it 1 column"): an iPhone upright and on its side, an iPad either way round and in
-    its narrow windows, the Duo's cover either way, and its inner display open flat either way. The header
+    its narrow windows, the Duo's cover either way, its inner display open flat either way, and since 2026-12-25 its laptop pose. The header
     pinned at the top, both parts in one scroll view (the Mac's, then this device's), Disconnect under them,
     as the panel had them. The column is at most 600 pt wide, centred, 16 pt from the safe area; the scroll
     view spans the whole screen with the column inside it, out to the screen's edges (on an iPhone on its
@@ -54,15 +54,17 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
     centred column everywhere but the book pose"). Whether the book pose should change too is open (decision
     7). A fold whose pages could not hold a column of 300 pt (no device has one: the Duo's hold 423.5) is not
     kept to.
-  - *The laptop pose* (upright, half-folded): two pages, the Mac's part above the fold (the header, its
-    groups and Disconnect at the page's foot) and this device's below it, each scrolling on its own, each
-    scroll view the screen's width with the column inside it; nothing on the band. A fold whose pages could
-    not hold a column (no device has one) is not kept to.
+  - *The laptop pose* (upright, half-folded): one column, as open flat upright, to the point: one list over the
+    whole screen, the rows running across the fold as they scroll, Disconnect at the screen's foot (Noah,
+    2026-12-25: "in laptop mode for some reason you have two lists, one on each half that is independently
+    scrollable instead of just one list that scrolls the entire screen"). Bending the display with Settings open
+    moves no row. Until that day it was two pages, by this plan's own rule that nothing lies on the fold: the
+    Mac's part above it with Disconnect at that page's foot, this device's below, each scrolling on its own.
   - Right to left (Arabic, Hebrew): the Mac's part is on the leading side, the right, Done on the left; a
     fold's pages are the right page and the left one.
 - **Disconnect** ends the Mac's part, as the panel had it: in one column after both parts, right under the
   rows while they all fit without scrolling and pinned under their scroll view where they do not; on the
-  book pose's leading page and the laptop pose's upper page the same way under the Mac's rows. In reach
+  book pose's leading page the same way under the Mac's rows. In reach
   either way.
 - **Scrolling**: the rows scroll (in one column both parts together; around the fold each part on its own)
   and bounce only when they do not fit. Each scroll view spans its page, the whole screen in one column, out
@@ -71,8 +73,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
   and the rows keep to their column inside it (`SettingsPane.Layout`'s `macScroll` and `deviceScroll`; the
   column is the scroll view's content margins, so the rows are laid out at its width as before), so a drag
   beside them scrolls them as a drag on them does; a tap there does nothing. Their edges fade over 12 pt
-  where rows go out of sight under the header, Disconnect or the fold (the panel cut them sharply, which at the
-  laptop pose's fold left a sliver of a line); the fade runs the scroll view's width, which holds nothing
+  where rows go out of sight under the header or Disconnect (the panel cut them sharply); the fade runs the scroll view's width, which holds nothing
   beside the column, so it reads as before, and it is their only edge: iOS 26's own scroll edge effect is
   off every edge of them (`SettingsPane.Layout.systemEdgeEffectHidden`; left on, it blurred all but the last
   rows of the 13-inch iPad's sideways harness photos, 2026-11-24). Full Screen's footnote breaks "them back."
@@ -108,7 +109,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
   Mac's own Close Window.
 - VoiceOver: the pane is one modal element, as the panel was: its focus starts on the Mac's name, then the
   header's lines, Done, the Mac's part, and this device's part, with Disconnect last in one column, where it
-  ends both parts (the panel's order), and after the Mac's part on the book pose's and the laptop pose's
+  ends both parts (the panel's order), and after the Mac's part on the book pose's
   pages; a scroll view wider than its rows adds no element and moves none, and VoiceOver's three-finger
   scroll takes the whole page. The stream screen under it is hidden from VoiceOver (iOS 18 and later; before,
   the modal trait alone keeps VoiceOver in the pane, as it did in the panel) and takes no touch.
@@ -137,8 +138,7 @@ It keeps running, and nothing about it changes while the pane is up:
 ## The tour and Full Screen
 
 - The tour's settings card points at the gear, which has not moved; its words ("Disconnect is at the bottom
-  of Settings", "Take the Tour is there too") stay true (in the laptop pose Disconnect is at the foot of the
-  Mac's page). Take the Tour closes the pane, waits for its motion, then runs the tour of the layout on
+  of Settings", "Take the Tour is there too") stay true. Take the Tour closes the pane, waits for its motion, then runs the tour of the layout on
   screen, as before.
 - Full Screen and Shake to Show Controls stay after Frame Rate; Full Screen closes the pane, waits for its
   motion, and hides the controls, as before.
@@ -161,11 +161,12 @@ and their behaviour are untouched.
    display to scroll instead of anywhere on the screen". So one column stands on the iPad and the iPhone,
    both ways round, and each scroll view now spans its page (the whole screen in one column), the rows, the
    header and Disconnect keeping to their column inside it.
+   **The laptop pose too; Noah, 2026-12-25**, on his iPhone Duo: "just one list that scrolls the entire screen".
 
 ## Open decisions for Noah, and the default taken for each
 
-2. **Disconnect in the laptop pose**: at the foot of the Mac's page, above the fold (taken), with the Mac's
-   things and away from the palms on the lower page; or at the screen's bottom, under this device's part.
+2. **Disconnect in the laptop pose**: settled with the one list (Noah, 2026-12-25): at the screen's foot, as in
+   every other pose. Until then at the foot of the Mac's page, above the fold.
 3. **Large type to the third accessibility size** (taken) or kept at xxLarge as the panel was.
 4. **The motion**: up from the bottom edge (taken), as a full-screen page comes; or a fade.
 5. **The Mac's name as the page's title** (taken: 20 pt semibold, the panel's was 17) or as it was.
@@ -174,7 +175,9 @@ and their behaviour are untouched.
 7. **The book pose** after decision 1 (taken: as it was, a column on each page, the Mac's part on the leading
    page and this device's on the trailing one, each scrolling on its own across its page), or one column there
    too: both parts in one scroll view on the leading page, the trailing page empty. A column centred on the
-   screen would lie across the fold. The photos `book` and `book-end` show what is taken.
+   screen would lie across the fold. On 2026-12-25 Noah asked for one list in the laptop pose; this one was left
+   as it is and is asked again: there the fold runs down through every row, always, where across the laptop pose
+   a row on it scrolls off it. The photos `book` and `book-end` show what is taken.
 8. **A short iPhone held on its side** (taken: the header and Disconnect stay pinned, as the panel had them, so
    Done and Disconnect are always in reach). The header takes 63 pt and Disconnect with the room under it 70
    to 77, so the rows get what is left: three rows at a time on the smallest, an SE with Display Zoom (320 pt
@@ -233,10 +236,10 @@ app's own, then "settings looks good go for it".
   to the new page's title, and back to the menu it came from. Disconnect ends the first screen alone; a page ends with its
   rows. `-SillSettingsScroll <key>` opens its row's page and scrolls there; `-SillSettingsPage <page>` opens a page.
 - **Around the fold**: the first screen's two parts are the Mac's (the card and Full Screen) and the menus with the
-  version, so in the book pose the card is on the leading page and the menus on the trailing one, and in the laptop
-  pose the card above the fold with Disconnect and the menus below. A page's parts are its Mac rows and its device
+  version, so in the book pose the card is on the leading page and the menus on the trailing one (in the laptop
+  pose too, above the fold and below, until 2026-12-25: one list there now). A page's parts are its Mac rows and its device
   rows; a page of this device's rows alone is read as a book is, its first half (the odd one more) on the leading
-  (upper) page and the rest on the other, so neither page stands empty (photographed 2026-12-21: with all on the
+  page and the rest on the other, so neither page stands empty (photographed 2026-12-21: with all on the
   leading page, the trailing one stood empty beside a long Touch and Trackpad).
 - **The crash fix kept**: each group of rows is its own getter, drawn behind its own `AnyView` by `rowView`, so the
   type of no view grows with the rows (iOS 27.3 overflowed the main thread's stack in the type decoder under the old

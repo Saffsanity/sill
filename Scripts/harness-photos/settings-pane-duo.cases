@@ -5,7 +5,7 @@
 # `-area`: each scroll view outlined, where a drag scrolls (out to the screen's edges, the strips beside it included).
 # `-system-edge`: iOS 26's own scroll edge effect left on (`-SillSettingsSystemEdge 1`), which the pane turns off on every
 # edge since 2026-11-24, on the Duo's own displays: beside the inner display's status bar strip, the cover's camera strip,
-# over the home indicator under the laptop and book poses' pages; the same as without it where it draws nothing.
+# over the home indicator under the laptop pose's list and the book pose's pages; the same as without it where it draws nothing.
 #   Scripts/harness-photos.sh Scripts/harness-photos/settings-pane-duo.cases --baseline origin/main
 # Open flat, upright (the default pose): the inner display, and an iPhone's 393x852 upright.
 flat-portrait              -SillLayout 669x951 -SillHinge flat -SillSettings 1
@@ -17,12 +17,20 @@ phone-upright              -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSett
 phone-upright-end          -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsEnd 1
 phone-upright-ax3          -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
 phone-upright-stream       -SillLayout 393x852 -SillSafeArea 59,0,34,0
-# The laptop pose.
+# The laptop pose: one list over the whole screen, across the fold, Disconnect at the screen's foot (Noah, 2026-12-25), so
+# each is flat-portrait's own picture: laptop as flat-portrait, laptop-end as flat-portrait-end. laptop-area's outline runs
+# from the header to Disconnect, unbroken at the fold (455.5 to 495.5 pt down). laptop-touch, a menu's page; laptop-look, the
+# rows scrolled part way, one on the fold; laptop-bent, the display bent with Settings open and scrolled: the rows stay.
 laptop                     -SillLayout 669x951 -SillHinge half -SillSettings 1 --pose=laptop
 laptop-end                 -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsEnd 1 --pose=laptop
 laptop-end-system-edge     -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsEnd 1 -SillSettingsSystemEdge 1 --pose=laptop
 laptop-ax3                 -SillLayout 669x951 -SillHinge half -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=laptop
 laptop-area                -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsScrollArea 1 --pose=laptop
+laptop-long                -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsCase linkbehind -SillPiPSupported 1 -SillClipboardNote sent --pose=laptop
+laptop-touch               -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=laptop
+laptop-look                -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsCase linkbehind -SillSettingsGo '1 scroll look' --pose=laptop
+laptop-rtl                 -SillLayout 669x951 -SillHinge half -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=laptop
+laptop-bent                -SillLayout device -SillSettings 1 -SillSettingsCase linkbehind -SillSettingsGo '1 scroll look' --then=2:photo --then=1:laptop --log
 laptop-stream              -SillLayout 669x951 -SillHinge half --pose=laptop
 # The book pose.
 book                       -SillLayout 951x669 -SillHinge half -SillSettings 1 --pose=book

@@ -63,6 +63,7 @@ MUTANTS = [
     ("D16 Hide Aa on the Duo alone", M, ".thanks, .statsForNerds, .hideAa:\n            return true", ".thanks, .statsForNerds:\n            return true\n        case .hideAa: return h.duo"),
     ("C12 Hide Aa first on Look", M, "[.appIcon, .cameraCorner, .hingeDown, .hideAa]", "[.hideAa, .appIcon, .cameraCorner, .hingeDown]"),
     ("F8 the aa key dropped", M, '        case "aa": return .hideAa\n', ""),
+    ("G18 one column without this device's rows, or the two apart", P, "                    rows(content.mac)\n                    rows(content.device)\n", "                    rows(content.mac)\n"),
     ("G13 Hide Aa without its words", P, "        Footnote(text: AaButton.Copy.footnote)\n", ""),
     ("D12 turning sideways not in Look's summary", M, '            add("turning sideways", h.duo)\n', ""),
     ("D13 the row's key lands on Around the Camera", M, 'case "hinge": return .hingeDown', 'case "hinge": return .cameraCorner'),

@@ -621,7 +621,7 @@ picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (e
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out
-to its edges, each page around the fold; none where the rows fit), `-SillSettingsSystemEdge 1`
+to its edges, each page in the book pose; none where the rows fit), `-SillSettingsSystemEdge 1`
 (Settings' scroll views keep iOS 26's own scroll edge effect, which the pane turns off on every
 edge: on the 13-inch iPad's sideways screen, drawn a quarter turn round, it blurs all but the
 last rows; for photos of what it does, never a device's look),

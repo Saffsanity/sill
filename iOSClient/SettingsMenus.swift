@@ -285,11 +285,11 @@ enum SettingsMenus {
     }
 
     /// What a screen shows, in two parts for SettingsPane.Layout: the Mac's (`mac`, under the header) and this
-    /// device's (`device`). One column runs them together; around the Duo's fold each has its page.
+    /// device's (`device`). One column runs them together; in the Duo's book pose each has its page.
     struct Content: Equatable {
         var mac: [Row]
         var device: [Row]
-        /// The two parts around a fold: the Mac's on the leading page (or the upper one), this device's on the other;
+        /// The two parts around a fold (the book pose's): the Mac's on the leading page, this device's on the other;
         /// a page with no Mac's rows is read as a book is, its first half (the odd one more) on the leading page and
         /// the rest on the other, so neither page stands empty.
         var aroundFold: (leading: [Row], trailing: [Row]) {

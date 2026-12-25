@@ -2231,7 +2231,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Take the Tour with What's New under it, its last line this app's version, `VersionLine`), placed by
   `SettingsPane.Layout`: in one column both in one scroll view with Disconnect
   under them (right under the rows where they all fit, else pinned at the
-  foot), and around the iPhone Duo's fold each in a scroll view of its own
+  foot), and in the iPhone Duo's book pose each in a scroll view of its own
   with Disconnect under the Mac's; each scroll view across its page, the
   whole screen in one column, out to the screen's edges through the safe area
   beside it (which the pager takes once, `ignoresSafeArea`; every width inside
@@ -2262,11 +2262,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   parts of a screen and how they go around the fold, where each `-SillSettingsScroll` key and `-SillSettingsPage`
   open; pure, `Tests/checks/settings-menus`; pbxproj A5ED/F5ED), `SettingsPane` (where the pane's two parts
   go: one column on every screen without a fold to keep to, an iPad's and an
-  iPhone's either way round (Noah, 2026-11-23), a column on each page of the
-  book pose, the laptop pose's two pages, each part's scroll view across its
+  iPhone's either way round (Noah, 2026-11-23) and the Duo's laptop pose (Noah,
+  2026-12-25: one list across the fold), a column on each page of the
+  book pose, each part's scroll view across its
   page out to the screen's edges (`macScroll`, `deviceScroll`, `page(_:)`: the
   whole screen in one column, the side strips of the safe area included), nothing
-  on the fold, right to left mirrored, the room under Disconnect, the home
+  on the book pose's fold, right to left mirrored, the room under Disconnect, the home
   indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
   each scroll view (`systemEdgeEffectHidden`, `Edges`); and `Close`, what each way of closing it
   brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
