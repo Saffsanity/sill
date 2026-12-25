@@ -156,7 +156,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder on disk, both ends: its listing, folders inside it too (with a hash cache on the Mac; none on the device, which
   uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
   place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only
-  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed; both
+  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed, an item that cannot be
+  read now held back by name, never read as emptied or deleted; both
   `Tests/checks/folder-sync`. `SyncNotices.swift` — what a device says over the picture when that folder syncs
   (docs/files-sync-plan.md §12): a round as events, a burst's words, and `Board`, which notice shows when; pure,
   `Tests/checks/sync-notices`. `ISOKeys.swift` — the ISO keyboards'
