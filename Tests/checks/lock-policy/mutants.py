@@ -355,6 +355,7 @@ M = [
     ("list: a locked list keeps sync", F, "        l.sync = nil\n", ""),
     ("gate: a sync plan's steps pass locked", F, "case .syncPlan?: return t.steps == nil && t.reason != nil", "case .syncPlan?: return true"),
     ("list: a locked list keeps gamepads", F, "        l.gamepads = nil\n", ""),
+    ("list: a locked list keeps nativeTouch", F, "        l.nativeTouch = nil\n", ""),
     ("list: a locked list keeps appDates", F, "        l.appDates = nil\n", ""),
     ("withheld: the apps' dates sent", F, "        case .appDates:      // what runs here and when: as the app list\n            return true\n", ""),
     ("viewWithholds: the apps' dates sent", F, "        case .appDates: return true      // the console's user's, not this session's\n", ""),

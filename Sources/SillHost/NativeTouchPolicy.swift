@@ -1,0 +1,337 @@
+import CoreGraphics
+import Foundation
+import StreamProtocol
+
+/// Native touch (kind 57, NativeTouch.swift; docs/steps/2026-12-25-native-touch.md): when the Mac makes a touchscreen for
+/// the display a device is shown, where a finger on the picture lands on it, and what becomes of the fingers when
+/// something changes under them. Pure: it decides, NativeTouchHub does it on `sill.touch`, VirtualTouchscreen makes the
+/// device. Checked by Tests/checks/native-touch.
+///
+/// UNPROVEN until Noah has run the test app (Tests/touchprobe, draft pull request #565): so it does nothing at all unless
+/// `key` is set in Sill's defaults, which nothing in Sill does.
+///
+/// The fallback: whenever it cannot be (`No`), the window list says so and devices send a finger as before, Direct Touch.
+/// Nothing is lost but the touches of that moment, which end as cancels, never as taps.
+struct NativeTouchPolicy {
+    /// The hidden switch, off: `defaults write me.saffer.sill.mac SillNativeTouch -bool YES`.
+    static let key = "SillNativeTouch"
+    /// macOS from which it is offered.
+    static let macOS = (major: 27, minor: 3)
+
+    // MARK: Whether it can be
+
+    /// Why not, for the log and the window list. In the order they are looked at.
+    enum No: String, Equatable, CaseIterable {
+        case off, oldMacOS, notApproved, noAccessibility, locked, otherUser, darkened, nothingShown, noDisplay, turned, refused
+
+        /// The log's words, after "Native Touch: ".
+        var words: String {
+            switch self {
+            case .off: return "off."
+            case .oldMacOS: return "this Mac needs macOS \(NativeTouchPolicy.macOS.major).\(NativeTouchPolicy.macOS.minor) or later. Devices use Direct Touch."
+            case .notApproved: return "this version of Sill does not carry Apple’s approval for it. Devices use Direct Touch."
+            case .noAccessibility: return "Sill needs Accessibility for it. Devices use Direct Touch."
+            case .locked: return "not while this Mac is locked."
+            case .otherUser: return "not while another user is on this Mac’s screen."
+            case .darkened: return "not while this Mac’s screen is darkened. Devices use Direct Touch."
+            case .nothingShown: return "nothing is shown to a device."
+            case .noDisplay: return "what is shown is on no display of its own. Devices use Direct Touch."
+            case .turned: return "not on a display that is turned. Devices use Direct Touch."
+            case .refused: return "macOS did not take the touchscreen for this display. Devices use Direct Touch until Sill opens again."
+            }
+        }
+    }
+
+    /// The Mac's side.
+    struct Mac: Equatable {
+        var on = false
+        var macOS = (major: 0, minor: 0)
+        /// Sill's signature carries Apple's HID Virtual Device entitlement (PadEntitlement), or a test host's log.
+        var entitled = false
+        var accessibility = false
+        var lock: LockPolicy.Reading = .unlocked
+        /// Darken this Mac's screen is up: it lights the screen again at the first input that is not a device's, and a
+        /// touchscreen's touches cannot say they are.
+        var dark = false
+
+        static func == (a: Mac, b: Mac) -> Bool {
+            a.on == b.on && a.macOS == b.macOS && a.entitled == b.entitled && a.accessibility == b.accessibility && a.lock == b.lock && a.dark == b.dark
+        }
+    }
+
+    /// The display the devices are shown, whole or in part.
+    struct Target: Equatable {
+        var displayID: UInt32
+        /// CGDisplayCreateUUIDFromDisplayID as text: the label the touchscreen carries.
+        var uuid: String
+        /// In global points (CGDisplayBounds).
+        var bounds: CGRect
+        /// CGDisplayRotation, degrees. How a touchscreen lies on a turned display is not known, so none is made there.
+        var rotation = 0.0
+        /// The pixels of its current mode, and the most it was made with: a virtual display's own (VirtualDisplay.backing),
+        /// the same for every other.
+        var pixels = CGSize.zero
+        var backing = CGSize.zero
+        var widthMM = 0.0
+        var heightMM = 0.0
+    }
+
+    /// Whether macOS lays a touchscreen over all a virtual display was made with, not over the part its current mode uses
+    /// (another project's finding, not tried by us). The test app's five taps on the Virtual Desktop say which: "touches land
+    /// where they are aimed" keeps this false; "OFF" by the ratio of the two sizes makes it true.
+    static let spansBacking = false
+
+    /// Why there is no touchscreen now, or nil where one can be.
+    static func why(_ mac: Mac, shown: Bool, target: Target?, refused: Set<String>) -> No? {
+        if !mac.on { return .off }
+        if (mac.macOS.major, mac.macOS.minor) < (macOS.major, macOS.minor) { return .oldMacOS }
+        if !mac.entitled { return .notApproved }
+        if !mac.accessibility { return .noAccessibility }
+        if mac.lock == .screenLocked { return .locked }
+        if mac.lock == .offConsole { return .otherUser }
+        if mac.dark { return .darkened }
+        if !shown { return .nothingShown }
+        guard let target, target.bounds.width > 0, target.bounds.height > 0, UUID(uuidString: target.uuid) != nil else { return .noDisplay }
+        if target.rotation.truncatingRemainder(dividingBy: 360) != 0 { return .turned }
+        if refused.contains(target.uuid) { return .refused }
+        return nil
+    }
+
+    // MARK: Where a finger lands
+
+    /// A finger at (`x`, `y`) of the streamed frame, on the display: 0 to 1 each way, as the touchscreen's report has it.
+    /// The frame is the source's rectangle `rect` in global points, as for every other input (InputLanding), so the
+    /// device's zoom, its rotation and the picture's bars are already out of `x` and `y`. A window reaching past its
+    /// display's edge: nil there for a finger that lands (`landing`), and held to the edge for one that moves.
+    static func place(x: Double, y: Double, in rect: CGRect, on target: Target, landing: Bool, spansBacking: Bool = Self.spansBacking) -> (x: Double, y: Double)? {
+        guard !rect.isNull, rect.width > 0, rect.height > 0, target.bounds.width > 0, target.bounds.height > 0 else { return nil }
+        let px = Double(rect.minX) + InputLanding.unit(x) * Double(rect.width)
+        let py = Double(rect.minY) + InputLanding.unit(y) * Double(rect.height)
+        let fx = (px - Double(target.bounds.minX)) / Double(target.bounds.width)
+        let fy = (py - Double(target.bounds.minY)) / Double(target.bounds.height)
+        if landing, fx < 0 || fx > 1 || fy < 0 || fy > 1 { return nil }
+        let part = spansBacking ? extent(target) : (x: 1, y: 1)
+        return (min(1, max(0, fx)) * part.x, min(1, max(0, fy)) * part.y)
+    }
+
+    /// How much of what a virtual display was made with its current mode uses, each way.
+    static func extent(_ t: Target) -> (x: Double, y: Double) {
+        guard t.pixels.width > 0, t.pixels.height > 0, t.backing.width >= t.pixels.width, t.backing.height >= t.pixels.height else { return (1, 1) }
+        return (Double(t.pixels.width / t.backing.width), Double(t.pixels.height / t.backing.height))
+    }
+}
+
+/// What Sill.app's Settings read of it.
+package enum NativeTouchSettings {
+    package static var on: Bool { UserDefaults.standard.bool(forKey: NativeTouchPolicy.key) }
+    package static var macOSTakesIt: Bool {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return (v.majorVersion, v.minorVersion) >= (NativeTouchPolicy.macOS.major, NativeTouchPolicy.macOS.minor)
+    }
+}
+
+/// The touchscreen and the fingers on it, step by step: what comes in changes the state and gives back what to do. A value,
+/// on `sill.touch`.
+///
+/// - The touchscreen is there only while a device's Touch Mode is Native Touch, `why` is nil, and for the display shown:
+///   another display is another touchscreen.
+/// - One device's fingers at a time: the first to touch has it until its last finger is gone, and another device's
+///   fingers, or one's own that were down when the touches were taken back, count for nothing until they have all left.
+/// - Whatever ends the touchscreen under a finger takes the touches back first (a cancel, then the lift), so nothing is
+///   clicked and nothing stays held: another display, a lock, Darken, the switch, the device gone, its silence.
+struct NativeTouchState {
+    typealias Session = ObjectIdentifier
+    typealias Report = TouchscreenReports.Finger
+
+    enum Effect: Equatable {
+        case make(NativeTouchPolicy.Target)
+        case remove
+        case report([Report])
+        /// `WindowList.nativeTouch`, to every device.
+        case say(Int)
+        case line(String)
+    }
+
+    enum Screen: Equatable { case none, making(String), ready(String) }
+
+    private(set) var mac = NativeTouchPolicy.Mac()
+    private(set) var shown = false
+    private(set) var target: NativeTouchPolicy.Target?
+    private(set) var asking: Set<Session> = []
+    private(set) var refused: Set<String> = []
+    private(set) var screen: Screen = .none
+    private(set) var said = NativeTouch.not
+    private var lineSaid: NativeTouchPolicy.No? = .off
+
+    /// Whose fingers they are, where each is on the display, and those that landed off it (nothing until they leave).
+    private(set) var owner: Session?
+    private(set) var down: [Int: Report] = [:]
+    private var outside: Set<Int> = []
+    private var barred: Set<Session> = []
+    private var heardAt = 0.0
+
+    var why: NativeTouchPolicy.No? { NativeTouchPolicy.why(mac, shown: shown, target: target, refused: refused) }
+    var isReady: Bool { if case .ready = screen { return true }; return false }
+
+    // MARK: What changes
+
+    mutating func update(_ new: NativeTouchPolicy.Mac) -> [Effect] {
+        guard new != mac else { return [] }
+        // Turned off and on again asks macOS afresh.
+        if mac.on, !new.on { refused = [] }
+        mac = new
+        return settle()
+    }
+
+    /// What the devices are shown now: a display (`target`), or something on none.
+    mutating func update(shown: Bool, target new: NativeTouchPolicy.Target?) -> [Effect] {
+        guard shown != self.shown || new != target else { return [] }
+        // The display took another size, or moved: the fingers were aimed at the one before.
+        let moved = target?.uuid == new?.uuid && (target?.bounds != new?.bounds || target?.pixels != new?.pixels)
+        self.shown = shown
+        target = new
+        return (moved ? takeBack() : []) + settle()
+    }
+
+    /// What the device is shown changed though the display did not (another window on it): the fingers were on the one before.
+    mutating func sourceChanged() -> [Effect] { takeBack() }
+
+    /// The device's Touch Mode is Native Touch, or no longer.
+    mutating func asks(_ on: Bool, _ session: Session) -> [Effect] {
+        let back = !on && owner == session ? takeBack() : []
+        if on { if asking.insert(session).inserted { barred.remove(session) } } else { asking.remove(session) }
+        return back + settle()
+    }
+
+    mutating func gone(_ session: Session) -> [Effect] {
+        let back = owner == session ? takeBack() : []
+        asking.remove(session)
+        barred.remove(session)
+        return back + settle()
+    }
+
+    /// The sessions there are: any other is gone.
+    mutating func keep(_ sessions: Set<Session>) -> [Effect] {
+        var out: [Effect] = []
+        let left = asking.union(barred).union(owner.map { [$0] } ?? []).subtracting(sessions)
+        for s in left { out += gone(s) }
+        return out
+    }
+
+    /// macOS took the touchscreen for display `uuid`, or did not.
+    mutating func made(_ uuid: String, taken: Bool) -> [Effect] {
+        guard screen == .making(uuid) else { return [] }
+        if taken { screen = .ready(uuid); return [.line("Native Touch: this Mac has a touchscreen for display \(target?.displayID ?? 0).")] + settle() }
+        refused.insert(uuid)
+        return settle()
+    }
+
+    /// Makes, removes and says what follows from the state.
+    private mutating func settle() -> [Effect] {
+        var out: [Effect] = []
+        let no = why
+        let wanted = no == nil && !asking.isEmpty ? target?.uuid : nil
+        let has: String?
+        switch screen { case .none: has = nil; case .making(let u), .ready(let u): has = u }
+        if has != wanted {
+            if has != nil { out += takeBack() + [.remove]; screen = .none }
+            if wanted != nil, let target { screen = .making(target.uuid); out.append(.make(target)) }
+        }
+        // One line for each reason as it comes, with the switch on; nothing shown is no reason worth one.
+        if no != lineSaid, no != .nothingShown {
+            lineSaid = no
+            if let no { out.append(.line("Native Touch: " + no.words)) }
+        }
+        let now = no != nil ? NativeTouch.not : isReady ? NativeTouch.ready : NativeTouch.can
+        if now != said { said = now; out.append(.say(now)) }
+        return out
+    }
+
+    // MARK: The fingers
+
+    /// A device's fingers now, over the streamed `rect`.
+    mutating func took(_ fingers: [TouchFrame.Finger], from session: Session, in rect: CGRect, at now: Double) -> [Effect] {
+        let left = fingers.allSatisfy { $0.end != nil }
+        if barred.contains(session) {
+            if left { barred.remove(session) }
+            return []
+        }
+        guard isReady, let target else {
+            // Nothing takes them: those that are down stay out of it until they have left.
+            if !left { barred.insert(session) }
+            return []
+        }
+        if let owner, owner != session {
+            if !left { barred.insert(session) }
+            return []
+        }
+        heardAt = now
+        var next: [Report] = [], cancels = false
+        var here: Set<Int> = []
+        for f in fingers.sorted(by: { $0.id < $1.id }) {
+            here.insert(f.id)
+            if let was = down[f.id] {
+                let at = NativeTouchPolicy.place(x: f.x, y: f.y, in: rect, on: target, landing: false) ?? (was.x, was.y)
+                let state: Report.State = f.end == nil ? .down : f.end == TouchFrame.Finger.up ? .lifted : .cancelled
+                cancels = cancels || state == .cancelled
+                next.append(Report(id: f.id, x: at.0, y: at.1, state: state))
+            } else if f.end == nil, !outside.contains(f.id) {
+                if let at = NativeTouchPolicy.place(x: f.x, y: f.y, in: rect, on: target, landing: true) {
+                    next.append(Report(id: f.id, x: at.x, y: at.y))
+                } else {
+                    outside.insert(f.id)
+                }
+            }
+            if f.end != nil { outside.remove(f.id) }
+        }
+        outside.formIntersection(here)
+        // One the device no longer names, though it never said how it left: taken back.
+        for (id, was) in down where !here.contains(id) {
+            next.append(Report(id: id, x: was.x, y: was.y, state: .cancelled))
+            cancels = true
+        }
+        next.sort { $0.id < $1.id }
+        let was = down
+        down = [:]
+        for r in next where r.state == .down { down[r.id] = r }
+        owner = left ? nil : session
+        guard !next.isEmpty, next != was.values.sorted(by: { $0.id < $1.id }) else { return [] }
+        return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])
+    }
+
+    /// `session`'s fingers count for nothing until they have all left (a touch that only woke the display).
+    mutating func bar(_ session: Session) -> [Effect] {
+        let back = owner == session ? takeBack() : []
+        barred.insert(session)
+        return back
+    }
+
+    /// A quiet connection under a finger: taken back after `NativeTouch.silence`.
+    mutating func tick(at now: Double) -> [Effect] {
+        guard !down.isEmpty, now - heardAt >= NativeTouch.silence else { return [] }
+        return takeBack() + [.line("Native Touch: a device went quiet with a finger down, so the touch was taken back.")]
+    }
+
+    /// Sill quits.
+    mutating func quit() -> [Effect] {
+        let back = takeBack()
+        guard screen != .none else { return back }
+        screen = .none
+        return back + [.remove]
+    }
+
+    /// Every finger that is down taken back: a cancel, then its lift. Its device's fingers count for nothing until they
+    /// have left the glass.
+    private mutating func takeBack() -> [Effect] {
+        if let owner { barred.insert(owner) }
+        owner = nil
+        outside = []
+        guard !down.isEmpty else { return [] }
+        let held = down.values.sorted { $0.id < $1.id }.map { r in var r = r; r.state = .cancelled; return r }
+        down = [:]
+        return [.report(held), .report(held.map(lifted))]
+    }
+
+    private func lifted(_ r: Report) -> Report { var r = r; r.state = .lifted; return r }
+    private func wasCancelled(_ id: Int, _ list: [Report]) -> Bool { list.contains { $0.id == id && $0.state == .cancelled } }
+}

@@ -574,6 +574,7 @@ enum LockPolicy {
 
     /// The window list a device is sent: locked, no windows, no `clipboard` (a device sends no kind 32
     /// then, and offers no Paste), no `files` (it offers no file), no `gamepads` (it sends no controller), no
+    /// `nativeTouch` (its fingers go as Direct Touch's), no
     /// `microphone` (a device sends no kind 48, and stops recording), no `camera` (a device sends no kind 46, and its
     /// camera stops), no `appDates` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
@@ -600,6 +601,7 @@ enum LockPolicy {
         l.files = nil
         l.sync = nil
         l.gamepads = nil
+        l.nativeTouch = nil
         l.appDates = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil

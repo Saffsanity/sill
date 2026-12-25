@@ -172,6 +172,15 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The Pencil as a pen (docs/pencil-pressure-plan.md §5.2): the client's side of it, and this
     /// view's stroke and hover (PenStrokes), which say what goes to the Mac as kind 45.
     var pen = PenLink()
+    /// Native Touch (NativeTouchStroke): the fingers as fingers, for the Mac's touchscreen.
+    var native = NativeTouchLink()
+    private var nativeStroke = NativeTouchStroke()
+    /// The fingers of the stroke under way, and whether it goes as fingers: settled as its first lands, and kept until the
+    /// next stroke's first, so the recognizers' own ends (a tap, a pan) of a stroke that was fingers say nothing.
+    private var strokeTouches: Set<Int> = []
+    private var strokeIsNative = false
+    /// While a finger is down: they go again, still or not (NativeTouch.repeats), so a Mac that hears nothing lifts them.
+    private var nativeRepeat: Timer?
     private var penStrokes = PenStrokes()
     /// Smooth Pencil Lines' filter for the stroke under way (PenSmoothing), nil while it is off or between
     /// strokes.
@@ -310,7 +319,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         scrollPan = pan
         strokes.onSilenced = { [weak self] in self?.strokeSilenced() }
         strokes.onGesture = { [weak self] gesture, fingers in
-            guard let self, !self.palm else { return }
+            guard let self, !self.palm, !self.strokeIsNative else { return }     // as fingers, the Mac's own gesture
             _ = self.sendGesture(gesture, fingers)
         }
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
@@ -397,7 +406,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// Single tap: put the pointer there first, then click. The move matters — the Mac's cursor is
     /// wherever the last event left it, and hover state (menus, tooltips) follows it.
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        guard !strokes.silent, !palm else { return }
+        guard !strokes.silent, !palm, !strokeIsNative else { return }
         tap(at: gesture.location(in: self))
     }
 
@@ -422,7 +431,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let point = gesture.location(in: self)
         switch gesture.state {
         case .began:
-            guard !strokes.silent, !palm else { return }     // a palm's hold says nothing; one begun ends as it began
+            guard !strokes.silent, !palm, !strokeIsNative else { return }     // a palm's hold says nothing; one begun ends as it began
             setOwnPointer(nil, .none)
             guard sendPointer(.move, at: point, clamped: false) != nil else { return }
             forgetTyped()
@@ -457,7 +466,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// two on a zoomed picture, are the picture's (StreamZoom.Stroke), and their pan sends nothing,
     /// to its end, even after one of them lifts.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !strokeIsNative else { return }
         // The Pencil landed during this scroll, or the scroll is a palm's: it ends here, with no
         // coast, as a stroke that goes silent ends one.
         if palm { strokeSilenced(); return }
@@ -509,6 +518,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// takes it (PinchRouting, read as the stroke's first finger lands), a pinch is the Mac's instead, by
     /// the same rule: its steps go out as the Mac's pinch and turn (`sendMacSteps`), and nothing zooms.
     private func zoomTouch(_ touch: StrokeObserver.Touch) {
+        if nativeTouch(touch) { return }
         var z = zoom
         var changed = false
         switch touch {
@@ -526,6 +536,41 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         if changed { zoom = z }
         sendMacSteps()
+    }
+
+    /// Native Touch: a finger as a finger, whatever it does (NativeTouchStroke). False for a stroke that is Direct Touch's,
+    /// which goes on as ever; asked once, as the stroke's first finger lands. A palm beside the Pencil's tip is no finger.
+    private func nativeTouch(_ touch: StrokeObserver.Touch) -> Bool {
+        switch touch {
+        case .down(let id, _):
+            if strokeTouches.isEmpty { strokeIsNative = native.begins() && !palm }
+            strokeTouches.insert(id)
+        case .moved: break
+        case .up(let id), .cancelled(let id): strokeTouches.remove(id)
+        }
+        guard strokeIsNative else { return false }
+        let first = nativeStroke.isEmpty
+        switch touch {
+        case .down(let id, let point):
+            if let fingers = nativeStroke.landed(id, at: normalized(point, clamped: false)) {
+                if first { setOwnPointer(nil, .none); forgetTyped() }
+                native.send(fingers, false)
+            }
+        case .moved(let moves):
+            if let fingers = nativeStroke.moved(moves.compactMapValues { normalized($0, clamped: true) }) { native.send(fingers, true) }
+        case .up(let id): if let fingers = nativeStroke.left(id, cancelled: false) { native.send(fingers, false) }
+        case .cancelled(let id): if let fingers = nativeStroke.left(id, cancelled: true) { native.send(fingers, false) }
+        }
+        if nativeStroke.isEmpty {
+            nativeRepeat?.invalidate()
+            nativeRepeat = nil
+        } else if nativeRepeat == nil {
+            nativeRepeat = Timer.scheduledTimer(withTimeInterval: NativeTouch.repeats, repeats: true) { [weak self] timer in
+                guard let self else { timer.invalidate(); return }
+                self.native.send(self.nativeStroke.fingers, true)
+            }
+        }
+        return true
     }
 
     /// What a stroke's pinch is for, as its first finger lands: the picture's zoom, or under Zoom on ‹Mac› for a
@@ -3376,6 +3421,8 @@ struct InputOverlay: UIViewRepresentable {
     /// view.
     var readZoom: (() -> StreamZoom)? = nil
     var writeZoom: ((StreamZoom) -> Void)? = nil
+    /// `StreamClient.nativeTouchLink`; see `InputOverlayView.native`.
+    var native = NativeTouchLink()
 
     func makeUIView(context: Context) -> InputOverlayView {
         let view = InputOverlayView(frame: .zero)
@@ -3392,6 +3439,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture
         uiView.pen = pen
+        uiView.native = native
         uiView.dictatedBreaks = dictatedBreaks
         uiView.macRepeatsKeys = macRepeatsKeys
         uiView.macHasISOKeys = macHasISOKeys

@@ -1,0 +1,57 @@
+**Native touch, built behind a hidden switch and unproven: a device's fingers reach the Mac as fingers (2026-12-25, branch `native-touch` from main at 6621ca7).**
+Noah, 2026-12-25: "Native touch should be the default. Once we test the lock screen, of course. … It is alright to build on
+that label with an automatic fallback to direct touch." The Mac makes a touchscreen for the display a device is shown, and
+the device's fingers become its touches. Nothing of it happens unless the default `SillNativeTouch` is set in Sill for Mac's
+defaults, which nothing sets. Whether macOS gives real touches at all is what Noah's trials answer (Tests/touchprobe, draft
+pull request #565; no agent makes a touchscreen on his Mac).
+
+## What it adds
+
+- **The wire:** kind 57, `touches` (NativeTouch.swift, JSON): `on`, this device's Touch Mode is Native Touch, and
+  `touches`, every finger on the picture, whole each time. `WindowList.nativeTouch`: 0 not now, 1 it can, 2 the touchscreen
+  is there. Left out by every Mac without it turned on (docs/COMPATIBILITY.md).
+- **The Mac:** `NativeTouchPolicy` and `NativeTouchState` (pure), `TouchscreenReports` (pure), `VirtualTouchscreen`,
+  `NativeTouchHub`; Settings › Permissions › Native Touch, only while the hidden switch is on.
+- **The device:** Touch Mode's third choice, Native Touch, the first segment, only with a Mac that says it has it;
+  `NativeTouchStroke` (pure). Hold, Then Drag and Follow the Pointer are dimmed in it, each saying why.
+- **Checks:** `native-touch` (new, 74 mutants); `permission-rows`, `pointer-presence`, `lock-policy`, `protocol` and
+  `pointer-control` extended. The gate: `Scripts/touch-check/live.py`.
+
+## The fallback
+
+Whenever there can be no touchscreen the list says 0 and the device's next stroke is Direct Touch, by itself. The log says
+why: macOS before 27.3, no approval in this version, no Accessibility, the Mac locked or another user's, its screen
+darkened, a window on no display, a display that is turned, or macOS not taking the touchscreen within 3 s (no event service, or
+the display never says it takes touches), after which that display is not tried again until Sill opens again.
+
+## Decisions
+
+- **Whatever changes under a finger takes the touch back** (a cancel, then its lift), never lifts it: a lift would be a tap on
+  whatever is there now. That finger then counts for nothing until it has left the glass.
+- **Gone while locked**, whatever the lock screen trial says: the touchscreen is removed at the lock and made again after.
+- **One device's fingers at a time**, since macOS would take two devices' fingers for one hand's gesture.
+- **Paired devices alone.** A touchscreen reaches further than a posted click.
+- **Not while Darken this Mac's screen is up:** it lights the screen at the first input that is not a device's, and a
+  touchscreen's touches cannot say whose they are.
+- **No pressure from a finger.** macOS's touches have none (NSTouch, macOS 27 SDK), and Apple's driver reads a finger's
+  pressure as a button held. The Pencil keeps its own path, with its pressure.
+- **A first touch on a window that is covered or away only brings it forward**, since a touch lands on whatever is in front.
+- **The same device as the controllers'** (IOHIDUserDevice), and the test app was moved to it, so its trials hold for Sill.
+
+## Once Noah's trials pass
+
+1. The default (his word): `TouchMode.defaultWhereOffered` in iOSClient/PointerPresence.swift from `.direct` to `.native`;
+   with it the check's line "the default stays Direct Touch …" and its mutant "Native Touch the default before the test".
+2. The hidden switch: `NativeTouchPolicy.key` gives way to a switch in Settings › Streaming (its words and default are his).
+3. If "touches land OFF" on the Virtual Desktop by the ratio of its size to its backing:
+   `NativeTouchPolicy.spansBacking` to true.
+4. If touches reach the lock screen: nothing to change, since the touchscreen is gone while locked. If one kept through the lock
+   does something unexpected, that is a reason to look again at how soon it goes.
+
+## Verified, and not
+
+Being verified: see the pull request.
+
+Not verified: everything about real touches; a real device's fingers; how long macOS takes to take the touchscreen; whether a
+display that already takes touches (a Sidecar iPad connected) hides a refusal; the photos of Touch Mode's three segments on a
+narrow iPhone.
