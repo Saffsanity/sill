@@ -220,7 +220,7 @@ M = [
     ("the .zip not named as the document", P, "public static func zipName(_ name: String) -> String { name + \".zip\" }",
      "public static func zipName(_ name: String) -> String { (name as NSString).deletingPathExtension + \".zip\" }"),
     # PictureDrop and FileDropPolicy.
-    ("the Mac's drop switch off without saying why", DP, 'case .hostDisabled: return "“Let devices drop files into apps” is off in Sill’s Settings on this Mac"', "case .hostDisabled: return nil"),
+    ("the Mac's drop switch off without saying why", DP, 'case .hostDisabled: return "“Let devices drop files into apps” is off in Sill’s Settings on \\(mac)"', "case .hostDisabled: return nil"),
     ("a locked Mac drops files", DP, "        if locked { return .save(.locked) }\n", ""),
     ("a held mouse button drops files", DP, "        if buttonHeld { return .save(.buttonHeld) }\n", ""),
     ("no Accessibility still attempts drop", DP, "        if !accessibilityGranted { return .save(.noAccessibility) }\n", ""),

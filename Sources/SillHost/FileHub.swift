@@ -554,9 +554,9 @@ final class FileHub: @unchecked Sendable {
                             // turned off mid-drop) so the sender never hangs in `.finishing` until stall timeout.
                             guard self.context.peers[id]?.paired == true else { return }
                             if self.refusedLocked(self.gate.reading, cancels: false) {
-                                doneMsg.dropRefused = "this Mac was locked"
+                                doneMsg.dropRefused = "\(self.context.mac) was locked"
                             } else if !self.context.share {
-                                doneMsg.dropRefused = "Share files with devices was turned off"
+                                doneMsg.dropRefused = "“Share files with devices” was turned off on \(self.context.mac)"
                             } else {
                                 switch outcome {
                                 case .droppedInto(let app):

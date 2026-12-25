@@ -2410,6 +2410,7 @@ struct HostSettingsPanel: View {
                 }
                 .disabled(!rows.enabled)
                 .rowFrame()
+                Footnote(text: PictureDrop.Copy.footnote(mac: mac), top: 0)
                 if OutgoingFiles.holdsMoves(client.fileOut) {
                     RowDivider()
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }

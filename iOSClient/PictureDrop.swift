@@ -20,6 +20,10 @@ enum PictureDrop {
 
     enum Copy {
         static let title = "Drop Files Into Apps"
+
+        static func footnote(mac: String) -> String {
+            "Also turn on “Let devices drop files into apps” in Sill’s Settings on \(mac). Its pointer moves for each drop."
+        }
     }
 
     private static let copyQueue = DispatchQueue(label: "sill.picture.drop.copy", qos: .userInitiated, attributes: .concurrent)

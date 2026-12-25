@@ -1007,8 +1007,13 @@ eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Downloads › Sill", dro
    "Saved in Downloads › Sill on Mac mini. It wasn’t dropped: the Dock was there.", "drop refusal trims trailing period and explains save")
 eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Inbox",
                   dropRefused: FileDropPolicy.Refusal.hostDisabled.words(mac: "Mac mini")), count: 1, mac: "Mac mini"),
-   "Saved in Inbox on Mac mini. It wasn’t dropped: “Let devices drop files into apps” is off in Sill’s Settings on this Mac.",
-   "the Mac's switch off: the file was kept in the chosen folder and the device names the switch")
+   "Saved in Inbox on Mac mini. It wasn’t dropped: “Let devices drop files into apps” is off in Sill’s Settings on Mac mini.",
+   "the Mac's switch off: the device names the switch and the Mac")
+eq(FileDropPolicy.Refusal.locked.words(mac: "Studio"), "Studio was locked", "a lock names the Mac")
+let longMac = String(repeating: "M", count: NameRules.bonjourBytes)
+check(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Inbox",
+                     dropRefused: FileDropPolicy.Refusal.hostDisabled.words(mac: longMac)), count: 1, mac: longMac)
+    .hasSuffix("in Sill’s Settings on \(longMac)."), "the switch's explanation keeps even the longest Mac name")
 
 let dropRect = CGRect(x: 100, y: 200, width: 1000, height: 800)
 let mailWin = FileDropPolicy.TopWindow(windowID: 42, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 0)

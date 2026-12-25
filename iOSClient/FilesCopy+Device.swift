@@ -94,7 +94,8 @@ enum DeviceFilesCopy {
         let where_ = place.isEmpty ? FilesCopy.defaultPlace : place
         let base = count == 1 ? "Saved in \(where_) on \(mac)." : "Saved \(count) files in \(where_) on \(mac)."
         if let whyRaw = t.dropRefused {
-            var why = SafeText.label(whyRaw, limit: 120)
+            // Leave room for the switch's name and the Mac's full name (up to 63 bytes).
+            var why = SafeText.label(whyRaw, limit: 128)
             while why.hasSuffix(".") { why.removeLast() }
             if !why.isEmpty {
                 return "\(base) It wasn’t dropped: \(why)."

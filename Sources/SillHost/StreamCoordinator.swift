@@ -623,6 +623,7 @@ package final class StreamCoordinator {
         guard next != macName else { return }
         print("This Mac\u{2019}s name for Sill: \u{201C}\(next)\u{201D} (was \u{201C}\(macName)\u{201D}).")
         macName = next
+        pushFilesContext()
         server.setServiceName(next)   // and the goodbyes' name, on the network queue
         remote?.setMacName(next)
         broadcastList()
