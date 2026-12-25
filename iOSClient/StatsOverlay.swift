@@ -130,6 +130,9 @@ final class StatsSampler: ObservableObject {
                                deviceKind: deviceKind)
         now.microphone = readMicrophone(client)
         figures = now
+        #if DEBUG
+        TouchPadTrial.second(now, padShown: client.touchPadShown)
+        #endif
     }
 
     /// The microphone's facts this second, and its meter: nothing at all unless it is shared, records, and the Mac's word is

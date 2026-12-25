@@ -2407,7 +2407,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/gamepad`) and
   `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it lies over it (`PictureTouchGate`),
   `TouchPadView` its UIKit view, with a `TrackpadSurface` for its trackpad and `TouchPadPane`, that trackpad's pane (the system's Liquid Glass
-  in the pad's shape from iOS 26 on, drawn before, and the light that spreads through it and follows the finger); the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
+  in the pad's shape from iOS 26 on, drawn before, and the light that spreads through it and follows the finger), and `TouchPadGlass` (a trial,
+  DEBUG `-SillTouchPadGlass 1`: every control a piece of the system's glass; `TouchPadTrial`, what it is measured by); the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force

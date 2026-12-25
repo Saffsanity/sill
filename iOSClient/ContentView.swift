@@ -507,7 +507,7 @@ struct ContentView: View {
 /// * `-SillTouchPad 1` — the touch controller shown whatever its switch says, and the picture and the trackpad
 ///   without their touches as with it on (TouchPadLayer; docs/game-controller-plan.md §10), and `-SillTouchPadDemo 1` with the left stick pushed up and
 ///   right and A and RT held, so a photo shows the controls lit (`2` the D-pad and R3, `3` a finger on its trackpad, `4` one just landed there;
-///   `-SillTouchPadPane drawn` the trackpad's pane as before iOS 26). `-Sill.touchControllerTrackpad 0`:
+///   `-SillTouchPadPane drawn` the trackpad's pane as before iOS 26; `-SillTouchPadGlass 1` the whole controller in Liquid Glass, a trial). `-Sill.touchControllerTrackpad 0`:
 ///   without its trackpad. `-SillTouchPadNote STATE` stands in for the Mac's word on
 ///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
 ///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its

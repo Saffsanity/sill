@@ -310,6 +310,41 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   - *Nothing new goes to the Mac:* the same pointer, click and scroll messages as the usual trackpad's, so any Mac takes them.
   `Scripts/trackpad-mockup/build.sh OUT.html` draws it on every iPhone, the Duo's poses and iPads, with its sizes.
 
+- **The whole controller in glass, a trial** (2026-12-25; Noah: "theoretically, I'd want the whole virtual controller UI to be
+  rendered in liquid glass, unless that's not performant or something"). Beside today's drawing, which stays until he has seen both:
+  a Debug build launched with `-SillTouchPadGlass 1`, on iOS 26 and later (`TouchPadGlass`). No switch and no words of its own.
+  - *What is glass:* the sticks' dishes and caps, the D-pad's dish, the face buttons, LB, RB, LT, RT, View, Menu, L3 and R3, each at
+    its own frame from `TouchPadLayout`: `UIVisualEffectView` with a `UIGlassEffect`, its corners `UICornerConfiguration.capsule()`
+    (a circle where the frame is square), all but the caps in one `UIGlassContainerEffect` with no spacing, so none runs into another.
+    The clear variant over the picture, with black at 30 percent under each piece (Apple asks for a dimming layer under clear glass
+    that carries words); the regular one, dark, upright. The two are never on screen together.
+  - *What is not:* the D-pad's raised cross. UIKit's glass has no shape but a rounded rectangle, and a cross of SwiftUI's would be
+    glass on the dish's glass, which it cannot see ("glass can not sample other glass", Apple). It is drawn on the dish as today, its
+    lit arm too. The caps lie over glass as well: each is a piece of its own over its dish and shows the picture under it, not the dish.
+  - *Read as well as today:* the names and marks are the same white ones, over the glass, and a pressed control fills with the same white.
+  - *What it should cost.* Today's controls are flat shapes blended over the picture. A piece of glass has the system copy what is
+    under it, blur and bend it, and light its edge, again at every frame in which that changes: 60 to 120 times a second over a
+    playing picture, for as long as the controller shows. The container has the 15 pieces share one such pass, and the caps are
+    two more. The clear variant blurs less than the regular one; nothing public says that it costs less. It is the graphics
+    chip's work alone: nothing runs in the app per frame, and a cap moves by its centre, as its layer does today. Upright, on still
+    ground, there is next to nothing to do again. So: no difference upright, and on its side a steady cost, likely small beside the
+    screen's own and the decoder's, which only a measurement can say. The controller already lies blended over the picture today, so
+    glass takes no direct path to the screen away that there still was.
+  - *Measuring it* (the iPhone Duo open flat on its side, where all of it lies over the picture):
+    1. A Debug build on the Duo. Low Power Mode and Auto-Brightness off, brightness at half, the Duo off the charger and
+       cool, its battery between 80 and 30 percent, both devices where they stay. Touch Controller and Stats for Nerds (Compact) on.
+    2. Start it over Wi-Fi: `xcrun devicectl device process launch --terminate-existing --device <Duo> --
+       me.saffer.sill -SillTouchPadGlass 0` (without the `--` it takes Sill's argument for its own), connect, open the game and play the same ten minutes of it.
+    3. The same with `-SillTouchPadGlass 1`, twice, then once more with `0`: today's, glass, glass, today's, so that a
+       battery's curve and the warmth count the same for both. Wait until it is cool between two.
+    4. `xcrun devicectl device copy from --device <Duo> --domain-type appDataContainer --domain-identifier me.saffer.sill
+       --source Library/Caches/touch-pad-trial.txt --destination .`: a line a minute and at each change of the battery or the
+       warmth (`TouchPadTrial`): which drawing, frames arriving and shown, the worst second, from arriving to shown, battery, thermal state.
+    5. Glass is good enough if in every minute as many frames are shown of those that arrive as with today's (within 1 a second), from
+       arriving to shown is no longer (within 1 ms), the thermal state ends no higher, and the battery loses at most 1 percent more in
+       the two ten minutes together. iOS tells the battery in whole percents at best: less than that cannot be told apart.
+    6. If it is not: the caps drawn as today first (two passes less), then glass upright alone.
+
 ## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")
 
 The path: the controller's report → iOS (Bluetooth or USB) → GameController's buffered input on `sill.pad` → the

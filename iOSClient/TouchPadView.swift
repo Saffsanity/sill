@@ -91,7 +91,8 @@ struct PictureTouchSink: UIViewRepresentable {
 }
 
 /// DEBUG harness arguments (ContentView's contract): `-SillTouchPad 1`, `-SillTouchPadDemo 1`, `-SillTouchPadNote STATE`,
-/// `-SillTouchPadSide row|stacked|lowest`, `-SillTouchPadClicks cap`, `-SillTouchPadPane drawn`.
+/// `-SillTouchPadSide row|stacked|lowest`, `-SillTouchPadClicks cap`, `-SillTouchPadPane drawn`,
+/// `-SillTouchPadGlass 1`.
 enum TouchPadDebug {
     /// The harness's touch controller, whatever its switch (any value but 0).
     static var forced: Bool {
@@ -135,6 +136,14 @@ enum TouchPadDebug {
     static var drawnPane: Bool {
         #if DEBUG
         UserDefaults.standard.string(forKey: "SillTouchPadPane") == "drawn"
+        #else
+        false
+        #endif
+    }
+    /// The whole controller in the system's Liquid Glass (TouchPadGlass): a trial, today's drawing without it.
+    static var glass: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillTouchPadGlass")
         #else
         false
         #endif
@@ -209,6 +218,8 @@ final class TouchPadView: UIView, EdgeBandControl {
     /// The trackpad's glass, and whether it hides until it is touched (TouchPadRoom.overPicture).
     private let pane = TouchPadPane(frame: .zero)
     private var hides = false
+    /// The controls in the system's glass, a trial (TouchPadGlass); nil: drawn here, as ever.
+    private let glass = TouchPadGlassMaker.make()
 
     init(standing: TouchPadRoom.Standing) {
         self.standing = standing
@@ -239,6 +250,7 @@ final class TouchPadView: UIView, EdgeBandControl {
         (controls, hides) = (now, over)
         hadTrackpad = standing.trackpad
         placePad()
+        layGlass()
         if moved {
             tracker.cancelAll()
             rebuild()
@@ -292,6 +304,16 @@ final class TouchPadView: UIView, EdgeBandControl {
         #if DEBUG
         if demo == 3 || demo == 4 { pane.pose(spreading: demo == 4) }
         #endif
+    }
+
+    /// The controls' glass under everything drawn here.
+    private func layGlass() {
+        guard let glass else { return }
+        glass.frame = bounds
+        glass.caps.frame = bounds
+        if glass.superview == nil { insertSubview(glass, at: 0) }
+        glass.lay(controls, overPicture: hides)
+        glass.move(tracker.knobs(controls))
     }
 
     // MARK: Touches
@@ -390,7 +412,7 @@ final class TouchPadView: UIView, EdgeBandControl {
 
     private func rebuild() {
         noteLabel.removeFromSuperview()
-        layer.sublayers?.forEach { if $0 !== pane.layer, $0 !== surface?.layer { $0.removeFromSuperlayer() } }
+        layer.sublayers?.forEach { if $0 !== pane.layer, $0 !== surface?.layer, $0 !== glass?.layer { $0.removeFromSuperlayer() } }
         bases = []; knobs = [:]; marks = []; cross = nil
         let scale = traitCollection.displayScale
         for (i, c) in controls.enumerated() {
@@ -401,8 +423,9 @@ final class TouchPadView: UIView, EdgeBandControl {
             switch c.kind {
             case .stick(let right):
                 let knob = CAShapeLayer()
-                knob.fillColor = UIColor.white.withAlphaComponent(0.36).cgColor
-                knob.strokeColor = UIColor.white.withAlphaComponent(0.5).cgColor
+                // In glass the cap is a piece of that; this keeps its name where it has one.
+                knob.fillColor = glass == nil ? UIColor.white.withAlphaComponent(0.36).cgColor : nil
+                knob.strokeColor = glass == nil ? UIColor.white.withAlphaComponent(0.5).cgColor : nil
                 knob.lineWidth = 1
                 layer.addSublayer(knob)
                 knobs[i] = knob
@@ -435,6 +458,12 @@ final class TouchPadView: UIView, EdgeBandControl {
                 layer.addSublayer(text)
                 marks.append(text)
             }
+        }
+        if let glass {
+            // Over a touched dish's white, under a cap's name.
+            glass.caps.removeFromSuperview()
+            addSubview(glass.caps)
+            knobs.values.forEach { layer.addSublayer($0) }
         }
         redraw([])
         placeNote()
@@ -476,8 +505,9 @@ final class TouchPadView: UIView, EdgeBandControl {
             base.path = c.round ? UIBezierPath(ovalIn: frame).cgPath
                 : UIBezierPath(roundedRect: frame, cornerRadius: frame.height / 2).cgPath
             let fill: CGFloat = on ? 0.42 : 0.3
-            base.fillColor = (on ? UIColor.white.withAlphaComponent(fill) : UIColor.black.withAlphaComponent(fill + 0.08)).cgColor
-            base.strokeColor = UIColor.white.withAlphaComponent(0.45).cgColor
+            // In glass, whose own dark and edge it has, only a pressed control's white.
+            base.fillColor = (on ? UIColor.white.withAlphaComponent(fill) : glass == nil ? UIColor.black.withAlphaComponent(fill + 0.08) : .clear).cgColor
+            base.strokeColor = glass == nil ? UIColor.white.withAlphaComponent(0.45).cgColor : nil
             if let knob = knobs[i] {
                 let r = c.radius * TouchPadLayout.capShare
                 let p = at[i] ?? CGPoint(x: frame.midX, y: frame.midY)
@@ -485,6 +515,7 @@ final class TouchPadView: UIView, EdgeBandControl {
                 knob.path = UIBezierPath(ovalIn: knob.bounds).cgPath
             }
         }
+        glass?.move(at)
         cross?.show(tracker.state(slot: 0, controls: controls).held)
         CATransaction.commit()
     }
