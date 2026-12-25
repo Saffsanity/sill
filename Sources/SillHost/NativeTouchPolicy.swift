@@ -74,6 +74,8 @@ struct NativeTouchPolicy {
         var backing = CGSize.zero
         var widthMM = 0.0
         var heightMM = 0.0
+        /// Which display it is, for the touchscreen: a virtual display made again has the same UUID and is another display.
+        var key: String { "\(displayID) \(uuid)" }
     }
 
     /// Whether macOS lays a touchscreen over all a virtual display was made with, not over the part its current mode uses
@@ -152,6 +154,7 @@ struct NativeTouchState {
         case line(String)
     }
 
+    /// For the display with this `Target.key`.
     enum Screen: Equatable { case none, making(String), ready(String) }
 
     private(set) var mac = NativeTouchPolicy.Mac()
@@ -187,7 +190,7 @@ struct NativeTouchState {
     mutating func update(shown: Bool, target new: NativeTouchPolicy.Target?) -> [Effect] {
         guard shown != self.shown || new != target else { return [] }
         // The display took another size, or moved: the fingers were aimed at the one before.
-        let moved = target?.uuid == new?.uuid && (target?.bounds != new?.bounds || target?.pixels != new?.pixels)
+        let moved = target?.key == new?.key && (target?.bounds != new?.bounds || target?.pixels != new?.pixels)
         self.shown = shown
         target = new
         return (moved ? takeBack() : []) + settle()
@@ -218,11 +221,11 @@ struct NativeTouchState {
         return out
     }
 
-    /// macOS took the touchscreen for display `uuid`, or did not.
-    mutating func made(_ uuid: String, taken: Bool) -> [Effect] {
-        guard screen == .making(uuid) else { return [] }
-        if taken { screen = .ready(uuid); return [.line("Native Touch: this Mac has a touchscreen for display \(target?.displayID ?? 0).")] + settle() }
-        refused.insert(uuid)
+    /// macOS took the touchscreen made for `asked`, or did not.
+    mutating func made(_ asked: NativeTouchPolicy.Target, taken: Bool) -> [Effect] {
+        guard screen == .making(asked.key) else { return [] }
+        if taken { screen = .ready(asked.key); return [.line("Native Touch: this Mac has a touchscreen for display \(target?.displayID ?? 0).")] + settle() }
+        refused.insert(asked.uuid)
         return settle()
     }
 
@@ -230,12 +233,12 @@ struct NativeTouchState {
     private mutating func settle() -> [Effect] {
         var out: [Effect] = []
         let no = why
-        let wanted = no == nil && !asking.isEmpty ? target?.uuid : nil
+        let wanted = no == nil && !asking.isEmpty ? target?.key : nil
         let has: String?
         switch screen { case .none: has = nil; case .making(let u), .ready(let u): has = u }
         if has != wanted {
             if has != nil { out += takeBack() + [.remove]; screen = .none }
-            if wanted != nil, let target { screen = .making(target.uuid); out.append(.make(target)) }
+            if wanted != nil, let target { screen = .making(target.key); out.append(.make(target)) }
         }
         // One line for each reason as it comes, with the switch on; nothing shown is no reason worth one.
         if no != lineSaid, no != .nothingShown {

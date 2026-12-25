@@ -178,7 +178,7 @@ let a = Peer(), b = Peer()
 let A = ObjectIdentifier(a), B = ObjectIdentifier(b)
 func ready(_ t: P.Target = target()) -> NativeTouchState {
     var s = NativeTouchState()
-    _ = s.update(good); _ = s.update(shown: true, target: t); _ = s.asks(true, A); _ = s.made(t.uuid, taken: true)
+    _ = s.update(good); _ = s.update(shown: true, target: t); _ = s.asks(true, A); _ = s.made(t, taken: true)
     return s
 }
 func reports(_ e: [E]) -> [[R]] { e.compactMap { if case .report(let r) = $0 { return r }; return nil } }
@@ -191,9 +191,9 @@ check(s.update(shown: true, target: target()).isEmpty && s.asks(true, A).isEmpty
 s = NativeTouchState()
 check(said(s.update(good)).isEmpty, "on, nothing shown yet")
 check(s.update(shown: true, target: target()) == [.say(1)], "a display shown: it can, and nothing is made before a device asks")
-check(s.asks(true, A) == [.make(target())] && s.screen == .making(uuidA), "a device asks: made, for that display")
+check(s.asks(true, A) == [.make(target())] && s.screen == .making(target().key), "a device asks: made, for that display")
 check(s.asks(true, B).isEmpty, "a second one asks: the same touchscreen")
-var e = s.made(uuidA, taken: true)
+var e = s.made(target(), taken: true)
 check(said(e) == [2] && s.isReady, "macOS took it: ready")
 check(s.asks(false, B).isEmpty && s.isReady, "one leaves it: it stays for the other")
 e = s.asks(false, A)
@@ -201,7 +201,7 @@ check(e == [.remove, .say(1)] && s.screen == .none, "the last leaves it: removed
 
 // Refused: Direct Touch, said once, never tried again for that display until the switch is turned off and on.
 s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target()); _ = s.asks(true, A)
-e = s.made(uuidA, taken: false)
+e = s.made(target(), taken: false)
 check(e.contains(.remove) && said(e) == [0] && lines(e) == ["Native Touch: " + P.No.refused.words], "turned away: removed, not now, and why")
 check(s.asks(false, A).isEmpty && s.asks(true, A).isEmpty, "not tried again for that display")
 e = s.update(shown: true, target: target(uuidB))
@@ -209,7 +209,9 @@ check(e.contains(.make(target(uuidB))) && said(e) == [1], "another display is an
 var off = good; off.on = false
 _ = s.update(off); _ = s.update(shown: true, target: target())
 check(s.update(good).contains(.make(target())), "turned off and on: asked afresh")
-check(s.made(uuidB, taken: true).isEmpty, "an answer about a display no longer shown is no answer")
+check(s.made(target(uuidB), taken: true).isEmpty, "an answer about a display no longer shown is no answer")
+s = ready(); var again = target(); again.displayID = 8
+check(s.update(shown: true, target: again) == [.remove, .make(again), .say(1)], "the same label on another display (Sill's own, made again): another touchscreen")
 
 // Fingers: down, moving, up.
 s = ready()
@@ -287,9 +289,9 @@ check(s.gone(A).isEmpty && !s.down.isEmpty, "another's going changes nothing for
 // Fingers before it is ready.
 s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target()); _ = s.asks(true, A)
 check(s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: full, at: 1).isEmpty, "before macOS took it: nothing")
-_ = s.made(uuidA, taken: true)
+_ = s.made(target(), taken: true)
 check(s.took([F(id: 1, x: 0.5, y: 0.6)], from: A, in: full, at: 1.1).isEmpty, "a finger down since before is none")
-_ = s.asks(false, A); _ = s.asks(true, A); _ = s.made(uuidA, taken: true)
+_ = s.asks(false, A); _ = s.asks(true, A); _ = s.made(target(), taken: true)
 check(!s.took([F(id: 1, x: 0.5, y: 0.6)], from: A, in: full, at: 1.2).isEmpty, "a device that asks afresh starts clean")
 
 // The log: each reason once, with the switch on.
