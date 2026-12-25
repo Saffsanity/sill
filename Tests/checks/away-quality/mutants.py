@@ -268,6 +268,15 @@ MUTANTS = [
     # Follow apps in full screen (HostConfig.followsFullScreenApps): on by default, the Mac's alone.
     ("AQ-FF1 off by default", H + "HostConfig.swift", "package var followsFullScreenApps = true", "package var followsFullScreenApps = false"),
     ("AQ-FF2 its change unnamed", H + "HostConfig.swift", "        if followsFullScreenApps != new.followsFullScreenApps {", "        if false {"),
+    # HDR (HostConfig.hdr): off by default, a paired device's to set.
+    ("AQ-H1 HDR on by default", H + "HostConfig.swift", "package var hdr = HDRChoice.off", "package var hdr = HDRChoice.pq"),
+    ("AQ-H8 HLG kept though not offered", H + "HostConfig.swift", " { didSet { hdr = hdr.asOffered } }", ""),
+    ("AQ-H2 HDR not reported", H + "DeviceSettings.swift", "        settings.hdr = hdr.rawValue\n", ""),
+    ("AQ-H3 HDR from any session", H + "DeviceSettings.swift", "        if let v = c.hdr {\n            if !paired {", "        if let v = c.hdr {\n            if false {"),
+    ("AQ-H4 HDR on a Mac that can't", H + "DeviceSettings.swift", "v != HDRChoice.off.rawValue, !hdrAvailable {", "false {"),
+    ("AQ-H5 any word taken for HDR", H + "DeviceSettings.swift", "HDRChoice(rawValue: v) == nil {", "false {"),
+    ("AQ-H6 HDR off refused with it unavailable", H + "DeviceSettings.swift", "v != HDRChoice.off.rawValue, !hdrAvailable {", "!hdrAvailable {"),
+    ("AQ-H7 a device's HDR laid over nothing", H + "DeviceSettings.swift", "        if let v = change.hdr { c.hdr = HDRChoice.read(v) }\n", ""),
     # Fill the Picture (issue #518; HostConfig.fillPicture): on by default, any device's to set.
     ("AQ-F1 off by default", H + "HostConfig.swift", "package var fillPicture = true", "package var fillPicture = false"),
     ("AQ-F2 its change unnamed", H + "HostConfig.swift", "        if fillPicture != new.fillPicture { parts.append(", "        if false { parts.append("),
