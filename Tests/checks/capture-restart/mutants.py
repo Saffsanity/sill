@@ -1,7 +1,7 @@
-"""Mutants of CaptureRestart.swift and AnswerWithin.swift (Sources/SillHost): each changes one file in one place, is
+"""Mutants of CaptureRestart.swift, AnswerWithin.swift and CaptureStart.swift (Sources/SillHost): each changes one file in one place, is
 compiled with the check (main.swift) and must make it fail. A mutant that does not compile is not counted as caught; one
 whose check runs past 120 s (a wait that never ends) is.
-usage: mutants.py"""
+usage: mutants.py [PREFIX…]   (only the mutants whose names begin with one of these: S for CaptureStart's)"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -9,6 +9,8 @@ OUT = os.path.join(ROOT, ".build", "checks", "capture-restart")
 os.makedirs(OUT, exist_ok=True)
 RULE = "Sources/SillHost/CaptureRestart.swift"
 WAIT = "Sources/SillHost/AnswerWithin.swift"
+START = "Sources/SillHost/CaptureStart.swift"
+COORD = "Sources/SillHost/StreamCoordinator.swift"   # read by the check, not compiled
 RETRIED = "        case .person, .permission: return false\n        case .system, .interrupted, .gone, .noAnswer, .other: return true\n"
 FIRST_TRY = "        return Decision(deselect: !Self.restartsInPlace(cause), tryIn: delay,\n"
 INPLACE = "        case .interrupted, .noAnswer: return false\n        default: return true\n"
@@ -95,20 +97,39 @@ MUTANTS = [
     # The lock (lockStops)
     (RULE, "K1 a lock screen's Desktop stopped by the lock", "        locked && !(wanted == .desktop && lockScreenStreams)\n", "        locked\n"),
     (RULE, "K2 a window started again under the lock", "        locked && !(wanted == .desktop && lockScreenStreams)\n", "        locked && !lockScreenStreams\n"),
+    # A stop at every moment of a start (CaptureStart)
+    (START, "S1 the stop after macOS's answer forgotten (#645)", "        pending?.stopped = error\n", "        pending = nil\n"),
+    (START, "S2 the stop not kept, the start still to commit", "        pending?.stopped = error\n", ""),
+    (START, "S3 commit does not throw the stop", "        if let error = start.stopped { throw error }\n", "        _ = start.stopped\n"),
+    (START, "S4 a stream taken away commits", "        guard let start = pending else { throw CancellationError() }\n        pending = nil\n", "        guard let start = pending else { return }\n        pending = nil\n"),
+    (START, "S5 commit leaves the start pending", "        guard let start = pending else { throw CancellationError() }\n        pending = nil\n", "        guard let start = pending else { throw CancellationError() }\n"),
+    (START, "S6 a replaced stream's stop taken for the current one's", "        guard current === stream else { return .replaced }\n", ""),
+    (START, "S7 a stopped stream still the current one", "        guard current === stream else { return .replaced }\n        current = nil\n", "        guard current === stream else { return .replaced }\n"),
+    (START, "S8 a stop during the start said as the running stream's", "        return .starting(fail: start.fail)\n", "        return .running\n"),
+    (START, "S9 giving up on one ends the next's start", "        if pending?.stream === stream { pending = nil }\n", "        pending = nil\n"),
+    (START, "S10 giving up on one lets go of the next", "        if current === stream { current = nil }\n", "        current = nil\n"),
+    (START, "S11 a stream given up on still the current one", "        if current === stream { current = nil }\n", ""),
+    (START, "S12 a stream taken still the current one", "        defer { current = nil; pending = nil }\n", "        defer { pending = nil }\n"),
+    (START, "S13 a stream taken still to commit", "        defer { current = nil; pending = nil }\n", "        defer { current = nil }\n"),
+    (COORD, "S14 the coordinator does not commit the start", "            try capture.commit()\n", ""),
+    (COORD, "S15 something awaited between the commit and active", "            try capture.commit()\n", "            try capture.commit()\n            await catalog.refreshWindows()\n"),
+    (COORD, "S16 the start counted before it holds", "            try capture.commit()\n            captureRestartStarted()\n", "            captureRestartStarted()\n            try capture.commit()\n"),
 ]
-orig = {RULE: open(os.path.join(ROOT, RULE)).read(), WAIT: open(os.path.join(ROOT, WAIT)).read()}
+if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[1].startswith(tuple(sys.argv[1:]))]
+FILES = (RULE, WAIT, START, COORD)
+orig = {p: open(os.path.join(ROOT, p)).read() for p in FILES}
 caught = 0
 for path, name, old, new in MUTANTS:
     text = orig[path]
     if text.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)"); continue
-    files = {RULE: orig[RULE], WAIT: orig[WAIT]}
+    files = dict(orig)
     files[path] = text.replace(old, new, 1)
     srcs = []
     for p, t in files.items():
         dst = os.path.join(OUT, os.path.basename(p))
         open(dst, "w").write(t)
-        srcs.append(dst)
+        if p != COORD: srcs.append(dst)
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
     c = subprocess.run(["swiftc", "-O", *srcs, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
@@ -116,7 +137,8 @@ for path, name, old, new in MUTANTS:
         err = [l for l in c.stderr.splitlines() if "error" in l]
         print(f"{name}: did not compile: {(err[0] if err else c.stderr.strip()[:200])[:200]}"); continue
     try:
-        r = subprocess.run([exe], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, SILL_CHECK_COORDINATOR=os.path.join(OUT, os.path.basename(COORD))))
     except subprocess.TimeoutExpired:
         caught += 1
         print(f"{name}: caught (the check ran past 120 s)"); continue
@@ -126,7 +148,7 @@ for path, name, old, new in MUTANTS:
         print(f"{name}: caught ({failed[0][:110] if failed else f'exit {r.returncode}'})")
     else:
         print(f"{name}: NOT CAUGHT")
-for p in (RULE, WAIT):
+for p in FILES:
     f = os.path.join(OUT, os.path.basename(p))
     if os.path.exists(f): os.remove(f)
 print(f"{caught} of {len(MUTANTS)} mutants caught")

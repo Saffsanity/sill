@@ -1669,6 +1669,13 @@ to add an address."
 | not Sill | "Something answered at 203.0.113.9, but it isn’t Sill. Your home’s internet address may have changed." |
 | didn't answer | "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac." (the VPN named by any address the dial had, a remembered one too, §7.2; without one, "Mac mini didn’t answer. It may be asleep.") For a raw internet IP: "Mac mini didn’t answer at 203.0.113.9. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." |
 | Local Network | "To reach 192.168.1.20, allow Local Network for Sill in Settings." |
+| no address (2026-12-21: nothing was dialed; a Mac paired at home whose Remote Access has been off since gives the device none) | "This ‹iPad› has no address for Mac mini away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home." |
+
+Under the silent ones (refused, VPN off, name not found, not Sill, didn't answer, Local Network) a line says which way
+the connection went, with Copy for the whole dial's report (`DialReport`, issue #525, 2026-12-21): "Sill tried
+100.101.102.103 over cellular, not through your VPN.", "Sill tried 100.101.102.103 through your VPN.", "Sill tried 203.0.113.9
+over cellular.", "This ‹iPad› had no network.", "Cellular data is off for Sill in this ‹iPad›’s Settings." None under the
+Mac's own word: it answered, so the way was right.
 
 #### 7.9 The address parser (`Sources/StreamProtocol/AddressParser.swift`, pure; Foundation and `inet_pton`)
 
@@ -1769,7 +1776,7 @@ to add an address."
   - `addcodeerror`: "That code didn’t work…";
   - `pairing`: "Pairing with Mac mini…";
   - `remotedial`: "Connecting to Mac mini remotely…";
-  - `remotefail`, with `-SillRemoteFailure vpnoff|timeout|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff`;
+  - `remotefail`, with `-SillRemoteFailure vpnoff|timeout|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff`;
   - `camera`: the camera refused;
   - `externalpair`: the link confirmation.
 - **`-SillSettingsCase`** gains:

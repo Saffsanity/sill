@@ -612,6 +612,12 @@ enum MockCatalog {
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
         case bringold        // a Mac on Sill 0.7.x: the Virtual Desktop on and shown, Open Apps on it on, no kind 54 (its
                              // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
+        // Color, HDR's row (with `-SillHDRScreen 1`, the simulator's screen showing none):
+        case hdroff          // the Virtual Desktop on and shown, Color SDR (its default)
+        case hdron           // HDR chosen and streaming
+        case hdrother        // HDR chosen, an iPad mini connected that can't show it: the line, today's picture
+        case hdrnovd         // the Virtual Desktop off: the row there and not dimmed, HDR chosen, a window of an HDR screen streaming
+        case hdrbehind       // HDR at 120 fps and the encoder holds about 90: the notice over the stream, the callout in Settings
         case filloff         // Virtual Display on and Fill the Picture off (issue #518; on in every other case)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
@@ -816,6 +822,15 @@ enum MockCatalog {
             state.settings.virtualDesktop = true
             state.settings.virtualDesktopApps = true
             state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
+        case .hdroff, .hdron, .hdrother, .hdrnovd, .hdrbehind:
+            state.settings.virtualDesktop = c != .hdrnovd
+            state.settings.virtualDesktopApps = true
+            state.virtualDesktopState = VirtualDesktopState(available: true, shown: c != .hdrnovd, size: "1402x850@2", hz: 120)
+            state.settings.hdr = (c == .hdroff ? HDRChoice.off : .pq).rawValue
+            state.stream = RunningStream(width: 2804, height: 1700, fps: 120, mbps: 30, onVirtualDisplay: false)
+            state.hdr = HDRState(running: c == .hdron || c == .hdrbehind || c == .hdrnovd ? "pq" : nil,
+                                 without: c == .hdrother ? "iPad mini" : nil, keepsUpAt: c == .hdrbehind ? 90 : nil,
+                                 choices: HDRChoice.offered.map(\.rawValue))
         case .vdeskunpaired:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true
@@ -863,6 +878,7 @@ enum MockCatalog {
             client.mockFrozen = true
         }
         client.settings = ledger
+        client.hdrNotice.heard(ledger.host?.hdr)
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 
@@ -884,7 +900,7 @@ enum MockCatalog {
         case addcodeerror  // the typed path after a wrong code: "That code didn’t work…"
         case pairing       // "Pairing with Mac mini…"
         case remotedial    // "Connecting to Mac mini remotely…"
-        case remotefail    // a remote dial's failure, -SillRemoteFailure vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff
+        case remotefail    // a remote dial's failure, -SillRemoteFailure vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff
         case camera        // Add a Mac with the camera refused
         case externalpair  // an outside sill://pair link waiting for its confirmation
         case addaddress    // a saved Mac's Add an Address card, empty, over its Remote rows
@@ -1022,7 +1038,9 @@ enum MockCatalog {
             client.status = "Connecting to Mac mini remotely…"
         case .remotefail:
             client.macs = remoteRows
-            client.status = failureCopy(UserDefaults.standard.string(forKey: "SillRemoteFailure") ?? "timeout")
+            let kind = UserDefaults.standard.string(forKey: "SillRemoteFailure") ?? "timeout"
+            client.status = failureCopy(kind)
+            client.dialNote = dialNote(kind, status: client.status)
         case .externalpair:
             client.pendingLink = mockLink
         case .addaddress:
@@ -1178,7 +1196,31 @@ enum MockCatalog {
         case "removed": return GoodbyePolicy.outcome(Goodbye(reason: Goodbye.removed), mac: "Mac mini", device: device, saved: true).text
         case "remoteoff": return GoodbyePolicy.outcome(Goodbye(reason: Goodbye.remoteOff), mac: "Mac mini", device: device, saved: true).text
         case "timeoutip": return copy(.noAnswer, router)
+        case "noaddress": return copy(.noAddress, nil)
         default: return copy(.noAnswer, vpn)
+        }
+    }
+
+    /// The line under a failure's words: which way its dial went (DialReport), in the words the device uses. A Mac whose VPN
+    /// address went over cellular and not through the VPN, one that went through it and got no answer, a home's address over
+    /// cellular, `nocellular` with cellular data off for Sill; none where the words need none.
+    static func dialNote(_ kind: String, status: String) -> DialNote? {
+        let vpn = RemoteDialPolicy.Candidate(host: "100.101.102.103", port: 7455, kind: MacAddress.vpn, via: "Tailscale")
+        let router = RemoteDialPolicy.Candidate(host: "203.0.113.9", port: 7455, kind: MacAddress.internet, via: "Router")
+        let cellular = DialReport.Way(cellular: true, names: ["pdp_ip0"]), tunnel = DialReport.Way(tunnel: true, names: ["utun4"])
+        let told: (failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate, way: DialReport.Way)
+        switch kind {
+        case "vpnoff": told = (.vpnOff, vpn, cellular)
+        case "nocellular": told = (.noAnswer, vpn, DialReport.Way(closed: .cellularOff))
+        case "refused": told = (.refused, vpn, tunnel)
+        case "notsill": told = (.notSill, router, cellular)
+        case "timeoutip": told = (.noAnswer, router, cellular)
+        case "timeout": told = (.noAnswer, vpn, tunnel)
+        default: return nil
+        }
+        let report = DialReport(attempts: [DialReport.Attempt(candidate: told.candidate, way: told.way, seconds: 10, end: .timeout)])
+        return report.line(failure: told.failure, candidate: told.candidate, device: StreamClient.deviceWord).map {
+            DialNote(status: status, line: $0, copied: report.copied(result: DialReport.result(told.failure), about: StreamClient.aboutThisApp, at: Date()))
         }
     }
 

@@ -235,8 +235,8 @@ device keeps working with Macs from the first public build on, or each says why
   sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
   offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
   refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
-  `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
-  unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
+  `syncList`'s optional `held` names the device's items that are there but left out of the round (a file over 2 GB, a
+  file or a folder unreadable now, a folder with all it holds), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
   own (polish-071), and its optional `did` lists the Mac's own steps for the device's notices (files-followups; left out
   when the plan would not fit with it). A Mac without `held` read a held file as gone: the field came before any public build.
   Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
@@ -266,6 +266,11 @@ device keeps working with Macs from the first public build on, or each says why
   later one needs a later generation, and a host presses nothing for a name it does not know. To any other
   host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
   F12, keys every host has had since the first public build.
+  A scroll gesture's and its
+  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
+  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
+  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
+  every device before, the deltas follow the fingers.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word
@@ -294,6 +299,19 @@ device keeps working with Macs from the first public build on, or each says why
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.
+- HDR (StreamProtocol's HDR.swift; SDR or HDR to a person), once a public build carries it: the
+  hello's `hdr` (1) from a device whose screen shows HDR (HDRDevices: not an LCD one); kind 16's `settings.hdr`, "off" (SDR, as Settings names it) or "pq" (HDR), only from a Mac that
+  can stream it, and its `hdr` (`HDRState`: `running`, `without`, `keepsUpAt`, and `choices`, the words it offers, "off" and "pq"; all optional);
+  kind 17's `hdr`, one of the same
+  two words, taken from a paired device alone, home or away. A Mac sends a 10-bit picture (HEVC Main 10, BT.2020, its curve
+  in the parameter sets) only while every connected device's hello says `hdr` 1 or more, and never one to a device that did
+  not; an older device is so sent today's 8-bit picture, and an older Mac says none of it, so a device shows no row and
+  sends it none. Which of a Mac's streams are 10-bit is the Mac's alone to say and may change with any of them (the display it
+  shows, 2026-12-23), so a device goes by each stream's parameter sets, never by the setting. A word a device or a Mac does not know reads as off.
+  "hlg" was a third word in test builds of 2026-12-23, in no public one, and is never used for anything else. No side sends it now. A Mac that finds
+  it saved, or is sent it by such a device, takes it as "off", so HDR is never on without somebody having chosen it; a device beside such a Mac that
+  runs it shows its row as HDR, which its picture is, offers SDR and HDR alone, and sends "off" or "pq", which that Mac knows. Such a device beside a Mac of now
+  shows the choices it is told, "off" and "pq", under its own names (one from before `choices` shows three, and its HLG comes back as SDR).
 - A device's app icon (issue #495), once a public build says it: `appIcon` in its hello and in each second's stats
   (kinds 23 and 12), the raw value of its choice in Settings (AppIconChoice: `original`, `community`, …), a string of
   1 to 40 ASCII letters and digits (`AppIconName`). Those names never change; a later icon is a later name, which a Mac

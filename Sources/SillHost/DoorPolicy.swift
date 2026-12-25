@@ -218,30 +218,61 @@ enum DoorPolicy {
     // MARK: A handshake that never finished (issue #314)
 
     /// How a connection that ended before its TLS handshake finished is counted in the line below:
-    /// "timedOut" when the door's deadline closed it (`Places.End.timedOut`), "closed" when the other
-    /// end closed or reset it after waiting `freeHold` or more (a device giving up on a dial that
-    /// stalled); nil for one that went in less (a dial's loser cancelled at once, a port check), which
-    /// says nothing and is counted nowhere, as before. Never one the door refused (a key it does not
-    /// trust, a handshake it failed), nor an older Sill's plain try ("older").
-    static func stall(timedOut: Bool, held: Double) -> String? {
+    /// "timedOut" when the door's deadline closed it (`Places.End.timedOut`); "failed" when macOS failed it
+    /// on this Mac's side before a byte of it came (`failedHere`: a reporter's flows ended so at once,
+    /// "Socket is not connected", and no line said it); "closed" when the other end closed or reset it after
+    /// waiting `freeHold` or more (a device giving up on a dial that stalled); nil for one that went in
+    /// less (a dial's loser cancelled at once, a port check), which says nothing and is counted nowhere, as
+    /// before. Never one the door refused (a key it does not trust, a handshake it failed), nor an older
+    /// Sill's plain try ("older").
+    static func stall(timedOut: Bool, held: Double, failedHere: Bool) -> String? {
         if timedOut { return "timedOut" }
+        if failedHere { return "failed" }
         return held >= freeHold ? "closed" : nil
     }
 
+    /// A connection failed with `errno` before a byte of it came, by macOS on this Mac and not by the other end: ENOTCONN,
+    /// "Socket is not connected", which every flow the broken filter dropped ended with (issue #314, 2026-11-12). A
+    /// reset, a path gone quiet and a listener's own limits are the other end's or the network's.
+    static func failedHere(errno code: Int32) -> Bool { code == ENOTCONN }
+
+    /// One such connection in the minute's counts (RefusalSummary, which counts by a word): how it ended and
+    /// where it came from.
+    static func stallCount(_ end: String, from: String) -> String { "\(end) \(from)" }
+
     /// The minute's line about them, beside the refusals' and at most once a minute like it
-    /// (RefusalSummary): "Home door: 5 connections in the last minute never finished their TLS
-    /// handshake (4 timed out, 1 closed by the other end after waiting), so no key was checked and
-    /// none counts as a refusal. A firewall or a content filter on this Mac may be holding them."
-    /// Issue #314: a macOS 27.3 beta's firewall held every connection to both doors until the
-    /// deadline, and the log counted them "unpaired" and backed the phone off, so a filter read as a
-    /// pairing problem.
-    static func stallLine(_ door: Door, timedOut: Int, closed: Int) -> String {
-        let n = timedOut + closed
+    /// (RefusalSummary), from its counts (`stallCount`): "Home door: 5 connections in the last minute never
+    /// finished their TLS handshake (4 timed out, 1 closed by the other end after waiting), so no key was
+    /// checked and none counts as a refusal. They came from 192.168.1.30 on en0. A firewall or a content
+    /// filter on this Mac may be holding them." Issue #314: a macOS 27.3 beta's firewall held every
+    /// connection to both doors until the deadline, and the log counted them "unpaired" and backed the phone
+    /// off, so a filter read as a pairing problem. The sources tell the next report which device and which
+    /// network it was; those failed on this Mac's side are named only when there are any.
+    static func stallLine(_ door: Door, _ counts: [String: Int]) -> String {
+        var ends: [String: Int] = [:], from: [String] = []
+        for (key, n) in counts.sorted(by: { $0.key < $1.key }) {
+            let parts = key.split(separator: " ", maxSplits: 1).map(String.init)
+            ends[parts[0], default: 0] += n
+            if parts.count == 2, !from.contains(parts[1]) { from.append(parts[1]) }
+        }
+        let timedOut = ends["timedOut", default: 0], closed = ends["closed", default: 0], failed = ends["failed", default: 0]
+        let n = timedOut + closed + failed
         let one = n == 1
-        return "\(door == .home ? "Home door" : "Remote access"): \(n) connection\(one ? "" : "s") in the last minute never finished "
-            + "\(one ? "its" : "their") TLS handshake (\(timedOut) timed out, \(closed) closed by the other end after waiting), "
+        return "\(name(door)): \(n) connection\(one ? "" : "s") in the last minute never finished "
+            + "\(one ? "its" : "their") TLS handshake (\(timedOut) timed out, \(closed) closed by the other end after waiting"
+            + (failed > 0 ? ", \(failed) failed on this Mac’s side" : "") + "), "
             + "so no key was checked and \(one ? "it doesn’t count" : "none counts") as a refusal. "
+            + (from.isEmpty ? "" : "\(one ? "It" : "They") came from \(names(from)). ")
             + "A firewall or a content filter on this Mac may be holding \(one ? "it" : "them")."
+    }
+
+    /// The door as the log's lines name it.
+    static func name(_ door: Door) -> String { door == .home ? "Home door" : "Remote access" }
+
+    /// The sources a line names, four at most: "10.0.0.5", "a and b", "a, b, c and 2 more".
+    static func names(_ list: [String]) -> String {
+        let shown = list.count <= 4 ? list : Array(list.prefix(3)) + ["\(list.count - 3) more"]
+        return shown.count < 2 ? shown.joined() : shown.dropLast().joined(separator: ", ") + " and " + shown[shown.count - 1]
     }
 
     // MARK: The places waiting for admission

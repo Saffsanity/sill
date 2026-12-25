@@ -460,6 +460,7 @@ final class StreamClient: ObservableObject {
         startTourSession(reconnected: reconnected)
         personSessionAt = DeviceIdlePolicy.sessionStart(previous: personSessionAt, reconnected: reconnected,
                                                         now: ProcessInfo.processInfo.systemUptime)
+        windowChanged()          // one that came up with its window out of sight is looked at like any other (#359)
     }
 
     /// A session is connected: the automatic reconnect's goes on with the last one's tour decision
@@ -606,6 +607,14 @@ final class StreamClient: ObservableObject {
         didSet { if oldValue != pictureInPictureOffered { routeSmoothing() } }
     }
 
+    /// The curve of the picture that streams, as its own format says (HEVCDisplayView.onHDR): `off` is today's 8-bit one. The
+    /// system's layer alone draws an HDR one, whatever Picture Smoothing says. Main thread.
+    @Published private(set) var hdrPicture = HDRChoice.off {
+        didSet { if oldValue.isOn != hdrPicture.isOn { routeSmoothing() } }
+    }
+    /// The notice when the Mac's encoder can't hold the rate in HDR (HDRNotice), of this session. Main thread.
+    @Published var hdrNotice = HDRNotice()
+
     /// Picture Smoothing (PictureSmoothing): Automatic draws with the system's video layer, today's path exactly;
     /// every other level with Sill's own renderer and that level's filter. A change between those levels draws
     /// the last frame again; a change of who draws starts at a keyframe (`HEVCDisplayView.useRoute`). Main thread.
@@ -629,7 +638,7 @@ final class StreamClient: ObservableObject {
     /// frames on the stream's queue. From the level, Picture in Picture's offer and its state. Main thread.
     func routeSmoothing() {
         let route = PictureSmoothing.route(smoothing, metal: smoothingRenderer != nil, pipOffered: pictureInPictureOffered,
-                                           pipActive: pictureInPictureState.active)
+                                           pipActive: pictureInPictureState.active, hdr: hdrPicture.isOn)
         // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
         let handover = PictureSmoothing.handover(from: smoothingRoute, to: route)
         smoothingRoute = route
@@ -655,6 +664,7 @@ final class StreamClient: ObservableObject {
         let view = HEVCDisplayView(frame: .zero)
         view.renderQueue = queue
         view.onVideoSize = { [weak self] size in self?.videoSize = size }
+        view.onHDR = { [weak self] curve in self?.hdrPicture = curve }
         // The picture interrupted, then back (HEVCDisplayView.checkLayer): KeyframeRecovery decides
         // when to ask the Mac for a keyframe, which a still window never sends by itself.
         view.onNeedsKeyframe = { [weak self] in
@@ -784,6 +794,11 @@ final class StreamClient: ObservableObject {
     /// session's end, and as iOS's time runs out: the session then ends cleanly from this side and its
     /// reconnect waits for the return (`endSessionInBackground`), as after Picture in Picture. Main thread.
     private var backgroundGrace = UIBackgroundTaskIdentifier.invalid
+    /// This window over time, for its session (WindowSessionPolicy, issue #359; StreamClient+Window): on screen, out of
+    /// sight or gone; its scene, once its screen is in one; and the next look at a session nobody can see. Main thread.
+    var windowLife = WindowSessionPolicy.Life()
+    weak var windowScene: UIWindowScene?
+    var windowLook: DispatchWorkItem?
     #if DEBUG
     /// `-SillBrowserFail N`: each of the first N network browsers is reported failed with
     /// kDNSServiceErr_DefunctConnection (-65569) half a second after it starts, as iOS reports a
@@ -1008,6 +1023,8 @@ final class StreamClient: ObservableObject {
         var row: HomeRow? = nil
         /// The endpoint dialed (the DEBUG move and path tests start from it).
         var endpoint: NWEndpoint? = nil
+        /// Remote: every address its dial tried and the way each went (DialReport, issue #525).
+        var dial: DialReport? = nil
     }
     var session: Session?
 
@@ -1058,8 +1075,18 @@ final class StreamClient: ObservableObject {
         /// under its name saw (`openKeys`; the review of #255). Nil for a saved Mac (pinned to its
         /// saved key), a plain door, and a session that never saw one under a name none saw one.
         var openKey: Data?
+        /// The last remote dial that did not connect, for the line under "Stopped trying to reach…" (`noteDial`).
+        var lastDial: Dial?
+        struct Dial {
+            let failure: RemoteDialPolicy.Failure
+            let candidate: RemoteDialPolicy.Candidate?
+            let report: DialReport
+        }
     }
     var reconnect: Reconnect?
+    /// Under the status line of a remote dial that failed: which way it went, and its report for Copy (DialReport, issue
+    /// #525). The connect screen shows it while the status line is still that dial's. Main thread.
+    @Published var dialNote: DialNote?
     /// The reconnect of a session that ended because Picture in Picture ended with Sill in the background
     /// (`endSessionInBackground`, #379), held until Sill is back (`cameForward`): it becomes `reconnect`
     /// then, its loss counted from then. Main thread.
@@ -1540,6 +1567,20 @@ final class StreamClient: ObservableObject {
     /// DEBUG: nicknames seeded for this run by `-Sill.macNicknames '<JSON>'`; nothing is written back.
     private(set) var macNicknamesSeeded = false
 
+    /// This window's client let go: SwiftUI drops it with its window. The window's end has ended everything already
+    /// (`windowGone`); this is for one that went without a word, so no connection and no search outlives it (#359).
+    deinit {
+        connection?.cancel()
+        remoteDial?.cancel()
+        pairingDial?.cancel()
+        networkBrowser?.cancel()
+        nearbyBrowser?.cancel()
+        pathMonitor?.cancel()
+        #if DEBUG
+        print("window: its client is let go")
+        #endif
+    }
+
     init() {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
@@ -1582,6 +1623,10 @@ final class StreamClient: ObservableObject {
         macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
         macNicknames = MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey))
         #endif
+        // Whether this screen shows HDR, for the hello; again as Sill comes back in front (another display, another screen of
+        // the Duo's).
+        HDRScreen.look()
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in HDRScreen.look() }
         // Picture Smoothing (PictureSmoothing): this device's level, as stored; and again whenever any window's
         // Settings changes it, since it is the device's, not one window's.
         let storedSmoothing = PictureSmoothing.stored(UserDefaults.standard.string(forKey: PictureSmoothing.defaultsKey))
@@ -1608,6 +1653,8 @@ final class StreamClient: ObservableObject {
             self?.runningChanged()
             self?.beginBackgroundGrace()
         }
+        // This window going out of sight, coming back and closing (StreamClient+Window).
+        observeWindow()
         // The clipboard's chip looks when Sill becomes active (StreamClient+Clipboard).
         observeClipboardActivation()
         // Files and photos (StreamClient+Files): the sender exists before any connection reads a kind 49.
@@ -1724,6 +1771,7 @@ final class StreamClient: ObservableObject {
         }
         pictureBackInSill()
         endSessionIfAway(from: old, to: new)
+        windowChanged()          // it keeps a window's session out of sight, for as long as it shows (#359)
     }
 
     /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379): the
@@ -2027,20 +2075,8 @@ final class StreamClient: ObservableObject {
         let wasInBackground = !appInForeground
         appInBackground = false
         runningChanged()
-        // A session that ended with Picture in Picture in the background (#379): its reconnect starts now, as
-        // for a loss seen now, as a session the Mac dropped while iOS had Sill suspended is seen on the return.
-        if var r = reconnectAtReturn {
-            reconnectAtReturn = nil
-            if !connected, reconnect == nil {
-                r.lostAt = ProcessInfo.processInfo.systemUptime
-                r.pathAtLoss = pathSignature
-                reconnect = r
-                scheduleReconnectRetry()
-                #if DEBUG
-                print("pip: back in Sill: the reconnect of the session Picture in Picture's end closed starts")
-                #endif
-            }
-        }
+        // Not for a window still out of sight behind another (#359): its own return does (`windowSeen`).
+        if windowPlace == .shown { resumeHeldReconnect() }
         guard browsing, wasInBackground else { return }
         rebuildIfDue(.network, cameForward: true)
         if nearbyBrowser != nil { rebuildIfDue(.nearby, cameForward: true) }
@@ -2050,6 +2086,22 @@ final class StreamClient: ObservableObject {
             reconnect = r
         }
         discoveryChanged()
+    }
+
+    /// A session that ended while nobody could see it (`endSessionInBackground`: Picture in Picture ended with Sill in
+    /// the background, #379, or its window stayed out of sight, #359): its reconnect starts now, as for a loss seen now, as
+    /// a session the Mac dropped while iOS had Sill suspended is seen on the return. Main thread.
+    func resumeHeldReconnect() {
+        guard var r = reconnectAtReturn else { return }
+        reconnectAtReturn = nil
+        guard !connected, reconnect == nil else { return }
+        r.lostAt = ProcessInfo.processInfo.systemUptime
+        r.pathAtLoss = pathSignature
+        reconnect = r
+        scheduleReconnectRetry()
+        #if DEBUG
+        print("window: seen again: the reconnect of the session that ended out of sight starts")
+        #endif
     }
 
     /// A browser's state. A failed one, of either kind, is made again after DiscoveryPolicy's back-off
@@ -2240,6 +2292,39 @@ final class StreamClient: ObservableObject {
         nearbyLife.rebuildWork?.cancel()
         nearbyLife.settleWork?.cancel()
         nearbyLife = BrowserLife()
+    }
+
+    /// The search nearby runs (WindowSessionPolicy.Session.busy). Main thread.
+    var searchesNearby: Bool { nearbyBrowser != nil }
+
+    /// The search nearby ends with its window out of sight (`endUnseen`); the policy starts it again once the window is
+    /// seen, if it is still wanted. Main thread.
+    func endNearbySearch() {
+        guard nearbyBrowser != nil else { return }
+        stopNearbyBrowser()
+        recomputeMacs()
+        #if DEBUG
+        print("discovery: nearby search off (its window is out of sight)")
+        #endif
+    }
+
+    /// This window is gone (`windowGone`): nothing of its search runs on, and nothing looks again. `startBrowsing` starts
+    /// afresh. Main thread.
+    func stopBrowsing() {
+        guard browsing else { return }
+        browsing = false
+        stopNearbyBrowser()
+        networkBrowser?.cancel()
+        networkBrowser = nil
+        networkResults = []
+        networkLife.rebuildWork?.cancel()
+        networkLife.settleWork?.cancel()
+        networkLife.waitWork?.cancel()
+        networkLife = BrowserLife()
+        discoveryRecheck?.cancel()
+        discoveryRecheck = nil
+        pathMonitor?.cancel()
+        pathMonitor = nil
     }
 
     /// A browser's results changed, or what the policy reads did (the saved Macs, the network's
@@ -2439,7 +2524,8 @@ final class StreamClient: ObservableObject {
             now: now, connected: connected, onNetwork: Set(networkResults.map { Self.serviceName(of: $0.result) }),
             remembered: Set(directWirelessMacs), searchingSince: searchingSince, askedNearby: askedNearby,
             nearbyRunning: nearbyBrowser != nil, listed: macs.count, localNetworkDenied: localNetworkDenied))
-        if out.browseNearby, nearbyBrowser == nil {
+        // Never started for a window nobody can see (WindowSessionPolicy.searchesNearby).
+        if out.browseNearby, nearbyBrowser == nil, WindowSessionPolicy.searchesNearby(windowPlace) {
             nearbyLife = BrowserLife()
             makeBrowser(.nearby)
             #if DEBUG
@@ -3006,8 +3092,10 @@ final class StreamClient: ObservableObject {
     /// (AppIconNow, issue #495), both read as it is made, so a change since goes with it.
     /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
     /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
+    /// `hdr`: this device's screen shows HDR (HDRScreen), so a Mac may send it a 10-bit picture.
     static func helloPayload(pinned: Bool, starts: Bool = true) -> Data {
         var hello = helloBase
+        if HDRScreen.shows { hello.hdr = HDRWire.generation }
         if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
@@ -3652,6 +3740,7 @@ final class StreamClient: ObservableObject {
         status = "Connected to \(hostName)"
         soundAcrossMove = macHasSound
         settings.reset()
+        hdrNotice = HDRNotice()
         settingsProblem = nil
         settingsExpiry?.cancel()
         settingsExpiry = nil
@@ -4801,6 +4890,7 @@ final class StreamClient: ObservableObject {
         lastKeyframeAskAt = nil
         // Nothing of a Mac's settings outlives its connection: the next one sends them afresh.
         settings.reset()
+        hdrNotice = HDRNotice()
         soundAcrossMove = nil
         settingsProblem = nil
         sessionClock.ended()
@@ -5219,7 +5309,8 @@ final class StreamClient: ObservableObject {
     /// unless turned on. While on, a finger dragged over the picture and two fingers on the on-screen
     /// trackpad scroll the content the other way, their coast too; a connected trackpad or mouse keeps
     /// iPadOS's own Natural Scrolling (`ScrollDirection`). The device's own preference, never sent to
-    /// the Mac; read as each scroll begins (`InputOverlayView`, `TrackpadSurface`).
+    /// the Mac (a scroll it turned around says so: `reversedMark`); read as each scroll begins
+    /// (`InputOverlayView`, `TrackpadSurface`).
     static let reverseScrollKey = "Sill.reverseScroll"
     static var reverseScrollOn: Bool { UserDefaults.standard.bool(forKey: reverseScrollKey) }
 
@@ -5478,7 +5569,7 @@ final class StreamClient: ObservableObject {
         switch event {
         case .pointer(let action, let x, let y): pointerNote(.pointer(CGPoint(x: x, y: y)), "a pointer \(action)")
         case .scroll(let x, let y, _, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll")
-        case .scrollGesture(let phase, let x, let y): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll's \(phase)")
+        case .scrollGesture(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll's \(phase)")
         case .text: pointerNote(.other, "text")
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
         case .inputSource: pointerNote(.other, "a keyboard switch")
@@ -6202,6 +6293,7 @@ extension StreamClient {
         microphoneStateChanged(state.microphone)
         // Share Camera: this connection's word on the camera (StreamClient+Camera).
         cameraStateChanged(state.camera)
+        hdrNotice.heard(state.hdr)
         if state.answering != nil { settingsProblem = nil }
         if !refused.isEmpty { settingsRefusals += 1 }
         scheduleSettingsExpiry()

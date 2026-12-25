@@ -1263,7 +1263,9 @@ Mac's trackpad does with Natural Scrolling on. Reverse Scrolling, in the
 Settings panel's This iPad group (This iPhone on a phone; issue #143), turns
 both around, the coast after a flick too: a drag down then moves the content
 up. It is off unless turned on (`Sill.reverseScroll`), the device's own, never
-sent to the Mac, so it works with every Sill for Mac. A trackpad or mouse
+sent to the Mac, so it works with every Sill for Mac (a scroll it turned around
+says so, `reversed`, so that a swipe across a message in Mail still goes the way
+the fingers go, #334). A trackpad or mouse
 connected to the iPad (below) is left alone: its scroll events come already
 turned the way iPadOS's own Natural Scrolling setting says (with the
 trackpad's and the mouse's settings, under Settings › General), and turning
@@ -2488,7 +2490,13 @@ If it doesn't connect:
   for a Mac that should stay reachable, prevent automatic sleeping in System
   Settings › Energy (or Battery).
 - "Tailscale looks off on this iPad or on ‹Mac›": turn it on for both; the device
-  can't tell which end is off (#309).
+  can't tell which end is off (#309). The line under it says which way Sill's
+  connection went: "over cellular, not through your VPN" is this end's (iOS sent it
+  around the VPN), "through your VPN" the Mac's. Copy beside it takes
+  every address tried, for a bug report, with no name or address in it (#525).
+- "This iPad has no address for ‹Mac› away from home": the Mac was paired at
+  home while its Remote Access was off, and tells a device its addresses only
+  while that is on. Turn it on, then connect once at home.
 - Tailscale's Shields Up on the Mac blocks every incoming connection, and a
   tailnet ACL must let the device reach the Mac on port 7455.
 - Testing a port forward from inside your home network can fail on routers
@@ -3305,10 +3313,18 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
 - Connections that never finish their TLS handshake (issue #314,
   docs/stalled-handshake-plan.md): "Home door: 5 connections in the last minute
   never finished their TLS handshake (4 timed out, 1 closed by the other end
-  after waiting), so no key was checked and none counts as a refusal. A firewall
-  or a content filter on this Mac may be holding them." ("Remote access: …" at
-  the remote door), at most once a minute, and `door.stalled` in the `[1s]`
-  lines. Something accepted the connection and held it before Sill saw a TLS
+  after waiting), so no key was checked and none counts as a refusal. They came
+  from 192.168.1.30 on en0. A firewall or a content filter on this Mac may be
+  holding them." ("Remote access: …" at the remote door), at most once a minute,
+  and `door.stalled` in the `[1s]` lines. Three in a row from devices on this
+  Mac's own networks, with none through since, also put "Devices Can’t Finish
+  Connecting" in Sill.app's menu (a click opens System Settings › Network), until
+  one gets in or ten minutes pass without another, and at the home door the
+  listener is replaced once on its own port: "Home door: 3 connections in a row
+  never finished their TLS handshake, from …. Replacing the listener once, on its
+  own port.", then "…: a device got in again, 14 s after the listener was
+  replaced, so that may have helped." or "…: 3 more connections never finished
+  after the listener was replaced, so that didn’t help." Something accepted the connection and held it before Sill saw a TLS
   hello: a macOS 27.3 beta's firewall did, with Sill allowed in its rules, every
   connection over the Mac's LAN address stalling 4 s and then reset, and
   `openssl s_client -connect <the Mac's LAN address>:<port> -brief` from the Mac
@@ -3499,14 +3515,17 @@ and refuses to start unless origin has the tag and it names HEAD (gh would
 otherwise make the tag from the default branch); a `SILL_RELEASE_REPO` other
 than Saffsanity/sill gets a warning, since no Sill.app offers a release
 published there. It needs
-`SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)'` and
+`SILL_CAMERA_EXTENSION=1`, `SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)'` and
 `SILL_NOTARY_PROFILE` (a profile saved with `xcrun notarytool
 store-credentials sill-notary`), and refuses to start without them. Give
 both on the release command itself, never in your shell profile: `make-app.sh`
 signs every build with `SILL_SIGN_IDENTITY` when it is set, `--install`
 included. `--dry-run` needs only the identity, makes the zip and a disk image
 signed with it, and stops before anything goes to Apple; it builds any
-commit, and only warns that HEAD lacks the tag.
+commit, and only warns that HEAD lacks the tag. A release and a nightly also
+stop before anything goes to Apple when Sill Camera isn't inside the app or the
+app lacks the entitlements to install it, feed it or make game controllers (the
+profile's: docs/release-checklist.md, part 1 §5); a dry run warns.
 `Scripts/make-dmg.sh --sign - .build/Sill.app /tmp/Sill.dmg` makes an ad hoc
 image of any build, to look at its window. The window is 660 x 432 points: its
 picture (`design/DMGBackground.svg`, 660 x 400, white to every edge) and
@@ -3550,7 +3569,8 @@ part 1 §7); its public key goes into `UpdateManifest.releaseKeys`.
 Developer ID provisioning profile, git-ignored) and signs with
 `Packaging/SillRelease.entitlements`, so Sill keeps its key and paired devices
 in the data-protection keychain, as 0.4.0 and later do; without the profile it
-builds on the login keychain and says so, and a Mac updating from 0.4.0 or
+builds on the login keychain and says so, a build for trying out only:
+`release.sh` refuses to release one, since a Mac updating from 0.4.0 or
 later would get a new key and pair every device again
 (docs/release-checklist.md, Part 1 §5).
 The release workflow (`.github/workflows/release.yml`) runs on a pushed tag
@@ -3617,7 +3637,8 @@ Nightlies (`.github/workflows/nightly.yml`; docs/release-checklist.md,
 `SILL_NIGHTLY` is `true`) and by hand, from main only: both builds run in the
 environment `nightly`, which holds the nine secrets. `Scripts/release.sh
 --nightly --publish` builds main's head as a release, universal as releases
-are since 0.6.0 (`SILL_UNIVERSAL=1`; make-app.sh takes `SILL_RELEASE_NIGHTLY=1`
+are since 0.6.0 (`SILL_UNIVERSAL=1`) and with Sill Camera inside
+(`SILL_CAMERA_EXTENSION=1`, as release.yml's; make-app.sh takes `SILL_RELEASE_NIGHTLY=1`
 for an untagged HEAD), as `Sill-nightly-<yyyymmdd>-<sha7>.dmg` and `.zip` on the
 rolling pre-release `nightly` (the seven newest kept, never "latest");
 `release-ios.sh --build-number <commit count>` uploads the iOS build, and

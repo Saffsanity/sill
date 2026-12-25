@@ -323,6 +323,12 @@ for limit in [30, 60, 120] {
 check(VDS.fastest([60, 120]) == 120 && VDS.fastest([120, 60]) == 120 && VDS.fastest([60, 60]) == 60 && VDS.fastest([60, nil]) == 120
       && VDS.fastest([75, 60]) == 75, "several devices: the fastest screen's, one that does not say as 120")
 check(VDS.fastest([240]) == 120 && VDS.fastest([10]) == 24 && VDS.fastest([]) == 120 && VDS.fastest([nil]) == 120, "…held to 24 to 120")
+// A rate or a limit under 24 (0 in a file written by hand, a device that says less) counts as 24, the lowest a stream is sent at: of a
+// 100 Hz screen that is 96, the highest rate 24 divides, where 10 or 0 taken as they are would give 100.
+check(VDS.rate(screens: [100], asked: 10, limit: 120) == 96 && VDS.rate(screens: [100], asked: 0, limit: 120) == 96,
+      "a device asking fewer than 24 a second: as 24 (96 Hz of a 100 Hz screen)")
+check(VDS.rate(screens: [100], asked: 120, limit: 10) == 96 && VDS.rate(screens: [100], asked: 120, limit: 0) == 96,
+      "a limit under 24: as 24 (96 Hz of a 100 Hz screen)")
 check(VDS.rate(screens: [120], asked: 10, limit: 120) == 120 && VDS.rate(screens: [120], asked: nil, limit: 10) == 120, "a rate, or a limit, under 24 counts as 24, which divides 120")
 check(VDS.rate(screens: [120], asked: 500, limit: 120) == 120 && VDS.rate(screens: [240], asked: 500, limit: 500) == 120, "a rate past 120: 120")
 check(VDS.rate(screens: [100], asked: 100, limit: 120) == 100 && VDS.rate(screens: [75], asked: 75, limit: 120) == 75 && VDS.rate(screens: [50], asked: 50, limit: 120) == 50,
@@ -1972,6 +1978,43 @@ do {
     check(!r.look(due: false, shown: false) && !r.look(due: true, shown: true) , "the choice taken back meanwhile: nothing")
 }
 check(Life.refitLine == "Virtual Desktop: it should have another size since it was made; removed it: the next one is made at that size.", "its line")
+// HDR turned on or off (HDRPolicy.remakes): made anew, though a device shows it, 3 s after its removal; not
+// under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
+var light = Life(grace: 30)
+var hn = asked
+_ = light.look(hn, at: 0)
+light.made(.virtualDesktop, at: 0)
+hn.exists = true
+hn.remakes = true
+check(light.look(hn, at: 2) == .spaced(.remove(.hdr), until: 3), "HDR turned on 2 s after its make: the spacing holds")
+check(light.look(hn, at: 50) == .remove(.hdr), "HDR turned on: gone, though a device shows it")
+hn.locked = true
+check(light.look(hn, at: 51) == .keep(until: nil), "…not under a locked screen")
+hn.locked = false
+hn.switchOn = false
+check(light.look(hn, at: 52) == .remove(.switchedOff), "…switched off meanwhile: for that")
+hn.switchOn = true
+light.removed(at: 53)
+hn.exists = false
+hn.remakes = false
+check(light.look(hn, at: 54) == .spaced(.make, until: 56) && light.look(hn, at: 56) == .make, "made again for the device, 3 s after")
+hn.exists = true
+hn.remakes = true
+hn.realScreens = 0
+check(light.look(hn, at: 90) == .headless, "the Mac's only display: Watch's, kept as it is")
+check(Life.removedLine(.hdr, moved: 1, of: 1, to: "DELL P2219H", grace: 5)
+      == "Virtual Desktop: HDR was turned on or off, and it is made anew for that; moved 1 window to DELL P2219H and removed it.", "its line")
+// …and while a device that showed it only holds it: when a device shows it again, as for a new size.
+var lit = Life(grace: 5)
+var hw = asked
+_ = lit.look(hw, at: 0)
+lit.made(.virtualDesktop, at: 0)
+hw.exists = true; hw.held = true; hw.shown = false; hw.remakes = true
+check(lit.look(hw, at: 50) == .keep(until: nil) && lit.waitsForHDR(hw), "HDR turned on while its device shows something else: it stays, its windows with it")
+hw.shown = true
+check(!lit.waitsForHDR(hw) && lit.look(hw, at: 60) == .remove(.hdr), "…shown again: made anew then")
+hw.shown = false; lit.stays = false
+check(!lit.waitsForHDR(hw) && lit.look(hw, at: 61) == .remove(.hdr), "…with Remove it when no device shows it: at once, as before")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
 var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
@@ -2232,6 +2275,7 @@ func now(_ d: LifeBefore.Decision) -> Life.Decision {
         case .offConsole: return .offConsole
         case .main: return .main
         case .shares: return .shares
+        case .hdr: return .hdr
         }
     }
     switch d {
@@ -2247,7 +2291,7 @@ func now(_ d: LifeBefore.Decision) -> Life.Decision {
 }
 func before(_ s: Life.Seen) -> LifeBefore.Seen {
     LifeBefore.Seen(switchOn: s.switchOn, shown: s.shown, locked: s.locked, offConsole: s.offConsole, available: s.available,
-                    guardHolds: s.guardHolds, exists: s.exists, isMain: s.isMain, realScreens: s.realScreens, shares: s.shares)
+                    guardHolds: s.guardHolds, exists: s.exists, isMain: s.isMain, realScreens: s.realScreens, shares: s.shares, remakes: s.remakes)
 }
 let invariants = ["as before 2026-12-24", "stays while held", "never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
@@ -2319,6 +2363,7 @@ for session in 0..<5_000 {
             else if happens(mainRate) { s.isMain.toggle() }                 // the person in System Settings › Displays
         } else { s.isMain = false }
         if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
+        if !exists || s.realScreens == 0 { s.remakes = false } else if docked, happens(0.01) { s.remakes = true }      // HDR turned on or off
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
         let kept = s.shown || (stays && s.held)
@@ -2358,7 +2403,15 @@ for session in 0..<5_000 {
         // The answer, against the records.
         if !exists, canMake, t >= free, d != .make { v("made when asked", "\(d) for \(s)") }
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
-        if exists, role == .virtualDesktop, s.shares, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+        let waits = kept && !s.shown                                          // only held: HDR waits until it is shown
+        if waits, exists, role == .virtualDesktop, s.remakes { tally["held, HDR waiting", default: 0] += 1 }
+        if exists, role == .virtualDesktop, s.remakes, !waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+            switch d {
+            case .remove(.hdr), .spaced(.remove(.hdr), _): break
+            default: v("shared goes", "HDR turned on or off: \(d) for \(s)")
+            }
+        }
+        if exists, role == .virtualDesktop, s.shares, !s.remakes || waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
             switch d {
             case .remove(.shares), .spaced(.remove(.shares), _): break
             default: v("shared goes", "\(d) for \(s)")
@@ -2394,8 +2447,9 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if s.shown, onIt, why != .shares { v("never from under a device", "removed (\(why)): \(s)") }
-            // Held, it goes for another display's number, and as the main display macOS leaves it, alone.
+            if s.shown, onIt, why != .shares, why != .hdr { v("never from under a device", "removed (\(why)): \(s)") }
+            // Held, it goes for another display's number, and as the main display macOS leaves it, alone: not for HDR, which
+            // waits for a device to show it.
             if !s.shown, onIt, why != .shares, why != .main || mayGive { v("stays while held", "removed (\(why)): \(s)") }
             if !s.shown, onIt, why == .main { tally["held, the main place not given back", default: 0] += 1 }
             switch why {
@@ -2405,6 +2459,7 @@ for session in 0..<5_000 {
                 }
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
             case .offConsole: if !s.offConsole { v("removal reasons", "removed as off console while on it") }
+            case .hdr: if !s.remakes { v("removal reasons", "made anew for HDR, HDR as it was: \(s)") }
             case .shares: if !s.shares { v("removal reasons", "removed for its number, its own: \(s)") }
             case .main:
                 if !s.isMain || s.realScreens == 0 || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) { v("removal reasons", "removed as main: \(s), real since \(String(describing: realSince))") }
@@ -2491,7 +2546,9 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // Two runs: 29,800–32,500 held for nothing with the switch on, 20,500–22,300 kept for a holder, 54–69
                       // given back for one, 52 gone as macOS did not take that, 790–810 flips.
                       ("held for nothing", 9_000), ("kept for a holder", 6_000), ("given back for a holder", 15),
-                      ("held, the main place not given back", 12), ("the switch flipped", 250)] {
+                      ("held, the main place not given back", 12), ("the switch flipped", 250),
+                      // HDR turned on or off (2026-12-23).
+                      ("removed hdr", 60), ("held, HDR waiting", 60)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 

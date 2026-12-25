@@ -156,7 +156,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder on disk, both ends: its listing, folders inside it too (with a hash cache on the Mac; none on the device, which
   uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
   place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only
-  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed; both
+  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed, an item that cannot be
+  read now held back by name, never read as emptied or deleted; both
   `Tests/checks/folder-sync`. `SyncNotices.swift` — what a device says over the picture when that folder syncs
   (docs/files-sync-plan.md §12): a round as events, a burst's words, and `Board`, which notice shows when; pure,
   `Tests/checks/sync-notices`. `ISOKeys.swift` — the ISO keyboards'
@@ -204,8 +205,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Reverse Scrolling (issue #143, `Sill.reverseScroll`, never sent) turns a
   finger's drag over the picture and two fingers on the on-screen trackpad
   around, their coast too, never a connected trackpad's or mouse's scroll
-  events (iPadOS's own Natural Scrolling set those); pure,
-  `Tests/checks/protocol`. Kind 44, `keyframeRequest` (device → host, no
+  events (iPadOS's own Natural Scrolling set those); `reversedMark`, what a gesture it turned
+  around says of itself (#334); pure,
+  `Tests/checks/protocol` and `scroll-mark`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
   `AppDates.swift` — `AppDatesAsk` and `AppDates` (kind 63, both ways: when the Mac's apps
@@ -376,7 +378,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button back from an app in the Mac's full screen, Noah 2026-12-23: which
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
-  `Tests/checks/desktop-return`), `WindowsReport`
+  `Tests/checks/desktop-return`), `FullScreenExit` (the watched
+  window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
+  is not its next tab unless it stays, `sift`; it stays listed until a screen shows
+  it again, `follow`; its picture is made again once it rests, `Rest`; a start macOS
+  refuses is tried again, `Again`; pure, `Tests/checks/full-screen-exit`),
+  `WindowsReport`
   (`--print-windows`), `AppDatesReader` (kind 63: when each app of the Apps list was
   last used, the newer of macOS's own date and `AppUseRecord`'s, which Sill.app notes
   as an app comes to the front, and last updated, its Info.plist's change time;
@@ -398,7 +405,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   launch, and only when they changed; pure, `Tests/checks/installed-apps`),
   `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at;
   a start and a stop waited for at most 5 and 3 s, a stop during a start failing
-  that start, no frame of a stream given up on used), `StreamRate` (the rate a stream runs at and what holds it under
+  that start, no frame of a stream given up on used), `CaptureStart` (whose stream it is and whether its start
+  holds: a stop at any moment of a start is that start's failure or, once the coordinator has committed it in the turn
+  it takes the stream for running, a running stream's; #645, notlikki's #646; pure, `Tests/checks/capture-restart`), `StreamRate` (the rate a stream runs at and what holds it under
   the rate its devices ask: the Frame Rate setting, the refresh rate of the display it shows, a window's in regular
   mode too, or the software encoder; and how often ScreenCaptureKit is asked for a frame so that the stream gets that
   rate, and of how many refreshes of one of Sill's own displays a slower stream takes one, `every`, 2026-12-22; a faster
@@ -477,7 +486,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   change (`refreshRegistration`, `registrationRemoved`, `watchNetwork`: the service set, then the listener
   replaced, five tries at most), and the registered name the status shows at ready (`registeredServiceName`);
   `ServiceRefresh` the tries' waits and steps, what starts and ends a series, the network's changes and the
-  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; a client too far
+  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; the same
+  replacement once when devices' connections stall at the home door (`replaceStalledListener`, StallRun); app icons
+  and window thumbnails for a device away behind its first picture (`holds`, `lookAtCatalogs`, issues #427 and #484):
+  `CatalogHold` what waits, in which order it goes and when, the strip's icons at once behind the picture and the rest a few at a time while the link is idle, pure,
+  `Tests/checks/catalog-hold`, which also models slow and relayed paths and reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
   frames paced by HomePacing, a remote client's by the bytes its connection
@@ -580,6 +593,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
   `PointerTravel`, where it is counted from: the last event while a device drives, else the
   Mac's pointer; pure, `Tests/checks/pointer-delta`),
+  `ScrollMark` (which way the fingers went, on every event of a device's scroll gesture and its coast,
+  #334: CGEvent's unnamed field 137, `NSEvent.isDirectionInvertedFromDevice`, which a swipe in Mail or
+  Safari goes by; `Tests/checks/scroll-mark` builds events and reads them back, and posts none),
   `InputSourceSwitch` (which of the Mac's input sources a device's keyboard switch chooses,
   #482: the Latin one for a Latin keyboard, whose keys the device sends; under text the device
   types itself, the Mac's layout for it or one that leaves it alone, never an input method, which
@@ -624,7 +640,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   next, so it fills the picture in its shape instead of coming with black bars; `Hold`, an app that does not keep the
   size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
-  words are StreamProtocol's `FillPictureWords`), `SillDisplays` (phase 2b: every display Sill makes, in
+  words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR, 2026-12-23: which Macs can,
+  which of its screens are HDR now, when it runs, when a display of Sill's is made anew for it, the capture's and the encoder's settings, where white is, when
+  the encoder can't hold the rate, and a captured frame that names another curve than it would be called; the choice, the notice, every sentence and HDR's colours are StreamProtocol's `HDR.swift`,
+  and which devices show HDR, the list of the LCD ones and the net for a newer model, its `HDRDevices.swift`; pure,
+  `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
   reconfiguration callback, the teardown at Quit, a test host's display only said to be made; what each change did
@@ -745,7 +765,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `isTestHost`: a host that does not advertise and is not Sill.app's own
   executable; `Places`, what waiting for admission costs an address and its
   IPv6 /64, and the places kept for addresses that proved a paired key; pure,
-  `Tests/checks/door-policy`), `CableLink`
+  `Tests/checks/door-policy`), `StallRun` (devices' connections that never
+  finish their TLS handshake one after another, issue #314: when the menu and the
+  log say so, when the home door's listener is replaced, what ends a run, the
+  words; pure, `Tests/checks/stall-run`), `CableLink`
   Remove at both doors; names the sessions each cut-off closes to the
   coordinator as it decides, `onCutOff`, and says whether a session that
   registers later is still served, `stillServes`). Pairing at home (docs/home-pairing-plan.md): `Door`
@@ -1177,7 +1200,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   running Sill's Unix socket in Application Support/Sill/Terminal, the peers' user ID and code signature,
   the password by Open Directory, the window opened quietly, the QR code from Core Image), `PairingWindowAddress` (the address that window gives to type:
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
-  address; pure, checked with swiftc), `UpdatePolicy` (the update check's rules
+  address; pure, checked with swiftc),
+  `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
+  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
+  `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with
   swiftc) and `UpdateChecker` (main actor; asks GitHub's releases feed and times
   the checks; compiles on its own with swiftc), and `ProcessLife` (whether a process is still
@@ -1289,10 +1315,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before the app; the app asks for `com.apple.developer.system-extension.install` only when its
   profile grants it, and then `com.apple.security.device.camera` too (passed by name by the
   profile check, which no profile grants), with `NSCameraUsageDescription` in every camera build
-  (docs/camera-plan.md §17, V2: feeding Sill Camera may count as using a camera); off by default
-  until the portal's System Extension capability exists;
+  (docs/camera-plan.md §17, V2: feeding Sill Camera may count as using a camera); off by default,
+  on in release.yml, nightly.yml and ci.yml since 2026-12-24;
   `SILL_APP_OUT` builds the bundle into another folder, never with `--install`; `release.sh`'s
-  `check_signature` checks Sill Camera's slices too when a build carries it);
+  `check_signature` checks Sill Camera's slices too when a build carries it, and `require_parts` stops a
+  release and a nightly before Apple is asked when it is not inside, or a slice of the app lacks
+  `com.apple.developer.system-extension.install`, `com.apple.security.device.camera` or
+  `com.apple.developer.hid.virtual.device`; `Tests/checks/release-parts`);
   `Scripts/release.sh`
   (M6) makes the downloads from it:
   `make-app.sh --release`, `make-dmg.sh --prepare` (the image's tool and
@@ -1309,13 +1338,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the image too, from the app before stapling, signed with the same identity.
   It refuses to start, before building, without a
   Developer ID Application identity (`SILL_SIGN_IDENTITY`, checked against the
-  keychain) or the profile, or on a HEAD without the tag v‹version› (the
+  keychain) or the notary profile, without `SILL_CAMERA_EXTENSION=1` or a provisioning profile that
+  grants what Sill Camera and the game controllers need, or on a HEAD without the tag v‹version› (the
   update check's), or with `SILL_RELEASE_TAG` (the release workflow sets it)
   not `v<CFBundleShortVersionString>` or naming another commit, or on a HEAD
   that isn't an ancestor of `origin/main` (a release is tagged on main's line,
   so a nightly's build number orders it; `--check-tag` checks only these), and
-  `--dry-run` stops before notarytool (the profile and
-  the tag only warned about: it sets `SILL_RELEASE_DRY_RUN=1`, with which
+  `--dry-run` stops before notarytool (the profile,
+  the tag and a missing part only warned about: it sets `SILL_RELEASE_DRY_RUN=1`, with which
   `make-app.sh --release` builds an untagged commit); it refuses a build
   without Assets.car and AppIcon.icns. `--publish` makes the GitHub Release in
   `SILL_RELEASE_REPO` (default Saffsanity/sill, the only repository the update
@@ -1436,7 +1466,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/camera-plan.md §13.4): Sill.app with Sill Camera inside, built by make-app.sh into OUT
   (`.build/camera-check` by default) and signed ad hoc, checked (the extension's place, its
   Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
-  app's seal over it, the slices), then removed; never in /Applications, never activated or run. `Scripts/audio/` is the
+  app's seal over it, the slices), then removed; never in /Applications, never activated or run; ci.yml runs it with
+  `--universal`. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
   files with `main.swift`: fake frames, the test tone, both doors on
@@ -1549,6 +1580,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with two devices, one that drops and comes back or falls silent, a rate and a size that wait for a device to show it, an
   app whose window comes once the device looks elsewhere, and the switch back to the rule before, which the other gates here
   run with; it imports live.py's host and client.
+  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, 2026-12-23) runs it on five test hosts
+  with `SILL_TEST_HDR`, their test pattern in 10 bits: the choice changed, an HDR screen beside an ordinary one, a device without HDR joining and leaving, one
+  alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
+  where a capture of it puts white.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's own rate, Noah, 2026-12-20 and 2026-12-22) runs it
   on four test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
   device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;
@@ -1582,13 +1617,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
   a leave locked 5 s after, a drop's 30 s with a device back inside it, the default.
   `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
-  docs/steps/2026-12-21-fix-071-keys-2.md) runs six synthetic test hosts on loopback
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs seven synthetic test hosts on loopback
   (about 2 min, each under 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
   ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
   switched to English and to Chinese with what is typed right behind each switch (#482), by
   the shortcut and by selection, on input sources of the host's own
   (`SILL_TEST_INPUT_SOURCES`); and a key held after Caps Lock or a switch, in each of Caps
-  Lock's choices, now and before, by `Tests/checks/keyboard-switch`'s scripted iPad (#513).
+  Lock's choices, now and before, by `Tests/checks/keyboard-switch`'s scripted iPad (#513); and a sideways
+  swipe with its coast, each event saying which way the fingers went (#334).
   `Scripts/special-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-12-21-function-keys.md) runs one such host and one that is locked (about
   15 s): each of the function row's icons, ⇧⌥ with the volume and a plain F5 as they would be
@@ -1634,7 +1670,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes its configuration, `MIC_HOST` naming another build to count with. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
-  through). `Scripts/pacing/` is the pacing harness, away and at home
+  through). `Scripts/door-check/live.py OUT [case…|all]` (TEST ONLY;
+  docs/steps/2026-12-21-fix-door.md) runs synthetic test hosts on loopback through
+  connections that stall one after another (the menu's state aside: the log, the
+  listener replaced, a device in on it) and a device away whose icons come behind
+  its first picture, with nothing streaming and across a lock. `Scripts/pacing/` is the pacing harness, away and at home
   (docs/remote-bundle-plan.md §3 and §11; at home, docs/steps/2026-11-24-home-backlog.md
   and 2026-11-29-home-pacing.md): `build.sh [BASE]` makes two
   throwaway packages under `.build/pacing`, BASE's StreamServer.swift (default
@@ -1648,7 +1688,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frames by `main.swift` (no encoder: a binary that links a media framework is
   refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
   `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
-  --home] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
+  --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
   clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
   `device.py` (the device's reader, pings, stats and liveness;
@@ -1669,7 +1709,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   SILL_TEST_CAPTURE_STOP: a stop the host starts again in place, a person's stop and a
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
-  read asleep, a lock between tries; a verdict per rule.
+  read asleep, a lock between tries (they go on) and another user on the screen (they end);
+  a verdict per rule.
   `Scripts/direct-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-23-direct-off.md) runs three synthetic test
   hosts on loopback, with no Bonjour service, so never AWDL: Direct Wireless resting under a device, offered again
   after it, left alone under a direct one, and silent while off; `Scripts/direct-check/hop.py` measures this Mac's own
@@ -1678,6 +1719,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hosts on loopback, one after the other, each under a minute: a scripted Ethernet coming and going in the Bonjour
   record as a device's browser hears it, opened with a paired device's key and with none other, a session told where it
   came in, one said from the start, a Mac that says nothing, and the dial as the app makes it.
+  `Scripts/hdr-check/run.sh` (HDR) puts the 10-bit test pattern through Sill's own encoder, its software session
+  alone, and what comes out through the device's own code: the profile, the curve, no Dolby Vision data in HLG, the tile's
+  white, grey and black.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
@@ -1851,7 +1895,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   reaches, `edgeToEdge`; Full Screen's room under the box only where no camera is read: the camera's column at the
   edge the safe area keeps, what iOS keeps of it read from the occlusions, how
   far the area under the bar reaches into it, what it leaves out under the bar,
-  full screen's room under the box); the landscape bar's room (`barHolds`, MacMenuButton.fits) and Spotlight on its side
+  full screen's room under the box); the bars' room (`barHolds`; narrower, `barRoom`: every button stays and the thumbnails give way first) and Spotlight on its side
   (`spotlightPlace`, issue #549: a bar button after Keyboard, else the Menus pull-down's first item, while the Desktop
   streams); where the fold lies, in the way or not (`foldBand`, for DuoPane); no reload of the input views inside the
   keyboard's own animation (`keyboardReloadWait`, keys-flash in the same step file); the harness's stand-ins (the fold, the cover's occlusions)
@@ -1979,9 +2023,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
-  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `AppsKeyboard`,
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; `AppsKeyboard`,
   Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, under Settings › Keys: whether the
-  Apps list opens with the keyboard in its search box, #447); pure,
+  Apps list opens with the keyboard in its search box, #447; and `PictureFocus`, when the
+  picture can have iPadOS's own focus, which gets a key before the first responder does, and asks for
+  it, #471); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
@@ -1998,7 +2044,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
   background (#379), the Lifecycle; pure,
-  `Tests/checks/picture-in-picture`; pbxproj A291/F291) and `PictureInPicture` (AVKit's
+  `Tests/checks/picture-in-picture`; pbxproj A291/F291), `WindowSessionPolicy` (one window, one session,
+  #359: what a session does when its window goes out of sight, ten seconds and then an end until it is
+  seen again, unless Picture in Picture, Stay Connected in the Background or a transfer keeps it, and
+  when the window is gone, for good; what a window nobody sees dials and searches: nothing; `Life`, one
+  window over time; pure, `Tests/checks/window-session`; pbxproj A359/F359; carried out by
+  `StreamClient+Window`, from the window's own scene, which `WindowSessionObserver` names; A35A/F35A) and `PictureInPicture` (AVKit's
   controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
   `PinchRouting` (who a two-finger pinch belongs to, PR #261 and its review: the picture's
   zoom, the Mac's own pinch or nobody's, from fingers on the picture, a trackpad of Sill's
@@ -2114,7 +2165,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:
   as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
   (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
-  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
+  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it, Keyboard the last cap of both, `FunctionLine`; VoiceOver's actions, `Copy`; pure,
   Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera,
   grey while that is off, `live`, so no tap changes the row) right after
   shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
@@ -2129,7 +2180,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
-  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154),
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's control, SDR
+  and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
+  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
@@ -2148,6 +2201,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
+  `HDRPicture` (HDR: the curve a stream's format says, an ordinary picture of an HDR frame for a tile, and what light a frame holds),
+  `HDRCompare` (DEBUG, `-SillHDRCompare`: the device's own drawing beside the stream, or beside itself; the picture is
+  `Scripts/hdr-check/ComparePicture.swift`, its frames in `HDRTestFrames`),
+  `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
+  device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
+  `HDRTest` (DEBUG, `-SillHDRTest` and `-SillHDRLog`: whether the screen goes over white for Sill, with no Mac in it), its steps, picture and
+  verdict in `HDRTestPlan` (pure, `Tests/checks/hdr`), the pictures it is held against, with nothing of Sill's in them, in `HDRTestReferences`
+  (Metal, and a video written on the device in iOS's layer), its frames in `HDRTestFrames` (written by `Scripts/hdr-check/run.sh --write`),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each
@@ -2291,7 +2352,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
   `launch.swift`, #140),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
-  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`, `StreamClient+Remote`
+  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
+  `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,
+  how it ended and how long it took, #525: the line under a dial that failed, and Copy's whole report, which
+  names no Mac and no address; pure, `Tests/checks/dial-report`; pbxproj A525/F525), `StreamClient+Remote`
   (pairing, remote dials, the reconnect order, links), `StreamClient+Home`
   (pairing at home: `DeviceTLS`, the one TLS builder for every connection to
   a Mac, the session gate at the first window list, the ask, the cable's
@@ -2316,8 +2380,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   app's one window's while exactly one window scene is connected, none with
   two or more; from each scene's `WindowSessionObserver`; asks for a rebuild)
   and `MacMenuButton` (the bars' Menus button: the bar's look, and
-  `MacMenuTrigger`'s clear UIButton with the pull-down over it; `fits`, where
-  a bar holds it and still a whole thumbnail).
+  `MacMenuTrigger`'s clear UIButton with the pull-down over it).
   `PointerPresence` (the rules of the one pointer sprite: the Mac's
   arrow while the Mac or another device moved it last, this device's own only
   for the portrait trackpad; a kind 26's freshness; the network queue's feed
@@ -2550,7 +2613,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from the Mac's stamps: the floor, the anchor, the Mac clock's steps, the stop) with
   `RecordingTimeline` (the recorder's order of things: parts, the chain, the clock and the sound
   together, as actions StreamRecorder carries out; A285/F285) and `RecordedSound` (the movie's sound
-  track from the Mac's packets: segments, joins, gaps, overlaps, silence; A286/F286).
+  track from the Mac's packets: segments, joins, gaps, overlaps, silence; A286/F286) with
+  `SoundDecoder` (the recorder's one decoder, the newest epoch's; #643, notlikki's #644).
   `SillDocuments` is the one owner of Documents, which Files shows (Sill Recordings,
   `completeUnlessOpen`; the files work adds its folder there): no other file of the app names the
   Documents directory, and `Tests/checks/recording` fails if one does (A289/F289).
@@ -2724,9 +2788,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after its keys UIKit there counts a hardware keyboard for good).
 - `Scripts/harness-photos/` — the DEBUG harness photographed on the agents' shared simulators,
   never one an agent makes for itself: `Scripts/agent-simulators.sh create` makes them once ("Sill
-  agents Duo", iPhone Duo on iOS 27.1, and "Sill agents iPad", iPad Pro 13-inch (M5) on iOS 27.0,
-  whose 27.1 runtimes take only the Duo) and `list` shows their state and size;
-  `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad] [--repo DIR]`
+  agents Duo", iPhone Duo on iOS 27.1, whose runtimes take only the Duo; since 2026-12-24, on iOS 27.3, "Sill agents
+  iPad mini", iPad mini (A17 Pro), "Sill agents iPad Pro", iPad Pro 11-inch (M5), and "Sill agents iPhone", iPhone 17)
+  and `list` shows their state and size;
+  `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad-mini|ipad-pro|iphone] [--repo DIR] [--sheet]`
   builds each commit's committed tree once (cached by commit and Xcode build in
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
@@ -2742,6 +2807,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
-  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free
+  a Duo size or `-SillHinge` on an iPad or the iPhone, and building or a first boot under 25 GB free
   (`SILL_DISK_FLOOR_GB`, the day's floor from DISK-FLOOR.txt, in its place); it never
-  taps or types and needs no `no-device.sh` (no host, no encoder, stills only).
+  taps or types and needs no `no-device.sh` (no host, no encoder, stills only). `--device ipad`, which the
+  `*-ipad.cases` files say, is the iPad Pro (their 13-inch screens drawn scaled down there; the 13-inch simulator went
+  with iOS 27.0). A screen on its side is turned back in the iPads' and the iPhone's photos, and `--sheet` makes contact
+  sheets of twelve (`contactsheet.swift`). `main-ipad-mini.cases`, `main-ipad-pro.cases` and `main-iphone.cases`: the
+  screens a person sees most, upright, on their side and in Split View and Slide Over, 71, 71 and 67 photos
+  (docs/steps/2026-12-24-sim-273.md: what would be a fault in each). Its rules are checked by `Tests/checks/harness-photos`.

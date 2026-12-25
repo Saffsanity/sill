@@ -156,6 +156,9 @@ package struct HostStatusSnapshot: Equatable {
     package var sillDisplay: SillDisplay?
     /// The Virtual Desktop: whether this Mac can make it now and why not, and whether the Desktop shows it (phase 2b).
     package var virtualDesktop = VirtualDesktop()
+    /// HDR (HDRPolicy): whether this Mac can stream it, and what it does now.
+    package var hdrAvailable = false
+    package var hdr = HDRState()
     /// The guard for #380 holds (DisplayMakeGuard): Sill stopped while making a display two runs in a row, and makes none
     /// by itself until the person chooses Try Again in Settings › Virtual Display.
     package var displayMakeHeld = false
@@ -401,6 +404,10 @@ package struct RemoteStatus: Equatable {
     /// DoorPolicy.olderSillTry: a TLS 1.2 client fails the same way, but once), for the menu's
     /// "An iPhone or iPad Needs Sill Updated" (10 minutes from it).
     package var olderDeviceAt: Date?
+    /// Devices' connections stall one after another before Sill sees a byte of them, with none through since
+    /// (StallRun, issue #314): the menu's "Devices Can’t Finish Connecting", until one gets in or ten minutes
+    /// pass without another.
+    package var connectionsStall = false
 
     package init(remoteAccess: Bool = false, internetAccess: Bool = false, listener: Listener = .off, addresses: [MacAddress] = [],
                  vpnDown: [String] = [], lanAddress: String? = nil, router: Router = .off, addressName: String = "",

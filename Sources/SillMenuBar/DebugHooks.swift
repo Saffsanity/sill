@@ -26,7 +26,7 @@ import StreamProtocol
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
-///                                              fillPicture, deviceCamera, cameraFillsUpright,
+///                                              fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -432,6 +432,7 @@ enum DebugHooks {
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "virtualDesktopOnlyWhileShown": config.virtualDesktopOnlyWhileShown = flag
         case "fillPicture": config.fillPicture = flag
+        case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
@@ -547,7 +548,7 @@ enum DebugHooks {
             let section = Form {
                 VirtualDesktopSection(on: .constant(sample.on), onlyShown: .constant(sample.onlyShown), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
-                                      tryAgain: nil, known: sample.known, draft: sample.draft)
+                                      tryAgain: nil, known: sample.known, hdr: .constant(sample.status.hdr.runs), draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -1032,6 +1033,14 @@ enum DebugHooks {
         var blocksAll = blocked
         blocksAll.firewall = firewallSamples.first { $0.name == "all" }?.verdict
         list.append(Sample(name: "firewall-blocks-all", snapshot: blocksAll))
+        // Devices reach this Mac and something holds their connections before Sill sees a byte (StallRun, issue #314):
+        // "Devices Can’t Finish Connecting", with the macOS firewall on, and with it off.
+        var stall = blocked
+        stall.firewall = .allows
+        stall.remote?.connectionsStall = true
+        list.append(Sample(name: "connections-stall", snapshot: stall))
+        stall.firewall = .off
+        list.append(Sample(name: "connections-stall-no-firewall", snapshot: stall))
         return list
     }
 
@@ -1133,7 +1142,16 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
+        // Color, HDR's row, on a Mac that can stream it: SDR, and HDR on an iPhone Duo.
+        var hdrOff = available
+        hdrOff.hdrAvailable = true
+        var hdrShowing = showing
+        hdrShowing.hdrAvailable = true
+        hdrShowing.hdr = HDRState(running: "pq")
+        hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
+            ("hdr-sdr", true, false, .short, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hdr", true, false, .short, "device", 0, hdrShowing, true, [], nil),
             ("off", false, false, .short, "device", 0, available, true, [], nil),
             ("on", true, false, .short, "device", 0, available, true, [], nil),
             ("on-5k", true, false, .short, "2560x1440@2", 60, available, true, [], nil),

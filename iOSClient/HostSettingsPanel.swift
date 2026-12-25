@@ -922,6 +922,13 @@ struct HostSettingsPanel: View {
             } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
                 Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.", test: openTest)
             }
+            // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
+            if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
+                Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
+                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+                                                                                                      paired: state.takesVirtualDesktop),
+                                                leading: true) { client.changeSettings($0.change) })
+            }
         }
     }
 
@@ -1075,6 +1082,27 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Color (HDRWords has every sentence), right under the Virtual Desktop: SDR or HDR, for every device,
+    /// from a paired one alone (the ledger's rule 11), whether the Virtual Desktop is on or not, since the Mac's own HDR screens
+    /// follow it too. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
+    /// connected device's can't, a line says so and the choice is kept.
+    @ViewBuilder private var hdrRow: some View {
+        if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr {
+            let paired = state.takesVirtualDesktop
+            let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)
+            Rows {
+                AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
+                    ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)
+                }
+                .disabled(!paired)
+            }
+            if choice.isOn, let other = state.hdr?.without {
+                Footnote(text: HDRWords.without(SafeText.label(other)), warning: true)
+            }
+            Footnote(text: HDRWords.footnote(mac: mac))
+        }
+    }
+
     /// Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
     /// is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
     /// from here for every device, as Quality is (Noah, 2026-10-27: the plan's Q8 revised): the
@@ -1217,6 +1245,7 @@ struct HostSettingsPanel: View {
         let shown = client.settings.displayed
         h.macSettings = client.settings.host != nil && shown != nil
         h.virtualDesktop = shown?.virtualDesktop != nil
+        h.hdr = shown?.hdr != nil && HDRScreen.shows
         h.directWireless = shown?.directWireless != nil
         h.awayFromHome = client.macInfo != nil
         h.macHasSound = client.macHasSound
@@ -1276,6 +1305,7 @@ struct HostSettingsPanel: View {
         case .deviceHeading: return AnyView(deviceHeading)
         case .virtualDisplay: return AnyView(virtualDisplay)
         case .virtualDesktop: return AnyView(virtualDesktop)
+        case .hdr: return AnyView(hdrRow)
         case .prioritizeSpeed: return AnyView(prioritizeSpeed)
         case .appliesNote: return AnyView(appliesNote)
         case .startOnVirtual: return AnyView(startOnVirtualRow)
@@ -1682,7 +1712,14 @@ struct HostSettingsPanel: View {
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute {
+                        // The way this connection went, address by address, for a bug report (DialReport, #525): a long
+                        // press, as the version line's Copy.
+                        Footnote(text: "Connected \(r.phrase).")
+                            .contentShape(Rectangle())
+                            .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
+                            .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
+                    }
                 case .reaches:
                     Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
@@ -1705,6 +1742,11 @@ struct HostSettingsPanel: View {
                 Footnote(text: Self.turnOnRemoteAccess(mac))
             }
         }
+    }
+
+    private func copyDial(_ route: RemoteRoute) {
+        client.noteAction()
+        UIPasteboard.general.string = client.copiedDial(route) ?? DialReport.result(connected: route.phrase)
     }
 
     /// With Remote Access off on the Mac: how to reach it away from home.
@@ -1958,7 +2000,9 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: BackgroundStay.footnote(mac: mac))
+        // Where Sill opens several windows (an iPad, the iPhone Duo), that it keeps one behind the others too (#359).
+        Footnote(text: BackgroundStay.footnote(mac: mac)
+                 + (UIApplication.shared.supportsMultipleScenes ? WindowSessionPolicy.Copy.staysConnected : ""))
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
@@ -2001,6 +2045,7 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: PictureSmoothing.footnote)
+        if PictureSmoothing.stored(smoothingRaw).usesOwnRenderer, client.hdrPicture.isOn { Footnote(text: HDRWords.smoothing, top: 0) }
     }
 
     /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, where its screen is faster than 60 Hz.
@@ -3371,6 +3416,8 @@ private struct Callout: View {
     var button: Action? = nil
     /// A slow link's: opens Connection Test.
     var test: (() -> Void)? = nil
+    /// HDR's ways out when the encoder can't hold the rate (HDRLever).
+    var levers: HDRLeverButtons? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -3404,6 +3451,7 @@ private struct Callout: View {
                 .buttonStyle(.plain)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.control))
             }
+            if let levers { levers }
         }
         .font(.footnote)
         .padding(12)
