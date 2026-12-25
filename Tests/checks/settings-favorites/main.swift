@@ -227,6 +227,7 @@ let args = CommandLine.arguments
 func source(_ n: Int, _ path: String) -> String { (try? String(contentsOfFile: args.count > n ? args[n] : path, encoding: .utf8)) ?? "" }
 let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "iOSClient/SettingsFavoritesView.swift")
 check("the sources read", panel.count > 50_000 && views.count > 10_000)
+check("what the first rows' note says of frames is found as Frame Rate's", panel.contains("filter { $0.contains(\" fps\") == (setting == .frameRate) }"))
 check("Add a Favorite kept whole over the keyboard as it comes up with the menu", panel.contains("if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
       views.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
