@@ -2694,6 +2694,7 @@ struct StandIn: DesktopWindowLedger.Access {
         var answers = true              // its app answers Accessibility
         var leaves = true               // it leaves full screen when asked
         var refuses = false             // it refuses to be moved
+        var goes = true                 // it goes into full screen when asked
         var snap: CGFloat = 0           // the app moves itself this far right of where it was put (keeping itself on screen)
     }
     var wins: [Int: Win] = [:]
@@ -2720,6 +2721,13 @@ struct StandIn: DesktopWindowLedger.Access {
         log.append("leave \(w)")
         guard var x = wins[w], x.leaves else { return false }
         x.fullScreen = false
+        wins[w] = x
+        return true
+    }
+    mutating func goFullScreen(_ w: Int) -> Bool {
+        log.append("full \(w)")
+        guard var x = wins[w], x.own != nil, x.goes else { return false }
+        x.fullScreen = true
         wins[w] = x
         return true
     }
@@ -2776,6 +2784,47 @@ var fullBook = DWL.Book<Int>()
 _ = DWL.moveOut(1, 1, area: vdArea, mainArea: mainArea, on: &full, into: &fullBook)
 full.wins[1]?.fullScreen = true
 check(DWL.bringBack(&fullBook, area: vdArea, on: &full) == DWL.BackCount(of: 1, fullScreen: 1), "in full screen on the Mac now: left")
+
+// Noah's log of 2026-12-25: a game in full screen on the Virtual Desktop (window 5, showing: 3 and 4 are on the desktop it
+// covers) and his iPhone gone 5 s, so the Virtual Desktop went; back a minute later. It was put back as an ordinary
+// window; it goes back into full screen, last, so the others are in their places before its Space covers them.
+var game = StandIn()
+game.wins[2] = StandIn.Win(own: r(1600, 300, 700, 500), fullScreen: true)
+game.wins[3] = StandIn.Win(own: r(1600, 100, 800, 600))
+game.wins[4] = StandIn.Win(own: r(1700, 200, 600, 400))
+var gameBook = DWL.Book<Int>()
+let gameOut = DWL.moveAllOut([2, 3, 4].map { (id: CGWindowID($0), w: $0) }, area: vdArea, mainArea: mainArea, on: &game, into: &gameBook)
+check(gameOut.moved == 3 && game.wins[2]?.fullScreen == false && gameBook.items[2]?.entry.fullScreen == true
+      && gameBook.items[3]?.entry.fullScreen == false, "a game in full screen: out of it as the Virtual Desktop goes, and that kept")
+var book1 = gameBook, book2 = gameBook, book3 = gameBook, book4 = gameBook
+var game2 = game, game3 = game, game4 = game
+game.log = []
+let gameBack = DWL.bringBack(&book1, area: vdArea, on: &game)
+check(gameBack == DWL.BackCount(of: 3, back: 3, again: 1) && game.wins[2]?.fullScreen == true && game.wins[2]?.own == r(1600, 300, 700, 500),
+      "back: in its place and in full screen again (\(gameBack))")
+check(game.wins[3]?.fullScreen == false && game.wins[4]?.fullScreen == false, "back: the others ordinary windows, as they were")
+check(game.log.filter { $0.hasPrefix("put") || $0.hasPrefix("full") } == ["put 3", "put 4", "put 2", "full 2"],
+      "back: the one in full screen last, moved first and then asked (\(game.log))")
+check(DWL.backLine(gameBack) == "Virtual Desktop: 3 windows back in their places, 1 in full screen again.", "the line (\(DWL.backLine(gameBack) ?? "nil"))")
+check(DWL.backLine(DWL.BackCount(of: 3, back: 2, moved: 1, again: 1))
+      == "Virtual Desktop: 2 of 3 windows back in their places, 1 in full screen again (1 was moved on the Mac).", "the line with one moved")
+// Moved on the Mac meanwhile: the person's, not put into full screen. One that says no to it: an ordinary window in its place.
+game2.wins[2]?.own = r(400, 400, 700, 500)
+check(DWL.bringBack(&book2, area: vdArea, on: &game2) == DWL.BackCount(of: 3, back: 2, moved: 1) && game2.wins[2]?.fullScreen == false,
+      "moved on the Mac meanwhile: left, and not in full screen")
+game3.wins[2]?.goes = false
+check(DWL.bringBack(&book3, area: vdArea, on: &game3) == DWL.BackCount(of: 3, back: 3) && game3.wins[2]?.own == r(1600, 300, 700, 500),
+      "one that says no to full screen: in its place all the same, and not said to be in it")
+game4.wins[2]?.refuses = true
+check(DWL.bringBack(&book4, area: vdArea, on: &game4) == DWL.BackCount(of: 3, back: 2, failed: 1) && game4.wins[2]?.fullScreen == false,
+      "one that does not go back: not put into full screen on the Mac's own screen")
+// Taken out of full screen before the moves, so the desktop it covers can be read (`full`): kept all the same.
+var early = StandIn()
+early.wins[2] = StandIn.Win(own: r(1600, 300, 700, 500))
+early.wins[3] = StandIn.Win(own: r(1600, 100, 800, 600))
+var earlyBook = DWL.Book<Int>()
+_ = DWL.moveAllOut([2, 3].map { (id: CGWindowID($0), w: $0) }, area: vdArea, mainArea: mainArea, on: &early, into: &earlyBook, full: [2])
+check(earlyBook.items[2]?.entry.fullScreen == true && earlyBook.items[3]?.entry.fullScreen == false, "out of full screen before the moves: that kept, of it alone")
 
 // 2,000 random windows out and back: out, inside the main display's area when it fits, its size kept, in whole points,
 // flush edges kept flush; back to the same area, exactly where it was (Noah: "the display, size and position they were

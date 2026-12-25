@@ -36,6 +36,9 @@ MUTANTS = [
     ("W3 off's footnote without the way on", "pick", " Turn this on to bring it to the Desktop you’re showing instead.\"", "\""),
     ("W4 an older Mac's line without its name", "pick", "on \\(mac.isEmpty ? \"the Mac\" : mac).\"", "on the Mac.\""),
     ("W5 the Mac's footnote without the way back", "pick", " One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes.\"", "\""),
+    # Which window
+    ("Q1 an app in full screen on that display filled there", "bring", "return windows.contains { $0.id == w && $0.fullScreen } ? .fullScreen(w) : .there(w)", "return .there(w)"),
+    ("Q2 any window of its in full screen", "bring", "windows.contains { $0.id == w && $0.fullScreen }", "windows.contains { $0.fullScreen }"),
     # How often a waited app is looked at
     ("K6 the app asked without a window", "bring", "        list.contains { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && (", "        list.isEmpty || list.contains { ("),
     ("K7 a menu bar item counts", "bring", " && ($0[kCGWindowLayer as String] as? Int) == 0\n", "\n"),

@@ -150,16 +150,19 @@ enum VirtualDesktopApps {
     /// A window Sill brought over goes back where it was as the Virtual Desktop goes: DesktopWindowLedger's way out (out
     /// of full screen first; one that will not leave is left to macOS), to `home` in place of the main display's share,
     /// read back and kept in `book`, so it comes back to its place on the Virtual Desktop when that returns. One that
-    /// cannot be resized refuses its size and goes all the same: it went when it is at its home's corner.
+    /// cannot be resized refuses its size and goes all the same: it went when it is at its home's corner. `wasFull` as
+    /// DesktopWindowLedger.moveOut's.
     static func goHome<A: DesktopWindowLedger.Access>(_ id: CGWindowID, _ w: A.W, home: CGRect, area: CGRect, on a: inout A,
-                                                       into book: inout DesktopWindowLedger.Book<A.W>) -> DesktopWindowLedger.Went {
+                                                       into book: inout DesktopWindowLedger.Book<A.W>,
+                                                       wasFull: Bool = false) -> DesktopWindowLedger.Went {
+        let full = wasFull || a.isFullScreen(w)
         if a.isFullScreen(w), !a.leaveFullScreen(w) { return .fullScreen }
         guard let frame = a.frame(w) else { return .gone }
         let done = a.put(w, at: home)
         let took = a.frame(w)
         // A window that cannot be resized refuses the size and still goes: judged by where it is then.
         guard done || took.map({ WindowRestore.same($0.origin, home.origin) }) == true else { return .refused }
-        book.movedOut(id, handle: w, entry: DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home))
+        book.movedOut(id, handle: w, entry: DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home, fullScreen: full))
         return .moved(took ?? home)
     }
 
@@ -169,15 +172,16 @@ enum VirtualDesktopApps {
     /// person's. How many of the rest moved, of how many (the removal's line), and how many went back where they were.
     static func moveAllOut<A: DesktopWindowLedger.Access>(_ windows: [(id: CGWindowID, w: A.W)], homes: inout Homes, area: CGRect,
                                                            mainArea: CGRect, on a: inout A,
-                                                           into book: inout DesktopWindowLedger.Book<A.W>) -> (moved: Int, of: Int, home: Int) {
+                                                           into book: inout DesktopWindowLedger.Book<A.W>,
+                                                           full: Set<CGWindowID> = []) -> (moved: Int, of: Int, home: Int) {
         homes.keep(Set(windows.map { $0.id }))
         var home = 0
         var rest: [(id: CGWindowID, w: A.W)] = []
         for (id, w) in windows {
             guard let frame = homes.home(id) else { rest.append((id, w)); continue }
-            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book) { home += 1 }
+            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book, wasFull: full.contains(id)) { home += 1 }
         }
-        let n = DesktopWindowLedger.moveAllOut(rest, area: area, mainArea: mainArea, on: &a, into: &book)
+        let n = DesktopWindowLedger.moveAllOut(rest, area: area, mainArea: mainArea, on: &a, into: &book, full: full)
         return (n.moved, n.of, home)
     }
 
@@ -500,6 +504,10 @@ enum VirtualDesktopApps {
         func name(_ w: CGWindowID) -> String { names[w] ?? "?" }
         mutating func leaveFullScreen(_ w: CGWindowID) -> Bool {
             fullScreen.remove(w)
+            return true
+        }
+        mutating func goFullScreen(_ w: CGWindowID) -> Bool {
+            fullScreen.insert(w)
             return true
         }
     }

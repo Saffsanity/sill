@@ -7010,7 +7010,10 @@ package final class StreamCoordinator {
                                                       appName: (info[kCGWindowOwnerName as String] as? String) ?? "?", title: "")))
         }
         var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: waitsForFullScreen ? 2 : 0)
-        let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook)
+        // Those in full screen there now go back into it when the Virtual Desktop returns (DesktopWindowLedger.Entry).
+        let full = windows.filter { access.isFullScreen($0.w) }
+        let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook,
+                                              full: Set(full.map { $0.id }))
         if let line = VirtualDesktopApps.homeLine(n.home) { print(line) }
         return (n.moved, n.of, name)
     }
