@@ -169,8 +169,9 @@ extension PictureSmoothing {
     /// path exactly. Otherwise Sill's renderer, and the system's layer too while Picture in Picture is offered
     /// (iOS takes the system layer's picture into Picture in Picture as Sill leaves, so it must have one) and
     /// the system's layer alone while Picture in Picture shows (Sill's own view is not on screen then).
-    static func route(_ level: PictureSmoothing, metal: Bool, pipOffered: Bool, pipActive: Bool) -> Route {
-        guard level.usesOwnRenderer, metal else { return .systemOnly }
+    /// `hdr`: an HDR picture is the system layer's too, since Sill's renderer draws in 8 bits.
+    static func route(_ level: PictureSmoothing, metal: Bool, pipOffered: Bool, pipActive: Bool, hdr: Bool = false) -> Route {
+        guard level.usesOwnRenderer, metal, !hdr else { return .systemOnly }
         if pipActive { return .systemOnly }
         return Route(system: pipOffered, own: true)
     }
