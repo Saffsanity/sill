@@ -4,4 +4,4 @@
 
 **Compiles:** `Sources/SillHost/NativeTouchPolicy.swift`, `TouchscreenReports.swift`, `CaptureScale.swift` and `LockPolicy.swift`, `iOSClient/PointerPresence.swift` and `NativeTouchStroke.swift`, with `Sources/StreamProtocol` (`build.sh`, `-package-name sill`)
 
-**Mutants:** 74 (`MUTANTS_TEXT=1 python3 mutants.py WORKTREE` only checks that each pattern still matches)
+**Mutants:** 75 (`MUTANTS_TEXT=1 python3 mutants.py WORKTREE` only checks that each pattern still matches)

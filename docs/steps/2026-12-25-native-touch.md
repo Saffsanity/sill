@@ -14,7 +14,7 @@ pull request #565; no agent makes a touchscreen on his Mac).
   `NativeTouchHub`; Settings › Permissions › Native Touch, only while the hidden switch is on.
 - **The device:** Touch Mode's third choice, Native Touch, the first segment, only with a Mac that says it has it;
   `NativeTouchStroke` (pure). Hold, Then Drag and Follow the Pointer are dimmed in it, each saying why.
-- **Checks:** `native-touch` (new, 74 mutants); `permission-rows`, `pointer-presence`, `lock-policy`, `protocol` and
+- **Checks:** `native-touch` (new, 75 mutants); `permission-rows`, `pointer-presence`, `lock-policy`, `protocol` and
   `pointer-control` extended. The gate: `Scripts/touch-check/live.py`.
 
 ## The fallback
@@ -50,7 +50,10 @@ the display never says it takes touches), after which that display is not tried 
 
 ## Verified, and not
 
-Being verified: see the pull request.
+Verified on 2026-12-25 (macOS 27.3.1, Xcode 27.1): the host, Sill for Mac and the iOS app typecheck; `native-touch` 210 cases;
+the 38 other checks that read a changed file; `permission-rows`' mutants 42 of 42, `native-touch`'s 4 of 4 run (Touch Mode's);
+the descriptor compared with the test app's, 797 bytes, identical. Queued when this was written: the host's release build, the
+loopback gate, the other 71 mutants, `pointer-presence`'s mutants, the photos (Scripts/harness-photos/native-touch-*.cases).
 
 Not verified: everything about real touches; a real device's fingers; how long macOS takes to take the touchscreen; whether a
 display that already takes touches (a Sidecar iPad connected) hides a refusal; the photos of Touch Mode's three segments on a
