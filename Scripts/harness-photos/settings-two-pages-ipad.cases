@@ -1,0 +1,37 @@
+# Settings on two pages side by side (Noah, 2026-12-25; docs/settings-pane-plan.md, "Two pages") on the agents' iPad (an iPad mini's screen, drawn on it): the start, a
+# menu open beside the list it is marked in, another opened from that list, Connection Test and All Figures, the slide a step at a
+# time (`-SillSlowMotion 20`: nothing may stand over the middle, and the two pages move alike), back, a finger holding the pages
+# drawn back and letting go, each page's own scroll area, the largest type, right to left.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-two-pages-ipad.cases --device ipad
+# An iPad mini on its side.
+mini-start                 -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1
+mini-start-long            -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase linkbehind
+mini-menu                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch
+mini-menu-mac              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage picture
+mini-another               -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 open look' --wait=5
+mini-scrolled              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsGo '1 scroll about; 2 open about' --wait=5
+mini-test                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good
+mini-figures               -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good
+mini-open-1                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=2.4
+mini-open-2                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=3.2
+mini-open-3                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=4.2
+mini-open-4                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=6
+mini-back-1                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --wait=2.8
+mini-back-2                -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --wait=4
+mini-back-end              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 back' --wait=5
+mini-swipe                 -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 swipe 0.2' --wait=5
+mini-swipe-lift            -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.2; 2 lift' --wait=3.4
+mini-area                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -SillSettingsScrollArea 1
+mini-ax3-start             -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+mini-ax3-menu              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+mini-ax3-figures           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+mini-rtl-start             -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES
+mini-rtl-menu              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES
+mini-rtl-test              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES
+mini-rtl-open              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --wait=3.2
+# A 13-inch iPad on its side: columns of 600, centred on their halves; windows either side of 800 by 560; upright one list.
+pro-start                  -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1
+pro-menu                   -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch
+window-800-menu            -SillLayout 800x560 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch
+window-790-menu            -SillLayout 790x560 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch
+mini-upright-menu          -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch

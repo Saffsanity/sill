@@ -510,6 +510,8 @@ check("the way back and Done over the pages, the way back only with a menu open"
       && header.contains(".disabled(shows == 0)\n        .accessibilityHidden(shows == 0)"))
 check("two pages where the layout has them, else one list, the same menu open in both", panel.contains("        if l.arrangement == .twoColumns {\n            book(l)\n        } else {\n            SettingsPager(page: page,")
       && panel.contains("x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level))") && panel.contains("width: l.span.width, turn: l.turn, jump: jump,"))
+check("a turn from one list to two pages leaves neither fading over the other",
+      panel.contains("                .transaction(value: layout.arrangement) { $0.animation = nil }\n"))
 check("another menu from the list on the left: its page at once, no slide", panel.contains("        guard page == nil else { page = p; return }\n        jump = 1\n"))
 check("Connection Test from the first page's warning comes two pages on", panel.contains("jump = page == nil ? 2 : 1\n"))
 check("a page's scroll place its own wherever it stands", panel.contains("opened: leaf == .first ? l.macScroll : l.deviceScroll)") && pager.contains("let at = opened ?? scroll\n"))

@@ -1,0 +1,38 @@
+**Settings on two pages side by side, sliding on as menus open, on the Duo's inner screen on its side and iPads on their side (2026-12-25, branch `settings-two-pages` from main at 91f081a).**
+
+Noah's words, the rule and what stands where: docs/settings-pane-plan.md, "Two pages". He approved a mockup he tapped through
+(handoff next/settings-book/mockup/index.html), with the gray bar over the middle taken out.
+
+What it does: half open like a book, open flat on its side, and on an iPad on its side (any window wider than tall and at least 800
+by 560 pt), Settings starts with the important settings on the left and the list of menus on the right. Opening a menu slides both
+on by a page: the list goes to the left, the open menu marked in it, and the menu comes in on the right with all its rows. Another
+menu tapped in the list takes the right page at once. Connection Test and All Figures go one page further each. Going back is the
+same the other way. Everywhere else Settings is one list, as it was.
+
+Where it is:
+- `SettingsPane.sideBySide` and `Layout` (`twoColumns`: around the book pose's fold, or two halves; `turn`, `stands`).
+- `SettingsMenus.Leaf`, `leaves`, `rows(_:_:)`, `back`, `backHint`: what each page holds and what the way back says.
+- `SettingsBook.swift` (new): the row of pages, `Turned` (the slide), `OpenRow` (the marked row).
+- `HostSettingsPanel`: `pages`, `book`, `leafPage`, `leafHeader`. A menu opened from the list beside it changes without a motion.
+
+Found on the way:
+- The slide is one change, not two: a page is laid out where it comes to rest in the very change that opens the menu, unanimated, and
+  one number per page, how far the row has come, is animated from the old level to the new. So a page takes touches where it is
+  about to be, and none of its controls is ever moved by SwiftUI itself.
+- What a finger drew is kept with the level it was drawn at, so it is nothing in the change that goes back, and the pages go on
+  from under the finger.
+- Recording's Stop was in the header over both pages: it stands on the left page now, whichever that is.
+- Test Again can be tapped beside All Figures, which has nothing to show while a test runs: it goes back a page as it starts.
+- A file of the app can be type-checked alone against the others in two seconds, nothing built (the compiler's own `-typecheck` with
+  one primary file, StreamProtocol's and SillAudio's sources beside it).
+
+Verified: settings-pane (640), settings-menus (504), settings-look (915), full-rate (57 rules), tour, text-field-keyboard and repo-rules
+pass. HostSettingsPanel, SettingsBook, SettingsPager, SettingsMenus, SettingsPane, SettingsPlace and ConnectionTestPage type-check
+against the iOS 27.1 SDK, as Debug and as Release.
+
+Not verified: the app was not built (Noah was testing on this Mac), so nothing of it has been seen: not the slide, a finger, the
+rate it runs at, VoiceOver or right to left. The photo cases are written, not taken: settings-two-pages-duo.cases (55) and
+settings-two-pages-ipad.cases (30). No mutant was run; the 292 of the three checks were matched by text, each pattern found once.
+
+Not done here: the laptop pose as one list (branch `settings-laptop-one-list`), the swipe from the finger's own landing (branch
+`settings-swipe-back`).

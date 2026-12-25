@@ -115,6 +115,7 @@ MUTANTS = [
     ("K13 what a finger drew kept a page back", B, "let drawn = pull.level == level ? pull.share : 0", "let drawn = pull.share"),
     ("K14 no swipe back on two pages", B, "SettingsBackSwipe(active: level > 0,", "SettingsBackSwipe(active: false,"),
     ("K15 one list everywhere", P, "if l.arrangement == .twoColumns {\n            book(l)", "if false {\n            book(l)"),
+    ("K21 one list fading over two pages at a turn", P, "                .transaction(value: layout.arrangement) { $0.animation = nil }\n", ""),
     ("K16 a slide from menu to menu", P, "        guard page == nil else { page = p; return }\n", ""),
     ("K17 the open menu not marked", P, "                        .modifier(OpenRow(open: page == p, first: p == card.first, last: p == card.last))\n", ""),
     ("K18 a row marked in one list, under its page", B, "let shown = open && marks\n", "let shown = open\n"),

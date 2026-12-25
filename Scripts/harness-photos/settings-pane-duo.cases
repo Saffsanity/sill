@@ -31,7 +31,8 @@ book-end-system-edge       -SillLayout 951x669 -SillHinge half -SillSettings 1 -
 book-rtl                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book
 book-area                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScrollArea 1 --pose=book
 book-stream                -SillLayout 951x669 -SillHinge half --pose=book
-# Open flat, sideways: the inner display, and an iPhone on its side, one column since 2026-11-23 (how many rows show
+# Open flat, sideways: the inner display, two pages side by side since 2026-12-25 (more of them in
+# settings-two-pages-duo.cases), and an iPhone on its side, one column since 2026-11-23 (how many rows show
 # between the header and Disconnect): an iPhone 15 Pro's 852x393, an SE's 667x375 (no home indicator) and 568x320
 # with Display Zoom, an 812x375 with a home indicator (the X family, the 13 mini: the least room at 375 pt), and a
 # Pro Max's 956x440, the tallest (wider than the inner display's 951: drawn at 0.99, laid out at its own size).

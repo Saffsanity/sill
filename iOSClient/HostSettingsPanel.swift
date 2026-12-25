@@ -383,6 +383,8 @@ struct HostSettingsPanel: View {
             // inside follows where a page is.
             pages(layout)
                 .ignoresSafeArea(edges: .horizontal)
+                // A turn or a fold goes from one list to two pages at once: neither fades over the other.
+                .transaction(value: layout.arrangement) { $0.animation = nil }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }

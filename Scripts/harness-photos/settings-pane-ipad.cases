@@ -1,7 +1,7 @@
 # Settings as a whole-screen pane (docs/settings-pane-plan.md) on the agents' iPad (iPad Pro 13-inch (M5), iOS
 # 27.0, upright: a sideways screen is drawn a quarter turn round): either way round, an iPad mini's either way
 # round (Noah's own, on its side), half of a Split View, a Slide Over's width (one column on each since
-# 2026-11-23, its scroll view the whole screen), scrolled to the end, large type, right to left; and the stream
+# 2026-11-23, its scroll view the whole screen, but on its side two pages since 2026-12-25), scrolled to the end, large type, right to left; and the stream
 # screen without it, which must be main's pixel for pixel. `-area`: the scroll view outlined (where a drag scrolls).
 #   Scripts/harness-photos.sh Scripts/harness-photos/settings-pane-ipad.cases --device ipad --baseline origin/main
 ipad-upright               -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillSettings 1
