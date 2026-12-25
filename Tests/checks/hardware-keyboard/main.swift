@@ -642,7 +642,12 @@ do {
         let swap = p.became(automatic: true)
         check("picture back: the person's keyboard comes back, by a swap once placed",
               ownOut == [.letGo] && ownBack == [.take(automatic: true)] && swap == [.makeOwnWhenPlaced] && p.hold == .own)
-        // Taken down while the picture is out: it stays down.
+        // Said again while it is out (the stream screen says it as it shows): the person's is not forgotten.
+        _ = p.picture(out: true); p.resigned()
+        let again = p.picture(out: true)
+        _ = p.picture(out: false)
+        check("picture out, said again: the person's keyboard still comes back", again.isEmpty && p.became(automatic: true) == [.makeOwnWhenPlaced])
+        // Taken down while the picture is out: it stays down, and an earlier time's is not brought back.
         _ = p.picture(out: true); p.resigned()
         _ = p.shown(false)
         _ = p.picture(out: false); _ = p.became(automatic: true)

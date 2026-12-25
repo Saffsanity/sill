@@ -88,6 +88,7 @@ struct HardwareKeyboardPolicy: Equatable {
     /// The picture is out of Sill's window, in Picture in Picture's (`picture(out:)`): the view holds no keyboard.
     private(set) var pictureOut = false
     /// The person's own keyboard was up as the picture went out, or was asked for while it was: it comes back with it.
+    /// Set afresh each time the picture goes out.
     private(set) var ownReturns = false
     /// What this view held before it last let go, for a first responder UIKit gives back by itself
     /// (after a presentation): the same again.
@@ -219,9 +220,7 @@ struct HardwareKeyboardPolicy: Equatable {
             ownWanted = false
             return hold == .none ? [] : [.letGo]
         }
-        let own = ownReturns
-        ownReturns = false
-        return own ? shown(true) : takeIfWanted
+        return ownReturns ? shown(true) : takeIfWanted
     }
 
     /// The kind a first responder UIKit gives back by itself would be (the view needs it before it
