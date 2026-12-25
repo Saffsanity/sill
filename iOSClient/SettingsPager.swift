@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings' first screen with a menu's page over it (Noah, 2026-12-22: "When entering menus, text size shifts and it looks
+/// Settings in one list: its first screen with a menu's page over it (two pages side by side are SettingsBook's; Noah, 2026-12-22: "When entering menus, text size shifts and it looks
 /// unnatural"; docs/settings-pane-plan.md, "Menus"), and what the two screens need of their own beside HostSettingsPanel's
 /// rows: the place the first screen is left at (`SettingsPlaceKeeper`) and a page's header (`SettingsPageHeader`).
 ///
@@ -131,7 +131,7 @@ private struct PageEdge: View {
     }
 }
 
-private extension View {
+extension View {
     /// Nothing inside is animated by what moves it: the controls are UIKit's, and SwiftUI would otherwise move and grow each
     /// from where it starts to its place with the slide (as in the Apps list, AppDrawer). A control's own motion, a switch's
     /// thumb or a segment's, is its own and stays.
@@ -147,7 +147,7 @@ private extension View {
 
 /// A view `x` from its place toward the trailing edge, its size kept; measured from the leading edge, so right to left
 /// mirrors it. Moved as it is drawn, not as it is laid out (`MovedWhole`).
-private struct Standing: ViewModifier {
+struct Standing: ViewModifier {
     let x: CGFloat
     @Environment(\.layoutDirection) private var layoutDirection
     func body(content: Content) -> some View {
@@ -278,8 +278,13 @@ struct SettingsScreen {
     let layout: SettingsPaneKey
     /// Which of the screen's scroll views, by where it stands: one, or the two around a fold.
     var part: [CGFloat] = []
+    /// Two pages side by side: where its scroll view stood as it opened, which it is known by wherever it stands since.
+    var opened: CGRect? = nil
 
-    func scrolling(_ scroll: CGRect) -> SettingsScreen { SettingsScreen(place: place, layout: layout, part: [scroll.minX, scroll.minY]) }
+    func scrolling(_ scroll: CGRect) -> SettingsScreen {
+        let at = opened ?? scroll
+        return SettingsScreen(place: place, layout: layout, part: [at.minX, at.minY], opened: opened)
+    }
 }
 
 private struct SettingsScreenKey: EnvironmentKey {
@@ -342,14 +347,22 @@ extension View {
 /// inner screen: "Settings back button is still too close to the titles though"). "Sound, Camera and Microphone", the longest
 /// name, is one line there on the narrowest screen, the cover upright. The first line is as tall as the first screen's, whose
 /// name is larger, so Done stays where it was as a page comes over it.
+///
+/// On two pages side by side (SettingsBook) the first line is pinned over both, without a name, and each page has its name under
+/// that line's room, without a way back: one header, so a page's name stands alike in both.
 struct SettingsPageHeader<Done: View>: View {
-    let title: String
-    /// The way back, by the page it goes to, and VoiceOver's hint on it.
-    var way = SettingsMenus.back
+    /// Nil: no name, the first line alone.
+    let title: String?
+    /// The way back, by the page it goes to (nil: none, its line stands empty), and VoiceOver's hint on it.
+    var way: String? = SettingsMenus.back
     var hint = SettingsMenus.backHint
-    /// How wide the name may be (the book pose: the leading page's column); nil: the header's.
+    /// How much of the way back shows, 0…1: on two pages it fades in as the first menu opens, and with a finger.
+    var shows: CGFloat = 1
+    /// How wide the name may be (two pages side by side: a page's column); nil: the header's.
     let words: CGFloat?
     let focus: AccessibilityFocusState<HostSettingsPanel.HeaderFocus?>.Binding
+    /// What VoiceOver's focus knows the name by.
+    var name = HostSettingsPanel.HeaderFocus.page
     let back: () -> Void
     @ViewBuilder let done: () -> Done
 
@@ -362,39 +375,51 @@ struct SettingsPageHeader<Done: View>: View {
                 ZStack(alignment: .leadingFirstTextBaseline) {
                     // The first screen's line, unseen: its height and its baseline.
                     Text(verbatim: "\u{200B}").font(.title3.weight(.semibold)).accessibilityHidden(true)
-                    // A 44 pt tall tap area without moving the words, as Done's.
-                    Button(action: back) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "chevron.left").font(.body.weight(.semibold))
-                            Text(way)
-                        }
-                        .padding(.vertical, 11)
-                        .padding(.horizontal, 4)
-                        .contentShape(Rectangle())
-                    }
-                    .padding(.vertical, -11)
-                    .padding(.horizontal, -4)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.accent)
-                    .font(.body)
-                    .accessibilityLabel(way)
-                    .accessibilityHint(hint)
-                    // ⌘[ goes back, as in a browser or Files.
-                    .keyboardShortcut("[", modifiers: .command)
+                    if let way { wayBack(way) }
                 }
                 Spacer(minLength: 8)
                 done()
             }
             // Two lines where it needs them (the largest type on the narrowest screens), never cut.
-            Text(title)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Palette.text)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: words, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused(focus, equals: .page)
+            if let title {
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: words, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused(focus, equals: name)
+            }
         }
+    }
+
+    private func wayBack(_ way: String) -> some View {
+        // A 44 pt tall tap area without moving the words, as Done's.
+        Button(action: back) {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                Text(way)
+            }
+            .padding(.vertical, 11)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .padding(.vertical, -11)
+        .padding(.horizontal, -4)
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.accent)
+        .font(.body)
+        .accessibilityLabel(way)
+        .accessibilityHint(hint)
+        // ⌘[ goes back, as in a browser or Files.
+        .keyboardShortcut("[", modifiers: .command)
+        // Another page's name in it comes at once; only its coming and going fades.
+        .still()
+        .opacity(shows)
+        .animation(.easeOut(duration: 0.2), value: shows > 0)
+        .disabled(shows == 0)
+        .accessibilityHidden(shows == 0)
     }
 }
 

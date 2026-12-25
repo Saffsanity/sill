@@ -15,6 +15,10 @@ struct ConnectionTestRows: View {
     let mac: String
     /// Opens All Figures.
     let openFigures: () -> Void
+    /// All Figures is open: on two pages side by side it is beside this row, which is marked.
+    var figuresOpen = false
+    /// A test is about to start.
+    var starts: () -> Void = {}
 
     @State private var asksCellular = false
     @State private var copied = false
@@ -44,12 +48,18 @@ struct ConnectionTestRows: View {
 
     private func startButton(_ title: String) -> some View {
         TestButton(title: title, symbol: "gauge.with.dots.needle.33percent") {
-            if tester.cellular, tester.macTakesPart { asksCellular = true } else { copied = false; tester.start() }
+            if tester.cellular, tester.macTakesPart { asksCellular = true } else { start() }
         }
         .confirmationDialog(Words.cellularTitle, isPresented: $asksCellular, titleVisibility: .visible) {
-            Button(Words.cellularGo) { copied = false; tester.start() }
+            Button(Words.cellularGo) { start() }
             Button("Cancel", role: .cancel) {}
         } message: { Text(Words.cellularNote) }
+    }
+
+    private func start() {
+        copied = false
+        starts()
+        tester.start()
     }
 
     // MARK: While it runs
@@ -177,6 +187,7 @@ struct ConnectionTestRows: View {
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
+                .modifier(OpenRow(open: figuresOpen))
             }
             .padding(.bottom, 12)
             TestCard {

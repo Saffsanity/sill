@@ -14,8 +14,10 @@ import StreamProtocol
 /// knows nothing of the half-folded crease. Its two parts are the places for rows: the Mac's (`SettingsMenus.Content`'s
 /// `mac`, under the pinned header with Done, then Disconnect, `withDisconnect`) and this device's (its `device`): one
 /// column on every screen without a fold to keep to (Noah, 2026-11-23), both parts in one scroll view with
-/// Disconnect under them; around the iPhone Duo's fold a column on each page in the book pose, or the laptop
-/// pose's two pages, each part scrolling on its own and nothing on the fold (`SettingsPane.Layout`). Each scroll
+/// Disconnect under them; or the laptop
+/// pose's two pages, each part scrolling on its own and nothing on the fold (`SettingsPane.Layout`). Since 2026-12-25 a
+/// large screen on its side has two pages side by side (the iPhone Duo half open like a book or flat, an iPad), which slide
+/// on as menus open (`book`, SettingsBook). Each scroll
 /// view spans its page, the whole screen in one column, its column inside it, so a drag anywhere scrolls the
 /// rows (Noah, 2026-11-23). A
 /// feature's rows go into the part whose they are: a group is a `Rows` with its `Footnote`, and a group that
@@ -89,8 +91,8 @@ struct HostSettingsPanel: View {
     }
 
     /// Where VoiceOver goes as the pane or a page opens, and as a page closes: the first screen's title (the Mac's name), the
-    /// page's, or the menu it was opened from.
-    enum HeaderFocus: Hashable { case first, page, menu(SettingsMenus.Page) }
+    /// menu's page's, one of Connection Test's, or the menu it was opened from. `unseen`: a header there for its room alone.
+    enum HeaderFocus: Hashable { case first, page, deep(SettingsMenus.Deep), menu(SettingsMenus.Page), unseen }
     @AccessibilityFocusState private var headerFocus: HeaderFocus?
     /// Two seconds on this connection and still no state: the Mac runs a Sill without settings.
     @State private var olderMac = false
@@ -265,6 +267,8 @@ struct HostSettingsPanel: View {
     /// The pages over a menu's (SettingsMenus.Deep: Connection Test, then All Figures), the last on top, and where each one's
     /// rows were left.
     @State private var deep: [SettingsMenus.Deep] = HostSettingsPanel.deepAtStart
+    /// How many pages the last opening went on by (SettingsBook).
+    @State private var jump = 1
     @State private var testPlace = SettingsPlaceKeeper()
     @State private var figuresPlace = SettingsPlaceKeeper()
     private var firstPlace: SettingsPlaceKeeper { SettingsPlaceKeeper.first(of: client) }
@@ -372,14 +376,12 @@ struct HostSettingsPanel: View {
             #else
             let size = geo.size, fold = duoFold
             #endif
-            let layout = SettingsPane.Layout(size: size, bottomInset: bottomInset,
+            let layout = SettingsPane.Layout(size: size, topInset: geo.safeAreaInsets.top, bottomInset: bottomInset,
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
                                              fold: fold, rightToLeft: layoutDirection == .rightToLeft)
-            // The first screen, and a menu's page over it (SettingsPager), across the whole width, the insets beside the
-            // stream screen too: taken here, where nothing moves, so no width inside follows where a page is.
-            SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { pageOver(layout, $0) },
-                          width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
-                          nests: page == .connection, covered: !deep.isEmpty)
+            // Across the whole width, the insets beside the stream screen too: taken here, where nothing moves, so no width
+            // inside follows where a page is.
+            pages(layout)
                 .ignoresSafeArea(edges: .horizontal)
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
@@ -434,7 +436,7 @@ struct HostSettingsPanel: View {
         #endif
         // VoiceOver goes to the new page's title, and back to the menu it came from.
         .onChange(of: page) { old, new in
-            if new == nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
+            if old != nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
                 if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
@@ -445,7 +447,7 @@ struct HostSettingsPanel: View {
             guard page != nil, old != new else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
-                headerFocus = .page
+                headerFocus = new.last.map(HeaderFocus.deep) ?? .page
             }
         }
         // A refused change: the control has already gone back to the Mac's value, and the reason
@@ -476,11 +478,84 @@ struct HostSettingsPanel: View {
 
     // MARK: The pane's arrangement (SettingsPane.Layout)
 
+    /// Two pages side by side where the layout has them, else the first screen and a menu's page over it (SettingsPager). Which
+    /// menu is open, and where each screen was left, are this view's own, so a turn or a fold goes from one to the other with the
+    /// same menu open.
+    @ViewBuilder private func pages(_ l: SettingsPane.Layout) -> some View {
+        if l.arrangement == .twoColumns {
+            book(l)
+        } else {
+            SettingsPager(page: page, first: AnyView(spanned(l, nil)), over: page.map { pageOver(l, $0) },
+                          width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
+                          nests: page == .connection, covered: !deep.isEmpty)
+        }
+    }
+
+    /// The pages side by side (SettingsBook), what stands on each SettingsMenus.leaves', with the way back over the leading page's
+    /// column and Done at the trailing page's column's end.
+    private func book(_ l: SettingsPane.Layout) -> some View {
+        let leaves = SettingsMenus.leaves(page, deep), level = leaves.count - 2
+        return SettingsBook(pages: leaves.enumerated().map { i, leaf in
+                                SettingsBook.Page(id: leaf, x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level)))
+                            },
+                            width: l.span.width, turn: l.turn, jump: jump, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull) { shows in
+            AnyView(SettingsPageHeader(title: nil, way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves), shows: shows, words: nil,
+                                       focus: $headerFocus, back: goBack) { doneButton }
+                .headerRoom()
+                .inColumn(x: l.header.x - l.span.x, width: l.header.width))
+        }
+    }
+
+    /// One of them, laid out as the leading page (`leads`) or the trailing one: its header, then all its rows in one scroll view of
+    /// its own, Disconnect under the important settings alone. `on`: it stands on the leading page now, not past it.
+    private func leafPage(_ l: SettingsPane.Layout, _ leaf: SettingsMenus.Leaf, leads: Bool, on: Bool) -> some View {
+        let column = leads ? l.mac : l.device, scroll = leads ? l.macScroll : l.deviceScroll, page = l.page(scroll)
+        let screen = SettingsScreen(place: place(leaf), layout: SettingsPaneKey(opening: opening, l),
+                                    opened: leaf == .first ? l.macScroll : l.deviceScroll)
+        let list = SettingsMenus.rows(leaf, here)
+        return VStack(spacing: 0) {
+            leafHeader(leaf, words: l.headerWords, on: on).inColumn(x: column.minX - page.minX, width: column.width)
+            rowsWithFoot(leaf == .first, footBottom: l.footBottom, bottom: l.bottom, column: column, scroll: scroll, page: page,
+                         screen: screen, systemEdges: l.systemEdgeEffectHidden) { rows(list) }
+        }
+        .frame(width: page.width, height: l.size.height)
+    }
+
+    /// Where a page's rows are left: the important settings and the list of menus together, as one list has them.
+    private func place(_ leaf: SettingsMenus.Leaf) -> SettingsPlaceKeeper {
+        switch leaf {
+        case .first, .menus: return firstPlace
+        case .page: return pagePlace
+        case .deep(let deep): return deep == .test ? testPlace : figuresPlace
+        }
+    }
+
+    /// A page's own header, under the pinned line: the Mac's name and its lines; over the list of menus the same, unseen, so both
+    /// lists begin at one height; or the page's name. Recording's row stands on the leading page, whichever that is, never a scroll
+    /// or a way back off, and the others keep its room.
+    @ViewBuilder private func leafHeader(_ leaf: SettingsMenus.Leaf, words: CGFloat?, on: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch leaf {
+            case .first: headerRow(words: words, done: false)
+            case .menus: headerRow(words: words, done: false, focus: .unseen).hidden()
+            case .page(let page): leafName(page.title, .page, words: words)
+            case .deep(let deep): leafName(deep.title, .deep(deep), words: words)
+            }
+            recordingTopRow
+                .padding(.horizontal, SettingsPane.Layout.headerInset)
+                .opacity(on ? 1 : 0)
+                .allowsHitTesting(on)
+                .accessibilityHidden(!on)
+        }
+    }
+
+    private func leafName(_ title: String, _ name: HeaderFocus, words: CGFloat?) -> some View {
+        SettingsPageHeader(title: title, way: nil, words: words, focus: $headerFocus, name: name, back: goBack) { EmptyView() }.headerRoom()
+    }
+
     /// The header, the two parts and Disconnect where the layout puts them, in the leading-edge space (so right
-    /// to left mirrors them): one column on every screen without a fold to keep to, the header pinned over both
-    /// parts and Disconnect under them, as the panel had them; the book pose's column on each page, the header
-    /// across both (its words over the leading page's column, Done at the trailing page's column's end), the
-    /// Mac's part with Disconnect under it on the leading page and this device's on the trailing one; or the
+    /// to left mirrors them): one column, the header pinned over both
+    /// parts and Disconnect under them, as the panel had them; or the
     /// laptop pose's two pages, the header, the Mac's part and Disconnect above the fold and this device's part
     /// below it. Nothing on the fold's band. Each part is laid out on its page (`page(macScroll)`, the whole
     /// screen in one column) and its scroll view goes on into the safe area beside the screen, so it takes a drag
@@ -508,23 +583,8 @@ struct HostSettingsPanel: View {
             .frame(width: macPage.width, height: macPage.height)
             .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
         case .twoColumns:
-            // The book pose: the header across both pages, each page's scroll view up to the fold's band.
-            let sides = content.aroundFold
-            VStack(spacing: 0) {
-                header(page, deep, words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
-                HStack(alignment: .top, spacing: devicePage.minX - macPage.maxX) {
-                    rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
-                                 screen: screen, systemEdges: edges) {
-                        rows(sides.leading)
-                    }
-                    .frame(width: macPage.width)
-                    part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, page: devicePage, screen: screen,
-                         systemEdges: edges) { rows(sides.trailing) }
-                        .frame(width: devicePage.width)
-                }
-            }
-            .frame(width: devicePage.maxX - macPage.minX, height: l.size.height)
-            .paneAt(x: macPage.minX, y: 0, in: l.size)
+            // Two pages side by side are `book`'s.
+            EmptyView()
         case .twoPages:
             let sides = content.aroundFold
             ZStack(alignment: .topLeading) {
@@ -687,7 +747,8 @@ struct HostSettingsPanel: View {
         }
     }
 
-    private func headerRow(words: CGFloat?) -> some View {
+    /// `done`: Done at its end, but on two pages side by side, where it is pinned over them (`book`).
+    private func headerRow(words: CGFloat?, done: Bool = true, focus: HeaderFocus = .first) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 // The page's title: the Mac's name, larger than the panel's headline.
@@ -697,7 +758,7 @@ struct HostSettingsPanel: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($headerFocus, equals: .first)
+                    .accessibilityFocused($headerFocus, equals: focus)
                 if let state = client.settings.host {
                     // The round trip follows the client's closed seconds; nothing else of the panel does.
                     EachSecond(second: client.linkSecond) { second in
@@ -751,25 +812,19 @@ struct HostSettingsPanel: View {
                 }
             }
             .frame(maxWidth: words, alignment: .leading)
-            Spacer(minLength: 8)
-            doneButton
+            if done {
+                Spacer(minLength: 8)
+                doneButton
+            }
         }
-        .padding(.horizontal, SettingsPane.Layout.headerInset)
-        // 16 pt from the top: clear of the Duo's inner display's rounded corners, where the stream screen
-        // hides the status bar. 4 under it, and the rows' 12 (their top fade's) before the first group.
-        .padding(.top, 16)
-        .padding(.bottom, 4)
-        .dynamicTypeSize(...Self.largestPinnedType)
+        .headerRoom()
     }
 
     /// A menu's page's header (SettingsPageHeader): "‹ Settings", back to the first screen, with Done, over the page's name.
     /// The header's insets, type and Done are the first screen's.
     private func pageHeader(_ page: SettingsMenus.Page, _ deep: SettingsMenus.Deep?, words: CGFloat?) -> some View {
-        SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, back: goBack) { doneButton }
-            .padding(.horizontal, SettingsPane.Layout.headerInset)
-            .padding(.top, 16)
-            .padding(.bottom, 4)
-            .dynamicTypeSize(...Self.largestPinnedType)
+        SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, name: deep.map(HeaderFocus.deep) ?? .page, back: goBack) { doneButton }
+            .headerRoom()
     }
 
     /// Done: closes Settings from the first screen or a page. A 44 pt tall tap area (the word alone is about 42×22)
@@ -789,24 +844,32 @@ struct HostSettingsPanel: View {
         .keyboardShortcut(.cancelAction)
     }
 
-    /// Opens a menu's page (SettingsMenus), sliding it in over the first screen, which keeps its place.
+    /// Opens a menu's page (SettingsMenus), sliding it in over the first screen, which keeps its place, or beside the list of
+    /// menus. From that list, while a menu is open beside it, another takes its place at once and nothing slides.
     private func open(_ p: SettingsMenus.Page) {
+        guard page != p else { return }
         client.noteAction()
         firstPlace.opens(p)
         pagePlace.forget()
+        guard page == nil else { page = p; return }
+        jump = 1
         withAnimation(pageMotion) { page = p }
     }
 
     /// Connection Test, from its row or from the slow link's warning on the first screen, which opens its menu's page under it.
     private func openTest() {
+        guard deep.isEmpty else { return }          // its row beside it, marked
         client.noteAction()
+        jump = page == nil ? 2 : 1
         testPlace.forget()
         if page == nil { firstPlace.opens(.connection); pagePlace.forget() }
         withAnimation(pageMotion) { page = .connection; deep = [.test] }
     }
 
     private func openFigures() {
+        guard deep.last != .figures else { return }
         client.noteAction()
+        jump = 1
         figuresPlace.forget()
         withAnimation(pageMotion) { deep = [.test, .figures] }
     }
@@ -829,6 +892,7 @@ struct HostSettingsPanel: View {
         Rows {
             MenuRow(title: ConnectionTest.Words.title,
                     lines: [ConnectionTest.Words.rowNote(.device(device, mac: mac))]) { openTest() }
+                .modifier(OpenRow(open: !deep.isEmpty))
         }
         .padding(.bottom, 12)
     }
@@ -839,7 +903,10 @@ struct HostSettingsPanel: View {
     private var figuresFirst: some View { testRows(.figuresFirst) }
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
-        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, openFigures: openFigures)
+        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, openFigures: openFigures,
+                           figuresOpen: deep.contains(.figures),
+                           // From beside All Figures, which has none while it runs: back to the test, which shows it.
+                           starts: { if deep.last == .figures { goBack() } })
     }
 
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.
@@ -1378,10 +1445,16 @@ struct HostSettingsPanel: View {
         }
         // A group's gap under each card, which a footnote gives elsewhere.
         ForEach(look.cards(shown), id: \.self) { card in
+            // Beside its page, on two pages side by side, the menu that is open is marked.
+            let opened = page.flatMap { card.firstIndex(of: $0) }
             Rows {
                 ForEach(card, id: \.self) { p in
-                    if p != card.first { RowDivider() }
+                    if p != card.first {
+                        let i = card.firstIndex(of: p) ?? 0
+                        RowDivider().modifier(BesideOpenRow(open: opened == i || opened == i - 1))
+                    }
                     MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }
+                        .modifier(OpenRow(open: page == p, first: p == card.first, last: p == card.last))
                         .id(p)
                         .accessibilityFocused($headerFocus, equals: .menu(p))
                         .modifier(SettingsMark(.menu(p)))
@@ -3449,6 +3522,16 @@ private struct Callout: View {
 }
 
 private extension View {
+    /// The room round a header's first line and its name or words, and its type, which stops at xxLarge. 16 pt from the top: clear
+    /// of the Duo's inner display's rounded corners, where the stream screen hides the status bar. 4 under it, and the rows' 12
+    /// (their top fade's) before the first group.
+    func headerRoom() -> some View {
+        padding(.horizontal, SettingsPane.Layout.headerInset)
+            .padding(.top, 16)
+            .padding(.bottom, 4)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
     /// A row inside a group: at least 44 pt tall, inset 14 pt.
     func rowFrame() -> some View {
         frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, 14)
