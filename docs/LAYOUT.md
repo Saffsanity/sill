@@ -364,7 +364,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   screen marked with their part of their display (`filling`; `covering` where the
   Spaces cannot be read), and what is listed though no screen shows it: a window
   in full screen (#422), the desktop such an app covers, the window a device
-  watches while it is open (#346); and since 2026-12-23 the windows minimized to
+  watches while it is open (#346); since 2026-12-25 a full-screen Space that
+  slides away is judged by the windows the screen still has of it (`sliding`:
+  the look a swipe sets off listed the toolbar's window, #456 again); and since 2026-12-23 the windows minimized to
   the Dock, `minimized`, listed and marked; `Tests/checks/full-screen-windows`),
   `MacSpaces` (the Mac's Spaces as the window server answers, read, and which
   desktop an app in full screen covers; pure, the same check), `SpaceReader`
