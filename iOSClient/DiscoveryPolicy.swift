@@ -136,20 +136,26 @@ enum DiscoveryPolicy {
 
     /// How a row's Mac is reachable: the one word at the end of its row.
     enum Method: Hashable {
-        case wired, wifi, direct
+        /// `ethernet`: the Mac's own Ethernet, reached over this device's Wi-Fi ("The Mac's Ethernet", below): a way a
+        /// session runs and moves (`pathPlan`), never a row's word nor the session's, which name this device's own link.
+        case wired, ethernet, wifi, direct
 
         var word: String {
             switch self {
             case .wired: return "Wired"
+            case .ethernet: return "Ethernet"
             case .wifi: return "Wi\u{2011}Fi"   // a non-breaking hyphen: never "Wi-" and "Fi" on two lines
             case .direct: return "Direct"
             }
         }
 
-        /// The order a session prefers its paths in (`pathPlan`): the cable over Wi-Fi over Direct.
+        /// The order a session prefers its paths in (`pathPlan`; Noah, 2026-12-22: "USB > Ethernet > Wi-Fi > Direct >
+        /// VPN"): the cable, the Mac's Ethernet, its Wi-Fi, Direct. A remote session (a VPN, the internet) is none of
+        /// these: it is only dialled while no row lists the Mac.
         var rank: Int {
             switch self {
-            case .wired: return 2
+            case .wired: return 3
+            case .ethernet: return 2
             case .wifi: return 1
             case .direct: return 0
             }
@@ -442,16 +448,163 @@ enum DiscoveryPolicy {
         session == network
     }
 
+    // MARK: The Mac's Ethernet
+
+    // A Mac on Ethernet and Wi-Fi at once is one row, and its Bonjour name resolves to the addresses of both, so a dial of
+    // the row took either: with Noah's Mac docked, his devices came in over its Wi-Fi 10 times and over its Ethernet 26
+    // times in six hours (2026-12-21). From this side the two look alike: the browser says on which of this device's
+    // interfaces the Mac is seen, never on which of the Mac's. So the Mac says it: the address of its Ethernet, while that is
+    // on the same network as its Wi-Fi, in its record (`e`, EthernetTXT, sealed for the devices paired with it). The device
+    // dials that address first, for a second, then the row as listed, and a session on the Mac's Wi-Fi moves to it
+    // (`pathPlan`). One radio then carries the picture instead of two on the same channel.
+
+    /// Where a network row's Mac is dialled on its own Ethernet: its address on the network (4 or 16 bytes), its link-local
+    /// IPv6 one when its record says one (`EthernetMisses.address` picks), the port, and this device's interface on that network.
+    struct EthernetDial: Hashable {
+        var address: [UInt8]
+        var link: [UInt8]? = nil
+        var port: UInt16
+        var interface: String
+    }
+
+    /// The dial of the Mac's Ethernet for a row, from the place its record says (nil for none: an older Mac, one with no
+    /// Ethernet beside its Wi-Fi, one not paired with this device): its address on the network, the port, and its link-local
+    /// address. Only on this device's own network, over an interface the
+    /// browser saw the Mac on: its own Ethernet adapter before its Wi-Fi (`networks`: this device's addresses with their
+    /// prefix lengths). So an address on another network is never dialled, wherever the record came from, nor one of this
+    /// device's own. Never for a Direct row, nor over peer-to-peer Wi-Fi.
+    static func ethernetDial(place: (address: [UInt8], port: UInt16, link: [UInt8]?)?, direct: Bool, interfaces: [Interface],
+                             networks: [(interface: String, address: [UInt8], prefix: Int)]) -> EthernetDial? {
+        guard !direct, let place, place.port > 0, !networks.contains(where: { $0.address == place.address }) else { return nil }
+        let own = interfaces.filter { !isPeerToPeer($0.name) }
+        let mine = own.filter { $0.type == .wiredEthernet } + own.filter { $0.type == .wifi }
+        let reached = mine.first { i in
+            networks.contains { $0.interface == i.name && sameNetwork($0.address, place.address, prefix: $0.prefix) }
+        }
+        return reached.map { EthernetDial(address: place.address, link: place.link, port: place.port, interface: $0.name) }
+    }
+
+    /// Whether two addresses of one kind share their first `prefix` bits (1 or more). Link-local ones never: every network
+    /// has the same.
+    static func sameNetwork(_ a: [UInt8], _ b: [UInt8], prefix: Int) -> Bool {
+        guard a.count == b.count, prefix > 0, prefix <= a.count * 8, !isLinkLocal(a), !isLinkLocal(b) else { return false }
+        for i in 0..<a.count {
+            let bits = min(8, max(0, prefix - i * 8))
+            let mask = UInt8(truncatingIfNeeded: 0xFF00 >> bits)
+            if a[i] & mask != b[i] & mask { return false }
+        }
+        return true
+    }
+
+    /// Whether `interface` is the USB cable to the Mac, for the order alone: it has no address yet, only link-local ones, or
+    /// this device's own as it shares its connection over the cable (172.20.10.1, Personal Hotspot over USB). Any other
+    /// address is a network's, so it is an Ethernet adapter. What pairs without a code asks more (`onCable`).
+    static func isUSB(_ interface: String, own: [(interface: String, address: [UInt8])]) -> Bool {
+        own.filter { $0.interface == interface }.allSatisfy { isLinkLocal($0.address) || $0.address == [172, 20, 10, 1] }
+    }
+
+    /// What a network row's Mac is dialled on first, by a tap, an automatic reconnect and every move to the network; the row
+    /// as listed is the fallback of each.
+    enum FirstDial: Equatable {
+        /// The USB cable (`dialInterface`).
+        case usb
+        /// The Mac's Ethernet (`EthernetDial`), over this device's adapter or its Wi-Fi.
+        case ethernet
+        /// This device's own Ethernet adapter, wherever the Mac answers there.
+        case adapter
+        /// The row as listed, the system picking.
+        case listed
+    }
+
+    /// `wired`: the row says Wired, and `usb`: over the cable (`isUSB`); `ethernet`: the Mac's Ethernet can be dialled, and
+    /// did not just fail to answer (`EthernetMisses.held`).
+    static func firstDial(wired: Bool, usb: Bool, ethernet: Bool) -> FirstDial {
+        if wired, usb { return .usb }
+        if ethernet { return .ethernet }
+        return wired ? .adapter : .listed
+    }
+
+    /// A dial of the Mac's Ethernet not ready within this long gives way to the row as listed: on the same network a session
+    /// is ready in milliseconds, and one whose first packet was lost sends the next after a second, by which time the row
+    /// answers. Never a connect that hangs.
+    static let ethernetWait = 1.0
+    /// A Mac's Ethernet that did not answer is not dialled first again for this long, so a network whose Wi-Fi cannot reach
+    /// its cables costs one second once, not at every connect. A session there still tries it now and then (`pathPlan`).
+    static let ethernetHold = 600.0
+
+    /// The Mac's Ethernets that did not answer this device, since Sill opened: how many times in a row, and when the last dial
+    /// started. One that answers is forgotten. The oldest goes past 16.
+    ///
+    /// Which of its two addresses is dialled: the link-local one first, what nearly every session at home has run on (300 of
+    /// 307 in one Mac's log): reached and answered on that link alone, and taken by no VPN. A network whose Wi-Fi does not
+    /// carry IPv6 to its cables never answers there, so the next try, and every second one, goes to the network's own address;
+    /// a place that answered there is dialled there first from then on.
+    struct EthernetMisses: Equatable {
+        struct Miss: Equatable {
+            var count: Int
+            var at: Double
+        }
+        private(set) var each: [EthernetDial: Miss] = [:]
+        private(set) var plain: Set<EthernetDial> = []
+
+        func address(_ dial: EthernetDial) -> [UInt8] {
+            let second = (each[dial]?.count ?? 0) % 2 == 1
+            return plain.contains(dial) == second ? dial.link ?? dial.address : dial.address
+        }
+        mutating func missed(_ dial: EthernetDial, at: Double) {
+            each[dial] = Miss(count: (each[dial]?.count ?? 0) + 1, at: at)
+            if each.count > 16, let oldest = each.min(by: { $0.value.at < $1.value.at }) { each[oldest.key] = nil }
+        }
+        mutating func answered(_ dial: EthernetDial) {
+            let atLink = address(dial) == dial.link
+            if plain.count > 16 { plain = [] }
+            if atLink { plain.remove(dial) } else if dial.link != nil { plain.insert(dial) }
+            each[dial] = nil
+        }
+        /// Whether a tap or a reconnect leaves it out now.
+        func held(_ dial: EthernetDial, now: Double) -> Bool { each[dial].map { now - $0.at < ethernetHold } ?? false }
+    }
+
+    /// The Mac's Ethernet of each network row that has one, by Bonjour name, and since when the row has said that very one
+    /// without a break.
+    struct EthernetSightings: Equatable {
+        var dial: [String: EthernetDial] = [:]
+        var since: [String: Double] = [:]
+    }
+
+    /// The sightings after the rows changed (or were looked at again) at `now`: another address, port or interface is another
+    /// sighting; a record made again with the same is not.
+    static func ethernetSightings(_ previous: EthernetSightings, rows: [(name: String, dial: EthernetDial?)], now: Double) -> EthernetSightings {
+        var next = EthernetSightings()
+        for row in rows {
+            guard let dial = row.dial, next.dial[row.name] == nil else { continue }
+            next.dial[row.name] = dial
+            next.since[row.name] = previous.dial[row.name] == dial ? previous.since[row.name] ?? now : now
+        }
+        return next
+    }
+
+    /// What a session runs on, for `pathPlan`: `route`, this device's own link, but for one over its Wi-Fi to the Mac's
+    /// Ethernet. `onEthernet`: it came in at the address the Mac's row says, or the Mac says it came in on its Ethernet
+    /// (`HostSettingsState.cameInOn`); `offered`: the row has said one this session, so there is another way than this one. A
+    /// Mac with Ethernet alone says none, and its sessions stay where they are.
+    static func pathRoute(_ route: Method?, onEthernet: Bool, offered: Bool) -> Method? {
+        route == .wifi && onEthernet && offered ? .ethernet : route
+    }
+
     // MARK: Following the best path
 
     // An established connection keeps the interface it was made on for life: TCP does not move.
     // Noah's tests on 2026-09-25: a session made over Wi-Fi stayed there after he plugged the cable
     // in, until he disconnected and connected again, and one over the cable, unplugged, hung a
     // while, fell to the connect screen and came back over Wi-Fi. A live session now follows the
-    // best path its Mac is reachable on, the cable over Wi-Fi over Direct (`Method.rank`), with the
+    // best path its Mac is reachable on, the cable over the Mac's Ethernet over its Wi-Fi over Direct
+    // (`Method.rank`), with the
     // make-before-break hand-over of the move from AWDL (StreamClient.followBestPath): up to the
-    // cable once the network browser has listed the Mac on it for `cableSettle`, down to Wi-Fi at
-    // once when the cable's path is gone. Never from Wi-Fi to Wi-Fi, never off a cable that works
+    // cable once the network browser has listed the Mac on it for `cableSettle`, or to the Mac's
+    // Ethernet once its row has said one for as long (since 2026-12-22), down to the network at
+    // once when the cable's path is gone, and to the Mac's Wi-Fi when its Ethernet has. Never from
+    // Wi-Fi to the same Wi-Fi, never off a cable that works
     // (a connection the Mac closed while the cable stays listed is made again over the cable),
     // never off a Direct session but to the network (`moveToNetwork`), never a remote session (the
     // plan keeps it where it is; `moveHome` brings it home once the network lists its Mac), and
@@ -473,6 +626,11 @@ enum DiscoveryPolicy {
     /// connection that has brought back no pong for this long has lost its path, whatever iOS says
     /// of it: a ping goes every 0.25 s, and over the cable its pong is back in 1–2 ms.
     static let pongSilence = 1.0
+    /// On the Mac's Ethernet, while its row still says one, a connection that has brought back no pong for this long has lost
+    /// it: the Mac's word that it went may be late or lost, and iOS cannot know (this device's own Wi-Fi is fine). Longer
+    /// than `pongSilence`, which counts once the word is there: this device's Wi-Fi can fall silent for a second or two by
+    /// itself. Half of what ends a session (the 6 s of StreamClient's liveness), which then never comes to it.
+    static let ethernetSilence = 3.0
     /// The longest wait between two moves up to one listing of the cable (`upWait`).
     static let upBackoffCap = 60.0
 
@@ -540,8 +698,9 @@ enum DiscoveryPolicy {
     struct PathInput: Equatable {
         /// ProcessInfo.systemUptime.
         var now: Double
-        /// The path the session runs on: its word (`sessionRoute`), and Direct while it is connected
-        /// over AWDL; nil when its path does not say, and then it never moves.
+        /// The path the session runs on: its word (`sessionRoute`), Direct while it is connected
+        /// over AWDL, and Ethernet over Wi-Fi to the Mac's (`pathRoute`); nil when its path does not say,
+        /// and then it never moves.
         var route: Method?
         /// The session's connection failed or closed.
         var dead = false
@@ -575,11 +734,24 @@ enum DiscoveryPolicy {
         /// moves only home, once the network lists its Mac (`moveHome`, docs/remote-bundle-plan.md
         /// §7), and its end is the remote reconnect's (StreamClient+Remote).
         var remote = false
+        /// The Mac's Ethernet as its row says it now (`EthernetSightings`): this device's interface to it and
+        /// since when, nil while the row says none, or none this device can dial.
+        var ethernet: String? = nil
+        var ethernetSince: Double? = nil
+        /// The sighting of it a move found to reach another Mac, or another launch of Sill (as `refusedCable`).
+        var refusedEthernet: Double? = nil
+        /// Dials of it in a row that did not answer, and when the last one started (`EthernetMisses`).
+        var ethernetFailures = 0
+        var lastEthernetMiss: Double? = nil
+        /// When this connection became the session's: the Mac's word on which of its links it came in on
+        /// (kind 16) comes right after, and a session on its Ethernet already is not moved there.
+        var sessionSince: Double? = nil
     }
 
     /// Why a session stays on its path, for the DEBUG console's "kept: …".
     enum Keep: Equatable {
         case routeUnknown, direct, remote, cable, cableUnlisted, wifi, cableSettling, upTooSoon, cableFailing, cableRefused, noWifi, downTooSoon, lost
+        case ethernet, ethernetUnlisted, ethernetSettling, ethernetTooSoon, ethernetFailing, ethernetRefused
 
         var text: String {
             switch self {
@@ -594,8 +766,14 @@ enum DiscoveryPolicy {
             case .cableFailing: return "the cable is up, but the last move to it did not complete; the next waits longer"
             case .cableRefused: return "the cable reaches another Mac, or another launch of Sill; not tried again until it is plugged in again"
             case .noWifi: return "the cable went away, and the Mac is not on Wi\u{2011}Fi"
-            case .downTooSoon: return "the cable went away, but the last move to Wi\u{2011}Fi was under 5 s ago"
+            case .downTooSoon: return "the path went away, but the last move off one was under 5 s ago"
             case .lost: return "Wi\u{2011}Fi's path is gone, and there is no cable"
+            case .ethernet: return "on the Mac's Ethernet"
+            case .ethernetUnlisted: return "on the Mac's Ethernet, which it no longer says it has; its pongs say it works"
+            case .ethernetSettling: return "the Mac's Ethernet appeared; waiting for it to settle"
+            case .ethernetTooSoon: return "the Mac's Ethernet is up, but the last move was under 5 s ago"
+            case .ethernetFailing: return "the Mac's Ethernet is up, but did not answer the last time; the next try waits longer"
+            case .ethernetRefused: return "the Mac's Ethernet reaches another Mac, or another launch of Sill; not tried again while it lasts"
             }
         }
     }
@@ -604,23 +782,31 @@ enum DiscoveryPolicy {
         /// Keep the session where it is, and look again at `recheckAt` (nil: when something changes).
         case stay(Keep, recheckAt: Double?)
         /// Dial the Mac on `interface` beside the session and hand the session over: up to the
-        /// cable with the fence, down to Wi-Fi without one (nothing on the old path comes back).
+        /// cable, or from Wi-Fi to the Mac's Ethernet (`.ethernet`), with the fence; down from the
+        /// cable, or from the Mac's Ethernet, without one (nothing on the old path comes back): to the
+        /// Mac's Ethernet while its row says one, else to its Wi-Fi.
         case moveTo(Method, interface: String)
         /// The connection is dead, and it ran over the cable: dial the Mac now, not after the
         /// reconnect's retry timer. Over the cable again on `interface` (`.wired`: the browser still
         /// lists it and nothing said its path went, so the Mac closed the connection, the row as
-        /// listed as the fallback, as a tap on a Wired row), or on Wi-Fi on `interface` (`.wifi`).
+        /// listed as the fallback, as a tap on a Wired row), or on the network on `interface` (the
+        /// Mac's Ethernet, else `.wifi`). Or it ran to the Mac's Ethernet, which the Mac no longer says it
+        /// has: on its Wi-Fi.
         case reconnectNow(Method, interface: String)
     }
 
     /// Whether the session connection's path is gone: it is dead, iOS says so (`pathReported`), or,
     /// over the cable, the network browser no longer lists the Mac on a wired interface and either
-    /// iOS hints it (`pathHinted`) or no pong has come back for `pongSilence`. A browser that stops
+    /// iOS hints it (`pathHinted`) or no pong has come back for `pongSilence`; or, on the Mac's
+    /// Ethernet, no pong has come back for that long since its row stopped saying one, or for
+    /// `ethernetSilence` while it still does. A browser that stops
     /// listing a working cable for a moment never takes the session off it: its pongs keep coming.
     static func pathGone(_ i: PathInput) -> Bool {
         if i.dead || i.pathReported { return true }
+        let silence = i.now - i.lastPong
+        if i.route == .ethernet { return silence >= (i.ethernet == nil ? pongSilence : ethernetSilence) }
         guard i.route == .wired, i.wired == nil else { return false }
-        return i.pathHinted || i.now - i.lastPong >= pongSilence
+        return i.pathHinted || silence >= pongSilence
     }
 
     /// What a live session does about its path now (Noah, 2026-09-25): move up to the cable, down to
@@ -637,17 +823,46 @@ enum DiscoveryPolicy {
     /// Wi-Fi. Nothing ever moves a session to Direct or off it (the reconnect and `moveToNetwork`
     /// do), from Wi-Fi to Wi-Fi, or off a cable that works, and nothing here moves a remote session
     /// (`remote`), whatever its path says.
+    ///
+    /// The Mac's Ethernet (2026-12-22) is a path between the two. Up to it from the Mac's Wi-Fi, once the row has said it
+    /// for `cableSettle` (and the session has run as long, or the last move down is as old), `pathHysteresis` after the last
+    /// move up and `upWait` after dials of it that did not answer; a cable on its way goes first, one that fails or is
+    /// refused leaves it its turn. From it up to the cable, as from Wi-Fi. Down from the cable to it, rather than to
+    /// Wi-Fi, unless it failed or was refused. Down from it to the Mac's Wi-Fi once its path is gone (`pathGone`), not
+    /// within `pathHysteresis` of the last move down; not when this device's own path went, which no other address of the
+    /// Mac's helps. A dead connection on it is made again on the Mac's Wi-Fi at once only when the Mac no longer says it has
+    /// Ethernet; while it does, the Mac closed it, and it ends as one on Wi-Fi does (the reconnect dials the row).
     static func pathPlan(_ i: PathInput) -> PathPlan {
         if i.remote { return .stay(.remote, recheckAt: nil) }
         guard let route = i.route else { return .stay(.routeUnknown, recheckAt: nil) }
         if route == .direct { return .stay(.direct, recheckAt: nil) }
+        if route == .ethernet, pathGone(i) { return offEthernet(i) }
+        // Up: the cable, then the Mac's Ethernet, each only over a lesser path.
+        var cable: PathPlan?
         if !i.dead, Method.wired.rank > route.rank, let wired = i.wired, let since = i.wiredSince {
-            if since == i.refusedCable { return .stay(.cableRefused, recheckAt: nil) }
-            let settled = max(since, i.lastDown ?? since) + cableSettle
-            let due = max(settled, (i.lastUp ?? -.infinity) + upWait(failures: i.upFailures))
-            if i.now >= due { return .moveTo(.wired, interface: wired) }
-            return .stay(due > settled ? (i.upFailures > 0 ? .cableFailing : .upTooSoon) : .cableSettling, recheckAt: due)
+            if since == i.refusedCable {
+                cable = .stay(.cableRefused, recheckAt: nil)
+            } else {
+                let settled = max(since, i.lastDown ?? since) + cableSettle
+                let due = max(settled, (i.lastUp ?? -.infinity) + upWait(failures: i.upFailures))
+                if i.now >= due { return .moveTo(.wired, interface: wired) }
+                cable = .stay(due > settled ? (i.upFailures > 0 ? .cableFailing : .upTooSoon) : .cableSettling, recheckAt: due)
+            }
         }
+        let cableComes = cable != nil && i.upFailures == 0 && i.wiredSince != i.refusedCable
+        if !i.dead, !i.pathReported, !cableComes, Method.ethernet.rank > route.rank, let up = ethernetPlan(i) {
+            guard case .stay(let why, let at) = up else { return up }
+            // Beside a cable that fails or was refused: its reason, and whichever is due first.
+            guard case .stay(let first, let due)? = cable else { return .stay(why, recheckAt: at) }
+            return .stay(first, recheckAt: [due, at].compactMap { $0 }.min())
+        }
+        if route == .ethernet {
+            // Its silence is watched, beside a cable on its way, that fails or was refused too: whichever look comes first.
+            let look = i.lastPong + (i.ethernet == nil ? pongSilence : ethernetSilence)
+            guard case .stay(let first, let due)? = cable else { return .stay(i.ethernet == nil ? .ethernetUnlisted : .ethernet, recheckAt: look) }
+            return .stay(first, recheckAt: min(due ?? look, look))
+        }
+        if let cable { return cable }
         let gone = pathGone(i)
         if route == .wifi { return .stay(gone ? .lost : .wifi, recheckAt: nil) }
         guard gone else {
@@ -656,12 +871,36 @@ enum DiscoveryPolicy {
             return .stay(.cable, recheckAt: nil)
         }
         if i.dead, !i.pathReported, let wired = i.wired { return .reconnectNow(.wired, interface: wired) }
-        guard let wifi = i.wifi else { return .stay(.noWifi, recheckAt: nil) }
-        if i.dead { return .reconnectNow(.wifi, interface: wifi) }
+        // Down: the Mac's Ethernet while it is said, and answered when last dialled, else its Wi-Fi.
+        let ethernet = i.ethernetFailures == 0 && i.ethernetSince != i.refusedEthernet ? i.ethernet : nil
+        guard let interface = ethernet ?? i.wifi else { return .stay(.noWifi, recheckAt: nil) }
+        let next: Method = ethernet == nil ? .wifi : .ethernet
+        if i.dead { return .reconnectNow(next, interface: interface) }
         if let last = i.lastDown, i.now < last + pathHysteresis {
             return .stay(.downTooSoon, recheckAt: last + pathHysteresis)
         }
+        return .moveTo(next, interface: interface)
+    }
+
+    /// The Mac's Ethernet, a session's path, is gone (`pathGone`): to its Wi-Fi.
+    private static func offEthernet(_ i: PathInput) -> PathPlan {
+        // This device's own Wi-Fi went: nothing of the Mac's is nearer. (Checked first: a report stands for a dead one too.)
+        guard !i.pathReported, let wifi = i.wifi else { return .stay(.lost, recheckAt: nil) }
+        if i.dead { return i.ethernet == nil ? .reconnectNow(.wifi, interface: wifi) : .stay(.lost, recheckAt: nil) }
+        if let last = i.lastDown, i.now < last + pathHysteresis { return .stay(.downTooSoon, recheckAt: last + pathHysteresis) }
         return .moveTo(.wifi, interface: wifi)
+    }
+
+    /// Up from the Mac's Wi-Fi to its Ethernet: the move, or why not yet and when to look again; nil while its row says none.
+    private static func ethernetPlan(_ i: PathInput) -> PathPlan? {
+        guard let interface = i.ethernet, let since = i.ethernetSince else { return nil }
+        if since == i.refusedEthernet { return .stay(.ethernetRefused, recheckAt: nil) }
+        let settled = max(since, i.lastDown ?? since, i.sessionSince ?? since) + cableSettle
+        let afterUp = (i.lastUp ?? -.infinity) + pathHysteresis
+        let afterMiss = i.ethernetFailures > 0 ? (i.lastEthernetMiss ?? -.infinity) + upWait(failures: i.ethernetFailures) : -.infinity
+        let due = max(settled, afterUp, afterMiss)
+        if i.now >= due { return .moveTo(.ethernet, interface: interface) }
+        return .stay(due == settled ? .ethernetSettling : due == afterMiss ? .ethernetFailing : .ethernetTooSoon, recheckAt: due)
     }
 
     // MARK: After the background, and a Mac whose row stays listed (issue #69)
@@ -912,6 +1151,11 @@ enum DiscoveryPolicy {
     struct RowRecord: Hashable {
         var tag: String?
         var door: HomeDoor
+        /// The Mac's version of Sill (`v`, VersionTXT.shown, #496): nil from a Mac before 0.7.1, or a value not in its form.
+        var version: String? = nil
+        /// Where the Mac's Ethernet answers (`e`, EthernetTXT), as it is in the record: sealed for the devices paired with that
+        /// Mac, under this record's tag.
+        var ethernet: String? = nil
     }
 
     /// What a kept record belongs to (`rowRecords`): one browser's result for one service.
@@ -1036,6 +1280,16 @@ enum DiscoveryPolicy {
         /// No `p`: the Mac's Sill is from before pairing at home, and this build (a Release one, or
         /// one that has seen that Mac over TLS) dials no plain door. Nothing is dialed.
         case updateSill
+
+        /// The word says how the device reaches the Mac ("Wired", "Wi‑Fi", "Direct"), so the Mac's version goes beside it
+        /// (#496, VersionTXT.beside); never beside "Not paired" or "Update Sill".
+        var saysRoute: Bool {
+            switch self {
+            case .method(let m): return m != nil
+            case .pairsOverCable: return true
+            case .notPaired, .openDoor, .updateSill: return false
+            }
+        }
 
         /// The word at the end of the row.
         var word: String? {
@@ -1567,6 +1821,11 @@ enum DiscoveryPolicy {
         /// what VoiceOver says for the viewfinder.
         static func cardTitle(mac: String) -> String { "Pair with \(mac)" }
         static func typeCode(mac: String) -> String { "Type the code \(mac) shows." }
+        /// Under the typed path's line while the code field is not being typed in (#502, #515): a Mac nobody can
+        /// see shows its code only to the cable or to Screen Sharing with the Mac's switch on.
+        static func cantSeeScreen(mac: String, device: String) -> String {
+            "Can\u{2019}t see \(mac)\u{2019}s screen? Connect this \(device) to it with a cable, or turn on Show the pairing window to screen sharing in Sill\u{2019}s Settings \u{203A} Devices on the Mac."
+        }
         static func viewfinderCaption(mac: String) -> String { "Point at the code on \(mac)" }
         static func viewfinderLabel(mac: String) -> String { "Camera. Point it at the code on \(mac)." }
         /// Pair This iPad… over a session at home that needs no pairing (the Settings panel's
@@ -1626,3 +1885,4 @@ enum DiscoveryPolicy {
         static func noAnswer(mac: String) -> String { "\(mac) didn\u{2019}t answer. Check that Sill is open on it, then tap it again." }
     }
 }
+

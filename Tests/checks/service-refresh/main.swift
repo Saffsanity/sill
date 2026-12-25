@@ -109,10 +109,14 @@ func has(_ text: String, _ piece: String, _ what: String) { check(text.contains(
 
 has(server, "serviceNameAndType != nil && (onListenerFailed != nil || (testHost && serviceIsTest && Self.testRegistration != nil))",
     "the refresh runs in Sill.app and on a test host that asks, never in the CLI")
+// The removal's lines after #542's names (build-b): a rename's old registration going returns first, so it starts
+// no refresh; any other removal feeds it.
 has(server, """
     registered(name)
     if !serviceIsTest { onServiceRegistered?(name) }
-    } else if case .remove = change {
+    } else if case .remove(let endpoint) = change {
+    // A rename's old registration going is no loss of the new one.
+    if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
     registrationRemoved()
     if !serviceIsTest { onServiceRegistered?(nil) }
     """, "a registration and a removal feed the refresh, and reach the status as before (never a test one's)")

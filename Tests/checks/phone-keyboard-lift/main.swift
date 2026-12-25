@@ -322,5 +322,81 @@ for rule in grid {
     check("grid (\(lifts) placements): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
 }
 
+// MARK: - The iPhone Duo's cover upright: rows that reach past the camera's column (Noah, 2026-12-20)
+//
+// On the cover the rows under the picture reach into the camera's column below what iOS keeps of it (the
+// simulator's box, 170 pt). A keyboard that lifts them keeps them there while they stay below it; one that would
+// lift any of them up beside it places every row as without the column (`layout` the arrangement narrowed) until
+// it goes, so nothing is ever drawn beside the camera or the clock.
+
+let coverSize = CGSize(width: 466, height: 678)
+/// Whether two rects share any area (a row against the column's foot or side does not).
+func hits(_ a: CGRect, _ b: CGRect) -> Bool { let i = a.intersection(b); return !i.isNull && i.width > 0.0001 && i.height > 0.0001 }
+let wide = L(size: coverSize, column: L.Column(width: 84, takenTo: 170))
+func clear(_ k: K) -> Bool {
+    let taken = wide.column!.taken(in: coverSize)
+    let rows = (k.tucked ? [k.row1, k.keys, k.trackpad, k.drawer] : [k.row1, k.strip, k.menus, k.keys, k.trackpad, k.drawer])
+        + k.buttons + k.caps + k.dim + [k.ruler]
+    return rows.allSatisfy { !hits($0, taken) }
+}
+let rest = K(wide, glass: nil, tuck: false)
+check("the cover, no keyboard: the rows to the edge, nothing moved", unmoved(rest) && rest.layout == wide && rest.row1.width == 438 && clear(rest))
+let low = K(wide, glass: 378, tuck: false)
+check("the cover, a keyboard lifting the rows 74 pt (row 1 to 186, below the clock's box): still to the edge",
+      low.lift == 74 && low.row1.minY == 186 && low.layout == wide && low.row1.width == 438 && low.keys.width == 438 && clear(low))
+let high = K(wide, glass: 350, tuck: false)
+check("the cover, a keyboard lifting them 102 pt (row 1 to 158, beside the box): every row as without the column",
+      high.lift == 102 && high.row1.minY == 158 && high.layout == wide.narrowed && high.row1.width == 354 && high.strip.width == 370
+      && high.keys.width == 354 && high.trackpad.width == 354 && high.buttons[4].maxX == 368 && clear(high))
+check("the cover, lifted beside the box: the same placement as without the column at all",
+      { let n = K(L(size: CGSize(width: 382, height: 678)), glass: 350, tuck: false)
+        return high.row1 == n.row1 && high.strip == n.strip && high.keys == n.keys && high.trackpad == n.trackpad && high.drawer == n.drawer }())
+let tuckLow = K(wide, glass: 300, tuck: true)
+check("the cover, thumbnails tucked, lifted 80 (row 1 to 180): to the edge", tuckLow.tucked && tuckLow.lift == 80 && tuckLow.layout == wide && clear(tuckLow))
+let tuckHigh = K(wide, glass: 280, tuck: true)
+check("the cover, thumbnails tucked, lifted 100 (row 1 to 160): as without the column", tuckHigh.lift == 100 && tuckHigh.layout == wide.narrowed && clear(tuckHigh))
+// Taken to 300: row 1 (260) as before, the strip (326) to the edge. A lift of 32 takes the strip to 294, beside it.
+let mixed = L(size: coverSize, column: L.Column(width: 84, takenTo: 300))
+let mixedLift = K(mixed, glass: 420, tuck: false)
+check("taken to 300, the strip lifted to 294: every row as without the column",
+      mixedLift.lift == 32 && mixedLift.strip.minY == 294 && mixedLift.layout == mixed.narrowed && mixedLift.strip.width == 370)
+check("the cover's dim, lifted: never beside the box, never over row 1",
+      low.dim.allSatisfy { !hits($0, wide.column!.taken(in: coverSize)) && !hits($0, low.row1) }
+      && low.dim.contains(CGRect(x: 382, y: 170, width: 84, height: 16)))
+
+let cGrid = [Rule("nothing drawn beside what iOS keeps of the column, whatever the keyboard"),
+             Rule("the rows to the edge while every one stays below it; else every row as without the column"),
+             Rule("the lift as without the column (it depends on no width)")]
+var cLifts = 0
+for t in stride(from: CGFloat(0), through: 700, by: 10) {
+    let l = L(size: coverSize, column: L.Column(width: 84, takenTo: t))
+    for glass in stride(from: CGFloat(150), through: 700, by: 4) {
+        for tuck in [false, true] {
+            cLifts += 1
+            let k = K(l, glass: glass, tuck: tuck)
+            let at = "taken to \(Int(t)), the keyboard at \(Int(glass))\(tuck ? ", tucked" : "")"
+            let taken = l.column!.taken(in: coverSize)
+            let rows = (k.tucked ? [k.row1, k.keys, k.trackpad, k.drawer] : [k.row1, k.strip, k.menus, k.keys, k.trackpad, k.drawer])
+                + k.buttons + k.caps + k.dim + [k.ruler]
+            cGrid[0].expect(rows.allSatisfy { !hits($0, taken) }, at)
+            let asIs = K(l.narrowed, glass: glass, tuck: tuck)
+            // The rows as the arrangement with the column would place them for this lift.
+            let keysTop = k.tucked ? l.strip.minY : l.keys.minY
+            let keysY = keysTop - k.lift
+            let padTop = k.tucked || k.lift > 0 ? keysY + L.capHeight + L.rowGap : l.trackpad.minY
+            var wideRows = [shifted(l.row1, -k.lift), CGRect(x: l.keys.minX, y: keysY, width: l.keys.width, height: l.keys.height),
+                            CGRect(x: l.trackpad.minX, y: padTop, width: l.trackpad.width, height: max(0, coverSize.height - L.bottom - padTop)),
+                            shifted(l.drawer, -k.lift)]
+            if !k.tucked { wideRows += [shifted(l.strip, -k.lift), shifted(l.menus, -k.lift)] }
+            let intrudes = wideRows.contains { hits($0, taken) }
+            cGrid[1].expect(k.layout == (intrudes ? l.narrowed : l), at)
+            cGrid[2].expect(k.lift == asIs.lift && k.row1.minY == asIs.row1.minY && k.keys.minY == asIs.keys.minY, at)
+        }
+    }
+}
+for rule in cGrid {
+    check("the cover's grid (\(cLifts) placements): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
+}
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

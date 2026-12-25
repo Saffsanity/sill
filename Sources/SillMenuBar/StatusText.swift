@@ -12,6 +12,8 @@ struct StatusPresentation: Equatable {
         var symbol: String
         var title: String
         var detail: String?
+        /// The title's lines at most (a file's name with what became of it takes two).
+        var lines = 1
     }
 
     /// Something that needs the user, shown in the menu with an orange warning.
@@ -22,6 +24,8 @@ struct StatusPresentation: Equatable {
             case showGeneral
             /// System Settings on this page: something of macOS's or another app's is in the way (StallRun).
             case openSystemSettings(URL)
+            /// Settings › Streaming, where Sill Camera's line says what to do.
+            case showStreaming
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
             /// a window opened on the Mac, asked by that device (its paired-style name).
             case pairingRequest(name: String, showing: Bool)
@@ -43,6 +47,8 @@ struct StatusPresentation: Equatable {
     var virtualDisplayNote: String
     /// Under the menu's Virtual Desktop item (phase 2b): off, on, shown on a device, or why it cannot be made.
     var virtualDesktopNote: String
+    /// Under the menu's Direct Wireless Connection item: what it does and costs, or that it rests (DirectWirelessWords).
+    var directWirelessNote = DirectWirelessWords.menuSubtitle(resting: false)
     var tooltip: String
     var accessibilityLabel: String
     /// The name devices see this Mac as, once Bonjour has registered it.
@@ -55,6 +61,22 @@ struct StatusPresentation: Equatable {
     /// Every connected device is away from home, so the away quality is the target: the menu's
     /// Quality subtitle says so (docs/remote-bundle-plan.md §5.7).
     var away = false
+    /// The devices the menu's Send Files to ‹device›… offers files to (the host's FilesMenu.targets), each by
+    /// its short name.
+    var fileTargets: [HostStatusSnapshot.FileTarget] = []
+    /// Each transfer either way, in the card under the devices (FilesMenu.title and detail), in the order they began;
+    /// one that ended for FilesMenu.endShownFor. Never in the log's "Status:" lines (a file's name).
+    var files: [Row] = []
+    /// Stop Transfer under the card, one for each transfer running.
+    var fileStops: [FileStop] = []
+    /// Show in Finder under the card: the files from devices the card says were received.
+    var fileReveal: [URL] = []
+
+    struct FileStop: Equatable {
+        var id: ObjectIdentifier
+        var toDevice: Bool
+        var title: String
+    }
 }
 
 /// Whether Sill holds its two permissions, as last read.
@@ -72,11 +94,14 @@ enum StatusText {
     /// `now`: the clock the menu's items that last a while are judged by (fixed in the previews).
     /// `virtualDesktopOn`: the Virtual Desktop's switch (HostConfig.virtualDesktop), for its menu item's subtitle.
     static func present(snapshot s: HostStatusSnapshot, permissions: PermissionState,
-                        startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false) -> StatusPresentation {
+                        startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false,
+                        camera: CameraExtensionState = .off(installed: false), pairingWindowShown: Bool = false) -> StatusPresentation {
         let (header, explanation) = headline(s, permissions, startupError, hasCoordinator)
         // A device recording the stream (#284) is said first, whatever else the headline says (test
         // pattern mode and Screen Recording off included): the one thing #284 asks the Mac to say.
-        let notes = [recordingSubtitle(s), explanation].compactMap { $0 }
+        // A device's microphone that Sill Microphone hears comes next (docs/microphone-plan.md §8): the Mac's person
+        // sees whose microphone an app on this Mac records from.
+        let notes = [recordingSubtitle(s), microphoneSubtitle(s), explanation].compactMap { $0 }
         let subtitle = notes.isEmpty ? nil : notes.joined(separator: " ")
 
         var attention: [StatusPresentation.Attention] = []
@@ -104,7 +129,7 @@ enum StatusText {
                                    action: .showRemoteAccess))
         }
         // Pairing at home (docs/home-pairing-plan.md §6.4).
-        let request = pairingRequest(s.remote, now: now)
+        let request = pairingRequest(s.remote, now: now, windowShown: pairingWindowShown)
         if let request { attention.append(request) }
         if let at = s.remote?.olderDeviceAt, now.timeIntervalSince(at) < olderDeviceShownFor {
             attention.append(.init(title: "An iPhone or iPad Needs Sill Updated", subtitle: "It tried to connect with an older Sill.",
@@ -129,12 +154,18 @@ enum StatusText {
                                    action: URL(string: StallRun.settings).map { .openSystemSettings($0) } ?? StatusPresentation.Attention.Action.none))
         }
 
+        // Sill Camera, which macOS did not start (docs/camera-plan.md §25).
+        let cameraNotice = CameraExtensionPolicy.menuNotice(camera)
+        if let cameraNotice {
+            attention.append(.init(title: cameraNotice.title, subtitle: cameraNotice.subtitle, action: .showStreaming))
+        }
+
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
-        // waiting to pair, a closed home door, a firewall that blocks Sill and something that holds every
-        // connection need the user too; an older device is only news.
+        // waiting to pair, a closed home door, a firewall that blocks Sill, something that holds every
+        // connection and a Sill Camera that didn't start need the user too; an older device is only news.
         let glyph: StatusGlyph.State
         if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
-            || firewallBlocks != nil || stalls
+            || firewallBlocks != nil || stalls || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
         } else if s.stream != nil {
@@ -149,12 +180,55 @@ enum StatusText {
         if case .advertising(let n) = s.network { name = n }
 
         return StatusPresentation(glyph: glyph, header: header, subtitle: subtitle,
-                                  source: sourceRow(s), devices: s.devices.map(deviceRow), attention: attention,
+                                  source: sourceRow(s), devices: s.devices.flatMap { [deviceRow($0)] + cameraRow($0) }, attention: attention,
                                   virtualDisplayNote: virtualDisplayNote(s),
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
+                                  directWirelessNote: DirectWirelessWords.menuSubtitle(resting: s.directResting),
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
-                                  canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away)
+                                  canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
+                                  fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
+                                  files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
+    }
+
+    /// The transfers as the menu says them, each device by its short name.
+    private static func shownTransfers(_ s: HostStatusSnapshot) -> [(id: ObjectIdentifier, transfer: FilesMenu.Transfer)] {
+        s.fileActivity.map { a in
+            var t = a.transfer
+            t.device = shortName(t.device)
+            return (a.id, t)
+        }
+    }
+
+    /// The card's line for each transfer: an arrow up to a device, down from one; a check at its end, a warning when
+    /// it stopped.
+    static func fileRows(_ s: HostStatusSnapshot) -> [StatusPresentation.Row] {
+        shownTransfers(s).map { id, t in
+            let symbol: String
+            switch t.state {
+            case .waiting, .moving: symbol = t.way == .toDevice ? "arrow.up.circle" : "arrow.down.circle"
+            case .done: symbol = "checkmark.circle"
+            case .stopped: symbol = "exclamationmark.circle"
+            }
+            return StatusPresentation.Row(id: "file-\(id.hashValue)-\(t.way == .toDevice ? "to" : "from")",
+                                          symbol: symbol, title: FilesMenu.title(t), detail: FilesMenu.detail(t), lines: 2)
+        }
+    }
+
+    /// Stop Transfer for each transfer running (which one, with several).
+    static func fileStops(_ s: HostStatusSnapshot) -> [StatusPresentation.FileStop] {
+        let running = shownTransfers(s).filter { !$0.transfer.isOver }
+        return running.map { id, t in
+            .init(id: id, toDevice: t.way == .toDevice, title: FilesMenu.stopTitle(t, several: running.count > 1))
+        }
+    }
+
+    /// The files kept from devices that the card says were received.
+    static func fileReveal(_ s: HostStatusSnapshot) -> [URL] {
+        s.fileActivity.flatMap { a -> [URL] in
+            guard a.transfer.way == .fromDevice, a.transfer.state == .done, let folder = a.transfer.folder else { return [] }
+            return a.transfer.names.map { folder.appendingPathComponent($0) }
+        }
     }
 
     /// "iPad Wants to Pair", for 5 minutes after a device's ask (the host ends it sooner: when the
@@ -162,16 +236,21 @@ enum StatusText {
     /// window is up, "Click to show a code." when the ask limits kept one from opening, the unlock
     /// line when this Mac was locked. Sentences with a full stop, as every attention subtitle is.
     /// Never for an ask from this Mac itself (the host sets none).
-    private static func pairingRequest(_ r: RemoteStatus?, now: Date) -> StatusPresentation.Attention? {
+    /// While the pairing window is hidden from screen sharing (Settings › Devices' switch off), "Hidden from screen
+    /// sharing." follows the first two (PairingWindowSharing.requestNote).
+    private static func pairingRequest(_ r: RemoteStatus?, now: Date, windowShown: Bool) -> StatusPresentation.Attention? {
         guard let request = r?.pairingRequest, now.timeIntervalSince(request.at) < RemoteStatus.PairingRequest.shownFor else { return nil }
-        let short = shortName(request.name)
-        let subtitle: String
+        // The device by its own name in quotes, else its model's word (DeviceNames.asker).
+        let asker = request.asker ?? shortName(request.name)
+        var subtitle: String
         switch request.reason {
         case "showing": subtitle = "A code is showing."
-        case "locked": subtitle = "Unlock this Mac, then tap it on the \(short) again."
+        case "locked": subtitle = DeviceNames.askLockedLine(asker)
         default: subtitle = "Click to show a code."
         }
-        return .init(title: "\(short) Wants to Pair", subtitle: subtitle,
+        let note = request.reason == "locked" ? nil : PairingWindowSharing.requestNote(switchOn: windowShown)
+        if let note { subtitle += " " + note }
+        return .init(title: DeviceNames.askTitle(asker), subtitle: subtitle,
                      action: .pairingRequest(name: request.name, showing: request.reason == "showing"))
     }
 
@@ -234,10 +313,10 @@ enum StatusText {
         }
         let count = s.devices.count
         if count > 0 {
-            let who = count == 1 ? (s.devices[0].name.map(shortName) ?? "a Device") : "\(count) Devices"
+            let who = count == 1 ? (shortName(s.devices[0]) ?? "a Device") : "\(count) Devices"
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
             if s.stream != nil { return ("Streaming to \(who)", s.offConsoleView ? offConsoleViewSubtitle : nil) }
-            let connected = count == 1 ? (s.devices[0].name.map(shortName) ?? "Device") : "\(count) Devices"
+            let connected = count == 1 ? (shortName(s.devices[0]) ?? "Device") : "\(count) Devices"
             // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
             // stopped (CaptureRestart): what Sill does about it, else the usual ask.
             let pick = recordingSubtitle(s) == nil ? "Pick a window on the device to start streaming." : nil
@@ -259,14 +338,30 @@ enum StatusText {
         let recording = s.devices.filter(\.recording)
         switch recording.count {
         case 0: return nil
-        case 1: return "\(recording[0].name.map(shortName) ?? "A device") is recording the stream."
+        case 1: return "\(shortName(recording[0]) ?? "A device") is recording the stream."
         default: return "\(recording.count) devices are recording the stream."
         }
+    }
+
+    /// Under the header while a device's microphone is Sill Microphone's input (`Device.microphone`): "Sill
+    /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
+    static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
+        guard let d = s.devices.first(where: \.microphone) else {
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+        }
+        return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
     }
 
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
         if case .failed = n { return true }
         return false
+    }
+
+    /// A session's header name (DeviceNames.short): "iPad" from its model description "iPad (iPad14,1)", a
+    /// chosen name whole ("Kitchen iPad", "Noah (work)"); nil before it has one.
+    static func shortName(_ d: HostStatusSnapshot.Device) -> String? {
+        guard let name = d.name else { return nil }
+        return d.model == nil ? shortName(name) : DeviceNames.short(name, model: d.model)
     }
 
     /// "iPad" from "iPad (iPad14,1)".
@@ -348,9 +443,10 @@ enum StatusText {
     /// doing comes first: "Recording · 118 fps · …" while it records the stream (#284).
     private static func deviceRow(_ d: HostStatusSnapshot.Device) -> StatusPresentation.Row {
         let name = d.name ?? d.endpoint
-        let symbol = name.localizedCaseInsensitiveContains("iphone") ? "iphone" : "ipad"
+        let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
         if d.recording { parts.append("Recording") }
+        if d.microphone { parts.append(MicrophoneSetup.Copy.rowWord) }
         if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
         } else if let fps = d.fps, let age = d.frameAgeMs, let rtt = d.rttMs {
@@ -359,6 +455,15 @@ enum StatusText {
         if let route = routeWord(d) { parts.append(route) }
         return StatusPresentation.Row(id: String(describing: d.id), symbol: symbol, title: name,
                                       detail: parts.isEmpty ? nil : parts.joined(separator: " · "))
+    }
+
+    /// The camera line under the device whose camera an app on this Mac uses through Sill Camera (docs/camera-plan.md
+    /// §11): "Camera: FaceTime" over "iPad’s camera" ("Camera: In Use" when Sill Camera cannot name the app).
+    private static func cameraRow(_ d: HostStatusSnapshot.Device) -> [StatusPresentation.Row] {
+        guard let app = d.camera else { return [] }
+        return [StatusPresentation.Row(id: "camera \(String(describing: d.id))", symbol: "video.fill",
+                                       title: CameraExtensionPolicy.Copy.cardTitle(app: app),
+                                       detail: CameraExtensionPolicy.Copy.cardDetail(device: shortName(d.name ?? d.endpoint)))]
     }
 
     /// A device's link that does not keep up, as its row says it: behind, "3 fps, the link can’t carry
@@ -394,6 +499,7 @@ enum StatusText {
     private static func word(_ route: ClientLink.Route) -> String {
         switch route {
         case .wired: return "Wired"
+        case .ethernet: return "Ethernet"
         case .wifi: return "Wi\u{2011}Fi"
         case .direct: return "Direct"
         }

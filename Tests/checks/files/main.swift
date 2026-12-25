@@ -36,8 +36,9 @@ struct RNG {
 check(StreamMessageKind.fileChunk.rawValue == 34 && StreamMessageKind(rawValue: 34) == .fileChunk, "kind 34 is fileChunk (#66's number)")
 check(StreamMessageKind.fileTransfer.rawValue == 49 && StreamMessageKind(rawValue: 49) == .fileTransfer, "kind 49 is fileTransfer")
 check(header(34)?.kind == .fileChunk && header(49)?.kind == .fileTransfer, "both headers parse")
-check([35, 36, 37, 38, 39, 40, 41, 42, 48].allSatisfy { StreamMessageKind(rawValue: $0) == nil && header($0)?.kind == .unknown },
-      "35 to 42 stay #66's and 48 the microphone's: not this build's")
+check([35, 36, 37, 38, 39, 40, 41, 42].allSatisfy { StreamMessageKind(rawValue: $0) == nil && header($0)?.kind == .unknown },
+      "35 to 42 stay #66's: not this build's")
+check(header(48)?.kind == .microphone, "48 is the microphone's, never a file's")
 
 // MARK: - Kind 34: #66's layout, byte for byte
 
@@ -74,11 +75,15 @@ eq(json(FileTransfer.done(transfer: 5, kept: ["a.pdf", "b"], place: "Downloads �
    #"{"kept":["a.pdf","b"],"op":"done","place":"Downloads › Sill","transfer":5}"#, "a done")
 eq(json(FileTransfer.cancel(transfer: 5, reason: .stalled)), #"{"op":"cancel","reason":"stalled","transfer":5}"#, "a cancel")
 eq(json(FileTransfer.pick(transfer: 5)), #"{"op":"pick","transfer":5}"#, "a pick")
-eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick"], "the seven ops")
+eq(json(FileTransfer.picking(transfer: 5, inPicture: true)), #"{"inPicture":true,"op":"picking","transfer":5}"#, "the pick's panel, in the picture")
+eq(json(FileTransfer.picking(transfer: 5, inPicture: false)), #"{"inPicture":false,"op":"picking","transfer":5}"#, "the pick's panel, on the Mac alone")
+check(!json(FileTransfer.pick(transfer: 5)).contains("inPicture"), "inPicture nowhere else")
+eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick", "picking", "syncList", "syncPlan", "syncAsk"],
+   "the eight ops and the Sill Folder's three (Tests/checks/folder-sync)")
 eq(FileReason.allCases.map(\.rawValue), ["off", "notPaired", "locked", "busy", "tooMany", "tooBig", "noRoom", "rate", "declined",
                                          "noAnswer", "stalled", "damaged", "lost", "cantSave", "cantRead", "nothingChosen", "background",
-                                         "cancelled"],
-   "the eighteen reasons")
+                                         "cancelled", "dark", "tookTooLong"],
+   "the twenty reasons")
 for op in FileOp.allCases {
     let t = FileTransfer(op: op.rawValue, transfer: 1)
     check(FileTransfer.parse(t.payload ?? Data()) == t && FileTransfer.parse(t.payload ?? Data())?.knownOp == op, "\(op) round-trips")
@@ -833,6 +838,17 @@ func inc(_ phase: IncomingFiles.Phase, names: [String] = ["IMG_1204.heic"], tota
 }
 eq(DC.incomingTitle(inc(.picking, names: [], total: 0), mac: "Mac mini", device: "iPad"), "Choose files on Mac mini", "Get Files waiting for the Mac's panel")
 eq(DC.incomingAnnouncement(inc(.picking, names: [], total: 0), mac: "Mac mini", device: "iPad"), "Choose files on Mac mini.", "and so announced")
+var pickInPicture = inc(.picking, names: [], total: 0)
+check(!pickInPicture.inPicture, "in the picture only once the Mac says so")
+pickInPicture.inPicture = true
+eq(DC.incomingTitle(pickInPicture, mac: "Mac mini", device: "iPad"), "Choose the files on Mac mini’s picture", "the panel in the picture")
+eq(DC.incomingAnnouncement(pickInPicture, mac: "Mac mini", device: "iPad"), "Choose the files on Mac mini’s picture.", "and so announced")
+eq(DC.incomingTitle(inc(stop("tookTooLong", byPeer: true)), mac: "Mac mini", device: "iPad"),
+   "Nobody chose files on Mac mini for 3 minutes, so it stopped asking.", "nobody used the panel")
+check(DC.incomingEndShown(inc(stop("tookTooLong", byPeer: true))) && DC.incomingEndShown(inc(stop("tookTooLong"))) && DC.incomingEndShown(inc(stop("nothingChosen", byPeer: true))),
+      "a pick's end always shows")
+check(DC.incomingWarns(inc(stop("tookTooLong", byPeer: true))) && !DC.incomingWarns(inc(stop("nothingChosen", byPeer: true))),
+      "nothing chosen is the person's own Cancel, no warning; the time run out is one")
 check(IncomingFiles.holdsMoves(inc(.picking)) && !inc(.picking).isOver, "a pick waiting holds the moves, and is not over")
 eq(DC.chip(out: goingOutEarly, incoming: inc(.picking)), .incoming, "a pick waiting over a transfer to the Mac")
 eq(DC.incomingTitle(inc(stop("nothingChosen", byPeer: true)), mac: "Mac mini", device: "iPad"), "No files were chosen on Mac mini.", "nothing chosen")
@@ -886,6 +902,97 @@ eq(DC.chip(out: doneOut, incoming: inc(.done(["a"]), since: 6)), .incoming, "bot
 eq(DC.chip(out: doneOut, incoming: inc(.done(["a"]), since: 4)), .outgoing, "both ended: the later, the other way")
 eq(DC.chip(out: nil, incoming: inc(stop("declined"), since: 9)), .none, "this device's own Decline: no chip")
 eq(DC.chip(out: doneOut, incoming: inc(stop("declined"), since: 9)), .outgoing, "nor over another's end")
+
+// MARK: - Sill's menu on the Mac: Send Files to ‹device›… (FilesMenu, docs/files-plan.md §7.5)
+
+typealias FM = FilesMenu
+let ipadIn = FM.Device(name: "iPad", helloFiles: 1, paired: true), phoneIn = FM.Device(name: "iPhone", helloFiles: 1, paired: true)
+eq(FM.targets(shareFiles: true, locked: false, devices: [ipadIn, phoneIn]), [0, 1], "two devices that take files, in their order")
+eq(FM.targets(shareFiles: false, locked: false, devices: [ipadIn, phoneIn]), [], "Share files with devices off: none")
+eq(FM.targets(shareFiles: true, locked: true, devices: [ipadIn, phoneIn]), [], "the Mac locked: none")
+eq(FM.targets(shareFiles: true, locked: false, devices: [FM.Device(name: "iPad", helloFiles: nil, paired: true), phoneIn]), [1],
+   "an older device (no files in its hello) left out")
+eq(FM.targets(shareFiles: true, locked: false, devices: [FM.Device(name: "iPad", helloFiles: 0, paired: true), phoneIn]), [1],
+   "a hello's files 0 left out")
+eq(FM.targets(shareFiles: true, locked: false, devices: [ipadIn, FM.Device(name: "iPhone", helloFiles: 2, paired: false)]), [0],
+   "an unpaired device left out")
+eq(FM.targets(shareFiles: true, locked: false, devices: []), [], "no device: none")
+// Whose the chosen files are: the paired key's connection, never a connection by itself (2026-12-21).
+let padKey = Data(repeating: 1, count: 32), phoneKey = Data(repeating: 2, count: 32)
+eq(FM.route(to: 7, key: padKey, connections: [(7, padKey), (8, phoneKey)]), 7, "the device the menu showed, still there")
+eq(FM.route(to: 7, key: padKey, connections: [(8, phoneKey), (9, padKey)]), 9, "it left and came back while the panel was open: its new connection")
+eq(FM.route(to: 7, key: padKey, connections: [(3, padKey), (8, phoneKey), (9, padKey)]), 9, "two connections of its own: the newest")
+eq(FM.route(to: 7, key: padKey, connections: [(3, padKey), (7, padKey), (9, padKey)]), 7, "…but the one the menu showed while it is there")
+eq(FM.route(to: 7, key: padKey, connections: [(7, phoneKey)]), nil, "another device's connection with the old one's identity: never that one")
+eq(FM.route(to: 7, key: padKey, connections: [(7, phoneKey), (5, padKey)]), 5, "…and the device's own wherever it is now")
+eq(FM.route(to: 7, key: padKey, connections: [(7, nil)]), nil, "a session with no key is nobody's"); eq(FM.route(to: 7, key: padKey, connections: []), nil, "it left: none")
+eq(FM.item(names: []), .none, "no target: no item")
+eq(FM.item(names: ["iPad"]), .one(FM.Choice(index: 0, title: "Send Files to iPad…")), "one target: one item")
+eq(FM.item(names: ["iPad", "iPhone"]), .several(title: "Send Files To", items: [FM.Choice(index: 0, title: "iPad…"),
+                                                                                 FM.Choice(index: 1, title: "iPhone…")]),
+   "two targets: the submenu, each with its index")
+eq(FM.item(names: ["iPad", "iPhone", "iPad"]), .several(title: "Send Files To", items: [FM.Choice(index: 0, title: "iPad…"),
+   FM.Choice(index: 1, title: "iPhone…"), FM.Choice(index: 2, title: "iPad (2)…")]), "one name twice: told apart by its order")
+eq(FM.panelTitle(device: "iPad"), "Send Files to iPad", "the panel's title"); eq(FM.panelPrompt, "Send", "the panel's button")
+eq(FM.pickMessage(device: "iPad"), "iPad asked for files from this Mac. Choose what to send.", "the panel's message for a pick")
+
+// MARK: - Sill's menu on the Mac: its transfers, what it sends, the icon's drop, the pick's panel (#417's defects)
+
+typealias FT = FM.Transfer
+eq(FM.percent(done: 0, total: 0), 0, "nothing to move: 0%"); eq(FM.percent(done: 1, total: 100), 1, "1%")
+eq(FM.percent(done: 999, total: 1000), 99, "never 100% before the last byte"); eq(FM.percent(done: 100, total: 100), 100, "100% at the last")
+eq(FM.percent(done: 150, total: 100), 100, "never past 100%"); eq(FM.percent(done: 50, total: 200), 25, "a quarter")
+let mSendA = FT(way: .toDevice, device: "iPad", names: ["a.pdf"], done: 42, total: 100, state: .moving)
+eq(FM.title(mSendA), "Sending “a.pdf” to iPad", "sending, its name"); eq(FM.detail(mSendA), "42%", "sending: its percentage")
+var mWaitA = mSendA; mWaitA.state = .waiting
+eq(FM.title(mWaitA), "Sending “a.pdf” to iPad", "offered: sending"); eq(FM.detail(mWaitA), "Waiting for iPad to accept", "offered: whom it waits for")
+let mRecv3 = FT(way: .fromDevice, device: "iPhone", names: ["a", "b", "c"], done: 1, total: 4, state: .moving)
+eq(FM.title(mRecv3), "Receiving 3 files from iPhone", "receiving, its count"); eq(FM.detail(mRecv3), "25%", "receiving: its percentage")
+var mSent = mSendA; mSent.state = .done; mSent.done = 100
+eq(FM.title(mSent), "Sent “a.pdf” to iPad", "sent"); eq(FM.detail(mSent), nil, "sent: nothing under it")
+var mGot = mRecv3; mGot.state = .done; mGot.place = "Downloads › Sill"
+eq(FM.title(mGot), "Received 3 files from iPhone", "received"); eq(FM.detail(mGot), "In Downloads › Sill", "received: where")
+var mDeclined = mSendA; mDeclined.state = .stopped("declined", byPeer: true)
+eq(FM.title(mDeclined), "“a.pdf” wasn’t sent to iPad", "declined: not sent"); eq(FM.detail(mDeclined), "iPad declined.", "declined: why")
+var mStoppedIn = mRecv3; mStoppedIn.state = .stopped("cancelled", byPeer: false)
+eq(FM.title(mStoppedIn), "3 files from iPhone weren’t saved", "stopped here: not saved"); eq(FM.detail(mStoppedIn), "Stopped on this Mac.", "the Mac's own stop")
+for t in [mSendA, mWaitA, mRecv3, mSent, mGot, mDeclined, mStoppedIn] { check(!FM.title(t).contains("‹") && !FM.title(t).hasSuffix("."), "a card line: \(FM.title(t))") }
+check(!mSendA.isOver && !mWaitA.isOver && mSent.isOver && mDeclined.isOver, "over once done or stopped")
+for reason in FileReason.allCases {
+    for byPeer in [false, true] {
+        let line = FM.why(reason.rawValue, byPeer: byPeer, way: .toDevice, device: "iPad")
+        check(line.hasSuffix(".") && !line.contains("‹") && !line.contains("  "), "\(reason)'s why: \(line)")
+    }
+}
+eq(FM.why("cancelled", byPeer: true, way: .toDevice, device: "iPad"), "Stopped on iPad.", "the device's own stop")
+eq(FM.why("noRoom", byPeer: true, way: .toDevice, device: "iPad"), "There isn’t enough room on iPad.", "no room on the device")
+eq(FM.why("noRoom", byPeer: false, way: .fromDevice, device: "iPad"), "There isn’t enough room on this Mac.", "no room here")
+eq(FM.why("off", byPeer: false, way: .toDevice, device: "iPad"), "Share files with devices is off.", "the Mac's switch")
+eq(FM.why("locked", byPeer: false, way: .toDevice, device: "iPad"), "This Mac locked.", "a lock")
+eq(FM.why("cantRead", byPeer: false, way: .toDevice, device: "iPad"), "Sill couldn’t read it on this Mac.", "a file the Mac cannot read")
+eq(FM.why("someday", byPeer: true, way: .toDevice, device: "iPad"), "iPad couldn’t take the files.", "a reason this build does not know")
+eq(FM.stopTitle(mSendA, several: false), "Stop Transfer", "one running: Stop Transfer")
+eq(FM.stopTitle(mSendA, several: true), "Stop Sending to iPad", "several: which, to"); eq(FM.stopTitle(mRecv3, several: true), "Stop Receiving from iPhone", "from")
+eq(FM.showInFinder, "Show in Finder", "Show in Finder"); eq(FM.endShownFor, 30.0, "an end shows 30 s")
+eq(FM.sends(.file), .asIs, "a file as it is"); eq(FM.sends(.package), .zipped, "a package zipped")
+eq(FM.sends(.app), .refused, "an app never"); eq(FM.sends(.folder), .refused, "a folder never"); eq(FM.sends(.other), .refused, "nor anything else")
+eq(FM.zipName("Report.pages"), "Report.pages.zip", "named as the document")
+eq(FM.panelNote, "Apps can’t be sent. Documents saved as packages go as .zip files.", "the panel's note")
+eq(FM.drop(targets: 0, items: [.file]), .refused, "no device: refused")
+eq(FM.drop(targets: 1, items: []), .refused, "nothing dropped: refused")
+eq(FM.drop(targets: 1, items: [.file, .package]), .send(0), "one device: sent to it")
+eq(FM.drop(targets: 2, items: [.file]), .choose, "two devices: a choice")
+eq(FM.drop(targets: 1, items: [.file, .app]), .refused, "an app among them: all refused")
+eq(FM.drop(targets: 2, items: [.folder]), .refused, "a folder: refused"); eq(FM.drop(targets: 1, items: [.other]), .refused, "anything else: refused")
+eq(FM.dropChoices(names: ["iPad", "iPhone", "iPad"]), [FM.Choice(index: 0, title: "iPad"), FM.Choice(index: 1, title: "iPhone"),
+   FM.Choice(index: 2, title: "iPad (2)")], "the drop's choices: names, no ellipsis, a name twice numbered")
+eq(FM.dropTitle, "Send Files To", "the drop's menu title")
+eq(C.reasonLine("tookTooLong", mac: "Mac mini", device: "iPad"), "Nobody chose files on Mac mini for 3 minutes, so it stopped asking.", "the panel's time")
+eq(C.logReason("tookTooLong"), "nobody chose for 3 minutes", "the panel's time in the log")
+eq(FM.why("tookTooLong", byPeer: false, way: .toDevice, device: "iPad"), "Nobody chose files for 3 minutes.", "the panel's time in the menu")
+eq(C.reasonLine("dark", mac: "Mac mini", device: "iPad"),
+   "Mac mini’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on Mac mini when you’re at it.", "dark")
+eq(C.logReason("dark"), "the Mac's screen is dark", "dark in the log")
 
 print("files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

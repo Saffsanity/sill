@@ -239,13 +239,13 @@ for (v, want) in versions { check(P.macTakesKeyframeAsks(hostVersion: v) == want
 check(C.macShowsIt(recordings: 1) && C.macShowsIt(recordings: 2) && !C.macShowsIt(recordings: nil) && !C.macShowsIt(recordings: 0),
       "the Mac shows it from generation 1")
 check(C.footnote(mac: "Studio", device: "iPad", macShowsIt: true, soundRow: .shown)
-      == "Saves what Studio shows as a movie in Files › On My iPad › Sill › Sill Recordings, without Sill’s controls or Studio’s pointer, "
+      == "Saves what Studio shows as a video in Files › On My iPad › Sill › Sill Recordings, without Sill’s controls or Studio’s pointer, "
       + "until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included. While it records, "
       + "Sill’s menu on Studio says so.", "the footnote: \(C.footnote(mac: "Studio", device: "iPad", macShowsIt: true, soundRow: .shown))")
 check(C.footnote(mac: nil, device: "iPhone", macShowsIt: false, soundRow: .dimmed)
-      == "Saves what the Mac shows as a movie in Files › On My iPhone › Sill › Sill Recordings, without Sill’s controls or the Mac’s "
+      == "Saves what the Mac shows as a video in Files › On My iPhone › Sill › Sill Recordings, without Sill’s controls or the Mac’s "
       + "pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included. The Mac "
-      + "runs an older Sill, so its menu won’t say that this iPhone is recording. Turn on Send Audio above to record the Mac’s sound.",
+      + "runs an older Sill, so its menu won’t say that this iPhone is recording. To record the Mac’s sound, turn on Send Audio under Sound, Camera and Microphone.",
       "an older Mac, Send Audio off")
 check(!C.footnote(mac: "M", device: "iPad", macShowsIt: true, soundRow: .hidden).contains("Send Audio"), "no Send Audio sentence without sound")
 check(C.noSpace(device: "iPad") == "There isn’t enough space on this iPad to record. Free up some space first.", "no space")
@@ -254,12 +254,12 @@ check(C.writerReason(domain: "AVFoundationErrorDomain", code: -11807, descriptio
       "out of space")
 check(C.writerReason(domain: "X", code: 1, description: "The operation could not be completed.", device: "iPad")
       == "the operation could not be completed", "the writer's own words, lower case, no period")
-check(C.writerReason(domain: "X", code: 1, description: " ", device: "iPad") == "the movie couldn’t be written", "no words")
+check(C.writerReason(domain: "X", code: 1, description: " ", device: "iPad") == "the video couldn’t be written", "no words")
 func note(_ e: P.Ending, _ movies: Int = 1, failure: String? = nil, asks: Bool = true) -> String? {
     C.note(e, movies: movies, failure: failure, device: "iPad", mac: "Studio", macTakesAsks: asks)
 }
 check(note(.stop) == "Saved to Files › Sill Recordings.", "saved")
-check(note(.stop, 3) == "Saved 3 movies to Files › Sill Recordings, one for each picture size.", "saved, three parts")
+check(note(.stop, 3) == "Saved 3 videos to Files › Sill Recordings, one for each picture size.", "saved, three parts")
 check(note(.stop, 0) == "Nothing was recorded.", "stopped while Starting…")
 check(note(.cancel, 0) == nil, "cancelled: nothing to say")
 check(note(.leftScreen) == "Your recording was saved when Sill left the screen. It’s in Files › Sill Recordings."
@@ -934,6 +934,40 @@ check(seen.recordings > 15_000 && seen.sinceAsk > 3_000 && seen.lastKeyframe > 3
       && seen.follows > 100_000 && seen.byStamp > 10_000 && seen.awaited > 100 && seen.stills > 2_000,
       "the random recordings reach every rule")
 
+// MARK: - The sound's decoder (#643, #644)
+
+/// Counts the decoders alive, as AudioDecoder's converters and buffers would be.
+final class CountedDecoder {
+    nonisolated(unsafe) static var alive = 0, made = 0
+    let epoch: Int
+    init(_ epoch: Int) { self.epoch = epoch; Self.alive += 1; Self.made += 1 }
+    deinit { Self.alive -= 1 }
+}
+do {
+    var d = SoundDecoder<CountedDecoder>()
+    check(d.decoder(of: 0) == nil, "no format yet: nothing decodes")
+    check(d.format(epoch: 1, framesPerPacket: 480) { CountedDecoder(1) } && d.decoder(of: 1)?.epoch == 1, "an epoch's format makes its decoder")
+    let first = d.decoder(of: 1)
+    check(!d.format(epoch: 1, framesPerPacket: 480) { CountedDecoder(1) } && d.decoder(of: 1) === first && CountedDecoder.made == 1,
+          "the same format again keeps it, its state with it")
+    check(d.format(epoch: 1, framesPerPacket: 512) { CountedDecoder(1) } && d.decoder(of: 1) !== first, "the epoch at another packet size: a new one")
+    check(!d.format(epoch: 2, framesPerPacket: 480) { nil } && d.decoder(of: 1) != nil && d.decoder(of: 2) == nil,
+          "a format that makes no decoder leaves the one before, which decodes nothing of the new epoch")
+    check(d.format(epoch: 2, framesPerPacket: 480) { CountedDecoder(2) } && d.decoder(of: 2)?.epoch == 2 && d.decoder(of: 1) == nil,
+          "the next epoch's takes its place")
+}
+check(CountedDecoder.alive == 0, "the recording over: none left")
+do {
+    var d = SoundDecoder<CountedDecoder>(), most = 0, right = true
+    for i in 0..<70_000 {
+        let epoch = i & 0xFFFF                      // the Mac's epochs, past where they wrap
+        right = d.format(epoch: epoch, framesPerPacket: 480) { CountedDecoder(epoch) } && d.decoder(of: epoch)?.epoch == epoch && right
+        most = max(most, CountedDecoder.alive)
+    }
+    check(right, "70,000 changes of the sound's source: each decodes with its own")
+    check(most == 1, "and never more than one decoder is kept: \(most)")
+}
+
 // MARK: - The source rules
 
 let root = ProcessInfo.processInfo.environment["SILL_CHECK_ROOT"] ?? FileManager.default.currentDirectoryPath
@@ -951,6 +985,21 @@ check(namesDocuments([("A.swift", "let u = URL.documentsDirectory"), ("B.swift",
       "the rule finds each way of naming Documents")
 let namers = namesDocuments(iosFiles.map { ($0, source("iOSClient/" + $0)) })
 check(namers == ["SillDocuments.swift"], "only SillDocuments names the Documents directory: \(namers)")
+/// The lines of `text` that hold `word` outside `#if DEBUG` … `#endif` (its `#else` counts as outside).
+func released(_ word: String, in text: String) -> [String] {
+    var open: [Bool] = [], out: [String] = []
+    for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        let l = line.trimmingCharacters(in: .whitespaces)
+        if l.hasPrefix("#if") { open.append(l == "#if DEBUG") }
+        else if l.hasPrefix("#else"), !open.isEmpty { open[open.count - 1] = false }
+        else if l.hasPrefix("#endif"), !open.isEmpty { open.removeLast() }
+        else if !l.hasPrefix("//"), l.contains(word), !open.contains(true) { out.append(l) }
+    }
+    return out
+}
+check(released("x", in: "x1\n#if DEBUG\nx2\n#if os(iOS)\nx3\n#endif\n#else\nx4\n#endif\n// x5\nx6") == ["x1", "x4", "x6"], "the rule finds what a released build has")
+check(source("iOSClient/SillDocuments.swift").contains("static var keyboardLog")
+        && iosFiles.allSatisfy { released("keyboardLog", in: source("iOSClient/" + $0)).isEmpty }, "the keyboard's record is a development build's alone")
 for f in ["RecordingPolicy.swift", "RecordingClock.swift", "RecordedSound.swift", "SillDocuments.swift"] {
     let imports = source("iOSClient/" + f).split(separator: "\n").filter { $0.hasPrefix("import ") }.map(String.init)
     check(imports == ["import Foundation"], "\(f) imports Foundation alone: \(imports)")
@@ -961,6 +1010,10 @@ let recorderImports = Set(source("iOSClient/StreamRecorder.swift").split(separat
     .map { String($0.dropFirst("import ".count)) })
 check(!recorderImports.isEmpty && recorderImports.isSubset(of: ["AudioToolbox", "AVFoundation", "CoreMedia", "Foundation", "SillAudio", "StreamProtocol"]),
       "StreamRecorder imports AVFoundation, CoreMedia and AudioToolbox, never UIKit: \(recorderImports.sorted())")
+// It keeps the sound's decoder nowhere but in SoundDecoder, which holds one.
+let recorderDecoders = source("iOSClient/StreamRecorder.swift").split(separator: "\n")
+    .filter { $0.contains("AudioDecoder") && $0.contains(" var ") }.map { $0.trimmingCharacters(in: .whitespaces) }
+check(recorderDecoders == ["private var soundDecoder = SoundDecoder<AudioDecoder>()"], "StreamRecorder keeps the newest epoch's decoder alone: \(recorderDecoders)")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

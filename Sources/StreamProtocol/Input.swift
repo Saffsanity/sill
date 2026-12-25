@@ -50,6 +50,20 @@ public enum InputEvent: Codable, Hashable {
     /// turns the other way). Under the same `pinch` as `magnify`, and only while the device's Rotate on
     /// ‹Mac› is on as well. The review of #261, 2026-11-18.
     case rotate(PinchPhase, x: Double, y: Double, degrees: Double)
+
+    /// The device's hardware keyboard switched to `language` (a tag: "zh-Hans", "en-US"; Caps Lock or ⌃Space, which
+    /// iPadOS keeps for itself), so the Mac selects the input source that types what comes next as the device means it;
+    /// with no language, the device's Caps Lock was pressed as the Mac's own, to and from its Latin source. A device
+    /// sends it only to a host whose window list says `inputSource` 1 or more (`InputSource.generation`): an older host
+    /// cannot decode the case and would drop the message. Issue #482 (InputSource).
+    case inputSource(language: String?)
+
+    /// One press, down and up, of a key of an Apple keyboard's function row as its icon says: brightness, Mission Control,
+    /// Spotlight, dictation, Do Not Disturb, the media keys, the volume (`SpecialKey`, by its name; issue #297), with the
+    /// modifiers the device holds. A name the host does not know presses nothing there. A device sends it only to a host whose
+    /// window list says `specialKeys` 1 or more (`SpecialKey.generation`): an older host cannot decode the case and would drop
+    /// the message, so it gets the plain F1 to F12 (`key`).
+    case specialKey(name: String, modifiers: UInt64)
 }
 
 /// Where a two-finger pinch or turn is (`InputEvent.magnify`, `.rotate`): NSEvent's phases of a gesture.

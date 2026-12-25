@@ -352,7 +352,8 @@ final class Door {
         if kind == .remote, name == nil { c.cancel(); return }    // atReady admits only a paired key here
         let origin = p.origin ?? .loopback
         // Home: the iPhone or iPad behind the cable, read once, as the session is admitted.
-        let cable = kind == .home ? cableDevice(of: c).flatMap { $0.serial }.map(CableLink.deviceID) : nil
+        let ancestry = kind == .home ? cableDevice(of: c) : nil
+        let cable = ancestry?.serial.map(CableLink.deviceID)
         server.gate(c) { [weak self] hello in
             guard let self, let server = self.server else { c.cancel(); return }
             var snapshot = t
@@ -374,7 +375,7 @@ final class Door {
                 server.serve(c, route: .remote(origin: origin, label: label, fingerprint: fp, name: paired), hello: hello,
                              admitted: { print("Remote client connected: \(paired) \(label) (\(endpoint))") })
             case .home:
-                let peer = ClientRoute.Peer(fingerprint: fp, name: snapshot.paired[fp], cableDevice: cable)
+                let peer = ClientRoute.Peer(fingerprint: fp, name: snapshot.paired[fp], cableDevice: cable, cableMbps: ancestry?.mbps)
                 server.serve(c, route: .home(origin, peer: peer), hello: hello, admitted: { print("Client connected: \(endpoint)") })
             }
         }
@@ -636,6 +637,7 @@ extension InterfaceSnapshot.CableReading {
     /// As CableLink judges it: the first USB host device above the interface; nil when none is.
     var ancestry: CableLink.Ancestry? {
         guard usbDevice else { return nil }
-        return CableLink.Ancestry(ncm: ncm, vendor: vendor, productName: productName, serial: serial, session: session)
+        return CableLink.Ancestry(ncm: ncm, vendor: vendor, productName: productName, serial: serial, session: session,
+                                  mbps: usbSpeed.map { $0 / 1_000_000 })
     }
 }

@@ -19,6 +19,17 @@ struct PenLink {
     var settings: () -> PencilSettings = { PencilSettings() }
 }
 
+/// Kind 56 (DictatedBreaks.swift): what the stream's input view needs of the session for Dictated Line
+/// Breaks across a chat box's lines (`SoftNewlines.Gate.asks`). `StreamClient.dictatedBreakLink`.
+struct DictatedBreakLink {
+    /// Whether the session's Mac answers kind 56 (`WindowList.dictatedBreaks` 1 or more), asked at each edit.
+    var macAnswers: () -> Bool = { false }
+    /// One kind 56 message, behind the input already on its way.
+    var send: (DictatedBreak) -> Void = { _ in }
+    /// Where the Mac's answers and drops go: the input view's handler, on the main queue.
+    var listen: (@escaping (DictatedBreak) -> Void) -> Void = { _ in }
+}
+
 /// The touch layer over the streamed video. Direct-touch model: where you touch is where the Mac's
 /// pointer goes, and the Apple Pencil is the mouse. Everything leaves here as an `InputEvent` whose
 /// position is a fraction of the *video frame*, not of this view — the video is drawn aspect-fit by
@@ -47,6 +58,16 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var askedAutomatic: Bool?
     /// The input view while the hardware keyboard holds the keyboard: nothing, zero tall.
     private lazy var emptyInputView = UIView(frame: .zero)
+    /// `-SillKeyboardHolder N` (KeyboardShowPath.holder, an experiment): the same, but N points tall and clear, so iOS
+    /// keeps a keyboard placed at the screen's bottom while nothing is drawn.
+    private lazy var holderInputView: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: KeyboardShowPath.holder))
+        view.autoresizingMask = [.flexibleWidth]
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        view.isUserInteractionEnabled = false
+        return view
+    }()
     /// The assistant item's groups, put back when the person's own keyboard holds it.
     private var assistantGroups: (leading: [UIBarButtonItemGroup], trailing: [UIBarButtonItemGroup])?
 
@@ -62,6 +83,17 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// What iPadOS's text system sees: the composition in progress and what was typed since the Mac's
     /// caret last moved some other way.
     private var composition = TextComposition()
+    /// Dictated Line Breaks (`SoftNewlines`, off unless turned on): which line breaks go as ⇧Return, a
+    /// Return on its own from the text system held at most 45 ms (`pendingReturnTimer` sends it then).
+    private var softNewlinesGate = SoftNewlines.Gate()
+    /// Kind 56 (Dictated Line Breaks across a chat box's lines): the Mac's answers come back here.
+    var dictatedBreaks = DictatedBreakLink() {
+        didSet { dictatedBreaks.listen { [weak self] in self?.dictatedBreakReceived($0) } }
+    }
+    private var pendingReturnTimer: DispatchWorkItem?
+    private var scheduledReturnAt: Double?
+    /// A dictated line break's ⇧Return is going out: it is typing, not a move of the Mac's caret.
+    private var sendingTyped = false
     /// A trim of what was typed waits for the next turn of the main queue (`typed`).
     private var trimQueued = false
     /// The composition in progress, drawn over the picture: the Mac has none of it until it is chosen.
@@ -122,6 +154,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `keyRepeat` 2 or more): ⌥ with one of them goes to it as a key only then, and to a Mac before them
     /// through iPadOS's text system (ForwardedKeys.isoTyped). Asked as each key goes down.
     var macHasISOKeys: () -> Bool = { false }
+    /// Whether the session's Mac has a JIS keyboard's Kana and Eisu (LanguageKeys.macHasThem, its window list's
+    /// `keyRepeat` 3 or more, #480): they go to it as keys only then, while it types the characters
+    /// (ForwardedKeys.goesAsKey). Asked as each key goes down.
+    var macHasLanguageKeys: () -> Bool = { false }
+    /// What the session's Mac says of its input source (`StreamClient.macSwitching`, issue #482): whether it takes a
+    /// switch, and whether its own Caps Lock makes one. Asked as Caps Lock goes down and as the keyboard changes.
+    var macSwitching: () -> HardwareKeyMap.Mac = { HardwareKeyMap.Mac() }
     /// A three- or four-finger gesture this view decided, for the Mac (`StreamClient.sendGesture`,
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went.
@@ -286,6 +325,20 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // the Pencil's strokes over the picture, which are the Mac's clicks and drags, could become
         // handwriting typed on the Mac. It never starts here (`scribbleInteraction(_:shouldBeginAt:)`).
         addInteraction(UIScribbleInteraction(delegate: self))
+        #if DEBUG
+        // `-SillKeyboardTraits system` (ContentView's contract; keys-flash, 2026-12-21): the keyboard a plain text field
+        // gets (corrections, predictions, capitals), to tell on a device whether Sill's keyboard without them is what
+        // brings the letters over the picture. A test of one run: what it corrects goes to the Mac.
+        if UserDefaults.standard.string(forKey: "SillKeyboardTraits") == "system" {
+            autocorrectionType = .default
+            autocapitalizationType = .sentences
+            spellCheckingType = .default
+            inlinePredictionType = .default
+            smartQuotesType = .default
+            smartDashesType = .default
+            print("keyboard: -SillKeyboardTraits system: a text field's keyboard (corrections, predictions, capitals)")
+        }
+        #endif
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -742,7 +795,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // this view is torn down mid-coast.
         let send = self.send
         momentum.start(
-            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor),
+            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
             onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y)) },
             onStep: { [weak self] step in
                 guard let self else { return }
@@ -1169,11 +1222,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     // The latched-modifier rule, which decides which of the two keyboard paths a character takes:
     //
-    //   • Shift alone changes what character the software keyboard produces, and it already did:
-    //     `insertText` receives the shifted text. So a shift latch sends plain `.text`, exactly
-    //     like ordinary typing, but for return and tab, whose "\n" and "\t" carry no shift: those
-    //     go out as ⇧Return and ⇧Tab keys, as a hardware keyboard's do. (It earns its keep on the
-    //     arrows and on clicks too, where it rides along in the modifier bits instead.)
+    //   • Shift is Shift held down. The software keyboard knows nothing of the row's shift, so what it
+    //     types arrives unshifted, and the row's is added here (RowTyping, 2026-12-22: until then only
+    //     return and tab had it, and "abc" typed with the row's shift locked stayed "abc"): a letter
+    //     goes as its capital, as text, right on every layout of the Mac's; a digit, a mark, a space,
+    //     return and tab go as their keys with Shift, so the Mac's layout says what they type (1 is
+    //     "!"); a word that comes whole (dictation, a swiped word, an input method's pick) has its
+    //     letters capitalized. (On the arrows and on clicks it rides along in the modifier bits.)
     //
     //   • Control, option and command never produce characters on a Mac — they make shortcuts —
     //     and the software keyboard has no way to express them. While one of them is latched a
@@ -1184,9 +1239,37 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     // locked on the key row (Hold to Lock Modifiers, ModifierLock), which stays for every key after.
 
     func insertText(_ text: String) {
-        Self.textinput("insertText \(text.debugDescription)" + (composition.isComposing ? " over the composition" : "")
+        note("insertText", text: text)
+        insert(text, dictated: false)
+    }
+
+    /// Dictation's own call, which it makes instead of `insertText` when the view has it (UITextInput.h:
+    /// "If they do not implement this method, dictation will just insert the most likely interpretation of
+    /// what was spoken via -insertText:"), and which no key ever reaches: with Dictated Line Breaks on, every
+    /// line break in it goes as ⇧Return (`SoftNewlines.Gate.insertDictated`). The phrases' likeliest text, as
+    /// `insertText` would have had it; with the switch off, exactly that.
+    func insertDictationResult(_ dictationResult: [UIDictationPhrase]) {
+        let text = dictationResult.map(\.text).joined()
+        note("insertDictationResult \(dictationResult.count) phrases", text: text)
+        insert(text, dictated: true)
+    }
+
+    /// The text system's text with others it might have been (dictation's or a keyboard's), as `insertText`.
+    func insertText(_ text: String, alternatives: [String], style: UITextAlternativeStyle) {
+        note("insertText with \(alternatives.count) alternatives, style \(style.rawValue)", text: text)
+        insert(text, dictated: false)
+    }
+
+    /// Dictation stopped listening; its last results may still come. Only noted (DEBUG).
+    func dictationRecordingDidEnd() { note("dictationRecordingDidEnd") }
+    /// Dictation heard nothing it could use. Only noted (DEBUG).
+    func dictationRecognitionFailed() { note("dictationRecognitionFailed") }
+
+    private func insert(_ text: String, dictated: Bool) {
+        Self.textinput((dictated ? "insertDictationResult " : "insertText ") + text.debugDescription + (composition.isComposing ? " over the composition" : "")
                        + (composition.retype.isEmpty ? "" : ", after a deletion that left \(composition.retype.debugDescription) before the fence"))
         setOwnPointer(nil, .none)
+        if typedInSwitch(text) { return }
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers), text.count == 1,
            let character = text.first, let usage = HIDKey.usage(for: character) {
             sendLatched(usage)
@@ -1197,34 +1280,121 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // keyboard sends them with shift held (ForwardedKeys.shiftedKeyUsages), since "\n" and "\t"
         // as text carry no shift. Not while an input method composes: what it hands over then
         // replaces its composition, and its Return is its own.
-        if !composition.isComposing, latchedModifiers.contains(.shift), text == "\n" || text == "\t",
+        if !composition.isComposing, latchedModifiers.contains(.shift), SoftNewlines.takesLatchedShift(text),
            let character = text.first, let usage = HIDKey.usage(for: character),
            ForwardedKeys.shiftedKeyUsages.contains(usage) {
             sendLatched(usage)
             return
         }
-        typed(composition.insert(text))
+        // Whatever else the row's modifiers make a key of (RowTyping): with its shift a digit, a mark or a
+        // space, and with its ⌘, ⌃ or ⌥ a mark that is typed with Shift itself (⌘+, ⌘?). Nothing dictated: that is
+        // words, and so is the space iOS types before them (what dictation took back is still waiting).
+        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let chord = RowTyping.chord(for: text, row: latchedModifiers) {
+            sendLatched(chord.usage, with: chord.modifiers)
+            return
+        }
+        refreshGate()
+        let now = ProcessInfo.processInfo.systemUptime
+        typedActions(dictated ? softNewlinesGate.insertDictated(text, into: &composition, at: now)
+                              : softNewlinesGate.insert(text, into: &composition, at: now),
+                     capitals: RowTyping.capitals(latched: latchedModifiers, locked: lockedModifiers))
+        syncSoftNewlinesTimer()
         consumeLatch()
     }
 
+    /// The gate reads this device's switch and whether the Mac answers kind 56 at each edit.
+    private func refreshGate() {
+        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        softNewlinesGate.asks = dictatedBreaks.macAnswers()
+    }
+
+    /// Kind 56 from the Mac: an answer opens the line breaks it asked about where the field is a chat box
+    /// (`SoftNewlines.Gate.answered`); a guarded edit dropped (the field no longer has the keyboard) forgets
+    /// what was typed, as a move of the Mac's caret does.
+    private func dictatedBreakReceived(_ message: DictatedBreak) {
+        if let ask = message.answer {
+            note(message.field == nil ? "Mac: no new line there" : "Mac: a chat box")
+            softNewlinesGate.answered(ask, field: message.field, in: &composition)
+        } else if message.dropped != nil {
+            note("Mac: correction dropped")
+            Self.textinput("the Mac typed no correction across a dictated line break: forgetting what was typed")
+            forgetTyped()
+        }
+    }
+
+    /// DEBUG, while Dictated Line Breaks is on: one call's shape in Settings' dictation record (`DictationRecord`),
+    /// never its text. Nothing in a Release build.
+    private func note(_ call: @autoclosure () -> String, text: String? = nil, range: Int? = nil) {
+        #if DEBUG
+        guard SoftNewlines.isEnabled() else { return }
+        DictationRecord.note(call(), text: text, range: range, mode: textInputMode?.primaryLanguage,
+                             expected: UITextInputContext.current().isDictationInputExpected,
+                             at: ProcessInfo.processInfo.systemUptime)
+        #endif
+    }
+
+    /// DEBUG, as `note`: what went to the Mac, so the record says when a line goes a second time.
+    private func tally(_ text: String, erased: Int = 0) {
+        #if DEBUG
+        guard SoftNewlines.isEnabled(),
+              let letters = DictationRecord.sent(text, erased: erased, at: ProcessInfo.processInfo.systemUptime) else { return }
+        note("A LINE SENT AGAIN, letters and digits", range: letters)
+        #endif
+    }
+
+    private func syncSoftNewlinesTimer() {
+        guard let due = softNewlinesGate.due else {
+            pendingReturnTimer?.cancel()
+            pendingReturnTimer = nil
+            scheduledReturnAt = nil
+            return
+        }
+        guard scheduledReturnAt != due else { return }
+        pendingReturnTimer?.cancel()
+        scheduledReturnAt = due
+        let remaining = max(due - ProcessInfo.processInfo.systemUptime, 0.001)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.softNewlinesGate.due == due else { return }
+            self.pendingReturnTimer = nil
+            self.scheduledReturnAt = nil
+            guard self.softNewlinesGate.hasPendingReturn else {
+                // What dictation took back goes from the Mac: the document has been without it since.
+                self.typedActions(self.softNewlinesGate.flushPendingAsHard(in: &self.composition))
+                return
+            }
+            self.inputDelegate?.selectionWillChange(self)
+            self.inputDelegate?.textWillChange(self)
+            self.typedActions(self.softNewlinesGate.flushPendingAsHard(in: &self.composition))
+            self.inputDelegate?.textDidChange(self)
+            self.inputDelegate?.selectionDidChange(self)
+        }
+        pendingReturnTimer = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
+    }
+
     func deleteBackward() {
+        note("deleteBackward")
         Self.textinput("deleteBackward" + (composition.isComposing ? " in the composition" : ""))
+        switchWait.dealt(composes: false)
         setOwnPointer(nil, .none)
+        refreshGate()
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers) {
             sendLatched(HIDKey.deleteBackward)
             return
         }
-        typed(composition.deleteBackward())
+        typedActions(softNewlinesGate.deleteBackward(in: &composition))
+        syncSoftNewlinesTimer()
         if !composition.retype.isEmpty {
             Self.textinput("what it selected before the last Return or Tab typed stays: \(composition.retype.debugDescription)")
         }
         consumeLatch()
     }
 
-    /// One key, down and up, carrying the latched modifier bits, then the latch is spent.
-    private func sendLatched(_ usage: UInt16) {
+    /// One key, down and up, carrying the latched modifier bits (or `modifiers`, which have them), then the
+    /// latch is spent.
+    private func sendLatched(_ usage: UInt16, with modifiers: KeyModifiers? = nil) {
         forgetTyped()
-        KeyChord.press(usage, with: latchedModifiers).forEach(send)
+        KeyChord.press(usage, with: modifiers ?? latchedModifiers).forEach(send)
         consumeLatch()
     }
 
@@ -1234,15 +1404,45 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// kept, as are the text system's positions, and no later edit reaches back across it. A tail grown
     /// past `TextComposition.limit` is trimmed at the next turn, outside the text system's call.
     private func typed(_ outputs: [TextComposition.Output]) {
-        for output in outputs {
-            switch output {
-            case .text(let text):
+        typedActions(SoftNewlines.actions(for: outputs, soft: false))
+    }
+
+    /// As `typed`, with a dictated line break (`.softNewline`) sent as ⇧Return: what came before it is final
+    /// (`TextComposition.fence`), as before a Return, and what was typed is kept. `capitals`: what the key row's
+    /// shift makes of the letters on their way out (RowTyping; nil: a shift locked there, as in every edit but the
+    /// one a latch is spent on); the text system's document keeps its own.
+    private func typedActions(_ actions: [SoftNewlines.Action], capitals: RowTyping.Capitals? = nil) {
+        var capitals = capitals ?? RowTyping.capitals(latched: [], locked: lockedModifiers)
+        for action in actions {
+            switch action {
+            case .text(let typed):
+                let text = capitals.taken(by: typed, language: textInputMode?.primaryLanguage)
+                if TextInputRules.carriesReturnOrTab(text) { note("sent text with Return or Tab", text: text) }
                 Self.textinput("sent \(text.debugDescription)" + (TextInputRules.carriesReturnOrTab(text)
                     ? "; what was typed up to its last Return or Tab is final: \(composition.fence) of \(composition.sent.utf16.count) units" : ""))
                 send(.text(text))
+                tally(text)
             case .backspaces(let count):
                 Self.textinput("sent \(count) backspace" + (count == 1 ? "" : "s"))
                 for _ in 0..<count { send(.text("\u{8}")) }
+                tally("", erased: count)
+            case .softNewline:
+                Self.textinput("sent a dictated line break (⇧Return); what was typed up to it is final: \(composition.fence) of \(composition.sent.utf16.count) units")
+                note("sent ⇧Return")
+                sendingTyped = true
+                KeyChord.press(0x28, with: .shift).forEach(send)
+                sendingTyped = false
+                tally("\n")
+            case .ask(let ask):
+                Self.textinput("asked the Mac whether ⇧Return is a new line there (ask \(ask))")
+                note("asked the Mac whether ⇧Return is a new line there")
+                dictatedBreaks.send(DictatedBreak(ask: ask))
+            case .guarded(let field, let backspaces, let text):
+                Self.textinput("sent a correction across a dictated line break, for field \(field) alone: \(backspaces) backspaces, \(text.debugDescription)")
+                note("sent a correction across a line break", text: text, range: backspaces)
+                dictatedBreaks.send(DictatedBreak(field: field, backspaces: backspaces,
+                                                  text: capitals.taken(by: text, language: textInputMode?.primaryLanguage)))
+                tally(text, erased: backspaces)
             }
         }
         showComposition()
@@ -1267,13 +1467,43 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// changed, dropped it at the next key (Zhuyin in the simulator, 2026-10-20). A Return or a Tab this
     /// view types is no such move: what was typed is kept, what came before it final
     /// (`TextComposition.fence`), so dictation's "new line" said mid-utterance loses none of its words.
+    /// A dictated line break's ⇧Return (`sendingTyped`) is typing: it forgets nothing.
     func forgetTyped() {
+        guard !sendingTyped else { return }
+        refreshGate()
+        if softNewlinesGate.due != nil {
+            typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
+            syncSoftNewlinesTimer()
+        }
         guard !composition.sent.isEmpty || composition.isComposing else { return }
         if let marked = composition.marked {
             Self.textinput("the composition \(marked.debugDescription) goes to the Mac first, as it stands: its caret may move")
         }
         Self.textinput("forgot the \(composition.sent.count) characters typed: the Mac's caret may have moved")
-        changeUnasked { $0.forget() }
+        changeUnaskedActions { softNewlinesGate.forget(in: &$0) }
+    }
+
+    /// Text typed while a keyboard switch was waited for, or by a key given to the text system then (KeyboardSwitchWait):
+    /// a letter typed as it is says that the switch went to a Latin keyboard, and while its key is still down it goes to
+    /// the Mac as that key in place of its text, so a held one repeats there from its first repeat on. True when that is all
+    /// there is to send of it. The text system has typed it all the same: it is forgotten here, with the text system told,
+    /// as at every key that goes to the Mac, which also leaves iPadOS no letter before the caret to show accents for.
+    private func typedInSwitch(_ text: String) -> Bool {
+        guard !composition.isComposing, composition.selection == nil, composition.retype.isEmpty, latchedModifiers.isEmpty else { return false }
+        let now = ProcessInfo.processInfo.systemUptime, known = switchWait.latin
+        let what = switchWait.typed(text, at: now)
+        if switchWait.latin, !known, (textInputMode?.primaryLanguage).map(KeyTyping.typesOnMac) != true {
+            // From another script's keyboard: the Mac's input source follows ahead of the first key, before iPadOS says so.
+            followSwitch(to: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).first(where: KeyTyping.typesOnMac), at: now)
+        }
+        if what == .text { return false }
+        _ = composition.insert(text)
+        forgetTyped()
+        if case .key(let usage) = what, case .send(let event) = forwarded.pressed(usage, modifiers: 0, at: now, typing: .keys) {
+            send(event)
+            Self.hwkey(usage, down: true, via: "insertText", to: "to the Mac, in place of its text", note: typingNote(.keys))
+        }
+        return true
     }
 
     /// A change to the document the text system did not ask for (a forget, a trim), with it told before
@@ -1286,14 +1516,28 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         inputDelegate?.selectionDidChange(self)
     }
 
+    private func changeUnaskedActions(_ change: (inout TextComposition) -> [SoftNewlines.Action]) {
+        inputDelegate?.selectionWillChange(self)
+        inputDelegate?.textWillChange(self)
+        typedActions(change(&composition))
+        inputDelegate?.textDidChange(self)
+        inputDelegate?.selectionDidChange(self)
+    }
+
     /// What an input method or dictation left composed when this view stops being the text system's
     /// (it resigns, or leaves its window) goes to the Mac as it stands, as a text field on iPadOS keeps
     /// it: it would otherwise stay over the picture, never sent, and every hardware key after it would
     /// go to an input method that no longer composes it (`pressesBegan`).
+    /// With Dictated Line Breaks on, line breaks within the composition go to the Mac as ⇧Return.
     private func commitComposition(_ why: String) {
+        refreshGate()
+        if softNewlinesGate.due != nil {
+            typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
+            syncSoftNewlinesTimer()
+        }
         guard let marked = composition.marked else { return }
         Self.textinput("\(why): the composition \(marked.debugDescription) goes to the Mac as it stands")
-        typed(composition.unmark())
+        typedActions(softNewlinesGate.commitComposition(in: &composition))
     }
 
     private func consumeLatch() {
@@ -1306,6 +1550,19 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     /// The proxy's `take`: first responder, for the hardware keyboard (`automatic`) or as the person's.
     func take(automatic: Bool) {
+        #if DEBUG
+        if !automatic, KeyboardShowPath.askDelay > 0 {
+            // An experiment: the ask itself later, nothing held (KeyboardShowPath).
+            print("keyboard: -SillKeyboardAskDelay: asking \(KeyboardShowPath.askDelay) ms later")
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(KeyboardShowPath.askDelay) / 1000) { [weak self] in
+                guard let self, self.window != nil, !self.isFirstResponder else { return }
+                self.askedAutomatic = false
+                _ = self.becomeFirstResponder()
+                self.askedAutomatic = nil
+            }
+            return
+        }
+        #endif
         askedAutomatic = automatic
         _ = becomeFirstResponder()
         askedAutomatic = nil
@@ -1318,6 +1575,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         guard automatic != holdsForHardwareKeyboard else { return }
         applyInputViews(automatic: automatic)
         if isFirstResponder { reloadInputViews() }
+        #if DEBUG
+        if isFirstResponder, !automatic { KeyboardGhostProbe.shared.watch(window, why: "the input views swapped to the system keyboard") }
+        #endif
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -1325,17 +1585,54 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let automatic = askedAutomatic ?? (keyboardProxy?.unpromptedKindIsAutomatic(for: self) ?? false)
         let before = holdsForHardwareKeyboard
         applyInputViews(automatic: automatic)
+        #if DEBUG
+        if !automatic, KeyboardShowPath.stallBefore > 0 {
+            print("keyboard: -SillKeyboardStallBefore: the main thread held \(KeyboardShowPath.stallBefore) ms before the ask")
+            Thread.sleep(forTimeInterval: Double(KeyboardShowPath.stallBefore) / 1000)
+        }
+        #endif
+        if !automatic { KeyboardShowPath.asked() }
         let became = super.becomeFirstResponder()
         if became {
             #if DEBUG
-            Self.textinput("first responder; the keyboards set up: "
-                           + UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).joined(separator: ", ")
-                           + "; this one " + (textInputMode?.primaryLanguage ?? "unknown")
-                           + "; a hardware keyboard's characters: " + typingNote(keyTyping))
+            // `-SillKeyboardStall <ms>` (keys-flash, an experiment): the main thread held this long right after the
+            // person's keyboard is asked for, to see whether a busy main thread at that moment is what lets the
+            // keyboard's letters show at the top of the screen.
+            if !automatic {
+                let stall = UserDefaults.standard.integer(forKey: "SillKeyboardStall")
+                if stall > 0 { print("keyboard: -SillKeyboardStall: the main thread held \(stall) ms after the ask"); Thread.sleep(forTimeInterval: Double(stall) / 1000) }
+            }
             #endif
+            #if DEBUG
+            // A second later, when the keyboard is up: the Debug build asks iOS for its keyboards (its input modes) nowhere
+            // near the moment it asks for the keyboard, as the Release build never does (keys-flash, 2026-12-21).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, self.isFirstResponder else { return }
+                Self.textinput("first responder; the keyboards set up: "
+                               + UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).joined(separator: ", ")
+                               + "; this one " + (self.textInputMode?.primaryLanguage ?? "unknown")
+                               + "; a hardware keyboard's characters: " + self.typingNote(self.keyTyping))
+            }
+            #endif
+            follow.took(textInputMode?.primaryLanguage, at: ProcessInfo.processInfo.systemUptime)
             keyboardProxy?.became(self, automatic: askedAutomatic)
             KeyboardFrameMonitor.shared.holds(self, true)
+            #if DEBUG
+            if KeyboardShowPath.lateModeRead, !automatic {
+                print("keyboard: -SillKeyboardModeRead late: the input mode read 0.6 s after the ask")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                    guard let self, self.isFirstResponder else { return }
+                    KeyboardFrameMonitor.shared.modeChanged(to: self.textInputMode?.primaryLanguage)
+                }
+            } else {
+                KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
+            }
+            #else
             KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
+            #endif
+            #if DEBUG
+            if !holdsForHardwareKeyboard { KeyboardGhostProbe.shared.watch(window, why: "first responder") }
+            #endif
         } else {
             applyInputViews(automatic: before)
         }
@@ -1346,6 +1643,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let resigned = super.resignFirstResponder()
         if resigned {
             releaseForwardedKeys()
+            follow.letGo()
             commitComposition("resigned")
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
@@ -1356,7 +1654,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// Nothing drawn while the hardware keyboard holds the keyboard: an empty input view (iPadOS then
     /// shows no software keyboard, even for a keyboard it counts as gone a moment before GameController
     /// does) and no assistant groups; the system keyboard and its groups for the person's own.
-    override var inputView: UIView? { holdsForHardwareKeyboard ? emptyInputView : nil }
+    override var inputView: UIView? { holdsForHardwareKeyboard ? (KeyboardShowPath.holder > 0 ? holderInputView : emptyInputView) : nil }
+    /// The keyboard is held with nothing drawn, by the holder: its reports are no keyboard (KeyboardFrameMonitor).
+    var holdsWithHolder: Bool { KeyboardShowPath.holder > 0 && holdsForHardwareKeyboard && isFirstResponder }
 
     #if DEBUG
     /// `-SillTallKeyboard N` (the harness's; ContentView's contract): a band N pt tall over the software
@@ -1514,6 +1814,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A key command's key to the Mac, down and up at once; `via`, the channel the `hwkey:` line names.
     private func sendKeyCommand(usage: UInt16, modifiers: UInt64, via channel: String = "keyCommand") {
         guard takesEscape else { return }
+        // The modifiers a keyboard holds, as this device maps them, and those waiting on the key row.
+        let modifiers = keyMap.flags(modifiers, option: Self.optionAsCommand, role: { capsLockRole(keyTyping) }) | latchedModifiers.rawValue
         let events = forwarded.commanded(usage, modifiers: modifiers, at: ProcessInfo.processInfo.systemUptime)
         Self.hwkey(usage, down: true, via: channel, modifiers: modifiers,
                    to: events.isEmpty ? "already down through pressesBegan" : "to the Mac")
@@ -1521,6 +1823,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         setOwnPointer(nil, .none)
         forgetTyped()
         events.forEach(send)
+        consumeLatch()
     }
 
     /// DEBUG: every hardware key this view sees, and which way it went ("hwkey: usage 41 down via
@@ -1579,7 +1882,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     iPadOS's text system types them (`KeyTyping.text`: a Mac from before key repeat, a keyboard in
     //     another script, an input method's, while the key row has a modifier latched), with or without
     //     shift, and return and tab without it, and the few character keys no Sill for Mac has (the
-    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types, and ⌥ with those ISO keys for
+    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types (but where Settings › Caps Lock
+    //     makes it the Mac's switch or the Hyper key: HardwareKeyMap), and ⌥ with those ISO keys for
     //     a Mac that has not said it has them (`macHasISOKeys`: a Spanish keyboard's ⌥º, the backslash,
     //     which a Mac before them dropped as a key). Those arrive already
     //     composed — shifted, dead-keyed, chosen from an input method's candidates, dictated — which is
@@ -1596,15 +1900,69 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The hardware keys down on the Mac, so each one's up follows its down.
     private var forwarded = ForwardedKeys()
 
+    /// A keyboard switch (⌃Space, Caps Lock) gone down that iPadOS has not yet said arrived: until something tells what it
+    /// did, `textInputMode` may be the keyboard before, so the text system types (KeyboardSwitchWait).
+    private var switchWait = KeyboardSwitchWait()
+
+    /// What the keyboard's ⌥ and Caps Lock are to the Mac (HardwareKeyMap, issues #549 and #482), and whether a change
+    /// of the iPad's keyboard is the Mac's to follow (`inputModeChanged`).
+    private var keyMap = HardwareKeyMap()
+    private var follow = InputSourceFollow()
+
+    /// Use Option as ⌘ and Caps Lock (Settings › This iPad › Keys), read as each key goes down.
+    private static var optionAsCommand: OptionAsCommand { .stored(UserDefaults.standard.string(forKey: OptionAsCommand.key)) }
+    private static var capsLockUse: CapsLockUse {
+        .acting(.stored(UserDefaults.standard.string(forKey: CapsLockUse.key)), isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
+    }
+
+    /// What Caps Lock is now (HardwareKeyMap.role), with who types the characters.
+    private func capsLockRole(_ typing: KeyTyping) -> HardwareKeyMap.Role {
+        HardwareKeyMap.role(Self.capsLockUse, mac: macSwitching(), macTypes: typing == .keys,
+                            deviceSwitches: KeyboardSwitchWait.maySwitch(usage: HardwareKeyMap.capsLock, modifiers: 0,
+                                                                         keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)))
+    }
+
+    /// The Mac types all the hardware keyboard does (CapsLockUse.mac): the iPad's own keyboards are left out.
+    private var macTypesAll: Bool { HardwareKeyMap.macTypesAll(Self.capsLockUse, mac: macSwitching()) }
+
+    /// A hardware key as the Mac is to have it (HardwareKeyMap), sending first what goes before it: the Mac's input
+    /// source switched, the Hyper key's four. Nil when nothing more comes of it: Caps Lock where it is one of those,
+    /// which iPadOS's text system is not given either, so it switches no keyboard of the iPad's.
+    private func macKey(for usage: UInt16, modifiers: UInt64, down: Bool, at time: Double, via channel: String, typing: KeyTyping,
+                        cancelled: Bool) -> HardwareKeyMap.Change.Key? {
+        let change = down ? keyMap.pressed(usage, modifiers: modifiers, at: time, option: Self.optionAsCommand, role: { capsLockRole(typing) })
+                          : keyMap.released(usage, at: time, cancelled: cancelled)
+        if change.switchesMac {
+            send(.inputSource(language: nil))
+            Self.hwkey(HardwareKeyMap.capsLock, down: down, via: channel, to: "the Mac's input source switches")
+        }
+        if let hyper = change.hyper {
+            if hyper { forgetTyped() }
+            forwarded.hyper(HardwareKeyMap.hyper, down: hyper).forEach(send)
+            Self.hwkey(usage, down: down, via: channel, to: "to the Mac as the Hyper key, ⌃⇧⌥⌘")
+        } else if change.key == nil {
+            Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "Caps Lock, kept from iPadOS's keyboards")
+        } else if let key = change.key, key.usage != usage {
+            Self.hwkey(usage, down: down, via: channel, to: "to the Mac as usage \(key.usage): Use Option as ⌘")
+        }
+        return change.key
+    }
+
     /// Each press to the Mac as a key (`send`) or back to the text system (returned, for super), by
     /// ForwardedKeys: a key going down by `typing` (who types the characters now), a key coming up the way
     /// its down went.
-    private func forward(_ presses: Set<UIPress>, down: Bool, via channel: String, typing: KeyTyping = .text) -> Set<UIPress> {
+    private func forward(_ presses: Set<UIPress>, down: Bool, via channel: String, typing: KeyTyping = .text,
+                         cancelled: Bool = false) -> Set<UIPress> {
         var unhandled: Set<UIPress> = []
+        let macTypesAll = down && self.macTypesAll
         for press in presses {
             guard let key = press.key else { unhandled.insert(press); continue }
-            let usage = UInt16(key.keyCode.rawValue)
-            let modifiers = UInt64(key.modifierFlags.rawValue)
+            // ⌥ as ⌘, and Caps Lock where it is the Mac's or Hyper (HardwareKeyMap): what follows goes by the key the
+            // Mac is to have.
+            guard let mapped = macKey(for: UInt16(key.keyCode.rawValue), modifiers: UInt64(key.modifierFlags.rawValue), down: down,
+                                      at: press.timestamp, via: channel, typing: typing, cancelled: cancelled) else { continue }
+            let usage = mapped.usage
+            let modifiers = mapped.modifiers
             #if DEBUG
             // `-SillEscViaCommand 1`: this view leaves Esc to the text system, as a device that keeps it
             // from pressesBegan does, so the simulator's Esc fires the key command instead.
@@ -1621,8 +1979,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             // down, which on a Mac stops the key repeating before it: the keys held down on the Mac but
             // the modifiers come up now (ForwardedKeys.keyboardSwitch), or a letter held across the switch
             // went on repeating there, as ⌃P while ⌃ was down.
-            if down, TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers,
+            // Not while the Mac types all the keyboard does (`macTypesAll`): its own shortcut then, as from its keyboard.
+            if down, !macTypesAll, TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers,
                                                      keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)) {
+                switchWait.pressed(at: press.timestamp, capsLock: false)
                 let ups = forwarded.keyboardSwitch()
                 ups.forEach(send)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "iPadOS's keyboard switch",
@@ -1631,16 +1991,33 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 unhandled.insert(press)
                 continue
             }
+            // A press that may switch keyboards (Caps Lock too, which stays the text system's): the keys
+            // after it go to the text system until something says what it did (KeyboardSwitchWait).
+            if down, !macTypesAll, KeyboardSwitchWait.maySwitch(usage: usage, modifiers: modifiers,
+                                                  keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)) {
+                switchWait.pressed(at: press.timestamp, capsLock: usage == KeyboardSwitchWait.capsLock)
+            }
+            // A letter typed right after a switch, which the text system had first and the Mac has as a key now
+            // (`typedInSwitch`): both hear it come up.
+            let shared = !down && switchWait.released(usage, at: press.timestamp)
             let isoKeys = down && macHasISOKeys()
-            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys)
+            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys,
+                                                   macHasLanguageKeys: macHasLanguageKeys())
                                : forwarded.released(usage)
-            switch outcome {
+            switch RowTyping.carrying(latchedModifiers, outcome) {
             case .send(let event):
-                if down { forgetTyped() }
+                if down { forgetTyped(); if KeyModifiers.flag(forKey: usage) == nil { consumeLatch() } }
                 send(event)
-                Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "to the Mac",
+                if shared { unhandled.insert(press) }
+                Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "to the Mac" + (shared ? " and the text system" : ""),
                            note: down ? typingNote(typing) : nil)
             case .text:
+                // Only the switch waited for keeps this key from the Mac: what the text system types of it may say more.
+                let now = ProcessInfo.processInfo.systemUptime
+                if down, macRepeatsKeys(), latchedModifiers.isEmpty, switchWait.waiting(at: now) {
+                    switchWait.gave(usage, characters: key.characters, modifiers: modifiers, at: now,
+                                    keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage))
+                }
                 unhandled.insert(press)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "the text system's",
                            note: !down ? nil : ForwardedKeys.isoTyped(usage, modifiers: modifiers, macHasISOKeys: isoKeys)
@@ -1659,6 +2036,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         // A hardware key hides this device's pointer, as typing does (`setOwnPointer`).
         if presses.contains(where: { $0.key != nil }) { setOwnPointer(nil, .none) }
+        // Capitals turned since the key before Caps Lock: that press switched no keyboard, and none is waited for.
+        for press in presses {
+            guard let key = press.key else { continue }
+            switchWait.key(UInt16(key.keyCode.rawValue), modifiers: UInt64(key.modifierFlags.rawValue), at: press.timestamp)
+        }
         // Who types the characters, as these keys go down (KeyTyping). While an input method composes,
         // every key is its own: the arrows move through its candidates, Return chooses, Esc does what that
         // input method does with it. None reaches the Mac until the composition is chosen.
@@ -1675,6 +2057,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             return
         }
         let unhandled = forward(presses, down: true, via: "pressesBegan", typing: typing)
+        // A Return pressed that the text system types is the person's: with Dictated Line Breaks on, the
+        // Return it hands over goes at once as Return (`SoftNewlines.Gate.expectsHandReturn`).
+        if unhandled.contains(where: { $0.key.map { SoftNewlines.isReturnKey(UInt16($0.keyCode.rawValue)) } ?? false }) {
+            softNewlinesGate.expectsHandReturn = true
+        }
         if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
     }
 
@@ -1683,9 +2070,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// nothing is composed or latched on the key row; else iPadOS's text system, or the input method
     /// composing.
     private var keyTyping: KeyTyping {
-        KeyTyping.of(inputMode: textInputMode?.primaryLanguage,
-                     keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage),
-                     composing: composition.isComposing, latched: !latchedModifiers.isEmpty, macRepeats: macRepeatsKeys())
+        // As a Latin keyboard's, whichever is selected, while the Mac types all the keyboard does, and from the first letter
+        // that says a switch went to one (KeyboardSwitchWait.typed) until iPadOS says so.
+        let all = macTypesAll, now = ProcessInfo.processInfo.systemUptime
+        return KeyTyping.of(inputMode: all || switchWait.inLatin(at: now) ? "en" : textInputMode?.primaryLanguage,
+                            keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage),
+                            composing: composition.isComposing, latched: !latchedModifiers.isEmpty, macRepeats: macRepeatsKeys(),
+                            switching: !all && switchWait.waiting(at: now))
     }
 
     #if DEBUG
@@ -1693,10 +2084,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private func typingNote(_ typing: KeyTyping) -> String {
         let keyboard = textInputMode?.primaryLanguage ?? "no keyboard selected"
         switch typing {
-        case .keys: return "the Mac types: " + keyboard
+        case .keys: return "the Mac types: " + (macTypesAll ? "all of it, whatever keyboard is selected (Caps Lock switches the Mac only)"
+                                                : switchWait.inLatin(at: ProcessInfo.processInfo.systemUptime) ? "a letter said the switch went to a Latin keyboard (was \(keyboard))" : keyboard)
         case .text:
             if !macRepeatsKeys() { return "iPadOS types: the Mac repeats no key (a Sill for Mac before key repeat)" }
-            return "iPadOS types: " + (latchedModifiers.isEmpty ? keyboard : "a modifier latched on the key row")
+            if !latchedModifiers.isEmpty { return "iPadOS types: a modifier latched on the key row" }
+            if switchWait.waiting(at: ProcessInfo.processInfo.systemUptime) { return "iPadOS types: a keyboard switch not yet arrived (was " + keyboard + ")" }
+            return "iPadOS types: " + keyboard
         case .composing: return "the input method composes"
         }
     }
@@ -1712,7 +2106,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A press cancelled (the app going to the background, the keyboard disconnected): its key comes
     /// up on the Mac as if released, so neither it nor a modifier stays down there.
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let unhandled = forward(presses, down: false, via: "pressesCancelled")
+        let unhandled = forward(presses, down: false, via: "pressesCancelled", cancelled: true)
         if !unhandled.isEmpty { super.pressesCancelled(unhandled, with: event) }
     }
 
@@ -1721,6 +2115,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// release for them.
     private func releaseForwardedKeys() {
         for up in forwarded.releaseAll() { send(up) }
+        keyMap.letGo()
+        switchWait.letGo()
     }
 }
 
@@ -1758,6 +2154,7 @@ extension InputOverlayView {
 
     func text(in range: UITextRange) -> String? {
         guard let range = offsets(range)?.range else { return nil }
+        note("read", range: range.length)
         let length = composition.length
         let lower = min(range.location, length), upper = min(range.location + range.length, length)
         return (composition.document as NSString).substring(with: NSRange(location: lower, length: upper - lower))
@@ -1765,10 +2162,15 @@ extension InputOverlayView {
 
     func replace(_ range: UITextRange, withText text: String) {
         guard let (range, taken) = offsets(range) else { return }
+        note("replace", text: text, range: range.length)
+        refreshGate()
         Self.textinput("replace (\(range.location),\(range.length)) with \(text.debugDescription)"
-                       + (composition.refusal(range, with: text, taken: taken).map { ", \($0.rawValue): nothing sent" } ?? ""))
+                       + (composition.refusal(range, with: text, taken: taken).map {
+                            ", \($0.rawValue): " + (softNewlinesGate.enabled && $0 == .final ? "those lines stay" : "nothing sent") } ?? ""))
         setOwnPointer(nil, .none)
-        typed(composition.replace(range, with: text, taken: taken))
+        let now = ProcessInfo.processInfo.systemUptime
+        typedActions(softNewlinesGate.replace(range, with: text, taken: taken, in: &composition, at: now))
+        syncSoftNewlinesTimer()
     }
 
     var selectedTextRange: UITextRange? {
@@ -1779,6 +2181,11 @@ extension InputOverlayView {
             // moved without a selection stays at the end, as the Mac's caret cannot be moved from here. A
             // range taken before a forget or a trim points at nothing now.
             guard let (asked, taken) = newValue.flatMap(offsets) else { return }
+            note("select", range: asked.length)
+            if softNewlinesGate.hasPendingReturn {
+                typedActions(softNewlinesGate.willSelect(in: &composition))
+                syncSoftNewlinesTimer()
+            }
             guard taken == composition.generation else {
                 Self.textinput("selectedTextRange (\(asked.location),\(asked.length)) asked for, taken before a forget: not taken")
                 return
@@ -1799,14 +2206,23 @@ extension InputOverlayView {
     var markedTextRange: UITextRange? { composition.markedRange.map { Range($0, composition.generation) } }
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        note("setMarkedText", text: markedText ?? "")
         Self.textinput("setMarkedText \(markedText?.debugDescription ?? "nil") (\(selectedRange.location),\(selectedRange.length))")
+        switchWait.dealt(composes: true)
         setOwnPointer(nil, .none)
-        typed(composition.setMarked(markedText, selected: selectedRange))
+        refreshGate()
+        let now = ProcessInfo.processInfo.systemUptime
+        typedActions(softNewlinesGate.setMarked(markedText, selected: selectedRange, in: &composition, at: now))
+        syncSoftNewlinesTimer()
     }
 
     func unmarkText() {
+        note("unmarkText")
         Self.textinput("unmarkText" + (composition.isComposing ? "" : ", nothing composed"))
-        typed(composition.unmark())
+        refreshGate()
+        let now = ProcessInfo.processInfo.systemUptime
+        typedActions(softNewlinesGate.unmark(in: &composition, at: now))
+        syncSoftNewlinesTimer()
     }
 
     var beginningOfDocument: UITextPosition { Position(0, composition.generation) }
@@ -1867,9 +2283,21 @@ extension InputOverlayView {
         return CGRect(x: area.midX, y: area.minY + 16, width: 0, height: 0)
     }
 
+    /// A switch made with the hardware keyboard, now to `selected`: the Mac's input source follows it (issue #482), before
+    /// anything typed with the new keyboard, whose keys wait for this too (KeyboardSwitchWait).
+    private func followSwitch(to selected: String?, at now: Double) {
+        guard let language = follow.changed(to: selected, at: now, pressed: switchWait.recent(at: now), hardware: holdsForHardwareKeyboard),
+              isFirstResponder, Self.capsLockUse.macFollows, macSwitching().takesInputSource else { return }
+        send(.inputSource(language: language))
+        Self.textinput("the Mac's input source follows: \(language)")
+    }
+
     /// The keyboard just switched (⌃Space, the Globe key): its name, for a second. Not Emoji's or
     /// dictation's, which are no keyboard typed with (TextInputRules.isKeyboard).
     @objc func inputModeChanged() {
+        followSwitch(to: textInputMode?.primaryLanguage, at: ProcessInfo.processInfo.systemUptime)
+        // The switch arrived: `textInputMode` is the new keyboard, which decides again who types.
+        switchWait.changed()
         // A switch while the keyboard is up, the emoji key's too (its input mode unchanged): the keyboard is
         // read again (KeyboardFrameMonitor).
         if isFirstResponder { KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage) }
@@ -1935,18 +2363,33 @@ final class InputOverlayProxy {
     /// old view resigning on its way out) change nothing here.
     weak var view: InputOverlayView?
     /// The rule, and what it was told.
-    private(set) var policy = HardwareKeyboardPolicy(attached: HardwareKeyboardMonitor.shared.attached)
+    private(set) var policy = HardwareKeyboardPolicy(attached: HardwareKeyboardMonitor.shared.attached,
+                                                     standing: KeyboardShowPath.standing)
     /// The person's own keyboard came up or went: the Keyboard button lights, the tour counts it.
     /// The hardware keyboard's holding never calls it.
     var onOwnChange: ((Bool) -> Void)?
 
+    /// Keyboard for Text Fields: when the person's keyboard comes up and goes away by itself (TextFieldKeyboard). Told of
+    /// every change of it, and who made it (`mover`).
+    private(set) lazy var textFields = TextFieldKeyboardLink(self)
+    private var mover = TextFieldKeyboard.Cause.person
+
     /// The Keyboard button (and the portrait key row's keyboard cap).
     func toggleKeyboard() { change("the Keyboard button") { $0.toggled() } }
+    /// Full Screen takes the person's keyboard down with the controls, and brings it back with them (`setKeyboard`).
+    func putKeyboardAside() { change("put aside with the controls", by: .aside) { $0.isOwn ? $0.toggled() : [] } }
+    /// Keyboard for Text Fields' own steps, as the Keyboard button's.
+    func byItself(up: Bool) {
+        change(up ? "a text field on the Mac" : "the cursor left the text field", by: .rule) { up ? $0.shown(true) : $0.isOwn ? $0.toggled() : [] }
+    }
     /// Takes the keyboard down or puts the person's back, and with it hardware-key forwarding to the
     /// Mac: the overlay forwards keys only while it is first responder. The Settings panel takes it
     /// down while open, so Esc reaches its Done button instead of the Mac, and puts the person's back
     /// after (a hardware keyboard's hold comes back by itself, `takers`).
-    func setKeyboard(shown: Bool) { change(shown ? "the person's keyboard back" : "taken down") { $0.shown(shown) } }
+    func setKeyboard(shown: Bool) {
+        if shown, !textFields.rule.comesBack { return }     // it was a text field's, and the cursor left it meanwhile
+        change(shown ? "the person's keyboard back" : "taken down", by: .aside) { $0.shown(shown) }
+    }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
     func update(attached: Bool) { change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) } }
     /// What is open over the stream that takes the keyboard (StreamScreen).
@@ -1997,13 +2440,19 @@ final class InputOverlayProxy {
 
     /// One event: the rule's answer done in order, and the person's own keyboard reported when that
     /// changed. Re-entrant: the view's first responder changes report back here as they happen.
-    private func change(_ event: String, _ step: (inout HardwareKeyboardPolicy) -> [HardwareKeyboardPolicy.Action]) {
+    private func change(_ event: String, by cause: TextFieldKeyboard.Cause? = nil,
+                        _ step: (inout HardwareKeyboardPolicy) -> [HardwareKeyboardPolicy.Action]) {
+        let outer = mover
+        if let cause { mover = cause }      // and of the first responder's own changes on the way, which come back here
+        defer { mover = outer }
         let before = policy.hold
         let actions = step(&policy)
         #if DEBUG
         if !actions.isEmpty || before != policy.hold {
-            print("keyboard: \(event): \(before.rawValue) → \(policy.hold.rawValue)"
-                  + (actions.isEmpty ? "" : "; " + actions.map(\.description).joined(separator: ", ")))
+            let line = "\(event): \(before.rawValue) → \(policy.hold.rawValue)"
+                + (actions.isEmpty ? "" : "; " + actions.map(\.description).joined(separator: ", "))
+            print("keyboard: " + line)
+            KeyboardRecorder.note(line)
         }
         #endif
         for action in actions {
@@ -2012,12 +2461,45 @@ final class InputOverlayProxy {
             case .makeOwn: view?.setHoldsForHardwareKeyboard(false)
             case .makeAutomatic: view?.setHoldsForHardwareKeyboard(true)
             case .letGo: if view?.isFirstResponder == true { _ = view?.resignFirstResponder() }
+            case .makeOwnWhenPlaced:
+                // The view is first responder with nothing drawn; the system keyboard is swapped in once iOS has
+                // placed that (HardwareKeyboardPolicy.placementWait), if the hold is still the person's.
+                DispatchQueue.main.asyncAfter(deadline: .now() + HardwareKeyboardPolicy.placementWait) { [weak self, weak view] in
+                    guard let self, let view, view === self.view, self.policy.hold == .own, view.isFirstResponder else { return }
+                    #if DEBUG
+                    KeyboardRecorder.note("swap: the person's keyboard, \(Int(HardwareKeyboardPolicy.placementWait * 1000)) ms after the view took the keyboard with nothing drawn")
+                    #endif
+                    view.setHoldsForHardwareKeyboard(false)
+                }
             }
         }
+        textFields.keyboard(up: policy.isOwn, by: mover)
         if policy.isOwn != reportedOwn {
             reportedOwn = policy.isOwn
-            onOwnChange?(reportedOwn)
+            if reportedOwn, KeyboardShowPath.quiet {
+                // The person's keyboard was asked for: the stream screen hears of it only once iOS has placed the
+                // keyboard (KeyboardShowPath), so nothing of Sill's is laid out between the ask and that.
+                let item = DispatchWorkItem { [weak self] in self?.deliverOwn() }
+                ownPending?.cancel()
+                ownPending = item
+                KeyboardFrameMonitor.shared.afterPlacement(item)
+                DispatchQueue.main.asyncAfter(deadline: .now() + KeyboardShowPath.longestWait, execute: item)
+            } else {
+                deliverOwn()
+            }
         }
+    }
+
+    /// What `onOwnChange` was last told, and a "shown" on its way (KeyboardShowPath).
+    private var deliveredOwn = false
+    private var ownPending: DispatchWorkItem?
+
+    private func deliverOwn() {
+        ownPending?.cancel()
+        ownPending = nil
+        guard deliveredOwn != reportedOwn else { return }
+        deliveredOwn = reportedOwn
+        onOwnChange?(deliveredOwn)
     }
 }
 
@@ -2123,6 +2605,9 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// No reading yet and one on its way (a reload, after a show where looks tell nothing): from the change
     /// until the reading or DuoPosture.keyboardSettle, nothing stands in, so the toggle does not flash.
     @Published private(set) var settling = false
+    /// The height of the last keyboard UIKit reported as itself on the Duo open flat and upright (DuoPane.flatHeight; the
+    /// stream screen says): what its next keyboard is taken for while UIKit reports the laptop pose's page there.
+    var lastFlat: CGFloat? = nil
     /// Readings are wanted (the laptop pose with the person's keyboard up), as the stream screen last said:
     /// until it says so, its first render there counts as settling.
     @Published private(set) var readingsWanted = false
@@ -2132,6 +2617,10 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The stream's input view while it holds the keyboard (first responder): the one a reload reloads.
     private weak var holder: InputOverlayView?
     private var wantsReadings = false
+    /// They are wanted open flat, for the laptop pose's page reported there (DuoPane.reportsLaptopPage): the keyboards the
+    /// hints know are the laptop pose's, taller, so nothing is assumed from them and nothing learned (DuoPane.glass has
+    /// its own).
+    private var openFlat = false
     /// Where the stream screen's controls begin on the screen: whether a look leaves the row room.
     private var controlsTop: CGFloat = 0
     /// What is scheduled after the last change: looks, reloads, the wait for a switch's own report.
@@ -2142,6 +2631,9 @@ final class KeyboardFrameMonitor: ObservableObject {
     private var before: CGRect? = nil
     private var reloadedAt: Double? = nil
     private var reloadAnswered = false
+    /// When the keyboard's last animation UIKit reported (a show, a hide, a switch) ends: no reload before it
+    /// (DuoPosture.keyboardReloadWait).
+    private var animationEnds: Double? = nil
     private var settleEnd: DispatchWorkItem? = nil
     /// The last look that told where the keyboard is, and whether looks are off this time the keyboard is up.
     private var lastLook: CGRect? = nil
@@ -2189,15 +2681,23 @@ final class KeyboardFrameMonitor: ObservableObject {
 
     private static func now() -> Double { CACurrentMediaTime() }
 
+    private static func log(_ line: @autoclosure () -> String) {
+        #if DEBUG
+        print(line())
+        #endif
+    }
+
     /// The stream's input view took the keyboard (first responder) or let it go.
     func holds(_ view: InputOverlayView, _ holding: Bool) {
         if holding { holder = view } else if holder === view { holder = nil }
     }
 
     /// The stream screen wants readings (the Duo's inner display in the laptop pose, the person's keyboard
-    /// up), with its controls' top on the screen, or no longer does.
-    func setWantsReadings(_ wants: Bool, controlsTop: CGFloat) {
+    /// up; `openFlat`, or open flat with that pose's page reported), with its controls' top on the screen, or no longer
+    /// does.
+    func setWantsReadings(_ wants: Bool, controlsTop: CGFloat, openFlat: Bool = false) {
         self.controlsTop = controlsTop
+        self.openFlat = openFlat
         guard wants != wantsReadings else { return }
         wantsReadings = wants
         if readingsWanted != wants { readingsWanted = wants }
@@ -2306,7 +2806,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The keyboard the hints say a show or a switch brings, on screen at once until it is read
     /// (DuoPosture.keyboardPrediction).
     private func assume(_ why: String) {
-        guard let screen = holder?.window?.screen.bounds,
+        guard !openFlat, let screen = holder?.window?.screen.bounds,
               let height = DuoPosture.keyboardPrediction(cause: cause, current: read.map { Double($0.height) }, hints: hints,
                                                           key: DuoPosture.keyboardHintKey(mode: mode, width: screen.width),
                                                           widthKey: DuoPosture.keyboardWidthKey(screen.width)) else { return }
@@ -2322,7 +2822,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// A reading (a look or a reload's report) teaches the hints what the keyboard after `cause` is.
     private func learn(_ reading: CGRect) {
         predicted = false
-        guard let width = holder?.window?.screen.bounds.width, cause != .other else { return }
+        guard !openFlat, let width = holder?.window?.screen.bounds.width, cause != .other else { return }
         let learned = DuoPosture.keyboardHints(hints, after: Double(reading.height), cause: cause, before: causeBefore,
                                                key: DuoPosture.keyboardHintKey(mode: mode, width: width),
                                                widthKey: DuoPosture.keyboardWidthKey(width))
@@ -2405,6 +2905,15 @@ final class KeyboardFrameMonitor: ObservableObject {
     private func reload(late: Bool) {
         guard wantsReadings, frame != nil, let holder, holder.isFirstResponder else { return }
         guard late || DuoPosture.keyboardReadsAgain(readings, before: before) else { return }
+        // Never inside the keyboard's own animation: after it (DuoPosture.keyboardReloadWait). A change cancels it.
+        let wait = DuoPosture.keyboardReloadWait(now: Self.now(), animationEnds: animationEnds)
+        if wait > 0 {
+            let item = DispatchWorkItem { [weak self] in self?.reload(late: late) }
+            scheduled.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: item)
+            Self.log(String(format: "keyboard: a reload waits %.0f ms for the keyboard's animation to end (%@)", wait * 1000, changeWhy))
+            return
+        }
         if holder.isComposingText {
             #if DEBUG
             print("keyboard: not reading while an input method composes")
@@ -2442,14 +2951,22 @@ final class KeyboardFrameMonitor: ObservableObject {
         let info = note.userInfo ?? [:]
         // Another app's keyboard (beside Sill on an iPad) covers none of Sill's screen.
         if let local = info[UIResponder.keyboardIsLocalUserInfoKey] as? Bool, !local { return }
-        let hiding = Self.hides.contains(note.name)
+        // The holder (`-SillKeyboardHolder`): iOS reports its few clear points as a keyboard shown; to Sill it is none.
+        let hiding = Self.hides.contains(note.name) || holder?.holdsWithHolder == true
         let begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
         let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
         let now: CGRect? = hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil }
         let at = Self.now()
         let duration = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0
+        if duration > 0, note.name == UIResponder.keyboardWillShowNotification || note.name == UIResponder.keyboardWillHideNotification
+            || note.name == UIResponder.keyboardWillChangeFrameNotification {
+            animationEnds = max(animationEnds ?? 0, at + duration)
+        }
         let reading = DuoPosture.keyboardReportIsReading(at: at, reloadedAt: reloadedAt, hiding: hiding, animated: duration > 0,
                                                          begin: begin)
+        #if DEBUG
+        KeyboardRecorder.report(note.name, begin: begin, end: end, duration: duration, hiding: hiding)
+        #endif
         #if DEBUG
         // `-SillKeyboardProbe 1`: every notification as UIKit sends it (how the inner display's numbers
         // were measured).
@@ -2507,12 +3024,33 @@ final class KeyboardFrameMonitor: ObservableObject {
         if now != frame { print("keyboard frame: " + (now.map { "top \(Self.points($0.minY)), \(Self.points($0.height)) pt tall" } ?? "none")) }
         #endif
         // Inside the keyboard's own animation: its frame, and a look made with it (the row comes with the keyboard).
-        if duration > 0 {
-            withAnimation(.easeOut(duration: duration)) { update() }
+        let publish = {
+            if duration > 0 {
+                withAnimation(.easeOut(duration: duration)) { update() }
+            } else {
+                update()
+            }
+        }
+        if hiding || !KeyboardShowPath.quiet {
+            if !hiding { KeyboardShowPath.reported(); DispatchQueue.main.async { KeyboardShowPath.placed() } }
+            publish()
         } else {
-            update()
+            // A keyboard coming or changing: a run-loop turn after this report, so the turn in which iOS places the
+            // keyboard ends with nothing of Sill's laid out in it (KeyboardShowPath). Then whoever waits for the placement.
+            KeyboardShowPath.reported()
+            let waiting = placementWaiters
+            placementWaiters = []
+            DispatchQueue.main.async {
+                KeyboardShowPath.placed()
+                publish()
+                waiting.forEach { $0.perform() }
+            }
         }
     }
+
+    /// Run once iOS has next placed a keyboard (the turn after its report); the caller keeps its own time limit.
+    private var placementWaiters: [DispatchWorkItem] = []
+    func afterPlacement(_ item: DispatchWorkItem) { placementWaiters.append(item) }
 
     #if DEBUG
     private static func points(_ value: CGFloat) -> String {
@@ -2525,6 +3063,281 @@ final class KeyboardFrameMonitor: ObservableObject {
     }
     #endif
 }
+
+/// How Sill behaves around the moment it asks iOS for the person's keyboard (keys-flash, 2026-12-21). After a keyboard
+/// has gone, the next show's report begins at 0,0 0×0: until Sill's process has placed the keyboard and committed,
+/// the keyboard's own process can already be drawing, at the screen's top (its letters over the picture for a few
+/// frames, on Noah's iPhone Duo, never on the first show and never in Notes). So Sill does nothing of its own between
+/// the ask and that placement: the stream screen hears "the keyboard is shown" (which lays the whole screen out
+/// again) only a turn after iOS's report, or after `longestWait` where no report comes (a hardware keyboard), and
+/// KeyboardFrameMonitor publishes a coming keyboard's frame a turn after the report instead of inside it. HIS DUO SAID
+/// NO (2026-12-21: almost every show still flashed), so this is off: DEBUG `-SillKeyboardShowPath quiet` turns it on
+/// for a test, `-SillKeyboardStall <ms>` holds the main thread after the ask (300 ms: 0 of 34 flashed), and each show
+/// prints its timings.
+enum KeyboardShowPath {
+    /// Nothing of Sill's between the ask and the placement. False only with DEBUG `-SillKeyboardShowPath old`.
+    static let quiet: Bool = {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "SillKeyboardShowPath") == "quiet" { return true }
+        #endif
+        return false
+    }()
+    #if DEBUG
+    /// Experiments for his Duo (keys-flash; counted there on 2026-12-21: the way before 10 of 16 shows flashed, with
+    /// `-SillKeyboardStall 300` 0 of 34, with `quiet` almost every one): `-SillKeyboardModeRead late` reads the
+    /// keyboard's input mode 0.6 s after the ask instead of at once; `-SillKeyboardStallBefore <ms>` holds the main
+    /// thread BEFORE the ask; `-SillKeyboardAskDelay <ms>` asks that much later without holding anything.
+    static let lateModeRead = UserDefaults.standard.string(forKey: "SillKeyboardModeRead") == "late"
+    static let stallBefore = UserDefaults.standard.integer(forKey: "SillKeyboardStallBefore")
+    static let askDelay = UserDefaults.standard.integer(forKey: "SillKeyboardAskDelay")
+    #endif
+    /// How long the stream screen waits to hear the keyboard is shown when iOS reports no keyboard.
+    static let longestWait: Double = 0.25
+    /// The input view holds the keyboard for the whole session and the Keyboard button swaps its input views
+    /// (HardwareKeyboardPolicy's `standing`): the cure counted on his Duo on 2026-12-22 (8 of 20 shows flashed the
+    /// first-responder way, 0 of 41 the swap way). `-SillKeyboardStanding 0` goes back for a run, in any build.
+    static let standing: Bool = UserDefaults.standard.object(forKey: "SillKeyboardStanding").map { "\($0)" != "0" } ?? true
+    /// `-SillKeyboardHolder N` (keys-flash, 2026-12-23; an experiment, 0 and off unless asked, in any build): while the
+    /// view holds the keyboard with nothing drawn, its input view is N points tall and clear instead of empty. Why: the
+    /// recorder on his Duo (12-23, standing hold on) showed that a swap to the person's keyboard begins at the screen's
+    /// bottom only within about 0.4 s of the last hide, while the keyboard that went is still there; 22 of 38 swaps
+    /// came 0.5 s or more after it and began at 0,0 0×0, as after a keyboard that has gone, which is where its letters
+    /// can show at the top. With something of a height held, iOS has a keyboard placed at the bottom to begin from.
+    /// NOT yet tried on a device: the recorder's begin frames say whether it does that.
+    static let holder: CGFloat = CGFloat(max(0, min(8, UserDefaults.standard.double(forKey: "SillKeyboardHolder"))))
+
+    #if DEBUG
+    private static var askedAt: Double?
+    private static var reportedAt: Double?
+    private static var shows = 0
+    #endif
+    /// The person's keyboard is being asked for, now.
+    static func asked() {
+        #if DEBUG
+        shows += 1
+        let n = shows
+        let at = CACurrentMediaTime()
+        askedAt = at
+        reportedAt = nil
+        DispatchQueue.main.async { print(String(format: "keyboard timing: show %d (%@): the ask's turn ended %.1f ms after the ask", n, quiet ? "quiet" : "old", (CACurrentMediaTime() - at) * 1000)) }
+        #endif
+    }
+    /// iOS reported a keyboard coming (the first report after an ask).
+    static func reported() {
+        #if DEBUG
+        guard let askedAt, reportedAt == nil else { return }
+        reportedAt = CACurrentMediaTime()
+        print(String(format: "keyboard timing: show %d: iOS's report came %.1f ms after the ask", shows, (CACurrentMediaTime() - askedAt) * 1000))
+        #endif
+    }
+    /// The turn of that report has ended (its transaction is committed).
+    static func placed() {
+        #if DEBUG
+        guard let at = reportedAt, askedAt != nil else { return }
+        print(String(format: "keyboard timing: show %d: the report's turn ended %.1f ms after the report", shows, (CACurrentMediaTime() - at) * 1000))
+        askedAt = nil
+        #endif
+    }
+}
+
+#if DEBUG
+/// A record of every keyboard report and every change of who holds the keyboard, kept in the app's Documents
+/// (`keyboard-flash.log`, read from the device with `devicectl device copy from`), so what happened in ordinary use
+/// can be read afterwards without a console (keys-flash, 2026-12-22). A keyboard that comes after one has gone
+/// begins at the screen's top (its report's begin frame 0,0 0×0, or a frame near the top), where the keyboard's own
+/// process can draw its letters over the picture for a few frames: such a report is marked `FROM THE TOP`. One that
+/// begins at the screen's bottom, as a swap of a held view's input views does, is not. DEBUG only; at most 400 KB.
+enum KeyboardRecorder {
+    private static let url: URL? = SillDocuments.keyboardLog
+    private static let queue = DispatchQueue(label: "me.saffer.sill.keyboard-recorder")
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm:ss.SSS"
+        return f
+    }()
+    private static var began = false
+    private(set) static var fromTheTop = 0
+
+    static func note(_ line: String) {
+        guard let url else { return }
+        let text = stamp.string(from: Date()) + " " + line + "\n"
+        queue.async {
+            if !began {
+                began = true
+                if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 400_000 {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off"), holder \(Int(KeyboardShowPath.holder)) pt\n", to: url)
+            }
+            append(text, to: url)
+        }
+    }
+
+    private static func append(_ text: String, to url: URL) {
+        guard let data = text.data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
+
+    private static func describe(_ rect: CGRect?) -> String {
+        guard let rect else { return "none" }
+        return "\(Int(rect.minX.rounded())),\(Int(rect.minY.rounded())) \(Int(rect.width.rounded()))×\(Int(rect.height.rounded()))"
+    }
+
+    /// One keyboard report (KeyboardFrameMonitor): where the keyboard begins and ends.
+    static func report(_ name: Notification.Name, begin: CGRect?, end: CGRect?, duration: Double, hiding: Bool) {
+        let short = name.rawValue.replacingOccurrences(of: "UIKeyboard", with: "").replacingOccurrences(of: "Notification", with: "")
+        var line = "report \(short): begin \(describe(begin)), end \(describe(end)), \(Int(duration * 1000)) ms"
+        // A keyboard with a height coming (not going), whose begin frame is empty or lies above where it ends by more
+        // than its own height: it starts at the top of the screen, not from below it.
+        if !hiding, let end, end.height > 1, name == UIResponder.keyboardWillShowNotification || name == UIResponder.keyboardWillChangeFrameNotification {
+            let top = begin.map { $0.height < 1 || $0.minY < end.minY - end.height } ?? true
+            if top {
+                fromTheTop += 1
+                line += "  FROM THE TOP (\(fromTheTop) this run)"
+            }
+        }
+        print("keyboard " + line)
+        note(line)
+    }
+}
+
+/// Each time the person's keyboard is asked for (keys-flash, 2026-12-21: on the Duo its letters were drawn over the
+/// picture for 2 to 4 frames as it came up, on every show soon after a hide and not on the first): the console's
+/// `keyboard: show 3 (first responder), 0.78 s after the last hide`, which path asked for it and when. With
+/// `-SillKeyboardGhostProbe 1` (ContentView's contract) also, every frame for 0.6 s from each show, the layers of the
+/// scene's other windows (the keyboard's) that draw something in the top 40% of the screen, where no keyboard ever is:
+/// `keyboard ghost: show 2 frame 1: …`, and each show's summary in a label on the stream's window (for the harness's
+/// photo, and on a device). Public properties only; changes nothing it looks at. DEBUG only.
+final class KeyboardGhostProbe: NSObject {
+    static let shared = KeyboardGhostProbe()
+    static let on = UserDefaults.standard.bool(forKey: "SillKeyboardGhostProbe")
+    private weak var window: UIWindow?
+    private var link: CADisplayLink?
+    private var started: Double = 0
+    private var shows = 0
+    private var frame = 0
+    private var ghostFrames: [Int] = []
+    private var ghostWhat = ""
+    private var lastHide: Double? = nil
+    private var lines: [String] = []
+    private var label: UILabel?
+
+    override private init() {
+        super.init()
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.lastHide = CACurrentMediaTime()
+        }
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification] where Self.on {
+            center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let info = note.userInfo ?? [:]
+                let begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
+                let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+                print(String(format: "keyboard ghost: %.3f %@: begin %@, end %@", CACurrentMediaTime(), note.name.rawValue,
+                             KeyboardFrameMonitor.describe(begin), KeyboardFrameMonitor.describe(end)))
+            }
+        }
+    }
+
+    /// The input view took the keyboard (`becomeFirstResponder`, or the reload that swaps its input view).
+    func watch(_ window: UIWindow?, why: String) {
+        guard let window else { return }
+        finish()
+        shows += 1
+        started = CACurrentMediaTime()
+        let since = lastHide.map { String(format: "%.2f s after the last hide", started - $0) } ?? "the first since Sill opened"
+        print("keyboard: show \(shows) (\(why)), \(since)")
+        guard Self.on else { return }
+        self.window = window
+        frame = 0
+        ghostFrames = []
+        ghostWhat = ""
+        print("keyboard ghost: show \(shows): windows " + Self.windowsLine(window))
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        tick()
+    }
+
+    @objc private func tick() {
+        guard let window, let scene = window.windowScene else { finish(); return }
+        frame += 1
+        let screen = window.screen.bounds
+        var found: [String] = []
+        for other in scene.windows where other !== window && !other.isHidden {
+            guard let root = other.layer.presentation() ?? Optional(other.layer) else { continue }
+            Self.walk(other.layer, depth: 0) { layer in
+                let shown = layer.presentation() ?? layer
+                guard !shown.isHidden, shown.opacity > 0.01 else { return false }
+                let inWindow = shown.convert(shown.bounds, to: root)
+                let rect = other.convert(inWindow, to: nil as UIWindow?)
+                let draws = layer.contents != nil || layer is CATextLayer || layer is CAShapeLayer
+                    || String(describing: type(of: layer)).contains("Portal") || String(describing: type(of: layer)).contains("Host")
+                if draws, rect.width > 2, rect.height > 2, rect.minY < screen.height * 0.4, rect.maxY > 0,
+                   rect.intersects(screen) {
+                    found.append("\(type(of: layer)) \(KeyboardFrameMonitor.describe(rect)) in \(type(of: other))")
+                }
+                return true
+            }
+        }
+        if !found.isEmpty {
+            ghostFrames.append(frame)
+            if ghostWhat.isEmpty { ghostWhat = "\(found.count) layer(s), first " + found[0] }
+            if ghostFrames.count <= 3 {
+                print("keyboard ghost: show \(shows) frame \(frame): " + found.prefix(6).joined(separator: "; "))
+            }
+        }
+        if CACurrentMediaTime() - started > 0.6 * SlowMotion.factor { finish() }
+    }
+
+    /// Each layer under `layer` (6 deep at most below its window... deeper for the keyboard's keys), `visit`
+    /// saying whether to go under it.
+    private static func walk(_ layer: CALayer, depth: Int, _ visit: (CALayer) -> Bool) {
+        guard depth < 24, visit(layer) else { return }
+        for sub in layer.sublayers ?? [] { walk(sub, depth: depth + 1, visit) }
+    }
+
+    private static func windowsLine(_ window: UIWindow) -> String {
+        guard let scene = window.windowScene else { return "none" }
+        return scene.windows.map { w in
+            "\(type(of: w)) \(KeyboardFrameMonitor.describe(w.frame)) level \(Int(w.windowLevel.rawValue))"
+                + (w.isHidden ? " hidden" : "") + (w === window ? " (Sill's)" : "")
+        }.joined(separator: "; ")
+    }
+
+    private func finish() {
+        guard let link else { return }
+        link.invalidate()
+        self.link = nil
+        let line = "show \(shows): " + (ghostFrames.isEmpty ? "nothing above the keyboard in \(frame) frames"
+            : "frames \(ghostFrames.map(String.init).joined(separator: ",")) of \(frame): \(ghostWhat)")
+        print("keyboard ghost: " + line)
+        lines.append(line)
+        guard let window else { return }
+        let label = self.label ?? UILabel()
+        if self.label == nil {
+            label.numberOfLines = 0
+            label.font = .monospacedSystemFont(ofSize: 9, weight: .regular)
+            label.textColor = .yellow
+            label.backgroundColor = UIColor.black.withAlphaComponent(0.8)
+            window.addSubview(label)
+            self.label = label
+        }
+        label.text = lines.suffix(8).joined(separator: "\n")
+        let width = window.bounds.width - 16
+        let size = label.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        label.frame = CGRect(x: 8, y: window.bounds.height * 0.42, width: width, height: size.height)
+        window.bringSubviewToFront(label)
+    }
+}
+#endif
 
 struct InputOverlay: UIViewRepresentable {
     let videoSize: CGSize
@@ -2541,6 +3354,8 @@ struct InputOverlay: UIViewRepresentable {
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
     /// `StreamClient.penLink`; see `InputOverlayView.pen`.
     var pen = PenLink()
+    /// `StreamClient.dictatedBreakLink`; see `InputOverlayView.dictatedBreaks`.
+    var dictatedBreaks = DictatedBreakLink()
     /// Whether the session's Mac repeats a held key (`StreamClient.hostKeyRepeat`); see
     /// `InputOverlayView.macRepeatsKeys`.
     var macRepeatsKeys: () -> Bool = { false }
@@ -2550,6 +3365,12 @@ struct InputOverlay: UIViewRepresentable {
     /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of
     /// `StreamClient.hostKeyRepeat`); see `InputOverlayView.macHasISOKeys`.
     var macHasISOKeys: () -> Bool = { false }
+    /// Whether the session's Mac has Kana and Eisu (LanguageKeys.macHasThem of `StreamClient.hostKeyRepeat`);
+    /// see `InputOverlayView.macHasLanguageKeys`.
+    var macHasLanguageKeys: () -> Bool = { false }
+    /// What the session's Mac says of its input source (`StreamClient.macSwitching`); see
+    /// `InputOverlayView.macSwitching`.
+    var macSwitching: () -> HardwareKeyMap.Mac = { HardwareKeyMap.Mac() }
     /// The picture's zoom, kept by the stream screen (its StreamZoomModel, which ZoomedStreamView draws):
     /// read for every touch, written while two fingers pinch or move the picture. Nil keeps it in the
     /// view.
@@ -2571,8 +3392,11 @@ struct InputOverlay: UIViewRepresentable {
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture
         uiView.pen = pen
+        uiView.dictatedBreaks = dictatedBreaks
         uiView.macRepeatsKeys = macRepeatsKeys
         uiView.macHasISOKeys = macHasISOKeys
+        uiView.macHasLanguageKeys = macHasLanguageKeys
+        uiView.macSwitching = macSwitching
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch
@@ -2758,8 +3582,9 @@ final class ScrollMomentum: NSObject {
     /// Lift-off speed, in points per second, below which a pan just stops. Anything slower is a
     /// placement, not a flick — roughly where UIScrollView's own coast stops being noticeable.
     private static let minimumSpeed: CGFloat = 150
-    /// The rate the decay is defined at, and the rate the link is pinned to: a 120 Hz display
-    /// would otherwise double the message rate for no visible gain on a 60 fps stream.
+    /// The rate the decay is defined at. The steps come at this rate too on a stream of 60 or less, where more of them
+    /// would only be more messages; on a faster one at the screen's (`start`'s `rate`), or a coast shows 60 pictures a
+    /// second on a stream of 120 (docs/frame-pace-plan.md).
     private static let tickRate: Double = 60
     /// Velocity kept per 1/60 s tick. At 0.96 a coast travels ≈ 0.42 s × lift-off speed, and a
     /// typical 1000–3000 pt/s flick coasts for ~1.6–2.1 s before `stopBelow` (a gentle 300 pt/s
@@ -2779,8 +3604,9 @@ final class ScrollMomentum: NSObject {
 
     /// Starts a coast if `velocity` (points per second, from the pan recognizer) is a flick, and
     /// does nothing otherwise. `onBegin` and the first step fire straight away, so the momentum
-    /// follows the gesture's end without waiting a frame, as a real trackpad's does.
-    func start(velocity: CGPoint, onBegin: () -> Void,
+    /// follows the gesture's end without waiting a frame, as a real trackpad's does. `rate`: steps a second
+    /// (FrameClock.steps); the coast goes as far and as long at any.
+    func start(velocity: CGPoint, rate: Int, onBegin: () -> Void,
                onStep: @escaping (CGPoint) -> Void, onEnd: @escaping () -> Void) {
         stop()
         guard hypot(velocity.x, velocity.y) > Self.minimumSpeed else { return }
@@ -2788,14 +3614,13 @@ final class ScrollMomentum: NSObject {
         self.onStep = onStep
         self.onEnd = onEnd
         onBegin()
-        let tick = 1 / Self.tickRate
+        let tick = 1 / Double(rate)
         onStep(CGPoint(x: velocity.x * tick, y: velocity.y * tick))
 
         // The link retains this object until it is invalidated, which `stop` always does, and a
         // run always ends on its own within a few seconds.
         let link = CADisplayLink(target: self, selector: #selector(advance))
-        let rate = Float(Self.tickRate)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(min(rate, FramePace.least)), maximum: Float(rate), preferred: Float(rate))
         link.add(to: .main, forMode: .common)
         self.link = link
         lastTimestamp = CACurrentMediaTime()

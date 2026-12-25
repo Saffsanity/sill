@@ -37,16 +37,25 @@ final class InputInjector {
         var lastDownPoint: CGPoint = .zero
     }
 
-    /// `.hidSystemState` merges with the real HID state, so a modifier physically held on the Mac
-    /// still applies to an injected click. Keyboard events below set their flags explicitly anyway.
-    /// Every event made from it carries DarkenPolicy.eventTag (`kCGEventSourceUserData`), so while this
-    /// Mac's screen is dark a device's keys, clicks and pointer never count as a person's at the Mac
-    /// (DarkenPolicy rule 7; the probe G0 saw NSEvent's global monitor keep the tag).
+    /// `.privateState` isolates Sill's synthetic pointer and scroll events from third-party remote
+    /// desktop agents or input-method utilities that leave undocumented flag bits (e.g. 0x20000000)
+    /// or stuck virtual button state in `.hidSystemState`, which otherwise makes WindowServer drop
+    /// clicks silently. Standard modifiers physically held on the Mac (`Self.modifierBits`) are still
+    /// merged explicitly onto pointer and scroll events (`effectiveMouseFlags()`), and every event
+    /// carries `DarkenPolicy.eventTag` (`kCGEventSourceUserData`), so while this Mac's screen is dark
+    /// a device's keys, clicks and pointer never count as a person's at the Mac (DarkenPolicy rule 7).
     private let source: CGEventSource? = {
-        let source = CGEventSource(stateID: .hidSystemState)
+        let source = CGEventSource(stateID: .privateState)
         source?.userData = DarkenPolicy.eventTag
         return source
     }()
+
+    /// Modifiers held by connected devices merged with standard modifiers (`shift`, `control`,
+    /// `option`, `command`) physically held on the Mac, stripping any non-modifier HID state bits.
+    private func effectiveMouseFlags() -> CGEventFlags {
+        let physical = !dryRun ? (CGEventSource.flagsState(.hidSystemState).rawValue & Self.modifierBits) : 0
+        return CGEventFlags(rawValue: keys.heldFlags | physical)
+    }
     private var lastMoveArrival: CFTimeInterval = 0   // jitter probe, see apply()
     private var left = ButtonState()
     private var right = ButtonState()
@@ -130,6 +139,10 @@ final class InputInjector {
             pinch(.magnify, phase, at: point(x, y, in: rect), value: amount)
         case .rotate(let phase, let x, let y, let degrees):
             pinch(.rotate, phase, at: point(x, y, in: rect), value: degrees)
+        case .inputSource(let language):
+            switchInputSource(language)
+        case .specialKey(let name, let modifiers):
+            specialKey(name, modifiers: modifiers, from: device)
         }
     }
 
@@ -152,9 +165,10 @@ final class InputInjector {
     /// was posted. Noted first (OwnPosts, run 9 of PR #400), so the darkening never takes it for a person's.
     private func post(_ event: CGEvent) -> Bool {
         OwnPosts.posted(keyDown: event.type == .keyDown)
+        LeftBehind.posted(event.type)
         if Self.isKeyboard(event.type) { lastKeyFlags = event.flags.rawValue & (KeyStrokes.capsLock | Self.modifierBits) }
         if dryRun {
-            if testLog { logTest(event) }
+            if testLog, !quietLog { logTest(event) }
             Stats.shared.bump("in.dry")
             return false
         }
@@ -166,11 +180,21 @@ final class InputInjector {
 
     /// TEST ONLY: one line for an event a dry run would have posted (`testLog`).
     private func logTest(_ event: CGEvent) {
+        // The function row's media keys and volume (SpecialKeys.Button): the button and its state are in the system event's data.
+        if let button = NSEvent(cgEvent: event), button.type == .systemDefined {
+            let read = SpecialKeys.Button.read(data1: button.data1)
+            print("Test input: button \(read.type) \(read.down ? "down" : "up") (\(KeyStrokes.names(event.flags.rawValue)))")
+            return
+        }
         let what: String
         switch event.type {
         case .keyDown, .keyUp, .flagsChanged:
+            // What it carries beside the modifiers, as a keyboard's event does (KeyEventFlags), on a line of its own.
+            if let own = KeyEventFlags.described(event.flags.rawValue) { print("Test input: the next key as a keyboard's: \(own)") }
             let key = event.getIntegerValueField(.keyboardEventKeycode)
             let repeated = event.type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            // Typed text's key down says first what it types (TypedKeys), on a line of its own.
+            if event.type == .keyDown, !repeated, let typed = Self.typedString(event) { print("Test input: typing \(typed)") }
             what = "key \(key) " + (repeated ? "repeat" : event.type == .keyDown ? "down" : event.type == .keyUp ? "up" : "flags changed")
             print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))")
             return
@@ -199,7 +223,11 @@ final class InputInjector {
         // So does a scroll event: the window under its location is the one it scrolls, every event of
         // a gesture (`postScroll`).
         let placed = event.type != .mouseMoved
-        let at = placed ? " at \(Int(event.location.x.rounded())),\(Int(event.location.y.rounded()))" : ""
+        var at = placed ? " at \(Int(event.location.x.rounded())),\(Int(event.location.y.rounded()))" : ""
+        // A move's and a drag's travel, as the event carries it (PointerDelta).
+        if PointerTravel.carries(event.type) {
+            at += " delta \(event.getIntegerValueField(.mouseEventDeltaX)),\(event.getIntegerValueField(.mouseEventDeltaY))"
+        }
         // A pen's point says its pressure and tilt, as the event carries them, and how far back the stroke
         // clock timed it (PenClock: a point of a stroke whose samples came in a burst is timed as drawn).
         var pen = ""
@@ -212,6 +240,17 @@ final class InputInjector {
             }
         }
         print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))\(at)\(pen)")
+    }
+
+    /// TEST ONLY: the Unicode string set on a key event, quoted ("\"H\""; a control character as its U+ code), or nil.
+    private static func typedString(_ event: CGEvent) -> String? {
+        var length = 0
+        var units = [UniChar](repeating: 0, count: 8)
+        event.keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &length, unicodeString: &units)
+        guard length > 0 else { return nil }
+        let text = String(utf16CodeUnits: units, count: min(length, units.count))
+        let shown = text.unicodeScalars.map { $0.value < 0x20 || $0.value == 0x7F ? String(format: "U+%04X", $0.value) : String($0) }.joined()
+        return "\"\(shown)\""
     }
 
     /// TEST ONLY: a scroll event as the log gives it, "scroll dy 12 dx 0, gesture changed": its point
@@ -306,6 +345,9 @@ final class InputInjector {
 
     // MARK: Pointer
 
+    /// How far each move takes the pointer, which the event says as a mouse's does (PointerDelta, issue #481).
+    private var travel = PointerTravel()
+
     /// `device`: whose input it is (nil for the host's own let-go at its end, `releaseAll`); a button's
     /// down makes it the button's owner until its up.
     /// `pen`: the event is an Apple Pencil's point and carries a tablet pen's pressure and tilt
@@ -351,7 +393,17 @@ final class InputInjector {
 
         guard let event = CGEvent(mouseEventSource: source, mouseType: type,
                                   mouseCursorPosition: location, mouseButton: button) else { return }
+        event.flags = effectiveMouseFlags()
         if type != .mouseMoved { event.setIntegerValueField(.mouseEventClickState, value: clicks) }
+        // The travel of a move or a drag, in the two fields a mouse's motion fills beside its place: an event made at
+        // a position says 0, 0, which a hover or a drag that goes by the motion takes for none (issue #481).
+        let went = travel.went(to: location, at: Self.clock(), from: pointerNow)
+        if PointerTravel.carries(type) {
+            event.setIntegerValueField(.mouseEventDeltaX, value: went.dx)
+            event.setIntegerValueField(.mouseEventDeltaY, value: went.dy)
+            event.setIntegerValueField(.eventUnacceleratedPointerMovementX, value: went.dx)
+            event.setIntegerValueField(.eventUnacceleratedPointerMovementY, value: went.dy)
+        }
         // One synthetic "finger": a constant event number keeps a down/drag/up sequence coherent.
         event.setIntegerValueField(.mouseEventNumber, value: 0)
         if let pen { PenEvents.stamp(event, with: pen) }
@@ -632,6 +684,7 @@ final class InputInjector {
                             phase: CGScrollPhase?, momentum: CGMomentumScrollPhase?) {
         guard let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
                                   wheel1: wheel1, wheel2: wheel2, wheel3: 0) else { return }
+        event.flags = effectiveMouseFlags()
         // A scroll event carries its own location; without it the scroll lands wherever the
         // cursor happens to be rather than under the client's finger. Every event, the closing
         // zero-delta ones included, so the whole gesture is routed to the same window.
@@ -654,33 +707,50 @@ final class InputInjector {
 
     private func type(_ string: String, from device: KeyStrokes.Device) {
         // A device types text with none of its modifier keys down: any it still holds goes up first
-        // (KeyStrokes.text), as the characters carry no flags either. Its characters are keys pressed
-        // after the held one, which stops repeating (KeyRepeat).
+        // (KeyStrokes.text), as the characters carry no flags but their own Shift. Its characters are keys
+        // pressed after the held one, which stops repeating (KeyRepeat).
         post(keys.text(from: device))
         stopRepeating()
-        for character in string {
-            switch TypedText.step(for: character) {
-            case .returnKey: tap(virtualKey: 36)        // Return ("\n", "\r", "\r\n")
-            case .tabKey: tap(virtualKey: 48)           // Tab
-            case .backspaceKey: tap(virtualKey: 51)     // Delete (backspace)
-            case .unicode(let units):
-                // Virtual key 0 with a Unicode string: the character arrives whatever the Mac's
-                // keyboard layout is, which is what a software keyboard on the phone means.
-                guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
-                      let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else { continue }
-                down.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-                up.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-                // No modifiers, explicitly: the character carries its own case, and an event made
-                // from this source after a ⌘Space (the Spotlight key) could otherwise inherit ⌘,
-                // which Spotlight's field ignores (typing into Spotlight did nothing, 2026-09-23).
-                down.flags = []
-                up.flags = []
-                _ = post(down)
-                _ = post(up)
+        // The Mac's layout's own keys, the string on each (TypedKeys, #258): what reads the keycode and Shift (the
+        // iOS Simulator, a virtual machine, the lock screen's password field) gets the key a person would press,
+        // and AppKit the string. Key 0 and the string alone, as before, for a character no key types plain or with
+        // Shift, and for everything while an input method is the Mac's input source (LayoutKeys.typing). Read
+        // once per text, so one text is typed with one layout.
+        let typing = LayoutKeys.typing(inputMethod: layout.inputMethod(), locked: lockReading?().locked == true)
+        let table = typing == .keys ? layout.current() : [:]
+        for event in TypedKeys.events(for: string, table: table, typing: typing) {
+            if event.virtualKey == TypedKeys.shiftKey, event.units.isEmpty {
+                // Shift's own key, as KeyStrokes posts a modifier's (a flags-changed event; its up checked a
+                // quarter of a second later, KeyUpCheck): its up leaves no flag in the HID state table.
+                post([KeyStroke(virtualKey: event.virtualKey, down: event.down, flags: event.flags)])
+                continue
             }
-            if !dryRun { Stats.shared.bump("in.text") }
+            guard let posted = CGEvent(keyboardEventSource: source, virtualKey: event.virtualKey, keyDown: event.down) else { continue }
+            if !event.units.isEmpty {
+                posted.keyboardSetUnicodeString(stringLength: event.units.count, unicodeString: event.units)
+            }
+            // Exactly the flags TypedKeys gives (Shift or none), explicitly: an event made from this source after
+            // a ⌘Space (the Spotlight key) could otherwise inherit ⌘, which Spotlight's field ignores (typing into
+            // Spotlight did nothing, 2026-09-23).
+            posted.flags = CGEventFlags(rawValue: event.flags)
+            _ = post(posted)
         }
+        if !dryRun { countTyped("in.text", string.count) }
     }
+
+    /// Counts what was typed, but never at this Mac's locked screen: what is typed there is the password, and the log
+    /// prints the counters every second, so they would say how long it is (the security review of 2026-12-21).
+    private func countTyped(_ counter: String, _ n: Int = 1) {
+        guard lockReading?().locked != true else { return }
+        Stats.shared.bump(counter, by: n)
+    }
+
+    /// The Mac's keyboard layout and input source, for typed text (LayoutReader), and the unlock's password's keys.
+    private let layout = LayoutReader()
+
+    /// The layout's table now (LayoutKeys, every entry): the one reader typed text uses, for the unlock's password
+    /// (UnlockKeys.typing), so both type a character with the same key.
+    func layoutTable() -> [Character: LayoutKeys.Press] { layout.current() }
 
     private func tap(virtualKey: CGKeyCode) {
         for down in [true, false] {
@@ -689,6 +759,38 @@ final class InputInjector {
             _ = post(event)
         }
     }
+
+    // MARK: Unlock (kind 51)
+
+    /// A device's password at this Mac's own lock screen (UnlockTyping, UnlockKeys): the coordinator has decided,
+    /// at this moment, that the lock screen is up; the keys go now, in one go, nothing queued between them. Any key the
+    /// device still holds goes up first and a held key stops repeating. Each event is made from `source` with exactly
+    /// its flags, a character's with its string as well, so an app or field that reads either gets the same. A dry
+    /// run's test log says one line, never which keys (they would spell the password): `quietLog` holds its lines.
+    /// Returns how many events went (posted, or counted in a dry run).
+    @discardableResult
+    func typeUnlock(_ events: [UnlockKeys.Event], from device: KeyStrokes.Device) -> Int {
+        guard lockReading?() != .offConsole else { Stats.shared.bump("in.locked"); return 0 }   // the last word, as `apply`'s
+        post(keys.text(from: device))
+        stopRepeating()
+        quietLog = true
+        defer { quietLog = false }
+        var count = 0
+        for e in events {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: e.virtualKey, keyDown: e.down) else { continue }
+            event.flags = CGEventFlags(rawValue: e.flags)
+            if let character = e.character {
+                let units = Array(String(character).utf16)
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            }
+            _ = post(event)
+            count += 1
+        }
+        return count
+    }
+
+    /// True while `typeUnlock` posts: the dry run's test log prints nothing per event.
+    private var quietLog = false
 
     // MARK: Keys
 
@@ -705,8 +807,13 @@ final class InputInjector {
         post(strokes, by: device)
     }
 
-    /// Posts KeyStrokes' events in order, each made from `source` with exactly its flags (a modifier's
-    /// own keycode makes a flags-changed event), and has each up checked a quarter of a second later
+    /// What each keyboard event carries beside its modifiers, as a keyboard's does: a key's own fn and numeric pad,
+    /// and which key of a pair is down (KeyEventFlags).
+    private var keyFlags = KeyEventFlags()
+
+    /// Posts KeyStrokes' events in order, each made from `source` with exactly its flags and what a
+    /// keyboard's event has beside them (`keyFlags`; a modifier's own keycode makes a flags-changed
+    /// event), and has each up checked a quarter of a second later
     /// (KeyUpCheck: the table read just before each down, a read that needs no permission). Each is
     /// told to the repeat (KeyRepeat.posted), `device`'s key down with the Mac's settings now: the
     /// held key repeats, and stops at its up.
@@ -716,11 +823,12 @@ final class InputInjector {
             repeating.posted(virtualKey: stroke.virtualKey, down: stroke.down, flags: stroke.flags, by: device,
                              at: Self.clock(), timing: stroke.down ? Self.macTiming() : nil)
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.virtualKey, keyDown: stroke.down) else { continue }
-            event.flags = CGEventFlags(rawValue: stroke.flags)
+            event.flags = CGEventFlags(rawValue: keyFlags.posting(stroke))
+            LeftBehind.key(stroke.virtualKey, down: stroke.down)
             // A dry run reads no table: what it would hold is the last event's flags, none of them the Mac's own.
             let table = stroke.down && !dryRun ? CGEventSource.flagsState(.hidSystemState).rawValue : lastKeyFlags
             let check = upCheck.posting(stroke, table: table, posted: lastKeyFlags)
-            if post(event) { Stats.shared.bump(letGo ? "in.keyLetGo" : "in.key") }
+            if post(event) { countTyped(letGo ? "in.keyLetGo" : "in.key") }
             guard let check else { continue }
             if !dryRun { checkKeyModifiersLeft(check.id, key: stroke.virtualKey); continue }
             // A dry run's table is its own: the check reads it at once, and it holds nothing it should not.
@@ -881,9 +989,9 @@ final class InputInjector {
     /// run `in.dry` and, TEST ONLY, its line.
     private func postRepeat(virtualKey: UInt16, flags: UInt64) {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: true) else { return }
-        event.flags = CGEventFlags(rawValue: flags)
+        event.flags = CGEventFlags(rawValue: keyFlags.repeating(virtualKey, flags: flags))
         event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
-        if post(event) { Stats.shared.bump("in.keyRepeat") }
+        if post(event) { countTyped("in.keyRepeat") }
     }
 
     // MARK: Gestures
@@ -908,7 +1016,7 @@ final class InputInjector {
         // No gesture's shortcut at a locked Mac (LockPolicy): the coordinator refuses it first.
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
         if !dryRun { remindAboutAccessibilityIfNeeded() }
-        let before = CGEventSource.flagsState(.hidSystemState).rawValue
+        let before = CGEventSource.flagsState(.hidSystemState).rawValue & (GestureChords.modifierBits | KeyStrokes.capsLock)
         let strokes = KeyStrokes.chord(virtualKey: keyCode, flags: flags, before: before)
         // Both made before either is posted, so a key never goes down without its up.
         let events = strokes.compactMap { CGEvent(keyboardEventSource: source, virtualKey: $0.virtualKey, keyDown: $0.down) }
@@ -944,6 +1052,86 @@ final class InputInjector {
             self.saidModifiersLeft = true
             print("Gestures: after a gesture's shortcut this Mac's modifier keys still read \(GestureChords.modifierNames(left)) "
                   + "(not before it); a click or a scroll may act as if they were held until a key is typed.")
+        }
+    }
+
+    // MARK: The input source (issue #482)
+
+    /// This Mac's input sources, and a test host's (MacInputSources; the coordinator starts it).
+    let inputSources = MacInputSources()
+    /// When the last few switches were made (`clock`), for InputSourceSwitch.perSecond.
+    private var switchedAt: [Double] = []
+
+    /// A device's keyboard is now `language`'s, or its Caps Lock was pressed (nil): the input source this Mac has for
+    /// it (InputSourceSwitch), by the Mac's own shortcut pressed as a keyboard presses it, or selected. None at a
+    /// locked Mac: its login screen has input sources of its own, which are not this session's.
+    ///
+    /// The shortcut's two short waits hold the main actor on purpose: what the device types next is handled after it,
+    /// so the first letter after a switch is typed with the new source. At most `perSecond` a second, the devices
+    /// together.
+    private func switchInputSource(_ said: String?) {
+        if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
+        var language: String?
+        if let said {
+            guard let tag = InputSource.tag(said) else { return }       // no language: never taken for its Caps Lock
+            language = tag
+        }
+        let now = Self.clock()
+        switchedAt = switchedAt.filter { now - $0 < 1 && $0 <= now }
+        guard switchedAt.count < InputSourceSwitch.perSecond else { Stats.shared.bump("in.inputSourceTooMany"); return }
+        switchedAt.append(now)
+        guard let table = inputSources.table(for: language) else {
+            // Only a test host that was given none (MacInputSources): it says what it was told all the same.
+            print(InputSourceSwitch.line(language, .nothing("this test host has no input sources")))
+            return
+        }
+        let outcome = InputSourceSwitch.resolve(language, table)
+        print(InputSourceSwitch.line(language, outcome))
+        guard case .change(let source, let method) = outcome else { return }
+        stopRepeating()                 // the switch is a key pressed after the held one
+        switch method {
+        case .shortcut(let keyCode, let flags):
+            for step in InputSourceSwitch.strokes(keyCode: keyCode, flags: flags, held: keys.heldFlags) {
+                post([step.stroke])
+                if step.wait > 0, !dryRun { usleep(UInt32(step.wait * 1_000_000)) }
+            }
+            inputSources.pretend(source.id)
+        case .select:
+            guard inputSources.select(source.id) else {
+                print("Input source: macOS did not select \(source.name).")
+                return
+            }
+        }
+        Stats.shared.bump("in.inputSource")
+    }
+
+    // MARK: An Apple keyboard's function row (issue #297)
+
+    /// One press of a key of the function row as its icon says (SpecialKeys: which events, with which flags), posted as an
+    /// Apple keyboard's own. A name this Sill does not know presses nothing. None at a locked Mac, whose lists offer none: its
+    /// login screen is not this session's.
+    private func specialKey(_ name: String, modifiers: UInt64, from device: KeyStrokes.Device) {
+        guard let key = SpecialKey(rawValue: name) else { Stats.shared.bump("in.unknownKey"); return }
+        if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
+        switch SpecialKeys.press(key, modifiers: modifiers, held: keys.heldFlags) {
+        case .keys(let strokes): post(strokes, by: device)
+        case .buttons(let buttons): post(buttons)
+        }
+    }
+
+    /// The media keys' and the volume's events: no key's, but the system event every such key makes (NSEvent's
+    /// `.systemDefined`; SpecialKeys.Button), with the tag every event of Sill's carries (`source`). Both are made before
+    /// either is posted, so none goes down without its up.
+    private func post(_ buttons: [SpecialKeys.Button]) {
+        let events = buttons.compactMap { b in
+            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(b.eventFlags)),
+                               timestamp: Self.clock(), windowNumber: 0, context: nil, subtype: SpecialKeys.Button.subtype,
+                               data1: b.data1, data2: -1)?.cgEvent
+        }
+        guard events.count == buttons.count else { return }
+        for event in events {
+            event.setIntegerValueField(.eventSourceUserData, value: DarkenPolicy.eventTag)
+            if post(event) { Stats.shared.bump("in.specialKey") }
         }
     }
 

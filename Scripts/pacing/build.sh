@@ -28,15 +28,19 @@ git rev-parse --verify --quiet "$base^{commit}" > /dev/null || { echo "build.sh:
 # DarkenPolicy's, which brings PrivacyPolicy, HostConfig, VirtualDesktopSize and TestHooks, and a revoked
 # device's pen is PenTablet's; since #536 and #567 a listener tried again is ListenerRetry's and
 # ServiceRefresh's; and since fix-door the icons and thumbnails of a device away wait in CatalogHold.
-host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate Door DoorPolicy HomePacing HostConfig HostIdentity
-            HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet PointerControl
-            PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize)
+host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate DeviceNote DirectRest Door DoorPolicy HomePacing HostConfig
+            HostIdentity HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet
+            PointerControl PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize)
 # The Mac's sound (docs/audio-plan.md H6): where a side has these, they are compiled in with SILL_AUDIO
 # defined, and main.swift's --audio runs the test tone through the real pipeline and send path. A side
 # with Sources/SillAudio (the sound's code both apps share: the encoder and the packetizer among it) has
 # the second list, and SillAudio whole as a target of its own, as in the real package.
 audio_files=(AudioPipeline AudioPacketizer AudioEncoder SyntheticAudio TestTone)
 audio_files_lib=(AudioPipeline AudioSourceRule SyntheticAudio TestTone)
+# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's; a side before it lacks the file.
+host_files+=(TextFocusPolicy)
+# When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
+host_files+=(AudioQuiet)
 
 # put DEST: stdin to DEST, only if it differs.
 put() {

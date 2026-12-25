@@ -6,7 +6,9 @@ import Foundation
 /// that window's session (`lastUse`): input the person sent to the Mac, one of the stream screen's
 /// controls, the start of a session the person started, the moment the window came to the front, or
 /// the window's recording of the stream (#284, docs/recording-plan.md, decision 9: every look while it
-/// records counts as use, so a long recording nobody touches is not ended by the device's own lock).
+/// records counts as use, so a long recording nobody touches is not ended by the device's own lock),
+/// and the last second its camera ran, or its microphone recorded, for an app on the Mac (Share Camera, Share
+/// Microphone: a call keeps it awake).
 /// So a picture being read or watched does not lock under the person, and a device left alone still
 /// locks by its own Auto-Lock setting, `idleLimit` later than it would have, and its session then
 /// ends as before: no device left on a desk keeps the Mac streaming all night. What the device does
@@ -28,7 +30,8 @@ enum DeviceIdlePolicy {
     struct Window: Equatable {
         /// Its scene is foreground active: the person can see it.
         var foregroundActive: Bool
-        /// Its session is connected and a source streams (StreamClient.connected, active != .none).
+        /// Its session is in use now (`inUse`): connected, with a source streaming, or the Mac using its camera or
+        /// microphone.
         var streaming: Bool
         /// When the person last used it (`lastUse`); nil when never.
         var lastUsedAt: Double?
@@ -51,11 +54,26 @@ enum DeviceIdlePolicy {
         /// keeps the device awake as the person's use does (the overview's §2.3), so a long one is never
         /// cut off by auto-lock; once it ends, `idleLimit` counts from its last progress.
         var transfer: Double?
+        /// The last second the device's camera ran for an app on the Mac (StreamClient+Camera; Share Camera,
+        /// docs/camera-plan.md §6.1 point 10, Q13): a call on the Mac keeps the device awake as a call keeps a
+        /// phone awake, while Sill is in front (the camera never runs otherwise); once it stops, `idleLimit`
+        /// counts from its last second.
+        var camera: Double? = nil
+        /// The last moment the device's microphone recorded for an app on the Mac (Share Microphone;
+        /// docs/microphone-plan.md §3.3 rule 9, question 10): now while it records, its end after
+        /// (DeviceMicrophone.lastUse). A phone lying on the desk as the Mac's microphone locked itself mid-call.
+        var microphone: Double? = nil
     }
 
     /// A window's last use: the latest of its uses; nil when it has none.
     static func lastUse(_ uses: Uses) -> Double? {
-        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.max()
+        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera, uses.microphone].compactMap { $0 }.max()
+    }
+
+    /// Whether a window's session is in use (`Window.streaming`): connected, and a source streams (a window, the Desktop),
+    /// or an app on the Mac uses this device's camera or microphone, which goes on with nothing streaming.
+    static func inUse(connected: Bool, streams: Bool, camera: Bool, microphone: Bool) -> Bool {
+        connected && (streams || camera || microphone)
     }
 
     /// What a session's start leaves as `Uses.session`, at `now` as it connects (StreamClient's

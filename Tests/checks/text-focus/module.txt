@@ -1,0 +1,5 @@
+Sources/StreamProtocol/Compatibility.swift
+Sources/StreamProtocol/TextFocus.swift
+Sources/StreamProtocol/Input.swift
+Sources/SillHost/TextFocusPolicy.swift
+Sources/SillHost/TextFocusTestHook.swift

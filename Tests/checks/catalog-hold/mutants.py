@@ -93,6 +93,9 @@ WIRING = [
     ("the reports lost", "                            client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)\n", ""),
     ("what the connection has not taken counts as there", "return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)", "return client.handed - Int(tcp.availableSendBuffer)"),
     ("the sound not counted as handed", "        if client.pendingBytes == 0 { client.lastProgressAt = client.lastSentAt }\n        client.handed += Self.wireBytes(data.count)\n", "        if client.pendingBytes == 0 { client.lastProgressAt = client.lastSentAt }\n"),
+    ("a Connection Test's padding not counted as handed", "            client.handed += Self.wireBytes(count)\n", ""),
+    ("they go beside a Connection Test", "!client.evicted, !client.testHolds else { continue }\n            // Frames go", "!client.evicted else { continue }\n            // Frames go"),
+    ("before the keyframe a picture comes back with", "\n                || now - client.pictureBackAt < CatalogHold.pictureWait\n", "\n"),
     ("the list's apps unsaid", "            listed(client.viewsOffConsole ? view : plain, to: [client])\n", ""),
 ]
 ok = module.mutate("catalog-hold", RULE, ROOT)

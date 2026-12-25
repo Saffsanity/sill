@@ -63,7 +63,7 @@ jobs:
     if: vars.SILL_SIGN_IN_CI != 'true'
     # As in ci.yml: the image with Xcode 27 (macOS 27, public preview).
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 90 # the pure checks alone took 50 minutes in CI on 0.7.1's tree (2026-12-21)
     steps:
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,7 +152,7 @@ jobs:
     # environment that does not exist makes it, with no rule and no secret: the first step stops there.
     environment: release
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 120 # 0.7.0 took 34 with 26 of them the pure checks; 0.7.1's took 50 in CI (2026-12-21)
     permissions:
       contents: write # the GitHub Release, with this repository's own token
     env:

@@ -85,6 +85,30 @@ occlusion (the under-display camera stays an inactive region). The cover keeps i
 right 84 and bottom 34, the camera (399.7, 29.3, 37×37) and a box (382, 0, 84×82); on its side left 84
 and bottom 34, the camera (29.3, 29.3, 37×37) and a box (0, 0, 84×82).
 
+**The real iPhone Duo, iOS 27.3 (2026-12-20, docs/steps/2026-12-20-duo-real.md; DEBUG's `duo: cover:` lines):**
+a view gets only the reserved regions inside its own frame. The stream screen, inside the safe area, read no
+occlusion at all on the cover in either pose while the controls showed; a view over the whole window (the
+camera's style, Full Screen) read them. Upright the box is (384, 0, 82×84), the lens's square: the pill iOS draws
+over the column (the location arrow, the clock, Wi-Fi, to about 163 pt) is not reported. On its side the camera
+(29.3, 29.3, 37×37) and its box (0, 0, 84×82), as on the simulator. Sill reads the occlusions once over the whole
+window, and keeps the pill from the lens's rectangle (CameraCorner.kept).
+
+iOS's microphone dot shows with the status bar hidden (Noah's Duo, iOS 27.3, 2026-12-23, his four screenshots with the bar hidden
+in every pose): on the cover inside the camera's island, upright above the clock and sideways in the disc; on the inner display a
+6 pt dot in an 11 pt black disc at the top right, centred at (924.5, 26) sideways, over the corner of the Settings button, and
+at (643, 26) upright, over the picture's corner. Nothing else of iOS's shows, and nothing of Sill's moves. With the bar shown (tried
+the same night, PR #618 before c18f80373) iOS also drew its clock, Wi-Fi and a wide camera pill over the bar, and the cover sideways lost a
+sixth of the picture to a black band.
+
+The camera's green dot, from his twelve further screenshots of that night (the bar hidden, with the controls and in Full Screen):
+- The inner display's own front camera in use: a black pill at that camera with the dot in it, (658.6, 22.4, 62×39.5) sideways, (22.4, 230.4,
+  39.5×62) upright, exactly the region iOS reports there. The back camera: the small dot at the top right, as the microphone's.
+- The cover, any camera or the microphone: the camera's cut-out grown downwards, 35 pt wide, from the lens to 87.4 pt, both ways
+  up. iOS does not report it (the lens's region stays 37×37). In Full Screen, and sideways under the bar, it hangs over the picture;
+  upright with the controls it lies in the camera's column, beside the picture.
+What makes way: the bar sideways for the pill (`BarParting`: 12 pt, the bar's own gap, on each side of it), the cover's picture for the disc (`CameraCorner.disc`), nothing else
+(`SystemDots`).
+
 ### The fold (reserved regions)
 
 - One `.division` region on the inner display: 40 pt wide, centred on the crease at 475.5 (the
@@ -257,7 +281,8 @@ laptop), 366×228 (closed-upright), 578×372 (closed-side).
   approved, but for the strip.
 - **Closed, upright (c1)**: the phone's arrangement at 382 pt wide (the right 84 pt are the camera
   and status strip, the time and Wi-Fi drawn in it), the picture 366×228 (16:10); the trackpad's hint
-  wraps to two lines. As approved.
+  wraps to two lines. As approved. (Since 2026-12-20 the rows under the picture reach the screen's
+  edge below the camera's and the clock's box: decision 7.)
 - **Closed, on its side (c2)**: the compact landscape layout at 594 pt wide (the left 84 pt hold the
   camera). As approved.
 - On every screen the status bar shows (the time and Wi-Fi in the strip), which is what makes the
@@ -302,6 +327,10 @@ Each one a default the approval left open, reversible in a line or two (where is
    it (0–455), the window bar, keys and trackpad from 496; the drawer and the Settings panel hang
    from the bar, below the fold. With the software keyboard up (#215, 2026-10-27, below), the key row
    alone between the fold and the keyboard's glass, the window bar hidden until the keyboard goes.
+   With the controls hidden (Full Screen) the hinge does not count (Noah, 2026-12-21: "Laptop mode should only be
+   used when it's not in full screen; otherwise, the [state] of the hinge should not matter"): the book and laptop
+   poses lay out as open flat, the picture, its room and the Virtual Desktop's size alike (`DuoPosture.forLayout`);
+   the controls coming back show as the pose then asks.
 5. **(b2) Open flat upright**, the pane takes the picture's own shape across the width (the video's
    pixels: the synthetic Desktop's 1512×948 gives a 653×409 picture, a 16:10 one 653×408) and the
    trackpad the rest; never under 160 pt, always leaving the trackpad 200. While the Mac fits a
@@ -320,7 +349,31 @@ Each one a default the approval left open, reversible in a line or two (where is
    open flat they use the whole height. The tour's words on the inner display say "Turn your iPhone
    on its side" for the keys and the trackpad, where an iPhone's say "Hold your iPhone upright".
 7. **(c1, c2) The cover** needed nothing: the phone's arrangement at 382×678 and the compact landscape
-   bar at 594×466 already sit beside the camera's strip (its safe area).
+   bar at 594×466 already sit beside the camera's strip (its safe area). Revised for (c1) on 2026-12-20
+   (Noah, with his own iPhone Duo in hand, mockup A of `duo/mock/controls-right-closed-upright.png`): the
+   strip's right 84 pt are black from top to bottom, but only its top holds anything, so every row under
+   the picture (row 1, the thumbnails, the key row, the trackpad, the drawer) now runs on to the screen's
+   edge, with the left edge's margin, below what iOS keeps of the column; the picture stays beside it.
+   How far down iOS keeps it is read on the device (`GeometryProxy.reservedRegions(kind: .occlusion)`,
+   the lowest bottom in the column: 170 on the simulator with the status bar shown), never written
+   down; where nothing can be read, or a row starts above it, that row is as before
+   (`PhonePortraitLayout.Column`; docs/steps/2026-12-20-duo-cover-rows.md). Revised for (c2) the same day
+   (Noah, "Do 1", the middle panel of `duo/mock/landscape-options-closed-side.png`): the controls stay across
+   the top beside the camera; the picture under them, with its letterbox, gestures, drawer and tour light, runs
+   on into the camera's column to the screen's edge, with the other edge's margin (its panel 662 pt wide
+   instead of 578, the viewport the Mac is told with it), whenever all iOS keeps of the column ends above the
+   picture's panel (the box, 82 pt on the simulator, against the panel's top at 86: the bar's 78 and its
+   margin; the box's last 4 pt under the bar are left out). Full screen there takes the room under the box to
+   the edge (678×384 instead of 594×466). In the other turn the camera and its box are at the bottom trailing
+   corner, beside the picture, so that turn stays as before, as does every turn where nothing can be read
+   (`CoverSide`, DuoPosture.swift). Revised 2026-12-21 (Noah, his Duo in hand; docs/steps/2026-12-20-duo-real.md,
+   "Full Screen by the lens"): with the controls, where the picture reaches into the column its panel is edge to
+   edge under the bar (678×388, no margin, square corners, black letterbox; `CoverSide.edgeToEdge`); in Full Screen
+   on the cover, either way up, only the lens and 8 pt round it keep the picture out (never the box, the column or
+   iOS's pill, which iOS hides in Full Screen) and nothing is drawn round the camera: the picture is the largest of
+   its shape under the hole or beside it, at the screen's middle when that clears the hole
+   (`CameraCorner.fullScreenPicture`), and the Mac is told 466×603.7 upright, 678×391.7 on its side
+   (`CameraCorner.fullScreenSpace`).
 8. **The harness**: `-SillLayout 951x669`, `669x951`, `466x678`, `678x466` with the safe areas the
    probe measured, the status bar's strip as this build shows it on that screen (revised at the
    finish: hidden only on the stream screen upright with `-SillHinge half` or `flat`), and

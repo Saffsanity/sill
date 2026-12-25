@@ -36,6 +36,14 @@ public enum AudioCodec {
     }
 }
 
+/// A silence that is not sent (the host's AudioQuiet): `Hello.soundRests`, 1 from a device whose output holds a sound
+/// that wakes it, until it runs (AudioPlayout's rule 15). The host stops kind 43 after 10 s of pure silence and starts it
+/// again with the first sound, a new segment of the same epoch, only while every device that plays the sound says this.
+/// Any other device gets the silence as packets, as before.
+public enum AudioRest {
+    public static let generation = 1
+}
+
 /// Host → device (kind 43, type 1): how to decode what follows. Sent to each device before its first
 /// packet of an epoch, and so again for every new epoch (a new encoder: another app, Send Audio
 /// coming on, the capture starting again). JSON; every field optional (HostSettings.swift's rules), so

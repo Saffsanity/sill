@@ -21,7 +21,61 @@ import StreamProtocol
 final class WindowCatalog {
     private(set) var windows: [SCWindow] = []
     private(set) var infos: [WindowInfo] = []
+    /// `infos` with the windows minimized to the Dock among them, each in the place it had (Noah, 2026-12-23): what a device's
+    /// list has. Nothing here that streams, launches or restores a window goes by these: a minimized one is on no screen and
+    /// has to come out of the Dock first (`minimized`, the coordinator's `bringOutOfDock`).
+    private(set) var listed: [WindowInfo] = [] {
+        didSet {
+            // A device forgets the thumbnail of a window that left its list: one that comes back needs it anew.
+            let ids = Set(listed.map(\.id))
+            for id in thumbStamps.keys where !ids.contains(id) { thumbStamps[id] = nil }
+            thumbsSent.formIntersection(ids)
+        }
+    }
+    /// The minimized windows of `listed`, as ScreenCaptureKit gave them when they were first seen so.
+    private(set) var minimized: [CGWindowID: SCWindow] = [:]
+    /// The minimized windows a look asked ScreenCaptureKit for, listed or not (CatalogWindows.asksForAll).
+    private var minimizedAsked: Set<CGWindowID> = []
+    /// The Mac's Spaces at the last look (nil where the window server does not say), and which displays' full screen a device
+    /// picked: what the Desktop button goes back from (DesktopReturn).
+    private(set) var spaces: MacSpaces?
+    var desktopReturn = DesktopReturn()
     private(set) var display: SCDisplay?
+    /// The successful raw look, before the thumbnail policy drops menus, sheets and small windows: what a
+    /// window staged on the virtual display is judged by (StageCaptureWindows, issue #331).
+    /// A failed read leaves the previous snapshot intact; it never means an empty allowlist.
+    struct CaptureSnapshot {
+        let windows: [SCWindow]
+        let startedAt: ContinuousClock.Instant
+
+        static func plain(_ window: SCWindow) -> StageCaptureWindows.Window {
+            StageCaptureWindows.Window(id: window.windowID, owner: window.owningApplication.map(plain))
+        }
+
+        static func plain(_ app: SCRunningApplication) -> StageCaptureWindows.Application {
+            StageCaptureWindows.Application(pid: app.processID, bundleID: app.bundleIdentifier)
+        }
+
+        /// Every running copy of `window`'s app, as LaunchServices lists them: the same answer at staging (a look
+        /// at every window) and at each poll (a look at the on-screen ones), whatever the copies show. Not the
+        /// look's own `applications`, which follow its windows: an app with nothing on screen can be missing from
+        /// an on-screen look (`resolveOwnApplication`), and with the other copy hidden or minimized the two
+        /// judgements would disagree at every poll, a restart of the capture every 2 s.
+        static func copies(of window: SCWindow) -> [StageCaptureWindows.Application] {
+            guard let id = window.owningApplication?.bundleIdentifier, !id.isEmpty else { return [] }
+            return NSRunningApplication.runningApplications(withBundleIdentifier: id).map {
+                StageCaptureWindows.Application(pid: $0.processIdentifier, bundleID: id)
+            }
+        }
+
+        func membership(for selected: SCWindow) -> StageCaptureWindows {
+            // Preparation reads the full list; polling usually reads only on-screen windows. Judge
+            // both alike, or an off-screen auxiliary window would cause a restart every poll.
+            StageCaptureWindows(selected: Self.plain(selected), applications: Self.copies(of: selected),
+                                windows: windows.filter { $0.isOnScreen }.map(Self.plain))
+        }
+    }
+    private(set) var captureSnapshot: CaptureSnapshot?
     /// Sill's fallback display exists and is not being released: the Desktop's display is it, before a real one, so
     /// the Desktop stays on it through a real screen's two seconds (HeadlessDesktopPolicy.Watch) and moves once, when
     /// it goes (the coordinator's).
@@ -182,6 +236,90 @@ final class WindowCatalog {
                               width: Double(w.frame.width), height: Double(w.frame.height))
     }
 
+    /// A window as the rules of full screen judge it (CatalogWindows.look).
+    static func placed(_ w: SCWindow) -> CatalogWindows.Placed {
+        CatalogWindows.Placed(id: w.windowID, pid: w.owningApplication?.processID ?? -1, title: w.title ?? "",
+                              listable: CatalogWindows.lists(plain(w), ownPID: ownPID), frame: w.frame)
+    }
+
+    /// Every window the window server has, on a screen or not, as those rules judge it: where the Spaces cannot be read
+    /// (SpaceReader), whether one in full screen is on no screen, before ScreenCaptureKit is asked for them all.
+    static func everyWindow() -> [CatalogWindows.Placed] {
+        guard let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        return list.compactMap { info in
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+                  let b = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: b as CFDictionary) else { return nil }
+            let title = info[kCGWindowName as String] as? String ?? ""
+            // The window server's list has no bundle identifier: a helper's window it lets through is judged again by
+            // ScreenCaptureKit's (`placed`).
+            let plain = CatalogWindows.Window(title: title, appName: info[kCGWindowOwnerName as String] as? String, bundleID: "unknown",
+                                              pid: pid, layer: info[kCGWindowLayer as String] as? Int ?? -1,
+                                              width: Double(frame.width), height: Double(frame.height))
+            return CatalogWindows.Placed(id: id, pid: pid, title: title, listable: CatalogWindows.lists(plain, ownPID: ownPID), frame: frame)
+        }
+    }
+
+    /// The windows in the Mac's own full screen, each with its part of its display (global points), and those listed
+    /// though no screen shows them, from the last look (CatalogWindows.look): a window in full screen while another Space
+    /// shows, the windows of a desktop an app in full screen covers, and the one a device watches while its Space does not
+    /// show. A window's own Space may have come or gone since: `Self.isOnScreen` asks now.
+    private(set) var fullScreen: [CGWindowID: CGRect] = [:]
+    private(set) var away: Set<CGWindowID> = []
+    /// The desktop each display showed last (MacSpaces.desktops): the one an app's full screen covers.
+    private(set) var lastDesktops: [String: UInt64] = [:]
+    /// Every display of the last look, Sill's own too: where a window in full screen is.
+    private var everyDisplay: [SCDisplay] = []
+    /// The last thumbnail taken of each window: sent again for one no screen shows, which draws nothing new meanwhile.
+    private var pictures: [CGWindowID: Data] = [:]
+
+    /// A device picked `window`, in the Mac's full screen (the coordinator's `select`), its Space not brought yet: read now, as
+    /// the last look can be two seconds old, which desktop its display shows and its windows there, front to back.
+    func openingFullScreen(_ window: CGWindowID) {
+        guard !Self.screenless, let now = SpaceReader.read() else { return }
+        spaces = now
+        lastDesktops = now.desktops(after: lastDesktops)
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let front = list.filter { $0[kCGWindowLayer as String] as? Int == 0 }.compactMap { $0[kCGWindowNumber as String] as? CGWindowID }
+        desktopReturn.picked(window, in: now, front: front)
+    }
+
+    /// The windows of `window`'s app on `display`, menus, sheets and its toolbar in full screen included, and no other
+    /// app's: how the stage shows a staged window on Sill's display (VirtualStage.captureFilter), for one in the Mac's own
+    /// full screen on a screen of the Mac's. With another copy of the app running (issue #331), the whole display but
+    /// Sill's windows and macOS's own, for the app's filter goes by the bundle identifier; in full screen no other app has
+    /// a window there.
+    func appFilter(for window: SCWindow, on display: SCDisplay) async -> SCContentFilter {
+        let look = captureSnapshot ?? CaptureSnapshot(windows: [], startedAt: .now)
+        if look.membership(for: window).filter == .display,
+           let content = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3) {
+            return Self.wholeDisplay(display, content).filter
+        }
+        return window.owningApplication.map { SCContentFilter(display: display, including: [$0], exceptingWindows: []) }
+            ?? SCContentFilter(display: display, including: [window])
+    }
+
+    /// All of `display` but this process's windows and macOS's own interface (StageCaptureWindows.leavesOut), from
+    /// `content`, a look at every app; how many apps that leaves out.
+    static func wholeDisplay(_ display: SCDisplay, _ content: SCShareableContent) -> (filter: SCContentFilter, leftOut: Int) {
+        // This process's own windows are left out by its application, which its status item or any window of it
+        // lists (`resolveOwnApplication`'s two places); the CLI has none to leave out.
+        var apps = content.applications
+        if let own = content.windows.first(where: { isOwn($0) })?.owningApplication,
+           !apps.contains(where: { $0.processID == own.processID }) { apps.append(own) }
+        let leftOut = apps.filter { StageCaptureWindows.leavesOut(.init(pid: $0.processID, bundleID: $0.bundleIdentifier), ownPID: ownPID) }
+        return (SCContentFilter(display: display, excludingApplications: leftOut, exceptingWindows: []), leftOut.count)
+    }
+
+    /// The display with most of `rect` on it, from the last look.
+    func display(holding rect: CGRect) -> SCDisplay? {
+        func share(_ d: SCDisplay) -> CGFloat { let i = d.frame.intersection(rect); return i.isNull ? 0 : i.width * i.height }
+        return everyDisplay.max { share($0) < share($1) }.flatMap { share($0) > 0 ? $0 : nil }
+    }
+
+    /// Whether a screen shows the window now (the window server's word; about 0.1 ms).
+    nonisolated static func isOnScreen(_ id: CGWindowID) -> Bool { PointerWatch.windowState(of: id)?.onScreen ?? false }
+
     /// A window's identity and frame for spotting a macOS native tab switch (#366).
     static func tab(_ w: SCWindow) -> CatalogWindows.Tab {
         CatalogWindows.Tab(id: w.windowID, pid: w.owningApplication?.processID ?? -1,
@@ -232,7 +370,13 @@ final class WindowCatalog {
     /// Set by a kick that arrives mid-pass: run another pass instead of sleeping.
     private var passOwed = false
     /// What each window looked like when its thumbnail was last taken, and when.
-    private var thumbStamps: [UInt32: (info: WindowInfo, at: ContinuousClock.Instant)] = [:]
+    private var thumbStamps: [UInt32: (info: WindowInfo, at: ContinuousClock.Instant, media: CFTimeInterval)] = [:] {
+        didSet { if thumbStamps.isEmpty { thumbsSent = [] } }
+    }
+    /// The windows whose newest thumbnail (`pictures`) every device has: forgotten with the stamps, as a device joins.
+    private var thumbsSent: Set<UInt32> = []
+    /// When the streamed picture last changed (CACurrentMediaTime; HEVCEncoder.repaintedAt); nil when nothing tells.
+    var streamRepaintedAt: (() -> CFTimeInterval?)?
     /// Refreshes can overlap (startup call plus the first poll); only the newest result applies.
     private var refreshSeq = 0
     private var appliedSeq = 0
@@ -293,6 +437,20 @@ final class WindowCatalog {
     /// One of this process's own windows (Settings, the log, the pairing window with its code).
     static func isOwn(_ w: SCWindow) -> Bool { w.owningApplication?.processID == ownPID }
 
+    /// This process's own window `number`, on screen: a device's Get Files' Open panel, the one window of Sill's a Desktop's
+    /// capture ever takes in (PickPanel). Looked for until `seconds` have passed, as a panel's window comes up a moment after
+    /// it opens; nil when macOS does not list it.
+    func ownWindow(_ number: CGWindowID, within seconds: TimeInterval = 2) async -> SCWindow? {
+        guard number != 0, !Self.screenless else { return nil }
+        let start = ContinuousClock.now
+        while true {
+            if let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: true, timeout: 2),
+               let w = all.windows.first(where: { $0.windowID == number && Self.isOwn($0) }) { return w }
+            guard CatalogLook.seconds(ContinuousClock.now - start) < seconds else { return nil }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     /// The displays macOS has active now (connected, awake, drawable; Sill's own virtual display too
     /// while it exists), by ID: what the last look's display is judged against before a capture is
     /// built from it (CatalogLook). No ScreenCaptureKit call. Empty when the call fails.
@@ -316,11 +474,19 @@ final class WindowCatalog {
 
     /// Whether a MacBook's lid is closed, by the lid's own sensor (IOPMrootDomain's AppleClamshellState): false with
     /// it open, and on a Mac with no lid, which has no such property. About 10 µs a read.
-    nonisolated static func lidClosed() -> Bool {
+    nonisolated static func lidClosed() -> Bool { rootDomainFlag("AppleClamshellState") }
+
+    /// Whether macOS may not sleep this Mac at all (`pmset disablesleep 1`: IOPMrootDomain's SleepDisabled), the one
+    /// case where a closed lid's own screen keeps working (HeadlessDesktopPolicy.countsAsScreen, #517). False when the
+    /// property is missing.
+    nonisolated static func sleepDisabled() -> Bool { rootDomainFlag("SleepDisabled") }
+
+    /// A yes-or-no property of IOPMrootDomain, false when it or the property is missing.
+    private nonisolated static func rootDomainFlag(_ key: String) -> Bool {
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard root != 0 else { return false }
         defer { IOObjectRelease(root) }
-        return (IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?
+        return (IORegistryEntryCreateCFProperty(root, key as CFString, kCFAllocatorDefault, 0)?
             .takeRetainedValue() as? Bool) ?? false
     }
 
@@ -419,8 +585,7 @@ final class WindowCatalog {
     private func resendAllThumbnails() {
         guard pollTask != nil else { return }
         thumbStamps = [:]
-        passOwed = true
-        sleeper?.cancel()
+        lookNow()
     }
 
     // MARK: Windows
@@ -430,29 +595,71 @@ final class WindowCatalog {
     func refreshWindows(evenUnanswered: Bool = false) async {
         refreshSeq += 1
         let seq = refreshSeq
+        let startedAt = ContinuousClock.now
         guard !Self.screenless else { return }      // TEST ONLY: ScreenCaptureKit never asked
         guard let content = await lookAtWindows(evenUnanswered: evenUnanswered) else { return }
         // An app's own windows only (CatalogWindows): no widgets, wallpaper or backstop, nothing of
         // Sill's, and no helper's window (LayerProbeParent, macOS's own interface, a tool's overlay).
         let plain = content.windows.map(Self.plain)
-        var visible = zip(content.windows, plain).filter { CatalogWindows.lists($1, ownPID: Self.ownPID) }.map(\.0)
+        // The Mac's Spaces (nil where the window server does not say): what is in full screen, and what an app's full
+        // screen takes off the screen though it is open still.
+        let spaces = SpaceReader.read()
+        let shown = content.windows.map(Self.placed)
+        let shownIDs = Set(shown.map(\.id))
+        let displays = content.displays.map(\.frame)
+        let desktops = spaces?.desktops(after: lastDesktops) ?? lastDesktops
+        let covered = spaces?.covered(last: desktops) ?? []
+        // Its toolbar's window is no tile (issue #456).
+        let strips = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil).strips
+        var visible = zip(content.windows, shown).filter { $1.listable && !strips.contains($1.id) }.map(\.0)
         let currentTabs = visible.map(Self.tab)
         let onScreen = Set(currentTabs.map(\.id))
-        let swaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs)
+        // One minimized is still its own window, none another took the place of.
+        let marked = spaces?.minimized ?? []
+        let swaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
         // The staged window, if the on-screen list dropped it without another tab of its window taking its
         // place, in this look or one the coordinator has not followed yet (#366): one extra
         // SCShareableContent call per poll, and only then. Fetched before the sequence check so its await
         // cannot let an older refresh overwrite a newer one.
         var pinned: SCWindow? = nil
-        if let id = stagedWindowID,
-           CatalogWindows.mergedSwaps(existing: tabSwaps, next: swaps, onScreen: onScreen, streaming: activeWindowID)[id] == nil,
-           !content.windows.contains(where: { $0.windowID == id }),
-           let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3) {
-            pinned = all.windows.first { $0.windowID == id && !Self.isOwn($0) }
-            if pinned != nil { print("Catalog: the staged window \(id) is not in the on-screen list; pinned it from the full list.") }
+        var captureContent = content
+        var captureReadSucceeded = true
+        var staged = stagedWindowID
+        if let id = staged, shownIDs.contains(id)
+            || CatalogWindows.mergedSwaps(existing: tabSwaps, next: swaps, onScreen: onScreen, streaming: activeWindowID)[id] != nil { staged = nil }
+        // The windows on no screen that are listed all the same (CatalogWindows.look): the same call, and only while an app
+        // is in full screen or the window a device watches is in a Space that does not show.
+        let asksForAll = spaces.map { CatalogWindows.asksForAll(onScreen: shownIDs, spaces: $0, covered: covered, streaming: activeWindowID) }
+            ?? CatalogWindows.asksForAll(onScreen: shownIDs, all: Self.everyWindow(), displays: displays)
+        let asksForMinimized = CatalogWindows.asksForAll(minimized: marked, asked: minimizedAsked)
+        var every: [SCWindow] = []
+        var sawEvery = false
+        if staged != nil || asksForAll || asksForMinimized {
+            if let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3) {
+                every = all.windows
+                sawEvery = true
+                if let id = staged {
+                    captureContent = all
+                    if stagedWindowID == id { pinned = all.windows.first { $0.windowID == id && !Self.isOwn($0) } }
+                    if pinned != nil { print("Catalog: the staged window \(id) is not in the on-screen list; pinned it from the full list.") }
+                }
+            } else {
+                if staged != nil { captureReadSucceeded = false }
+                // No answer: the ones listed so stay as they were for this look.
+                every = windows.filter { away.contains($0.windowID) || fullScreen[$0.windowID] != nil }
+            }
         }
         guard seq > appliedSeq else { return }      // a newer refresh already landed; don't go backwards
         appliedSeq = seq
+        let look = CatalogWindows.look(onScreen: shown, all: every.map(Self.placed), spaces: spaces, displays: displays,
+                                       covered: covered, streaming: activeWindowID)
+        lastDesktops = desktops
+        self.spaces = spaces
+        if let spaces { desktopReturn.looked(spaces) }
+        everyDisplay = content.displays
+        if captureReadSucceeded {
+            captureSnapshot = CaptureSnapshot(windows: captureContent.windows, startedAt: startedAt)
+        }
         lookedAt = .now
         ownApplication = content.applications.first { $0.processID == Self.ownPID }
         if remembersBuiltIn, let b = content.displays.first(where: { CGDisplayIsBuiltin($0.displayID) != 0 }) {
@@ -464,27 +671,45 @@ final class WindowCatalog {
         // Merged again after the await above: the coordinator may have followed one meanwhile.
         tabSwaps = CatalogWindows.mergedSwaps(existing: tabSwaps, next: swaps, onScreen: onScreen, streaming: activeWindowID)
         for line in CatalogWindows.leftOutLines(plain, ownPID: Self.ownPID, named: &leftOutNamed) { print(line) }
+        if !look.strips.isEmpty {
+            let names = Dictionary(content.windows.map { ($0.windowID, $0.owningApplication?.applicationName ?? "an app") }, uniquingKeysWith: { a, _ in a })
+            for line in CatalogWindows.stripLines(look, shown, names: names, named: &leftOutNamed) { print(line) }
+        }
         if let pinned, !visible.contains(where: { $0.windowID == pinned.windowID }) { visible.append(pinned) }
+        let listed = Set(visible.map(\.windowID))
+        visible += every.filter { look.away.contains($0.windowID) && !listed.contains($0.windowID) }
+        fullScreen = look.fullScreen
+        away = look.away.subtracting(listed)
         lastTabs = visible.map(Self.tab)
         // The system's order is not front-to-back and shuffles between polls. The brief wants a
         // fixed order in the bar, so keep first-seen order (a native tab taking its previous tab's
         // slot, #366) and append newcomers.
-        let byID = Dictionary(uniqueKeysWithValues: visible.map { ($0.windowID, $0) })
-        seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID), swaps: swaps)
-        let ordered = seenOrder.compactMap { byID[$0] }
-        let newInfos = ordered.map { w in
-            WindowInfo(id: w.windowID,
-                       title: w.title ?? "",
-                       appName: w.owningApplication?.applicationName ?? "",
-                       bundleID: w.owningApplication?.bundleIdentifier ?? "",
-                       width: Int(w.frame.width), height: Int(w.frame.height))
+        // The windows in the Dock keep the slot they had too. Known from the look that first saw them so, for as long as
+        // the window server calls them minimized.
+        if sawEvery { minimizedAsked = marked } else { minimizedAsked.formIntersection(marked) }
+        let inDock = CatalogWindows.minimized(marked, onScreen: Set(visible.map(\.windowID)), all: (sawEvery ? every : Array(minimized.values)).map(Self.placed))
+        minimized = WindowsByID.first((sawEvery ? every : Array(minimized.values)).filter { inDock.contains($0.windowID) }, id: \.windowID)
+        let byID = WindowsByID.first(visible + minimized.values, id: \.windowID)
+        // One new to the list and in the Dock already goes after the ones a screen shows, in the order they were opened.
+        seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID) + inDock.sorted(), swaps: swaps)
+        let everyListed = seenOrder.compactMap { byID[$0] }
+        let newListed = everyListed.map { w in
+            var info = WindowInfo(id: w.windowID,
+                                  title: w.title ?? "",
+                                  appName: w.owningApplication?.applicationName ?? "",
+                                  bundleID: w.owningApplication?.bundleIdentifier ?? "",
+                                  width: Int(w.frame.width), height: Int(w.frame.height))
+            if look.fullScreen[w.windowID] != nil { info.fullScreen = true }
+            if inDock.contains(w.windowID) { info.minimized = true }
+            return info
         }
-        windows = ordered
-        Stats.shared.windowCount = ordered.count
-        for w in ordered { announceIconIfNeeded(for: w.owningApplication) }
-        if newInfos != infos {
-            infos = newInfos
-            onWindowsChanged?(newInfos)
+        windows = everyListed.filter { !inDock.contains($0.windowID) }
+        Stats.shared.windowCount = windows.count
+        for w in everyListed { announceIconIfNeeded(for: w.owningApplication) }
+        if newListed != self.listed {
+            self.listed = newListed
+            infos = newListed.filter { $0.minimized != true }
+            onWindowsChanged?(infos)
         }
     }
 
@@ -587,23 +812,44 @@ final class WindowCatalog {
                                        name: VirtualStage.screen(for: id)?.localizedName)
     }
 
-    /// Thumbnail cadence, per window: every pass (2 s) if its `WindowInfo` changed since its last
-    /// thumbnail or it is the active source; otherwise every `staticThumbnailInterval` (6 s), which
+    /// Thumbnail cadence, per window (CatalogLook.takesThumbnail): every pass (2 s) if its `WindowInfo` changed
+    /// since its last thumbnail or it is the active source and moves; otherwise every `staticThumbnailInterval` (6 s), which
     /// still catches content changing inside a window of fixed size and title. A window is
-    /// stamped before the capture, so one that fails to capture also backs off to 6 s.
+    /// stamped before the capture, so one that fails to capture also backs off to 6 s. One that is byte for byte the
+    /// last is not sent again (CatalogLook.sendsThumbnail), but to devices that need every one (`thumbStamps` emptied).
     private func refreshThumbnails() async {
         guard !Self.screenless else { return }      // TEST ONLY: no captures either
         // 2× the 104×66 pt tile in the client's bar. Fit each window's aspect inside that box.
         let box = CGSize(width: 208, height: 132)
         let now = ContinuousClock.now
-        let infoByID = Dictionary(uniqueKeysWithValues: infos.map { ($0.id, $0) })
+        let infoByID = WindowsByID.first(listed, id: \.id)
         thumbStamps = thumbStamps.filter { infoByID[$0.key] != nil }      // forget closed windows
+        pictures = pictures.filter { infoByID[$0.key] != nil }
+        // In the Dock a window draws nothing: its last picture, to whoever has not had it; one never seen on a screen has none,
+        // and a device shows its app's icon.
+        for id in minimized.keys where thumbStamps[id] == nil {
+            guard let info = infoByID[id], let last = pictures[id] else { continue }
+            thumbStamps[id] = (info, now, CACurrentMediaTime())
+            sendThumbnail(id, last)
+        }
         for w in windows {
             if Task.isCancelled || withholding { return }   // locked meanwhile: no more captures
             guard let info = infoByID[w.windowID] else { continue }
-            if let stamp = thumbStamps[w.windowID], stamp.info == info, w.windowID != activeWindowID,
-               now - stamp.at < Self.staticThumbnailInterval { continue }
-            thumbStamps[w.windowID] = (info, now)
+            // On no screen: the one it had there last, once to whoever asks (a device that came since), never a new one of
+            // a window that draws nothing now; one never seen on a screen is taken as it is, once.
+            if away.contains(w.windowID) {
+                if thumbStamps[w.windowID] != nil { continue }
+                if let last = pictures[w.windowID] {
+                    thumbStamps[w.windowID] = (info, now, CACurrentMediaTime())
+                    sendThumbnail(w.windowID, last)
+                    continue
+                }
+            }
+            let stamp = thumbStamps[w.windowID], streamed = w.windowID == activeWindowID
+            guard CatalogLook.takesThumbnail(age: stamp.map { CatalogLook.seconds(now - $0.at) }, changed: stamp.map { $0.info != info } ?? true,
+                                             interval: CatalogLook.seconds(Self.staticThumbnailInterval), streamed: streamed,
+                                             repaintedAt: streamed ? streamRepaintedAt?() : nil, takenAt: stamp?.media ?? 0) else { continue }
+            thumbStamps[w.windowID] = (info, now, CACurrentMediaTime())
             let sf = min(box.width / w.frame.width, box.height / w.frame.height)
             let config = SCStreamConfiguration()
             config.width = max(2, Int(w.frame.width * sf))
@@ -614,8 +860,16 @@ final class WindowCatalog {
                   let jpeg = Self.jpeg(image, quality: 0.6) else { continue }
             // Locked while it was taken: dropped (the unlock takes every thumbnail afresh).
             if withholding { return }
-            onThumbnail?(w.windowID, jpeg)
+            let last = pictures.updateValue(jpeg, forKey: w.windowID)
+            guard CatalogLook.sendsThumbnail(jpeg, last: last, first: !thumbsSent.contains(w.windowID)) else { Stats.shared.bump("thumb.same"); continue }
+            sendThumbnail(w.windowID, jpeg)
         }
+    }
+
+    private func sendThumbnail(_ id: UInt32, _ jpeg: Data) {
+        thumbsSent.insert(id)
+        Stats.shared.bump("thumb.sent")
+        onThumbnail?(id, jpeg)
     }
 
     // MARK: Icons
@@ -674,7 +928,8 @@ final class WindowCatalog {
     private var appsLookLanded = 0
     /// Where each listed app is, from the look that landed: a launch's way to an app Launch Services
     /// does not know (one on another disk it never registered, #370).
-    private var installedPaths: [String: String] = [:]
+    /// And where a read of its dates looks (AppDatesHub, kind 63).
+    private(set) var installedPaths: [String: String] = [:]
     /// This host takes the second look (`start(volumes:)`): not a test host.
     private var readsVolumes = false
     /// The volumes of one's own (InstalledApps.volumes) when the newest look at them was asked for, nil
@@ -776,6 +1031,31 @@ final class WindowCatalog {
                 Task { @MainActor in self?.volumesChanged() }
             })
         }
+    }
+
+    /// Under the AppKit loop (Sill.app; the CLI's dispatchMain never delivers it): another Space shows on some display, by a
+    /// swipe on the Mac, an app in front, or Sill's own doing. Looked at now and once more when the slide is over, not at
+    /// the next poll, so the devices' list and a window streamed from the Mac's full screen follow at once.
+    func watchSpaces() {
+        guard spacesObserver == nil else { return }
+        spacesObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
+                                                                           object: nil, queue: nil) { [weak self] _ in
+            Task { @MainActor in
+                self?.lookNow()
+                try? await Task.sleep(for: Self.spaceSlide)
+                self?.lookNow()
+            }
+        }
+    }
+    private var spacesObserver: NSObjectProtocol?
+    /// macOS slides from one Space to the next for about 0.7 s.
+    static let spaceSlide: Duration = .milliseconds(800)
+
+    /// A pass now rather than when the poll's sleep ends; none with no device connected.
+    private func lookNow() {
+        guard pollTask != nil else { return }
+        passOwed = true
+        sleeper?.cancel()
     }
 
     private func volumesChanged() {

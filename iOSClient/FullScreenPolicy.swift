@@ -67,8 +67,10 @@ struct EdgeSwipe: Equatable {
     static let judgeAfter: Double = 8
     static let decideWithin: Double = 0.3
 
-    /// The band for a window whose left safe-area inset is `leftInset`.
-    static func reach(leftInset: Double) -> Double { max(band, leftInset) }
+    /// The band for a window whose left safe-area inset is `leftInset`; none for a finger that landed on a control which
+    /// stands at the edge (`onControl`: the touch controller's, EdgeBandControl): that finger is the control's, so the
+    /// controls keep one place in and out of Full Screen, and a press on the D-pad never brings the interface in.
+    static func reach(leftInset: Double, onControl: Bool = false) -> Double { onControl ? 0 : max(band, leftInset) }
 
     /// Why a touch is not a swipe in, for the console and the check.
     enum Reason: String, Equatable {
@@ -301,6 +303,26 @@ struct EdgeDwell: Equatable {
     }
 }
 
+// MARK: - A session's start
+
+/// When the session's connection became ready (`connectedAt`), and when the session did (`beganAt`): a move to another
+/// connection (the cable, Wi-Fi, from Direct to the network, home from away) is the same session. What a session does
+/// once goes by `beganAt` (Start in Full Screen, the tour's delayed work); what a connection starts afresh by
+/// `connectedAt` (Settings' two seconds for the Mac's first settings).
+struct SessionClock: Equatable {
+    private(set) var connectedAt: Date?
+    private(set) var beganAt: Date?
+
+    init() {}
+
+    /// A session began, its first connection ready.
+    mutating func began(at now: Date) { connectedAt = now; beganAt = now }
+    /// Another connection carries it.
+    mutating func moved(at now: Date) { connectedAt = now }
+    /// It ended.
+    mutating func ended() { self = SessionClock() }
+}
+
 // MARK: - When, where, and the words
 
 enum FullScreenPolicy {
@@ -354,6 +376,19 @@ enum FullScreenPolicy {
             && abs(window.maxX - screen.maxX) <= 0.5 && abs(window.maxY - screen.maxY) <= 0.5
     }
 
+    /// How long Sill's window may be smaller than the screen while the controls are hidden before that brings them back.
+    /// iPadOS's windows make a full-size window smaller for a second or two as a finger lands by its edge or its corner
+    /// handle: three times on Noah's iPad mini on 2026-11-12 (939×610, 968×591 and 918×610 for 1 to 2 s), and each time the
+    /// controls had come back for good (issue #472's iPad has such a window).
+    static let windowBears: Double = 2.5
+
+    /// Whether Sill's window counts as covering the screen, `smallerFor` seconds after it stopped to (nil: it does). While
+    /// the controls show a smaller one counts at once: Settings' row says so.
+    static func covers(smallerFor: Double?, hidden: Bool) -> Bool {
+        guard let smallerFor else { return true }
+        return hidden && smallerFor < windowBears
+    }
+
     /// Why the interface must come back now, if it must (the first reason in `ShowReason`'s order), or nil.
     /// While hidden the stream screen asks at every change; a reason that holds also keeps a hide from
     /// starting (`hideAllowed`).
@@ -386,6 +421,61 @@ enum FullScreenPolicy {
     /// Whether iOS's Shake to Undo is off for the app: only while the interface is hidden and a shake is
     /// Sill's, so the shake never brings an Undo alert; otherwise it stays as it is.
     static func shakeToUndoOff(_ level: ChromeLevel, switchOn: Bool) -> Bool { shakeShows(level, switchOn: switchOn) }
+
+    // MARK: Start in Full Screen
+
+    /// Start in Full Screen (#416; Settings, under Full Screen), a Bool on this device, off unless turned on.
+    static let startKey = "Sill.startInFullScreen"
+
+    /// Start in Full Screen as one stream screen keeps it: with the switch on, the controls hide by themselves once, at a
+    /// session's start, and never again in it, so controls the person brought back stay until the next session (the
+    /// automatic reconnect's is one: its screen starts with everything shown).
+    ///
+    /// - A session, not its connection (`SessionClock`): a move to another (the cable plugged in or pulled, Wi-Fi, home)
+    ///   goes on with the same one. Until 2026-12-21 every move hid the controls again, with the keyboard, mid-sentence.
+    /// - Once the picture is there and the tour has decided (`tourDecided`), so a tour or a What's New this session owes
+    ///   comes first: the tour points at the controls, and never came by itself with them hidden at every start. Then as
+    ///   soon as a hide may start (`hideAllowed`: nothing open, nothing that would bring the controls straight back).
+    /// - Turned on during a session, it is for the next: the row says "each time you connect". Another of Sill's windows
+    ///   hears of the switch in the middle of its own session too.
+    /// - A start held up by what is no part of one, the link's line or a window that does not fill the screen, lasts only
+    ///   until the person uses the session (`used`): the controls never go from under a hand because a line cleared.
+    struct Start: Equatable {
+        /// What one look goes by.
+        struct Look: Equatable {
+            var switchOn: Bool
+            /// The session on screen (`SessionClock.beganAt`), nil between sessions.
+            var session: Date?
+            var tourDecided: Bool
+            /// The person has typed, clicked or picked something since the picture came.
+            var used: Bool
+            var situation: Situation
+        }
+        /// The session looked at last, whether its start is over, and whether something no start waits for held it up.
+        private(set) var session: Date?
+        private(set) var over = true
+        private(set) var heldUp = false
+
+        init() {}
+
+        /// One look, at every change of what it goes by: true when the controls are to hide now. The start is over once they
+        /// did (`hid`), and not before: the screen may refuse, since what it knows can be newer than the look (the tour
+        /// comes up in the same moment as it decides, and only the next look sees it).
+        mutating func look(_ l: Look) -> Bool {
+            if l.session != session { session = l.session; over = false; heldUp = false }
+            guard l.session != nil, l.switchOn else { over = true; return false }
+            guard !over, l.tourDecided else { return false }
+            switch FullScreenPolicy.mustShow(l.situation) {
+            case .linkLine?, .window?: heldUp = true
+            default: break
+            }
+            if heldUp, l.used { over = true; return false }
+            return FullScreenPolicy.hideAllowed(l.situation)
+        }
+
+        /// The controls hid.
+        mutating func hid() { over = true }
+    }
 
     // MARK: The Settings rows
 
@@ -482,12 +572,38 @@ enum FullScreenPolicy {
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
         static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Sill’s controls are hidden." }
         static let action = "Show Controls"
+        /// The hint's card when Settings › Full Screen did not hide the controls after all: never in silence (issue #472).
+        static let refusedTitle = "The controls stay for now"
+        /// Why, and what to do: the reason that would bring them straight back, or (nil) something open over the picture. No
+        /// line for the tour and a pairing, which are on screen themselves.
+        static func refusedLine(_ reason: ShowReason?, mac: String) -> String? {
+            switch reason {
+            case .tour?, .pairing?: return nil
+            case .linkLine?: return "Full Screen works again once the connection keeps up."
+            case .locked?, .offConsoleView?: return "Full Screen works once \(mac) is unlocked."
+            case .nothingStreams?: return "Pick a window or the Desktop first."
+            case .window?: return notOffered
+            case nil: return "Close what’s open over the picture first."
+            }
+        }
+        /// The words under Settings' Full Screen: what it does; while it is gray, why (until 2026-12 a gray row said so for the
+        /// window's size alone, issue #472).
+        static func rowNote(_ reason: ShowReason?, mac: String) -> String { reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }
+        /// The device's lines for the Mac's log (ClientStats.note): why a tap hid nothing, and what brought the controls back
+        /// with nobody asking.
+        static func refusedNote(_ reason: ShowReason?) -> String {
+            "Full Screen: the controls stayed (\(reason?.rawValue ?? "something is open over the picture"))."
+        }
+        static func cameBackNote(_ why: String) -> String { "Full Screen: the controls came back by themselves (\(why))." }
         /// Voice Control's names for it.
         static let inputLabels = ["Show Controls", "Show Sill"]
         /// Settings › This iPad › Full Screen.
         static let rowTitle = "Full Screen"
         static let rowHint = "Hides Sill’s controls."
         static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back."
+        /// Settings › Start in Full Screen, and the line under it (#416).
+        static let startTitle = "Start in Full Screen"
+        static let startFootnote = "Hides Sill’s controls each time you connect, once the picture comes."
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
         static let shakeTitle = "Shake to Show Controls"
         static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }

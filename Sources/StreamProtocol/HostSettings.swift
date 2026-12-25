@@ -99,6 +99,16 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// Desktop's own switch (`HostSettingsChange.virtualDesktopApps`). Optional because it came ninth: nil is a host
     /// without it (the device shows no row, never sends it, and its Apps list picks as before).
     public var virtualDesktopApps: Bool?
+    /// Fill the Picture (issue #518, the host's StageFill): a window whose app won't make it as small as the device's
+    /// picture is made wider or taller to fill it, its text the same size, instead of coming with black bars. On by
+    /// default. Any device sets it for every device, home or away (`HostSettingsChange.fillPicture`). Optional because it
+    /// came tenth: nil is a host without it (the device shows no row and never sends it). Set after the initializer.
+    public var fillPicture: Bool?
+    /// HDR (HDR.swift): `HDRChoice`'s word, "off" or "pq", SDR and HDR to a person; off by default. A paired
+    /// device sets it for every device, as the Virtual Desktop's own switch (`HostSettingsChange.hdr`). Nil from a host
+    /// without it and from a Mac that can't make an HDR display (HDRPolicy.macCan): the device shows no row and never sends
+    /// it. Set after the initializer.
+    public var hdr: String?
 
     /// `directWireless`, `sendAudio`, `virtualDesktop` and `virtualDesktopApps` have no default: every host must say, so
     /// the compiler finds one that forgets.
@@ -195,6 +205,106 @@ public struct LinkReport: Codable, Hashable, Sendable {
     public var isBehind: Bool { state == Self.behind }
 }
 
+/// Kind 16's microphone, per connection (`HostSettingsState.microphone`, docs/microphone-plan.md §4; kind 48
+/// is Microphone.swift's): what this Mac does with this connection's device's microphone now, and why not.
+/// Sent at connect and on every change, by a host whose window list says `microphone`; nil from every other
+/// and while the list leaves `microphone` out (a locked Mac). The device's Share Microphone row and its
+/// capture read only this and the window list: a device records and sends packets only while `state` is
+/// `inUse`, so nothing records before an app on the Mac uses Sill Microphone.
+public struct MicrophoneState: Codable, Hashable, Sendable {
+    /// `state`'s values. A string, never an enum: a device reads one it does not know as `off`.
+    /// This Mac's Use iPhone and iPad microphones is off.
+    public static let off = "off"
+    /// The switch is on, but Sill Microphone is not set up (or not loaded yet) on this Mac.
+    public static let notReady = "notReady"
+    /// This connection's key is not on the Mac's trust list (Require pairing off, a plain door): no microphone.
+    public static let unpaired = "unpaired"
+    /// This connection sent more than the Mac takes (too much sound a second, too many formats, one it cannot
+    /// decode): refused for a minute.
+    public static let refused = "refused"
+    /// Nothing on the Mac uses Sill Microphone now, or this device has not offered its microphone: it may.
+    public static let idle = "idle"
+    /// Another device is Sill Microphone's; `device` names it.
+    public static let another = "another"
+    /// An app on the Mac uses Sill Microphone and this device is it: record and send now.
+    public static let inUse = "inUse"
+    public static let states = [off, notReady, unpaired, refused, idle, another, inUse]
+
+    public var state: String
+    /// With `idle`, `another` and `inUse`: the codecs the Mac takes, best first (`["aac-eld"]`); a device
+    /// picks the first it makes (`MicrophoneCodec.choose`), and sends nothing without one.
+    public var codecs: [String]?
+    /// With `another`: that device's name, cleaned (SafeText.label, at most 64 characters).
+    public var device: String?
+
+    public init(state: String, codecs: [String]? = nil, device: String? = nil) {
+        self.state = state; self.codecs = codecs; self.device = device
+    }
+
+    /// The state as this build reads it: one of `states`, an unknown one as `off`.
+    public var knownState: String { Self.states.contains(state) ? state : Self.off }
+    /// The device records and sends its packets.
+    public var wanted: Bool { state == Self.inUse }
+    /// The device may offer its microphone: the Mac takes one, from this session, now or once an app uses it.
+    public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse].contains(state) }
+}
+
+/// Kind 16's camera, per connection (`HostSettingsState.camera`, docs/camera-plan.md §5; kind 46 is
+/// Camera.swift's): what this connection's device may do with its camera now, and why not. Sent at
+/// connect and on every change, by a host whose window list says `camera`; nil from every other. The
+/// device's Share Camera row and its capture read only this and the window list: a sensor captures only
+/// while `state` is `inUse`.
+public struct CameraState: Codable, Hashable, Sendable {
+    /// `state`'s values. A string, never an enum: a device reads one it does not know as `off`.
+    /// This Mac's Use iPhone and iPad cameras is off.
+    public static let off = "off"
+    /// The switch is on, but Sill Camera is not installed, allowed or running on this Mac.
+    public static let notReady = "notReady"
+    /// This connection's key is not on the Mac's trust list (Require pairing off): no camera.
+    public static let unpaired = "unpaired"
+    /// Nothing on the Mac uses Sill Camera now.
+    public static let idle = "idle"
+    /// Another device is the Mac's camera; `holder` names it.
+    public static let another = "another"
+    /// An app on the Mac uses Sill Camera and this device is it: frames now, as type 3 asks.
+    public static let inUse = "inUse"
+    public static let states = [off, notReady, unpaired, idle, another, inUse]
+
+    public var state: String
+    /// With `another`: that device's name, cleaned (SafeText.label, at most 40 characters).
+    public var holder: String?
+    /// With `inUse`: the app using Sill Camera ("FaceTime"), cleaned the same way; nil when Sill Camera
+    /// cannot tell.
+    public var app: String?
+
+    public init(state: String, holder: String? = nil, app: String? = nil) {
+        self.state = state; self.holder = holder; self.app = app
+    }
+
+    /// The state as this build reads it: one of `states`, an unknown one as `off`.
+    public var knownState: String { Self.states.contains(state) ? state : Self.off }
+    /// The device sends frames.
+    public var wanted: Bool { state == Self.inUse }
+}
+
+/// Kind 16's `hdr` (HDR.swift), the same for every connection: from a Mac that can stream HDR, nil from any other. Plain
+/// strings, never enums, as everything in kind 16.
+public struct HDRState: Codable, Hashable, Sendable {
+    /// What streams now: "pq"; nil while it is today's picture.
+    public var running: String?
+    /// HDR is chosen, and this connected device's screen can't show it, so every device gets today's picture: its name;
+    /// "" for one that has none yet. Nil when none stands in the way.
+    public var without: String?
+    /// The encoder can't hold the stream's rate in HDR: about how many frames a second it does. Nil while it holds it.
+    public var keepsUpAt: Int?
+    /// The words this Mac offers for the choice (HDRChoice.offered): "off" and "pq".
+    public var choices: [String]?
+
+    public init(running: String? = nil, without: String? = nil, keepsUpAt: Int? = nil, choices: [String]? = nil) {
+        self.running = running; self.without = without; self.keepsUpAt = keepsUpAt; self.choices = choices
+    }
+}
+
 /// Host → device (`.hostSettings`): on connect (right after the window list), whenever it changes,
 /// and, with `answering` set, as the reply to one device's `HostSettingsChange`. Each connection gets
 /// its own (`away`, `link` and `sessionPaired` are the connection's, and so are `settings.bitrate`
@@ -244,6 +354,35 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// 2026-11-18, clash 7). The connection's own, like `sessionPaired`. Set after the initializer, as the window list's
     /// `keyRepeat`.
     public var virtualDesktopState: VirtualDesktopState?
+    /// The Frame Rate limits this Mac takes from a device (`SettingsChoices.maxFPS`): from Sill for Mac 0.7.1 on, 30, 60
+    /// and 120 (#489); nil from Macs before, which take 60 and 120 alone and refuse 30. A device offers exactly these
+    /// (`SettingsChoices.frameRates(offered:)`), so it never asks an older Mac for 30; an older device shows a 30 this Mac
+    /// holds as it shows any other value it does not offer: no segment selected. Set after the initializer, as
+    /// `virtualDesktopState`.
+    public var frameRates: [Int]?
+    /// This connection's microphone (`MicrophoneState`, Microphone.swift): whether the Mac wants its sound
+    /// now, and why not. From a host whose window list says `microphone`, at connect and on every change;
+    /// nil from every other and while the list leaves `microphone` out. The connection's own, like
+    /// `sessionPaired`. Set after the initializer, whose parameters stay as they were.
+    public var microphone: MicrophoneState?
+    /// This connection's camera (`CameraState`, Camera.swift): whether the Mac wants its frames now, and
+    /// why not. From a host whose window list says `camera`, at connect and on every change; nil from every
+    /// other and while the list leaves `camera` out. The connection's own, like `sessionPaired`. Set after
+    /// the initializer, whose parameters stay as they were.
+    public var camera: CameraState?
+    /// Which of this Mac's own links this connection came in on, as only the Mac can tell (`CameIn`'s words, plain strings:
+    /// one a device does not know says nothing to it). From Sill for Mac 0.7.1 on, in every state while the Mac knows; nil
+    /// from Macs before, on loopback and away from home. The connection's own, like `sessionPaired`. A device's Stats for
+    /// Nerds says it, and one that is on this Mac's Ethernet already is not moved there (DiscoveryPolicy.pathPlan). Set
+    /// after the initializer, whose parameters stay as they were.
+    public var cameInOn: String?
+    /// What HDR does now (HDR.swift): only from a Mac that can stream it. Set after the initializer.
+    public var hdr: HDRState?
+
+    /// `cameInOn`'s words.
+    public enum CameIn {
+        public static let cable = "cable", ethernet = "ethernet", wifi = "wifi", direct = "direct"
+    }
 
     public init(settings: StreamSettings, persistent: Bool, virtualDisplayAvailable: Bool,
                 virtualDisplayNote: String? = nil, softwareEncoder: Bool, stream: RunningStream? = nil,
@@ -275,6 +414,12 @@ public struct VirtualDesktopState: Codable, Hashable, Sendable {
     public var size: String?
     /// Its refresh rate in Hz, the same way.
     public var hz: Int?
+    /// Its size is a device's (Sill for Mac's Settings › Displays, "This device", the default): it follows the space the
+    /// picture has there. False with a size the person chose on the Mac, or the main display's. A device whose picture's
+    /// pane takes the picture's own shape (the iPhone Duo open flat and upright: DuoPane) must not take one it gave the
+    /// Mac itself. Said while the switch is on, by Macs from 0.7.1 on; nil from one before (a device takes it as true),
+    /// and an older device skips it. Set after the initializer, whose parameters stay as they were.
+    public var matchesDevice: Bool?
 
     public init(available: Bool, note: String? = nil, shown: Bool, size: String? = nil, hz: Int? = nil) {
         self.available = available; self.note = note; self.shown = shown; self.size = size; self.hz = hz
@@ -325,6 +470,14 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// keeping the Mac's value. A device sends it only to a host that reported it (`StreamSettings.virtualDesktopApps`
     /// non-nil); a host before it would drop it.
     public var virtualDesktopApps: Bool?
+    /// Fill the Picture from a device's Settings (issue #518): applied for every device, on or off, from either door, and
+    /// saved by Sill.app as a menu click. A device sends it only to a host that reported it (`StreamSettings.fillPicture`
+    /// non-nil); a host before it would drop it. Set after the initializer.
+    public var fillPicture: Bool?
+    /// HDR from a device's Settings (HDR.swift): one of `HDRChoice`'s words, taken only from a paired session, home or away,
+    /// and by a Mac that can. A device sends it only to a host that reported it (`StreamSettings.hdr` non-nil). Set after
+    /// the initializer.
+    public var hdr: String?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
@@ -341,6 +494,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     public var isEmpty: Bool {
         maxFPS == nil && bitrate == nil && captureScale == nil && prioritizeSpeed == nil && virtualDisplay == nil
             && directWireless == nil && sendAudio == nil && virtualDesktop == nil && virtualDesktopApps == nil
+            && fillPicture == nil && hdr == nil
     }
 
     /// `s` with this change laid over it: the device's merge (its ledger, and the DEBUG mock's
@@ -358,6 +512,8 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
         if let v = sendAudio { r.sendAudio = v }
         if let v = virtualDesktop { r.virtualDesktop = v }
         if let v = virtualDesktopApps { r.virtualDesktopApps = v }
+        if let v = fillPicture { r.fillPicture = v }
+        if let v = hdr { r.hdr = v }
         return r
     }
 }
@@ -366,7 +522,18 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
 /// these. The Mac itself can hold other values (a `defaults write`, a launch argument); a device
 /// shows those read-only and can replace them with one of these, never set one itself.
 public enum SettingsChoices {
-    public static let maxFPS = [60, 120]
+    /// Ascending, as the Mac's menu and Settings and a device's Frame Rate row list them. 30 is new in 0.7.1 (#489): a
+    /// host says it takes it in `HostSettingsState.frameRates`.
+    public static let maxFPS = [30, 60, 120]
+    /// What a Mac took before it said (`HostSettingsState.frameRates` nil): 60 and 120.
+    public static let maxFPSBefore080 = [60, 120]
+
+    /// The Frame Rate limits a device offers a Mac: those it said it takes (`offered`), else the two every Mac has
+    /// taken, and of either only those this device knows (a later Mac's 24 is never offered), ascending.
+    public static func frameRates(offered: [Int]?) -> [Int] {
+        let takes = Set(offered ?? maxFPSBefore080)
+        return maxFPS.filter(takes.contains)
+    }
     public static let captureScale: [Double] = [2, 1]
     public static var bitrate: [Int] { QualityPreset.allCases.map(\.rawValue) }
 }

@@ -471,6 +471,10 @@ check("wiring: what TCP has not had acknowledged, and what the connection has no
       ordered(body("    private func reached(_ client: Client) -> Int? {"), "NWProtocolTCP.definition", "return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)"))
 let handed = server.components(separatedBy: "client.handed += Self.wireBytes(data.count)").count - 1
 check("wiring: every message a connection is handed is counted: the tick, the pointer, a file's part, an image, the sound, the rest (\(handed) of 6)", handed == 6)
+check("wiring: …a Connection Test's padding too", ordered(body("    private func pumpTest("), "client.handed += Self.wireBytes(count)", "client.connection.send(content: b.piece"))
+check("wiring: nothing goes while a Connection Test measures the connection", ordered(look, "!client.evicted, !client.testHolds else { continue }", "client.catalog.ready("))
+check("wiring: the keyframe a picture comes back with is due before any frame goes (the device took none, DeviceTakes)",
+      ordered(look, "let framesGo = lastFrameAt.map { now - $0 < FileFlow.keyframeWait } ?? false\n                || now - client.pictureBackAt < CatalogHold.pictureWait\n", "client.catalog.ready("))
 check("wiring: the list a device is sent orders its icons, in every way a list goes",
       ordered(body("    func sendList(view: StreamMessage"), "listed(client.viewsOffConsole ? view : plain, to: [client])", "send(")
       && ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "if kind == .windowList { listed(message, to: [client]) }", "send(data, to: client)")

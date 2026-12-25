@@ -31,6 +31,14 @@ struct MenuEntry: Equatable {
         case showPairingRequest(name: String, showing: Bool)
         /// Sill 0.4 Is Available…: the release's page on GitHub, in the browser (UpdateChecker).
         case openUpdate(URL)
+        /// The answer to the hint that Direct Wireless Connection isn’t used (DirectUse): off, or kept on.
+        case answerDirectHint(turnOff: Bool)
+        /// Send Files to ‹device›…: the Open panel, its files to that device.
+        case sendFiles(HostStatusSnapshot.FileTarget)
+        /// Stop Transfer: that device's transfer one way stops (the device told).
+        case stopFiles(ObjectIdentifier, toDevice: Bool)
+        /// Show in Finder: the files from devices the card says were received.
+        case revealFiles([URL])
     }
 
     var kind: Kind
@@ -79,7 +87,7 @@ enum MenuBuilder {
     static func entries(presentation p: StatusPresentation, config: HostConfig, login: LoginState,
                         permissions: PermissionState,
                         update: (offer: UpdatePolicy.Offer, running: SillVersion)? = nil,
-                        install: UpdateMenuState = .none) -> [MenuEntry] {
+                        install: UpdateMenuState = .none, directHint: Bool = false) -> [MenuEntry] {
         var menu: [MenuEntry] = [MenuEntry(kind: .card, title: p.header)]
         for a in p.attention {
             let action: MenuEntry.Action = switch a.action {
@@ -89,6 +97,7 @@ enum MenuBuilder {
             case .showDevices: .showSettingsTab(.devices)
             case .showGeneral: .showSettingsTab(.general)
             case .openSystemSettings(let page): .openUpdate(page)      // opened as any page is
+            case .showStreaming: .showSettingsTab(.streaming)
             case .pairingRequest(let name, let showing): .showPairingRequest(name: name, showing: showing)
             case .none: .none
             }
@@ -107,14 +116,43 @@ enum MenuBuilder {
                                       subtitle: UpdatePolicy.menuSubtitle(running: update.running), action: .openUpdate(update.offer.url)))
             }
         }
+        // Direct Wireless Connection on for two weeks and never used (DirectUse): said until it is answered, once. Like an
+        // update it needs nothing of the person, so no warning and no glyph.
+        if directHint {
+            menu.append(MenuEntry(kind: .item, title: DirectWirelessWords.hintTitle, subtitle: DirectWirelessWords.hintSubtitle, children: [
+                MenuEntry(kind: .item, title: DirectWirelessWords.turnOff, action: .answerDirectHint(turnOff: true)),
+                MenuEntry(kind: .item, title: DirectWirelessWords.keepOn, action: .answerDirectHint(turnOff: false)),
+            ]))
+        }
         menu.append(.separator)
+
+        // Files (docs/files-plan.md §7.5, FilesMenu): Stop Transfer for each transfer running and Show in Finder for
+        // files received, under the card that shows them; then Send Files to ‹device›…, one item for one device, a
+        // submenu for two or more, each opening the Open panel; none while Share files with devices is off or no
+        // device takes files.
+        var filesGroup: [MenuEntry] = p.fileStops.map { MenuEntry(kind: .item, title: $0.title, action: .stopFiles($0.id, toDevice: $0.toDevice)) }
+        if !p.fileReveal.isEmpty {
+            filesGroup.append(MenuEntry(kind: .item, title: FilesMenu.showInFinder, action: .revealFiles(p.fileReveal)))
+        }
+        let send = { (c: FilesMenu.Choice) -> MenuEntry in
+            MenuEntry(kind: .item, title: c.title, action: .sendFiles(p.fileTargets[c.index]))
+        }
+        switch FilesMenu.item(names: p.fileTargets.map(\.name)) {
+        case .none: break
+        case .one(let choice): filesGroup.append(send(choice))
+        case .several(let title, let items): filesGroup.append(MenuEntry(kind: .item, title: title, children: items.map(send)))
+        }
+        if !filesGroup.isEmpty {
+            menu += filesGroup
+            menu.append(.separator)
+        }
 
         menu.append(MenuEntry(kind: .item, title: "Virtual Display", subtitle: p.virtualDisplayNote,
                               checked: config.virtualDisplay, action: .setVirtualDisplay(!config.virtualDisplay)))
         // The Virtual Desktop (phase 2b): a desktop of Sill's own after this Mac's screens, its subtitle what it is doing.
         menu.append(MenuEntry(kind: .item, title: VirtualDesktopWords.menuItem, subtitle: p.virtualDesktopNote,
                               checked: config.virtualDesktop, action: .setVirtualDesktop(!config.virtualDesktop)))
-        menu.append(MenuEntry(kind: .item, title: "Frame Rate", children: [60, 120].map { fps in
+        menu.append(MenuEntry(kind: .item, title: "Frame Rate", children: SettingsChoices.maxFPS.map { fps in
             MenuEntry(kind: .item, title: "Up to \(fps) fps", checked: config.maxFPS == fps, action: .setMaxFPS(fps))
         }))
         var quality = QualityPreset.allCases.map { preset in
@@ -146,7 +184,7 @@ enum MenuBuilder {
         // How Sill runs on this Mac, not the picture: devices reach it over peer-to-peer Wi-Fi too.
         // Here as well as in Settings because it is situational (on in a café, off at home).
         menu.append(MenuEntry(kind: .item, title: "Direct Wireless Connection",
-                              subtitle: "No shared network needed; Wi\u{2011}Fi streams can stutter",
+                              subtitle: p.directWirelessNote,
                               checked: config.directWireless, action: .setDirectWireless(!config.directWireless)))
         // Opens the pane rather than toggling: turning it on is worth reading what it does, and the
         // internet switch stays one deliberate step deeper, never in the menu.
@@ -194,7 +232,7 @@ enum MenuBuilder {
         let update = (model.updater.offered ?? model.updates.offer).flatMap { offer in model.updates.runningVersion.map { (offer: offer, running: $0) } }
         if update != nil { model.updater.refresh() }
         return entries(presentation: model.presentation, config: model.settings.config, login: login, permissions: permissions,
-                       update: update, install: model.updater.menu)
+                       update: update, install: model.updater.menu, directHint: model.settings.directHintDue)
     }
 
     /// The menu as text, for the previews: "✓" checked, "⚠" attention, "(off)" disabled.
@@ -208,7 +246,7 @@ enum MenuBuilder {
                 guard let p = card else { out += indent + "[card]\n"; continue }
                 out += indent + "[card] \(p.header)\n"
                 if let s = p.subtitle { out += indent + "       \(s)\n" }
-                for row in [p.source].compactMap({ $0 }) + p.devices {
+                for row in [p.source].compactMap({ $0 }) + p.devices + p.files {
                     out += indent + "       · \(row.title)\(row.detail.map { " — \($0)" } ?? "")\n"
                 }
             case .item:
@@ -237,8 +275,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private let model: AppModel
     private let card: NSHostingView<LiveStatusCard>
-    private var glyph: StatusGlyph.State?
+    private var glyph: (state: StatusGlyph.State, icon: MenuBarIcon)?
     private var menuOpen = false
+    /// Files dragged onto the icon (FilesMenu.drop): a clear view over the button that takes drags, never clicks.
+    private let drop = IconDrop()
+    /// A drop with several devices to choose from: its files until the choice menu, opened from a run-loop Timer
+    /// (the modal-loop rule), is answered.
+    private var dropped: [URL] = []
 
     private static let attentionImage: NSImage? = {
         let config = NSImage.SymbolConfiguration(paletteColors: [.systemOrange])
@@ -257,15 +300,83 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
+        if let button = item.button {
+            drop.frame = button.bounds
+            drop.autoresizingMask = [.width, .height]
+            button.addSubview(drop)
+        }
+        drop.decide = { [weak self] urls in self?.dropAnswer(urls) ?? .refused }
+        drop.take = { [weak self] urls, answer in self?.take(urls, answer) }
+        // Another drawing (issue #495): a device's app icon, the switch, a choice in Settings.
+        model.settings.onMenuBarIconChange = { [weak self] in self?.show(model.presentation) }
         show(model.presentation)
+    }
+
+    // MARK: Files dropped on the icon
+
+    /// What a drop of these files does now: refused unless Share files with devices is on, the Mac unlocked and a
+    /// paired device that takes files connected (the menu's targets), and every item one Sill sends.
+    private func dropAnswer(_ urls: [URL]) -> FilesMenu.Drop {
+        FilesMenu.drop(targets: model.presentation.fileTargets.count, items: urls.map(FileItems.kind))
+    }
+
+    private func take(_ urls: [URL], _ answer: FilesMenu.Drop) {
+        let targets = model.presentation.fileTargets
+        switch answer {
+        case .refused: break
+        case .send(let index):
+            guard targets.indices.contains(index) else { return }
+            model.coordinator?.sendFiles(urls, to: targets[index])
+        case .choose:
+            dropped = urls
+            // Never popUp from the drag's own callback: a Timer on the run loop opens it (the modal-loop rule).
+            let timer = Timer(timeInterval: 0, target: self, selector: #selector(showDropChoices), userInfo: nil, repeats: false)
+            RunLoop.main.add(timer, forMode: .common)
+        }
+    }
+
+    /// The devices to send the dropped files to, at the icon.
+    @objc private func showDropChoices() {
+        guard let button = item.button, !dropped.isEmpty else { return }
+        let targets = model.presentation.fileTargets
+        let choices = NSMenu(title: FilesMenu.dropTitle)
+        choices.autoenablesItems = false
+        let header = NSMenuItem(title: FilesMenu.dropTitle, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        choices.addItem(header)
+        for c in FilesMenu.dropChoices(names: targets.map(\.name)) {
+            let item = NSMenuItem(title: c.title, action: #selector(dropChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = DropChoice(device: targets[c.index], urls: dropped)
+            choices.addItem(item)
+        }
+        dropped = []
+        choices.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+    }
+
+    private final class DropChoice {
+        let device: HostStatusSnapshot.FileTarget
+        let urls: [URL]
+        init(device: HostStatusSnapshot.FileTarget, urls: [URL]) { self.device = device; self.urls = urls }
+    }
+
+    @objc private func dropChosen(_ sender: NSMenuItem) {
+        guard let choice = sender.representedObject as? DropChoice else { return }
+        model.coordinator?.sendFiles(choice.urls, to: choice.device)
     }
 
     /// The glyph, tooltip and accessibility label for a new presentation.
     func show(_ p: StatusPresentation) {
         guard let button = item.button else { return }
-        if glyph != p.glyph {
-            glyph = p.glyph
-            button.image = StatusGlyph.image(p.glyph)
+        let icon = model.settings.menuBarIcon
+        if glyph?.state != p.glyph || glyph?.icon != icon {
+            // One line per change of drawing, and none for the original a launch starts with.
+            if glyph?.icon != icon, glyph != nil || icon != .standard {
+                print(MenuBarIcon.Copy.line(icon, follows: model.settings.menuBarIconFollows,
+                                            said: model.settings.deviceIcons.latest?.icon, from: model.menuBarIconDevice))
+            }
+            glyph = (p.glyph, icon)
+            button.image = StatusGlyph.image(p.glyph, icon: icon)
         }
         button.toolTip = p.tooltip
         button.setAccessibilityLabel(p.accessibilityLabel)
@@ -346,7 +457,56 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .showPairing: model.pairDevice()
         case .showPairingRequest(let name, let showing): model.showPairingRequest(name: name, showing: showing)
         case .openUpdate(let url): NSWorkspace.shared.open(url)   // the browser; no modal loop
+        case .answerDirectHint(let turnOff): model.settings.answerDirectHint(turnOff: turnOff)
+        case .sendFiles(let target): model.sendFiles(to: target)   // the Open panel's `begin`
+        case .stopFiles(let id, let toDevice): model.coordinator?.stopFiles(device: id, toDevice: toDevice)
+        case .revealFiles(let urls): NSWorkspace.shared.activateFileViewerSelecting(urls)
         case .quit: NSApp.terminate(nil)
         }
+    }
+}
+
+/// A clear view over Sill's menu bar icon that takes files dragged onto it (docs/files-plan.md §7.5): the drag shows
+/// a copy where `decide` takes them and is refused otherwise (macOS slides the files back); a drop hands them to `take`.
+/// It never takes a click (its hit test passes them to the button under it); AppKit finds a drag's destination by the
+/// types a view registered, not by that hit test.
+@MainActor
+final class IconDrop: NSView {
+    var decide: (([URL]) -> FilesMenu.Drop)?
+    var take: (([URL], FilesMenu.Drop) -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    private func urls(_ info: NSDraggingInfo) -> [URL] {
+        info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+
+    /// One drag's answer, worked out once (it is asked at every move over the icon).
+    private var last: (drag: Int, answer: FilesMenu.Drop)?
+
+    private func answer(_ info: NSDraggingInfo) -> FilesMenu.Drop {
+        if let last, last.drag == info.draggingSequenceNumber { return last.answer }
+        let a = decide?(urls(info)) ?? .refused
+        last = (info.draggingSequenceNumber, a)
+        return a
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { answer(sender) == .refused ? [] : .copy }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { answer(sender) == .refused ? [] : .copy }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { answer(sender) != .refused }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let files = urls(sender)
+        let a = decide?(files) ?? .refused
+        guard a != .refused else { return false }
+        take?(files, a)
+        return true
     }
 }

@@ -17,7 +17,7 @@ import StreamProtocol
 ///                                              prioritizeSpeed, virtualDisplay, directWireless,
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
-///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30,
+///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30, unlockByDevices,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
@@ -25,9 +25,10 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
+///                                              terminalPairing=0|1,
 ///                                              requirePairing=0|1). Saved like any change
 ///                                              (requirePairing in the identity store: memory, or
 ///                                              SILL_TEST_REMOTE_DIR)
@@ -52,6 +53,12 @@ import StreamProtocol
 ///                                              menu does when it opens, its answer shown by the
 ///                                              next print
 ///     -SillQuitAfter <s>                       Quit (NSApp.terminate) s seconds after launch
+///     -SillCameraDryRun '<s> <answer>[; …]'    TEST ONLY: what macOS would answer the dry run's request for Sill
+///                                              Camera, s seconds after it (approval, complete, reboot,
+///                                              replace:A>B, keep:A, fail:N, disabled, enabled, removed, removefail:N;
+///                                              CameraExtensionPolicy.dryRunScript). The bare binary never asks
+///                                              macOS anything: its requests and its feed are dry runs, and without
+///                                              this it answers as macOS answers a build with no Sill Camera inside
 ///     -SillUpdateFeed <url>                    the update check asks this feed instead of GitHub:
 ///                                              a feed on this Mac only (http or https to
 ///                                              127.0.0.1, ::1 or localhost; anything else is
@@ -86,10 +93,11 @@ import StreamProtocol
 ///                                              (title bar, toolbar, pane) to <dir>/settings-<s>s-<tab>.png
 ///     -SillRenderPreviews <dir>                write the Settings panes (the Devices and Remote
 ///                                              Access panes in each of their states, General's
-///                                              update section in each of its, General with the
+///                                              update section in each of its, Streaming's camera
+///                                              section in each of its, General with the
 ///                                              macOS firewall's line and that line alone in each
 ///                                              of its verdicts), the pairing
-///                                              window's states and the cable notice,
+///                                              window's states and the cable notice, the thank-you sheet,
 ///                                              status cards, glyphs and menu.txt to <dir>, then
 ///                                              exit (no Screen Recording needed: views render
 ///                                              offscreen; no identity is loaded, no listener)
@@ -128,6 +136,19 @@ enum DebugHooks {
                              "SillCableNoticeAfter", "SillMenuAfter", "SillPrintMenuAfter", "SillSettingsAfter", "SillQuitAfter"]
     /// The Settings window's test arguments (issue #59), which Sill.app itself ignores too.
     static let windowHooks = ["SillTestScreenHeight", "SillSettingsShot"]
+    /// Sill Camera's TEST ONLY dry run (the bare binary's alone: Sill.app asks macOS for real, or not at all).
+    static let cameraHooks = ["SillCameraDryRun"]
+
+    /// TEST ONLY (-SillCameraDryRun, the bare binary's): the dry run's answers (CameraExtensionPolicy.dryRunScript);
+    /// nil without it (the default answers), when it does not read (one line), and in Sill.app, which has no dry run.
+    static func cameraDryRunScript() -> [(at: Double, event: CameraExtensionPolicy.Event)]? {
+        guard !AppModel.bundled, let raw = UserDefaults.standard.string(forKey: "SillCameraDryRun"), !raw.isEmpty else { return nil }
+        guard let script = CameraExtensionPolicy.dryRunScript(raw) else {
+            print("SillCameraDryRun ignored: it takes '<s> approval|complete|reboot|replace:A>B|keep:A|fail:N|disabled|enabled|removed|removefail:N[; …]'.")
+            return nil
+        }
+        return script
+    }
 
     /// TEST ONLY (-SillTestScreenHeight <points>, and -SillSettingsAfter's height=): the Settings
     /// window fits the top <points> of its screen's visible frame (SettingsWindowFit.visible). Nil in
@@ -170,7 +191,7 @@ enum DebugHooks {
     static func schedule(model: AppModel) {
         let defaults = UserDefaults.standard
         if AppModel.bundled {
-            for name in timedHooks + windowHooks where defaults.object(forKey: name) != nil {
+            for name in timedHooks + windowHooks + cameraHooks where defaults.object(forKey: name) != nil {
                 print("-\(name) ignored: Sill.app itself takes no test hook (use the bare SillMenuBar binary).")
             }
             return
@@ -189,15 +210,21 @@ enum DebugHooks {
                     var requirePairing: Bool?
                     var updateCheck: Bool?
                     var pairingSharing: Bool?
+                    var terminalPairing: Bool?
+                    var macName: String?
                     for change in changes {
+                        // The Mac's name for Sill (docs/names-plan.md, H2): `macName=Kitchen`, `macName=` for none.
+                        if change.hasPrefix("macName=") { macName = String(change.dropFirst("macName=".count)); continue }
                         apply(change, to: &config, addressName: &addressName, requirePairing: &requirePairing, updateCheck: &updateCheck,
-                              pairingSharing: &pairingSharing)
+                              pairingSharing: &pairingSharing, terminalPairing: &terminalPairing)
                     }
                     print("SillSetAfter \(parts[0]) s: \(changes.joined(separator: ", "))")
                     model.settings.config = config    // one assignment: several keys, one apply
                     if let addressName { model.settings.remoteAddressName = addressName }
+                    if let macName { model.settings.macName = macName }
                     if let updateCheck { model.settings.updateCheck = updateCheck }
                     if let pairingSharing { model.settings.showPairingWindowToScreenSharing = pairingSharing }
+                    if let terminalPairing { model.settings.terminalPairing = terminalPairing }
                     // Through the identity store first, as the Devices pane's switch goes.
                     if let requirePairing { model.setRequirePairing(requirePairing) }
                 }
@@ -360,7 +387,7 @@ enum DebugHooks {
     }
 
     private static func apply(_ change: String, to config: inout HostConfig, addressName: inout String?, requirePairing: inout Bool?,
-                              updateCheck: inout Bool?, pairingSharing: inout Bool?) {
+                              updateCheck: inout Bool?, pairingSharing: inout Bool?, terminalPairing: inout Bool?) {
         let kv = change.split(separator: "=", maxSplits: 1).map(String.init)
         guard kv.count == 2 else { print("SillSetAfter: can’t read “\(change)”"); return }
         let (key, value) = (kv[0], kv[1])
@@ -382,6 +409,7 @@ enum DebugHooks {
         case "shareClipboardImages": config.shareClipboardImages = flag
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
+        case "unlockByDevices": config.unlockByDevices = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
         case "lockWait":
@@ -401,13 +429,21 @@ enum DebugHooks {
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
+        case "fillPicture": config.fillPicture = flag
+        case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }
         case "shareFiles": config.shareFiles = flag
+        case "syncFolder": config.syncFolder = flag
+        case "deviceControllers": config.deviceControllers = flag
+        case "deviceMicrophone": config.deviceMicrophone = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
+        case "deviceCamera": config.deviceCamera = flag
+        case "cameraFillsUpright": config.cameraFillsUpright = flag
         case "remoteAddressName": addressName = value
         case "requirePairing": requirePairing = flag
         case "updateCheck": updateCheck = flag
         case "showPairingWindowToScreenSharing": pairingSharing = flag
+        case "terminalPairing": terminalPairing = flag
         default: print("SillSetAfter: no setting called \(key)")
         }
     }
@@ -436,11 +472,13 @@ enum DebugHooks {
         for sample in devicesPaneSamples() {
             let pane = DevicesPane(status: sample.status, requirePairing: .constant(sample.requirePairing),
                                    showPairingWindowToScreenSharing: .constant(sample.showPairingWindowToScreenSharing),
+                                   terminalPairing: .constant(sample.terminalPairing),
                                    offConsoleView: .constant(sample.offConsoleView),
                                    lockAfterSession: .constant(sample.lockAfterSession),
                                    lockSleepsDisplay: .constant(sample.lockSleepsDisplay),
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
                                    lockWait: .constant(sample.lockWait),
+                                   unlockByDevices: .constant(sample.unlockByDevices),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -461,6 +499,20 @@ enum DebugHooks {
                 render(pane, appearance: appearance, to: out.appendingPathComponent("pane-devices-\(sample.name)-\(name).png"))
             }
         }
+        // Connection Test (docs/connection-test-plan.md): its section with a last test, and the result's sheet, whole and in
+        // figures, good and with a weak spot; every figure made up.
+        for weak in [false, true] {
+            let note = ConnectionTestNote.sample(weak: weak, at: previewNow), kind = weak ? "weak" : "good"
+            let section = Form { ConnectionTestSection(last: note, testThisMac: { nil }, now: previewNow) }
+                .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor))
+            for (name, appearance) in appearances {
+                render(section, appearance: appearance, to: out.appendingPathComponent("connection-test-section-\(kind)-\(name).png"))
+                for figures in [false, true] {
+                    render(ConnectionTestResult(note: note, now: previewNow, done: {}, figures: figures).background(Color(nsColor: .windowBackgroundColor)),
+                           appearance: appearance, to: out.appendingPathComponent("connection-test-\(figures ? "figures" : "result")-\(kind)-\(name).png"))
+                }
+            }
+        }
         // Run 9 of PR #400 (AGENT-RULES rule 16): System Audio Recording's row in each state it shows
         // (pane-permissions-audio-<state>); the live pane shows this Mac's own.
         for (state, access) in [("allowed", DarkenPolicy.Speakers.Access.allowed), ("notasked", .notAsked), ("denied", .denied),
@@ -474,6 +526,12 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-audio-\(state)-\(name).png"))
             }
         }
+        // Sponsors and Contributors' sheet (issue #154, ThanksView): the page as it opens, its Done bar included
+        // (thanks-<appearance>), at the sheet's width and the whole list's height.
+        for (name, appearance) in appearances {
+            render(ThanksView(done: {}).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                   appearance: appearance, to: out.appendingPathComponent("thanks-\(name).png"))
+        }
         // Virtual Display while Sill's own display shows on a Mac with no working screen (PR #200), and while the
         // guard for #380 holds (pane-virtualDisplay-<state>).
         for (state, status) in noScreenPaneSamples() {
@@ -486,9 +544,9 @@ enum DebugHooks {
         // Displays' Virtual Desktop section in each of its states (phase 2b; pane-virtualDesktop-<state>).
         for sample in virtualDesktopSamples() {
             let section = Form {
-                VirtualDesktopSection(on: .constant(sample.on), apps: .constant(sample.apps), wait: .constant(sample.wait),
+                VirtualDesktopSection(on: .constant(sample.on), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
-                                      tryAgain: nil, known: sample.known, draft: sample.draft)
+                                      tryAgain: nil, known: sample.known, hdr: .constant(sample.status.hdr.runs), draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -512,6 +570,17 @@ enum DebugHooks {
             if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("privacy-hint-\(hintName).png"))
+            }
+        }
+        // Direct Wireless Connection's section: off, on, and with the hint that it isn't used (DirectUse;
+        // pane-direct-<state>).
+        for (sampleName, on, hint) in [("off", false, false), ("on", true, false), ("unused", true, true)] {
+            let section = Form { DirectWirelessSection(on: .constant(on), hint: hint, answer: { _ in }) }
+                .formStyle(.grouped)
+                .frame(width: 520)
+                .background(Color(nsColor: .windowBackgroundColor))
+            for (name, appearance) in appearances {
+                render(section, appearance: appearance, to: out.appendingPathComponent("pane-direct-\(sampleName)-\(name).png"))
             }
         }
         for (sampleName, verdict) in firewallSamples {
@@ -550,6 +619,36 @@ enum DebugHooks {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-files-\(sampleName)-\(name).png"))
             }
         }
+        // The Sill Folder (docs/files-sync-plan.md): its switch off and on (pane-sync-<on|off>).
+        for (sampleName, on) in [("on", true), ("off", false)] {
+            for (name, appearance) in appearances {
+                render(Form { SyncFolderSection(syncFolder: .constant(on)) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-sync-\(sampleName)-\(name).png"))
+            }
+        }
+        // Sill Microphone (docs/microphone-plan.md §10.3): Settings › Streaming's section off, and on in each state
+        // (pane-microphone-<state>), one installing and one failed; its row in Settings › Permissions in each state it
+        // shows (pane-permissions-microphone-<state>; AGENT-RULES rule 16).
+        var micSamples: [(String, Bool, MicrophoneSetup.State, MicrophoneSetup.Action?, String?)] = [("off", false, .missing, nil, nil),
+                                                                                                    ("off-installed", false, .setUp, nil, nil)]
+        for state in MicrophoneSetup.State.allCases { micSamples.append((state.rawValue, true, state, nil, nil)) }
+        micSamples.append(("installing", true, .missing, .install, nil))
+        micSamples.append(("failed", true, .missing, nil, MicrophoneSetup.Copy.failed(.install, detail: "The copy’s signature didn’t check out.")))
+        for (sampleName, on, state, busy, failure) in micSamples {
+            for (name, appearance) in appearances {
+                render(Form { MicrophoneSection(on: .constant(on), state: state, busy: busy, failure: failure) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-microphone-\(sampleName)-\(name).png"))
+            }
+        }
+        for state in MicrophoneSetup.State.allCases where state != .unavailable {
+            for (name, appearance) in appearances {
+                render(Form { MicrophoneRow(state: state) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-microphone-\(state.rawValue)-\(name).png"))
+            }
+        }
         // AGENT-RULES rule 16: Removable Volumes' row in Settings › Permissions in each state
         // (pane-permissions-volumes-<state>; the live pane shows this Mac's own), and the files section with a folder
         // on another disk while it is refused (pane-files-folder-refused).
@@ -561,11 +660,62 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: Game Controllers' row in each state (pane-permissions-controllers-<state>), and Settings ›
+        // Streaming's section: off, on in a version without Apple's approval, on with two players.
+        for (state, canMake) in [("allowed", true), ("notapproved", false)] {
+            for (name, appearance) in appearances {
+                render(Form { ControllersRow(canMake: canMake) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-controllers-\(state)-\(name).png"))
+            }
+        }
+        let controllerSamples: [(String, Bool, Bool, [String])] = [
+            ("off", false, true, []), ("notapproved", true, false, []), ("none", true, true, []),
+            ("players", true, true, ["1: iPad (Xbox Wireless Controller)", "2: iPhone (DualSense Wireless Controller)"]),
+        ]
+        for (sampleName, on, canMake, players) in controllerSamples {
+            for (name, appearance) in appearances {
+                render(Form { ControllersSection(on: .constant(on), canMake: canMake, players: players) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-controllers-\(sampleName)-\(name).png"))
+            }
+        }
         for (name, appearance) in appearances {
             render(Form { FilesSection(shareFiles: .constant(true), folderPath: .constant("/Volumes/Stick/From iPad"),
                                        removableVolumes: .denied) }
                 .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                    appearance: appearance, to: out.appendingPathComponent("pane-files-folder-refused-\(name).png"))
+        }
+        // Settings › Streaming's camera section in each of its states (docs/camera-plan.md §13.3, G3), with macOS 14's
+        // and 15's approval words: plain values, so nothing is asked of macOS and no Sill Camera is looked for.
+        for sample in cameraSectionSamples() {
+            let section = Form { CameraSection(on: .constant(sample.on), fills: .constant(true), state: sample.state, macOS: sample.macOS) }
+                .formStyle(.grouped)
+                .frame(width: 520)
+                .background(Color(nsColor: .windowBackgroundColor))
+            for (name, appearance) in appearances {
+                render(section, appearance: appearance, to: out.appendingPathComponent("pane-camera-\(sample.name)-\(name).png"))
+            }
+        }
+        // AGENT-RULES rule 16: Sill Camera's row and Camera's in Settings › Permissions in each state the section's samples
+        // reach (pane-permissions-sillcamera-<sample>) and each camera access (pane-permissions-camera-<access>).
+        for sample in cameraSectionSamples() {
+            for (name, appearance) in appearances {
+                render(Form { CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
+                                                  explanation: CameraExtensionPolicy.extensionExplanation(sample.state, macOS: sample.macOS),
+                                                  row: CameraExtensionPolicy.extensionRow(sample.state, macOS: sample.macOS)) { _ in } }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-sillcamera-\(sample.name)-\(name).png"))
+            }
+        }
+        for (state, access) in [("allowed", CameraExtensionPolicy.CameraAccess.allowed), ("denied", .denied), ("notasked", .notAsked)] {
+            for (name, appearance) in appearances {
+                render(Form { CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.cameraTitle,
+                                                  explanation: CameraExtensionPolicy.RowCopy.cameraExplanation,
+                                                  row: CameraExtensionPolicy.cameraRow(access)) { _ in } }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-camera-\(state)-\(name).png"))
+            }
         }
         for sample in updatePaneSamples() {
             let section = Form { UpdatesSection(pane: sample.pane, automatic: .constant(sample.automatic)) }
@@ -624,6 +774,9 @@ enum DebugHooks {
             .background(Color(nsColor: .windowBackgroundColor))
         for (name, appearance) in appearances {
             render(notice, appearance: appearance, to: out.appendingPathComponent("pairing-cablenotice-\(name).png"))
+            // What screen sharing shows in the pairing window's place, at the size it has behind that one.
+            render(PairingNoticeView().frame(width: 440 - 2 * PairingWindowSharing.noticeInset, height: 560),
+                   appearance: appearance, to: out.appendingPathComponent("pairing-sharingnotice-\(name).png"))
         }
 
         var menuText = ""
@@ -631,7 +784,7 @@ enum DebugHooks {
         for sample in samples() {
             let p = StatusText.present(snapshot: sample.snapshot, permissions: sample.permissions,
                                        startupError: sample.startupError, hasCoordinator: true, now: previewNow,
-                                       virtualDesktopOn: sample.snapshot.sillDisplay?.virtualDesktop == true)
+                                       virtualDesktopOn: sample.snapshot.sillDisplay?.virtualDesktop == true, camera: sample.camera)
             for (name, appearance) in appearances {
                 render(StatusCard(presentation: p).padding(.vertical, 4).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("card-\(sample.name)-\(name).png"))
@@ -651,6 +804,19 @@ enum DebugHooks {
             for (name, appearance) in appearances {
                 render(StatusCard(presentation: p).padding(.vertical, 4).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("card-\(sample.name)-\(name).png"))
+            }
+        }
+        // Direct Wireless Connection on: its subtitle while it rests, and the hint that it isn't used; the glyph stays.
+        if let idle = samples().first(where: { $0.name == "idle" }) {
+            var config = model.settings.config
+            config.directWireless = true
+            for (label, resting, hint) in [("direct-resting", true, false), ("direct-unused", false, true)] {
+                var snapshot = idle.snapshot
+                snapshot.directResting = resting
+                let p = StatusText.present(snapshot: snapshot, permissions: idle.permissions, startupError: nil, hasCoordinator: true)
+                let entries = MenuBuilder.entries(presentation: p, config: config, login: login, permissions: idle.permissions, directHint: hint)
+                menuText += "=== \(label) (glyph: \(p.glyph), tooltip: \(p.tooltip))\n"
+                menuText += MenuBuilder.dump(entries, card: p) + "\n"
             }
         }
         // A newer release found (0.4 against 0.3): the idle menu with its item; the glyph stays.
@@ -676,11 +842,12 @@ enum DebugHooks {
         }
         try? menuText.write(to: out.appendingPathComponent("menu.txt"), atomically: true, encoding: .utf8)
         renderGlyphSheet(to: out.appendingPathComponent("glyphs.png"))
+        renderMenuBarIcons(to: out)
         print("Previews written to \(out.path)")
         exit(0)
     }
 
-    private static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) {
+    static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) {
         let host = NSHostingView(rootView: view)
         host.appearance = NSAppearance(named: appearance)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
@@ -748,6 +915,7 @@ enum DebugHooks {
         var snapshot: HostStatusSnapshot
         var permissions = PermissionState(screenRecording: true, accessibility: true)
         var startupError: String?
+        var camera: CameraExtensionState = .off(installed: false)
     }
 
     private static func samples() -> [Sample] {
@@ -773,6 +941,59 @@ enum DebugHooks {
         var remoteSound = remote
         remoteSound.audio = HostStatusSnapshot.Audio(source: "Safari", devices: 1)
         list.append(Sample(name: "remote-sound", snapshot: remoteSound))
+        // Files to a device (docs/files-plan.md §7.5): the menu's Send Files to ‹device›… for one device, and its
+        // Send Files To submenu for two.
+        for (base, name) in [("streaming", "files-one"), ("two-devices", "files-two")] {
+            guard var files = list.first(where: { $0.name == base })?.snapshot else { continue }
+            files.fileTargets = files.devices.map { HostStatusSnapshot.FileTarget(id: $0.id, key: Data($0.endpoint.utf8), name: $0.name ?? $0.endpoint) }
+            list.append(Sample(name: name, snapshot: files))
+        }
+        // Each transfer in the card (#417's defects): one sending at 42% with Stop Transfer; one received with Show in
+        // Finder; two running (each Stop names its way); one declined; one waiting for the device's person.
+        if let one = list.first(where: { $0.name == "files-one" })?.snapshot, let two = list.first(where: { $0.name == "files-two" })?.snapshot,
+           let pad = one.devices.first {
+            let a = { (s: HostStatusSnapshot, i: Int, t: FilesMenu.Transfer) in HostStatusSnapshot.FileActivity(id: s.devices[i].id, transfer: t) }
+            let name = pad.name ?? pad.endpoint
+            var sending = one
+            sending.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .toDevice, device: name, names: ["Quarterly Report.pdf"], done: 4_200_000,
+                                                                 total: 10_000_000, state: .moving))]
+            list.append(Sample(name: "files-sending", snapshot: sending))
+            var waiting = one
+            waiting.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .toDevice, device: name, names: ["Keynote.key.zip", "notes.txt"],
+                                                                 total: 3_000_000, state: .waiting))]
+            list.append(Sample(name: "files-waiting", snapshot: waiting))
+            var received = one
+            received.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .fromDevice, device: name, names: ["IMG_0412.HEIC", "IMG_0413.HEIC"],
+                                                                  done: 8_000_000, total: 8_000_000, state: .done, place: FilesCopy.defaultPlace,
+                                                                  folder: FileManager.default.temporaryDirectory))]
+            list.append(Sample(name: "files-received", snapshot: received))
+            var declined = one
+            declined.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .toDevice, device: name, names: ["Quarterly Report.pdf"],
+                                                                  total: 10_000_000, state: .stopped(FileReason.declined.rawValue, byPeer: true)))]
+            list.append(Sample(name: "files-declined", snapshot: declined))
+            if two.devices.count > 1 {
+                var both = two
+                both.fileActivity = [
+                    a(two, 0, FilesMenu.Transfer(way: .toDevice, device: two.devices[0].name ?? two.devices[0].endpoint, names: ["a.pdf"],
+                                                 done: 300, total: 1_000, state: .moving)),
+                    a(two, 1, FilesMenu.Transfer(way: .fromDevice, device: two.devices[1].name ?? two.devices[1].endpoint,
+                                                 names: ["b.mov", "c.mov", "d.mov"], done: 900, total: 1_000, state: .moving)),
+                ]
+                list.append(Sample(name: "files-two-running", snapshot: both))
+            }
+        }
+        // Sill Camera in use (docs/camera-plan.md §11): FaceTime with the iPad's camera, under its row; and with two
+        // devices, the iPhone's camera for an app Sill Camera cannot name.
+        if var camera = list.first(where: { $0.name == "streaming" })?.snapshot {
+            camera.devices[0].camera = "FaceTime"
+            list.append(Sample(name: "camera", snapshot: camera))
+            camera.devices[0].camera = nil
+            list.append(Sample(name: "camera-not-started", snapshot: camera, camera: .notFed(.notFound)))
+        }
+        if var cameraTwo = list.first(where: { $0.name == "two" })?.snapshot, cameraTwo.devices.count == 2 {
+            cameraTwo.devices[1].camera = ""
+            list.append(Sample(name: "camera-two", snapshot: cameraTwo))
+        }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
         // device refused at the home door; the keychain unusable, so no home door at all.
@@ -821,6 +1042,51 @@ enum DebugHooks {
         return list
     }
 
+    /// Streaming's camera section (pane-camera-<name>): each CameraExtensionState with the switch as it would be, at
+    /// macOS 27's words, and macOS 14's approval.
+    private static func cameraSectionSamples() -> [(name: String, on: Bool, state: CameraExtensionState, macOS: Int)] {
+        typealias Sample = (name: String, on: Bool, state: CameraExtensionState, macOS: Int)
+        func on(_ name: String, _ state: CameraExtensionState, macOS: Int = 27) -> Sample { (name, true, state, macOS) }
+        func off(_ name: String, _ state: CameraExtensionState) -> Sample { (name, false, state, 27) }
+        let failure = CameraExtensionPolicy.reason(.systemExtension(8))
+        let removeFailure = CameraExtensionPolicy.reason(.systemExtension(13))
+        var list: [Sample] = []
+        list.append(off("off", .off(installed: false)))
+        list.append(off("off-installed", .off(installed: true)))
+        list.append(on("installing", .installing))
+        list.append(on("starting", .starting))
+        list.append(on("updating", .updating))
+        list.append(on("approval", .awaitingApproval))
+        list.append(on("approval-macos14", .awaitingApproval, macOS: 14))
+        list.append(on("applications", .needsApplications))
+        list.append(on("disabled", .disabledInSettings))
+        list.append(on("forbidden", .forbidden))
+        list.append(on("unsupported", .unsupportedBuild))
+        list.append(on("restart", .needsRestart))
+        list.append(on("camera-denied", .cameraDenied))
+        list.append(on("not-fed", .notFed(.unknown)))
+        // 2026-11-29: each reason Sill Camera may give, and the waits that end in a word.
+        list.append(on("not-fed-not-sill", .notFed(.notSill)))
+        list.append(on("not-fed-elsewhere", .notFed(.elsewhere)))
+        list.append(on("not-fed-unchecked", .notFed(.unchecked)))
+        list.append(on("not-fed-busy", .notFed(.busy)))
+        list.append(on("not-fed-no-answer", .notFed(.noAnswer)))
+        list.append(on("not-fed-not-found", .notFed(.notFound)))
+        list.append(on("not-fed-not-found-macos14", .notFed(.notFound), macOS: 14))
+        list.append(on("not-fed-old", .notFed(.old)))
+        list.append(on("not-fed-stale", .notFed(.stale)))
+        list.append(on("ready", .ready))
+        list.append(on("in-use", .inUse(app: "FaceTime", device: "iPad")))
+        list.append(on("in-use-unnamed", .inUse(app: nil, device: "iPhone")))
+        list.append(on("no-picture", .noPicture(app: "Photo Booth", device: "iPhone Duo")))
+        list.append(on("failed", .failed(failure)))
+        list.append(off("removing", .removing))
+        list.append(off("removed", .removed(afterRestart: false)))
+        list.append(off("removed-restart", .removed(afterRestart: true)))
+        list.append(off("remove-failed", .removeFailed(removeFailure)))
+        return list
+    }
+
     /// The macOS firewall's verdicts that Settings › General shows a line for (pane-firewall-<name>),
     /// each FirewallRule's own verdict on the answers SILL_TEST_FIREWALL's word gives (as macOS 27
     /// prints them) for Sill.app in Applications: the report's Mac first (its executable blocked), its
@@ -843,11 +1109,11 @@ enum DebugHooks {
     /// Custom… (part B, 2026-11-25): its fields empty with no device known; a size within the budget for the devices this
     /// Mac knows (an iPad Pro 13-inch as it is, an iPhone 15 Pro scaled); one over the ceiling (its sentence); one in use
     /// that this Mac's encoder takes only scaled (its note); and one an iPad mini gets scaled.
-    /// Open apps on the Virtual Desktop (2026-11-29) under the switch: on in each (its default), disabled while it is off;
-    /// and off while the Virtual Desktop shows on an iPad mini (`apps-off`).
+    /// (Open apps on the Virtual Desktop's row, 2026-11-29, is gone since Bring Windows to the Desktop, a device's own
+    /// switch, took its place on 2026-12-15: its `apps-off` sample with it; the section's footnote says the new switch.)
     /// Keep it after no device shows it (2026-11-29) under them: 5 seconds in each (its default), disabled while it is off;
     /// and 30 seconds while it is made and kept, the footnote and the status saying 30 (`kept-30`).
-    static func virtualDesktopSamples() -> [(name: String, on: Bool, apps: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
+    static func virtualDesktopSamples() -> [(name: String, on: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
                                             status: HostStatusSnapshot, accessibility: Bool, known: [VirtualDesktopBudget.Device],
                                             draft: (width: String, height: String, retina: Bool, hz: String)?)] {
         var available = HostStatusSnapshot()
@@ -873,22 +1139,30 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
+        // Color, HDR's row, on a Mac that can stream it: SDR, and HDR on an iPhone Duo.
+        var hdrOff = available
+        hdrOff.hdrAvailable = true
+        var hdrShowing = showing
+        hdrShowing.hdrAvailable = true
+        hdrShowing.hdr = HDRState(running: "pq")
+        hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
-            ("off", false, true, .short, "device", 0, available, true, [], nil),
-            ("on", true, true, .short, "device", 0, available, true, [], nil),
-            ("on-5k", true, true, .short, "2560x1440@2", 60, available, true, [], nil),
-            ("showing", true, true, .short, "device", 0, showing, true, [], nil),
-            ("apps-off", true, false, .short, "device", 0, showing, true, [], nil),
-            ("kept", true, true, .short, "device", 0, kept, true, [], nil),
-            ("kept-30", true, true, .long, "device", 0, kept, true, [], nil),
-            ("noaccessibility", true, true, .short, "device", 0, available, false, [], nil),
-            ("norecording", true, true, .short, "device", 0, noRecording, true, [], nil),
-            ("guard", true, true, .short, "device", 0, held, true, [], nil),
-            ("custom-empty", true, true, .short, "device", 0, available, true, [], ("", "", true, "")),
-            ("custom-within", true, true, .short, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
-            ("custom-over", true, true, .short, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
-            ("custom-encoder", true, true, .short, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
-            ("custom-scaled", true, true, .short, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
+            ("hdr-sdr", true, .short, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hdr", true, .short, "device", 0, hdrShowing, true, [], nil),
+            ("off", false, .short, "device", 0, available, true, [], nil),
+            ("on", true, .short, "device", 0, available, true, [], nil),
+            ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),
+            ("showing", true, .short, "device", 0, showing, true, [], nil),
+            ("kept", true, .short, "device", 0, kept, true, [], nil),
+            ("kept-30", true, .long, "device", 0, kept, true, [], nil),
+            ("noaccessibility", true, .short, "device", 0, available, false, [], nil),
+            ("norecording", true, .short, "device", 0, noRecording, true, [], nil),
+            ("guard", true, .short, "device", 0, held, true, [], nil),
+            ("custom-empty", true, .short, "device", 0, available, true, [], ("", "", true, "")),
+            ("custom-within", true, .short, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
+            ("custom-over", true, .short, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
+            ("custom-encoder", true, .short, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
+            ("custom-scaled", true, .short, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
         ]
     }
 
@@ -983,6 +1257,9 @@ enum DebugHooks {
         var stillIPhone = iphone
         stillIPhone.fps = 0
         stillIPhone.frameAgeMs = -1
+        // The iPad on the network's Wi-Fi, come in at this Mac's Ethernet (EthernetOffer).
+        var ethernet = streaming
+        ethernet.devices[0].route = .ethernet
         var still = idle
         still.devices = [stillIPhone]
         still.stream = window
@@ -1031,11 +1308,19 @@ enum DebugHooks {
         recording.devices = [recordingIPad]
         var recordingTwo = two
         recordingTwo.devices = [recordingIPad, iphone]
+        // A device's microphone that Sill Microphone hears (docs/microphone-plan.md §8): the subtitle names it and
+        // its row says "Microphone"; of two devices, the one whose it is.
+        var micIPhone = iphone
+        micIPhone.microphone = true
+        var microphoneTwo = two
+        microphoneTwo.devices = [ipad, micIPhone]
+        microphoneTwo.microphoneSetup = .setUp
         return [
             Sample(name: "idle", snapshot: idle),
             Sample(name: "registering", snapshot: registering),
             Sample(name: "connected", snapshot: connected),
             Sample(name: "streaming", snapshot: streaming),
+            Sample(name: "ethernet", snapshot: ethernet),
             Sample(name: "still-window", snapshot: still),
             Sample(name: "two-devices", snapshot: two),
             Sample(name: "sound", snapshot: sound),
@@ -1054,6 +1339,7 @@ enum DebugHooks {
             Sample(name: "virtual-desktop", snapshot: virtualDesktop),
             Sample(name: "recording", snapshot: recording),
             Sample(name: "recording-two", snapshot: recordingTwo),
+            Sample(name: "microphone", snapshot: microphoneTwo),
         ]
     }
 }
@@ -1236,11 +1522,13 @@ extension DebugHooks {
         var status: RemoteStatus
         var requirePairing = true
         var showPairingWindowToScreenSharing = false
+        var terminalPairing = true
         var offConsoleView = false
         var lockAfterSession = false
         var lockSleepsDisplay = true
         var lockOnlyAfterAway = false
         var lockWait = HostConfig.LockWait.long
+        var unlockByDevices = false
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1286,16 +1574,24 @@ extension DebugHooks {
     /// (docs/privacy-mode-plan.md, part 1), as it is (its display off with the lock, every session counting, 30 seconds);
     /// with its display left on and only after a device away from home; with this Mac's displays none a lock screen could
     /// take a password at (#298); after a lock macOS did not let Sill make; Wait before locking at 5 seconds (2026-12-08:
-    /// the footnote says a drop's 30).
+    /// the footnote says a drop's 30). pane-devices-lockscreenless-{off,held,recording,accessibility,unpaired,gone}: a Mac
+    /// with no screen, by what a device lacks to get in again (rule 10: PrivacyPolicy.NoDisplay).
     static func privacyLockSamples() -> [(name: String, status: PrivacyLockStatus, sleeps: Bool, onlyAway: Bool)] {
         var on = PrivacyLockStatus()
         on.on = true
-        var noDisplay = on
-        noDisplay.noDisplay = true
+        func screenless(_ why: PrivacyPolicy.NoDisplay) -> PrivacyLockStatus {
+            var s = on
+            s.noDisplay = why
+            s.failure = PrivacyPolicy.Words.missed(why)
+            return s
+        }
         var failed = on
         failed.failure = PrivacyPolicy.Words.unavailableReason
-        return [("lock", on, true, false), ("lockaway", on, false, true), ("locknodisplay", noDisplay, true, false),
+        let missing: [(String, PrivacyPolicy.NoDisplay)] = [("off", .switchedOff), ("held", .held), ("recording", .noScreenRecording),
+                                                            ("accessibility", .noAccessibility), ("unpaired", .unpaired), ("gone", .notThere)]
+        return [("lock", on, true, false), ("lockaway", on, false, true), ("locknodisplay", screenless(.cannotMake), true, false),
                 ("lockfailed", failed, true, false), ("lockshort", on, true, false)]
+            + missing.map { ("lockscreenless-\($0.0)", screenless($0.1), true, false) }
     }
 
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
@@ -1319,7 +1615,10 @@ extension DebugHooks {
             DevicesPaneSample(name: "empty", status: RemoteStatus(homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),
                               showPairingWindowToScreenSharing: true),
+            DevicesPaneSample(name: "terminaloff", status: RemoteStatus(homeDoor: .pairingRequired), terminalPairing: false),
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
+            DevicesPaneSample(name: "names", status: RemoteStatus(paired: namesSample(now: now), homeDoor: .pairingRequired)),
+            DevicesPaneSample(name: "unlockon", status: RemoteStatus(homeDoor: .pairingRequired), unlockByDevices: true),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,
@@ -1329,6 +1628,26 @@ extension DebugHooks {
                               status: RemoteStatus(identityProblem: keychainProblem,
                                                    homeDoor: .unavailable("Sill couldn’t use its key in the keychain (\(keychainProblem))"))),
         ]
+    }
+
+    /// pane-devices-names (docs/names-plan.md): a device renamed here that calls itself something else ("Calls
+    /// itself", Use “‹own›” in its menu), one that named itself, two iPads of one model that gave no name (told
+    /// apart by their keys, #118), a long name and a right-to-left one; made by RemoteAccess.summaries from records.
+    static func namesSample(now: Date) -> [PairedDeviceSummary] {
+        func fp(_ b: UInt8) -> String { Base64URL.encode(Data(repeating: b, count: 32)) }
+        let t = now.timeIntervalSince1970
+        var den = PairedDevice(fingerprint: fp(1), name: "Den", model: "iPad14,1", pairedAt: t - 9 * 86_400, method: PairResult.cable,
+                               renamed: true, ownName: "Noah\u{2019}s iPad")
+        den.cableDevice = "CABLE"
+        let kitchen = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fp(2), name: "Kitchen iPad", model: "iPad15,7",
+                                                                      pairedAt: t - 5 * 86_400, method: PairRequest.qr))
+        let a = PairedDevice(fingerprint: fp(3), name: "iPad", model: "iPad15,7", pairedAt: t - 4 * 86_400, method: PairRequest.qr, renamed: false)
+        let b = PairedDevice(fingerprint: fp(4), name: "iPad", model: "iPad15,7", pairedAt: t - 3 * 86_400, method: PairRequest.code, renamed: false)
+        let long = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fp(5), name: "Noah Saffer\u{2019}s iPhone for the Studio Recording Sessions at Home",
+                                                                   model: "iPhone17,1", pairedAt: t - 2 * 86_400, method: PairRequest.qr))
+        let rtl = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fp(6), name: "\u{05D4}\u{05D0}\u{05D9}\u{05D9}\u{05E4}\u{05D3} \u{05E9}\u{05DC} \u{05E0}\u{05D5}\u{05E2}\u{05D4}",
+                                                                  model: "iPad16,3", pairedAt: t - 86_400, method: PairRequest.qr))
+        return RemoteAccess.summaries([den, kitchen, a, b, long, rtl], lastSeen: [:])
     }
 
     struct RemotePaneSample {
