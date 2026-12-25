@@ -17,3 +17,7 @@ None was seen to hang; each is the class of the camera's hang of 2026-12-21, whi
 
 Verified: `main-watch` (the wiring, read as text) with its 11 new mutants, all caught; the seven changed files type-checked
 with their modules. Not verified: a build and the unlock's own gate (heavy work waited for Noah's test); any of the hangs.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; the loopback gates of the unlock
+(`lock-check` unlock 13 of 13, `security-check` unlock 10 of 10) and of the microphone (10 of 10); every mutant of
+`main-watch`, 133 of 133.
