@@ -16,7 +16,7 @@ import StreamProtocol
 ///   frames waiting there (latency before quality: a frame past it is dropped in its place, and the chain waits
 ///   for a keyframe).
 /// - `sill.recorder` (its own serial queue): the timeline, the format descriptions and samples, the sound's
-///   decoders (one per epoch), every AVAssetWriter call, the light's numbers and space once a second. What its
+///   decoder (the newest epoch's), every AVAssetWriter call, the light's numbers and space once a second. What its
 ///   owner needs to know goes to the main queue (`onEvent`).
 /// - Each part is a movie of its own ("Sill 2026-11-18 at 14.03.12.mov", " (2)" and so on), written in fragments
 ///   every `fragmentInterval`, so an interruption loses at most its last seconds; its session ends at the stop's
@@ -114,8 +114,8 @@ final class StreamRecorder: @unchecked Sendable {
     private var failure: String?
     /// The frames an action may name, by id, while the timeline's call that named them is carried out.
     private var frames: [Int: (data: Data, key: Bool)] = [:]
-    /// The sound's decoders, by epoch.
-    private var decoders: [Int: AudioDecoder] = [:]
+    /// The sound's decoder: the newest epoch's, the one before let go of as its format comes.
+    private var soundDecoder = SoundDecoder<AudioDecoder>()
     private let pcmFormat: CMAudioFormatDescription?
     private var frameBytes: Int64 = 0
     private var soundFrames: Int64 = 0
@@ -416,14 +416,14 @@ final class StreamRecorder: @unchecked Sendable {
     private func takeFormat(_ f: AudioFormat) {
         guard setup.withSound, let epoch = f.epoch, let frames = f.framesPerPacket,
               AudioDecoder.codecs.contains(f.codec ?? ""), (f.sampleRate ?? 48_000) == 48_000, (f.channels ?? 2) == 2 else { return }
-        if decoders[epoch]?.framesPerPacket == frames, timeline.formats[epoch] != nil { return }   // a repeat
-        guard let decoder = try? AudioDecoder(framesPerPacket: frames, cookie: f.cookie ?? Data()) else { return }
-        decoders[epoch] = decoder
+        guard soundDecoder.format(epoch: epoch, framesPerPacket: frames, make: {
+            try? AudioDecoder(framesPerPacket: frames, cookie: f.cookie ?? Data())
+        }) else { return }                                     // a repeat, or a format this device cannot decode
         timeline.audioFormat(epoch: epoch, RecordedSound.Format(framesPerPacket: frames, primingFrames: f.primingFrames ?? 0))
     }
 
     private func takePackets(_ p: AudioPackets, stamp: Double) {
-        guard let decoder = decoders[p.epoch], let format = timeline.formats[p.epoch] else { return }
+        guard let decoder = soundDecoder.decoder(of: p.epoch), let format = timeline.formats[p.epoch] else { return }
         for (i, packet) in p.packets.enumerated() {
             let at = stamp + Double(i * format.framesPerPacket) / Double(RecordedSound.rate)
             let (decode, writes) = timeline.audio(epoch: p.epoch, seq: p.seq &+ UInt32(i), index: i,
