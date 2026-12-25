@@ -1113,7 +1113,7 @@ private enum Key {
 /// (`.phone`): escape, tab and the four modifiers, six caps across the row; with Arrow Keys on
 /// (Settings › This iPhone › Keys, off unless turned on; PhoneKeyRow, #287) the four arrows after shift
 /// too, and with Function Keys on F1 to F12 (#297), in one row that slides sideways as the thumbnails above it do
-/// and rests only with whole caps, as many as fit at 44 pt or wider, a dot for each place it rests at under it
+/// and moves by whole pages of as many caps as fit at 44 pt or wider, a dot for each page under it
 /// (`PhoneKeyStrip`). The halves' row with Function Keys on has F1 to F12 as a second page (`KeyPages`).
 /// Mic and Camera (ShareKeys), each while the Mac takes it from this device: right after shift everywhere, before the arrows; the
 /// halves' one line then slides as the phone's does, its Keyboard cap standing still at the end (`PhoneKeyRow.Pinned`). Flip
@@ -1648,13 +1648,13 @@ private struct KeyboardToggleFrame: View {
 
 /// The phone's key row with Arrow Keys (#287, PR #315 by oyyblin) or Function Keys (#297) on: every cap in one row that
 /// slides sideways, as the thumbnails above it do, laid out by `PhoneKeyRow.Strip`: as many whole caps as fit at 44 pt or
-/// wider, and never a cut one at rest (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on the screen
-/// moves (PhonePortraitLayout's `keys`). A cap goes down only once the scroll view has let the touch be a press, so a slide
-/// that starts on a cap should slide and send nothing; a quick tap has lifted by then, so its action is told before its
+/// wider are a page, and it moves by whole pages (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on
+/// the screen moves (PhonePortraitLayout's `keys`). A cap goes down only once the scroll view has let the touch be a press, so
+/// a slide that starts on a cap should slide and send nothing; a quick tap has lifted by then, so its action is told before its
 /// press, and is one press all the same (HeldCap's `latePress`). VoiceOver:
 /// every cap's actions ("Show the arrow keys") take the row to each of its other groups, and VoiceOver to its first cap
 /// (#293's action). The halves' one line with Mic or Camera is the same strip. DEBUG: `-SillKeyScroll
-/// toggles|arrows|functions|end` starts it there.
+/// toggles|arrows|functions|end|<page, from 1>` starts it there.
 private struct PhoneKeyStrip<Cap: View>: View {
     let strip: PhoneKeyRow.Strip
     let height: CGFloat
@@ -1668,8 +1668,9 @@ private struct PhoneKeyStrip<Cap: View>: View {
 
     var body: some View {
         let caps = strip.caps
-        SlidingKeys(rests: strip.rests, height: height, under: under, dotsShift: dotsShift, start: Self.start(strip).map { caps[$0] }) { proxy, stop in
-            let offered = strip.offered(scrolled: strip.rests[min(stop, strip.rests.count - 1)])
+        SlidingKeys(rests: strip.rests, firsts: strip.firsts, content: strip.content, rowWidth: strip.rowWidth, height: height,
+                    under: under, dotsShift: dotsShift, start: Self.start(strip), holds: { strip.page(keeping: $0) }) { page, turn in
+            let offered = strip.offered(page: page)
             HStack(spacing: strip.gap) {
                 ForEach(caps, id: \.self) { one in
                     cap(one)
@@ -1678,8 +1679,8 @@ private struct PhoneKeyStrip<Cap: View>: View {
                         .accessibilityActions {
                             ForEach(offered, id: \.self) { group in
                                 Button(PhoneKeyRow.Copy.show(group)) {
-                                    guard let reach = strip.reach(group) else { return }
-                                    proxy.scrollTo(caps[reach.stop], anchor: .leading)
+                                    guard let reach = strip.reach(group, from: page) else { return }
+                                    turn(reach.page)
                                     focus = caps[reach.cap]
                                 }
                             }
@@ -1687,26 +1688,22 @@ private struct PhoneKeyStrip<Cap: View>: View {
                         .id(one)
                 }
             }
-            // Caps come or gone under it (never by a tap in the row: Mic, or Camera and Flip, as the Mac's own switch turns): the
-            // rest nearest to where it stood.
-            .onChange(of: strip) { was, now in
-                guard was.groups != now.groups else { return }
-                let stood = was.rests[min(stop, was.rests.count - 1)]
-                let to = now.caps[now.stops[PhoneKeyRow.stop(scrolled: stood, rests: now.rests)]]
-                DispatchQueue.main.async { proxy.scrollTo(to, anchor: .leading) }
-            }
+            // The last page as wide as the others, whatever it holds, so that it too begins at the row's leading edge.
+            .frame(width: strip.content, alignment: .leading)
         }
         .frame(height: height)
     }
 
     private static func start(_ strip: PhoneKeyRow.Strip) -> Int? {
         #if DEBUG
-        switch UserDefaults.standard.string(forKey: "SillKeyScroll") {
-        case "arrows"?: return strip.reach(.arrows)?.stop
-        case "functions"?: return strip.reach(.functions)?.stop
-        case "toggles"?: return strip.groups.first { if case .toggles = $0 { return true } else { return false } }.flatMap(strip.reach)?.stop
-        case "end"?: return strip.stops.last
-        default: return nil
+        let word = UserDefaults.standard.string(forKey: "SillKeyScroll")
+        switch word {
+        case "arrows"?: return strip.reach(.arrows, from: 0)?.page
+        case "functions"?: return strip.reach(.functions, from: 0)?.page
+        case "toggles"?:
+            return strip.groups.first { if case .toggles = $0 { return true } else { return false } }.flatMap { strip.reach($0, from: 0)?.page }
+        case "end"?: return strip.stops.count - 1
+        default: return word.flatMap(Int.init).map { min(max(1, $0), strip.stops.count) - 1 }
         }
         #else
         return nil
@@ -1716,7 +1713,7 @@ private struct PhoneKeyStrip<Cap: View>: View {
 
 /// The halves' key row with Function Keys on (#297): the row as it is without, and F1 to F12 as a second page as wide
 /// (PhoneKeyRow.Pages), in as many rows (an iPad window's split row has two of six). `first` and `functions` are handed the
-/// step to the other page, for VoiceOver's action on their caps. DEBUG: `-SillKeyScroll functions|end` starts it there.
+/// step to the other page, for VoiceOver's action on their caps. DEBUG: `-SillKeyScroll functions|end|2` starts it there.
 private struct KeyPages<First: View, Functions: View>: View {
     let gap: CGFloat
     let height: CGFloat
@@ -1726,11 +1723,12 @@ private struct KeyPages<First: View, Functions: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let pages = PhoneKeyRow.Pages(rowWidth: geo.size.width, gap: gap)
-            SlidingKeys(rests: pages.rests, height: height, under: under, start: Self.start) { proxy, _ in
+            let pages = PhoneKeyRow.Pages(rowWidth: geo.size.width, gap: gap), firsts = PhoneKeyRow.Pages.firsts
+            SlidingKeys(rests: pages.rests, firsts: firsts, content: 2 * geo.size.width + gap, rowWidth: geo.size.width, height: height,
+                        under: under, start: Self.start, holds: PhoneKeyRow.Pages.page(of:)) { _, turn in
                 HStack(spacing: gap) {
-                    first { proxy.scrollTo(1, anchor: .leading) }.frame(width: geo.size.width, height: height).id(0)
-                    functions { proxy.scrollTo(0, anchor: .leading) }.frame(width: geo.size.width, height: height).id(1)
+                    first { turn(1) }.frame(width: geo.size.width, height: height).id(firsts[0])
+                    functions { turn(0) }.frame(width: geo.size.width, height: height).id(firsts[1])
                 }
             }
         }
@@ -1739,83 +1737,180 @@ private struct KeyPages<First: View, Functions: View>: View {
 
     private static var start: Int? {
         #if DEBUG
-        return ["functions", "end"].contains(UserDefaults.standard.string(forKey: "SillKeyScroll") ?? "") ? 1 : nil
+        return ["functions", "end", "2"].contains(UserDefaults.standard.string(forKey: "SillKeyScroll") ?? "") ? 1 : nil
         #else
         return nil
         #endif
     }
 }
 
-/// A key row that slides sideways and rests only at `rests`, where every cap in view is whole (PhoneKeyRow.rest): one of them
-/// a slide. The caps cut at its edges fade while it moves (PhoneKeyRow.moving), and a dot for each of `rests` stands in the
-/// room under it, the one it rests at lit. `content` is handed the reader to take it to one of its views by id, and which of
-/// `rests` it stands at.
-private struct SlidingKeys<ID: Hashable, Content: View>: View {
+/// The key first on the key row's page, kept while the stream screen is up (StreamScreen): a turn of the device or a fold of
+/// the iPhone Duo makes another row, and that one starts on the page with this key. Read and written on the main thread;
+/// nothing is drawn from it.
+final class KeyRowPlace {
+    var key: PhoneKeyRow.Cap?
+}
+
+private struct KeyRowPlaceKey: EnvironmentKey { static let defaultValue: KeyRowPlace? = nil }
+
+extension EnvironmentValues {
+    var keyRowPlace: KeyRowPlace? {
+        get { self[KeyRowPlaceKey.self] }
+        set { self[KeyRowPlaceKey.self] = newValue }
+    }
+}
+
+/// A key row that slides sideways and rests only at `rests`, a page each, where every cap in view is whole: one of them a
+/// slide (PhoneKeyRow.turned). The caps cut at its edges fade while it moves (PhoneKeyRow.moving), and a dot for each page
+/// stands in the room under it, the one it is on or going to lit (PhoneKeyRow.Paging). After a change of its width or its
+/// caps it is on the page with the cap that was first when a person last turned it (`holds`). With Reduce Motion a page
+/// changes at once. `keys` is handed the page and the step to another.
+private struct SlidingKeys<Content: View>: View {
     let rests: [CGFloat]
+    /// Each page's first cap, which is the id of a view of `keys` that begins there.
+    let firsts: [PhoneKeyRow.Cap]
+    /// How wide `keys` are, all pages of them, and the row they slide under.
+    let content: CGFloat
+    let rowWidth: CGFloat
     let height: CGFloat
     let under: CGFloat
     /// How far right of its own middle the dots stand: 0 where this is the whole row, and half of what stands still beside
     /// it where a cap does (the halves' Keyboard, PhoneKeyRow.Pinned.dotsShift), so they are under the row's middle.
     var dotsShift: CGFloat = 0
-    /// The view it starts at, for a photo; nil for the row's start.
-    let start: ID?
-    @ViewBuilder let content: (ScrollViewProxy, Int) -> Content
+    /// The page it starts on, for a photo; nil for the one the person left (KeyRowPlace), else the first.
+    let start: Int?
+    /// The page a cap is on, or the one next to it in the order where the row has not that cap.
+    let holds: (PhoneKeyRow.Cap) -> Int
+    @ViewBuilder let keys: (_ page: Int, _ turn: @escaping (Int) -> Void) -> Content
 
-    private struct Place: Equatable {
-        var stop = 0
-        /// In twentieths, so a slide redraws the row only near a stop.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.keyRowPlace) private var place
+
+    /// Where the row is, told by the scroll view as it slides; the main thread's alone. Not state: it changes with every
+    /// frame of a slide, and only `Look` is drawn from.
+    final class Slide {
+        var paging = PhoneKeyRow.Paging()
+        /// The first cap of the page a person last turned to: a new width or other caps move the row to its page and leave
+        /// it as it is, so a fold there and back ends where it began.
+        var key: PhoneKeyRow.Cap?
+        /// The pages' places it was last taken to one of: while they are others, the row is being laid out afresh and no
+        /// finger's slide ends.
+        var rests: [CGFloat] = []
+    }
+    private struct Look: Equatable {
+        var dot = 0
+        /// In twentieths, so a slide redraws the row only near a rest.
         var fade: CGFloat = 0
     }
-    @State private var place = Place()
+    /// What a change of the row is: its pages' places, or their caps.
+    private struct Shape: Equatable {
+        let rests: [CGFloat], firsts: [PhoneKeyRow.Cap]
+    }
+    @State private var slide = Slide()
+    @State private var look = Look()
+
+    private var rightToLeft: Bool { layoutDirection == .rightToLeft }
+    /// How far the row has slid from its start, for its caps' left edge `x` left of the row's, and back.
+    private func mirrored(_ x: CGFloat) -> CGFloat {
+        PhoneKeyRow.mirrored(x, content: content, rowWidth: rowWidth, rightToLeft: rightToLeft)
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                content(proxy, place.stop)
-                    .onGeometryChange(for: Place.self, of: { [rests] caps in
-                        let scrolled = -caps.frame(in: .named("keyRow")).minX
-                        return Place(stop: PhoneKeyRow.stop(scrolled: scrolled, rests: rests),
-                                     fade: (PhoneKeyRow.moving(scrolled: scrolled, rests: rests) * 20).rounded() / 20)
-                    }, action: { place = $0 })
+                keys(min(look.dot, rests.count - 1)) { page in
+                    turned(to: page)
+                    show(page, proxy)
+                }
+                .onGeometryChange(for: CGFloat.self, of: { -$0.frame(in: .named("keyRow")).minX }, action: { x in
+                    slide.paging.moved(mirrored(x), rests: rests)
+                    redraw()
+                })
             }
             .coordinateSpace(name: "keyRow")          // the scroll view's own, which the caps' place is read in
-            .scrollTargetBehavior(KeyRowSnap(rests: rests))
+            .scrollTargetBehavior(KeyRowSnap(slide: slide, rests: rests, reduceMotion: reduceMotion, mirrored: mirrored) { page in
+                turned(to: page)
+                if reduceMotion { DispatchQueue.main.async { show(page, proxy) } }
+            })
             .mask { edges }
-            #if DEBUG
             .onAppear {
-                guard let start else { return }
-                DispatchQueue.main.async { proxy.scrollTo(start, anchor: .leading) }
+                if slide.key == nil { slide.key = place?.key }
+                slide.rests = rests
+                guard let page = slide.key.map(holds) ?? start, page > 0 else { return }
+                DispatchQueue.main.async { show(page, proxy) }
             }
-            #endif
+            // Another width (a turn, a fold, an iPad's window), or caps come or gone (a switch in Settings; Mic, or Camera and
+            // Flip, as the Mac's own switch turns; never a tap in the row): the page with the cap that was first.
+            .onChange(of: Shape(rests: rests, firsts: firsts)) { _, _ in
+                let page = slide.key.map(holds) ?? start ?? 0
+                slide.paging.go(page, rests: rests)
+                redraw()
+                DispatchQueue.main.async { show(page, proxy) }
+            }
         }
         .frame(height: height)
         .overlay(alignment: .bottom) {
-            KeyRowDots(count: rests.count, lit: place.stop).offset(x: dotsShift, y: (under + KeyRowDots.dot) / 2)
+            KeyRowDots(count: rests.count, lit: look.dot)
+                .offset(x: rightToLeft ? -dotsShift : dotsShift, y: (under + KeyRowDots.dot) / 2)
         }
+    }
+
+    /// A person turned the row to `page`: its first cap is the one to keep in view from now on.
+    private func turned(to page: Int) {
+        guard firsts.indices.contains(page) else { return }
+        slide.key = firsts[page]
+        place?.key = firsts[page]
+    }
+
+    private func show(_ page: Int, _ proxy: ScrollViewProxy) {
+        guard firsts.indices.contains(page) else { return }
+        slide.rests = rests
+        slide.paging.go(page, rests: rests)
+        proxy.scrollTo(firsts[page], anchor: .leading)
+        redraw()
+    }
+
+    private func redraw() {
+        let now = Look(dot: slide.paging.dot, fade: (PhoneKeyRow.moving(scrolled: slide.paging.scrolled, rests: rests) * 20).rounded() / 20)
+        if now != look { look = now }
     }
 
     /// Clear at both edges while the row moves, over the caps cut there; at rest nothing is.
     private var edges: some View {
-        let cut = Color.black.opacity(1 - place.fade)
+        let cut = Color.black.opacity(1 - look.fade)
         return HStack(spacing: 0) {
             LinearGradient(colors: [cut, .black], startPoint: .leading, endPoint: .trailing).frame(width: PhoneKeyRow.fadeWidth)
             Color.black
             LinearGradient(colors: [.black, cut], startPoint: .leading, endPoint: .trailing).frame(width: PhoneKeyRow.fadeWidth)
         }
     }
-}
 
-/// A slide of the key row ends at the next place it rests, or back where it was (PhoneKeyRow.rest); after a change of its
-/// size it stands at the nearest.
-private struct KeyRowSnap: ScrollTargetBehavior {
-    let rests: [CGFloat]
+    /// A slide of the key row ends on the next page, or back on the one it was on (PhoneKeyRow.turned). With Reduce Motion it
+    /// ends where the finger left it, and `lifted` shows the page at once.
+    private struct KeyRowSnap: ScrollTargetBehavior {
+        let slide: Slide
+        let rests: [CGFloat]
+        let reduceMotion: Bool
+        let mirrored: (CGFloat) -> CGFloat
+        let lifted: (Int) -> Void
 
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        target.rect.origin.x = PhoneKeyRow.rest(from: context.originalTarget.rect.minX, to: target.rect.minX, rests: rests)
+        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+            // No slide, the scroll view asking after a change of its size: the page stays (`Shape`'s change shows it).
+            guard slide.rests == rests, abs(target.rect.minX - context.originalTarget.rect.minX) > 0.01 else {
+                if rests.indices.contains(slide.paging.page) { target.rect.origin.x = mirrored(rests[slide.paging.page]) }
+                return
+            }
+            let stood = slide.paging.scrolled
+            slide.paging.lifted(from: mirrored(context.originalTarget.rect.minX), to: mirrored(target.rect.minX), rests: rests)
+            guard rests.indices.contains(slide.paging.page) else { return }
+            target.rect.origin.x = mirrored(reduceMotion ? stood : rests[slide.paging.page])
+            lifted(slide.paging.page)
+        }
     }
 }
 
-/// A dot for each place the key row rests at, the one it stands at lit, as the Desktop button's dots (DesktopStopDots).
+/// A dot for each page of the key row, the one it is on, or going to, lit, as the Desktop button's dots (DesktopStopDots).
 private struct KeyRowDots: View {
     static let dot: CGFloat = 3
     let count: Int

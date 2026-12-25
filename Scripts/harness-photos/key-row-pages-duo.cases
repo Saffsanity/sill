@@ -1,0 +1,21 @@
+# Every page of the key row (PhoneKeyRow.Strip, whole screenfuls since 2026-12-25) on the agents' Duo (iOS 27.1): -SillKeyScroll's
+# number is the page, from 1. The dots under the row are as many as the pages, the page's own lit.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-pages-duo.cases
+# The inner display upright with everything on, Noah's case: esc to the arrows; Spotlight and F1 to F12. Then a window streaming (F1
+# first, a place empty at the end), and without Function Keys (Spotlight alone on the second page).
+inner-1               -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -SillActive desktop -Sill.functionKeys 1
+inner-2               -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll 2
+inner-window-2        -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -Sill.functionKeys 1 -SillKeyScroll 2
+inner-spotlight-2     -SillLayout 669x951 -SillHinge flat -SillMicCase waiting -SillCameraCase idle -SillActive desktop -SillKeyScroll 2
+# The laptop pose, the same row.
+laptop-2              -SillLayout 669x951 -SillHinge half --pose=laptop -SillMicCase waiting -SillCameraCase idle -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll 2
+# The cover with everything on: four pages of eight, F12 alone on the last.
+cover-1               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1
+cover-2               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2
+cover-3               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 3
+cover-4               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 4
+# An iPhone 17 Pro: Arrow Keys alone (seven, then three), and both switches (four pages).
+phone-arrows-1        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1
+phone-arrows-2        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -SillKeyScroll 2
+phone-both-2          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2
+phone-both-4          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 4

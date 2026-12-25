@@ -8,11 +8,12 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/PhoneKeyRow.swift")
 LAYOUT = os.path.join(ROOT, "iOSClient/PhonePortraitLayout.swift")
 orig = open(SRC).read()
-STOPS_F = "stride(from: count - PhoneKeyRow.functions, to: count, by: whole).map { min($0, last) }"
-BROUGHT = "brought.append(max(0, end - whole))"
-STILL = "if let next, next <= start { break }"
+STOPS = "stops = Array(stride(from: 0, to: max(1, count), by: whole))"
 FITS = "let fits = Int(((rowWidth + gap + 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))"
-REST = "return way >= turn ? rests[next] : rests[here]"
+TURNS = "return (to - rests[here]) / (rests[next] - rests[here]) >= turn ? next : here"
+FLICKS = "return min(max(0, here + (carry > 0 ? 1 : -1)), rests.count - 1)"
+BACK = "guard (scrolled - rests[here]) * carry >= 0 else { return here }"
+ARRIVED = "if abs(scrolled - rests[page]) < 0.5 { gliding = false; dot = page }"
 MUTANTS = [
     # K1 the switches.
     ("M1 Arrow Keys on by default", "static let arrowKeysDefault = false", "static let arrowKeysDefault = true"),
@@ -40,40 +41,63 @@ MUTANTS = [
     ("M19 a peek of the next cap, as before", "capWidth = max(0, (rowWidth - CGFloat(whole - 1) * gap) / CGFloat(whole))",
         "capWidth = max(0, (rowWidth - CGFloat(whole) * gap) / (CGFloat(whole) + 0.6))"),
     ("M20 a gap too many in the row", "(rowWidth - CGFloat(whole - 1) * gap)", "(rowWidth - CGFloat(whole) * gap)"),
-    # K4 where it rests.
-    ("M21 the arrows at the leading edge", BROUGHT, "brought.append(group == .arrows ? start : max(0, end - whole))"),
-    ("M22 no rest for the arrows", BROUGHT, "if group != .arrows { brought.append(max(0, end - whole)) }"),
-    ("M23 F1 not at the leading edge", STOPS_F, "stride(from: count - PhoneKeyRow.functions + 1, to: count, by: whole).map { min($0, last) }"),
-    ("M24 the next group overlaps by one", STOPS_F, "stride(from: count - PhoneKeyRow.functions, to: count, by: whole - 1).map { min($0, last) }"),
-    ("M25 the last group past the row's end", STOPS_F, "Array(stride(from: count - PhoneKeyRow.functions, to: count, by: whole))"),
-    ("M26 F1's group alone", STOPS_F, "[min(count - PhoneKeyRow.functions, last)]"),
-    ("M27 a rest twice", "{ if $0.last != $1 { $0.append($1) } }", "{ $0.append($1) }"),
+    # K4 where it rests: whole pages.
+    ("M21 the last page full to the trailing edge, over the one before", STOPS, "stops = stride(from: 0, to: max(1, count), by: whole).map { min($0, max(0, count - min(count, whole))) }"),
+    ("M22 a page overlaps the one before by a cap", STOPS, "stops = Array(stride(from: 0, to: max(1, count), by: max(1, whole - 1)))"),
+    ("M23 a page skips a cap", STOPS, "stops = Array(stride(from: 0, to: max(1, count), by: whole + 1))"),
+    ("M24 a rest at every cap", STOPS, "stops = Array(0..<max(1, count))"),
+    ("M25 a page more than there are caps for", STOPS, "stops = Array(stride(from: 0, through: max(1, count), by: whole))"),
+    ("M26 no page after the first", STOPS, "stops = [0]"),
+    ("M27 tab first on the second page, as Noah found it", STOPS, "stops = [0] + (count > whole ? [1] : []) + stride(from: whole, to: max(1, count), by: whole)"),
     ("M28 the rests without the gaps", "stops.map { CGFloat($0) * (capWidth + gap) }", "stops.map { CGFloat($0) * capWidth }"),
-    ("M29 the content without its gaps", "CGFloat(count) * capWidth + CGFloat(max(0, count - 1)) * gap }", "CGFloat(count) * capWidth }"),
-    ("M30 it slides a cap past its end", "max(0, content - rowWidth) }", "max(0, content - rowWidth + capWidth) }"),
+    ("M29 the content without the last page's empty room", "CGFloat(stops.count) * (rowWidth + gap) - gap }", "CGFloat(count) * (capWidth + gap) - gap }"),
+    ("M30 it slides a gap past its last page", "CGFloat(stops.count) * (rowWidth + gap) - gap }", "CGFloat(stops.count) * (rowWidth + gap) }"),
     # K5 how a slide ends.
-    ("M31 half of the way turns the row", "static let turn: CGFloat = 1.0 / 3", "static let turn: CGFloat = 1.0 / 2"),
-    ("M32 a hard flick to the end", REST, "return way >= 2 ? (next > here ? rests[rests.count - 1] : rests[0]) : way >= turn ? rests[next] : rests[here]"),
-    ("M33 a slide ends where the finger's speed takes it", REST, "return way >= turn ? to : rests[here]"),
-    ("M34 every slide turns the row", REST, "return rests[next]"),
-    ("M35 no slide turns it", REST, "return rests[here]"),
-    ("M36 back only from most of the way", REST, "return way >= (next > here ? turn : 0.9) ? rests[next] : rests[here]"),
+    ("M31 half of the way turns the page", "static let turn: CGFloat = 1.0 / 3", "static let turn: CGFloat = 1.0 / 2"),
+    ("M32 a hard flick to the end", FLICKS, "return abs(carry) > 1_000 ? (carry > 0 ? rests.count - 1 : 0) : min(max(0, here + (carry > 0 ? 1 : -1)), rests.count - 1)"),
+    ("M33 a flick past the last page", FLICKS, "return here + (carry > 0 ? 1 : -1)"),
+    ("M34 every slide turns the page", TURNS, "return next"),
+    ("M35 only a flick turns it", TURNS, "return here"),
+    ("M36 back only from most of the way", TURNS, "return (to - rests[here]) / (rests[next] - rests[here]) >= (next > here ? turn : 0.9) ? next : here"),
     ("M37 a slide always goes on", "let next = to > rests[here] ? here + 1 : here - 1", "let next = here + 1"),
+    ("M37b a flick is a slide like another", "if abs(carry) >= flick {", "if false {"),
+    ("M37c a flick from 500 pt a second", "static let flick: CGFloat = 125", "static let flick: CGFloat = 250"),
+    ("M37d dragged on and flicked back, the page before", BACK, ""),
+    ("M37e flicked the other way round", FLICKS, "return min(max(0, here + (carry > 0 ? -1 : 1)), rests.count - 1)"),
+    ("M37f from the page nearest to the finger, not the one it was on", "let here = min(max(0, page), rests.count - 1)", "let here = stop(scrolled: scrolled, rests: rests)"),
     # K6 the fade and the dots.
-    ("M38 the first dot always", "rests.indices.min { abs(rests[$0] - scrolled) < abs(rests[$1] - scrolled) } ?? 0", "0"),
-    ("M39 the farthest rest's dot", "rests.indices.min { abs(rests[$0]", "rests.indices.max { abs(rests[$0]"),
+    ("M38 the first rest always", "rests.indices.min { abs(rests[$0] - scrolled) < abs(rests[$1] - scrolled) } ?? 0", "0"),
+    ("M39 the farthest rest", "rests.indices.min { abs(rests[$0]", "rests.indices.max { abs(rests[$0]"),
     ("M40 the edges fade at rest", "return min(1, abs(rests[stop(scrolled: scrolled, rests: rests)] - scrolled) / fadeWidth)",
         "return min(1, 0.5 + abs(rests[stop(scrolled: scrolled, rests: rests)] - scrolled) / fadeWidth)"),
     ("M41 a fade past whole", "return min(1, abs(rests[", "return min(9, abs(rests["),
     ("M42 the fade 24 pt long", "static let fadeWidth: CGFloat = 12", "static let fadeWidth: CGFloat = 24"),
+    ("M42b the dot of the page it is on, whatever the finger does", "else if !gliding {", "else if false {"),
+    ("M42q pages away, the dot next to the page it left", "abs(near - page) > 1 ? near :", "false ? near :"),
+    ("M42r a slide counted from the page a finger last turned to", "let here = gliding ? page : PhoneKeyRow.stop(scrolled: from, rests: rests)", "let here = page"),
+    ("M42s a row caught on its way counted from where it is", "let here = gliding ? page : PhoneKeyRow.stop(scrolled: from, rests: rests)", "let here = PhoneKeyRow.stop(scrolled: from, rests: rests)"),
+    ("M42c on its way, the dot of where it is", "gliding = abs(scrolled - rests[page]) >= 0.5", "gliding = false"),
+    ("M42d never arrived", ARRIVED, "if abs(scrolled - rests[page]) < 0.5 { dot = page }"),
+    ("M42e sent where it stands, for ever on its way", "gliding = abs(scrolled - rests[page]) >= 0.5", "gliding = true"),
+    ("M42f the dot waits until it arrives", "            dot = page\n            gliding", "            gliding"),
+    ("M42g a page the row has not", "guard rests.indices.contains(page) else { return }\n            self.page", "self.page"),
+    ("M42h a new width: the first page", "if let index = caps.firstIndex(of: one) { return page(at: index) }", "if caps.contains(one) { return 0 }"),
+    ("M42i a cap gone: the one before it", "Array(all[old...]) + all[..<old].reversed()", "[key] + all[..<old].reversed() + Array(all[old...])"),
+    ("M42j a cap gone: the first page", "Array(all[old...]) + all[..<old].reversed()", "[key]"),
+    ("M42k the page after a cap's", "min(max(0, index / whole), stops.count - 1)", "min(max(0, (index + 1) / whole), stops.count - 1)"),
+    ("M42l past the last page", "min(max(0, index / whole), stops.count - 1)", "max(0, index / whole)"),
+    ("M42m right to left as left to right", "rightToLeft ? content - rowWidth - x : x", "x"),
+    ("M42n right to left a row off", "rightToLeft ? content - rowWidth - x : x", "rightToLeft ? content - x : x"),
+    ("M42o F1 to F12 on the halves' first page", "if case .function = cap { return 1 } else { return 0 }", "return 0"),
+    ("M42p the one order without Spotlight", "halves(toggles: Toggle.allCases, spotlight: true, functionKeys: true).flatMap", "halves(toggles: Toggle.allCases, spotlight: false, functionKeys: true).flatMap"),
     # K7 VoiceOver.
-    ("M43 the action to the group's last cap", "return (cap, stop ?? cap)", "return (cap + group.caps - 1, stop ?? cap)"),
-    ("M44 the arrows' action where the row never rests", "stops.first { $0 <= cap && cap + group.caps <= $0 + whole }", "cap"),
+    ("M43 the action to the group's last cap", "else { return (cap, there) }", "else { return (cap + group.caps - 1, there) }"),
+    ("M44 a group cut at the end: back to its first cap, which is in view", "guard there == page, self.page(at: cap + group.caps - 1) > page else", "guard false else"),
     ("M45 a group the row has not, at its start", "guard let i = groups.firstIndex(of: group) else { return nil }", "guard let i = groups.firstIndex(of: group) else { return (0, 0) }"),
-    ("M46 every group offered everywhere", "return stop > reach.cap || reach.cap + group.caps > stop + whole", "return true"),
-    ("M46b a group cut at the end not offered", "return stop > reach.cap || reach.cap + group.caps > stop + whole", "return stop > reach.cap"),
-    ("M46c the function keys offered from among them", "if group == .functions { return stop < reach.stop }", "if group == .functions { return stop != reach.stop }"),
-    ("M46d the last rest with the group", "stops.first { $0 <= cap", "stops.last { $0 <= cap"),
+    ("M46 every group offered everywhere", "return group == .functions ? page < from : from != page || to != page", "return true"),
+    ("M46b a group cut at the end not offered", "page < from : from != page || to != page", "page < from : from != page"),
+    ("M46c the function keys offered from among them", "return group == .functions ? page < from : from != page || to != page", "return from != page || to != page"),
+    ("M46d the next page always", "guard there == page, self.page(at: cap + group.caps - 1) > page else", "guard page + 1 < stops.count else"),
     ("M47 the arrows' and the modifiers' words swapped", ["case .modifiers: return \"Show the modifier keys\"", "case .arrows: return \"Show the arrow keys\""],
         ["case .modifiers: return \"Show the arrow keys\"", "case .arrows: return \"Show the modifier keys\""]),
     # K11 Mic and Camera.
@@ -81,9 +105,6 @@ MUTANTS = [
     ("M53 both or neither", "(microphone ? [.microphone] : []) + (camera ? [.camera, .flip] : [])", "(microphone && camera ? [.microphone, .camera, .flip] : [])"),
     ("M54 after the arrows", "(toggles.isEmpty ? [] : [.toggles(toggles)]) + (arrowKeys ? [.arrows] : [])", "(arrowKeys ? [.arrows] : []) + (toggles.isEmpty ? [] : [.toggles(toggles)])"),
     ("M55 the row with one of them never slides", "arrowKeys || functionKeys || !toggles.isEmpty }", "arrowKeys || functionKeys }"),
-    ("M56 a rest of their own always", STILL, ""),
-    ("M57 no rest of their own", STILL, "if case .toggles = group { break }"),
-    ("M58 none beside the arrows, in view there or not", STILL, "if next != nil { break }"),
     ("M59 the arrows before them on the inner display", "groups(toggles: toggles, arrowKeys: true, functionKeys: false) + (spotlight ? [.spotlight] : [])",
         "[.modifiers, .arrows] + (toggles.isEmpty ? [] : [.toggles(toggles)]) + (spotlight ? [.spotlight] : [])"),
     ("M59b Spotlight before the arrows", "groups(toggles: toggles, arrowKeys: true, functionKeys: false) + (spotlight ? [.spotlight] : [])",

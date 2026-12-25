@@ -2116,14 +2116,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   time as Sill leaves; how soon after it the picture stops, `settle`; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
   off unless turned on: Arrow Keys, `Sill.arrowKeys`, offered on an iPhone alone, issue #287, PR #315, and Function
   Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
-  caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:
-  as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
-  (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
-  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
+  caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides by whole pages, `Strip`:
+  as many caps as fit at 44 pt or wider and never fewer than six are a page, `stops` each page's first cap and the only
+  places it rests, one page a slide, `turned`; the page and its lit dot, `Paging`; the page kept through another width or
+  other caps, `page(keeping:)`, and through a turn or a fold, `KeyRowPlace`; the cut caps fading while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
   Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera,
   grey while that is off, `live`, so no tap changes the row) right after
   shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
-  (`Pinned`: every arrow in its first view, Spotlight a slide on where there is no room); every cap has one name wherever it
+  (`Pinned`: every arrow in its first view, Spotlight first on the next page where there is no room); every cap has one name wherever it
   stands (`Cap`); a row is one ordered list of `Group`s, from which all else
   follows; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
