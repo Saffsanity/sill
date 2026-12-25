@@ -102,7 +102,7 @@ enum ProbeScript {
             }
         case .cancel:
             let a = aim(.cancel)
-            var c = Contact(id: 12, touching: true, x: a.x, y: a.y, pressure: 0.5)
+            var c = Contact(id: 10, touching: true, x: a.x, y: a.y, pressure: 0.5)
             hold([c], for: 0.15)
             c.cancelled = true
             out.append(ScriptFrame(t: t, contacts: [c])); t += interval

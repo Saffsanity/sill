@@ -270,10 +270,6 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
     }
 
     func runTrials() async {
-        guard #available(macOS 15, *) else {
-            ProbeLog.shared.note("probe: CoreHID's HIDVirtualDevice needs macOS 15")
-            finish(); return
-        }
         let displays = resolveDisplays()
         let total = displays.count * config.kinds.count
         var index = 0
@@ -289,7 +285,6 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         finish()
     }
 
-    @available(macOS 15, *)
     func runTrial(index: Int, of total: Int, kind: ProbeKind, label: String, display: CGDirectDisplayID) async {
         let log = ProbeLog.shared
         log.status = "Trial \(index) of \(total): \(kind.rawValue) for \(label)"
@@ -390,7 +385,6 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
     /// one made before the lock and kept through it, one made while locked. The person watches the screen meanwhile,
     /// since the lock screen's own reaction is something no app can read; run.sh asks for it afterwards.
     func runLockTrial() async {
-        guard #available(macOS 15, *) else { finish(); return }
         let log = ProbeLog.shared
         func say(_ s: String) { log.note("lock: " + s); lockLines.append(s) }
         let main = CGMainDisplayID()
@@ -410,7 +404,7 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         func taps(_ device: ProbeDevice, _ name: String) async {
             for k in 1...3 {
                 let count = log.events.count
-                let c = Contact(id: 20 + k, touching: true, x: Self.lockAim.x, y: Self.lockAim.y)
+                let c = Contact(id: k, touching: true, x: Self.lockAim.x, y: Self.lockAim.y)
                 var up = c; up.touching = false
                 let state = Self.locked() ? "locked" : "unlocked"
                 let before = Self.idle()

@@ -93,3 +93,8 @@ Mac is registered in the account, so the box, this Mac's registration and the pr
 
 Verified 2026-12-25 (macOS 27.3.1, Xcode 27.1): `run.sh selftest`, 145 cases; `run.sh build` compiles. Not verified:
 everything about touch. No agent opened the app or made a device.
+
+Later that day the device moved from CoreHID's `HIDVirtualDevice` to IOKit's `IOHIDUserDevice`, which Sill's game
+controllers use and its touchscreen will: the descriptor and the reports are byte for byte the ones of
+`Sources/SillHost/TouchscreenReports.swift` on branch `native-touch`, compared by a small program, so what the trials show
+holds for Sill.

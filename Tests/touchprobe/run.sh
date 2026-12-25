@@ -96,7 +96,7 @@ build() {
     cp "$here/Info.plist" "$app/Contents/Info.plist"
     if [ "${TOUCHPROBE_NATIVE:-1}" = 0 ]; then /usr/libexec/PlistBuddy -c 'Delete :NSIsTouchNative' "$app/Contents/Info.plist"; fi
     xcrun --sdk macosx swiftc -swift-version 5 -O -target arm64-apple-macos15.0 \
-        -framework AppKit -framework ColorSync -framework CoreHID -framework IOKit -framework Security \
+        -framework AppKit -framework ColorSync  -framework IOKit -framework Security \
         "${sources[@]}" -o "$bin"
     if [ "$sign" = 0 ]; then
         codesign --force --sign - "$app"

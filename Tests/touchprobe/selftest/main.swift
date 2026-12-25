@@ -58,7 +58,7 @@ for kind in [DescriptorKind.touchscreen, .touchpad, .pen] {
     let confidence = layout.inputs(page: dig, usage: 0x47), untouch = layout.inputs(page: dig, usage: 0x34)
     check(confidence.count == 10 && confidence.map(\.bit) == tips.map { $0.bit + 2 }, "\(name): touch valid for every finger, bit 2")
     check(untouch.count == 10 && untouch.map(\.bit) == tips.map { $0.bit + 3 }, "\(name): untouch for every finger, bit 3")
-    check(ids.allSatisfy { $0.logicalMin == 0 && $0.logicalMax == 29 }, "\(name): contact IDs under 30")
+    check(ids.allSatisfy { $0.logicalMin == 0 && $0.logicalMax == 10 }, "\(name): contact IDs 0 to 10")
     let count = layout.inputs(page: dig, usage: 0x54), scan = layout.inputs(page: dig, usage: 0x56)
     check(count.count == 1 && scan.count == 1 && scan[0].size == 16 && scan[0].logicalMax == 65535, "\(name): one contact count, one 16-bit scan time")
     let maxFeature = layout.fields.filter { $0.feature && $0.usage == 0x55 && $0.page == dig }
@@ -106,7 +106,7 @@ check(!HIDLayout([0x81, 0x02]).problems.isEmpty, "parser: a main item outside an
 let corners = ProbeScript.frames(.corners, maxContacts: 5)!, cancel = ProbeScript.frames(.cancel, maxContacts: 5)!
 for step in ProbeStep.allCases {
     let ids = Set(ProbeScript.frames(step, maxContacts: 10)!.flatMap { $0.contacts.map(\.id) })
-    check(ids.allSatisfy(Digitizer.contactIDs.contains), "script \(step.rawValue): contact IDs 1 to 29, never 0: \(ids.sorted())")
+    check(ids.allSatisfy(Digitizer.contactIDs.contains), "script \(step.rawValue): contact IDs 1 to 10, never 0: \(ids.sorted())")
 }
 let tap = ProbeScript.frames(.tap, maxContacts: 5)!, drag = ProbeScript.frames(.drag, maxContacts: 5)!, pinch = ProbeScript.frames(.pinch, maxContacts: 5)!
 check(ProbeScript.frames(.pinch, maxContacts: 1) == nil, "script: a pen skips the pinch")

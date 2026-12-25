@@ -1824,7 +1824,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after its keys UIKit there counts a hardware keyboard for good).
 - `Tests/touchprobe/` — TEST ONLY, NOAH ONLY to run: Sill Touch Probe (`me.saffer.sill.touchprobe`, never
   part of Sill.app): whether macOS takes a virtual touchscreen as a real one. One virtual HID digitizer at a time made
-  with CoreHID's `HIDVirtualDevice` and the label of the display it belongs to (`Descriptors.swift`), playing a tap, a
+  with IOKit's `IOHIDUserDevice` (as Sill's game controllers) and the label of the display it belongs to (`Descriptors.swift`), playing a tap, a
   drag, a pinch, five taps for where touches land and a cancel at the probe's own window (`Script.swift`); every
   touch, mouse, tablet and gesture event that arrives is logged with its time, place and display, and sorted
   into a verdict per step (`Report.swift`) in `report.txt`, `events.log` and `summary.json`; `run.sh build

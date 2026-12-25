@@ -1,7 +1,7 @@
 # Sill Touch Probe — TEST ONLY
 
 Noah, 2026-12-20: "Can't we just imitate a hardware touchscreen?" This small Mac app finds out. It makes one
-virtual HID touchscreen at a time with CoreHID's `HIDVirtualDevice`, has it tap, drag and pinch on the probe's own
+virtual HID touchscreen at a time with IOKit's `IOHIDUserDevice`, as Sill makes its game controllers, has it tap, drag and pinch on the probe's own
 window, and writes down what the window got: real touches, mouse events, or nothing. Only a run on macOS 27.3 can settle
 it, and only Noah runs it.
 
@@ -116,7 +116,7 @@ The descriptors are in `Descriptors.swift`, and `run.sh selftest` reads each one
 
 | Kind | Descriptor | Properties |
 |---|---|---|
-| touchscreen | Digitizer page 0x0D, usage 0x04 Touch Screen. Report 1 has ten Finger collections, each with Tip Switch, In Range, Touch Valid (a finger, not a hand), Untouch (with the tip on: a cancel), Contact Identifier (1…29), X and Y (0…32767 over the whole display, physical size in 0.1 mm from the display's own size), then Scan Time (100 µs) and Contact Count. Feature report 2 is Contact Count Maximum (10). | `displayUUID` (the display's UUID, as text), `DisplayIntegrated`, `DigitizerCollectionDispatch` (all fingers in one frame), virtual transport, vendor 0x1209 product 0x0001 (pid.codes' test IDs) |
+| touchscreen | Digitizer page 0x0D, usage 0x04 Touch Screen. Report 1 has ten Finger collections, each with Tip Switch, In Range, Touch Valid (a finger, not a hand), Untouch (with the tip on: a cancel), Contact Identifier (1…10), X and Y (0…32767 over the whole display, physical size in 0.1 mm from the display's own size), then Scan Time (100 µs) and Contact Count. Feature report 2 is Contact Count Maximum (10). | `displayUUID` (the display's UUID, as text), `DisplayIntegrated`, `DigitizerCollectionDispatch` (all fingers in one frame), virtual transport, vendor 0x1209 product 0x0001 (pid.codes' test IDs) |
 | touchscreen-plain | the same | `displayUUID` alone |
 | touchscreen-unlabelled | the same | all but `displayUUID`: macOS is expected to turn it away. Only with `--kinds` |
 | pen | usage 0x02 Pen, one Stylus collection: Tip Switch, Barrel, Invert, Eraser, In Range, X, Y, Tip Pressure (0…1023) | USB |
@@ -153,8 +153,8 @@ All of this is read only. Nothing is posted as a CGEvent or an NSEvent, and noth
 - The probe's Accessibility and Input Monitoring status, read before and after. A change means macOS asked and the
   question was answered.
 - `NSWindow.disablesDirectTouchSystemGestures`: whether this macOS has it. It is a macOS 27.3 API, read at run time and
-  never set. **Nothing needs the 27.3 SDK.** The probe compiles with Xcode 27.1's macOS 27.0 SDK. CoreHID's
-  `HIDVirtualDevice` is macOS 15, and `NSScreen.touchCapabilities` is macOS 27.0.
+  never set. **Nothing needs the 27.3 SDK.** The probe compiles with Xcode 27.1's macOS 27.0 SDK. `NSScreen.touchCapabilities` is
+  macOS 27.0.
 
 ## What each outcome means for Sill
 
@@ -201,8 +201,7 @@ note its words. It is the probe's own grant, not Sill's. Remove it afterwards in
   slots, with Contact Count saying how many reports a frame takes. Windows takes both. Which one macOS wants, if
   either, is unknown.
 - **What macOS asks the device.** It may ask for the Contact Count Maximum feature. The probe answers with the report
-  ID first, as IOKit's reports carry it. Whether CoreHID expects that byte is not documented, and `events.log` shows
-  every request.
+  ID first, as IOKit's reports carry it, and `events.log` shows every request.
 - **Left out on purpose**, though macOS might want any of them for a touch display (`events.log` would show it asking
   for a report the probe lacks):
   - contact size (Width 0x48, Height 0x49);

@@ -1,6 +1,5 @@
 // TEST ONLY (Tests/touchprobe/README.md): the HID report descriptors the probe's virtual device presents, the
-// reports it sends, and a small descriptor parser that checks the two agree. Pure: Foundation only, no IOKit, no
-// CoreHID, no AppKit, so `run.sh selftest` compiles it alone and runs it without making any device.
+// reports it sends, and a small descriptor parser that checks the two agree. Pure: Foundation only, no IOKit, no AppKit, so `run.sh selftest` compiles it alone and runs it without making any device.
 //
 // The three kinds the probe compares (README.md, "What it makes"):
 // - touchscreen: Digitizer page 0x0D, usage 0x04 Touch Screen, ten Finger collections (0x22) in one report, each
@@ -13,7 +12,7 @@
 // createDigitizerTransducerEventForReport; read 2026-12-25):
 // - Touch Valid 1, on the lift's report too: 1 is a finger, 0 a hand, and the Dock takes fingers alone.
 // - A contact ID that is never 0: an unused slot reads as contact 0 not touching, so a finger numbered 0 would be
-//   lifted by every empty slot after it. Below 30 as well, a limit reported for macOS's touch handling.
+//   lifted by every empty slot after it. 1 to 10, as Sill's own.
 // - A lift is tip off and out of range, at the last place. Touching and Untouch together is a cancel: the touch ends
 //   without having been a tap.
 // - pen: usage 0x02 Pen, one Stylus collection (0x20): Tip Switch, Barrel Switch 0x44, Invert 0x3C, Eraser 0x45,
@@ -91,7 +90,7 @@ enum Digitizer {
     /// Contact slots in one report (parallel mode). The probe's script uses at most two.
     static let slots = 10
     /// The contact IDs a report may carry (this file's header says why).
-    static let contactIDs = 1...29
+    static let contactIDs = 1...10
     static let logicalMax = 32767
     static let pressureMax = 1023
     /// pid.codes' open-source vendor ID with its test product ID, for private testing: no real device's.
