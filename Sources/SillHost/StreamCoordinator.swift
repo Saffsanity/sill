@@ -1461,7 +1461,6 @@ package final class StreamCoordinator {
             // Started again by the host, or nothing selected as before, by why it stopped (CaptureRestart).
             Task { @MainActor in await self?.captureStopped(error) }
         }
-        capture.onStarted = { [weak self] in Task { @MainActor in self?.captureRestartStarted() } }
         // HDR: the first frame of a capture says another curve than the stream would, so it is no HDR to send.
         capture.onWrongCurve = { [weak self] what in
             Task { @MainActor in
@@ -4799,6 +4798,10 @@ package final class StreamCoordinator {
             try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: refresh.sills,
                                     showsCursor: false, sourceRect: sourceRect,
                                     scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
+            // Nothing is awaited from here to `active`: a stop of the stream before this line fails the start, one after it
+            // finds `active` set and is started again (CaptureStart, #646).
+            try capture.commit()
+            captureRestartStarted()
         } else {
             syntheticCapture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
             syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: refresh.sills, hdr: hdr)
