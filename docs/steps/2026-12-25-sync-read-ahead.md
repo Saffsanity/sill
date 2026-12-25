@@ -11,3 +11,6 @@ Nothing new on the wire: `busy` and `syncAsk` are what a device already takes. T
 
 Verified: `file-hub` (the new part, with slices of one file), `device-files` and `folder-sync` as they were. Not verified:
 the eight new mutants (listed, patterns found once each; heavy work waited for Noah's test), and a folder of tens of gigabytes.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; the loopback gates `sync` (24 of 24) and
+`syncdeep` (25 of 25); the eight new mutants of `file-hub`, all caught.
