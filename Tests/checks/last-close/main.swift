@@ -128,16 +128,18 @@ same("connecting again, on its way out", L.story(with(nil, full), when: at),
      + "Too little memory, said 2 times, 40 MB left. iOS's report: none (it may have been closed in the app switcher, or the device turned off).")
 var bare = ends(.background); bare.warnings = 1
 same("no session, in the background", L.story(with(other, bare), when: at),
-     "Closed by itself after t100: Sill 0.8.0 (3000), iOS 27.1, with no network, in the background. No session yet. Too little memory, said 1 time. iOS's report: EXC_BAD_ACCESS.")
+     "Closed by itself after t100: Sill 0.8.0 (3000), iOS 27.1, network not known, in the background. No session yet. Too little memory, said 1 time. iOS's report: EXC_BAD_ACCESS.")
 var early = ends(.front); early.connected(.address, now: 201)
 check("connected, no picture", L.story(with(nil, early), when: at).contains("Connected since t201, by address, no picture yet."))
 same("the ways", [L.Way.home, .vpn, .internet, .address].map(\.words), ["at home", "away, through a VPN", "away, over the internet", "by address"])
 same("copied: a run with nothing to tell", L.details(app: "Sill", device: "iPhone18,1, iOS 27.1", now: run(), kept: nil, exits: nil, when: at),
-     "Sill\niPhone18,1, iOS 27.1\nNow: with no network\nNever closed by itself")
+     "Sill\niPhone18,1, iOS 27.1\nNow: network not known\nNever closed by itself")
 same("copied: everything", L.details(app: "Sill", device: "D", now: full, kept: with(nil, ends(.front)), exits: "1 for memory", when: at),
      "Sill\nD\nNow: on cellular data, with a VPN\nLast session, away, through a VPN, ended: nothing came for 7 s\n\(L.story(with(nil, ends(.front)), when: at))\niOS's count of the last day: 1 for memory")
+var off = run(); _ = off.network(L.Net(), now: 1)
+same("copied: no network, said by iOS", L.details(app: "Sill", device: "D", now: off, kept: nil, exits: nil, when: at), "Sill\nD\nNow: with no network\nNever closed by itself")
 same("copied: before the first word of this run", L.details(app: "Sill", device: "D", now: nil, kept: nil, exits: nil, when: at), "Sill\nD\nNever closed by itself")
-same("a session that runs is no last session", L.details(app: "Sill", device: "D", now: early, kept: nil, exits: nil, when: at), "Sill\nD\nNow: with no network\nNever closed by itself")
+same("a session that runs is no last session", L.details(app: "Sill", device: "D", now: early, kept: nil, exits: nil, when: at), "Sill\nD\nNow: network not known\nNever closed by itself")
 same("iOS's count", L.exits([("for a crash", 2), ("for memory", 0), ("for being stuck", 1)]), "2 for a crash, 1 for being stuck")
 same("iOS's count, of nothing", L.exits([("for a crash", 0)]), nil)
 

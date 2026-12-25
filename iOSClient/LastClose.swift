@@ -105,7 +105,8 @@ enum LastClose {
         var place = Place.background
         /// iOS said it is about to end Sill (the person closed it in the app switcher while it ran).
         var quit = false
-        var net = Net()
+        /// Nil until iOS says it.
+        var net: Net?
         /// A Mac is being dialed, by a tap or by the automatic reconnect.
         var dialing = false
         var session: Session?
@@ -163,6 +164,8 @@ enum LastClose {
         /// It closed by itself: it was on the screen when it went, and iOS did not say that the person closed it. A run that
         /// went in the background is iOS making room, or the person in the app switcher: nothing to tell of.
         var closedByItself: Bool { !quit && place != .background }
+
+        var netWords: String { net?.words ?? "network not known" }
 
         var connected: Bool { session.map { $0.ended == nil } ?? false }
     }
@@ -244,7 +247,7 @@ enum LastClose {
     /// The run in a few sentences: `when` writes a time as this device does.
     static func story(_ r: Record, when: (Double) -> String) -> String {
         let run = r.run
-        var out = "Closed by itself after \(when(run.at)): \(run.app), \(run.system), \(run.net.words)"
+        var out = "Closed by itself after \(when(run.at)): \(run.app), \(run.system), \(run.netWords)"
         switch run.place {
         case .front: out += "."
         case .leaving: out += ", on the screen but not in use."
@@ -268,7 +271,7 @@ enum LastClose {
     static func details(app: String, device: String, now: Run?, kept: Record?, exits: String?, when: (Double) -> String) -> String {
         var lines = [app, device]
         if let now {
-            lines.append("Now: \(now.net.words)")
+            lines.append("Now: \(now.netWords)")
             if let s = now.session, let how = s.how { lines.append("Last session, \(s.way.words), ended: \(how)") }
         }
         lines.append(kept.map { story($0, when: when) } ?? "Never closed by itself")
@@ -279,7 +282,7 @@ enum LastClose {
     /// The Mac's line, short enough for its log (DeviceNote cuts a line at 200 characters).
     static func note(_ r: Record) -> String {
         let doing = r.run.connected ? ", connected \(r.run.session!.way.words)" : r.run.dialing ? ", connecting" : ""
-        return "Sill closed by itself here last time (\(r.run.net.words)\(doing)). iOS: \(r.crash?.words ?? "no report")"
+        return "Sill closed by itself here last time (\(r.run.netWords)\(doing)). iOS: \(r.crash?.words ?? "no report")"
     }
 
     /// iOS's daily count of how Sill ended, the ones that are nobody's wish and happened: "2 for memory, 1 for being stuck".

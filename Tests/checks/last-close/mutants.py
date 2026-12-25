@@ -9,6 +9,7 @@ M = [
     ("N3 what is listed before what is used", F, "(uses + available)", "(available + uses)"),
     ("N4 the VPN left out", F, "(vpn ? \", with a VPN\" : \"\")", "\"\""),
     ("N5 Low Data Mode left out", F, "(lowData ? \", in Low Data Mode\" : \"\")", "\"\""),
+    ("N6 a network not said yet called none", F, "net?.words ?? \"network not known\"", "(net ?? Net()).words"),
     ("R1 the same place said again", F, "            guard place != self.place else { return false }\n", ""),
     ("R2 the same network said again", F, "            guard net != self.net else { return false }\n", ""),
     ("R3 the same dial said again", F, "            guard on != dialing else { return false }\n", ""),
