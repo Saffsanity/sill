@@ -1,5 +1,5 @@
 """Mutants of QuantumIdentity.swift, QuantumKeys.swift and RemoteTLS.swift's exporter: each changes the file in one place, is
-compiled with the check by build.sh and must make it fail. usage: mutants.py ROOT"""
+compiled with the check by build.sh and must make it fail. usage: mutants.py ROOT [--patterns]   (--patterns: only that each still applies, nothing compiled)"""
 import os, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = "Sources/StreamProtocol/QuantumIdentity.swift"
@@ -63,5 +63,5 @@ for name, rel, old, new in MUTANTS:
             print(f"{name}: caught ({failed[0][:110] if failed else f'exit status {code}'})", flush=True)
         else:
             print(f"{name}: NOT CAUGHT", flush=True)
-print(f"mutants caught: {caught} of {len(MUTANTS)}")
+print(f"{'patterns found' if '--patterns' in sys.argv else 'mutants caught'}: {caught} of {len(MUTANTS)}")
 sys.exit(0 if caught == len(MUTANTS) else 1)

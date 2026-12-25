@@ -98,6 +98,7 @@ eq(Q.lines(hybrid, .missing, side: onMac, ownSystem: 27), ["Quantum-safe connect
 eq(Q.lines(hybrid, .missing, side: onDevice, ownSystem: 27), ["Quantum-safe connection", "Studio didn\u{2019}t prove its new identity"], "a Mac with a pin and no proof")
 eq(Q.lines(classical, .proved, side: onMac, ownSystem: 27), ["Encrypted, not quantum-safe: needs iOS 26 or later on Kitchen iPad"], "a classical connection is never called safe, whoever proved what")
 eq(Q.lines(nil, .proved, side: onMac, ownSystem: 27), [], "hellos not read: nothing about them")
+eq(Q.lines(nil, .missing, side: .device(mac: "the Mac", device: "iPad"), ownSystem: 27), ["The Mac didn\u{2019}t prove its new identity"], "a Mac that said no name begins the line")
 eq(Q.lines(nil, .missing, side: onDevice, ownSystem: 27), ["Studio didn\u{2019}t prove its new identity"], "  …a missing proof is still said")
 
 // MARK: - The keys: made once, used only once kept, never replaced

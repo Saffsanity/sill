@@ -468,7 +468,7 @@ extension StreamClient {
         }
     }
 
-    private func endAtHome(_ words: String) {
+    func endAtHome(_ words: String) {
         reconnect = nil
         tearDown(status: words)
         updateDiscovery()

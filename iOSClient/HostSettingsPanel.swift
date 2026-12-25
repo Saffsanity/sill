@@ -687,13 +687,15 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// The header's line about the connection's key exchange, about this Mac by name (KeyExchange.line).
-    private var keyExchangeLine: String? {
+    /// The header's lines about the connection's key exchange and the Mac's post-quantum identity, by its name
+    /// (QuantumIdentity.lines).
+    private var quantumLines: [String] {
         var system = KeyExchange.thisSystem
         #if DEBUG
         if UserDefaults.standard.string(forKey: "SillMockKeyExchange") == "olddevice" { system = 18 }   // the harness's older iPhone
         #endif
-        return client.keyExchange?.line(.device(mac: client.macName.isEmpty ? "the Mac" : client.macName, device: device), ownSystem: system)
+        return QuantumIdentity.lines(client.keyExchange, client.quantumStanding,
+                                     side: .device(mac: client.macName.isEmpty ? "the Mac" : client.macName, device: device), ownSystem: system)
     }
 
     private func headerRow(words: CGFloat?) -> some View {
@@ -741,7 +743,8 @@ struct HostSettingsPanel: View {
                             }
                             // Whether this connection is quantum-safe, and what it needs when it is not (KeyExchange,
                             // docs/post-quantum-plan.md, step 2). Nothing where the hellos were not read.
-                            if let line = keyExchangeLine {
+                            // And its post-quantum identity: proved, or missing though this device knows it (QuantumIdentity).
+                            ForEach(quantumLines, id: \.self) { line in
                                 Text(line)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -752,7 +755,7 @@ struct HostSettingsPanel: View {
                         .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
                                                                rttMs: second?.rtt?.median)
                                             + (AwayCopy.headerLine(state.away)?.spoken ?? "")
-                                            + (keyExchangeLine.map { ". \($0)" } ?? ""))
+                                            + quantumLines.map { ". \($0)" }.joined())
                     }
                 }
                 // A locked Mac's lists have no windows while it shows nothing of itself (its LockPolicy,

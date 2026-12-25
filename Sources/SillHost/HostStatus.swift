@@ -71,6 +71,8 @@ package struct HostStatusSnapshot: Equatable {
         /// docs/post-quantum-plan.md, step 2): Settings › Devices says it. Nil where the hellos were not read, and on a
         /// plain door. Shown, never acted on.
         package var keyExchange: KeyExchange?
+        /// Whether it proved its post-quantum identity on this connection (QuantumDesk; step 3).
+        package var quantumStanding = QuantumIdentity.Standing.none
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -135,6 +137,10 @@ package struct HostStatusSnapshot: Equatable {
     /// connections of one device (a move under way): the later one's.
     package var keyExchanges: [String: KeyExchange] {
         devices.reduce(into: [:]) { out, d in if let id = d.pairedID, let k = d.keyExchange { out[id] = k } }
+    }
+    /// The same for its post-quantum identity, where there is something to say.
+    package var quantumStandings: [String: QuantumIdentity.Standing] {
+        devices.reduce(into: [:]) { out, d in if let id = d.pairedID, d.quantumStanding != .none { out[id] = d.quantumStanding } }
     }
     package var stream: Stream?
     /// Frames the encoder put out in the last stats second (the stats line's `enc.out`).

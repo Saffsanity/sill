@@ -667,6 +667,8 @@ package final class StreamCoordinator {
     /// identity, no TXT tag, no kind 18, no remote door, no `away` in kind 16: exactly the host
     /// as before.
     package let remote: RemoteAccess?
+    /// The post-quantum identity's side of each paired session (docs/post-quantum-plan.md, step 3); nil without an identity.
+    private var quantum: QuantumDesk?
     /// Each admitted connection's route (home and its origin, or the remote door's), from the server.
     private var routes: [ObjectIdentifier: ClientRoute] = [:]
     /// Connections the Mac no longer serves (StreamServer.closeSessions: a pairing removed, Remote
@@ -1144,6 +1146,17 @@ package final class StreamCoordinator {
             }
         }
 
+        if let remote, remote.identity != nil {
+            let desk = QuantumDesk(remote: remote, server: server)
+            desk.onStanding = { [weak self] id, standing in
+                self?.status.update {
+                    guard let i = $0.devices.firstIndex(where: { $0.id == id }) else { return }
+                    $0.devices[i].quantumStanding = standing
+                }
+            }
+            quantum = desk
+        }
+
         server.onClientConnected = { [weak self] connection, route, link in
             // What its own two hellos said (TLSGroupObserver; KeyExchange, docs/post-quantum-plan.md, step 2), for
             // Settings › Devices: read once, here, for a session's key exchange never changes.
@@ -1184,6 +1197,9 @@ package final class StreamCoordinator {
                 if FirewallRule.asksAgain(after: self.status.snapshot.firewall, fromLoopback: route.origin == .loopback || route.origin == .relay) {
                     self.checkFirewall()
                 }
+                // The post-quantum identity of a paired device's session: this Mac's proof goes with its hello, the device's is
+                // awaited (QuantumDesk).
+                if !cut, let fp = route.fingerprint, let name = route.pairedName { self.quantum?.joined(connection, key: fp, name: name) }
                 // Home or away before its catalog: its settings state says which quality it sets.
                 self.routesChanged(joined: id, endpoint: "\(connection.endpoint)")
                 // Darken this Mac's screen (rule 5): a session that darkens has the black up now, in this turn, before
@@ -1236,6 +1252,7 @@ package final class StreamCoordinator {
                 self.settingsIgnoredLineAt[ObjectIdentifier(connection)] = nil
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
+                self.quantum?.left(id)
                 self.unlockRefusedAt[id] = nil
                 self.keyframeRequestAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
@@ -1519,6 +1536,10 @@ package final class StreamCoordinator {
                     self.server.send(view, to: connection)
                 }
             }
+            // This Mac's post-quantum proof, to a device that takes it (QuantumDesk). The connection's secret is read here, on its queue.
+            let said = hello.pqIdentity
+            let secret = QuantumIdentity.takes(said) ? QuantumDesk.secret(of: connection) : nil
+            Task { @MainActor in self?.quantum?.hello(id, said: said, secret: secret) }
             // Bring Windows to the Desktop: this device's launches are plain picks from now on (DesktopBring.launchRoute).
             if (hello.desktopPick ?? 0) >= DesktopPick.generation {
                 Task { @MainActor in self?.desktopPickers.insert(id) }
@@ -8807,6 +8828,8 @@ package final class StreamCoordinator {
         list.connectionTest = ConnectionTestWire.generation
         // This host stops sending a device what it says it does not take now (kind 65, DeviceTakes), in every list too.
         list.deviceTakes = DeviceTakes.generation
+        // This host proves its post-quantum identity and reads a device's (kind 66, QuantumDesk); 0 on a macOS without ML-DSA.
+        if remote?.identity != nil { list.pqIdentity = QuantumIdentity.said }
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation

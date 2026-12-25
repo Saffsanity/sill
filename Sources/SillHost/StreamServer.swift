@@ -223,6 +223,8 @@ final class StreamServer {
         /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
         var takesTest = false
         var testHolds = false
+        /// Its kind 66 came: one a connection is judged.
+        var proofSeen = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -293,6 +295,9 @@ final class StreamServer {
     /// A device's hello (kind 23), the first of its connection, once it is registered. Called on the
     /// network queue.
     var onClientHello: ((NWConnection, Hello) -> Void)?
+    /// A paired device's proof of its post-quantum identity (kind 66, QuantumDesk): the first of its connection, and only on
+    /// a session whose key was paired as it began. Nil (no identity, a macOS without ML-DSA): dropped. On the network queue.
+    var onIdentityProof: ((NWConnection, Data) -> Void)?
     /// Kind 48 from a client (MicrophoneReceiver, docs/microphone-plan.md §6), with the lock's reading as it
     /// arrived, in arrival order, after the revoked check and never through `onMessage` or the main actor. Nil
     /// (the CLI, which takes no microphone, and the harnesses): kind 48 goes to `onMessage`, which ignores it.
@@ -1540,6 +1545,18 @@ final class StreamServer {
         }
     }
 
+    /// The same for one connection alone: its peer proved to be somebody else (QuantumDesk), and another session of the same
+    /// device may be the real one. Thread-safe.
+    func refuse(_ connection: NWConnection, _ reason: String) {
+        queue.async { [self] in
+            guard let client = clients[ObjectIdentifier(connection)], !client.revoked else { return }
+            client.revoked = true
+            client.endedByMac = .cutOff
+            onClientRevoked?(connection)
+            goodbye(Goodbye(reason: reason), to: connection)
+        }
+    }
+
     // MARK: Goodbye (kind 22)
 
     /// Tells one admitted client why it is about to be closed, then closes it once the message is
@@ -2343,6 +2360,11 @@ final class StreamServer {
                     if client.takesStats, let on = StatsWire.subscribes(payload), on != client.statsOn {
                         client.statsOn = on
                         self.statsSubscribersChanged()
+                    }
+                } else if header.kind == .identityProof {
+                    if !client.proofSeen, client.route.pairedName != nil {
+                        client.proofSeen = true
+                        self.onIdentityProof?(c, payload)
                     }
                 } else if header.kind == .deviceTakes {
                     // What the device takes from now on (DeviceTakes). Read here, never by the coordinator.

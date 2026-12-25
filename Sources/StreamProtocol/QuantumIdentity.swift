@@ -175,5 +175,6 @@ public enum QuantumIdentity {
     }
 
     public static let safeBoth = "Quantum-safe connection and identity"
-    public static func missing(_ peer: String) -> String { "\(peer) didn\u{2019}t prove its new identity" }
+    /// `peer` a name, or "the Mac" for one that said none.
+    public static func missing(_ peer: String) -> String { "\(peer == "the Mac" ? "The Mac" : peer) didn\u{2019}t prove its new identity" }
 }

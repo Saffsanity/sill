@@ -152,6 +152,13 @@ final class StreamClient: ObservableObject {
     /// session's (`macTrustChanged`); nil between sessions, on a plain connection and where the hellos were not read. Never
     /// acted on.
     @Published var keyExchange: KeyExchange?
+    /// Whether the session's Mac proved its post-quantum identity on this connection (StreamClient+QuantumIdentity; step 3).
+    @Published var quantumStanding = QuantumIdentity.Standing.none
+    /// The connection this device's own proof and wait are for, and the one whose Mac's proof was judged (main thread); the one
+    /// whose Mac's proof came (the network queue).
+    weak var quantumAsked: NWConnection?
+    weak var quantumJudged: NWConnection?
+    weak var quantumHeard: NWConnection?
 
     // Remote access (StreamClient+Remote.swift). Published on main; the DEBUG harness seeds them.
     /// The Macs this device paired with (SavedMacs), persisted in `SavedMacs.defaultsKey`.
@@ -3016,6 +3023,8 @@ final class StreamClient: ObservableObject {
         hello.soundRests = AudioRest.generation
         // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
         hello.textFocus = TextFocus.generation
+        // Its post-quantum identity (kind 66): 1 from iOS 26 on, 0 before, where iOS has no ML-DSA.
+        hello.pqIdentity = QuantumIdentity.said
         return hello
     }()
 
@@ -5704,6 +5713,8 @@ final class StreamClient: ObservableObject {
             // pause, a flushed layer, a locked Mac's blank): docs/recording-plan.md, rule 5.
             recordingTap?.frame(data, stamp: header.timestamp, isKeyframe: header.isKeyframe, arrival: arrival)
             onFrame?(data, header.isKeyframe, header.timestamp)
+        case .identityProof:
+            quantumProofArrived(data, on: connection)
         case .windowList:
             guard let list = Wire.decode(WindowList.self, from: data) else { return }
             let from = connection
@@ -5746,6 +5757,7 @@ final class StreamClient: ObservableObject {
                 self.updateStatsAsk()
                 self.hostTakes = list.deviceTakes
                 self.updateTakes()
+                self.quantumListed(list.pqIdentity, on: from)
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }

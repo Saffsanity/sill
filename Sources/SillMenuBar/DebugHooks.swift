@@ -491,7 +491,7 @@ enum DebugHooks {
                                    systemAudio: sample.systemAudio,
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
                                    accessibility: sample.accessibility,
-                                   keyExchanges: sample.keyExchanges, system: sample.system,
+                                   keyExchanges: sample.keyExchanges, quantumStandings: sample.quantumStandings, system: sample.system,
                                    actions: DevicesPane.Actions(), now: previewNow)
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -1535,6 +1535,7 @@ extension DebugHooks {
         var darkenSilencesSpeakers = false
         var systemAudio = DarkenPolicy.Speakers.Access.notAsked
         var keyExchanges: [String: KeyExchange] = [:]
+        var quantumStandings: [String: QuantumIdentity.Standing] = [:]
         var system = KeyExchange.firstSystem
     }
 
@@ -1589,6 +1590,7 @@ extension DebugHooks {
             + missing.map { ("lockscreenless-\($0.0)", screenless($0.1), true, false) }
     }
 
+    /// pane-devices-quantumidentity: a device whose post-quantum identity was proved, and one that did not prove it.
     /// pane-devices-{quantumsafe,quantumsafeoldmac}: the key exchange's line under devices connected now (KeyExchange).
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
     /// the USB cable and seen over Wi-Fi at home, one by QR code and seen through Tailscale
@@ -1611,6 +1613,9 @@ extension DebugHooks {
             // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
             DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),
                               keyExchanges: ["ipad": .sample(offered: true, chosen: true), "iphone": .sample(offered: false, chosen: false)]),
+            DevicesPaneSample(name: "quantumidentity", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
+                              keyExchanges: ["ipad": .sample(offered: true, chosen: true), "iphone": .sample(offered: true, chosen: true)],
+                              quantumStandings: ["ipad": .proved, "iphone": .missing]),
             DevicesPaneSample(name: "quantumsafeoldmac", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
                               keyExchanges: ["ipad": .sample(offered: true, chosen: false), "iphone": .sample(offered: false, chosen: false)],
                               system: 15),

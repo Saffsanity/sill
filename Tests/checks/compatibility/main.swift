@@ -1084,6 +1084,25 @@ check(decodedOld != nil && decodedOld?.appDates == nil && Wire.decode(ReaderBefo
       "an older host's list has none, an older reader skips it")
 check(json(AppDatesAsk(of: "used")) == #"{"of":"used"}"# && json(AppDates(of: "updated", dates: ["a": 5], system: ["b"])) == #"{"dates":{"a":5},"of":"updated","system":["b"]}"#
       && json(AppDates(of: "used", dates: [:])) == #"{"dates":{},"of":"used"}"#, "the ask's and the answer's keys")
+// The post-quantum identity (kind 66, QuantumIdentity.swift): said in the hello and the list, sent only to a side that says 1.
+check(StreamMessageKind.identityProof.rawValue == 66 && QuantumIdentity.generation == 1, "the identity's proof: kind 66, generation 1")
+check(!QuantumIdentity.takes(nil) && !QuantumIdentity.takes(0) && QuantumIdentity.takes(1) && QuantumIdentity.takes(2), "none from before, 0 from a system without ML-DSA, 1 and later take it")
+var proves = Hello(appVersion: "0.8.0")
+check(!json(proves).contains("pqIdentity"), "a hello without it says nothing")
+proves.pqIdentity = 0
+check(json(proves).contains(#""pqIdentity":0"#), "an older system says 0")
+proves.pqIdentity = QuantumIdentity.generation
+check(json(proves).contains(#""pqIdentity":1"#) && Wire.decode(Hello.self, from: Wire.encode(proves))?.pqIdentity == 1, "the hello's pqIdentity: 1, round-tripped")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"1.0"}"#.utf8))?.pqIdentity == nil, "an older device's hello has none")
+var provingList = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(provingList).contains("pqIdentity"), "a list without it says nothing")
+provingList.pqIdentity = 1
+check(json(provingList).contains(#""pqIdentity":1"#) && Wire.decode(WindowList.self, from: Wire.encode(provingList))?.pqIdentity == 1
+      && Wire.decode(ReaderBefore.self, from: Wire.encode(provingList))?.macName == "Mac mini", "the list's: round-tripped, and an older reader skips it")
+check(json(IdentityProof(v: 1, alg: "ML-DSA-65", key: "K", sig: "S")) == #"{"alg":"ML-DSA-65","key":"K","sig":"S","v":1}"#, "the proof's keys")
+check(QuantumIdentity.exporterLabel == "EXPORTER-sill-pq-identity-v1" && QuantumIdentity.exporterBytes == 32
+      && QuantumIdentity.message(role: .mac, exporter: Data(repeating: 1, count: 32), own: Data(repeating: 2, count: 32), peer: Data(repeating: 3, count: 32))?.count == 118,
+      "what is signed never changes: the label, the lengths")
 // What a device takes of the stream (kind 65, DeviceTakes): whole each time, `{}` everything.
 check(DeviceTakes.generation == 1 && StreamMessageKind.deviceTakes.rawValue == 65, "device takes generation 1, kind 65")
 check(json(DeviceTakes()) == "{}" && json(DeviceTakes(sound: false)) == #"{"sound":false}"# && json(DeviceTakes(picture: false)) == #"{"picture":false}"#

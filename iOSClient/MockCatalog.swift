@@ -698,6 +698,12 @@ enum MockCatalog {
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
         client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
         client.keyExchange = keyExchange()
+        // `-SillMockQuantumIdentity proved|missing`: whether the mock Mac proved its post-quantum identity.
+        switch UserDefaults.standard.string(forKey: "SillMockQuantumIdentity") {
+        case "proved": client.quantumStanding = .proved
+        case "missing": client.quantumStanding = .missing
+        default: break
+        }
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.

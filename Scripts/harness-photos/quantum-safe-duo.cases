@@ -12,3 +12,8 @@ side-hybrid         -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillM
 flat-hybrid         -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillMockKeyExchange hybrid --pose=flat-landscape --wait=5
 flat-oldmac         -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillMockKeyExchange oldmac --pose=flat-landscape --wait=5
 flat-stats          -SillLayout 951x669 -SillHinge flat -SillStats full -SillMockKeyExchange hybrid --pose=flat-landscape --wait=5
+# Step 3: the identity proved, and one this device knows that was not proved (two lines), at their longest.
+cover-identity         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved --pose=closed-upright --wait=5
+cover-identity-missing -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity missing --pose=closed-upright --wait=5
+cover-identity-away    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase remote -SillMockKeyExchange oldmac -SillMockQuantumIdentity missing --pose=closed-upright --wait=5
+flat-identity-missing  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity missing --pose=flat-landscape --wait=5
