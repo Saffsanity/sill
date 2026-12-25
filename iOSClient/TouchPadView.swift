@@ -117,8 +117,6 @@ enum TouchPadDebug {
         nil
         #endif
     }
-    /// TRIAL, for the photos the choice is made from: `-SillTouchPadArms pointed`.
-    static var arms: TouchPadLayout.DpadArms { UserDefaults.standard.string(forKey: "SillTouchPadArms") == "pointed" ? .pointed : .short }
     /// How low it goes on its side: Sill's own, or the other two drawn for Noah to choose from.
     static var side: TouchPadLayout.Side {
         #if DEBUG
@@ -445,7 +443,7 @@ private final class DpadLayer: CALayer {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     func show(_ held: PadButtons) {
-        light.path = TouchPadLayout.dpadLight(held, radius: radius, arms: TouchPadDebug.arms)
+        light.path = TouchPadLayout.dpadLight(held, radius: radius)
         for (way, corner) in corners { corner.fillColor = UIColor.white.withAlphaComponent(held.isSuperset(of: way) ? 0.5 : 0.1).cgColor }
     }
 }

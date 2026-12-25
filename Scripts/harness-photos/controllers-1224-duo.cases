@@ -1,27 +1,27 @@
 # Settings › Game Controllers (docs/game-controller-plan.md §13, branch controllers-1224) on the agents' Duo (iOS 27.1): Connected
 # Controllers with none, one and two controllers and the touch controller, each its own player and then combined (-SillPads,
 # -Sill.combineControllers), and with Game Controller off; then the touch controller's D-pad held each of its eight ways
-# (-SillTouchPadWay), no part of it lit twice.
+# (-SillTouchPadWay), no part of it lit twice. The mock's Mac takes controllers in all of them (-SillTouchPadNote on).
 #   Scripts/harness-photos.sh Scripts/harness-photos/controllers-1224-duo.cases
-page-none        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 0
-page-off         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -SillPads 1
-page-one         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 1
-page-two         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 2
-page-touch       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -SillPads 1
-page-combined    -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 1
-page-three       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 2
-cover-combined   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 1
-cover-one        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 1
-side-combined    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 1
-stand-in         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPadDemo 1 --wait=8
-pad-rest         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1
-pad-up           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay up
-pad-upright      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay upright
-pad-right        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay right
-pad-downright    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay downright
-pad-down         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay down
-pad-downleft     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay downleft
-pad-left         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay left
-pad-upleft       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay upleft
-pad-cover-upright -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadWay upright
-pad-laptop-downleft -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -SillTouchPadWay downleft
+page-none        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 0 -SillTouchPadNote on
+page-off         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -SillPads 1 -SillTouchPadNote on
+page-one         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 1 -SillTouchPadNote on
+page-two         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 2 -SillTouchPadNote on
+page-touch       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -SillPads 1 -SillTouchPadNote on
+page-combined    -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 1 -SillTouchPadNote on
+page-three       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 2 -SillTouchPadNote on
+cover-combined   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 1 -SillTouchPadNote on
+cover-one        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPads 1 -SillTouchPadNote on
+side-combined    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1 -Sill.combineControllers 1 -SillPads 1 -SillTouchPadNote on
+stand-in         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -SillPadDemo 1 --wait=8 -SillTouchPadNote on
+pad-rest         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadNote on
+pad-up           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay up -SillTouchPadNote on
+pad-upright      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay upright -SillTouchPadNote on
+pad-right        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay right -SillTouchPadNote on
+pad-downright    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay downright -SillTouchPadNote on
+pad-down         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay down -SillTouchPadNote on
+pad-downleft     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay downleft -SillTouchPadNote on
+pad-left         -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay left -SillTouchPadNote on
+pad-upleft       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad 1 -SillTouchPadWay upleft -SillTouchPadNote on
+pad-cover-upright -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillTouchPad 1 -SillTouchPadWay upright -SillTouchPadNote on
+pad-laptop-downleft -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad 1 -SillTouchPadWay downleft -SillTouchPadNote on

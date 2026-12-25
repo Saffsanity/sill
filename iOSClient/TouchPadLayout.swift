@@ -370,29 +370,15 @@ enum TouchPadLayout {
     static let dpadReach: CGFloat = 0.9
     static let dpadRound: CGFloat = 0.1
 
-    /// How far in from its end an arm lights. Until 2026-12-25 each lit to the middle, so the two of a diagonal lay on one
-    /// another there and that part was brighter (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the
-    /// rectangles overlap, so make them smaller when selected").
-    enum DpadArms { case short, pointed }
-
-    /// What lights for `held`, round (0, 0), y down: one shape, so that no part of it is lit twice. `short`: each arm ends where
-    /// the middle of the cross begins. `pointed`: each comes to a point in the middle, and the two of a diagonal meet along the
-    /// line between them.
-    static func dpadLight(_ held: PadButtons, radius r: CGFloat, arms: DpadArms) -> CGPath {
-        let half = r * dpadHalf, reach = r * dpadReach, round = r * dpadRound
+    /// What lights for `held`, round (0, 0), y down: one shape, no part of it lit twice. Each arm lights from its end to just
+    /// before the middle of the cross. Until 2026-12-25 it lit to the middle, so the two of a diagonal lay on one another there and
+    /// that part was brighter (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make
+    /// them smaller when selected"). Drawn beside it and not taken: the arms pointed in the middle, the two of a diagonal
+    /// meeting along a line, which made one odd shape of them.
+    static func dpadLight(_ held: PadButtons, radius r: CGFloat) -> CGPath {
+        let half = r * dpadHalf, reach = r * dpadReach, round = r * dpadRound, gap = r * 0.03
         let arm = CGMutablePath()
-        switch arms {
-        case .short:
-            let gap = r * 0.03
-            arm.addRoundedRect(in: CGRect(x: -half, y: -reach, width: 2 * half, height: reach - half - gap), cornerWidth: round, cornerHeight: round)
-        case .pointed:
-            arm.move(to: .zero)
-            arm.addLine(to: CGPoint(x: -half, y: -half))
-            arm.addArc(tangent1End: CGPoint(x: -half, y: -reach), tangent2End: CGPoint(x: 0, y: -reach), radius: round)
-            arm.addArc(tangent1End: CGPoint(x: half, y: -reach), tangent2End: CGPoint(x: half, y: -half), radius: round)
-            arm.addLine(to: CGPoint(x: half, y: -half))
-            arm.closeSubpath()
-        }
+        arm.addRoundedRect(in: CGRect(x: -half, y: -reach, width: 2 * half, height: reach - half - gap), cornerWidth: round, cornerHeight: round)
         let light = CGMutablePath()
         for (quarters, way) in [PadButtons.up, .right, .down, .left].enumerated() where held.contains(way) {
             light.addPath(arm, transform: CGAffineTransform(rotationAngle: CGFloat(quarters) * .pi / 2))

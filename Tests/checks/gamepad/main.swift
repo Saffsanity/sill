@@ -1014,7 +1014,7 @@ do {
 // smaller when selected"): counted over a fine grid of points round its middle.
 do {
     let r: CGFloat = 66, half = r * L.dpadHalf, reach = r * L.dpadReach
-    func lights(_ held: PadButtons) -> CGPath { L.dpadLight(held, radius: r, arms: .short) }
+    func lights(_ held: PadButtons) -> CGPath { L.dpadLight(held, radius: r) }
     var points: [CGPoint] = []
     for x in stride(from: -r, through: r, by: 0.5) { for y in stride(from: -r, through: r, by: 0.5) { points.append(CGPoint(x: x + 0.13, y: y + 0.17)) } }
     let arms: [PadButtons] = [.up, .right, .down, .left]
