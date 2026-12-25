@@ -125,7 +125,7 @@ MUTANTS = [
     ("K22 the pages on the wrong sides, right to left", B, ".offset(x: page.x)", ".offset(x: layoutDirection == .rightToLeft ? -page.x : page.x)"),
     ("K23 the list of menus half a page down", P, "focus: .unseen).opacity(0).allowsHitTesting(false).accessibilityHidden(true)", "focus: .unseen).hidden()"),
     ("K24 a header as tall as it is let", P, "        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    private func leafName(", "    }\n\n    private func leafName("),
-    ("K25 the way back over the Mac's name", G, ".delay(shows > 0 ? 0.08 : 0)", ""),
+    ("K25 the way back over the Mac's name", G, ".delay(0.14)", ""),
     # A move is drawn, not laid out: the rows and their ground as one (2026-12-23).
     ("G1 a page moved by its layout", G, "content.modifier(MovedWhole(x: x, y: 0).ignoredByLayout())", "content.padding(.leading, x).padding(.trailing, -x)"),
     ("G2 a page coming in by its layout", G, "insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),", "insertion: .move(edge: .trailing),"),

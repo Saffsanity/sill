@@ -504,7 +504,7 @@ check("right to left: the way back and the rows' chevrons point the way the page
 check("the room of the header over the list of menus is a header's, the Mac's name unseen in it", panel.contains(
       "case .menus: headerRow(words: words, done: false, focus: .unseen).opacity(0).allowsHitTesting(false).accessibilityHidden(true)\n")
       && panel.contains("        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    private func leafName("))
-check("the way back comes in once the Mac's name has slid from under it", header.contains(".animation(.easeOut(duration: 0.2).delay(shows > 0 ? 0.08 : 0), value: shows > 0)"))
+check("the way back comes in once the Mac's name has slid from under it", header.contains(".animation(shows > 0 ? .easeOut(duration: 0.16).delay(0.14) : .easeOut(duration: 0.1), value: shows > 0)"))
 check("nothing over the middle: no ground, no shade, no edge of a page's own", !book.contains("Palette.") && !book.contains("PageEdge") && !book.contains("Color.")
       && !book.contains("Rectangle(") && !book.contains(".background {"))
 check("a page kept while what opened from it is open, known by what it is", book.contains("ForEach(Array(pages.enumerated()), id: \\.element.id) { i, page in"))

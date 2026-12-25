@@ -416,7 +416,7 @@ struct SettingsPageHeader<Done: View>: View {
         // Another page's name in it comes at once; only its coming and going fades, coming once the Mac's name has slid from under it.
         .still()
         .opacity(shows)
-        .animation(.easeOut(duration: 0.2).delay(shows > 0 ? 0.08 : 0), value: shows > 0)
+        .animation(shows > 0 ? .easeOut(duration: 0.16).delay(0.14) : .easeOut(duration: 0.1), value: shows > 0)
         .disabled(shows == 0)
         .accessibilityHidden(shows == 0)
     }
