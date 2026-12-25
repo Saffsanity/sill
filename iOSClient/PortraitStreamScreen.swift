@@ -1260,16 +1260,17 @@ struct KeyRow: View {
             .frame(height: metrics.capHeight)
     }
 
-    private func slides(_ strip: PhoneKeyRow.Strip) -> some View {
-        PhoneKeyStrip(strip: strip, height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap) { key(Self.key($0)) }
+    private func slides(_ strip: PhoneKeyRow.Strip, dotsShift: CGFloat = 0) -> some View {
+        PhoneKeyStrip(strip: strip, height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap, dotsShift: dotsShift) { key(Self.key($0)) }
     }
 
     /// The halves' line that slides, and Keyboard after it, always there (PhoneKeyRow.Pinned).
     private func pinned(_ groups: [PhoneKeyRow.Group]) -> some View {
         GeometryReader { geo in
-            let row = PhoneKeyRow.Pinned(rowWidth: geo.size.width, gap: metrics.keyGap, groups: groups).strip
+            let pinned = PhoneKeyRow.Pinned(rowWidth: geo.size.width, gap: metrics.keyGap, groups: groups), row = pinned.strip
             HStack(spacing: row.gap) {
-                slides(row).frame(width: row.rowWidth)
+                // Its dots under the middle of the whole row, Keyboard with it (PhoneKeyRow.Pinned.dotsShift).
+                slides(row, dotsShift: pinned.dotsShift).frame(width: row.rowWidth)
                 key(.keyboard).frame(width: row.capWidth, height: metrics.capHeight)
             }
         }
@@ -1657,6 +1658,8 @@ private struct PhoneKeyStrip<Cap: View>: View {
     let strip: PhoneKeyRow.Strip
     let height: CGFloat
     let under: CGFloat
+    /// The dots' place right of this line's middle (SlidingKeys).
+    var dotsShift: CGFloat = 0
     @ViewBuilder let cap: (PhoneKeyRow.Cap) -> Cap
 
     /// The cap VoiceOver's action puts VoiceOver on (PhoneKeyRow.Strip.reach).
@@ -1664,7 +1667,7 @@ private struct PhoneKeyStrip<Cap: View>: View {
 
     var body: some View {
         let caps = strip.caps
-        SlidingKeys(rests: strip.rests, height: height, under: under, start: Self.start(strip).map { caps[$0] }) { proxy, stop in
+        SlidingKeys(rests: strip.rests, height: height, under: under, dotsShift: dotsShift, start: Self.start(strip).map { caps[$0] }) { proxy, stop in
             let offered = strip.offered(scrolled: strip.rests[min(stop, strip.rests.count - 1)])
             HStack(spacing: strip.gap) {
                 ForEach(caps, id: \.self) { one in
@@ -1750,6 +1753,9 @@ private struct SlidingKeys<ID: Hashable, Content: View>: View {
     let rests: [CGFloat]
     let height: CGFloat
     let under: CGFloat
+    /// How far right of its own middle the dots stand: 0 where this is the whole row, and half of what stands still beside
+    /// it where a cap does (the halves' Keyboard, PhoneKeyRow.Pinned.dotsShift), so they are under the row's middle.
+    var dotsShift: CGFloat = 0
     /// The view it starts at, for a photo; nil for the row's start.
     let start: ID?
     @ViewBuilder let content: (ScrollViewProxy, Int) -> Content
@@ -1783,7 +1789,7 @@ private struct SlidingKeys<ID: Hashable, Content: View>: View {
         }
         .frame(height: height)
         .overlay(alignment: .bottom) {
-            KeyRowDots(count: rests.count, lit: place.stop).offset(y: (under + KeyRowDots.dot) / 2)
+            KeyRowDots(count: rests.count, lit: place.stop).offset(x: dotsShift, y: (under + KeyRowDots.dot) / 2)
         }
     }
 

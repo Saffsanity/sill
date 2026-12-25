@@ -343,6 +343,17 @@ let pad = pinned(996, three, spotlight: true, false)
 eq(pad.stops, [0], "K11 an iPad: all fifteen in view")
 near(pad.gap, 8, "K11 8 pt apart as ever")
 eq(pinned(996, three, spotlight: true, true).stops, [0, 12], "K11 with F1 to F12: those one slide on, all at once, the row's last")
+// The row's dots under the middle of the whole row, Keyboard with it, and not under the sliding line's own (a cap's: Mic's
+// on the inner display, 2026-12-24).
+for (row, toggles, spotlight, f) in [(CGFloat(641), three, true, true), (641, [R.Toggle.microphone], true, false), (641, [.camera, .flip], true, false),
+                                      (996, three, true, true), (996, three, true, false), (500, three, false, true)] {
+    let p = R.Pinned(rowWidth: row, gap: gap, groups: R.halves(toggles: toggles, spotlight: spotlight, functionKeys: f))
+    near(p.strip.rowWidth / 2 + p.dotsShift, row / 2, "K11 the dots under the middle of a row of \(row) pt")
+    if p.dotsShift <= 0 { violated("the dots' shift", "\(p.dotsShift)") }
+}
+settle("K11 the dots are right of the sliding line's middle, by half of Keyboard and its gap")
+let line = pinned(641, three, spotlight: true, true)
+near((line.rowWidth / 2).truncatingRemainder(dividingBy: line.capWidth + line.gap), line.capWidth / 2, "K11 the line's own middle is a cap's (Mic's), where the dots stood")
 eq(pinned(572, three, spotlight: true, false).stops, [0, 2], "K11 an iPad window's narrowest: twelve, then → and Spotlight")
 var halvesRows = 0
 for w in stride(from: 600.0 - 28, through: 1_400, by: 0.5) { for t in [[.microphone], [.camera, .flip], three] as [[R.Toggle]] { for spotlight in [false, true] { for f in [false, true] {

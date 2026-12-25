@@ -934,6 +934,40 @@ check(seen.recordings > 15_000 && seen.sinceAsk > 3_000 && seen.lastKeyframe > 3
       && seen.follows > 100_000 && seen.byStamp > 10_000 && seen.awaited > 100 && seen.stills > 2_000,
       "the random recordings reach every rule")
 
+// MARK: - The sound's decoder (#643, #644)
+
+/// Counts the decoders alive, as AudioDecoder's converters and buffers would be.
+final class CountedDecoder {
+    nonisolated(unsafe) static var alive = 0, made = 0
+    let epoch: Int
+    init(_ epoch: Int) { self.epoch = epoch; Self.alive += 1; Self.made += 1 }
+    deinit { Self.alive -= 1 }
+}
+do {
+    var d = SoundDecoder<CountedDecoder>()
+    check(d.decoder(of: 0) == nil, "no format yet: nothing decodes")
+    check(d.format(epoch: 1, framesPerPacket: 480) { CountedDecoder(1) } && d.decoder(of: 1)?.epoch == 1, "an epoch's format makes its decoder")
+    let first = d.decoder(of: 1)
+    check(!d.format(epoch: 1, framesPerPacket: 480) { CountedDecoder(1) } && d.decoder(of: 1) === first && CountedDecoder.made == 1,
+          "the same format again keeps it, its state with it")
+    check(d.format(epoch: 1, framesPerPacket: 512) { CountedDecoder(1) } && d.decoder(of: 1) !== first, "the epoch at another packet size: a new one")
+    check(!d.format(epoch: 2, framesPerPacket: 480) { nil } && d.decoder(of: 1) != nil && d.decoder(of: 2) == nil,
+          "a format that makes no decoder leaves the one before, which decodes nothing of the new epoch")
+    check(d.format(epoch: 2, framesPerPacket: 480) { CountedDecoder(2) } && d.decoder(of: 2)?.epoch == 2 && d.decoder(of: 1) == nil,
+          "the next epoch's takes its place")
+}
+check(CountedDecoder.alive == 0, "the recording over: none left")
+do {
+    var d = SoundDecoder<CountedDecoder>(), most = 0, right = true
+    for i in 0..<70_000 {
+        let epoch = i & 0xFFFF                      // the Mac's epochs, past where they wrap
+        right = d.format(epoch: epoch, framesPerPacket: 480) { CountedDecoder(epoch) } && d.decoder(of: epoch)?.epoch == epoch && right
+        most = max(most, CountedDecoder.alive)
+    }
+    check(right, "70,000 changes of the sound's source: each decodes with its own")
+    check(most == 1, "and never more than one decoder is kept: \(most)")
+}
+
 // MARK: - The source rules
 
 let root = ProcessInfo.processInfo.environment["SILL_CHECK_ROOT"] ?? FileManager.default.currentDirectoryPath
@@ -976,6 +1010,10 @@ let recorderImports = Set(source("iOSClient/StreamRecorder.swift").split(separat
     .map { String($0.dropFirst("import ".count)) })
 check(!recorderImports.isEmpty && recorderImports.isSubset(of: ["AudioToolbox", "AVFoundation", "CoreMedia", "Foundation", "SillAudio", "StreamProtocol"]),
       "StreamRecorder imports AVFoundation, CoreMedia and AudioToolbox, never UIKit: \(recorderImports.sorted())")
+// It keeps the sound's decoder nowhere but in SoundDecoder, which holds one.
+let recorderDecoders = source("iOSClient/StreamRecorder.swift").split(separator: "\n")
+    .filter { $0.contains("AudioDecoder") && $0.contains(" var ") }.map { $0.trimmingCharacters(in: .whitespaces) }
+check(recorderDecoders == ["private var soundDecoder = SoundDecoder<AudioDecoder>()"], "StreamRecorder keeps the newest epoch's decoder alone: \(recorderDecoders)")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
