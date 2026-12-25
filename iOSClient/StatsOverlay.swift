@@ -210,6 +210,7 @@ final class StatsSampler: ObservableObject {
             f.macSide = StatsForNerds.MacSide(cameInOn: client.settings.host?.cameInOn)
         }
         f.keyExchange = client.keyExchange?.statsLine
+        f.keyMark = client.keyExchange.map { $0.quantumSafe ? .safe : .lock }
         f.roundTrip = s?.rtt.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.jitter = s?.jitterMs
         f.received = s?.received ?? 0
@@ -302,7 +303,9 @@ final class StatsSampler: ObservableObject {
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }
         f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_300_000
-        f.keyExchange = (MockCatalog.keyExchange() ?? .sample(offered: true, chosen: true)).statsLine
+        let exchange = MockCatalog.keyExchange() ?? .sample(offered: true, chosen: true)
+        f.keyExchange = exchange.statsLine
+        f.keyMark = exchange.quantumSafe ? .safe : .lock
         f.macName = UserDefaults.standard.string(forKey: "SillMockMacName") ?? "Mac mini"
         f.macModel = "Mac16,10"; f.macOS = "27.2.1"; f.macSill = "0.7.1"
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
@@ -543,11 +546,19 @@ struct StatsOverlay: View {
                     .padding(.top, index == 0 ? 0 : 6)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(Array(section.rows.enumerated()), id: \.offset) { i, row in
-                    Text(row.text)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(Palette.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(row.spoken)
+                    // "quantum-safe" is never cut at its hyphen where the row takes two lines.
+                    let words = Text(row.mark == nil ? row.text : row.text.replacingOccurrences(of: "-", with: "\u{2011}"))
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if let mark = row.mark {
+                            LatticeMark(mark: Self.drawn(mark)).frame(width: 13, height: 13)
+                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        }
+                        words.fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Palette.text)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.spoken)
                     if section.graphAfter == i + 1 {
                         StatsGraph(history: f.history, ceiling: f.macRate)
                             .frame(height: 28)
@@ -562,6 +573,13 @@ struct StatsOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static func drawn(_ mark: StatsForNerds.KeyMark) -> ConnectionDetails.Mark {
+        switch mark {
+        case .lock: return .lock
+        case .safe: return .safe
+        }
     }
 
     private func copy(_ f: StatsForNerds.Figures) {

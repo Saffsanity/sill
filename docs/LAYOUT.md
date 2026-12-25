@@ -80,7 +80,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   DeviceTLS on the device, "home: key exchange …"; the last ones kept with the parameters, so a side can ask
   what its own ready connection agreed on, `keyExchange(of:dialed:)`), `KeyExchange.swift` (step 2: whether a
   connection is quantum-safe, only from its two hellos, and the line either side shows for it, "Quantum-safe
-  connection" or what it needs; pure, `tls-hello`), `Pairing.swift` (`PairingCode`, `PairingProof`,
+  connection" or what it needs; pure, `tls-hello`), `ConnectionDetails.swift` (that line's symbol and the card a tap on
+  it opens, in words: `ConnectionFacts` in, the two sides, the sentences and the rows out; pure, `tls-hello`), `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
   `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
@@ -1182,7 +1183,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
   `LogWindow`, `MainMenu` (key
-  equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane` (a device connected now says whether its connection is quantum-safe, KeyExchange)
+  equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane` (a device connected now says whether its connection is quantum-safe, a click opens the card in a popover), `ConnectionCard` (that line, `ConnectionLine`; the card, `ConnectionCard`; the seven points of a lattice or a lock, `LatticeMark`: one file for both apps, drawn once and still)
   (Settings › Devices: Require pairing, Show the pairing window to screen
   sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock
@@ -2188,7 +2189,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
-  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's control, SDR
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ConnectionCard` (the connection's line, card and mark, `Sources/SillMenuBar/ConnectionCard.swift`, one file for both apps;
+  pbxproj ACD2/FCD2), `ConnectionPane` (that card over Settings: a sheet, in the middle, or a page beside the Duo's fold,
+  `SettingsPane.Layout.cardPlace`; pbxproj ACD1/FCD1), `ColorSegments` (Color's control, SDR
   and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
   compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,

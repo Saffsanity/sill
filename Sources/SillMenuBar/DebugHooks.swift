@@ -491,7 +491,7 @@ enum DebugHooks {
                                    systemAudio: sample.systemAudio,
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
                                    accessibility: sample.accessibility,
-                                   keyExchanges: sample.keyExchanges, system: sample.system,
+                                   connections: sample.connections, system: sample.system,
                                    actions: DevicesPane.Actions(), now: previewNow)
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -499,6 +499,14 @@ enum DebugHooks {
             for (name, appearance) in appearances {
                 render(pane, appearance: appearance, to: out.appendingPathComponent("pane-devices-\(sample.name)-\(name).png"))
             }
+        }
+        // The card a click on a connected device's line opens (ConnectionCard), its popover's content: connection-card-{safe,
+        // olddevice,oldmac}. Always dark.
+        for (name, facts, kind, system) in connectionCardSamples() {
+            let side = KeyExchange.Side.mac(device: kind == "iPad" ? "Kitchen iPad" : "iPhone 17 Pro", kind: kind)
+            render(ConnectionCard(details: ConnectionDetails(facts, side: side, ownSystem: system, now: previewNow), corner: 0)
+                    .frame(width: ConnectionCard.width),
+                   appearance: appearances[0].1, to: out.appendingPathComponent("connection-card-\(name).png"))
         }
         // Connection Test (docs/connection-test-plan.md): its section with a last test, and the result's sheet, whole and in
         // figures, good and with a weak spot; every figure made up.
@@ -1542,7 +1550,7 @@ extension DebugHooks {
         var lockNotAfterUnlockHere = true
         var darkenSilencesSpeakers = false
         var systemAudio = DarkenPolicy.Speakers.Access.notAsked
-        var keyExchanges: [String: KeyExchange] = [:]
+        var connections: [String: ConnectionFacts] = [:]
         var system = KeyExchange.firstSystem
     }
 
@@ -1597,6 +1605,17 @@ extension DebugHooks {
             + missing.map { ("lockscreenless-\($0.0)", screenless($0.1), true, false) }
     }
 
+    /// A made-up connection, 41 minutes old.
+    private static func connection(_ offered: Bool, _ chosen: Bool, route: String = "Wi\u{2011}Fi") -> ConnectionFacts {
+        ConnectionFacts(exchange: .sample(offered: offered, chosen: chosen), route: route, since: previewNow.addingTimeInterval(-41 * 60),
+                        pairedAt: previewNow.addingTimeInterval(-22 * 86_400))
+    }
+
+    static func connectionCardSamples() -> [(String, ConnectionFacts, String, Int)] {
+        [("safe", connection(true, true), "iPhone", 27), ("olddevice", connection(false, false), "iPad", 27),
+         ("oldmac", connection(false, false), "iPad", 15)]
+    }
+
     /// pane-devices-{quantumsafe,quantumsafeoldmac}: the key exchange's line under devices connected now (KeyExchange).
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
     /// the USB cable and seen over Wi-Fi at home, one by QR code and seen through Tailscale
@@ -1618,9 +1637,9 @@ extension DebugHooks {
             DevicesPaneSample(name: "off", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .open), requirePairing: false),
             // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
             DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),
-                              keyExchanges: ["ipad": .sample(offered: true, chosen: true), "iphone": .sample(offered: false, chosen: false)]),
+                              connections: ["ipad": connection(true, true), "iphone": connection(false, false, route: "through Tailscale")]),
             DevicesPaneSample(name: "quantumsafeoldmac", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
-                              keyExchanges: ["ipad": .sample(offered: true, chosen: false), "iphone": .sample(offered: false, chosen: false)],
+                              connections: ["ipad": connection(true, false), "iphone": connection(false, false, route: "through Tailscale")],
                               system: 15),
             DevicesPaneSample(name: "empty", status: RemoteStatus(homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),

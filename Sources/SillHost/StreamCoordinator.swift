@@ -1167,6 +1167,7 @@ package final class StreamCoordinator {
                                                        route: link, remoteRoute: route.label)
                 device.pairedID = route.fingerprint.map(Base64URL.encode)
                 device.keyExchange = exchange
+                device.since = Date()
                 self.status.update { $0.devices.append(device) }
                 // Admitted while the Mac was deciding a change that cuts it off (Remove, Require pairing,
                 // Remote Access or internet access: the decision saved it, a keychain write or its prompt,

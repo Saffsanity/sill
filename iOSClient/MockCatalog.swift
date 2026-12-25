@@ -678,6 +678,9 @@ enum MockCatalog {
         }
     }
 
+    /// When the mock Mac was paired, for the card about its connection.
+    static var pairedAt: Date { Date(timeIntervalSinceNow: -22 * 86_400) }
+
     /// The Mac's kind 18 in the remote cases: Tailscale's name and addresses, and Wi‑Fi.
     static func macInfo(remoteAccess: Bool = true, internet: Bool = false) -> MacInfo {
         var addresses = [MacAddress(host: "mac-mini.tail1234.ts.net", kind: MacAddress.vpn, via: "Tailscale"),
