@@ -376,7 +376,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button back from an app in the Mac's full screen, Noah 2026-12-23: which
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
-  `Tests/checks/desktop-return`), `WindowsReport`
+  `Tests/checks/desktop-return`), `FullScreenExit` (the watched
+  window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
+  is not its next tab unless it stays, `sift`; it stays listed until a screen shows
+  it again, `follow`; its picture is made again once it rests, `Rest`; a start macOS
+  refuses is tried again, `Again`; pure, `Tests/checks/full-screen-exit`),
+  `WindowsReport`
   (`--print-windows`), `AppDatesReader` (kind 63: when each app of the Apps list was
   last used, the newer of macOS's own date and `AppUseRecord`'s, which Sill.app notes
   as an app comes to the front, and last updated, its Info.plist's change time;
