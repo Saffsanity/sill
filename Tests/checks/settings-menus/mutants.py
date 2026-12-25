@@ -144,6 +144,8 @@ MUTANTS = [
     ("S13 the page not with the finger", D, "{ EdgeReveal.progress(translation: travel, width: width) }", "{ 0 }"),
     ("S14 a refusal not said", D, "if case .notASwipe = verdict { return false }", ""),
     ("S15 a row's press left to act at the swipe's lift", W, "                takeStroke(from: pan, in: view)\n", ""),
+    ("S16 Connection Test's pages given no way back", P, "motion: pageMotion, back: goBack,\n                                  held: heldPull, nests: nests,",
+     "motion: pageMotion, back: {},\n                                  held: heldPull, nests: nests,"),
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
     ("G13 Recording's footnote naming the menu as it was", R, "turn on Send Audio under Sound, Camera and Microphone.", "turn on Send Audio under Sound and Microphone."),

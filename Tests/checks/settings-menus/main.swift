@@ -401,6 +401,11 @@ check("the swipe in holds nothing back", swipe.contains("pan.cancelsTouchesInVie
       && swipe.contains("shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {\n            true"))
 check("a finger's stroke, once a swipe, is nothing else", swipe.contains("                takeStroke(from: pan, in: view)\n") && swipe.contains("other.isEnabled = false\n                    other.isEnabled = true"))
 check("a stroke starts afresh", swipe.contains("        drag = SettingsBackDrag()\n        finger = nil\n"))
+// Connection Test's own pagers: the way back, and the harness's held finger, as the first screen's pager has them. On its own
+// line since 2026-12-25: beside `back:` it made the first pager's words stand twice, and the mutant that takes its way back
+// away (G12) was no longer applied.
+check("Connection Test's pages are given the way back too", panel.contains("motion: pageMotion, back: goBack,\n                                  held: heldPull, nests: nests, covered: deep.count > i + 1))")
+      && panel.components(separatedBy: "motion: pageMotion, back: goBack, held:").count == 2)
 
 check("Settings opens on its first screen (no page stored anywhere)", panel.contains("@State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart")
       && panel.contains("#else\n        return nil\n        #endif\n    }\n\n") && !panel.contains("@AppStorage(\"Sill.settingsPage"))
