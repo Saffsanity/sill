@@ -1,0 +1,187 @@
+import Foundation
+
+// Quick launch: QuickOpen (the link, its pass, the shelf) and QuickOpenPolicy (to the Mac, on the Mac, what is remembered).
+var passes = 0, fails = 0
+func check(_ ok: Bool, _ name: String) { if ok { passes += 1 } else { fails += 1; print("FAIL \(name)") } }
+
+typealias Q = QuickOpen
+typealias P = QuickOpenPolicy
+let mac = "ABCDEFGH01234567", other = "HGFEDCBA76543210", third = "ZZZZZZZZ00000000"
+let pass = String(repeating: "0123456789abcdef", count: 4), wrong = String(repeating: "0123456789abcdee", count: 4)
+let targets: [Q.Target] = [.desktop, .virtualDesktop, .lastWindow, .app("com.example.Notes-2_b")]
+
+// MARK: The link
+for t in targets {
+    let r = Q.Request(macID: mac, target: t), url = Q.link(r, pass: pass)
+    check(url != nil && Q.isLink(url!), "\(t): a link")
+    check(url.flatMap { Q.request(from: $0, pass: pass) } == r, "\(t): read back as it was made")
+    check(url.map { Q.request(from: $0, pass: nil) } == .some(nil), "\(t): nothing on a device without a pass")
+    check(url.map { Q.request(from: $0, pass: wrong) } == .some(nil), "\(t): nothing with another device's pass")
+    check(url.map { Q.request(from: $0, pass: "") } == .some(nil), "\(t): nothing against an empty pass")
+}
+check(Q.link(.init(macID: mac, target: .desktop), pass: pass)?.absoluteString == "sill://open?mac=\(mac)&show=desktop&pass=\(pass)", "the link as written")
+func reads(_ text: String, _ p: String? = pass) -> Q.Request? { URL(string: text).flatMap { Q.request(from: $0, pass: p) } }
+let good = "sill://open?mac=\(mac)&show=desktop&pass=\(pass)"
+check(reads(good) != nil, "the plain link reads")
+for (text, why) in [
+    ("sill://open?mac=\(mac)&show=desktop", "no pass"),
+    ("sill://open?mac=\(mac)&show=desktop&pass=", "an empty pass"),
+    ("sill://open?mac=\(mac)&show=desktop&pass=\(pass.dropLast())", "a pass cut short"),
+    ("sill://open?mac=\(mac)&show=desktop&pass=\(pass)0", "a pass made longer"),
+    ("sill://open?mac=\(mac)&show=desktop&pass=\(wrong)", "another pass"),
+    ("sill://open?mac=\(mac)&show=desktop&pass=\(wrong)&pass=\(pass)", "two passes"),
+    ("sill://open?mac=\(mac)&mac=\(other)&show=desktop&pass=\(pass)", "two Macs"),
+    ("sill://open?mac=\(mac)&show=desktop&show=virtual&pass=\(pass)", "two targets"),
+    ("sill://open?show=desktop&pass=\(pass)", "no Mac"),
+    ("sill://open?mac=\(mac)&pass=\(pass)", "no target"),
+    ("sill://open?mac=\(mac.lowercased())&show=desktop&pass=\(pass)", "a Mac ID in lower case"),
+    ("sill://open?mac=100.64.0.1&show=desktop&pass=\(pass)", "an address"),
+    ("sill://open?mac=\(mac)&show=everything&pass=\(pass)", "an unknown target"),
+    ("sill://open?mac=\(mac)&show=app&pass=\(pass)", "an app without its ID"),
+    ("sill://open?mac=\(mac)&show=app&app=../../x&pass=\(pass)", "an app ID that is a path"),
+    ("sill://open?mac=\(mac)&show=app&app=&pass=\(pass)", "an empty app ID"),
+    ("sill://open?mac=\(mac)&show=desktop&app=com.a&pass=\(pass)", "an app beside the Desktop"),
+    ("sill://open?mac=\(mac)&show=desktop&address=1.2.3.4&pass=\(pass)", "anything more"),
+    ("sill://open?mac=\(mac)&show=desktop&pass=\(pass)#x", "a fragment"),
+    ("sill://open/x?mac=\(mac)&show=desktop&pass=\(pass)", "a path"),
+    ("sill://a@open?mac=\(mac)&show=desktop&pass=\(pass)", "a user"),
+    ("sill://open:1?mac=\(mac)&show=desktop&pass=\(pass)", "a port"),
+    ("https://open?mac=\(mac)&show=desktop&pass=\(pass)", "another scheme"),
+    ("sill://pair?mac=\(mac)&show=desktop&pass=\(pass)", "another host"),
+] { check(reads(text) == nil, "refused: \(why)") }
+check(reads("sill://open?mac=\(mac)&show=desktop&pass=short", "short") == nil, "a pass too short to be one is none, even when both agree")
+check(Q.isLink(URL(string: "SILL://Open?x")!) && !Q.isLink(URL(string: "sill://pair?x")!) && !Q.isLink(URL(string: "sill://")!), "which links are of this kind")
+check(Q.link(.init(macID: "short", target: .desktop), pass: pass) == nil, "no link for what is no Mac ID")
+check(Q.link(.init(macID: mac, target: .desktop), pass: "x") == nil, "no link without a pass")
+check(Q.link(.init(macID: mac, target: .app("a b")), pass: pass) == nil, "no link for what is no app ID")
+let p1 = Q.newPass(), p2 = Q.newPass()
+check(Q.isPass(p1) && Q.isPass(p2) && p1 != p2, "a new pass is one, and another each time")
+check(Q.same("ab", "ab") && !Q.same("ab", "ac") && !Q.same("ab", "bb") && !Q.same("ab", "abc") && !Q.same("abc", "ab"), "same")
+check(Q.isAppID(String(repeating: "a", count: 155)) && !Q.isAppID(String(repeating: "a", count: 156)) && !Q.isAppID("é"), "an app ID's length and letters")
+
+// MARK: The shelf
+let notes = Q.App(id: "com.a.notes", name: "Notes"), web = Q.App(id: "com.a.web", name: "Web")
+let full = Q.shelf(pass: pass, macs: [.init(id: mac, name: " Mac\nmini ", apps: [notes, web, notes, .init(id: "no id", name: "x")]),
+                                      .init(id: "bad", name: "x", apps: []), .init(id: mac, name: "again", apps: []),
+                                      .init(id: other, name: "\n", apps: [.init(id: "com.b", name: " ")])], last: other)
+check(full?.macs.map(\.id) == [mac, other], "each Mac once, IDs only")
+check(full?.macs.first?.name == "Mac mini" && full?.macs.last?.name == "Mac", "names on one line; none is Mac")
+check(full?.macs.first?.apps == [notes, web], "each app once, IDs only")
+check(full?.macs.last?.apps == [.init(id: "com.b", name: "com.b")], "an app without a name shows its ID")
+check(full?.last == other, "the last Mac kept")
+check(Q.shelf(pass: pass, macs: [], last: mac)?.last == nil, "a last Mac that is not on it is none")
+check(Q.shelf(pass: "x", macs: [], last: nil) == nil, "no shelf without a pass")
+let many = Q.shelf(pass: pass, macs: (0..<20).map { .init(id: String(format: "%016d", $0), name: String(repeating: "n", count: 90),
+                                                          apps: (0..<12).map { .init(id: "a.\($0)", name: "A") }) }, last: nil)
+check(many?.macs.count == 16 && many?.macs.first?.apps.count == 8 && many?.macs.first?.name.count == 64, "the caps")
+check(Q.decode(full.flatMap(Q.encode)) == full && full != nil, "written and read back")
+check(Q.decode(nil) == nil && Q.decode(Data("[]".utf8)) == nil, "nothing readable, no shelf")
+check(Q.decode(Data("{\"pass\":\"\(pass)\",\"macs\":[{\"id\":\"bad\",\"name\":\"x\",\"apps\":[]}]}".utf8))?.macs == [], "what is read is held to the same")
+let words = full.flatMap(Q.encode).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+check(Set((try? JSONSerialization.jsonObject(with: Data(words.utf8)) as? [String: Any])?.keys.map { $0 } ?? []) == ["pass", "macs", "last"], "the shelf's keys, and no more")
+
+// MARK: To the Mac
+for usable in [true, false] { for pairing in [true, false] { for connected in [true, false] { for session in [nil, mac, other] as [String?] {
+    let b = P.begin(usable: usable, pairing: pairing, connected: connected, session: session, macID: mac)
+    let want: P.Begin = !usable || pairing ? .nothing : !connected ? .connect : session == mac ? .here : .leaveFirst
+    check(b == want, "begin usable \(usable) pairing \(pairing) connected \(connected) session \(session ?? "-"): \(b)")
+} } } }
+check(P.row([(other, false), (mac, true), (nil, false), (mac, false)], macID: mac) == 3, "a listed row before the Remote one")
+check(P.row([(other, false), (mac, true)], macID: mac) == 1, "the Remote row when it is the only one")
+check(P.row([(other, false), (nil, false)], macID: mac) == nil, "no row of another Mac's")
+
+// MARK: On the Mac
+func pend(_ t: Q.Target, _ change: (inout P.Pending) -> Void = { _ in }) -> P.Pending { var p = P.Pending(target: t, macID: mac, since: 100); change(&p); return p }
+let ws: [P.Window] = [.init(id: 1, app: "a", title: "one", minimized: true), .init(id: 2, app: "a", title: "two"), .init(id: 3, app: "a", title: "three"),
+                      .init(id: 4, app: "b", title: "two"), .init(id: 5, app: "c", title: "x", minimized: true)]
+func last(_ app: String, _ title: String) -> P.Recent { .init(app: app, name: app.uppercased(), title: title) }
+func act(_ t: Q.Target, _ s: P.Showing, last l: P.Recent? = nil, now: Double = 101) -> (P.Action, Bool) {
+    let (a, n) = P.decide(pend(t), list: .init(showing: s, windows: ws), last: l, now: now); return (a, n == nil)
+}
+for t in targets {
+    check(act(t, .nothing) == (.none, false), "\(t): waits while nothing streams")
+    check(P.decide(pend(t), list: .init(showing: .desktop, windows: [], locked: true), last: nil, now: 101) == (.none, pend(t)), "\(t): waits while the Mac is locked")
+    check(act(t, .desktop, now: 160.5) == (.none, true), "\(t): over after 60 s")
+    check(act(t, .window(4), now: 99) == (.none, true), "\(t): over when the clock went back")
+}
+check(act(.lastWindow, .desktop, last: last("a", "two"), now: 160) == (.pick(2), true), "not over at 60 s")
+check(act(.desktop, .desktop) == (.none, true) && act(.desktop, .window(2)) == (.desktop, true), "Desktop")
+check(act(.lastWindow, .desktop, last: last("a", "three")) == (.pick(3), true), "last window: by app and title")
+check(act(.lastWindow, .desktop, last: last("a", "gone")) == (.pick(2), true), "last window: its app's first that is open")
+check(act(.lastWindow, .desktop, last: last("a", "one")) == (.pick(2), true), "last window: an open one before the one in the Dock")
+check(act(.lastWindow, .desktop, last: last("c", "gone")) == (.pick(5), true), "last window: from the Dock when it has no other")
+check(act(.lastWindow, .desktop, last: last("d", "two")) == (.none, true), "last window: an app without a window is the Desktop, never another app's window")
+check(act(.lastWindow, .window(4), last: last("d", "two")) == (.desktop, true), "last window gone, another streams: the Desktop")
+check(act(.lastWindow, .desktop) == (.none, true), "no last window: the Desktop")
+check(act(.lastWindow, .window(3), last: last("a", "three")) == (.none, true), "last window: streams already")
+check(act(.app("a"), .desktop) == (.pick(2), true), "an app: its first open window")
+check(act(.app("a"), .desktop, last: last("a", "three")) == (.pick(3), true), "an app: the window watched last")
+check(act(.app("a"), .desktop, last: last("b", "three")) == (.pick(2), true), "an app: another app's title says nothing")
+check(act(.app("a"), .window(2)) == (.none, true), "an app: streams already")
+check(act(.app("z"), .desktop) == (.open("z"), true) && act(.app("z"), .window(2)) == (.open("z"), true), "an app that is closed: opened")
+
+// The Virtual Desktop. A Mac of `stops` whose button steps as the real one does; lists come once a second.
+func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop, returns: Bool = false, lag: Int = 0, refuses: Bool = false,
+          names: Int? = nil, seconds: Int = 40) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {
+    var p: P.Pending? = pend(.virtualDesktop), stop = from, shows = showing, back = returns, steps = 0, desktops = 0, queue: [(Int, () -> Void)] = []
+    for s in 0..<seconds {
+        for q in queue where q.0 <= s { q.1() }
+        queue.removeAll { $0.0 <= s }
+        guard let now = p else { return (steps, desktops, stop, true, s) }
+        let shown = queue.isEmpty ? stop : (names ?? stop)
+        let (a, n) = P.decide(now, list: .init(showing: shows, stops: stops, stop: shown, virtual: virtual, returns: back), last: nil, now: 100 + Double(s))
+        p = n
+        switch a {
+        case .step:
+            steps += 1
+            if refuses { break }
+            queue.append((s + 1 + lag, { if back { back = false } else { stop = stop! % stops! + 1 } }))
+        case .desktop: desktops += 1; queue.append((s + 1 + lag, { shows = .desktop }))
+        case .none: break
+        default: check(false, "the Virtual Desktop asked for \(a)")
+        }
+    }
+    return (steps, desktops, stop, p == nil, seconds)
+}
+check(walk(stops: 3, virtual: 3, from: 3) == (0, 0, 3, true, 1), "started on it: nothing stepped")
+for from in 1...4 { for lag in [0, 3] {
+    let w = walk(stops: 5, virtual: 4, from: from, lag: lag)
+    check(w.steps == 4 - from && w.stop == 4 && w.done, "from stop \(from), lag \(lag): \(w)")
+} }
+check(walk(stops: 3, virtual: 1, from: 2).steps == 2, "round the end of the circle")
+check(walk(stops: 2, virtual: 2, from: 1, lag: 3, names: 1).steps == 1, "one step while the list still names the old stop")
+let odd = walk(stops: 3, virtual: 3, from: 2, lag: 4, names: 1)
+check(odd.steps == 1 && odd.stop == 3, "a list that names another stop while the display is made: no second step: \(odd)")
+let refused = walk(stops: 3, virtual: 3, from: 1, refuses: true)
+check(refused.steps == 1 && refused.done && refused.at == 8, "a step the Mac refuses is the last, given up after 6 s: \(refused)")
+let away = walk(stops: 3, virtual: 3, from: 2, showing: .window(4), lag: 1)
+check(away.desktops == 1 && away.steps == 1 && away.stop == 3, "from a window: the Desktop once, then a step: \(away)")
+let full2 = walk(stops: 3, virtual: 3, from: 2, returns: true, lag: 1)
+check(full2.steps == 2 && full2.stop == 3, "from an app's full screen: back first, once: \(full2)")
+check(walk(stops: 3, virtual: 3, from: 2, returns: true, refuses: true).steps == 1, "a way back the Mac refuses is tried once")
+check(walk(stops: nil, virtual: nil, from: nil) == (0, 0, nil, true, 1), "a Mac with one stop: its Desktop")
+check(walk(stops: 3, virtual: nil, from: 1).steps == 0 && walk(stops: 1, virtual: 1, from: 1).steps == 0 && walk(stops: 3, virtual: 4, from: 1).steps == 0
+      && walk(stops: 3, virtual: 0, from: 1).steps == 0, "no Virtual Desktop among the stops: no step")
+check(walk(stops: 3, virtual: nil, from: 1, showing: .window(4)).desktops == 1, "none, from a window: the Desktop")
+let stuck = P.decide(pend(.virtualDesktop) { $0.steps = 3; $0.expects = 2; $0.stepAt = 100 }, list: .init(showing: .desktop, stops: 3, stop: 2, virtual: 3), last: nil, now: 101)
+check(stuck == (.none, nil), "never more steps than stops")
+
+// MARK: What is remembered
+var m = P.Memory()
+for (i, a) in ["a", "b", "c", "a"].enumerated() { m = P.watching(last(a, "t\(i)"), in: m) }
+check(m.recent.map(\.app) == ["a", "c", "b"] && m.recent.first?.title == "t3", "the latest first, each app once, with its latest title")
+check(P.watching(last("", "x"), in: m) == m && P.watching(last("no id", "x"), in: m) == m, "a window without an app's ID is not one")
+var big = P.Memory(); for i in 0..<12 { big = P.watching(last("a\(i)", ""), in: big) }
+check(big.recent.count == 8 && big.recent.first?.app == "a11", "eight at most, the oldest go")
+m = P.naming(["f", "g"], from: [("f", "Eff"), ("g", "Gee"), ("h", "Aitch")], in: m)
+check(m.names == ["f": "Eff", "g": "Gee"], "the favorites' names alone")
+m = P.naming(["g", "f"], from: [("f", "Eff 2")], in: m)
+check(m.names == ["f": "Eff 2", "g": "Gee"], "a favorite not listed now keeps its name")
+check(P.naming(["f"], from: [], in: m).names == ["f": "Eff 2"], "one no longer a favorite goes")
+check(P.apps(favorites: ["g", "x", "f"], memory: m).map(\.id) == ["g", "f", "a", "c", "b"], "favorites in their order, then the latest; one without a name waits")
+check(P.apps(favorites: ["a", "g"], memory: m).map(\.id) == ["g", "c", "b"], "a favorite watched before is not doubled")
+check(P.apps(favorites: [], memory: big).count == 8, "eight on the shelf")
+check(!P.apps(favorites: [], memory: m).contains { $0.name.hasPrefix("t") }, "no title on the shelf")
+
+print("quick-open: \(passes) passed, \(fails) failed")
+exit(fails == 0 ? 0 : 1)

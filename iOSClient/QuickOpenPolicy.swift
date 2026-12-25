@@ -1,0 +1,190 @@
+import Foundation
+
+/// What the app does with a quick launch (QuickOpen.Request), pure: which Mac it may go to and how it gets there (`begin`),
+/// what it asks of the Mac at each of its window lists (`decide`), and what this device remembers of a Mac for it (`Memory`).
+/// StreamClient+QuickOpen carries it out. Checked by Tests/checks/quick-open.
+///
+/// It does only what the person's own taps would: the Mac's row on the connect screen (so the same key is asked for, the same
+/// words show, and an unpaired or refused Mac is never dialled), then a thumbnail, an app in the Apps list or the Desktop
+/// button. Anything the person taps meanwhile ends it.
+enum QuickOpenPolicy {
+    // MARK: - To the Mac
+
+    enum Begin: Equatable {
+        /// A Mac not saved here, or one that has to be paired again: Sill is in front, on what it showed.
+        case nothing
+        /// Connected to that Mac already.
+        case here
+        /// Its row dialled as soon as the connect screen lists it.
+        case connect
+        /// The same, after the session with another Mac has ended.
+        case leaveFirst
+    }
+
+    /// `usable`: saved on this device, its key known and not refused. `pairing`: a pairing is under way or waits for the
+    /// person, which a tap from outside must not take away. `session`: the connected Mac's ID (nil: none, or one not saved).
+    static func begin(usable: Bool, pairing: Bool, connected: Bool, session: String?, macID: String) -> Begin {
+        guard usable, !pairing else { return .nothing }
+        guard connected else { return .connect }
+        return session == macID ? .here : .leaveFirst
+    }
+
+    /// The Mac's row to dial: one a browser lists before the Remote one, which comes only once the network had its say.
+    static func row(_ rows: [(macID: String?, remote: Bool)], macID: String) -> Int? {
+        rows.firstIndex { $0.macID == macID && !$0.remote } ?? rows.firstIndex { $0.macID == macID }
+    }
+
+    // MARK: - On the Mac
+
+    enum Showing: Equatable { case nothing, desktop, window(UInt32) }
+
+    struct Window: Equatable {
+        var id: UInt32
+        var app: String
+        var title: String
+        var minimized = false
+    }
+
+    /// The facts of a window list the rule reads: what streams, the windows, the Desktop's stops (`stops`, the one shown and
+    /// the Virtual Desktop's, from 1), whether the Desktop button first comes back from an app in full screen, and whether the
+    /// Mac is locked.
+    struct List: Equatable {
+        var showing: Showing
+        var windows: [Window] = []
+        var stops: Int?
+        var stop: Int?
+        var virtual: Int?
+        var returns = false
+        var locked = false
+    }
+
+    /// A quick launch under way. Times are seconds of the system's uptime.
+    struct Pending: Equatable {
+        var target: QuickOpen.Target
+        var macID: String
+        var since: Double
+        /// Its Mac's row was dialled.
+        var dialled = false
+        /// The Desktop button's steps sent, the stop the last one goes to and when it went.
+        var steps = 0
+        var expects: Int?
+        var stepAt: Double = 0
+        var cameBack = false
+    }
+
+    enum Action: Equatable {
+        case none
+        /// The Desktop asked for.
+        case desktop
+        /// A window's thumbnail, as tapped.
+        case pick(UInt32)
+        /// An app, as tapped in the Apps list.
+        case open(String)
+        /// The Desktop button, as tapped while the Desktop streams.
+        case step
+    }
+
+    /// A tap that has not come to its Mac's Desktop by now is over, so nothing changes under the person later.
+    static let lasts = 60.0
+    /// A step the Mac has not shown by now is the last: the Mac refused it, or its display does not come.
+    static let stepLasts = 6.0
+
+    static func expired(_ p: Pending, now: Double) -> Bool { now < p.since || now - p.since > lasts }
+
+    /// What to ask at this list, and what is still to do after it (nil: done). Nothing before something streams: the device
+    /// starts on the Desktop by itself (DiscoveryPolicy.autoDesktop), and a request between would race it. Nothing on a
+    /// locked Mac, whose list has no windows.
+    static func decide(_ pending: Pending, list: List, last: Recent?, now: Double) -> (action: Action, next: Pending?) {
+        guard !expired(pending, now: now) else { return (.none, nil) }
+        guard list.showing != .nothing, !list.locked else { return (.none, pending) }
+        let toDesktop: Action = list.showing == .desktop ? .none : .desktop
+        switch pending.target {
+        case .desktop:
+            return (toDesktop, nil)
+        case .lastWindow:
+            guard let last, let id = window(of: last.app, title: last.title, in: list.windows) else { return (toDesktop, nil) }
+            return (list.showing == .window(id) ? .none : .pick(id), nil)
+        case .app(let app):
+            guard let id = window(of: app, title: last?.app == app ? last?.title : nil, in: list.windows) else { return (.open(app), nil) }
+            return (list.showing == .window(id) ? .none : .pick(id), nil)
+        case .virtualDesktop:
+            return toVirtual(pending, list: list, now: now)
+        }
+    }
+
+    /// The Desktop button's steps to the Virtual Desktop, each after the Mac shows the one before. A Mac whose Virtual Desktop
+    /// this device starts on (its hello asked) shows it at the first list, and nothing is stepped.
+    private static func toVirtual(_ pending: Pending, list: List, now: Double) -> (Action, Pending?) {
+        var p = pending
+        guard let stops = list.stops, stops >= 2, let virtual = list.virtual, (1...stops).contains(virtual) else {
+            return (list.showing == .desktop ? .none : .desktop, nil)
+        }
+        guard list.showing == .desktop else {
+            // The Desktop once; a list still from before it changes nothing.
+            if p.expects != nil { return (.none, now - p.stepAt > stepLasts ? nil : p) }
+            p.expects = 0
+            p.stepAt = now
+            return (.desktop, p)
+        }
+        if p.expects == 0 { p.expects = nil }
+        if list.returns {
+            // In an app's full screen the button first comes back from it.
+            guard !p.cameBack else { return (.none, now - p.stepAt > stepLasts ? nil : p) }
+            p.cameBack = true
+            p.stepAt = now
+            return (.step, p)
+        }
+        guard let stop = list.stop, (1...stops).contains(stop) else { return (.none, p) }
+        if stop == virtual { return (.none, nil) }
+        if let expects = p.expects, expects != stop { return (.none, now - p.stepAt > stepLasts ? nil : p) }
+        guard p.steps < stops else { return (.none, nil) }
+        p.steps += 1
+        p.expects = stop % stops + 1
+        p.stepAt = now
+        return (.step, p)
+    }
+
+    /// The app's window with that title, else its first; one in the Mac's Dock only when it has no other.
+    static func window(of app: String, title: String?, in windows: [Window]) -> UInt32? {
+        let its = windows.filter { $0.app == app }
+        let open = its.filter { !$0.minimized }
+        return (open.first { $0.title == title } ?? open.first ?? its.first { $0.title == title } ?? its.first)?.id
+    }
+
+    // MARK: - What this device remembers
+
+    /// An app watched on a Mac, with the title of its window watched last. The title never leaves the app.
+    struct Recent: Codable, Equatable {
+        var app: String
+        var name: String
+        var title: String
+    }
+
+    /// Of one Mac: the apps watched, the latest first, and the names of its favorites, which are kept by ID alone.
+    struct Memory: Codable, Equatable {
+        var recent: [Recent] = []
+        var names: [String: String] = [:]
+    }
+
+    static func watching(_ window: Recent, in memory: Memory) -> Memory {
+        guard QuickOpen.isAppID(window.app) else { return memory }
+        var next = memory
+        next.recent = Array(([window] + memory.recent.filter { $0.app != window.app }).prefix(QuickOpen.appCap))
+        return next
+    }
+
+    /// The favorites' names from the Mac's own list; one it does not list now (its disk is away) keeps the name it had.
+    static func naming(_ favorites: [String], from apps: [(id: String, name: String)], in memory: Memory) -> Memory {
+        let listed = Dictionary(apps.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        var next = memory
+        next.names = favorites.reduce(into: [:]) { $0[$1] = listed[$1] ?? memory.names[$1] }
+        return next
+    }
+
+    /// A Mac's apps for the shelf: the favorites in the person's order, then the ones watched last. Without the titles.
+    static func apps(favorites: [String], memory: Memory) -> [QuickOpen.App] {
+        let chosen = favorites.compactMap { id in memory.names[id].map { QuickOpen.App(id: id, name: $0) } }
+        let rest = memory.recent.filter { !favorites.contains($0.app) }.map { QuickOpen.App(id: $0.app, name: $0.name) }
+        return Array((chosen + rest).prefix(QuickOpen.appCap))
+    }
+}

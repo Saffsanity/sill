@@ -1,0 +1,219 @@
+import Foundation
+import StreamProtocol
+
+// Quick launch on the app's side (QuickOpen, QuickOpenPolicy): a request taken from a link or an App Intent, carried out by
+// the taps the person would make themselves, and the shelf the widgets will read. Main thread.
+//
+// Asleep until Sill has its App Group: without the entitlement `QuickOpenShelf.file` is nil, so no shelf and no pass are made,
+// no link counts, and nothing is remembered of what is watched.
+
+/// Where the shelf is, in the App Group's container, and this device's own memory of the Macs, in the app's.
+enum QuickOpenShelf {
+    static let group = "group.me.saffer.sill"
+
+    /// Nil without the App Group.
+    static let file: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
+        .appendingPathComponent("QuickOpen", isDirectory: true).appendingPathComponent("shelf.json")
+    /// The apps watched, with their windows' titles: the app's own folder, unreadable while the device is locked.
+    static let memoryFile = SillDocuments.support.appendingPathComponent("Sill/QuickOpen", isDirectory: true).appendingPathComponent("memory.json")
+
+    enum Read { case none, unreadable, data(Data) }
+
+    /// A file that is there and cannot be read (the device is locked) is not one that is missing: nothing is written over it.
+    static func read(_ file: URL) -> Read {
+        guard FileManager.default.fileExists(atPath: file.path) else { return .none }
+        return (try? Data(contentsOf: file)).map(Read.data) ?? .unreadable
+    }
+
+    /// Never in a backup: the pass is this device's alone, and the rest is made again.
+    static func write(_ data: Data, to file: URL, protection: FileProtectionType) {
+        var folder = file.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: protection])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
+            try data.write(to: file, options: [.atomic, protection == .complete ? .completeFileProtection : .completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            #if DEBUG
+            print("quick open: \(file.lastPathComponent) not written: \(error.localizedDescription)")
+            #endif
+        }
+    }
+}
+
+extension StreamClient {
+    // MARK: - A request
+
+    /// A `sill://open` link. Only one of this device's own widgets' counts (QuickOpen.request); any other does nothing.
+    func quickOpen(link url: URL) {
+        guard let file = QuickOpenShelf.file, case .data(let data) = QuickOpenShelf.read(file),
+              let request = QuickOpen.request(from: url, pass: QuickOpen.decode(data)?.pass) else {
+            #if DEBUG
+            print("quick open: a link that is not this device's own: ignored")
+            #endif
+            return
+        }
+        quickOpen(request)
+    }
+
+    /// Goes to the request's Mac as a tap on its row would, and opens what it names there.
+    func quickOpen(_ request: QuickOpen.Request) {
+        let saved = savedMac(request.macID)
+        let usable = saved.map { $0.revoked != true && $0.newKey != true && $0.fingerprintData != nil } ?? false
+        var busy = pendingLink != nil || homeAsk != nil
+        if case .working = pairing { busy = true }
+        let begin = QuickOpenPolicy.begin(usable: usable, pairing: busy, connected: connected, session: session?.macID, macID: request.macID)
+        #if DEBUG
+        print("quick open: \(request.target) on \(request.macID): \(begin)")
+        #endif
+        let pending = QuickOpenPolicy.Pending(target: request.target, macID: request.macID, since: ProcessInfo.processInfo.systemUptime)
+        switch begin {
+        case .nothing:
+            return
+        case .here:
+            quickOpening = pending
+            quickOpenList()
+        case .connect:
+            reconnect = nil
+            quickOpening = pending
+            continueQuickOpen()
+        case .leaveFirst:
+            disconnect()                // which ends any quick launch before this one
+            quickOpening = pending
+            continueQuickOpen()         // `finishDisconnect` calls it again when the session is over
+        }
+    }
+
+    /// Dials the Mac's row once the connect screen lists it (within DiscoveryPolicy.networkFirst: a Remote row at the latest).
+    func continueQuickOpen() {
+        guard var pending = quickOpening, !pending.dialled, !connected else { return }
+        guard !QuickOpenPolicy.expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; return }
+        guard let at = QuickOpenPolicy.row(macs.map { (macID: $0.savedID, remote: $0.route == .remote) }, macID: pending.macID) else { return }
+        let row = macs[at]
+        // Pinned to its key or not at all. A row that would ask to pair, or say to update, is the person's to tap.
+        guard row.route == .remote || homeDecision(row, macID: pending.macID, tap: true) == .pinned else { quickOpening = nil; return }
+        pending.dialled = true
+        quickOpening = pending
+        connect(to: row, quick: true)
+    }
+
+    /// The person did something themselves: what a quick launch still had to do is dropped.
+    func endQuickOpen() {
+        guard quickOpening != nil, !quickOpenActs else { return }
+        quickOpening = nil
+    }
+
+    /// The next thing a quick launch asks of its Mac, at a window list. True when it asked for a source.
+    @discardableResult
+    func quickOpenList() -> Bool {
+        guard let pending = quickOpening, connected, session?.macID == pending.macID else { return false }
+        let showing: QuickOpenPolicy.Showing
+        switch active {
+        case .none: showing = .nothing
+        case .desktop: showing = .desktop
+        case .window(let id): showing = .window(id)
+        }
+        let list = QuickOpenPolicy.List(
+            showing: showing,
+            windows: windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) },
+            stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked)
+        let last = quickMemory()?[pending.macID]?.recent.first
+        let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
+        quickOpening = next
+        guard action != .none else { return false }
+        #if DEBUG
+        print("quick open: \(action)\(next == nil ? ", done" : "")")
+        #endif
+        quickOpenActs = true
+        defer { quickOpenActs = false }
+        switch action {
+        case .none: break
+        case .desktop: select(.desktop)
+        case .pick(let id): pick(window: id)
+        case .open(let app): if bringsToDesktop { bringToDesktop(app: app) } else { launch(bundleID: app) }
+        case .step: tapDesktop()
+        }
+        return true
+    }
+
+    /// Whether the connection about to be made asks its Mac to start on the Virtual Desktop (Hello.desktopStart), whatever
+    /// this device's own switch says.
+    var quickOpenStartsOnVirtual: Bool { quickOpening?.dialled == true && quickOpening?.target == .virtualDesktop }
+
+    // MARK: - What it remembers, and the shelf
+
+    /// Each saved Mac's memory; nil while there is no App Group, or while the file cannot be read.
+    private func quickMemory() -> [String: QuickOpenPolicy.Memory]? {
+        guard QuickOpenShelf.file != nil, !savedMacsSeeded else { return nil }
+        if let kept = quickMemories { return kept }
+        switch QuickOpenShelf.read(QuickOpenShelf.memoryFile) {
+        case .unreadable: return nil
+        case .none: quickMemories = [:]
+        case .data(let data): quickMemories = (try? JSONDecoder().decode([String: QuickOpenPolicy.Memory].self, from: data)) ?? [:]
+        }
+        return quickMemories
+    }
+
+    /// The window that streams, and the favorites' names, as the connected saved Mac has them now.
+    func rememberForQuickOpen() {
+        guard let id = session?.macID, savedMac(id) != nil, let all = quickMemory() else { return }
+        let before = all[id] ?? .init()
+        var memory = before
+        if case .window(let window) = active, let w = windows.first(where: { $0.id == window }) {
+            memory = QuickOpenPolicy.watching(.init(app: w.bundleID, name: w.appName, title: w.title), in: memory)
+        }
+        if !apps.isEmpty { memory = QuickOpenPolicy.naming(favorites, from: apps.map { (id: $0.bundleID, name: $0.name) }, in: memory) }
+        guard memory != before else { return }
+        storeQuickMemory(all.merging([id: memory]) { $1 })
+        publishQuickOpenShelf()
+    }
+
+    private func storeQuickMemory(_ next: [String: QuickOpenPolicy.Memory]) {
+        quickMemories = next
+        guard let data = try? JSONEncoder().encode(next) else { return }
+        QuickOpenShelf.write(data, to: QuickOpenShelf.memoryFile, protection: .complete)
+    }
+
+    /// The shelf written when it changed: the saved Macs, a name or a favorite changed, another app watched, a Mac used. Macs
+    /// no longer saved leave the shelf and the memory. (The widgets, once there are any, are told to read it again here.)
+    func publishQuickOpenShelf() {
+        guard let file = QuickOpenShelf.file, let all = quickMemory() else { return }
+        let old: QuickOpen.Shelf?
+        switch QuickOpenShelf.read(file) {
+        case .unreadable: return
+        case .none: old = nil
+        case .data(let data): old = QuickOpen.decode(data)
+        }
+        let saved = Set(savedMacs.map(\.macID))
+        let kept = all.filter { saved.contains($0.key) }
+        if kept.count != all.count { storeQuickMemory(kept) }
+        let macs = savedMacs.map { mac in
+            QuickOpen.Mac(id: mac.macID, name: displayName(mac.macID),
+                          apps: QuickOpenPolicy.apps(favorites: FavoriteApps.list(favoriteApps, id: mac.macID, name: mac.name), memory: kept[mac.macID] ?? .init()))
+        }
+        let last = savedMacs.filter { $0.lastConnectedAt != nil }.max { $0.lastConnectedAt! < $1.lastConnectedAt! }?.macID
+        guard let shelf = QuickOpen.shelf(pass: old?.pass ?? QuickOpen.newPass(), macs: macs, last: last), shelf != old,
+              let data = QuickOpen.encode(shelf) else { return }
+        // Readable after the first unlock: widgets are drawn on a locked device.
+        QuickOpenShelf.write(data, to: file, protection: .completeUntilFirstUserAuthentication)
+    }
+
+    #if DEBUG
+    /// `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>`: a quick launch at launch, without a widget.
+    func quickOpenFromLaunchArgument() {
+        guard let raw = UserDefaults.standard.string(forKey: "SillQuickOpen") else { return }
+        let parts = raw.split(separator: ",", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let macID = parts[0] == "first" ? savedMacs.first?.macID : parts[0] else { return }
+        let target: QuickOpen.Target
+        switch parts[1] {
+        case "desktop": target = .desktop
+        case "virtual": target = .virtualDesktop
+        case "last": target = .lastWindow
+        case let app where app.hasPrefix("app:"): target = .app(String(app.dropFirst(4)))
+        default: return
+        }
+        quickOpen(.init(macID: macID, target: target))
+    }
+    #endif
+}

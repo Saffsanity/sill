@@ -203,8 +203,8 @@ device keeps working with Macs from the first public build on, or each says why
   `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
   nothing. A later generation says 2 in both places.
 - Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
-  `desktopStart` (1: the device's own switch is on as it connects; left out while it is off, and on a connection a running
-  session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
+  `desktopStart` (1: the device's own switch is on as it connects, or a quick launch goes to the Virtual Desktop,
+  QuickOpenPolicy; left out otherwise, and on a connection a running session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
   nothing streams yet), in every list, a locked Mac's too. No kind of its own: the device asks for the Desktop as always
   (kind 6). A host before it skips the hello's key and starts the device on the main display; a device before it never
   sends it. A device whose Mac does not say it shows the switch dimmed. The device's button may count its stops from the

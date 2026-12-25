@@ -234,6 +234,7 @@ extension StreamClient {
         for macID in macGroups.keys where !kept.contains(macID) { setGroup(nil, for: macID) }
         storeNicknames(MacTitles.pruned(macNicknames, saved: kept))
         UnlockPasswordStore.keepOnly(savedMacs: kept)       // a Mac no longer saved keeps no password
+        publishQuickOpenShelf()
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -397,6 +398,7 @@ extension StreamClient {
             savedMacs = []
             persistSavedMacs()
         }
+        publishQuickOpenShelf()     // for a device that paired before there was one
         #if DEBUG
         let d = UserDefaults.standard
         if let url = d.string(forKey: "SillPairURL") {
@@ -981,6 +983,7 @@ extension StreamClient {
     /// A tap on a saved Mac's network row menu: Connect Remotely, a remote dial at home, to test
     /// the VPN path.
     func connectRemotely(_ macID: String) {
+        endQuickOpen()
         reconnect = nil
         dialSaved(macID, why: .connectRemotely)
     }
@@ -1073,6 +1076,7 @@ extension StreamClient {
         // says so (StreamClient+Files).
         if url.isFileURL { fileShared(url); return }
         guard url.scheme?.lowercased() == "sill" else { return }
+        if QuickOpen.isLink(url) { quickOpen(link: url); return }
         switch PairLink.parse(url.absoluteString) {
         case .success(let link):
             pendingLink = link

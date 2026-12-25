@@ -197,6 +197,11 @@ final class StreamClient: ObservableObject {
     /// The ask a tap on a row that pairs first made, and what the Mac answered; the home card
     /// follows it.
     @Published var homeAsk: HomeAsk?
+
+    /// A quick launch under way, whether it is what taps now, and what is remembered for it (StreamClient+QuickOpen).
+    var quickOpening: QuickOpenPolicy.Pending?
+    var quickOpenActs = false
+    var quickMemories: [String: QuickOpenPolicy.Memory]?
     /// The home door's pairing dial in flight (an ask, or a proof): one at a time.
     var homeDialer: HomeDialer?
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
@@ -2336,6 +2341,7 @@ final class StreamClient: ObservableObject {
         moveToNetworkIfListed()
         followBestPath()
         moveHomeIfListed()
+        continueQuickOpen()
     }
 
     /// The rows, each with the endpoint of the browser that listed it: a network row always the
@@ -2610,7 +2616,9 @@ final class StreamClient: ObservableObject {
     /// that says "Wired" is dialled over its wired interface first (`wiredDial`); a Remote row dials
     /// the saved Mac's addresses through the remote door. At home the row's door decides the rest
     /// (`dial`): a pinned session, the ask, a session on an open door, a plain one, or nothing.
-    func connect(to mac: FoundMac) {
+    /// `quick`: a quick launch's own dial, not the person's tap, which ends one.
+    func connect(to mac: FoundMac, quick: Bool = false) {
+        if !quick { endQuickOpen() }
         #if DEBUG
         if mockDiscovery {
             switch mac.route {
@@ -3093,10 +3101,11 @@ final class StreamClient: ObservableObject {
     /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
     /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
     /// `hdr`: this device's screen shows HDR (HDRScreen), so a Mac may send it a 10-bit picture.
-    static func helloPayload(pinned: Bool, starts: Bool = true) -> Data {
+    /// `virtual`: a quick launch goes to the Virtual Desktop, so the connection asks as if that switch were on.
+    static func helloPayload(pinned: Bool, starts: Bool = true, virtual: Bool = false) -> Data {
         var hello = helloBase
         if HDRScreen.shows { hello.hdr = HDRWire.generation }
-        if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
+        if starts, virtual || startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
@@ -3112,7 +3121,7 @@ final class StreamClient: ObservableObject {
     /// winner before it becomes the session's (`adopt`). Never on a pairing connection, whose one
     /// message is kind 19. Older Macs skip it. Any thread.
     private func sendHello(on c: NWConnection, pinned: Bool, starts: Bool = true) {
-        let payload = Self.helloPayload(pinned: pinned, starts: starts)
+        let payload = Self.helloPayload(pinned: pinned, starts: starts, virtual: starts && quickOpenStartsOnVirtual)
         let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         c.send(content: message.serialized(), completion: .contentProcessed { _ in })
         #if DEBUG
@@ -4558,6 +4567,7 @@ final class StreamClient: ObservableObject {
     /// meanwhile the stream screen stays, and a second tap does nothing. A Mac from before kind 44 skips
     /// the ask: its picture is the keyframe kept, 300 ms later.
     func disconnect() {
+        endQuickOpen()
         guard freshPictureWait == nil else { return }
         switch freshPictureOnLeaving() {
         case .stored:
@@ -4578,6 +4588,7 @@ final class StreamClient: ObservableObject {
         c?.cancel()
         tearDown(status: Self.lookingOnNetwork)
         updateDiscovery()
+        continueQuickOpen()     // a quick launch to another Mac waited for this one's end
     }
 
     /// Disconnect waiting for its keyframe (`waitForFreshKeyframe`): the wait's token. Main thread.
@@ -4946,6 +4957,7 @@ final class StreamClient: ObservableObject {
     /// The person's pick (a thumbnail, Desktop, the Apps list): the host streams this source and
     /// answers with a fresh window list. It counts for the tour as something happening.
     func select(_ source: StreamSource) {
+        endQuickOpen()
         noteAction()
         request(source)
     }
@@ -4955,6 +4967,7 @@ final class StreamClient: ObservableObject {
     /// Only the button: this device's own Desktop requests and a gesture's go through `select`, so nothing
     /// steps by itself. VoiceOver says where a step lands once the Mac's list shows it.
     func tapDesktop() {
+        endQuickOpen()
         // Back from an app in the Mac's full screen, which streams or shows on the Desktop: only the button says so, never a
         // pick of the Desktop (one before a swipe must leave the Mac where it is). No step, so nothing is kept on the button.
         if hostDesktopReturns {
@@ -5162,6 +5175,7 @@ final class StreamClient: ObservableObject {
     func bringToDesktop(window: UInt32? = nil, app: String? = nil) {
         let fill = UserDefaults.standard.object(forKey: DesktopPick.fillKey) as? Bool ?? DesktopPick.fillDefaultOn
         guard let payload = BringToDesktop(window: window, app: app, fill: fill).checked() else { return }
+        endQuickOpen()
         noteAction()
         choicesSent += 1   // the host changes what streams: a choice, like a pick
         onCaretMayMove?()
@@ -5170,6 +5184,7 @@ final class StreamClient: ObservableObject {
 
     /// Ask the host to launch an installed app; the host selects its first window itself.
     func launch(bundleID: String) {
+        endQuickOpen()
         noteAction()
         choicesSent += 1   // the host picks the launched app's window: a choice, like a pick
         onCaretMayMove?()
@@ -5230,6 +5245,7 @@ final class StreamClient: ObservableObject {
     /// `byPerson` false: the device's own input (its pointer's move to a new frame's middle), which
     /// the device's auto-lock hold does not count as the person's use.
     private func sendInput(_ event: InputEvent, byPerson: Bool) {
+        if byPerson, !macLocked { endQuickOpen() }      // typed at the Mac's lock screen, it is on the way there
         // A two-finger pinch or turn for the Mac goes only to a Mac whose window list says it takes it
         // (`pinch`, PinchRouting): an older Mac could not decode it. The surfaces ask first; this is the last word.
         switch event {
@@ -5908,6 +5924,9 @@ final class StreamClient: ObservableObject {
                         return
                     }
                 }
+                // A quick launch's next request (QuickOpenPolicy), which waits for the Desktop below to stream first.
+                self.rememberForQuickOpen()
+                if self.quickOpenList() { return }
                 // The device starts on the Desktop, never on an empty panel (DiscoveryPolicy.autoDesktop):
                 // on the first list of a connection, again when the Mac stopped the Desktop it streamed
                 // (its capture stopped: issue #69), and when the window being watched has closed. Not
@@ -5966,7 +5985,7 @@ final class StreamClient: ObservableObject {
             DispatchQueue.main.async { self.icons[bundleID] = image }
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
-            DispatchQueue.main.async { self.apps = apps }
+            DispatchQueue.main.async { self.apps = apps; self.rememberForQuickOpen() }
         case .appDates:
             // The Mac's answer to the Apps list's ask (`askForAppDates`).
             guard let answer = AppDates.read(data) else { return }

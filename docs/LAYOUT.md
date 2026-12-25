@@ -1834,7 +1834,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
   and this device's favorites are `AppsList`, `AppSort` and `FavoriteApps` (AppsList.swift, pure,
-  `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; layout
+  `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; quick launch, for the widgets and the
+  Control Center button to come, is `QuickOpen` (QuickOpen.swift: the `sill://open` link with its pass, the shelf in the
+  App Group; Foundation alone, for an extension too), `QuickOpenPolicy` (pure: which Mac, what it asks there, what is
+  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift, asleep without the App Group; layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`

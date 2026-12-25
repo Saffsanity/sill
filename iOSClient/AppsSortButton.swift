@@ -92,6 +92,8 @@ extension StreamClient {
         guard next != favoriteApps else { return }
         favoriteApps = next
         UserDefaults.standard.set(next, forKey: FavoriteApps.key)
+        rememberForQuickOpen()
+        publishQuickOpenShelf()
     }
 
     /// Asks the Mac for a date of its apps (kind 63), while the Apps list is open and sorted by it (`AppSort.asks`).

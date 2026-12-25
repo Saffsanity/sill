@@ -1,0 +1,37 @@
+"""What the sources around quick launch must keep to, which no compiled check sees. usage: rules.py [ROOT]"""
+import os, re, sys
+root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+def read(p): return open(os.path.join(root, "iOSClient", p), encoding="utf-8").read()
+def code(t): return "\n".join(re.sub(r"(^|\s)//.*", "", l) for l in t.split("\n"))
+def body(t, head):
+    i = t.index(head); return t[i:t.index("\n    }\n", i)]
+shared, policy, wiring = code(read("QuickOpen.swift")), code(read("QuickOpenPolicy.swift")), code(read("StreamClient+QuickOpen.swift"))
+remote, client = code(read("StreamClient+Remote.swift")), code(read("StreamClient.swift"))
+rules = []
+def rule(ok, name): rules.append(bool(ok)); print(("ok   " if ok else "FAIL ") + name)
+
+rule(re.findall(r"^import (\w+)", shared, re.M) == ["Foundation"] and re.findall(r"^import (\w+)", policy, re.M) == ["Foundation"],
+     "the shared file and the rule import Foundation alone")
+keys = r"DeviceIdentity|SecItem|kSec|UnlockPasswordStore|recognitionKey|addresses|macPreviews"
+rule(not re.search(keys, shared + policy + wiring), "no key, password, address or picture in quick launch's files")
+opened = body(remote, "func handleOpenURL(")
+rule("if QuickOpen.isLink(url) { quickOpen(link: url); return }" in opened and opened.index("QuickOpen.isLink") < opened.index("PairLink.parse"),
+     "a quick launch's link is taken before the pairing link's reader")
+link = body(wiring, "func quickOpen(link url: URL)")
+rule("QuickOpen.request(from: url, pass: QuickOpen.decode(data)?.pass) else" in link and link.count("quickOpen(request)") == 1,
+     "a link counts only with the shelf's own pass")
+go = body(wiring, "func continueQuickOpen()")
+rule("guard row.route == .remote || homeDecision(row, macID: pending.macID, tap: true) == .pinned else { quickOpening = nil; return }" in go
+     and wiring.count("connect(to:") == 1 and "dialSaved(" not in wiring and "dialRow(" not in wiring, "only a saved Mac's row is dialled, pinned to its key")
+begin = body(wiring, "func quickOpen(_ request:")
+rule("$0.revoked != true && $0.newKey != true && $0.fingerprintData != nil" in begin, "a Mac that must be paired again is not usable")
+for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",
+             "private func sendInput(_ event: InputEvent, byPerson"):
+    rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
+rule("endQuickOpen()" in body(remote, "func connectRemotely("), "Connect Remotely ends it too")
+rule("containerURL(forSecurityApplicationGroupIdentifier: group)?" in wiring and wiring.count("guard QuickOpenShelf.file != nil") == 1
+     and "guard let file = QuickOpenShelf.file, let all" in wiring, "asleep without the App Group")
+rule("protection: .complete)" in wiring and "to: QuickOpenShelf.memoryFile, protection: .complete)" in wiring, "the windows' titles are unreadable while the device is locked")
+rule("isExcludedFromBackup = true" in wiring, "the pass is in no backup")
+print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")
+sys.exit(0 if all(rules) else 1)
