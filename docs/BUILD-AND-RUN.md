@@ -499,17 +499,11 @@ Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when 
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
 stick pushed and A and RT held, `2` the D-pad up right and R3, `3` a finger on its trackpad, with the console saying which view a
 touch on each control and on the trackpad reaches, `4` one just landed there, its light halfway out; `-SillTouchPadPane drawn` the
-<<<<<<< HEAD
 trackpad's pane as iOS 17 to 25 draw it, on an iOS with Liquid Glass; `-SillTouchPadGlass 1` the whole controller in the system's
 Liquid Glass, a trial (iOS 26 on; docs/game-controller-plan.md §10, "Measuring it"): with either drawing and Stats for Nerds on, a Debug build writes
 `touch pad trial: …` once a minute on the console and to its Library/Caches/touch-pad-trial.txt; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
-caps instead of buttons of their own; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`
-why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
-=======
-trackpad's pane as iOS 17 to 25 draw it, on an iOS with Liquid Glass; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
 caps instead of buttons of their own; `-SillTouchPadNote on|off|notReady|unpaired|full|locked|offConsole|update`
 `on` games have it, so nothing is said; the others why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
->>>>>>> b6b21e5010368dddfb05a87fd4e1b710d2158396
 how low it goes on its side, `row` without it; `-SillPadDemo 1` a controller of GameController's own making connected and
 held, with `-Sill.gameController 1`; a Debug build says every controller event on the console, "controller: …"; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
