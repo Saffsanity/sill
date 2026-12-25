@@ -335,6 +335,8 @@ final class WindowCatalog {
     /// mergedSwaps). The coordinator takes the streamed window's (`followTabSwap`).
     private var lastTabs: [CatalogWindows.Tab] = []
     var tabSwaps: [CGWindowID: CGWindowID] = [:]
+    /// The window a device watches on its way out of the Mac's full screen, and what macOS shows in its place meanwhile.
+    private(set) var fullScreenExit = FullScreenExit()
 
     /// The MacBook's own screen in points, as the last look that saw it had it, kept in the preferences so a relaunch
     /// with the lid already closed still knows it (#200's). Sill's display for a Mac with no working screen is the
@@ -577,7 +579,9 @@ final class WindowCatalog {
             if thumbnailsWanted && !withholding { await refreshThumbnails() }
             if Task.isCancelled { break }
             if passOwed { continue }
-            let nap = Task { _ = try? await Task.sleep(for: Self.pollInterval) }
+            // The watched window is on its way out of the Mac's full screen: looked for sooner (FullScreenExit).
+            let soon = fullScreenExit.looksSoon(now: ProcessInfo.processInfo.systemUptime)
+            let nap = Task { _ = try? await Task.sleep(for: soon ? .seconds(FullScreenExit.look) : Self.pollInterval) }
             sleeper = nap
             await nap.value
             if sleeper == nap { sleeper = nil }
@@ -619,7 +623,13 @@ final class WindowCatalog {
         let onScreen = Set(currentTabs.map(\.id))
         // One minimized is still its own window, none another took the place of.
         let marked = spaces?.minimized ?? []
-        let swaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
+        let seenSwaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
+        // What takes the place of a window in full screen is macOS's own window for its slide until it stays (FullScreenExit).
+        // Kept once this look is applied, below: a newer one may land during the awaits.
+        let now = ProcessInfo.processInfo.systemUptime
+        let wasFullScreen = Set(fullScreen.keys)
+        var exit = fullScreenExit
+        let swaps = exit.sift(seenSwaps, fullScreen: wasFullScreen, onScreen: onScreen, titled: Set(shown.filter { !$0.untitled }.map(\.id)), now: now)
         // The staged window, if the on-screen list dropped it without another tab of its window taking its
         // place, in this look or one the coordinator has not followed yet (#366): one extra
         // SCShareableContent call per poll, and only then. Fetched before the sequence check so its await
@@ -634,10 +644,11 @@ final class WindowCatalog {
         // is in full screen or the window a device watches is in a Space that does not show.
         let asksForAll = spaces.map { CatalogWindows.asksForAll(onScreen: shownIDs, spaces: $0, covered: covered, streaming: activeWindowID) }
             ?? CatalogWindows.asksForAll(onScreen: shownIDs, all: Self.everyWindow(), displays: displays)
+        let asksForLeaving = exit.asks(watched: activeWindowID, fullScreen: wasFullScreen, onScreen: shownIDs)
         let asksForMinimized = CatalogWindows.asksForAll(minimized: marked, asked: minimizedAsked)
         var every: [SCWindow] = []
         var sawEvery = false
-        if staged != nil || asksForAll || asksForMinimized {
+        if staged != nil || asksForAll || asksForLeaving || asksForMinimized {
             if let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3) {
                 every = all.windows
                 sawEvery = true
@@ -683,6 +694,25 @@ final class WindowCatalog {
         visible += every.filter { look.away.contains($0.windowID) && !listed.contains($0.windowID) }
         fullScreen = look.fullScreen
         away = look.away.subtracting(listed)
+        // The watched window, off every list as it leaves full screen: listed still, as one no screen shows.
+        for (old, held) in exit.owed where fullScreenExit.owed[old]?.to != held.to {
+            let app = content.windows.first { $0.windowID == held.to }?.owningApplication?.applicationName ?? "an app"
+            print(FullScreenExit.notATab(app: app, window: old, by: held.to, titled: held.titled))
+        }
+        let hidden = exit.hidden
+        visible.removeAll { hidden.contains($0.windowID) }
+        let watched = activeWindowID
+        let leaver = watched.flatMap { id in every.first { $0.windowID == id } ?? windows.first { $0.windowID == id } }
+        let (keeps, said) = exit.follow(watched: watched, listed: watched.map { id in marked.contains(id) || visible.contains { $0.windowID == id } } ?? false,
+                                        wasFullScreen: watched.map(wasFullScreen.contains) ?? false,
+                                        exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false,
+                                        followed: watched.map { swaps[$0] != nil } ?? false, now: now)
+        if keeps, let leaver {
+            visible.append(leaver)
+            away.insert(leaver.windowID)
+        }
+        if let said, let watched { print(FullScreenExit.line(said, app: leaver?.owningApplication?.applicationName ?? "an app", window: watched)) }
+        fullScreenExit = exit
         lastTabs = visible.map(Self.tab)
         // The system's order is not front-to-back and shuffles between polls. The brief wants a
         // fixed order in the bar, so keep first-seen order (a native tab taking its previous tab's
