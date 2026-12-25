@@ -2522,7 +2522,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   DeviceLink on every change and starts or stops the recording; an interruption's pause; and `microphoneHeard`,
   whether the Mac hears this window's microphone now) and `DeviceMicrophone` (the device's own
   rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
-  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; `Starts`, the
+  need not say a call's end; `Restarts`, the voice engine started again at most five times in ten seconds, each after a longer wait for the
+  route to settle, a start without sound counted as failed; `Report`, the device's line of each start in the Mac's log
+  (`ClientStats.note`, 2026-12-25); `Starts`, the
   recording started at the Mac's word as often at most, then a minute's rest (2026-12-22); the auto-lock
   while it records and the row's sentence about it; pure, `Tests/checks/mic-device`; A912/F912). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
