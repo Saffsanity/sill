@@ -19,6 +19,9 @@ import Foundation
 /// - The engine runs by its own word, and its timeline stands still (MicrophoneWatch): started again once; within a
 ///   minute of that, it rests too.
 /// - The feed is gone or is another device: the engine goes and what is there is read afresh (`gone`).
+/// - The engine does not start at all, while the feed is there and a device records: tried again (`StartAgain`). Until
+///   2026-12-25 it was tried once for each recording: the device went on recording, and the app heard silence until the
+///   microphone was turned off and on.
 struct MicrophoneFeedPolicy: Equatable {
     enum Answer: Equatable {
         case keep, restart
@@ -64,6 +67,27 @@ struct MicrophoneFeedPolicy: Equatable {
     private mutating func rest() -> Answer {
         defer { rested += 1; stops = [] }
         return .rest(Self.rests[min(rested, Self.rests.count - 1)])
+    }
+
+    /// When an output that did not start is tried again: 1 s after the first failure, then 2, 5 and 15 s after the ones that
+    /// follow, then once a minute, for as long as a device records. Each failure is a line in the log, so not each second.
+    struct StartAgain: Equatable {
+        static let waits: [Double] = [1, 2, 5, 15, 60]
+        private var tries = 0
+        private var next: Double?
+
+        init() {}
+
+        mutating func failed(at now: Double) {
+            next = now + Self.waits[min(tries, Self.waits.count - 1)]
+            tries += 1
+        }
+
+        /// Whether a try is due now; never before one failed.
+        func due(at now: Double) -> Bool { next.map { now >= $0 } ?? false }
+
+        /// It started, or no device records any more.
+        mutating func over() { self = StartAgain() }
     }
 
     // MARK: The log's lines
