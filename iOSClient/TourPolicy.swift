@@ -710,11 +710,14 @@ enum TourPolicy {
             // The Desktop button (DesktopDisplays, PR #355): with two stops or more, a tap while the Desktop
             // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408), or first
             // with Start on the Virtual Desktop on.
-            let again = voiceOver ? "choose it again" : "tap it again"
             if features.desktopStops < 2 {
                 rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s whole screen.")]))
             } else if features.virtualDesktopStop {
-                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop \(features.virtualDesktopFirst ? "first" : "last"): \(again) for the next.")]))
+                rows.append(row("desktopcomputer", [strong("Desktop"), features.virtualDesktopFirst
+                    ? (voiceOver ? plain(" shows \(mac)’s screens, the Virtual Desktop first: choose it again for the next.")
+                                 : plain(" shows \(mac)’s screens, the Virtual Desktop first: tap it again for the next."))
+                    : (voiceOver ? plain(" shows \(mac)’s screens, the Virtual Desktop last: choose it again for the next.")
+                                 : plain(" shows \(mac)’s screens, the Virtual Desktop last: tap it again for the next."))]))
             } else {
                 rows.append(row("desktopcomputer", [strong("Desktop"), voiceOver
                     ? plain(" shows \(mac)’s screens: choose it again for the next one.")
@@ -740,12 +743,12 @@ enum TourPolicy {
                 rows.append(row("arrow.up.left.and.arrow.down.right", [strong(verbatim: FullScreenPolicy.Copy.rowTitle), plain(" hides Sill’s controls. \(back)")]))
             }
             rows.append(row("xmark.circle", [strong("Disconnect"), plain(" is at the bottom of Settings.")]))
-            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are in About and Help.")]))
+            rows.append(row("questionmark.circle", [strong(verbatim: takeTourTitle), plain(" and "), strong(verbatim: whatsNewTitle), plain(" are in About and Help.")]))
             if layout == .landscape {
                 let turn: String.LocalizationValue = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
                 rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
             }
-            return TourCopy(title: "Settings", subtitle: "Everyday settings, then menus.", rows: rows, hint: settingsHint)
+            return TourCopy(title: String(localized: "Settings"), subtitle: String(localized: "Everyday settings, then menus."), rows: rows, hint: settingsHint)
         case .laptop:
             var rows: [TourRow]
             if voiceOver {

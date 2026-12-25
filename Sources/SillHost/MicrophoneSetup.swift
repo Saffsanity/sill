@@ -63,15 +63,15 @@ package enum MicrophoneSetup {
 
     package enum Copy {
         /// Settings › Streaming's switch (HostConfig.deviceMicrophone, off unless turned on) and its footnote.
-        package static let switchTitle = "Use iPhone and iPad microphones (beta)"
-        package static let footnote = "Beta. An iPhone or iPad with Share Microphone on in its Sill settings sends what its microphone hears to this Mac as “Sill Microphone”: choose it in the app you use, as any microphone. One device at a time. Nothing is recorded or saved."
+        package static let switchTitle = String(localized: "Use iPhone and iPad microphones (beta)")
+        package static let footnote = String(localized: "Beta. An iPhone or iPad with Share Microphone on in its Sill settings sends what its microphone hears to this Mac as “Sill Microphone”: choose it in the app you use, as any microphone. One device at a time. Nothing is recorded or saved.")
         /// The section's line under the switch, while it is on; nil when there is nothing to say.
         package static func line(_ s: State) -> String? {
             switch s {
-            case .unavailable: return "This copy of Sill has no Sill Microphone inside. It comes with Sill.app."
-            case .missing: return "Sill Microphone isn’t installed. Installing it asks for an administrator’s password and restarts this Mac’s sound for a moment."
-            case .notLoaded: return "Sill Microphone is installed but hasn’t started. Restart this Mac’s sound, or restart the Mac."
-            case .old: return "Sill Microphone works, and an update for this version of Sill is ready."
+            case .unavailable: return String(localized: "This copy of Sill has no Sill Microphone inside. It comes with Sill.app.")
+            case .missing: return String(localized: "Sill Microphone isn’t installed. Installing it asks for an administrator’s password and restarts this Mac’s sound for a moment.")
+            case .notLoaded: return String(localized: "Sill Microphone is installed but hasn’t started. Restart this Mac’s sound, or restart the Mac.")
+            case .old: return String(localized: "Sill Microphone works, and an update for this version of Sill is ready.")
             case .setUp: return nil
             }
         }
@@ -84,55 +84,55 @@ package enum MicrophoneSetup {
             case .old: return update
             }
         }
-        package static let install = "Install Sill Microphone…"
-        package static let update = "Update Sill Microphone…"
-        package static let restart = "Restart Sound…"
-        package static let remove = "Remove Sill Microphone…"
+        package static let install = String(localized: "Install Sill Microphone…")
+        package static let update = String(localized: "Update Sill Microphone…")
+        package static let restart = String(localized: "Restart Sound…")
+        package static let remove = String(localized: "Remove Sill Microphone…")
         package static func removable(_ s: State) -> Bool { s == .notLoaded || s == .old || s == .setUp }
 
         /// Settings › Permissions' row (AGENT-RULES rule 16): its name, what it is for, its status in plain words, the
         /// button. Shown while the switch is on or the plug-in is installed (`rowShown`).
-        package static let rowTitle = "Sill Microphone"
-        package static let rowExplanation = "An audio device Sill installs once, with an administrator’s password, so apps on this Mac can use an iPhone’s or iPad’s microphone."
+        package static let rowTitle = String(localized: "Sill Microphone")
+        package static let rowExplanation = String(localized: "An audio device Sill installs once, with an administrator’s password, so apps on this Mac can use an iPhone’s or iPad’s microphone.")
         package static func rowShown(switchOn: Bool, _ s: State) -> Bool { s != .unavailable && (switchOn || removable(s)) }
         package static func rowAllowed(_ s: State) -> Bool { ready(s) }
         /// The row's right side when it is not "Installed": its button (the same as the section's, or, once set
         /// up, the way to its place in System Settings).
         package static func rowButton(_ s: State) -> String {
             switch s {
-            case .missing, .unavailable: return "Install…"
-            case .notLoaded: return "Restart Sound…"
-            case .old: return "Update…"
+            case .missing, .unavailable: return String(localized: "Install…")
+            case .notLoaded: return String(localized: "Restart Sound…")
+            case .old: return String(localized: "Update…")
             case .setUp: return openSound
             }
         }
-        package static let installed = "Installed"
-        package static let openSound = "Open Sound Settings…"
+        package static let installed = String(localized: "Installed")
+        package static let openSound = String(localized: "Open Sound Settings…")
 
         /// macOS's administrator prompt carries this line under its own "Sill wants to make changes."
-        package static let installPrompt = "Sill is installing Sill Microphone, so apps on this Mac can use your iPhone’s or iPad’s microphone. This Mac’s sound restarts for a moment."
-        package static let removePrompt = "Sill is removing Sill Microphone. This Mac’s sound restarts for a moment."
-        package static let restartPrompt = "Sill is restarting this Mac’s sound so Sill Microphone starts."
+        package static let installPrompt = String(localized: "Sill is installing Sill Microphone, so apps on this Mac can use your iPhone’s or iPad’s microphone. This Mac’s sound restarts for a moment.")
+        package static let removePrompt = String(localized: "Sill is removing Sill Microphone. This Mac’s sound restarts for a moment.")
+        package static let restartPrompt = String(localized: "Sill is restarting this Mac’s sound so Sill Microphone starts.")
         /// A failure, under the section's buttons (never an alert); the person's Cancel says nothing.
         package static func failed(_ what: Action, detail: String?) -> String {
             let head: String
             switch what {
-            case .install: head = "Sill Microphone wasn’t installed."
-            case .remove: head = "Sill Microphone wasn’t removed."
-            case .restart: head = "This Mac’s sound wasn’t restarted."
+            case .install: head = String(localized: "Sill Microphone wasn’t installed.")
+            case .remove: head = String(localized: "Sill Microphone wasn’t removed.")
+            case .restart: head = String(localized: "This Mac’s sound wasn’t restarted.")
             }
             guard let detail, !detail.isEmpty else { return head }
             return head + " " + String(detail.prefix(200))
         }
 
         /// The Mac's own sound keeps stopping under Sill Microphone (MicrophoneFeedPolicy.rest).
-        package static let restless = "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself; if it stays silent, restart the Mac."
+        package static let restless = String(localized: "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself; if it stays silent, restart the Mac.")
 
         /// The menu's line while the Mac refuses a device's microphone for a minute (MicrophonePolicy.Host.refusedFor).
-        package static func refused(device: String?) -> String { "\(device ?? "A device")’s microphone kept starting over. Sill takes it again within a minute." }
+        package static func refused(device: String?) -> String { String(localized: "\(device ?? String(localized: "A device"))’s microphone kept starting over. Sill takes it again within a minute.") }
         /// The menu's line while a device's microphone is Sill Microphone's input, and its row's word.
-        package static func inUse(device: String?) -> String { "Sill Microphone hears \(device ?? "a device")." }
-        package static let rowWord = "Microphone"
+        package static func inUse(device: String?) -> String { String(localized: "Sill Microphone hears \(device ?? String(localized: "a device")).") }
+        package static let rowWord = String(localized: "Microphone")
     }
 
     // MARK: Scripts

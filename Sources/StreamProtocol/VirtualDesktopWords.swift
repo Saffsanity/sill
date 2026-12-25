@@ -68,12 +68,12 @@ public enum VirtualDesktopWords {
     // MARK: Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22), a device's own switch, off by default
 
     /// The switch, after "Applies to every device…" and above Bring Windows to the Desktop (Title Case, as the panel's rows).
-    public static let startRow = "Start on the \(name)"
+    public static let startRow = String(localized: "Start on the \(name)")
     /// Its footnote: what it does with the Virtual Desktop's switch on (`virtualDesktopOn`); dimmed while that is off, what
     /// it needs.
     public static func startFootnote(virtualDesktopOn on: Bool, mac: String) -> String {
-        on ? "Connecting goes straight to the \(name) instead of \(mac)’s main screen. If it can’t be made, the main screen shows."
-           : "With \(name) on, connecting can go straight to it instead of \(mac)’s main screen."
+        on ? String(localized: "Connecting goes straight to the \(name) instead of \(mac)’s main screen. If it can’t be made, the main screen shows.")
+           : String(localized: "With \(name) on, connecting can go straight to it instead of \(mac)’s main screen.")
     }
 
     // MARK: Sill for Mac (Settings › Displays, the status menu, the card)
@@ -92,7 +92,7 @@ public enum VirtualDesktopWords {
     /// Its choices: "5 seconds", "30 seconds".
     public static func waitChoice(seconds: Int) -> String { seconds == 1 ? String(localized: "1 second") : String(localized: "\(seconds) seconds") }
     /// Under the Resolution and Refresh Rate pickers.
-    public static let pickersFootnote = "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad."
+    public static let pickersFootnote = String(localized: "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad.")
     /// Beside a size more than 4096 pixels wide.
     public static var wideFootnote: String { String(localized: "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly.") }
     /// Its status while it can be made and nothing shows it.

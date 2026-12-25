@@ -286,7 +286,7 @@ struct DevicesPane: View {
         } header: {
             Text("Paired Devices")
         } footer: {
-            Footnote("A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac.")
+            Footnote(String(localized: "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac."))
         }
     }
 }
@@ -343,7 +343,7 @@ struct PairedDeviceRow: View {
     /// "Paired Sep 25 over the USB cable · last connected 2 minutes ago over Wi‑Fi", "Paired Sep 24
     /// with the QR code · last connected yesterday through Tailscale".
     static func detail(_ device: PairedDeviceSummary, now: Date) -> String {
-        var out = "Paired \(day(device.pairedAt, now: now))"
+        var out = String(localized: "Paired \(day(device.pairedAt, now: now))")
         // The model where the title does not show it, and what a renamed device calls itself (docs/names-plan.md).
         if let model = device.model, !model.isEmpty, !device.name.contains(model) { out = "\(model) \u{00B7} " + out }
         if let calls = device.callsItself { out = "\(calls) \u{00B7} " + out }

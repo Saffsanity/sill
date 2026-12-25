@@ -691,7 +691,7 @@ struct HostSettingsPanel: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 // The page's title: the Mac's name, larger than the panel's headline.
-                Text(client.macName.isEmpty ? "Mac" : client.macName)
+                Text(client.macName.isEmpty ? String(localized: "Mac") : client.macName)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
@@ -904,7 +904,7 @@ struct HostSettingsPanel: View {
             if state.softwareEncoder {
                 // Neither a restart nor a return is promised: hosts before 2026-09-25 keep the
                 // software encoder until they relaunch, newer ones go back by themselves.
-                Callout(text: "\(mac)’s hardware encoder is busy or not responding, so for now streams run at up to 60 fps at Standard.")
+                Callout(text: String(localized: "\(mac)’s hardware encoder is busy or not responding, so for now streams run at up to 60 fps at Standard."))
             }
             if let problem = client.settingsProblem {
                 Callout(text: problem)
@@ -920,7 +920,7 @@ struct HostSettingsPanel: View {
                     }
                 }, test: openTest)
             } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
-                Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.", test: openTest)
+                Callout(text: String(localized: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution."), test: openTest)
             }
             // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
             if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
@@ -981,7 +981,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Under the Mac's rows that every device shares: the card on the first screen, and on Picture and Display.
-    private var appliesToEveryDevice: String { "Applies to every device streaming from \(mac). The stream restarts for a moment." }
+    private var appliesToEveryDevice: String { String(localized: "Applies to every device streaming from \(mac). The stream restarts for a moment.") }
 
     /// Picture and Display's note after the Mac's rows (SettingsMenus.Row.appliesNote).
     @ViewBuilder private var appliesNote: some View {
@@ -995,11 +995,11 @@ struct HostSettingsPanel: View {
         if client.settings.host != nil, let shown = client.settings.displayed {
             Rows {
                 Toggle(isOn: binding(shown.prioritizeSpeed) { HostSettingsChange(prioritizeSpeed: $0) }) {
-                    RowTitle(title: "Prioritize Encoding Speed", since: client.settings.pendingSince(.prioritizeSpeed))
+                    RowTitle(title: String(localized: "Prioritize Encoding Speed"), since: client.settings.pendingSince(.prioritizeSpeed))
                 }
                 .rowFrame()
             }
-            Footnote(text: "Lower latency when \(mac) is busy, at a softer picture.")
+            Footnote(text: String(localized: "Lower latency when \(mac) is busy, at a softer picture."))
         }
     }
 
@@ -1008,7 +1008,7 @@ struct HostSettingsPanel: View {
             Rows {
                 let unavailable = !state.virtualDisplayAvailable && !shown.virtualDisplay
                 Toggle(isOn: binding(shown.virtualDisplay) { HostSettingsChange(virtualDisplay: $0) }) {
-                    RowTitle(title: "Virtual Display", since: client.settings.pendingSince(.virtualDisplay))
+                    RowTitle(title: String(localized: "Virtual Display"), since: client.settings.pendingSince(.virtualDisplay))
                 }
                 // Off and impossible on this host: disabled, the reason under it. On, it can
                 // always be turned off, as from the Mac's own menu.
@@ -1028,8 +1028,8 @@ struct HostSettingsPanel: View {
             if let note = state.virtualDisplayNote {
                 Footnote(text: note, warning: true)
             } else {
-                Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered."
-                         + (client.bringsToDesktop ? " \(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead." : ""))
+                Footnote(text: String(localized: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                         + (client.bringsToDesktop ? sentenceGap + String(localized: "\(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead.") : ""))
             }
             if let fills = shown.fillPicture {
                 Footnote(text: FillPictureWords.footnote(on: fills), top: 0)
@@ -1125,8 +1125,8 @@ struct HostSettingsPanel: View {
                 }
                 .disabled(send == nil)
                 .accessibilityLabel("Send Audio, beta")
-                .accessibilityInputLabels(["Send Audio"])
-                .accessibilityHint(send == nil ? "Update Sill on \(mac) to use this." : "")
+                .accessibilityInputLabels([String(localized: "Send Audio")])
+                .accessibilityHint(send == nil ? String(localized: "Update Sill on \(mac) to use this.") : "")
                 .rowFrame()
                 // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
                 // off by default, remembered, never sent), the only control of the Mac's sound on the
@@ -1140,7 +1140,7 @@ struct HostSettingsPanel: View {
                         Text("Mute").foregroundStyle(Palette.text)
                     }
                     .accessibilityLabel("Mute sound from \(mac)")
-                    .accessibilityInputLabels(["Mute", "Mute sound from \(mac)"])
+                    .accessibilityInputLabels([String(localized: "Mute"), String(localized: "Mute sound from \(mac)")])
                     .rowFrame()
                 }
             }
@@ -1164,10 +1164,10 @@ struct HostSettingsPanel: View {
             let locked = Self.directWirelessLock(remote: remoteRoute != nil, takes: state.takesDirectWireless, mac: mac)
             Rows {
                 Toggle(isOn: binding(direct) { HostSettingsChange(directWireless: $0) }) {
-                    RowTitle(title: "Direct Wireless Connection", since: client.settings.pendingSince(.directWireless))
+                    RowTitle(title: String(localized: "Direct Wireless Connection"), since: client.settings.pendingSince(.directWireless))
                 }
                 // A warning about turning it off, so only while the switch shows on and works.
-                .accessibilityHint(locked == nil && client.connectedDirectly && direct ? "Turning this off disconnects this \(device)." : "")
+                .accessibilityHint(locked == nil && client.connectedDirectly && direct ? String(localized: "Turning this off disconnects this \(device).") : "")
                 // From afar, or unpaired, the Mac refuses it anyway: how devices near the Mac
                 // reach it is the Mac's and its paired devices' to change.
                 .disabled(locked != nil)
@@ -1180,7 +1180,7 @@ struct HostSettingsPanel: View {
     /// SillHost (the CLI) keeps the Mac's settings until it quits.
     @ViewBuilder private var sillHostNote: some View {
         if let state = client.settings.host, !state.persistent {
-            Footnote(text: "SillHost keeps these until it quits.")
+            Footnote(text: String(localized: "SillHost keeps these until it quits."))
         }
     }
 
@@ -1629,7 +1629,7 @@ struct HostSettingsPanel: View {
                 .fixedSize()
             }
             RowDivider()
-            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
+            AdaptiveRow(title: String(localized: "Frame Rate"), since: client.settings.pendingSince(.maxFPS)) {
                 // A Mac-held value such as 90 selects no segment, as on the Mac. 30 only on a Mac that takes it (#489:
                 // HostSettingsState.frameRates); an older one would refuse it.
                 Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
@@ -1715,7 +1715,7 @@ struct HostSettingsPanel: View {
                     if let r = remoteRoute {
                         // The way this connection went, address by address, for a bug report (DialReport, #525): a long
                         // press, as the version line's Copy.
-                        Footnote(text: "Connected \(r.phrase).")
+                        Footnote(text: String(localized: "Connected \(r.phrase)."))
                             .contentShape(Rectangle())
                             .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
                             .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
@@ -2672,9 +2672,9 @@ struct HostSettingsPanel: View {
     /// closes (StreamScreen's `largerPictureHeld`). With Bring Windows to the Desktop on (`brings`) every pick comes to
     /// the Desktop, so no window streams by itself and the switch does nothing: it says so.
     static func largerPictureFooter(brings: Bool) -> String {
-        "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. "
-            + (brings ? "\(DesktopPick.row) is on, so windows come to the Desktop and this changes nothing."
-                      : "Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings.")
+        String(localized: "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails.")
+            + sentenceGap + (brings ? String(localized: "\(DesktopPick.row) is on, so windows come to the Desktop and this changes nothing.")
+                      : String(localized: "Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings."))
     }
 
     /// This iPad's switches for the Apple Pencil, under the gestures' footnote and in the same group (an
@@ -2785,10 +2785,10 @@ struct HostSettingsPanel: View {
     /// comma (", connected by cable").
     private static func spoken(_ route: DiscoveryPolicy.Method) -> String {
         switch route {
-        case .wired: return "connected by cable"
-        case .ethernet: return "connected over Ethernet"   // never this device's own link's word (DiscoveryPolicy.Method)
-        case .wifi: return "connected over Wi-Fi"
-        case .direct: return "connected directly"
+        case .wired: return String(localized: "connected by cable")
+        case .ethernet: return String(localized: "connected over Ethernet")   // never this device's own link's word (DiscoveryPolicy.Method)
+        case .wifi: return String(localized: "connected over Wi-Fi")
+        case .direct: return String(localized: "connected directly")
         }
     }
 
@@ -2814,8 +2814,8 @@ struct HostSettingsPanel: View {
     /// to it by itself), so it cannot come back until it does. Once the switch shows off (turned
     /// off here or on the Mac, with this connection still up for that moment) the warning is moot.
     private func directFooter(on: Bool) -> String {
-        var text = "Lets devices reach \(mac) without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, \(mac)’s Wi\u{2011}Fi can be slower."
-        if on, client.connectedDirectly { text += " This \(device) is connected directly: turning this off disconnects it." }
+        var text = String(localized: "Lets devices reach \(mac) without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, \(mac)’s Wi\u{2011}Fi can be slower.")
+        if on, client.connectedDirectly { text += sentenceGap + String(localized: "This \(device) is connected directly: turning this off disconnects it.") }
         return text
     }
 
@@ -2827,7 +2827,8 @@ struct HostSettingsPanel: View {
 
     /// Under the stream rows, describe the device's request separately from the Mac's limit.
     private var streamFooter: String {
-        "Quality is per 60 fps; a 120 fps stream gets twice as much. " + QualityPreset.fastLinkNote + (rateNote(under: 120).map { " " + $0 } ?? "")
+        String(localized: "Quality is per 60 fps; a 120 fps stream gets twice as much.") + sentenceGap + QualityPreset.fastLinkNote
+            + (rateNote(under: 120).map { sentenceGap + $0 } ?? "")
     }
 
     /// What this device asks for where that is less than `fps`, and why; nil where it is not.
@@ -2836,11 +2837,11 @@ struct HostSettingsPanel: View {
         let wanted = StreamClient.wantedFPS(route: client.remoteRoute, highFrameRateAway: highFrameRateAway)
         guard wanted < fps else { return nil }
         if offersHighFrameRateAway, ProcessInfo.processInfo.isLowPowerModeEnabled {
-            return "Low Power Mode holds this \(device) to \(wanted) fps."
+            return String(localized: "Low Power Mode holds this \(device) to \(wanted) fps.")
         } else if offersHighFrameRateAway, client.remoteRoute?.capsFrameRateByDefault == true, !highFrameRateAway {
-            return "Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends; High Frame Rate Away, in Connection and Security, asks for more."
+            return String(localized: "Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends; High Frame Rate Away, in Connection and Security, asks for more.")
         }
-        return "This \(device) shows up to \(wanted) fps."
+        return String(localized: "This \(device) shows up to \(wanted) fps.")
     }
 
     /// The one footnote of the looks that have one (SettingsLook.qualityNow).
@@ -3315,7 +3316,7 @@ private struct HardwareKeyRows: View {
                         .fixedSize()
                     }
                 }
-                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? "This Mac" : "This \(device)"))
+                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? String(localized: "This Mac") : String(localized: "This \(device)")))
                 if !onAMac {
                     Rows {
                         AdaptiveRow(title: CapsLockUse.Copy.title, since: nil) {

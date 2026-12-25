@@ -427,7 +427,7 @@ struct FilesSection: View {
                 Warning(refused)
             }
         } footer: {
-            Footnote("A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
+            Footnote(String(localized: "A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked."))
         }
     }
 
@@ -583,7 +583,7 @@ struct UpdatesSection: View {
                     Text(question)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        Button(install.confirmTitle ?? "Update") { actions.confirm() }
+                        Button(install.confirmTitle ?? String(localized: "Update")) { actions.confirm() }
                         Button("Cancel") { actions.cancel() }
                     }
                 }

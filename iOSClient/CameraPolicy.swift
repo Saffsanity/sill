@@ -321,67 +321,65 @@ enum CameraPolicy {
     // MARK: The words
 
     enum Copy {
-        static let row = "Share Camera"
-        static let beta = "Beta"
-        static let position = "Camera"
-        static let front = "Front"
-        static let back = "Back"
-        static let openSettings = "Open Settings"
-        static let mirror = "Mirror Camera"
+        static let row = String(localized: "Share Camera")
+        static let beta = String(localized: "Beta")
+        static let position = String(localized: "Camera")
+        static let front = String(localized: "Front")
+        static let back = String(localized: "Back")
+        static let openSettings = String(localized: "Open Settings")
+        static let mirror = String(localized: "Mirror Camera")
 
         /// The footnote for Mirror Camera, under the camera's own while the row shows.
         static func mirrorFootnote(mac: String) -> String {
-            "Mirror Camera flips the camera’s picture left to right, for an app on \(mac) that shows it backwards. "
-                + "In a call, the others see it flipped too."
+            String(localized: "Mirror Camera flips the camera’s picture left to right, for an app on \(mac) that shows it backwards. In a call, the others see it flipped too.")
         }
 
         /// The state VoiceOver reads after "Share Camera" on the key row's Camera; `capturing`: the camera runs for ‹Mac› now.
         static func keySpoken(on: Bool, capturing: Bool, app: String?, mac: String) -> String {
-            on ? (capturing ? "On. \(app ?? "An app") on \(mac) is using this camera." : "On") : "Off"
+            on ? (capturing ? String(localized: "On. \(app ?? String(localized: "An app")) on \(mac) is using this camera.") : String(localized: "On")) : String(localized: "Off")
         }
 
         /// VoiceOver's name for the key row's Flip, `position` the camera chosen now: the one a tap changes to.
         static func flip(position: String) -> String {
-            CameraPolicy.other(position) == CameraCodec.positionBack ? "Switch to Back Camera" : "Switch to Front Camera"
+            CameraPolicy.other(position) == CameraCodec.positionBack ? String(localized: "Switch to Back Camera") : String(localized: "Switch to Front Camera")
         }
 
         /// The footnote under the row: the Mac's word (kind 16's camera), the pause, or what the switch does.
         static func footnote(row: Row, switchOn: Bool, state: CameraState?, pause: String?, mac: String, device: String) -> String {
             switch row {
             case .hidden: return ""
-            case .updateMac: return "Update Sill on \(mac) to share this \(device)’s camera with it."
+            case .updateMac: return String(localized: "Update Sill on \(mac) to share this \(device)’s camera with it.")
             case .disabled, .enabled: break
             }
             // The Mac's words by its literal state: a state this build does not know never captures (`wanted`), and
             // its words are the switch's own below. Not ready first: the list says 0 for it too, which disables the row,
             // and kind 16 says which of the two it is.
             if state?.state == CameraState.notReady {
-                return "Sill Camera isn’t ready on \(mac). In Sill’s Settings there, Streaming shows what it needs."
+                return String(localized: "Sill Camera isn’t ready on \(mac). In Sill’s Settings there, Streaming shows what it needs.")
             }
             if row == .disabled || state?.state == CameraState.off {
-                return "Turn on Use iPhone and iPad cameras in Sill’s Settings on \(mac) to share this \(device)’s camera with it."
+                return String(localized: "Turn on Use iPhone and iPad cameras in Sill’s Settings on \(mac) to share this \(device)’s camera with it.")
             }
-            if state?.state == CameraState.unpaired { return "Pair this \(device) with \(mac) to share its camera." }
+            if state?.state == CameraState.unpaired { return String(localized: "Pair this \(device) with \(mac) to share its camera.") }
             guard switchOn else {
-                return "Lets apps on \(mac), such as FaceTime or Zoom, use this \(device)’s camera as “Sill Camera”. "
-                    + "The camera turns on only while one of them uses it, and a green dot shows when it’s on."
+                return String(localized: "Lets apps on \(mac), such as FaceTime or Zoom, use this \(device)’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on.")
             }
             switch pause {
-            case CameraFormat.denied?: return "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill."
-            case CameraFormat.unavailable?: return "This \(device) has no camera Sill can use."
-            case CameraFormat.thermal?: return "The camera is paused while this \(device) cools down."
-            case CameraFormat.multitasking?: return "The camera pauses while another app shares the screen with Sill."
-            case CameraFormat.busy?: return "Another app is using the camera. Sill’s comes back when it’s done."
+            case CameraFormat.denied?: return String(localized: "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill.")
+            case CameraFormat.unavailable?: return String(localized: "This \(device) has no camera Sill can use.")
+            case CameraFormat.thermal?: return String(localized: "The camera is paused while this \(device) cools down.")
+            case CameraFormat.multitasking?: return String(localized: "The camera pauses while another app shares the screen with Sill.")
+            case CameraFormat.busy?: return String(localized: "Another app is using the camera. Sill’s comes back when it’s done.")
             default: break
             }
             switch state?.state {
             case CameraState.another?:
-                let holder = state?.holder.flatMap { $0.isEmpty ? nil : $0 } ?? "Another device"
-                return "\(holder) is \(mac)’s camera now. Turn Share Camera off and on to use this \(device) instead."
+                let holder = state?.holder.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Another device")
+                return String(localized: "\(holder) is \(mac)’s camera now. Turn Share Camera off and on to use this \(device) instead.")
             case CameraState.inUse?:
-                return state?.app.map { "\($0) on \(mac) is using this \(device)’s camera." } ?? "An app on \(mac) is using this \(device)’s camera."
+                return state?.app.map { String(localized: "\($0) on \(mac) is using this \(device)’s camera.") } ?? String(localized: "An app on \(mac) is using this \(device)’s camera.")
             default:
-                return "Apps on \(mac) can choose “Sill Camera”. The camera turns on only while one of them uses it."
+                return String(localized: "Apps on \(mac) can choose “Sill Camera”. The camera turns on only while one of them uses it.")
             }
         }
 

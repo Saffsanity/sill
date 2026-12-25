@@ -315,7 +315,7 @@ final class StreamRecorder: @unchecked Sendable {
             writer.movieFragmentInterval = CMTime(seconds: setup.fragmentInterval, preferredTimescale: 600)
             let video = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
             video.expectsMediaDataInRealTime = true
-            guard writer.canAdd(video) else { fail("the picture couldn’t be added to the video"); return }
+            guard writer.canAdd(video) else { fail(String(localized: "the picture couldn’t be added to the video")); return }
             writer.add(video)
             var audio: AVAssetWriterInput?
             if setup.withSound {

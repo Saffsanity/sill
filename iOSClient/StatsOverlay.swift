@@ -203,7 +203,7 @@ final class StatsSampler: ObservableObject {
         f.history = history
         // Network
         if let remote = client.remoteRoute {
-            f.route = "Remote"
+            f.route = String(localized: "Remote")
             f.remoteHow = remote.phrase
         } else {
             f.route = client.route?.word
@@ -516,7 +516,7 @@ struct StatsOverlay: View {
                         .background(Capsule(style: .continuous).fill(Palette.control))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(copied ? StatsForNerds.Copy.copied : "Copy the figures")
+                .accessibilityLabel(copied ? StatsForNerds.Copy.copied : String(localized: "Copy the figures"))
             }
             .frame(height: Self.headerHeight)
             .padding(.horizontal, Self.padding)

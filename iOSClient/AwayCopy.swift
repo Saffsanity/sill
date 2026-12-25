@@ -101,8 +101,8 @@ enum AwayCopy {
             return Callout(text: String(localized: "The link can’t carry \(quality), which \(mac) keeps while a device at home is connected."), button: nil)
         }
         if let fps = rateFromSwitch {
-            return Callout(text: "The link can’t carry \(whole("\(fps) fps")). \(whole("60 fps")) is recommended.",
-                           button: Callout.Button(title: "Use \(whole("60 fps"))", spoken: "Use 60 frames per second", change: nil))
+            return Callout(text: String(localized: "The link can’t carry \(whole(String(localized: "\(fps) fps"))). \(whole(String(localized: "60 fps"))) is recommended."),
+                           button: Callout.Button(title: String(localized: "Use \(whole(String(localized: "60 fps")))"), spoken: String(localized: "Use 60 frames per second"), change: nil))
         }
         if let s = suggestion(link) {
             return Callout(text: String(localized: "The link can’t carry \(quality). \(whole(s.title)) is recommended."),
@@ -124,10 +124,10 @@ enum AwayCopy {
     static func streamLine(link: LinkReport?, away: AwayQuality?, mac: String, rateFromSwitch: Int? = nil) -> String? {
         guard let c = callout(link: link, away: away, mac: mac, rateFromSwitch: rateFromSwitch), let link else { return nil }
         if let button = c.button {
-            let what = button.change == nil ? rateFromSwitch.map { "\($0) fps" } : nil
-            return "The link can’t keep up with \(what ?? QualityPreset.name(forBitrate: link.bitrate)). Lower it in Settings."
+            let what = button.change == nil ? rateFromSwitch.map { String(localized: "\($0) fps") } : nil
+            return String(localized: "The link can’t keep up with \(what ?? QualityPreset.name(forBitrate: link.bitrate)). Lower it in Settings.")
         }
-        return "The link to \(mac) can’t keep up."
+        return String(localized: "The link to \(mac) can’t keep up.")
     }
 }
 

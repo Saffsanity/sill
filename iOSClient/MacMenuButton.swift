@@ -114,7 +114,7 @@ struct MacMenuTrigger: UIViewRepresentable {
                 if isOpen { onOpen() } else { onClose() }
             }
         }
-        button.accessibilityLabel = String(localized: "\(client.menus.app ?? "Mac") menus")
+        button.accessibilityLabel = String(localized: "\(client.menus.app ?? String(localized: "Mac")) menus")
         let top = client.menus.top
         guard context.coordinator.built != top || context.coordinator.builtSpotlight != (spotlight != nil) else { return }
         context.coordinator.built = top
@@ -125,7 +125,7 @@ struct MacMenuTrigger: UIViewRepresentable {
     /// Spotlight as the pull-down's first item, in a section of its own above the Mac's menus; nothing without it.
     static func spotlightSection(_ spotlight: (() -> Void)?) -> [UIMenuElement] {
         guard let spotlight else { return [] }
-        let item = UIAction(title: "Spotlight", image: UIImage(systemName: Spotlight.symbol)) { _ in spotlight() }
+        let item = UIAction(title: String(localized: "Spotlight"), image: UIImage(systemName: Spotlight.symbol)) { _ in spotlight() }
         return [UIMenu(options: .displayInline, children: [item])]
     }
 }

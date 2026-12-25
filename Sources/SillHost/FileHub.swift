@@ -662,7 +662,7 @@ final class FileHub: @unchecked Sendable {
         pick = nil
         pickClosed[p.id] = Self.clock()
         // Its time is a reason a device from before it does not know: it shows these words as they are.
-        let message = reason == .tookTooLong ? FilesCopy.reasonLine(reason.rawValue, mac: context.mac, device: name(p.id)) : nil
+        let message = reason == .tookTooLong ? FilesCopy.wireLine(reason, mac: context.mac) : nil
         if tellPeer { sendMessage(.cancel(transfer: p.transfer, reason: reason, message: message), p.connection) }
         if reason == .tookTooLong { print(FilesCopy.notOfferedLine(reason.rawValue, device: name(p.id))) }
         if testLog { print("Test files: the pick of \(name(p.id)) closed: \(reason.rawValue)") }

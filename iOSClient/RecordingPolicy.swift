@@ -486,12 +486,11 @@ enum RecordingPolicy {
         /// Settings' footnote under the rows: what is recorded, where it goes and for how long, what the Mac
         /// says (`recordings` from its window list), and what turns the sound on.
         static func footnote(mac: String?, device: String, macShowsIt: Bool, soundRow: SoundRow) -> String {
-            var s = "Saves what \(Copy.mac(mac)) shows as a video in Files › On My \(device) › Sill › Sill Recordings, "
-                + "without Sill’s controls or \(macs(mac)) pointer, until you delete it or Sill. Everything on the screen is "
-                + "recorded, its lock screen and what you type included."
-            s += macShowsIt ? " While it records, Sill’s menu on \(Copy.mac(mac)) says so."
-                            : " \(macFirst(mac)) runs an older Sill, so its menu won’t say that this \(device) is recording."
-            if soundRow == .dimmed { s += " To record \(macs(mac)) sound, turn on Send Audio under Sound, Camera and Microphone." }
+            let m = Copy.mac(mac), first = macFirst(mac)
+            var s = String(localized: "Saves what \(m) shows as a video in Files › On My \(device) › Sill › Sill Recordings, without Sill’s controls or \(m)’s pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included.")
+            s += sentenceGap + (macShowsIt ? String(localized: "While it records, Sill’s menu on \(m) says so.")
+                                           : String(localized: "\(first) runs an older Sill, so its menu won’t say that this \(device) is recording."))
+            if soundRow == .dimmed { s += sentenceGap + String(localized: "To record \(m)’s sound, turn on Send Audio under Sound, Camera and Microphone.") }
             return s
         }
 
@@ -566,7 +565,7 @@ enum RecordingPolicy {
             }
             var s = description.trimmingCharacters(in: .whitespacesAndNewlines)
             while s.hasSuffix(".") { s.removeLast() }
-            if s.isEmpty { return "the video couldn’t be written" }
+            if s.isEmpty { return String(localized: "the video couldn’t be written") }
             return s.prefix(1).lowercased() + s.dropFirst()
         }
 
@@ -600,8 +599,8 @@ enum RecordingPolicy {
             case .sessionEnded:
                 return String(localized: "Your recording was saved when the session ended. It’s in \(folder).")
             default:
-                return movies == 1 ? "Saved to \(folder)."
-                                   : "Saved \(movies) videos to \(folder), one for each picture size."
+                return movies == 1 ? String(localized: "Saved to \(folder).")
+                                   : String(localized: "Saved \(movies) videos to \(folder), one for each picture size.")
             }
         }
     }

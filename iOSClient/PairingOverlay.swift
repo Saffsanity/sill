@@ -157,7 +157,7 @@ struct PairingOverlay: View {
     private var title: some View {
         VStack(alignment: .leading, spacing: 4) {
             // The typed path is all a device without the scanner gets: it says what to do there.
-            Text(typed ? "Enter the Code from \(mac)" : "Scan the Code on \(mac)")
+            Text(typed ? String(localized: "Enter the Code from \(mac)") : String(localized: "Scan the Code on \(mac)"))
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Palette.text)
                 .accessibilityAddTraits(.isHeader)
@@ -227,7 +227,7 @@ struct PairingOverlay: View {
     private var links: some View {
         HStack(spacing: 18) {
             if CodeScanner.isSupported || scannerMode != .live {
-                Button(typed ? "Scan Code Instead" : "Enter Code Instead") {
+                Button(typed ? String(localized: "Scan Code Instead") : String(localized: "Enter Code Instead")) {
                     client.pairing = .idle
                     codeFocused = false
                     typed.toggle()

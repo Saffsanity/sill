@@ -36,17 +36,17 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
     /// The device's word for the icon (AppIconChoice.title).
     var title: String {
         switch self {
-        case .original: return "Original"
-        case .community: return "Lifted"
-        case .community2: return "Mac in Hand"
-        case .windowsill: return "Windowsill"
-        case .ipadDesktop: return "iPad Desktop"
-        case .laptopFold: return "Laptop Fold"
-        case .glassPhone: return "Glass Phone"
-        case .retroBlue: return "Sill Blue"
-        case .retroSunshine: return "Sunshine"
-        case .houseplant: return "Houseplant"
-        case .pointAndTouch: return "Point and Touch"
+        case .original: return String(localized: "Original")
+        case .community: return String(localized: "Lifted")
+        case .community2: return String(localized: "Mac in Hand")
+        case .windowsill: return String(localized: "Windowsill")
+        case .ipadDesktop: return String(localized: "iPad Desktop")
+        case .laptopFold: return String(localized: "Laptop Fold")
+        case .glassPhone: return String(localized: "Glass Phone")
+        case .retroBlue: return String(localized: "Sill Blue")
+        case .retroSunshine: return String(localized: "Sunshine")
+        case .houseplant: return String(localized: "Houseplant")
+        case .pointAndTouch: return String(localized: "Point and Touch")
         }
     }
 
@@ -59,22 +59,22 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
 
     /// Settings' words.
     enum Copy {
-        static let follows = "Match the menu bar icon to your iPhone or iPad"
-        static let now = "Showing now"
-        static let choose = "Menu bar icon"
+        static let follows = String(localized: "Match the menu bar icon to your iPhone or iPad")
+        static let now = String(localized: "Showing now")
+        static let choose = String(localized: "Menu bar icon")
 
         /// Beside "Showing now": "Sunshine, from iPhone (iPhone16,1)", or the title alone when nothing says whose.
         static func showing(_ icon: MenuBarIcon, from device: String?) -> String {
-            device.map { "\(icon.title), from \($0)" } ?? icon.title
+            device.map { String(localized: "\(icon.title), from \($0)") } ?? icon.title
         }
 
         /// Under the switch. `said`: the name the last device said, nil when none has yet.
         static func footnote(follows: Bool, said: String?) -> String {
-            guard follows else { return "The icon Sill shows in this Mac’s menu bar." }
-            let rule = "The menu bar shows the app icon you chose in Sill on your iPhone or iPad. With more than one, the one that connected last decides."
-            guard let said else { return rule + " It changes the next time one connects." }
+            guard follows else { return String(localized: "The icon Sill shows in this Mac’s menu bar.") }
+            let rule = String(localized: "The menu bar shows the app icon you chose in Sill on your iPhone or iPad. With more than one, the one that connected last decides.")
+            guard let said else { return rule + sentenceGap + String(localized: "It changes the next time one connects.") }
             guard MenuBarIcon(rawValue: said) != nil else {
-                return rule + " This version of Sill has no drawing of the icon chosen there, so it shows \(MenuBarIcon.standard.title). An update may bring it."
+                return rule + sentenceGap + String(localized: "This version of Sill has no drawing of the icon chosen there, so it shows \(MenuBarIcon.standard.title). An update may bring it.")
             }
             return rule
         }
@@ -146,4 +146,9 @@ struct DeviceIcons: Equatable {
     }
 
     var saved: [String] { entries.map { "\($0.key) \($0.icon)" } }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

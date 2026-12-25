@@ -218,30 +218,30 @@ enum Thanks {
 
     enum Copy {
         /// The row in each app's Settings that opens the page (the Mac's button adds "…").
-        static let rowTitle = "Sponsors and Contributors"
+        static let rowTitle = String(localized: "Sponsors and Contributors")
         /// Under the row.
-        static let rowFootnote = "Thank you to everyone who sponsors Sill or has added to its code."
+        static let rowFootnote = String(localized: "Thank you to everyone who sponsors Sill or has added to its code.")
         /// The page's title.
-        static let pageTitle = "Thank You"
+        static let pageTitle = String(localized: "Thank You")
         /// The page's first line.
-        static let intro = "Sill is free and open source. These people help make it."
-        static let sponsorsHeader = "Sponsors"
-        static let contributorsHeader = "Contributors"
+        static let intro = String(localized: "Sill is free and open source. These people help make it.")
+        static let sponsorsHeader = String(localized: "Sponsors")
+        static let contributorsHeader = String(localized: "Contributors")
         /// After the named sponsors: "And sixteen more who sponsor privately."; nothing when none do.
         static func privateLine(_ n: Int) -> String? {
             switch n {
             case ..<1: return nil
-            case 1: return "And one more who sponsors privately."
-            default: return "And \(Thanks.words(n)) more who sponsor privately."
+            case 1: return String(localized: "And one more who sponsors privately.")
+            default: return String(localized: "And \(Thanks.words(n)) more who sponsor privately.")
             }
         }
         /// Under the sponsors.
         static func sponsorsFootnote(asOf: String) -> String {
-            "As of \(asOf). Sponsors who make their sponsorship public on GitHub are listed by the name they show there."
+            String(localized: "As of \(asOf). Sponsors who make their sponsorship public on GitHub are listed by the name they show there.")
         }
         /// Under the maker's name, first among the contributors (`Thanks.maker`).
-        static let makerLine = "Creator and maintainer of Sill"
+        static let makerLine = String(localized: "Creator and maintainer of Sill")
         /// Under the contributors: the maker first, then the others.
-        static let contributorsFootnote = "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page."
+        static let contributorsFootnote = String(localized: "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page.")
     }
 }

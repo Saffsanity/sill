@@ -557,17 +557,18 @@ struct TrackpadSpeed: Equatable, Sendable {
     var label: String { raw + "×" }
     var spoken: String { raw + " times" }
 
-    static let reset = "Reset"
+    static let reset = String(localized: "Reset")
 
     /// The row's title in Settings › This ‹device›.
-    static let rowTitle = "Trackpad Speed"
+    static let rowTitle = String(localized: "Trackpad Speed")
 
     /// Under the row, for this ‹device› ("iPad" or "iPhone"): what it changes; on an iPhone and an iPad, that the
     /// picture in Trackpad mode moves at it too (`TouchMode.offered`: never on a Mac running the iPad app, which says
     /// "iPad" too and has no Touch Mode); and on an iPad, that a connected trackpad keeps the iPad's own speed.
     static func footnote(device: String, isiOSAppOnMac: Bool) -> String {
-        "How far the pointer moves when you drag on the trackpad"
-            + (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")
-            + (device == "iPad" && !isiOSAppOnMac ? " A trackpad connected to this iPad moves at the iPad’s own speed." : "")
+        (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac)
+            ? String(localized: "How far the pointer moves when you drag on the trackpad, and on the picture in Trackpad mode.")
+            : String(localized: "How far the pointer moves when you drag on the trackpad."))
+            + (device == "iPad" && !isiOSAppOnMac ? sentenceGap + String(localized: "A trackpad connected to this iPad moves at the iPad’s own speed.") : "")
     }
 }

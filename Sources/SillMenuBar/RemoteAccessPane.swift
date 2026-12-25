@@ -212,7 +212,7 @@ struct RemoteAccessPane: View {
         Section {
             LabeledContent("Paired devices") {
                 HStack(spacing: 8) {
-                    Text(status.paired.isEmpty ? "None" : "\(status.paired.count)").monospacedDigit()
+                    Text(status.paired.isEmpty ? String(localized: "None") : "\(status.paired.count)").monospacedDigit()
                     Button("Show Devices…") { actions.showDevices() }
                 }
             }
@@ -370,7 +370,7 @@ private struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        Button(copied ? "Copied" : "Copy") {
+        Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
             copied = true

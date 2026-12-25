@@ -128,8 +128,8 @@ struct AddMacCard: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(typed ? "Type the address and code that Sill shows on your Mac."
-                       : "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code.")
+            Text(typed ? String(localized: "Type the address and code that Sill shows on your Mac.")
+                       : String(localized: "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code."))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -219,7 +219,7 @@ struct AddMacCard: View {
 
     @ViewBuilder private var pathToggle: some View {
         if CodeScanner.isSupported || scannerMode != .live {
-            Button(typed ? "Scan Code Instead" : "Enter Code Instead") {
+            Button(typed ? String(localized: "Scan Code Instead") : String(localized: "Enter Code Instead")) {
                 client.pairing = .idle
                 focus = nil
                 typed.toggle()

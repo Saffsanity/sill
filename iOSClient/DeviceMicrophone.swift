@@ -133,8 +133,8 @@ enum DeviceMicrophone {
     }
 
     static func restless(mac: String) -> String {
-        "\(mac) kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now."
+        String(localized: "\(mac) kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now.")
     }
 
-    static func awake(device: String) -> String { "This \(device) stays awake meanwhile." }
+    static func awake(device: String) -> String { String(localized: "This \(device) stays awake meanwhile.") }
 }

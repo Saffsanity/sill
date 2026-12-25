@@ -142,9 +142,9 @@ enum DiscoveryPolicy {
 
         var word: String {
             switch self {
-            case .wired: return "Wired"
+            case .wired: return String(localized: "Wired")
             case .ethernet: return "Ethernet"
-            case .wifi: return "Wi\u{2011}Fi"   // a non-breaking hyphen: never "Wi-" and "Fi" on two lines
+            case .wifi: return String(localized: "Wi\u{2011}Fi")   // a non-breaking hyphen: never "Wi-" and "Fi" on two lines
             case .direct: return String(localized: "Direct")
             }
         }
@@ -1819,15 +1819,15 @@ enum DiscoveryPolicy {
         /// The home card (§7.7): its title, a heading; its typed path's line, which is also the
         /// line it collapses to while the code has the keyboard; the viewfinder's caption, and
         /// what VoiceOver says for the viewfinder.
-        static func cardTitle(mac: String) -> String { "Pair with \(mac)" }
-        static func typeCode(mac: String) -> String { "Type the code \(mac) shows." }
+        static func cardTitle(mac: String) -> String { String(localized: "Pair with \(mac)") }
+        static func typeCode(mac: String) -> String { String(localized: "Type the code \(mac) shows.") }
         /// Under the typed path's line while the code field is not being typed in (#502, #515): a Mac nobody can
         /// see shows its code only to the cable or to Screen Sharing with the Mac's switch on.
         static func cantSeeScreen(mac: String, device: String) -> String {
-            "Can\u{2019}t see \(mac)\u{2019}s screen? Connect this \(device) to it with a cable, or turn on Show the pairing window to screen sharing in Sill\u{2019}s Settings \u{203A} Devices on the Mac."
+            String(localized: "Can\u{2019}t see \(mac)\u{2019}s screen? Connect this \(device) to it with a cable, or turn on Show the pairing window to screen sharing in Sill\u{2019}s Settings \u{203A} Devices on the Mac.")
         }
-        static func viewfinderCaption(mac: String) -> String { "Point at the code on \(mac)" }
-        static func viewfinderLabel(mac: String) -> String { "Camera. Point it at the code on \(mac)." }
+        static func viewfinderCaption(mac: String) -> String { String(localized: "Point at the code on \(mac)") }
+        static func viewfinderLabel(mac: String) -> String { String(localized: "Camera. Point it at the code on \(mac).") }
         /// Pair This iPad… over a session at home that needs no pairing (the Settings panel's
         /// footnote, `AwayFromHome.pairThisDevice(atHome: true)`).
         static func pairThisDeviceAtHome(mac: String, device: String) -> String {

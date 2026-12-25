@@ -23,39 +23,39 @@ enum SettingsMenus {
         /// The menu's name, and its page's title.
         var title: String {
             switch self {
-            case .picture: return "Picture and Display"
-            case .sound: return "Sound, Camera and Microphone"
-            case .touch: return "Touch and Trackpad"
-            case .keyboard: return "Keyboard and Dictation"
-            case .controllers: return "Game Controllers"
-            case .pencil: return "Apple Pencil"
-            case .files: return "Files and Photos"
-            case .recording: return "Recording"
-            case .connection: return "Connection and Security"
-            case .look: return "Look"
-            case .about: return "About and Help"
+            case .picture: return String(localized: "Picture and Display")
+            case .sound: return String(localized: "Sound, Camera and Microphone")
+            case .touch: return String(localized: "Touch and Trackpad")
+            case .keyboard: return String(localized: "Keyboard and Dictation")
+            case .controllers: return String(localized: "Game Controllers")
+            case .pencil: return String(localized: "Apple Pencil")
+            case .files: return String(localized: "Files and Photos")
+            case .recording: return String(localized: "Recording")
+            case .connection: return String(localized: "Connection and Security")
+            case .look: return String(localized: "Look")
+            case .about: return String(localized: "About and Help")
             }
         }
     }
 
     /// The first screen's heading over the menus.
-    static let moreSettings = "More Settings"
+    static let moreSettings = String(localized: "More Settings")
     /// A page's way back, at its top: the first screen's name.
-    static let back = "Settings"
+    static let back = String(localized: "Settings")
     /// VoiceOver's hint on a menu: where it goes.
-    static let menuHint = "Opens its settings."
+    static let menuHint = String(localized: "Opens its settings.")
     /// VoiceOver's hint on the way back.
-    static let backHint = "Goes back to the first page of Settings."
+    static let backHint = String(localized: "Goes back to the first page of Settings.")
 
     /// Pages under a menu's (Connection Test, docs/connection-test-plan.md): the test over Connection and Security, and every
     /// figure over the test. Each slides over the one before it, as a menu's page does over the first screen.
     enum Deep: String, CaseIterable, Equatable, Hashable {
         case test, figures
 
-        var title: String { self == .test ? "Connection Test" : "All Figures" }
+        var title: String { self == .test ? String(localized: "Connection Test") : String(localized: "All Figures") }
         /// The way back, by the page it goes to, and VoiceOver's hint on it.
-        var back: String { self == .test ? "Connection" : "Test" }
-        var backHint: String { self == .test ? "Goes back to Connection and Security." : "Goes back to the test." }
+        var back: String { self == .test ? String(localized: "Connection") : String(localized: "Test") }
+        var backHint: String { self == .test ? String(localized: "Goes back to Connection and Security.") : String(localized: "Goes back to the test.") }
         /// Its groups of rows, in order.
         var rows: [Row] { self == .test ? [.testTop, .testParts, .testMore] : [.figuresFirst, .figuresRest] }
         var content: Content { Content(mac: [], device: rows) }
@@ -341,74 +341,74 @@ enum SettingsMenus {
         func add(_ item: String, _ when: Bool = true) { if when { items.append(item) } }
         switch page {
         case .picture:
-            add("Virtual Display", h.macSettings)
-            add("Virtual Desktop", h.macSettings && h.virtualDesktop)
-            add("encoding speed", h.macSettings)
+            add(String(localized: "Virtual Display"), h.macSettings)
+            add(String(localized: "Virtual Desktop"), h.macSettings && h.virtualDesktop)
+            add(String(localized: "encoding speed"), h.macSettings)
             add("smoothing")
-            add("Even Motion", h.fastScreen)
-            add("Larger Picture", h.largerPicture)
-            add("full screen", h.fullScreen)
-            add("Picture in Picture", h.pictureInPicture)
-            add("Stats for Nerds")
+            add(String(localized: "Even Motion"), h.fastScreen)
+            add(String(localized: "Larger Picture"), h.largerPicture)
+            add(String(localized: "full screen"), h.fullScreen)
+            add(String(localized: "Picture in Picture"), h.pictureInPicture)
+            add(String(localized: "Stats for Nerds"))
         case .sound:
-            add("Send Audio", h.macSettings)
-            add("Mute", h.macSettings && h.macHasSound)
+            add(String(localized: "Send Audio"), h.macSettings)
+            add(String(localized: "Mute"), h.macSettings && h.macHasSound)
             switch (h.camera, h.microphone) {
-            case (true, true): add("the camera and microphone")
-            case (true, false): add("the camera")
-            case (false, true): add("the microphone")
+            case (true, true): add(String(localized: "the camera and microphone"))
+            case (true, false): add(String(localized: "the camera"))
+            case (false, true): add(String(localized: "the microphone"))
             case (false, false): break
             }
         case .touch:
-            add("Touch Mode", h.touchMode)
-            add("Trackpad Speed")
-            add("Hold, Then Drag")
+            add(String(localized: "Touch Mode"), h.touchMode)
+            add(String(localized: "Trackpad Speed"))
+            add(String(localized: "Hold, Then Drag"))
             add("scrolling")
             add("gestures")
             add("pinch")
         case .keyboard:
-            add("text fields")
-            add("the clipboard", h.clipboard)
-            add("arrow keys", h.arrowKeys)
-            add("function keys")
-            add("the Apps list")
-            add("modifier keys")
-            add("dictated line breaks")
-            add("⌘ shortcuts", h.macKeyCommands)
+            add(String(localized: "text fields"))
+            add(String(localized: "the clipboard"), h.clipboard)
+            add(String(localized: "arrow keys"), h.arrowKeys)
+            add(String(localized: "function keys"))
+            add(String(localized: "the Apps list"))
+            add(String(localized: "modifier keys"))
+            add(String(localized: "dictated line breaks"))
+            add(String(localized: "⌘ shortcuts"), h.macKeyCommands)
         case .controllers:
-            add("a connected controller")
-            add("the touch controller")
+            add(String(localized: "a connected controller"))
+            add(String(localized: "the touch controller"))
         case .pencil:
-            add("pressure and tilt", h.iPad)
-            add("Ignore Fingers", h.iPad && h.pencilRowsUnder)
+            add(String(localized: "pressure and tilt"), h.iPad)
+            add(String(localized: "Ignore Fingers"), h.iPad && h.pencilRowsUnder)
             add("smoothing", h.iPad && h.pencilRowsUnder)
         case .files:
             switch (h.sendFiles, h.getFiles) {
-            case (true, true): add("send and get files and photos")
-            case (true, false): add("send files and photos")
-            case (false, true): add("get files and photos")
+            case (true, true): add(String(localized: "send and get files and photos"))
+            case (true, false): add(String(localized: "send files and photos"))
+            case (false, true): add(String(localized: "get files and photos"))
             case (false, false): break
             }
-            add("the Sill Folder", h.syncFolder)
+            add(String(localized: "the Sill Folder"), h.syncFolder)
         case .recording:
-            add("Start Recording")
-            add("its sound", h.macHasSound)
+            add(String(localized: "Start Recording"))
+            add(String(localized: "its sound"), h.macHasSound)
         case .connection:
-            add("a connection test")
-            add("direct wireless", h.macSettings && h.directWireless)
-            add("away from home", h.macSettings && h.awayFromHome)
-            add("this \(device)’s name")
-            add("the background")
-            add("Unlock", h.unlock)
+            add(String(localized: "a connection test"))
+            add(String(localized: "direct wireless"), h.macSettings && h.directWireless)
+            add(String(localized: "away from home"), h.macSettings && h.awayFromHome)
+            add(String(localized: "this \(device)’s name"))
+            add(String(localized: "the background"))
+            add(String(localized: "Unlock"), h.unlock)
         case .look:
-            add("App Icon", h.appIcon)
-            add("Around the Camera", h.duo)
-            add("turning sideways", h.duo)
-            add("the Aa button")
+            add(String(localized: "App Icon"), h.appIcon)
+            add(String(localized: "Around the Camera"), h.duo)
+            add(String(localized: "turning sideways"), h.duo)
+            add(String(localized: "the Aa button"))
         case .about:
-            add("the tour")
-            add("What’s New")
-            add("Sponsors and Contributors")
+            add(String(localized: "the tour"))
+            add(String(localized: "What’s New"))
+            add(String(localized: "Sponsors and Contributors"))
         }
         return items
     }

@@ -147,13 +147,13 @@ enum MenuBuilder {
             menu.append(.separator)
         }
 
-        menu.append(MenuEntry(kind: .item, title: "Virtual Display", subtitle: p.virtualDisplayNote,
+        menu.append(MenuEntry(kind: .item, title: String(localized: "Virtual Display"), subtitle: p.virtualDisplayNote,
                               checked: config.virtualDisplay, action: .setVirtualDisplay(!config.virtualDisplay)))
         // The Virtual Desktop (phase 2b): a desktop of Sill's own after this Mac's screens, its subtitle what it is doing.
         menu.append(MenuEntry(kind: .item, title: VirtualDesktopWords.menuItem, subtitle: p.virtualDesktopNote,
                               checked: config.virtualDesktop, action: .setVirtualDesktop(!config.virtualDesktop)))
-        menu.append(MenuEntry(kind: .item, title: "Frame Rate", children: SettingsChoices.maxFPS.map { fps in
-            MenuEntry(kind: .item, title: "Up to \(fps) fps", checked: config.maxFPS == fps, action: .setMaxFPS(fps))
+        menu.append(MenuEntry(kind: .item, title: String(localized: "Frame Rate"), children: SettingsChoices.maxFPS.map { fps in
+            MenuEntry(kind: .item, title: String(localized: "Up to \(fps) fps"), checked: config.maxFPS == fps, action: .setMaxFPS(fps))
         }))
         var quality = QualityPreset.allCases.map { preset in
             MenuEntry(kind: .item, title: preset.title, checked: config.bitrate == preset.rawValue, action: .setBitrate(preset.rawValue))
@@ -183,7 +183,7 @@ enum MenuBuilder {
 
         // How Sill runs on this Mac, not the picture: devices reach it over peer-to-peer Wi-Fi too.
         // Here as well as in Settings because it is situational (on in a café, off at home).
-        menu.append(MenuEntry(kind: .item, title: "Direct Wireless Connection",
+        menu.append(MenuEntry(kind: .item, title: String(localized: "Direct Wireless Connection"),
                               subtitle: p.directWirelessNote,
                               checked: config.directWireless, action: .setDirectWireless(!config.directWireless)))
         // Opens the pane rather than toggling: turning it on is worth reading what it does, and the

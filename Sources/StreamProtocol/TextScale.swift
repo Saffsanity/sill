@@ -101,7 +101,7 @@ public enum TextScale {
     }
 
     /// What VoiceOver hears after a dimmed Aa's name and value.
-    public static let unavailableHint = "Available for a window."
+    public static let unavailableHint = String(localized: "Available for a window.")
     /// The same while the window that streams is in the Mac's full screen.
-    public static let fullScreenHint = "Available once the window is out of full screen."
+    public static let fullScreenHint = String(localized: "Available once the window is out of full screen.")
 }

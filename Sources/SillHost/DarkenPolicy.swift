@@ -1121,15 +1121,15 @@ package enum DarkenPolicy {
         // Terminal's Secure Keyboard Entry withhold keys from every observer, never a click.
         package static func hintFirst(_ hint: Hint) -> String {
             switch hint {
-            case .lock, .pass: return "This Mac is in use from another device."
-            case .left(let s): return "This Mac’s screen comes back within \(PrivacyPolicy.Words.seconds(Double(s)))."
+            case .lock, .pass: return String(localized: "This Mac is in use from another device.")
+            case .left(let s): return String(localized: "This Mac’s screen comes back within \(PrivacyPolicy.Words.seconds(Double(s))).")
             }
         }
         package static func hintSecond(_ hint: Hint) -> String {
             switch hint {
-            case .lock: return "Press any key or click to lock it."
-            case .pass: return "To use it here, press Control-Command-Q, then unlock it."
-            case .left: return "Press any key or click to bring it back now."
+            case .lock: return String(localized: "Press any key or click to lock it.")
+            case .pass: return String(localized: "To use it here, press Control-Command-Q, then unlock it.")
+            case .left: return String(localized: "Press any key or click to bring it back now.")
             }
         }
 

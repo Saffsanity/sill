@@ -561,13 +561,12 @@ package enum PrivacyPolicy {
         /// session may bring by itself (Sill's display, a paired device), which is said only once a wait ended without it
         /// (`missed`): said before, it would be untrue on every Mac with no screen that no device has used yet.
         package static func noDisplayWarning(_ why: NoDisplay) -> String? {
-            let cannot = "so Sill won’t lock it: you couldn’t type its password from a device."
             switch why {
-            case .cannotMake: return "This Mac has no display to show its lock screen on, \(cannot)"
-            case .switchedOff: return "This Mac has no screen, and Sill’s own display for it is turned off, \(cannot) Turn on Make a display when this Mac has no screen in Settings › Displays."
-            case .held: return "This Mac has no screen, and Sill stopped twice while making its display, \(cannot) Choose Try Again in Settings › Displays."
-            case .noScreenRecording: return "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions."
-            case .noAccessibility: return "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions."
+            case .cannotMake: return String(localized: "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device.")
+            case .switchedOff: return String(localized: "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays.")
+            case .held: return String(localized: "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays.")
+            case .noScreenRecording: return String(localized: "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions.")
+            case .noAccessibility: return String(localized: "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions.")
             case .unpaired, .notThere: return nil
             }
         }
@@ -575,14 +574,14 @@ package enum PrivacyPolicy {
         /// `noDisplayWarning` says.
         package static func missed(_ why: NoDisplay) -> String? {
             switch why {
-            case .unpaired: return "it has no screen, and no paired device used it, so none could type its password again"
-            case .notThere: return "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password"
+            case .unpaired: return String(localized: "it has no screen, and no paired device used it, so none could type its password again")
+            case .notThere: return String(localized: "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password")
             case .cannotMake, .switchedOff, .held, .noScreenRecording, .noAccessibility: return nil
             }
         }
-        package static func failedWarning(_ why: String) -> String { "Sill couldn’t lock this Mac the last time: \(why)." }
-        package static let unavailableReason = "this version of macOS doesn’t let Sill lock it"
-        package static let stillUnlockedReason = "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked"
+        package static func failedWarning(_ why: String) -> String { String(localized: "Sill couldn’t lock this Mac the last time: \(why).") }
+        package static let unavailableReason = String(localized: "this version of macOS doesn’t let Sill lock it")
+        package static let stillUnlockedReason = String(localized: "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked")
 
         // Sill.log
         /// `dry`: not Sill.app itself (`locksForReal`), which only says what it would do. `drop`: a dropped connection's

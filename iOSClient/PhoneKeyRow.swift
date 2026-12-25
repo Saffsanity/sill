@@ -307,32 +307,32 @@ enum PhoneKeyRow {
     /// The words: Settings › Keyboard and Dictation › Keys, and VoiceOver's actions on the row's caps.
     enum Copy {
         /// The group's heading in Settings: the key row's switches.
-        static let group = "Keys"
-        static let title = "Arrow Keys"
+        static let group = String(localized: "Keys")
+        static let title = String(localized: "Arrow Keys")
         /// Under the switch.
-        static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
+        static let footnote = String(localized: "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.")
         /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera),
         /// and Flip's camera to come (CameraPolicy.Copy.flip).
         static func word(_ toggle: Toggle) -> String {
             switch toggle {
-            case .microphone: return "Mic"
-            case .camera: return "Camera"
-            case .flip: return "Flip"
+            case .microphone: return String(localized: "Mic")
+            case .camera: return String(localized: "Camera")
+            case .flip: return String(localized: "Flip")
             }
         }
         /// VoiceOver's hint on Flip while it is grey, after iOS's own "dimmed".
-        static let flipWaits = "Turn on Share Camera to switch cameras."
+        static let flipWaits = String(localized: "Turn on Share Camera to switch cameras.")
         /// VoiceOver's action on every cap of the row that slides (#293's), one for each group not in view (`offered`).
         static func show(_ group: Group) -> String {
             switch group {
-            case .modifiers: return "Show the modifier keys"
+            case .modifiers: return String(localized: "Show the modifier keys")
             case .toggles(let toggles):
-                return toggles == [.microphone] ? "Show the microphone key"
-                    : toggles.contains(.microphone) ? "Show the microphone and camera keys" : "Show the camera keys"
-            case .arrows: return "Show the arrow keys"
-            case .tools: return "Show the keyboard key"
-            case .spotlight: return "Show the Spotlight key"
-            case .functions: return "Show the function keys"
+                return toggles == [.microphone] ? String(localized: "Show the microphone key")
+                    : toggles.contains(.microphone) ? String(localized: "Show the microphone and camera keys") : String(localized: "Show the camera keys")
+            case .arrows: return String(localized: "Show the arrow keys")
+            case .tools: return String(localized: "Show the keyboard key")
+            case .spotlight: return String(localized: "Show the Spotlight key")
+            case .functions: return String(localized: "Show the function keys")
             }
         }
     }

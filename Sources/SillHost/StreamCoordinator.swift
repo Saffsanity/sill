@@ -1770,11 +1770,11 @@ package final class StreamCoordinator {
         if route.cableDevice != nil { return String(localized: "over the USB cable") }
         if route.origin == .loopback { return String(localized: "on this Mac") }
         switch link {
-        case .direct?: return "directly"
-        case .wifi?: return "over Wi\u{2011}Fi"
-        case .ethernet?: return "over Ethernet"
-        case .wired?: return "over the USB cable"
-        case nil: return route.origin == .direct ? "directly" : "at home"
+        case .direct?: return String(localized: "directly")
+        case .wifi?: return String(localized: "over Wi\u{2011}Fi")
+        case .ethernet?: return String(localized: "over Ethernet")
+        case .wired?: return String(localized: "over the USB cable")
+        case nil: return route.origin == .direct ? String(localized: "directly") : String(localized: "at home")
         }
     }
 
@@ -9231,7 +9231,7 @@ package final class StreamCoordinator {
         filesPickOver(id, transfer)
         guard let connection = connections[id] else { return }
         files.pickEnded(connection, transfer: transfer, urls: nil, reason: .dark,
-                        message: FilesCopy.reasonLine(FileReason.dark.rawValue, mac: macName, device: deviceName(connection)))
+                        message: FilesCopy.wireLine(.dark, mac: macName))
     }
 
     /// What the devices are shown now, for a pick's panel (PickPanel.place).

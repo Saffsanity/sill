@@ -114,12 +114,12 @@ enum AddressProblem: Equatable {
 
     var text: String {
         switch self {
-        case .address: return "That doesn’t look like an address. Try 100.101.102.103 or mac.example.net."
-        case .zone: return "Remove the part after %: it only works on this network."
-        case .notKeepable: return "That address only works on the network it came from. Try one your VPN or the internet reaches."
-        case .alreadyDialed(let mac): return "\(mac) already tries that address."
-        case .full(let mac): return "\(mac) already has \(SavedMacs.typedCap) addresses you typed."
-        case .missing(let mac): return "\(mac) was forgotten. Pair with it again to add an address."
+        case .address: return String(localized: "That doesn’t look like an address. Try 100.101.102.103 or mac.example.net.")
+        case .zone: return String(localized: "Remove the part after %: it only works on this network.")
+        case .notKeepable: return String(localized: "That address only works on the network it came from. Try one your VPN or the internet reaches.")
+        case .alreadyDialed(let mac): return String(localized: "\(mac) already tries that address.")
+        case .full(let mac): return String(localized: "\(mac) already has \(SavedMacs.typedCap) addresses you typed.")
+        case .missing(let mac): return String(localized: "\(mac) was forgotten. Pair with it again to add an address.")
         }
     }
 }
@@ -153,7 +153,7 @@ extension StreamClient {
         case .failure(.zone): return .zone
         case .failure: return .address
         }
-        let name = savedMac(macID) == nil ? "This Mac" : displayName(macID)     // as its row and the card name it
+        let name = savedMac(macID) == nil ? String(localized: "This Mac") : displayName(macID)     // as its row and the card name it
         switch SavedMacs.addingTyped(RemoteDialPolicy.address(for: parsed), to: macID, in: savedMacs,
                                      allowLoopback: Self.keepsLoopback, now: Date().timeIntervalSince1970) {
         case .added(let list):
@@ -474,7 +474,7 @@ extension StreamClient {
             old.cancel()
         }
         hostName = name
-        status = why == .automatic ? "Reconnecting to \(name) remotely…" : "Connecting to \(name) remotely…"
+        status = why == .automatic ? String(localized: "Reconnecting to \(name) remotely…") : String(localized: "Connecting to \(name) remotely…")
         // The Mac's own list first, then the addresses typed on this device, then the VPN addresses
         // an earlier list of its had (its VPN was off while this device connected at home:
         // SavedMac.rememberedAddresses). Only the Mac's list speaks for the Mac: a handshake with
@@ -593,7 +593,7 @@ extension StreamClient {
         remoteRoute = r
         askedNearby = false
         sessionClock.began(at: Date())
-        status = "Connected to \(hostName)"
+        status = String(localized: "Connected to \(hostName)")
         if case .paired = pairing { pairing = .idle }
         resetLiveness()
         if let id = s.macID, let i = savedMacs.firstIndex(where: { $0.macID == id }) {
@@ -634,7 +634,7 @@ extension StreamClient {
                 r.remoteFailures += 1
                 r.nextRemoteAt = ProcessInfo.processInfo.systemUptime + DiscoveryPolicy.remoteRetryDelay(afterFailures: r.remoteFailures)
                 r.lastDial = Reconnect.Dial(failure: failure, candidate: candidate, report: report)
-                status = "Reconnecting to \(name) remotely…"
+                status = String(localized: "Reconnecting to \(name) remotely…")
             }
             reconnect = r
             reconnectIfListed()
@@ -957,7 +957,7 @@ extension StreamClient {
             if now >= r.lostAt + DiscoveryPolicy.redialWindow {
                 r.remoteAllowed = false
                 reconnect = r
-                status = "Stopped trying to reach \(r.name). Tap it to try again."
+                status = String(localized: "Stopped trying to reach \(r.name). Tap it to try again.")
                 if let last = r.lastDial { noteDial(failure: last.failure, candidate: last.candidate, report: last.report) }
             } else {
                 let due = DiscoveryPolicy.remoteDialDue(listed: network != nil || direct != nil, lostAt: r.lostAt,

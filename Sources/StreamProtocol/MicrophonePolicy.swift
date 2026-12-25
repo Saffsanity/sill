@@ -683,45 +683,45 @@ public enum MicrophonePolicy {
     /// Every word of the microphone, both ends. ‹device› is "iPad" or "iPhone", ‹Mac› the Mac's name.
     public enum Copy {
         // The device's row (the Settings panel, This ‹device›).
-        public static let rowTitle = "Share Microphone"
-        public static func rowSpoken(mac: String, device: String) -> String { "Send this \(device)’s microphone to \(mac)" }
+        public static let rowTitle = String(localized: "Share Microphone")
+        public static func rowSpoken(mac: String, device: String) -> String { String(localized: "Send this \(device)’s microphone to \(mac)") }
         public static func ready(mac: String, device: String) -> String {
-            "Turn this on to use this \(device)’s microphone on \(mac): choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."
+            String(localized: "Turn this on to use this \(device)’s microphone on \(mac): choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac.")
         }
         public static func waiting(mac: String) -> String {
-            "Ready: \(mac) hears this microphone once an app there uses Sill Microphone."
+            String(localized: "Ready: \(mac) hears this microphone once an app there uses Sill Microphone.")
         }
         public static func inUse(mac: String, device: String) -> String {
-            "\(mac) hears this \(device)’s microphone as Sill Microphone. While it’s on, sound from \(mac) plays as on a call."
+            String(localized: "\(mac) hears this \(device)’s microphone as Sill Microphone. While it’s on, sound from \(mac) plays as on a call.")
         }
         public static func another(mac: String, other: String) -> String {
-            "\(mac) is using \(other.isEmpty ? "another device" : other)’s microphone. Turn this off and on again to use this one instead."
+            String(localized: "\(mac) is using \(other.isEmpty ? String(localized: "another device") : other)’s microphone. Turn this off and on again to use this one instead.")
         }
         public static func anotherOff(mac: String, other: String, device: String) -> String {
-            "\(mac) is using \(other)’s microphone. Turn this on to use this \(device)’s instead."
+            String(localized: "\(mac) is using \(other)’s microphone. Turn this on to use this \(device)’s instead.")
         }
         public static func macOff(mac: String) -> String {
-            "Turn on Use iPhone and iPad microphones in Sill’s settings on \(mac) to use this."
+            String(localized: "Turn on Use iPhone and iPad microphones in Sill’s settings on \(mac) to use this.")
         }
         public static func notReady(mac: String) -> String {
-            "Set up Sill Microphone in Sill’s settings on \(mac) to use this."
+            String(localized: "Set up Sill Microphone in Sill’s settings on \(mac) to use this.")
         }
         public static func unpaired(mac: String, device: String) -> String {
-            "Pair this \(device) with \(mac) to use its microphone there."
+            String(localized: "Pair this \(device) with \(mac) to use its microphone there.")
         }
-        public static func olderMac(mac: String) -> String { "Update Sill on \(mac) to use this." }
+        public static func olderMac(mac: String) -> String { String(localized: "Update Sill on \(mac) to use this.") }
         public static func refused(mac: String, device: String) -> String {
-            "\(mac) stopped taking this \(device)’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
+            String(localized: "\(mac) stopped taking this \(device)’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again.")
         }
-        public static let denied = "Sill isn’t allowed to use the microphone. You can allow it in Settings."
-        public static let openSettings = "Open Settings"
+        public static let denied = String(localized: "Sill isn’t allowed to use the microphone. You can allow it in Settings.")
+        public static let openSettings = String(localized: "Open Settings")
         /// The state VoiceOver reads after "Share Microphone" on the key row's Mic; `heard`: an app on ‹Mac› uses it now.
         public static func keySpoken(on: Bool, heard: Bool, mac: String) -> String {
-            on ? (heard ? "On. \(mac) hears this microphone." : "On") : "Off"
+            on ? (heard ? String(localized: "On. \(mac) hears this microphone.") : String(localized: "On")) : String(localized: "Off")
         }
-        public static func paused(device: String) -> String { "Paused during the call on this \(device)." }
-        public static func noInput(device: String) -> String { "This \(device) has no microphone to use right now." }
-        public static let otherWindow = "Your other Sill window sends the microphone."
+        public static func paused(device: String) -> String { String(localized: "Paused during the call on this \(device).") }
+        public static func noInput(device: String) -> String { String(localized: "This \(device) has no microphone to use right now.") }
+        public static let otherWindow = String(localized: "Your other Sill window sends the microphone.")
 
         // The Mac's log.
         public static func live(name: String, format f: MicrophoneFormat) -> String {
@@ -733,8 +733,8 @@ public enum MicrophonePolicy {
         public static func left(name: String) -> String { "Microphone: \(name) left." }
         public static func removed(name: String) -> String { "Microphone: \(name) is no longer paired: its microphone stopped." }
         public static func silent(name: String) -> String { "Microphone: \(name) went silent for 2 s." }
-        public static let whyLocked = "this Mac is locked"
-        public static let whyOffConsole = "another user is on the screen"
+        public static let whyLocked = String(localized: "this Mac is locked")
+        public static let whyOffConsole = String(localized: "another user is on the screen")
         public static func why(_ r: Host.Refusal) -> String {
             switch r {
             case .off: return "Use iPhone and iPad microphones is off"

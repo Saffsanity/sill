@@ -372,7 +372,7 @@ enum AppsKeyboard {
     }
 
     enum Copy {
-        static let title = "Keyboard When Apps Opens"
-        static let footnote = "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box."
+        static let title = String(localized: "Keyboard When Apps Opens")
+        static let footnote = String(localized: "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.")
     }
 }

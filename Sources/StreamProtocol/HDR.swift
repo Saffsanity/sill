@@ -110,7 +110,7 @@ public struct HDRNotice: Equatable, Sendable {
 /// Every sentence of HDR's that a person reads, on both sides, so a change of words is one edit here.
 public enum HDRWords {
     /// The row's title, on the device and on the Mac (Noah, 2026-12-23: "titled Color").
-    public static let row = "Color"
+    public static let row = String(localized: "Color")
 
     public static func name(_ c: HDRChoice) -> String {
         c.isOn ? "HDR" : "SDR"
@@ -119,41 +119,41 @@ public enum HDRWords {
     // MARK: A device's Settings, Picture and Display, under Virtual Desktop
 
     public static func footnote(mac: String) -> String {
-        "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture."
+        String(localized: "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of \(mac) that’s HDR, with its windows. SDR is the standard picture.")
     }
 
     /// Another connected device's screen can't show HDR (`HDRState.without`).
     public static func without(_ device: String) -> String {
-        "\(device.isEmpty ? "A connected device" : device) can’t show HDR, so every device gets SDR while it’s connected."
+        String(localized: "\(device.isEmpty ? String(localized: "A connected device") : device) can’t show HDR, so every device gets SDR while it’s connected.")
     }
 
     /// Under Picture Smoothing while HDR shows and a level but Automatic is chosen.
-    public static let smoothing = "While HDR shows, the picture is drawn as on Automatic."
+    public static let smoothing = String(localized: "While HDR shows, the picture is drawn as on Automatic.")
 
     // MARK: The notice, and Settings' callout, when the encoder can't hold the rate
 
-    public static func noticeTitle(rate: Int) -> String { "HDR can’t keep up at \(rate) fps" }
+    public static func noticeTitle(rate: Int) -> String { String(localized: "HDR can’t keep up at \(rate) fps") }
     public static func noticeBody(mac: String, about: Int) -> String {
-        "\(mac) can encode about \(about) a second in HDR at this size."
+        String(localized: "\(mac) can encode about \(about) a second in HDR at this size.")
     }
     public static func lever(_ l: HDRLever, rate: Int) -> String {
         switch l {
-        case .sixty: return "HDR at 60 fps"
-        case .standard: return "HDR at \(rate) fps, Standard Resolution"
-        case .off: return "SDR at \(rate) fps"
+        case .sixty: return String(localized: "HDR at 60 fps")
+        case .standard: return String(localized: "HDR at \(rate) fps, Standard Resolution")
+        case .off: return String(localized: "SDR at \(rate) fps")
         }
     }
     /// The notice's close button, to VoiceOver.
-    public static let close = "Close"
+    public static let close = String(localized: "Close")
 
     // MARK: Sill for Mac's Settings › Displays, Virtual Desktop
 
-    public static let macFootnote = "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture."
+    public static let macFootnote = String(localized: "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture.")
     /// After the Virtual Desktop's size and rate while HDR streams: "Showing 1402 × 850 at 120 Hz, HDR".
     public static let macStatus = ", HDR"
 
     /// `SillHost --hdr=` with a word it does not know.
-    public static let typed = "--hdr takes sdr or hdr."
+    public static let typed = String(localized: "--hdr takes sdr or hdr.")
 
     // MARK: Stats for Nerds
 

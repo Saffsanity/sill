@@ -41,7 +41,7 @@ enum PairingWindowSharing: Equatable {
     /// Added to the menu's "‹device› Wants to Pair" while the window shows or can (#502, #515): with the switch
     /// off, someone watching this Mac through Screen Sharing sees the request and learns why no window shows.
     static func requestNote(switchOn: Bool) -> String? {
-        switchOn ? nil : "Hidden from screen sharing."
+        switchOn ? nil : String(localized: "Hidden from screen sharing.")
     }
 
     // MARK: The notice in the pairing window's place (#502, #515)

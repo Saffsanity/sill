@@ -167,6 +167,11 @@ enum WindowSessionPolicy {
 
     enum Copy {
         /// Added to Stay Connected in the Background's footnote on a device that opens several Sill windows.
-        static let staysConnected = " With several Sill windows, one you can’t see stays connected while you use another."
+        static let staysConnected = sentenceGap + String(localized: "With several Sill windows, one you can’t see stays connected while you use another.")
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

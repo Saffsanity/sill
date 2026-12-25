@@ -189,7 +189,7 @@ enum StatusText {
                                   virtualDisplayNote: virtualDisplayNote(s),
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
                                   directWirelessNote: DirectWirelessWords.menuSubtitle(resting: s.directResting),
-                                  tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
+                                  tooltip: String(localized: "Sill — \(header)"), accessibilityLabel: String(localized: "Sill, \(header)"),
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
                                   fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
@@ -249,9 +249,9 @@ enum StatusText {
         let asker = request.asker ?? shortName(request.name)
         var subtitle: String
         switch request.reason {
-        case "showing": subtitle = "A code is showing."
+        case "showing": subtitle = String(localized: "A code is showing.")
         case "locked": subtitle = DeviceNames.askLockedLine(asker)
-        default: subtitle = "Click to show a code."
+        default: subtitle = String(localized: "Click to show a code.")
         }
         let note = request.reason == "locked" ? nil : PairingWindowSharing.requestNote(switchOn: windowShown)
         if let note { subtitle += " " + note }
@@ -306,7 +306,7 @@ enum StatusText {
         case .starting:
             return (String(localized: "Starting…"), nil)
         case .failed(let error):
-            return ("Not Visible on the Network", ListenerRetry.subtitle(error: error))
+            return (String(localized: "Not Visible on the Network"), ListenerRetry.subtitle(error: error))
         case .waiting:
             return (String(localized: "Waiting for the Network"),
                     String(localized: "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed."))
@@ -320,10 +320,10 @@ enum StatusText {
         }
         let count = s.devices.count
         if count > 0 {
-            let who = count == 1 ? (shortName(s.devices[0]) ?? "a Device") : "\(count) Devices"
+            let who = count == 1 ? (shortName(s.devices[0]) ?? String(localized: "a Device")) : String(localized: "\(count) Devices")
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
-            if s.stream != nil { return ("Streaming to \(who)", s.offConsoleView ? offConsoleViewSubtitle : nil) }
-            let connected = count == 1 ? (shortName(s.devices[0]) ?? "Device") : "\(count) Devices"
+            if s.stream != nil { return (String(localized: "Streaming to \(who)"), s.offConsoleView ? offConsoleViewSubtitle : nil) }
+            let connected = count == 1 ? (shortName(s.devices[0]) ?? String(localized: "Device")) : String(localized: "\(count) Devices")
             // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
             // stopped (CaptureRestart): what Sill does about it, else the usual ask.
             let pick = recordingSubtitle(s) == nil ? String(localized: "Pick a window on the device to start streaming.") : nil
@@ -345,8 +345,8 @@ enum StatusText {
         let recording = s.devices.filter(\.recording)
         switch recording.count {
         case 0: return nil
-        case 1: return "\(shortName(recording[0]) ?? "A device") is recording the stream."
-        default: return "\(recording.count) devices are recording the stream."
+        case 1: return String(localized: "\(shortName(recording[0]) ?? String(localized: "A device")) is recording the stream.")
+        default: return String(localized: "\(recording.count) devices are recording the stream.")
         }
     }
 
@@ -459,7 +459,7 @@ enum StatusText {
         let name = d.name ?? d.endpoint
         let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
-        if d.recording { parts.append("Recording") }
+        if d.recording { parts.append(String(localized: "Recording")) }
         if d.microphone { parts.append(MicrophoneSetup.Copy.rowWord) }
         if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
@@ -514,10 +514,10 @@ enum StatusText {
     /// detail never splits it.
     private static func word(_ route: ClientLink.Route) -> String {
         switch route {
-        case .wired: return "Wired"
-        case .ethernet: return "Ethernet"
-        case .wifi: return "Wi\u{2011}Fi"
-        case .direct: return "Direct"
+        case .wired: return String(localized: "Wired")
+        case .ethernet: return String(localized: "Ethernet")
+        case .wifi: return String(localized: "Wi\u{2011}Fi")
+        case .direct: return String(localized: "Direct")
         }
     }
 

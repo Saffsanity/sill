@@ -82,7 +82,7 @@ struct FoundMac: Identifiable, Hashable {
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
     /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.7.1".
     var word: String? {
-        route == .remote ? "Remote" : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
+        route == .remote ? String(localized: "Remote") : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
     }
 }
 
@@ -3210,7 +3210,7 @@ final class StreamClient: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         lastMoveAttempt = now
         lastMoveUp = now
-        status = "Switching to Wi\u{2011}Fi…"
+        status = String(localized: "Switching to Wi\u{2011}Fi…")
         if let first = firstDial(for: mac) {
             #if DEBUG
             print("discovery: moving the session to the network on \(first.via)")

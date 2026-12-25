@@ -46,24 +46,24 @@ enum OptionAsCommand: String, CaseIterable, Equatable {
 
     /// The words, in Settings.
     enum Copy {
-        static let title = "Use Option as ⌘"
+        static let title = String(localized: "Use Option as ⌘")
         static func choice(_ choice: OptionAsCommand) -> String {
             switch choice {
-            case .off: return "Off"
-            case .left: return "Left Option"
-            case .right: return "Right Option"
-            case .both: return "Both"
+            case .off: return String(localized: "Off")
+            case .left: return String(localized: "Left Option")
+            case .right: return String(localized: "Right Option")
+            case .both: return String(localized: "Both")
             }
         }
         /// Under the row: why it is there, with what it makes of the shortcuts people miss. `keeper`: "This iPad", or on
         /// a Mac running the iPad app "This Mac", which keeps the same ones.
         static func footnote(_ choice: OptionAsCommand, mac: String, keeper: String) -> String {
-            let kept = "\(keeper) keeps ⌘Space, ⌘Tab and a few other shortcuts for itself, so they never reach \(mac)."
+            let kept = String(localized: "\(keeper) keeps ⌘Space, ⌘Tab and a few other shortcuts for itself, so they never reach \(mac).")
             switch choice {
-            case .off: return kept + " Choose an Option key to press them with instead: ⌥Space is then ⌘Space on \(mac)."
-            case .left: return kept + " The left Option key is ⌘ on \(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The right one is still Option."
-            case .right: return kept + " The right Option key is ⌘ on \(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The left one is still Option."
-            case .both: return kept + " Option is ⌘ on \(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab."
+            case .off: return kept + sentenceGap + String(localized: "Choose an Option key to press them with instead: ⌥Space is then ⌘Space on \(mac).")
+            case .left: return kept + sentenceGap + String(localized: "The left Option key is ⌘ on \(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The right one is still Option.")
+            case .right: return kept + sentenceGap + String(localized: "The right Option key is ⌘ on \(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The left one is still Option.")
+            case .both: return kept + sentenceGap + String(localized: "Option is ⌘ on \(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab.")
             }
         }
     }
@@ -99,13 +99,13 @@ enum CapsLockUse: String, CaseIterable, Equatable {
 
     /// The words, in Settings.
     enum Copy {
-        static let title = "Caps Lock"
+        static let title = String(localized: "Caps Lock")
         static func choice(_ choice: CapsLockUse, device: String) -> String {
             switch choice {
-            case .automatic: return "Automatic"
-            case .mac: return "Language on the Mac"
-            case .hyper: return "Hyper Key"
-            case .device: return "This \(device) Only"
+            case .automatic: return String(localized: "Automatic")
+            case .mac: return String(localized: "Language on the Mac")
+            case .hyper: return String(localized: "Hyper Key")
+            case .device: return String(localized: "This \(device) Only")
             }
         }
         /// Under the row, what the choice does. `macSwitches`: the Mac's own Caps Lock switches its input source.
@@ -113,14 +113,14 @@ enum CapsLockUse: String, CaseIterable, Equatable {
             switch choice {
             case .automatic:
                 return "When Caps Lock or ⌃Space switches this \(device)’s keyboard, \(mac)’s input source changes too, if it has to, so that what you type comes out right. "
-                    + (macSwitches ? "With one language here, Caps Lock switches \(mac)’s input source, as on its own keyboard; hold it for capitals."
-                                   : "With one language here, it types capitals.")
+                    + (macSwitches ? String(localized: "With one language here, Caps Lock switches \(mac)’s input source, as on its own keyboard; hold it for capitals.")
+                                   : String(localized: "With one language here, it types capitals."))
             case .mac:
-                return "Caps Lock switches \(mac)’s input source, and \(mac) composes what you type, as with its own keyboard. This \(device)’s keyboards aren’t used. The characters to choose from show only while you stream the Desktop. Hold Caps Lock for capitals."
+                return String(localized: "Caps Lock switches \(mac)’s input source, and \(mac) composes what you type, as with its own keyboard. This \(device)’s keyboards aren’t used. The characters to choose from show only while you stream the Desktop. Hold Caps Lock for capitals.")
             case .hyper:
-                return "Hold Caps Lock with another key to press it with ⌃⌥⇧⌘ on \(mac), for shortcuts made with a Hyper key. It types no capitals then."
+                return String(localized: "Hold Caps Lock with another key to press it with ⌃⌥⇧⌘ on \(mac), for shortcuts made with a Hyper key. It types no capitals then.")
             case .device:
-                return "Caps Lock works on this \(device) alone, and \(mac)’s input source stays as it is."
+                return String(localized: "Caps Lock works on this \(device) alone, and \(mac)’s input source stays as it is.")
             }
         }
     }
@@ -319,4 +319,9 @@ struct InputSourceFollow {
         guard pressed || (hardware && time - since >= Self.settles) else { return nil }
         return InputSource.tag(selected)
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

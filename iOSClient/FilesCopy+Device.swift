@@ -165,7 +165,7 @@ enum DeviceFilesCopy {
     /// cleaned as a file's name is (FileNames: one component, never hidden).
     static func folderName(mac: String) -> String {
         let name = FileNames.clean(mac)
-        return "From " + (name == FileNames.fallback && mac.isEmpty ? "Mac" : name)
+        return "From " + (name == FileNames.fallback && mac.isEmpty ? String(localized: "Mac") : name)
     }
 
     /// Where they are, in this device's words, which `done` tells the Mac (`FileTransfer.place`).
@@ -182,9 +182,9 @@ enum DeviceFilesCopy {
     /// The chip's first line for a transfer from the Mac.
     static func incomingTitle(_ i: IncomingFiles, mac: String, device: String) -> String {
         switch i.phase {
-        case .picking: return i.inPicture ? "Choose the files on \(mac)’s picture" : "Choose files on \(mac)"
-        case .asking: return "\(mac) wants to send you \(what(i.names)) (\(FilesCopy.size(i.total)))."
-        case .receiving: return "Receiving \(what(i.names)) from \(mac)"
+        case .picking: return i.inPicture ? String(localized: "Choose the files on \(mac)’s picture") : String(localized: "Choose files on \(mac)")
+        case .asking: return String(localized: "\(mac) wants to send you \(what(i.names)) (\(FilesCopy.size(i.total))).")
+        case .receiving: return String(localized: "Receiving \(what(i.names)) from \(mac)")
         case .done(let kept):
             return kept.count == 1 ? String(localized: "“\(kept[0])” from \(mac) is in Files › Sill.") : String(localized: "\(kept.count) files from \(mac) are in Files › Sill.")
         case .stopped(let reason, let message, let byPeer, let name):
@@ -235,8 +235,8 @@ enum DeviceFilesCopy {
     static func incomingAnnouncement(_ i: IncomingFiles, mac: String, device: String) -> String? {
         switch i.phase {
         case .picking: return incomingTitle(i, mac: mac, device: device) + "."
-        case .asking: return "\(mac) wants to send you \(what(i.names))."
-        case .receiving: return "Receiving \(what(i.names)) from \(mac)."
+        case .asking: return String(localized: "\(mac) wants to send you \(what(i.names)).")
+        case .receiving: return String(localized: "Receiving \(what(i.names)) from \(mac).")
         case .done, .stopped: return incomingEndShown(i) ? incomingTitle(i, mac: mac, device: device) : nil
         }
     }

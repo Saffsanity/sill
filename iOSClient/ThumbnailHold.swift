@@ -80,7 +80,7 @@ enum ThumbnailHold {
     /// order, the shortest widest line of any three ("Hold to Show"). Narrower than that, a word would
     /// break ("Win-dow", "Con-trols") or the title run past three lines, so the row stacks the title over
     /// the length and the stepper instead (HostSettingsPanel's ThumbnailHoldRow; the review, 2026-10-29).
-    static let titleLines = ["Hold to Show", "Window", "Controls"]
+    static let titleLines = [String(localized: "Hold to Show"), String(localized: "Window"), String(localized: "Controls")]
     /// The row's label for VoiceOver ("Hold to show window controls, 0.5 seconds").
     static var spokenTitle: String { String(localized: "Hold to show window controls") }
 

@@ -1185,16 +1185,16 @@ struct KeyRow: View {
     @State private var functionsHeld: Set<FunctionKey> = []
 
     private static let all: [Key] = [
-        .press("esc", HIDKey.escape, "Escape"),
-        .press("tab", HIDKey.tab, "Tab"),
-        .modifier("ctrl", .control, "Control"),
-        .modifier("opt", .option, "Option"),
-        .modifier("cmd", .command, "Command"),
-        .modifier("shift", .shift, "Shift"),
-        .arrow("chevron.left", HIDKey.leftArrow, "Left arrow"),
-        .arrow("chevron.down", HIDKey.downArrow, "Down arrow"),
-        .arrow("chevron.up", HIDKey.upArrow, "Up arrow"),
-        .arrow("chevron.right", HIDKey.rightArrow, "Right arrow"),
+        .press("esc", HIDKey.escape, String(localized: "Escape")),
+        .press("tab", HIDKey.tab, String(localized: "Tab")),
+        .modifier("ctrl", .control, String(localized: "Control")),
+        .modifier("opt", .option, String(localized: "Option")),
+        .modifier("cmd", .command, String(localized: "Command")),
+        .modifier("shift", .shift, String(localized: "Shift")),
+        .arrow("chevron.left", HIDKey.leftArrow, String(localized: "Left arrow")),
+        .arrow("chevron.down", HIDKey.downArrow, String(localized: "Down arrow")),
+        .arrow("chevron.up", HIDKey.upArrow, String(localized: "Up arrow")),
+        .arrow("chevron.right", HIDKey.rightArrow, String(localized: "Right arrow")),
     ]
 
     /// The groups of a phone's row (PhoneKeyRow.groups), never Keyboard or Spotlight, which a phone has elsewhere; or of the

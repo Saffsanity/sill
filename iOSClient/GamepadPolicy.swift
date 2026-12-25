@@ -242,23 +242,23 @@ enum GamepadPolicy {
     /// over its last report when it says (`ms`).
     static func readout(_ s: PadState, ms: Double? = nil) -> String {
         let names: [(PadButtons, String)] = [(.south, "A"), (.east, "B"), (.west, "X"), (.north, "Y"), (.leftShoulder, "LB"),
-                                             (.rightShoulder, "RB"), (.leftStick, "L3"), (.rightStick, "R3"), (.view, "View"),
-                                             (.menu, "Menu"), (.home, "Home"), (.share, "Share"), (.up, "↑"), (.down, "↓"),
+                                             (.rightShoulder, "RB"), (.leftStick, "L3"), (.rightStick, "R3"), (.view, String(localized: "View")),
+                                             (.menu, String(localized: "Menu")), (.home, String(localized: "Home")), (.share, String(localized: "Share")), (.up, "↑"), (.down, "↓"),
                                              (.left, "←"), (.right, "→"), (.paddle1, "P1"), (.paddle2, "P2"), (.paddle3, "P3"),
-                                             (.paddle4, "P4"), (.touchpad, "Touchpad"), (.mute, "Mute")]
+                                             (.paddle4, "P4"), (.touchpad, String(localized: "Touchpad")), (.mute, String(localized: "Mute"))]
         let held = names.filter { s.held.contains($0.0) }.map(\.1)
         func axis(_ v: Int16) -> String { String(format: "%.2f", Double(v) / 32767).replacingOccurrences(of: "-", with: "−") }
         func trigger(_ v: UInt16) -> String { String(format: "%.2f", Double(v) / 65535) }
-        var parts = [held.isEmpty ? "Nothing pressed" : held.joined(separator: " "),
+        var parts = [held.isEmpty ? String(localized: "Nothing pressed") : held.joined(separator: " "),
                      "L \(axis(s.lx)) \(axis(s.ly))", "R \(axis(s.rx)) \(axis(s.ry))",
-                     "LT \(trigger(s.lt)) RT \(trigger(s.rt))"]
-        if let ms, ms.isFinite, ms >= 0 { parts.append("\(Int(ms.rounded())) ms from the controller") }
+                     String(localized: "LT \(trigger(s.lt)) RT \(trigger(s.rt))")]
+        if let ms, ms.isFinite, ms >= 0 { parts.append(String(localized: "\(Int(ms.rounded())) ms from the controller")) }
         return parts.joined(separator: " · ")
     }
 
     // MARK: Words (Settings › This iPad / This iPhone)
 
-    static let title = "Game Controller"
+    static let title = String(localized: "Game Controller")
 
     /// The footnote under the switch. Off: what it does. On: what this device sees, whatever the Mac says of it: each
     /// controller with what it reads (`controllers`, `controllerLine` and `readout`), or that there is none and where to
@@ -267,8 +267,8 @@ enum GamepadPolicy {
     /// had no line here and looked as if it had never been found (Noah, his Xbox controller: "Didn't work … at all, it
     /// worked in other iOS applications").
     static func footnote(on: Bool, device: String, mac: String, waiting: String?, controllers: [String]) -> String {
-        guard on else { return "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable." }
-        let seen = controllers.isEmpty ? ["No controller found. Pair one in Settings › Bluetooth, or plug one in."] : controllers
+        guard on else { return String(localized: "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable.") }
+        let seen = controllers.isEmpty ? [String(localized: "No controller found. Pair one in Settings › Bluetooth, or plug one in.")] : controllers
         return (seen + [waiting].compactMap { $0 }).joined(separator: "\n")
     }
 
@@ -277,7 +277,7 @@ enum GamepadPolicy {
     static func reads(extended: Bool, a: Bool, stick: Bool, dpad: Bool) -> Bool { extended || (a && (stick || dpad)) }
 
     /// The line of a controller Sill does not read (`reads`), so that it is never silently missing.
-    static func unreadLine(name: String) -> String { "\(name): Sill can’t read this controller." }
+    static func unreadLine(name: String) -> String { String(localized: "\(name): Sill can’t read this controller.") }
 
     /// What this device has: each controller's name by its slot, the touch controller's slot while it is plugged in on the
     /// Mac, and the names of the controllers Sill does not read (`reads`).
@@ -292,7 +292,7 @@ enum GamepadPolicy {
     /// (`pads`); the touch controller whenever it is plugged in.
     static func lines(_ seen: Seen, pads: Bool, players: [Int: Int], readings: [UInt8: String]) -> [String] {
         seen.names.keys.sorted().filter { pads || $0 == seen.touch }.map { slot in
-            let line = controllerLine(name: seen.names[slot] ?? "Controller", player: players[Int(slot)])
+            let line = controllerLine(name: seen.names[slot] ?? String(localized: "Controller"), player: players[Int(slot)])
             return readings[slot].map { line + "\n" + $0 } ?? line
         } + (pads ? seen.unread.map(unreadLine) : [])
     }
@@ -302,18 +302,18 @@ enum GamepadPolicy {
     /// list leaves them out too, and its status says why. Under the switches in Settings, and on the touch controller
     /// itself (TouchPadRoom.note).
     static func waiting(device: String, mac: String, hostGamepads: Int?, status: PadStatus.State?) -> String? {
-        if hostGamepads == nil, status == nil { return "Update Sill on \(mac) to use it there." }
+        if hostGamepads == nil, status == nil { return String(localized: "Update Sill on \(mac) to use it there.") }
         switch status {
         case .off?, nil where hostGamepads == 0:
-            return "Turn on Use iPhone and iPad controllers in Sill’s Settings on \(mac)."
+            return String(localized: "Turn on Use iPhone and iPad controllers in Sill’s Settings on \(mac).")
         case .notReady?:
-            return "This version of Sill on \(mac) can’t make game controllers yet."
+            return String(localized: "This version of Sill on \(mac) can’t make game controllers yet.")
         case .unpaired?:
-            return "Pair this \(device) with \(mac) to use it."
+            return String(localized: "Pair this \(device) with \(mac) to use it.")
         case .full?:
-            return "\(mac) has four controllers already."
+            return String(localized: "\(mac) has four controllers already.")
         case .locked?, .offConsole?:
-            return "It waits while \(mac) is locked."
+            return String(localized: "It waits while \(mac) is locked.")
         default:
             return nil
         }
@@ -328,21 +328,21 @@ enum GamepadPolicy {
 
     /// Touch Controller, this device's switch: off unless turned on.
     static let touchSwitchKey = "Sill.touchController"
-    static let touchTitle = "Touch Controller"
+    static let touchTitle = String(localized: "Touch Controller")
     /// The touch controller's name for the Mac and in Settings' lines.
-    static let touchName = "Touch Controller"
+    static let touchName = String(localized: "Touch Controller")
 
     /// The footnote under the touch controller's switch: while it is on and no game has it, why, first (`waiting`; Noah,
     /// 2026-12-22: "Can it even be used on a game?"); then that it replaces touch until it is turned off here (Noah,
     /// 2026-12-20: the regular touch back only "until they went to settings and toggled the regular touchscreen back").
     static func touchFootnote(on: Bool, mac: String, waiting: String?) -> String {
-        let what = "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again."
+        let what = String(localized: "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again.")
         guard on, let waiting else { return what }
         return waiting + " " + what
     }
 
     /// One line per controller: "Xbox Wireless Controller · Player 1" (no player for a number that is none's).
     static func controllerLine(name: String, player: Int?) -> String {
-        playerIndex(player).map { "\(name) · Player \($0 + 1)" } ?? name
+        playerIndex(player).map { String(localized: "\(name) · Player \($0 + 1)") } ?? name
     }
 }

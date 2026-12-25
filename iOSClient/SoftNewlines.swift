@@ -60,8 +60,8 @@ enum SoftNewlines {
     static let coalesceWindow: Double = 0.045
 
     enum Copy {
-        static let title = "Dictated Line Breaks"
-        static let footnote = "Line breaks in dictated text go to the Mac as Shift-Return, which starts a new line in most chat boxes instead of sending. Return on its own still sends. Not for Terminal or spreadsheets."
+        static let title = String(localized: "Dictated Line Breaks")
+        static let footnote = String(localized: "Line breaks in dictated text go to the Mac as Shift-Return, which starts a new line in most chat boxes instead of sending. Return on its own still sends. Not for Terminal or spreadsheets.")
     }
 
     enum Action: Equatable {

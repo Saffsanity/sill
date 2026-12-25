@@ -215,7 +215,7 @@ package final class KeychainIdentityStore: IdentityStore {
         add[kSecAttrLabel as String] = label
         if let accessible { add[kSecAttrAccessible as String] = accessible }
         let added = MainWork.run("the keychain", mayAsk: !dataProtection) { SecItemAdd(add as CFDictionary, nil) }
-        guard added == errSecSuccess else { throw Self.error("\(account) couldn’t be saved", added) }
+        guard added == errSecSuccess else { throw Self.error(String(localized: "\(account) couldn’t be saved"), added) }
     }
 
     private static func error(_ what: String, _ status: OSStatus) -> IdentityStoreError {

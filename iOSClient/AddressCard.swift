@@ -63,7 +63,7 @@ struct AddressCard: View {
                 fields
             }
             typedList
-            Button(added == nil ? "Cancel" : "Done", action: close)
+            Button(added == nil ? String(localized: "Cancel") : String(localized: "Done"), action: close)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.accent)
                 .frame(minHeight: 44)
@@ -98,7 +98,7 @@ struct AddressCard: View {
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PairingField(prompt: "100.101.102.103 or mac.example.net", label: "Address", text: $address,
+            PairingField(prompt: String(localized: "100.101.102.103 or mac.example.net"), label: String(localized: "Address"), text: $address,
                          keyboard: .URL, submit: .go)
                 .focused($focus, equals: .address)
                 .onSubmit(add)
@@ -124,7 +124,7 @@ struct AddressCard: View {
             added = address
             problem = nil
             // The line below is a Label, which VoiceOver does not speak by itself (§7.8).
-            AccessibilityNotification.Announcement("Added to \(name).").post()
+            AccessibilityNotification.Announcement(String(localized: "Added to \(name).")).post()
         }
     }
 

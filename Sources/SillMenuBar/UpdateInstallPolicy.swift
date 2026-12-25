@@ -1050,7 +1050,7 @@ enum UpdateInstallPolicy {
         var spinning = false
         var updateNow = false
         var updateNowEnabled = false
-        var updateNowTitle = "Update Now"
+        var updateNowTitle = String(localized: "Update Now")
         var cancel = false
         /// The question before a disconnect, with its button's title.
         var question: String?
@@ -1090,58 +1090,58 @@ enum UpdateInstallPolicy {
                      ownLine: Bool = false, runningBuild: Int? = nil) -> Pane {
         var p = Pane()
         guard available, let running else { return p }
-        let target = offered.map { name(version: $0, build: offeredBuild) } ?? "the update"
+        let target = offered.map { name(version: $0, build: offeredBuild) } ?? String(localized: "the update")
         switch s.phase {
         case .idle:
             guard offered != nil else {
                 p.note = automatic.updated
                 return p
             }
-            if ownLine { p.line = "\(target) is available." }
+            if ownLine { p.line = String(localized: "\(target) is available.") }
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
             p.note = refusal.map(words) ?? (automatic.on ? automatic.offerNote : nil)
         case .confirming(let devices):
             p.updateNow = false
-            p.question = "Updating restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Update and Disconnect"
+            p.question = String(localized: "Updating restarts Sill and disconnects \(names(devices.map(\.name))).")
+            p.confirmTitle = String(localized: "Update and Disconnect")
             p.cancel = true
         case .fetching:
-            p.line = "Getting \(target) from GitHub…"
+            p.line = String(localized: "Getting \(target) from GitHub…")
             p.spinning = true
             p.cancel = true
         case .downloading(let received, let total):
-            p.line = "Downloading \(target)…"
-            p.detail = total > 0 ? "\(megabytes(received)) of \(megabytes(total)) MB" : nil
+            p.line = String(localized: "Downloading \(target)…")
+            p.detail = total > 0 ? String(localized: "\(megabytes(received)) of \(megabytes(total)) MB") : nil
             p.progress = total > 0 ? min(1, Double(received) / Double(total)) : nil
             p.spinning = total == 0
             p.cancel = true
         case .unpacking, .checking:
-            p.line = "Checking \(target)…"
+            p.line = String(localized: "Checking \(target)…")
             p.spinning = true
             p.cancel = true
         case .lookingAgain:
-            p.line = "Checking \(target) with GitHub again…"
+            p.line = String(localized: "Checking \(target) with GitHub again…")
             p.spinning = true
             p.cancel = true
         case .ready(let devices):
-            p.line = "\(target) is ready."
-            p.question = "Installing it restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Install and Disconnect"
+            p.line = String(localized: "\(target) is ready.")
+            p.question = String(localized: "Installing it restarts Sill and disconnects \(names(devices.map(\.name))).")
+            p.confirmTitle = String(localized: "Install and Disconnect")
             p.cancel = true
         case .waiting:
-            p.line = "\(target) is ready."
+            p.line = String(localized: "\(target) is ready.")
             p.note = refusal.map(words)
-                ?? "Sill installs it by itself once no device has been connected for \(automatic.quietMinutes) minutes, then restarts."
+                ?? String(localized: "Sill installs it by itself once no device has been connected for \(automatic.quietMinutes) minutes, then restarts.")
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
-            p.updateNowTitle = "Install Now"
+            p.updateNowTitle = String(localized: "Install Now")
             p.cancel = true
         case .installing:
-            p.line = "Installing \(target)…"
+            p.line = String(localized: "Installing \(target)…")
             p.spinning = true
         case .restarting:
-            p.line = "Restarting Sill…"
+            p.line = String(localized: "Restarting Sill…")
             p.spinning = true
         case .failed(let f):
             p.line = line(f, running: running, offered: offered ?? running, keptAt: keptAt, offeredBuild: offeredBuild,
@@ -1149,7 +1149,7 @@ enum UpdateInstallPolicy {
             p.failed = true
             p.updateNow = offered != nil
             p.updateNowEnabled = refusal == nil && f.cleanUp
-            p.updateNowTitle = "Try Again"
+            p.updateNowTitle = String(localized: "Try Again")
             p.note = refusal.map(words) ?? (s.mode == .automatic ? automatic.afterFailure : nil)
         }
         p.busy = s.phase.busy
@@ -1180,35 +1180,35 @@ enum UpdateInstallPolicy {
         let n = name(version: offered, build: offeredBuild)
         let have = runningBuild.map { "nightly \(running) (\($0))" } ?? "\(running)"
         if case .waiting = phase {
-            return ("\(n) Is Ready to Install…", "Installs by itself while no device is connected", true)
+            return (String(localized: "\(n) Is Ready to Install…"), String(localized: "Installs by itself while no device is connected"), true)
         }
         if phase.busy {
             let step: String
             switch phase {
-            case .downloading(let received, let total) where total > 0: step = "Downloading, \(Int(min(1, Double(received) / Double(total)) * 100))%"
-            case .fetching, .downloading: step = "Downloading"
-            case .unpacking, .checking, .lookingAgain: step = "Checking"
-            case .installing: step = "Installing"
-            default: step = "Restarting"
+            case .downloading(let received, let total) where total > 0: step = String(localized: "Downloading, \(Int(min(1, Double(received) / Double(total)) * 100))%")
+            case .fetching, .downloading: step = String(localized: "Downloading")
+            case .unpacking, .checking, .lookingAgain: step = String(localized: "Checking")
+            case .installing: step = String(localized: "Installing")
+            default: step = String(localized: "Restarting")
             }
-            return ("Updating to \(n)…", step, true)
+            return (String(localized: "Updating to \(n)…"), step, true)
         }
         if available, refusal == nil {
-            return ("\(n) Is Available…", "You have \(have); update it in Settings", true)
+            return (String(localized: "\(n) Is Available…"), String(localized: "You have \(have); update it in Settings"), true)
         }
-        return ("\(n) Is Available…", "You have \(have); opens its download page", false)
+        return (String(localized: "\(n) Is Available…"), String(localized: "You have \(have); opens its download page"), false)
     }
 
     /// Under "Use nightly builds" while it is on (plan §16.5): what a nightly trusts, said plainly (the third security
     /// pass's NB1: GitHub builds it and signs it, so its two signatures are one job's, with nobody in between), and
     /// that Update Now alone installs one (Noah's decision of 2026-11-12, option 4: "Automatic for releases only.
     /// Nightlies take one click on Update Now each.").
-    static let nightlyNote = "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new."
+    static let nightlyNote = String(localized: "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new.")
 
     /// Under the switch while it is off and this Sill is a nightly: no downgrade. The next release it gets is one
     /// built from its commit or a later one, its own version's included (`isNewer`, `chooseOffer`).
     static func nightlyOffNote(version: SillVersion, build: Int) -> String {
-        "You have a nightly build, \(version) (\(build)). Sill updates to the next release that is at least as new."
+        String(localized: "You have a nightly build, \(String(describing: version)) (\(String(build))). Sill updates to the next release that is at least as new.")
     }
 
     /// Settings › General's footnote in a build with an update key (UpdatePolicy.footnote otherwise, which
@@ -1218,17 +1218,17 @@ enum UpdateInstallPolicy {
     /// also asks for one each time it opens (N10 n), and Update Now alone installs it (option 4).
     static func footnote(automatic: Bool, nightly: Bool = false) -> String {
         let checks = nightly
-            ? "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it."
-            : "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key."
-        let ask = (nightly ? "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out."
-                           : "Once a day, Sill asks GitHub whether a newer version is out.")
-            + " GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent."
+            ? String(localized: "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it.")
+            : String(localized: "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key.")
+        let ask = (nightly ? String(localized: "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out.")
+                           : String(localized: "Once a day, Sill asks GitHub whether a newer version is out."))
+            + sentenceGap + String(localized: "GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent.")
         if automatic {
-            let what = nightly ? "Sill downloads a new release" : "Sill downloads a new version"
-            let nightlies = nightly ? " A nightly build installs only when you click Update Now." : ""
-            return "\(ask) Automatically update Sill is on: \(what) \(UpdateAutoPolicy.coolingOffWords), then installs it and restarts once no device has been connected for \(UpdateAutoPolicy.quietMinutes) minutes; it never disconnects anyone.\(nightlies) \(checks) Update Now checks it the same way, at once."
+            let what = nightly ? String(localized: "Sill downloads a new release") : String(localized: "Sill downloads a new version")
+            let nightlies = nightly ? sentenceGap + String(localized: "A nightly build installs only when you click Update Now.") : ""
+            return String(localized: "\(ask) Automatically update Sill is on: \(what) \(UpdateAutoPolicy.coolingOffWords), then installs it and restarts once no device has been connected for \(UpdateAutoPolicy.quietMinutes) minutes; it never disconnects anyone.\(nightlies) \(checks) Update Now checks it the same way, at once.")
         }
-        return "\(ask) Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. \(checks)"
+        return String(localized: "\(ask) Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. \(checks)")
     }
 }
 
@@ -1269,4 +1269,9 @@ extension UpdateInstallPolicy.Endpoints {
         redirectOrigins: ["https://release-assets.githubusercontent.com", "https://objects.githubusercontent.com"],
         redirectPathPrefix: "/github-production-release-asset",
         maxRedirects: 3, minAssetBytes: 1 << 10, maxAssetBytes: 64 << 20)
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

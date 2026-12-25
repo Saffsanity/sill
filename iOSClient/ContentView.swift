@@ -1535,8 +1535,8 @@ struct ConnectScreen: View {
     private var title: String {
         if client.pendingLink != nil || adding { return String(localized: "Add a Mac") }
         if let mac = homeCard { return DiscoveryPolicy.HomeCopy.cardTitle(mac: mac) }
-        if addressCard != nil { return "Add an Address" }
-        return "Connect to a Mac"
+        if addressCard != nil { return String(localized: "Add an Address") }
+        return String(localized: "Connect to a Mac")
     }
 
     private var device: String { StreamClient.deviceWord }
@@ -1635,11 +1635,11 @@ struct ConnectScreen: View {
         // Rename… (docs/names-plan.md): this device's own name for a saved Mac, shown only where that Mac is
         // proven; an empty name brings the Mac's own back.
         .alert(MacTitles.Copy.alertTitle, isPresented: Binding(get: { renameFor != nil }, set: { if !$0 { renameFor = nil } })) {
-            TextField(renameFor.map { client.ownName($0) } ?? "Name", text: $renameText)
+            TextField(renameFor.map { client.ownName($0) } ?? String(localized: "Name"), text: $renameText)
             Button("Save") { if let id = renameFor { client.setNickname(renameText, for: id) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? "Mac", device: device))
+            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? String(localized: "Mac"), device: device))
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1759,7 +1759,7 @@ struct ConnectScreen: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(style == .tiles ? "Show as list" : "Show as tiles")
+                        .accessibilityLabel(style == .tiles ? String(localized: "Show as list") : String(localized: "Show as tiles"))
                     }
                 }
 
@@ -1968,7 +1968,7 @@ struct ConnectScreen: View {
             Button {
                 toggleStyle()
             } label: {
-                Label(style == .tiles ? "Show as List" : "Show as Tiles",
+                Label(style == .tiles ? String(localized: "Show as List") : String(localized: "Show as Tiles"),
                       systemImage: style == .tiles ? "list.bullet" : "square.grid.2x2")
             }
             if style == .tiles, client.macPreviews[id] != nil {
@@ -2020,7 +2020,7 @@ struct ConnectScreen: View {
     /// VoiceOver reads a nicknamed Mac's own name after its title: "Studio, Mac mini, Wi‑Fi".
     private func rowLabel(_ mac: FoundMac) -> String {
         let name = MacTitles.Copy.spoken(title: title(mac), own: mac.name)
-        return mac.route == .remote ? "\(name), Remote"
+        return mac.route == .remote ? String(localized: "\(name), Remote")
             : mac.homeWord.label(name: name) + VersionTXT.spoken(version: mac.version, saysRoute: mac.homeWord.saysRoute)
     }
 

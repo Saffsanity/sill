@@ -138,7 +138,7 @@ public enum DesktopDisplays {
     /// session span (after a reconnect, a window, a lock).
     public static let virtualDesktopChoice = "sill-virtual-desktop"
     /// Its name among the stops' names: VoiceOver's, the log's, and a 0.6.2 device's "Display 3 of 3, Virtual Desktop".
-    public static let virtualDesktopName = "Virtual Desktop"
+    public static let virtualDesktopName = String(localized: "Virtual Desktop")
 
     /// The Virtual Desktop as a stop: Sill's Desktop display while it is on now (its ID and frame), else a stop with no
     /// display yet (ID 0, no frame), which a step onto it makes; its choice `virtualDesktopChoice` and its name
@@ -282,7 +282,7 @@ public enum DesktopDisplays {
     public static var todaysLabel: String { String(localized: "Show the full Mac desktop") }
 
     /// VoiceOver's hint while a tap takes the Mac back from an app in its full screen.
-    public static let returnsHint = "Goes back from the full-screen app to the desktop."
+    public static let returnsHint = String(localized: "Goes back from the full-screen app to the desktop.")
 
     /// The button's symbols: a screen's, and the Virtual Desktop's (a dashed screen).
     public static let desktopSymbol = "desktopcomputer"
@@ -324,7 +324,7 @@ public enum DesktopDisplays {
     public static func button(displays: Int?, current: Int?, names: [String]?, desktopStreams: Bool, virtual: Int? = nil,
                               virtualFirst: Bool = false, returns: Bool = false) -> Button {
         guard let n = shown(displays: displays, current: current), let count = displays else {
-            return Button(symbol: desktopSymbol, label: "Desktop", dots: 0, lit: 0, counter: nil, accessibilityLabel: todaysLabel,
+            return Button(symbol: desktopSymbol, label: String(localized: "Desktop"), dots: 0, lit: 0, counter: nil, accessibilityLabel: todaysLabel,
                           accessibilityValue: nil, accessibilityHint: returns ? returnsHint : nil, steps: returns)
         }
         let onVirtual = virtual == n
@@ -333,9 +333,9 @@ public enum DesktopDisplays {
         return Button(symbol: onVirtual ? virtualSymbol : desktopSymbol,
                       label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? at : 0,
                       counter: desktopStreams && count > maxDots ? "\(at)/\(count)" : nil,
-                      accessibilityLabel: "Desktop",
-                      accessibilityValue: onVirtual ? "\(virtualDesktopName), \(at) of \(count)" : value(n, of: count, names: names, at: at),
-                      accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",
+                      accessibilityLabel: String(localized: "Desktop"),
+                      accessibilityValue: onVirtual ? String(localized: "\(virtualDesktopName), \(at) of \(count)") : value(n, of: count, names: names, at: at),
+                      accessibilityHint: returns ? returnsHint : desktopStreams ? String(localized: "Shows the next display.") : String(localized: "Shows the Mac’s desktop."),
                       steps: desktopStreams || returns)
     }
 
@@ -388,8 +388,8 @@ public enum DesktopDisplays {
     public static func value(_ n: Int, of count: Int, names: [String]?, at: Int? = nil) -> String {
         let name = names.flatMap { $0.count == count && (1...count).contains(n) ? $0[n - 1] : nil }?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let at, at != n { return "Display \(n), " + (name.isEmpty ? "" : "\(name), ") + "\(at) of \(count)" }
-        return name.isEmpty ? "Display \(n) of \(count)" : "Display \(n) of \(count), \(name)"
+        if let at, at != n { return name.isEmpty ? String(localized: "Display \(n), \(at) of \(count)") : String(localized: "Display \(n), \(name), \(at) of \(count)") }
+        return name.isEmpty ? String(localized: "Display \(n) of \(count)") : String(localized: "Display \(n) of \(count), \(name)")
     }
 
     private static func shown(displays: Int?, current: Int?) -> Int? {

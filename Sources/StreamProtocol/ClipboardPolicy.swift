@@ -632,7 +632,7 @@ public enum ClipboardPolicy {
 
     public enum Copy {
         /// "256 KB".
-        public static var cap: String { "\(Clipboard.maxTextBytes / 1024) KB" }
+        public static var cap: String { String(localized: "\(Clipboard.maxTextBytes / 1024) KB") }
 
         // The chip.
         public static func chipTitle(mac: String) -> String { String(localized: "Paste on \(mac)") }
@@ -709,7 +709,7 @@ public enum ClipboardPolicy {
         }
         /// While it is on, on a session with a Mac this device never paired with (MacTrust): that Mac's copies stay away.
         public static func unpairedFootnote(mac: String, device: String) -> String {
-            "Pair this \(device) with \(mac) to get what you copy there. To paste on \(mac), copy text here and tap Paste."
+            String(localized: "Pair this \(device) with \(mac) to get what you copy there. To paste on \(mac), copy text here and tap Paste.")
         }
         /// The group's footnote while Include Images shows (`images`: its value; nil while it does not, Share
         /// Clipboard off or a Mac that takes no images): the words above, then what Include Images does.

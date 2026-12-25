@@ -617,7 +617,7 @@ struct StreamScreen: View {
                 if linkLineAllowed, let about = client.hdrNotice.shows, let state = client.settings.host, let fps = state.stream?.fps,
                    let place = tourTargets[.trackpad] ?? tourTargets[.stream] {
                     let onPad = tourTargets[.trackpad] != nil
-                    HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, rate: fps, about: about,
+                    HDRNoticeCard(mac: client.macName.isEmpty ? String(localized: "the Mac") : client.macName, rate: fps, about: about,
                                   levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
                                   choose: { client.changeSettings($0.change); client.hdrNotice.close() },
                                   close: { withAnimation(.easeOut(duration: 0.2)) { client.hdrNotice.close() } })
@@ -926,7 +926,7 @@ struct StreamScreen: View {
     /// What the Mac's report says for the line now: nil while the link keeps up.
     private var linkReportLine: String? {
         let host = client.settings.host
-        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? "the Mac" : client.macName,
+        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? String(localized: "the Mac") : client.macName,
                                    rateFromSwitch: client.rateFromSwitch)
     }
 
@@ -1705,7 +1705,7 @@ struct StreamScreen: View {
     }
 
     /// The Mac by its name, for a sentence.
-    private var macWords: String { client.macName.isEmpty ? "your Mac" : client.macName }
+    private var macWords: String { client.macName.isEmpty ? String(localized: "your Mac") : client.macName }
 
     /// The iPhone Duo's cover held upright (DuoPosture.coverColumn): the camera's column at the screen's trailing
     /// edge, the window's safe area there, and how far down iOS keeps it, read from what it reports in this
@@ -3012,8 +3012,8 @@ private struct TopBar: View {
     var body: some View {
         let beside = spotlight == .bar ? 1 : 0      // the buttons between Keyboard and Desktop
         return HStack(spacing: metrics.gap) {
-            button(open: drawerOpen, symbol: "magnifyingglass", label: "Apps",
-                   accessibilityLabel: drawerOpen ? "Close the app list" : "Open the app list",
+            button(open: drawerOpen, symbol: "magnifyingglass", label: String(localized: "Apps"),
+                   accessibilityLabel: drawerOpen ? String(localized: "Close the app list") : String(localized: "Open the app list"),
                    action: {
                        setSettings(false, false)
                        withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
@@ -3071,7 +3071,7 @@ private struct TopBar: View {
             // Spotlight on the Mac, exactly ⌘Space, while the Desktop streams, where the bar holds it (issue #549; upright
             // it is in the key row, before Keyboard). A layout on its side has no key row, so no latch to spend.
             if spotlight == .bar {
-                button(open: false, symbol: Spotlight.symbol, label: "Spotlight", accessibilityLabel: "Open Spotlight on the Mac",
+                button(open: false, symbol: Spotlight.symbol, label: String(localized: "Spotlight"), accessibilityLabel: String(localized: "Open Spotlight on the Mac"),
                        action: { setSettings(false, false); Spotlight.press(send: { client.sendInput($0) }) })
                     .padding(.leading, foldGap(1))
                     .opacity(scaleOpen ? 0 : 1)
@@ -3723,7 +3723,7 @@ struct WindowLightsMenu: View {
                 Color.clear.contentShape(RectWithout(hole: cover?.taken(in: proxy.size)), eoFill: true).onTapGesture(perform: dismiss)
                 // The circles in one line, also with the green light's words on two ("Exit Full Screen").
                 HStack(alignment: .top, spacing: 6) {
-                    light(.close, Color(hex: 0xFF5F57), "xmark", "Close")
+                    light(.close, Color(hex: 0xFF5F57), "xmark", String(localized: "Close"))
                     // In the Dock already: the yellow light brings it back, as a tap on the thumbnail does.
                     light(.minimize, Color(hex: 0xFEBC2E), MinimizedWindow.light(window).symbol, MinimizedWindow.light(window).label,
                           spoken: MinimizedWindow.light(window).action)
@@ -3764,7 +3764,7 @@ struct WindowLightsMenu: View {
             .frame(width: 60)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(spoken ?? "\(label) window")
+        .accessibilityLabel(spoken ?? String(localized: "\(label) window"))
     }
 }
 

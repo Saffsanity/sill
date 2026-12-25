@@ -183,7 +183,7 @@ enum RemoteDialPolicy {
     /// A MacAddress for an address that came without a kind or a name.
     static func address(for parsed: ParsedAddress) -> MacAddress {
         let kind = kind(ofHost: parsed.host)
-        let via = isVPNAddress(parsed.host) ? "Tailscale" : (parsed.host.hasPrefix("127.") ? "This Mac" : "")
+        let via = isVPNAddress(parsed.host) ? String(localized: "Tailscale") : (parsed.host.hasPrefix("127.") ? String(localized: "This Mac") : "")
         return MacAddress(host: parsed.host, port: parsed.port, kind: kind, via: via)
     }
 
@@ -347,10 +347,10 @@ enum RemoteCopy {
             if let c = candidate, c.kind == MacAddress.internet, !c.isName {
                 return String(localized: "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac.")
             }
-            return vpnName.map { "\(mac) didn’t answer. It may be asleep, or \($0) may be off on the Mac." } ?? "\(mac) didn’t answer. It may be asleep."
+            return vpnName.map { String(localized: "\(mac) didn’t answer. It may be asleep, or \($0) may be off on the Mac.") } ?? String(localized: "\(mac) didn’t answer. It may be asleep.")
         case .noAddress:
             // The Mac tells a device its addresses while Remote Access is on, over any connection at home (kind 18).
-            return "This \(device) has no address for \(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."
+            return String(localized: "This \(device) has no address for \(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home.")
         }
     }
 
