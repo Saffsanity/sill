@@ -108,6 +108,14 @@ MUTANTS = [
     ("K9 the footnote without ⌘Q's exception", " ⌘Q still quits Sill.", ""),
     ("K10 the switch's key renamed (a stored choice lost)", "    static let key = \"Sill.macKeyCommands\"\n",
      "    static let key = \"Sill.macShortcuts\"\n"),
+    # iPadOS's focus and the picture (PictureFocus, #471)
+    ("F1 the picture never has the focus (0.7.0's)", "static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }",
+     "static func takes(holdsKeyboard: Bool) -> Bool { false }"),
+    ("F2 the picture has the focus while something else has the keyboard", "static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }",
+     "static func takes(holdsKeyboard: Bool) -> Bool { true }"),
+    ("F3 the picture never asks for it", "-> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }", "-> Bool { false }"),
+    ("F4 the picture asks again and again", "-> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }", "-> Bool { takes(holdsKeyboard: holdsKeyboard) }"),
+    ("F5 the picture asks for what it cannot have", "-> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }", "-> Bool { !hasIt }"),
     # Keyboard When Apps Opens (AppsKeyboard, issue #447)
     ("A1 on by default: the keyboard covers the list (#534)", "    static let key = \"Sill.appsKeyboard\"\n    static let defaultOn = false\n",
      "    static let key = \"Sill.appsKeyboard\"\n    static let defaultOn = true\n"),

@@ -270,6 +270,26 @@ struct HardwareKeyboardPolicy: Equatable {
     }
 }
 
+/// iPadOS's own focus and the picture (issue #471, whose reporter found the cause and tried the cure on an iPad Air). One item
+/// of a window can have that focus (UIFocusSystem), and then a hardware keyboard's keys go to it before the first responder.
+/// With Full Keyboard Access on, the bar's buttons can have it (without it none of Sill's can), and the stream's input view
+/// could not, so a button did as soon as the stream showed: Space pressed it, which opened the Apps drawer, and the Mac got no key.
+///
+/// So the input view can have the focus while it holds the keyboard (`takes`), and asks for it whenever it could have it and has
+/// not (`asks`: as it takes the keyboard, as one is attached, and as the picture is touched or clicked), with no ring drawn round
+/// it. It does not hold on to it: Tab still goes on to the bar for whoever goes through Sill by keyboard, and Space presses the
+/// button it is on then. Letting go of the keyboard (Settings, the Apps drawer's search, the tour) lets the focus go too.
+///
+/// An iPhone has no such focus (UIFocusSystem.focusSystem(for:) is nil). Pure: checked in Tests/checks/hardware-keyboard.
+enum PictureFocus {
+    /// Whether the input view can have the focus: only while it is first responder, so no key ever goes to the Mac through it
+    /// while something else has the keyboard.
+    static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }
+
+    /// Whether it asks for the focus now.
+    static func asks(holdsKeyboard: Bool, hasIt: Bool) -> Bool { takes(holdsKeyboard: holdsKeyboard) && !hasIt }
+}
+
 /// Send ⌘ Shortcuts to ‹Mac› (issue #129, PR #263 by addhumal, #404): on a Mac running the iPad app, whether the
 /// stream's input view claims ⌘W, ⌘C, ⌘V and the other ⌘ shortcuts with key commands while it holds the keyboard
 /// (InputOverlayView's `shortcutCommands`, `ForwardedKeys.shortcutCommandKeys`), so they go to the streamed Mac and
