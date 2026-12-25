@@ -1,0 +1,37 @@
+# The search in Settings (Noah, 2026-12-25; docs/settings-pane-plan.md, "The search") on the agents' Duo (iOS 27.1): what words find, nothing found,
+# cleared, a menu opened from what was found at that setting, lit and then not, back to what was found, the largest type, right to left.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-search-duo.cases
+# Half open like a book.
+book-scroll                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek scroll' --pose=book --wait=5
+book-sound                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek sound' --pose=book --wait=5
+book-fps                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek fps' --pose=book --wait=5
+book-hdr                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek hdr' --pose=book --wait=5
+book-mouse                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek mouse' --pose=book --wait=5
+book-none                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek pizza' --pose=book --wait=5
+book-icon                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek icon' --pose=book --wait=5
+book-two-words             -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek trackpad sp' --pose=book --wait=5
+book-cleared               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek mouse; 3 seek' --pose=book --wait=6
+book-reach                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek mouse; 3 reach reverseScrolling' --pose=book --wait=5
+book-reached               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek mouse; 3 reach reverseScrolling' --pose=book --wait=8
+book-reach-back            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek mouse; 2 reach reverseScrolling; 4 back' --pose=book --wait=7
+book-ax3                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 seek sound' --pose=book --wait=5
+book-rtl                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 seek mouse; 2 reach reverseScrolling' --pose=book --wait=7
+# One list: upright, the laptop pose, the cover.
+upright-scroll             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek scroll' --wait=5
+upright-sound              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek sound' --wait=5
+upright-fps                -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek fps' --wait=5
+upright-hdr                -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek hdr' --wait=5
+upright-mouse              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek mouse' --wait=5
+upright-none               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek pizza' --wait=5
+upright-icon               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek icon' --wait=5
+upright-two-words          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek trackpad sp' --wait=5
+upright-cleared            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek mouse; 3 seek' --wait=6
+upright-reach              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek mouse; 3 reach reverseScrolling' --wait=5
+upright-reached            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek mouse; 3 reach reverseScrolling' --wait=8
+upright-reach-back         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 seek mouse; 2 reach reverseScrolling; 4 back' --wait=7
+upright-ax3                -SillLayout 669x951 -SillHinge flat -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 seek sound' --wait=5
+upright-rtl                -SillLayout 669x951 -SillHinge flat -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 seek mouse; 2 reach reverseScrolling' --wait=7
+laptop-sound               -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsGo '1 seek sound' --pose=laptop --wait=5
+cover-start                -SillLayout 466x678 -SillHinge closed -SillSettings 1 --pose=closed-upright
+cover-camera               -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 seek camera' --pose=closed-upright --wait=5
+cover-side-sound           -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 seek sound' --pose=closed-side --wait=5

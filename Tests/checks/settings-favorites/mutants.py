@@ -7,8 +7,9 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "settings-favorites")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"list": "iOSClient/SettingsFavorites.swift", "search": "iOSClient/SettingsSearch.swift",
-         "panel": "iOSClient/HostSettingsPanel.swift", "views": "iOSClient/SettingsFavoritesView.swift"}
-F, S, P, V = "list", "search", "panel", "views"
+         "panel": "iOSClient/HostSettingsPanel.swift", "views": "iOSClient/SettingsFavoritesView.swift",
+         "found": "iOSClient/SettingsSearchView.swift"}
+F, S, P, V, W = "list", "search", "panel", "views", "found"
 MUTANTS = [
     # The names.
     ("A1 a name changed", F, "case sendAudio, mute,", 'case sendAudio, mute = "silence",'),
@@ -66,6 +67,10 @@ MUTANTS = [
     ("G4 the menu closes at the first pick", V, "return Button { toggle(setting) } label: {", "return Button { toggle(setting); close() } label: {"),
     ("G5 no Move Up for VoiceOver", V, "{ step(i, -1) }", "{ }"),
     ("G6 the page scrolls with the handle", V, "            other.view is UIScrollView\n", "            false\n"),
+    ("H1 a link to App Icon's pictures, not the pictures", P, "guard setting.pictures else { return favoriteRow(setting) }", "guard false else { return favoriteRow(setting) }"),
+    ("H2 the menu opened at its top", W, "open(menu, group.hits.first?.setting)", "open(menu, nil)"),
+    ("H3 a row gone as its switch turns", W, "        if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }\n", ""),
+    ("H4 the keyboard over the menu that opens", P, "        seeking = false\n        closeAdding()\n", "        closeAdding()\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
@@ -85,7 +90,7 @@ for name, which, old, new in picked:
                        capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[V]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[V], paths[W]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

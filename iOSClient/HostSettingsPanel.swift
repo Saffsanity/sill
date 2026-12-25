@@ -234,6 +234,14 @@ struct HostSettingsPanel: View {
         let turn: Int
     }
     @ObservedObject private var keyboards = HardwareKeyboardMonitor.shared
+    /// What is typed in the search over the list of menus (Noah, 2026-12-25: "a search bar that actually surfaces the toggle instead
+    /// of just a link to the toggle"), kept while menus are opened from what it finds; and whether it has the keyboard.
+    @State private var sought = ""
+    @FocusState private var seeking: Bool
+    @State private var soughtKept = SettingsSearchKept()
+    @State private var foundPlace = SettingsPlaceKeeper()
+    /// Its results stand where the list does.
+    private var finds: Bool { !SettingsSearch.words(sought).isEmpty }
     /// Share Camera (docs/camera-plan.md §10, a beta): off at every launch until turned on, read by
     /// StreamClient+Camera at each decision; a change offers the camera or stops it at once.
     @AppStorage(StreamClient.shareCameraKey) private var shareCamera = false
@@ -537,8 +545,14 @@ struct HostSettingsPanel: View {
         let list = SettingsMenus.rows(leaf, here)
         return VStack(spacing: 0) {
             leafHeader(leaf, words: l.headerWords, on: on).inColumn(x: column.minX - page.minX, width: column.width)
-            rowsWithFoot(leaf == .first, footBottom: l.footBottom, bottom: l.bottom, column: column, scroll: scroll, page: page,
-                         screen: screen, systemEdges: l.systemEdgeEffectHidden) { rows(list) }
+            if leaf == .menus { searchField.inColumn(x: column.minX - page.minX, width: column.width) }
+            if leaf == .menus, finds {
+                results(l, column: column, scroll: scroll, page: page)
+            } else {
+                rowsWithFoot(leaf == .first, footBottom: l.footBottom, bottom: l.bottom, column: column, scroll: scroll, page: page,
+                             screen: screen, systemEdges: l.systemEdgeEffectHidden) { rows(list) }
+                    .modifier(ClearOfKeyboard(top: leaf == .menus && seeking ? keyboardTop : nil))
+            }
         }
         .frame(width: page.width, height: l.size.height)
         // The menu favorites are added from stands over the list of menus, which is away meanwhile.
@@ -601,10 +615,15 @@ struct HostSettingsPanel: View {
         case .oneColumn:
             VStack(spacing: 0) {
                 header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
-                rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
-                             screen: screen, systemEdges: edges) {
-                    rows(content.mac)
-                    rows(content.device)
+                if foot { searchField.inColumn(x: l.header.x - macPage.minX, width: l.header.width) }
+                if foot, finds {
+                    results(l, column: l.mac, scroll: l.macScroll, page: macPage)
+                } else {
+                    rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
+                                 screen: screen, systemEdges: edges) {
+                        rows(content.mac)
+                        rows(content.device)
+                    }
                 }
             }
             .frame(width: macPage.width, height: macPage.height)
@@ -617,9 +636,14 @@ struct HostSettingsPanel: View {
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
                     header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
-                    rowsWithFoot(foot, footBottom: l.footBottom, bottom: 0, column: l.mac, scroll: l.macScroll, page: macPage,
-                                 screen: screen, systemEdges: edges) {
-                        rows(sides.leading)
+                    if foot { searchField.inColumn(x: l.header.x - macPage.minX, width: l.header.width) }
+                    if foot, finds {
+                        results(l, column: l.mac, scroll: l.macScroll, page: macPage)
+                    } else {
+                        rowsWithFoot(foot, footBottom: l.footBottom, bottom: 0, column: l.mac, scroll: l.macScroll, page: macPage,
+                                     screen: screen, systemEdges: edges) {
+                            rows(sides.leading)
+                        }
                     }
                 }
                 .frame(width: macPage.width, height: macPage.height)
@@ -763,11 +787,48 @@ struct HostSettingsPanel: View {
             // A menu opened at one of its settings, and the newest favorite, kept in sight as it is added.
             .onAppear { if let landing { reader.scrollTo(landing.setting, anchor: Self.landingAnchor) } }
             .onChange(of: landing) { _, landing in if let landing { reader.scrollTo(landing.setting, anchor: Self.landingAnchor) } }
+            .onChange(of: sought) { reader.scrollTo(SettingsFound.top, anchor: .top) }
             .onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
             #if DEBUG
             .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
             #endif
         }
+    }
+
+    // MARK: The search (SettingsSearch, SettingsSearchView; Noah, 2026-12-25)
+
+    /// Over the list of menus on two pages, going to the left page with it; under the header where Settings is one list.
+    private var searchField: some View {
+        SettingsSearchField(typed: $sought, focused: $seeking)
+            .padding(.top, 12)
+            .dynamicTypeSize(...Self.largestPinnedType)
+    }
+
+    /// What is typed finds, in place of the list: the settings' own rows, each menu's under its name. They stay as they are while
+    /// one of them is changed, whatever that does to the words under it.
+    private func results(_ l: SettingsPane.Layout, column: CGRect, scroll: CGRect, page: CGRect) -> some View {
+        let found = soughtKept.groups(SettingsMenus.settings(here).map(entry), typed: sought, mac: mac)
+        return part(bottom: l.bottom, column: column, scroll: scroll, page: page,
+                    screen: SettingsScreen(place: foundPlace, layout: SettingsPaneKey(opening: opening, l)), systemEdges: l.systemEdgeEffectHidden) {
+            SettingsFound(groups: found, typed: sought, mac: mac, opened: self.page, row: foundRow, open: open)
+                .id(SettingsFound.top)
+                .environment(\.settingsSought, SettingsSought(typed: sought, mac: mac))
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .modifier(ClearOfKeyboard(top: seeking ? keyboardTop : nil))
+    }
+
+    /// A setting among them: its row as Favorites have it, and App Icon and Around the Camera with their pictures, in one row that
+    /// scrolls sideways.
+    private func foundRow(_ setting: SettingsMenus.Setting) -> AnyView {
+        guard setting.pictures else { return favoriteRow(setting) }
+        return AnyView(VStack(alignment: .leading, spacing: 0) {
+            RowName(title(setting, mac: mac)).foregroundStyle(Palette.text)
+                .padding(.horizontal, 14)
+                .padding(.top, 11)
+                .accessibilityAddTraits(.isHeader)
+            if setting == .appIcon { AppIconPicker(oneRow: true) } else { control(setting) }
+        })
     }
 
     /// A little under the rows' top, so what is over the setting shows.
@@ -875,7 +936,7 @@ struct HostSettingsPanel: View {
     /// without moving the header: the padding and the shape sit inside the label, which is what the button
     /// hit-tests, and the layout takes them back outside.
     private var doneButton: some View {
-        Button(action: escape) {
+        Button(action: { addingFavorites ? closeAdding() : close() }) {
             Text("Done")
                 .padding(.vertical, 11)
                 .padding(.horizontal, 4)
@@ -988,6 +1049,8 @@ struct HostSettingsPanel: View {
         case .roll(let seconds): FullRate.roll(seconds)
         case .touch: SettingsTouch.say()
         case .turn(let size, let fold): harnessScreen = (size, fold)
+        case .seek(let words): sought = words
+        case .reach(let setting): if let menu = setting.menu { open(menu, at: setting) }
         case .add: addFavorites()
         case .type(let words): harnessTyped = words
         case .pick(let setting): toggleFavorite(setting)
@@ -1630,7 +1693,7 @@ struct HostSettingsPanel: View {
         if let send = client.settings.displayed.map(\.sendAudio) {
             Toggle(isOn: binding(send ?? false) { HostSettingsChange(sendAudio: $0) }) {
                 HStack(spacing: 8) {
-                    Text("Send Audio").foregroundStyle(Palette.text)
+                    RowName("Send Audio").foregroundStyle(Palette.text)
                     BetaTag()
                     PendingSpinner(since: client.settings.pendingSince(.sendAudio))
                 }
@@ -1645,7 +1708,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var muteControl: some View {
         Toggle(isOn: Binding(get: { client.soundMuted }, set: { client.setSoundMuted($0) })) {
-            Text("Mute").foregroundStyle(Palette.text)
+            RowName("Mute").foregroundStyle(Palette.text)
         }
         .accessibilityLabel("Mute sound from \(mac)")
         .accessibilityInputLabels(["Mute", "Mute sound from \(mac)"])
@@ -1672,7 +1735,7 @@ struct HostSettingsPanel: View {
             let offered = DesktopDisplays.startOffered(host: client.hostDesktopStart)
             let footnote = VirtualDesktopWords.startFootnote(virtualDesktopOn: vdesk, mac: mac)
             Toggle(isOn: Binding(get: { startOnVirtual }, set: { client.setStartsOnVirtualDesktop($0) })) {
-                Text(VirtualDesktopWords.startRow).foregroundStyle(Palette.text)
+                RowName(VirtualDesktopWords.startRow).foregroundStyle(Palette.text)
             }
             .disabled(!offered || !vdesk)
             .accessibilityHint(!offered ? DesktopPick.needsNewerMac(mac: mac) : vdesk ? "" : footnote)
@@ -1688,7 +1751,7 @@ struct HostSettingsPanel: View {
             UserDefaults.standard.set(true, forKey: DesktopPick.seededKey)
         })
         Toggle(isOn: on) {
-            Text(DesktopPick.row).foregroundStyle(Palette.text)
+            RowName(DesktopPick.row).foregroundStyle(Palette.text)
         }
         .disabled(!offered)
         .accessibilityHint(offered ? "" : DesktopPick.needsNewerMac(mac: mac))
@@ -1699,7 +1762,7 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var fillDesktopControl: some View {
         let offered = DesktopPick.offered(host: client.hostDesktopPick)
         Toggle(isOn: $bringFill) {
-            Text(DesktopPick.fillRow).foregroundStyle(Palette.text)
+            RowName(DesktopPick.fillRow).foregroundStyle(Palette.text)
         }
         .disabled(!offered)
         .rowFrame()
@@ -1707,7 +1770,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var hingeDownControl: some View {
         Toggle(isOn: $hingeDownOnly) {
-            Text(CoverTurning.Copy.rowTitle).foregroundStyle(Palette.text)
+            RowName(CoverTurning.Copy.rowTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: hingeDownOnly) { client.noteAction() }
@@ -1715,7 +1778,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var hideAaControl: some View {
         Toggle(isOn: $hidesAa) {
-            Text(AaButton.Copy.title).foregroundStyle(Palette.text)
+            RowName(AaButton.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: hidesAa) { client.noteAction() }
@@ -1732,7 +1795,7 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var thanksControl: some View {
         Button { thanksShown = true } label: {
             HStack(spacing: 10) {
-                Text(Thanks.Copy.rowTitle).foregroundStyle(Palette.accent)
+                RowName(Thanks.Copy.rowTitle).foregroundStyle(Palette.accent)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -1748,7 +1811,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var startInFullScreenControl: some View {
         Toggle(isOn: $startInFullScreen) {
-            Text(FullScreenPolicy.Copy.startTitle).foregroundStyle(Palette.text)
+            RowName(FullScreenPolicy.Copy.startTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: startInFullScreen) { _, on in
@@ -1761,7 +1824,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var shakeControl: some View {
         Toggle(isOn: $shakeShowsControls) {
-            Text(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
+            RowName(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: shakeShowsControls) { _, on in
@@ -1774,7 +1837,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var pairDeviceControl: some View {
         Button(action: pairThisDevice) {
-            Text("Pair This \(device)…")
+            RowName("Pair This \(device)…")
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -1788,7 +1851,7 @@ struct HostSettingsPanel: View {
             Toggle(isOn: Binding(get: { client.sharesMicrophone || microphoneSwitch.asking },      // for this Mac (SharedWith)
                                  set: { on in client.noteAction(); client.shareMicrophone(on) })) {
                 HStack(spacing: 8) {
-                    Text(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
+                    RowName(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
                     BetaTag()
                 }
             }
@@ -1816,7 +1879,7 @@ struct HostSettingsPanel: View {
                 break
             }
         } label: {
-            Text(Self.recordingTitle(row))
+            RowName(Self.recordingTitle(row))
                 .foregroundStyle(dimmed ? Palette.muted : (row == .start ? Palette.accent : Color.red))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1830,7 +1893,7 @@ struct HostSettingsPanel: View {
         let soundRow = RecordingPolicy.soundRow(macHasSound: client.macHasSound, sendAudio: client.settings.displayed?.sendAudio)
         // Dimmed shows off, not its stored value: no sound can be recorded while Send Audio is off.
         Toggle(isOn: soundRow == .dimmed ? .constant(false) : $recordSound) {
-            Text(RecordingPolicy.Copy.recordSound).foregroundStyle(Palette.text)
+            RowName(RecordingPolicy.Copy.recordSound).foregroundStyle(Palette.text)
         }
         .disabled(soundRow == .dimmed)
         .rowFrame()
@@ -1839,7 +1902,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var pictureInPictureControl: some View {
         Toggle(isOn: $pictureInPicture) {
-            Text(PictureInPicturePolicy.Copy.title).foregroundStyle(Palette.text)
+            RowName(PictureInPicturePolicy.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: pictureInPicture) { _, on in
@@ -1853,7 +1916,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var statsForNerdsControl: some View {
         Toggle(isOn: $statsForNerds) {
-            Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)
+            RowName(StatsForNerds.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: statsForNerds) { _, _ in client.noteAction() }
@@ -1861,7 +1924,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var keepInBackgroundControl: some View {
         Toggle(isOn: $keepInBackground) {
-            Text(BackgroundStay.title).foregroundStyle(Palette.text)
+            RowName(BackgroundStay.title).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // two lines on a narrow iPhone
         .rowFrame()
@@ -1875,7 +1938,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var highFrameRateAwayControl: some View {
         Toggle(isOn: $highFrameRateAway) {
-            Text(StreamFrameRate.awayTitle).foregroundStyle(Palette.text)
+            RowName(StreamFrameRate.awayTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: highFrameRateAway) { _, _ in client.noteAction() }
@@ -1894,7 +1957,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var evenMotionControl: some View {
         Toggle(isOn: $evenMotion) {
-            Text(EvenMotion.title).foregroundStyle(Palette.text)
+            RowName(EvenMotion.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: evenMotion) { _, on in
@@ -1905,7 +1968,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var largerPictureControl: some View {
         Toggle(isOn: $largerPicture) {
-            Text("Larger Picture").foregroundStyle(Palette.text)
+            RowName("Larger Picture").foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -1913,7 +1976,7 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var textFieldsControl: some View {
         let offered = TextFocus.hostSays(client.hostTextFocus)
         Toggle(isOn: $textFieldKeyboard) {
-            Text(TextFieldKeyboard.Copy.title).foregroundStyle(Palette.text)
+            RowName(TextFieldKeyboard.Copy.title).foregroundStyle(Palette.text)
         }
         .disabled(!offered)
         .accessibilityHint(offered ? "" : TextFieldKeyboard.Copy.olderMac(mac: mac))
@@ -1924,7 +1987,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var hideThumbnailsControl: some View {
         Toggle(isOn: $hideThumbnailsWhileTyping) {
-            Text(PhoneKeyboardLift.Copy.title).foregroundStyle(Palette.text)
+            RowName(PhoneKeyboardLift.Copy.title).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // two lines on the Duo's cover and a narrow iPhone
         .rowFrame()
@@ -1932,7 +1995,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var clipboardControl: some View {
         Toggle(isOn: $clipboardOn) {
-            Text(ClipboardPolicy.Copy.switchTitle).foregroundStyle(Palette.text)
+            RowName(ClipboardPolicy.Copy.switchTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: clipboardOn) { _, _ in client.clipboardSwitchChanged() }
@@ -1940,7 +2003,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var pasteRightAwayControl: some View {
         Toggle(isOn: $pasteRightAway) {
-            Text(ClipboardPolicy.Copy.rightAwayTitle(mac: mac)).foregroundStyle(Palette.text)
+            RowName(ClipboardPolicy.Copy.rightAwayTitle(mac: mac)).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // a long Mac name takes two lines
         .rowFrame()
@@ -1948,7 +2011,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var clipboardImagesControl: some View {
         Toggle(isOn: $clipboardImages) {
-            Text(ClipboardPolicy.Copy.imagesTitle).foregroundStyle(Palette.text)
+            RowName(ClipboardPolicy.Copy.imagesTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: clipboardImages) { _, _ in client.clipboardImagesSwitchChanged() }
@@ -1978,7 +2041,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var holdThenDragControl: some View {
         Toggle(isOn: $holdThenDrag) {
-            Text(TouchHold.title).foregroundStyle(Palette.text)
+            RowName(TouchHold.title).foregroundStyle(Palette.text)
         }
         .disabled(!directTouchRowsAct)
         .rowFrame()
@@ -1986,14 +2049,14 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var reverseScrollingControl: some View {
         Toggle(isOn: $reverseScroll) {
-            Text("Reverse Scrolling").foregroundStyle(Palette.text)
+            RowName("Reverse Scrolling").foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
 
     @ViewBuilder private var followPointerControl: some View {
         Toggle(isOn: $followPointer) {
-            Text(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
+            RowName(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
         }
         .disabled(!directTouchRowsAct)
         .rowFrame()
@@ -2005,7 +2068,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var gesturesControl: some View {
         Toggle(isOn: $gesturesOn) {
-            Text("Three-Finger Gestures").foregroundStyle(Palette.text)
+            RowName("Three-Finger Gestures").foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2026,7 +2089,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var rotateControl: some View {
         Toggle(isOn: $rotateOnMac) {
-            Text(PinchRouting.rotateTitle(mac: mac)).foregroundStyle(Palette.text)
+            RowName(PinchRouting.rotateTitle(mac: mac)).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // a long Mac name takes two lines
         .rowFrame()
@@ -2034,7 +2097,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var gameControllerControl: some View {
         Toggle(isOn: $gameControllerOn) {
-            Text(GamepadPolicy.title).foregroundStyle(Palette.text)
+            RowName(GamepadPolicy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
@@ -2042,7 +2105,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var touchControllerControl: some View {
         Toggle(isOn: $touchControllerOn) {
-            Text(GamepadPolicy.touchTitle).foregroundStyle(Palette.text)
+            RowName(GamepadPolicy.touchTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
@@ -2050,14 +2113,14 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var arrowKeysControl: some View {
         Toggle(isOn: $arrowKeys) {
-            Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
+            RowName(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
 
     @ViewBuilder private var appsKeyboardControl: some View {
         Toggle(isOn: $appsKeyboard) {
-            Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
+            RowName(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
         .rowFrame()
@@ -2065,21 +2128,21 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var holdToLockControl: some View {
         Toggle(isOn: $holdToLock) {
-            Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
+            RowName(ModifierLock.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
 
     @ViewBuilder private var dictatedLineBreaksControl: some View {
         Toggle(isOn: $dictatedLineBreaks) {
-            Text(SoftNewlines.Copy.title).foregroundStyle(Palette.text)
+            RowName(SoftNewlines.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
 
     @ViewBuilder private var macKeyCommandsControl: some View {
         Toggle(isOn: $macKeyCommands) {
-            Text(MacKeyCommands.Copy.title(mac: mac)).foregroundStyle(Palette.text)
+            RowName(MacKeyCommands.Copy.title(mac: mac)).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // a long Mac name takes two lines
         .rowFrame()
@@ -2087,14 +2150,14 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var functionKeysControl: some View {
         Toggle(isOn: $functionKeys) {
-            Text(FunctionKey.Copy.title).foregroundStyle(Palette.text)
+            RowName(FunctionKey.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
 
     @ViewBuilder private var standardFunctionKeysControl: some View {
         Toggle(isOn: $standardFunctionKeys) {
-            Text(FunctionKey.Copy.standardTitle).foregroundStyle(Palette.text)
+            RowName(FunctionKey.Copy.standardTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2116,7 +2179,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var askBeforeReceivingControl: some View {
         Toggle(isOn: $askBeforeReceiving) {
-            Text(DeviceFilesCopy.askBeforeTitle).foregroundStyle(Palette.text)
+            RowName(DeviceFilesCopy.askBeforeTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: askBeforeReceiving) { _, _ in client.updateFilesContext() }
@@ -2130,7 +2193,7 @@ struct HostSettingsPanel: View {
                 photosDenied = !given
             }
         })) {
-            Text(DeviceFilesCopy.photosTitle).foregroundStyle(Palette.text)
+            RowName(DeviceFilesCopy.photosTitle).foregroundStyle(Palette.text)
         }
         .padding(.vertical, 6)          // two lines on a small iPhone
         .rowFrame()
@@ -2138,7 +2201,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var syncFolderControl: some View {
         Toggle(isOn: $syncFolder) {
-            Text(SyncCopy.deviceSwitch).foregroundStyle(Palette.text)
+            RowName(SyncCopy.deviceSwitch).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: syncFolder) { _, _ in client.updateFilesContext() }
@@ -2146,7 +2209,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var syncNoticesControl: some View {
         Toggle(isOn: $syncNotices) {
-            Text(SyncNotices.switchTitle).foregroundStyle(Palette.text)
+            RowName(SyncNotices.switchTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: syncNotices) { _, _ in client.tellSyncBoard() }
@@ -2154,7 +2217,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var syncOwnNoticesControl: some View {
         Toggle(isOn: $syncOwnNotices) {
-            Text(SyncNotices.ownTitle(device: device)).foregroundStyle(Palette.text)
+            RowName(SyncNotices.ownTitle(device: device)).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: syncOwnNotices) { _, _ in client.tellSyncBoard() }
@@ -2164,7 +2227,7 @@ struct HostSettingsPanel: View {
         let row = cameraRow, sharing = cameraShared
         Toggle(isOn: Binding(get: { sharing }, set: { on in client.noteAction(); client.shareCamera(on) })) {
             HStack(spacing: 8) {
-                Text(CameraPolicy.Copy.row).foregroundStyle(Palette.text)
+                RowName(CameraPolicy.Copy.row).foregroundStyle(Palette.text)
                 BetaTag()
             }
         }
@@ -2176,7 +2239,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var pencilControl: some View {
         Toggle(isOn: $pencilOn) {
-            Text(PencilSettings.pressureTitle).foregroundStyle(Palette.text)
+            RowName(PencilSettings.pressureTitle).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2306,14 +2369,17 @@ struct HostSettingsPanel: View {
         withAnimation(pageMotion) { addingFavorites = false }
     }
 
-    /// Another page comes: neither the menu to add from nor Edit goes along.
+    /// Another page comes: neither the menu to add from nor Edit goes along, nor the search's keyboard; what is typed in it stays.
     private func leaveFavorites() {
+        seeking = false
         closeAdding()
         editingFavorites = false
     }
 
-    /// Esc, and VoiceOver's escape on the first page: the menu to add from first, then Settings.
-    private func escape() { addingFavorites ? closeAdding() : close() }
+    /// Esc, and VoiceOver's escape on the first page: the menu to add from first, then what is typed in the search, then Settings.
+    private func escape() {
+        if addingFavorites { closeAdding() } else if seeking, !sought.isEmpty { sought = "" } else { close() }
+    }
 
     /// The menu favorites are added from: over the right page where Settings has two, its first page live beside it; up from the
     /// foot of the screen where Settings is one list. In the space `pages` is drawn in, from the pane's leading edge.
@@ -2784,7 +2850,7 @@ struct HostSettingsPanel: View {
 
     private func tourButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            RowName(title)
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -2812,7 +2878,7 @@ struct HostSettingsPanel: View {
     private func fullScreenRow(_ fullScreen: FullScreenRow) -> some View {
         Button(action: fullScreen.hide) {
             HStack(spacing: 10) {
-                Text(FullScreenPolicy.Copy.rowTitle)
+                RowName(FullScreenPolicy.Copy.rowTitle)
                     .foregroundStyle(fullScreen.offered ? Palette.accent : Palette.muted)
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -3539,7 +3605,7 @@ struct HostSettingsPanel: View {
 
     private func filesButton(_ title: String, systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
+            Label { RowName(title) } icon: { Image(systemName: systemImage) }
                 .foregroundStyle(enabled ? Palette.accent : Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -3557,7 +3623,7 @@ struct HostSettingsPanel: View {
     /// panel's getters on iOS 27.3: docs/steps/2026-12-20-build-b.md).
     private var cameraPositionRow: some View {
         HStack(spacing: 12) {
-            Text(CameraPolicy.Copy.position).foregroundStyle(Palette.text)
+            RowName(CameraPolicy.Copy.position).foregroundStyle(Palette.text)
             Spacer(minLength: 8)
             Picker(CameraPolicy.Copy.position, selection: $cameraPosition) {
                 Text(CameraPolicy.Copy.front).tag(CameraCodec.positionFront)
@@ -3577,7 +3643,7 @@ struct HostSettingsPanel: View {
     /// Mirror Camera (Noah, 2026-12-23), under Camera: Front | Back while Share Camera is on, a getter of its own as that is.
     private var cameraMirrorRow: some View {
         Toggle(isOn: $cameraMirrored) {
-            Text(CameraPolicy.Copy.mirror).foregroundStyle(Palette.text)
+            RowName(CameraPolicy.Copy.mirror).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: cameraMirrored) { _, _ in
@@ -3696,7 +3762,7 @@ struct HostSettingsPanel: View {
 
     private func pencilSwitch(_ title: String, _ isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            Text(title).foregroundStyle(Palette.text)
+            RowName(title).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -3864,7 +3930,7 @@ private struct MenuRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(Palette.text)
+                    RowName(title).foregroundStyle(Palette.text)
                     if let whole = lines.first {
                         words
                             .font(.footnote)
@@ -4056,7 +4122,7 @@ private struct RowTitle: View {
     let since: Double?
     var body: some View {
         HStack(spacing: 6) {
-            Text(title).foregroundStyle(Palette.text)
+            RowName(title).foregroundStyle(Palette.text)
             PendingSpinner(since: since)
         }
     }
@@ -4211,7 +4277,7 @@ private struct ThumbnailHoldRow: View {
         .rowFrame()
     }
 
-    private var title: some View { Text(ThumbnailHold.title).foregroundStyle(Palette.text) }
+    private var title: some View { RowName(ThumbnailHold.title).foregroundStyle(Palette.text) }
 
     private var value: some View {
         Text(ThumbnailHold.valueText(seconds))
@@ -4256,12 +4322,12 @@ private struct ClipboardPasteRow: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                Text(title).foregroundStyle(Palette.text)
+                RowName(title).foregroundStyle(Palette.text)
                 Spacer(minLength: 8)
                 ClipboardPasteButton(client: client)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
+                RowName(title).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
                 ClipboardPasteButton(client: client)
             }
             .padding(.vertical, 8)
@@ -4357,7 +4423,7 @@ private struct NameRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(CustomDeviceName.Copy.rowTitle)
+            RowName(CustomDeviceName.Copy.rowTitle)
                 .foregroundStyle(Palette.text)
             Spacer(minLength: 8)
             TextField(device, text: Binding(get: { draft ?? name }, set: { draft = $0 }))

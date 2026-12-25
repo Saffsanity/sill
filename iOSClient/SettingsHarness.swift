@@ -19,6 +19,8 @@ import UIKit
 /// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
 ///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
 ///   simulator;
+/// * the search (SettingsSearch): `seek <words>` — typed in it (nothing: cleared); `reach <setting>` — the name over what was found
+///   tapped, so its menu opens at that setting;
 /// * Favorites (SettingsFavorites): `add` — Add a Favorite; `type <words>` — typed in its search; `pick <setting>` — a line of it
 ///   tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…); `shut` — its Done; `edit` — Edit, and Done again; `minus <setting>` —
 ///   that row's minus, so Delete shows; `carry <setting> <pt>` — that row held by its handle so far from its place.
@@ -43,6 +45,8 @@ enum SettingsHarness {
         case roll(Double)
         case touch
         case turn(CGSize, FoldInfo)
+        case seek(String)
+        case reach(SettingsMenus.Setting)
         case add, shut, edit
         case type(String)
         case pick(SettingsMenus.Setting)
@@ -72,6 +76,8 @@ enum SettingsHarness {
         let what = rest.first, folded = rest.count > 1
         let setting = what.flatMap(SettingsMenus.Setting.init(rawValue:))
         switch verb {
+        case "seek": return .seek(rest.joined(separator: " "))
+        case "reach": return setting.map(Step.reach)
         case "add": return .add
         case "shut": return .shut
         case "edit": return .edit

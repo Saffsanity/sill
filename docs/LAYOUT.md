@@ -2272,9 +2272,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes, and which have a row here; the list, this device's own, never sent; the sums of a row carried to another place,
   `FavoriteDrag`; the words; pure, `Tests/checks/settings-favorites`; pbxproj A7C2/F7C2), `SettingsFavoritesView`
   (`FavoritesSection`, the list under Full Screen with Edit and Add a Favorite, its handle `FavoriteGrip`; `FavoritePicker`, the menu
-  they are added from; `SettingsSearchField`, `MarkedText`; `KeyboardEdge` and `ClearOfKeyboard`, what stays above the keyboard
+  they are added from; `KeyboardEdge` and `ClearOfKeyboard`, what stays above the keyboard
   under Settings; pbxproj A7C3/F7C3), `SettingsSearch` (finding a setting by typing: its name, its choices and everyday words, its
-  menu's name, its notes; pure, `Tests/checks/settings-favorites`; pbxproj A7C4/F7C4), `SettingsPager` (since 2026-12-22 what draws Settings' first screen with a menu's page over
+  menu's name, its notes; pure, `Tests/checks/settings-favorites`; pbxproj A7C4/F7C4), `SettingsSearchView` (`SettingsFound`, what
+  the search over the list of menus finds, the settings' own rows under their menus' names; `SettingsSearchKept`, what was found
+  last; `SettingsSearchField` and `MarkedText`, which the menu favorites are added from has too; `RowName`, a row's name with what
+  was typed marked in it; pbxproj A7C5/F7C5), `SettingsPager` (since 2026-12-22 what draws Settings' first screen with a menu's page over
   it: the first screen stays, the page slides over it whole, nothing in either animated or measured by where it is, and
   comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
   turn, a fold and a closing; `SettingsPageHeader`, a page's header; `MovedWhole`, since 2026-12-23, how Settings, a page and the first screen under it
@@ -2763,7 +2766,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-favorites-duo.cases` and `settings-favorites-ipad.cases` its Favorites, the menu they are added from and Edit; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-favorites-duo.cases` and `settings-favorites-ipad.cases` its Favorites, the menu they are added from and Edit; `settings-search-duo.cases` and `settings-search-ipad.cases` its search; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the

@@ -59,7 +59,7 @@ struct TrackpadSpeedRow: View {
         .accessibilityAction(named: Text(TrackpadSpeed.reset)) { set(.standard) }
     }
 
-    private var name: some View { Text(TrackpadSpeed.rowTitle).foregroundStyle(Palette.text) }
+    private var name: some View { RowName(TrackpadSpeed.rowTitle).foregroundStyle(Palette.text) }
 
     @ViewBuilder private var number: some View {
         if Self.look != .thumb {
