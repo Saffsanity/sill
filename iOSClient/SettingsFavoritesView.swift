@@ -615,7 +615,7 @@ struct FavoritePicker: View {
                         Text(under).font(.footnote).foregroundStyle(Palette.muted)
                     }
                     if let line = hit?.line {
-                        MarkedText(text: SettingsSearch.excerpt(line, typed, mac: mac), typed: typed, mac: mac)
+                        MarkedText(text: SettingsSearch.excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
                             .lineLimit(1)
