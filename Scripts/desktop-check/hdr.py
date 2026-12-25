@@ -6,8 +6,8 @@ encodes its test pattern in 10 bits. A device whose screen shows HDR is a client
 reads the profile (main, main10) from the parameter sets it was sent.
 
 - toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. HLG sent, which no Mac offers
-  (a test build's device may): SDR, so nothing changes. HDR chosen (PQ): the Virtual Desktop goes and is made again as an HDR one 3 s
-  later, and the picture is 10-bit. HLG sent then: SDR, made again as it was, today's picture. The Mac's main screen, in between, is never 10-bit.
+  (a test build's device may): SDR, so nothing changes. HDR chosen (PQ): an HDR display takes the Virtual Desktop's place and the
+  picture is 10-bit, within two seconds. HLG sent then: SDR, an ordinary one in its place, today's picture. The Mac's own screens never stream in between.
 - mixed: HDR chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
   the display stays, the joiner is sent no 10-bit parameter set, and both are told who is in the way. It leaves: 10-bit again.
 - without: a device that can't show it, alone: today's picture on an ordinary display.
@@ -40,7 +40,12 @@ def streamed(h, after=0.0, before=1e9):
 
 
 def profiles(r): return re.findall(r"profile at [\d.]+s: (\w+)", r.get("out", ""))
-def changes(h, after=0.0, before=1e9): return [w for _, w, _ in live.vd_lines(h, after, before)]
+def swaps(h, after=0.0, before=1e9):
+    """The Virtual Desktop made anew in its own place (VirtualDesktopLife's swap): [(t, "swapped", line)]."""
+    return [(t, "swapped", l) for t, l in h.all(r"^Virtual Desktop: Color changed, so an? .* took its place", after, before)]
+
+
+def changes(h, after=0.0, before=1e9): return [w for _, w, _ in sorted(live.vd_lines(h, after, before) + swaps(h, after, before))]
 
 
 def toggles(out):
@@ -54,12 +59,13 @@ def toggles(out):
     verdict({x[1:] for x in before} == {("Virtual Desktop", "8-bit")} and changes(h, 0, 6) == ["made"] and streamed(h, 4, 6) == [],
             f"toggles: off, and HLG, not offered, turns nothing on: today's picture, no restart: {before}")
     pq = streamed(h, 6, 14)
-    verdict(pq and pq[-1][1:] == ("Virtual Desktop", "PQ") and changes(h, 6, 14) == ["removed", "made"], f"toggles: PQ: made anew, then 10-bit: {pq} {live.said(h, 6, 14)}")
+    verdict(pq and [x[1:] for x in pq] == [("Virtual Desktop", "PQ")] and pq[0][0] <= 8.5 and changes(h, 6, 14) == ["swapped"],
+            f"toggles: PQ: another in its place, 10-bit from its one start: {pq} {live.said(h, 6, 14)}")
     off = streamed(h, 14)
-    verdict(off and off[-1][1:] == ("Virtual Desktop", "8-bit") and changes(h, 14) == ["removed", "made"], f"toggles: HLG again: SDR, made anew, today's picture: {off}")
-    verdict(all(c == "8-bit" for _, stop, c in s if stop != "Virtual Desktop"), f"toggles: the Mac's own screens never 10-bit: {s}")
+    verdict(off and off[0][1:] == ("Virtual Desktop", "8-bit") and off[0][0] <= 16.5 and changes(h, 14)[:1] == ["swapped"], f"toggles: HLG again: SDR, another in its place, today's picture: {off}")
+    verdict({stop for _, stop, _ in s} == {"Virtual Desktop"}, f"toggles: the Mac's own screens never streamed: {s}")
     verdict(profiles(ra) == ["main", "main10", "main"] and "EXPECT ok" in ra.get("out", ""), f"toggles: what the device was sent: {profiles(ra)}")
-    t = [x for x, _, _ in live.vd_lines(h)]
+    t = [x for x, _, _ in sorted(live.vd_lines(h) + swaps(h))]
     verdict(all(b - a >= 2.95 for a, b in zip(t, t[1:])), f"toggles: never two changes of the display within 3 s: {[round(x, 1) for x in t]}")
 
 

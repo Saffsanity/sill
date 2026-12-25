@@ -676,6 +676,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
   it is never removed for that, the main place is given back, `handBack`, `handsBackAtMake`, `staysInstead`, #576, #535;
   its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
+  Color changed while a device shows it, 2026-12-25: another display in its place, `swap`, `swapEnd`, made beside it by
+  `SillDisplays.makeInPlace`, the main display never shown;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP),
   `MainDisplay` (#576, #535, 2026-12-21: why macOS makes Sill's display the main one, from WindowServer's log; `plan`,
   the Mac's screens back where they were before the make and Sill's display beside them, kept by macOS only when that is

@@ -466,6 +466,8 @@ package final class StreamCoordinator {
     private var hdrRuns = HDRChoice.off
     private var hdrRefused = false
     private var hdrDisplayRefused = false
+    /// Another display in the Virtual Desktop's place was no use since Color was chosen (VirtualDesktopLife.swapEnd).
+    private var hdrStaysAsMade = false
     private var hdrOwed = false
     private var hdrPace: HDRPolicy.Pace?
     private var testHDR = false
@@ -2160,7 +2162,7 @@ package final class StreamCoordinator {
         // grace (SILL_TEST_VD_GRACE) stays.
         // HDR: the Virtual Desktop made anew for off to on and back. A choice made again is tried again.
         if old.hdr != next.hdr {
-            hdrRefused = false; hdrDisplayRefused = false
+            hdrRefused = false; hdrDisplayRefused = false; hdrStaysAsMade = false
             lookAtHDR()
         }
         if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
@@ -6473,6 +6475,8 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.handMainBack() }
         case .remove:
             Task { @MainActor in await self.removeVirtualDesktop() }
+        case .swap:
+            Task { @MainActor in await self.swapVirtualDesktop() }
         case .spaced(let change, let until):
             noteVirtualDesktopWait(change, now: now)
             next = until
@@ -6493,7 +6497,8 @@ package final class StreamCoordinator {
         var peek = desktopLife
         switch peek.look(virtualDesktopSeen(), at: now) {
         case .remove, .handBack: return true
-        case .spaced(.remove, let until), .keep(let until?): return until - now <= seconds
+        case .swap: return true
+        case .spaced(.remove, let until), .spaced(.swap, let until), .keep(let until?): return until - now <= seconds
         default: return false
         }
     }
@@ -6675,6 +6680,7 @@ package final class StreamCoordinator {
         s.software = useSoftwareEncoder && !testHDR
         s.shown = hdrShown(source ?? active) ?? .none
         s.displayHDR = making ? nil : testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr
+        s.staysAsMade = hdrStaysAsMade
         s.devices = connections.keys.map { id in
             hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) } ?? .no
         }
@@ -7183,6 +7189,139 @@ package final class StreamCoordinator {
         }
     }
 
+    /// Color changed while a device shows the Virtual Desktop (VirtualDesktopLife's `.swap`): another display, just like it but
+    /// for HDR, is made beside it (SillDisplays.makeInPlace), its windows go over once, the Desktop starts on it, and then the old
+    /// one goes. The capture is stopped first, so the devices keep the last picture (a keyframe one asks for is the last frame's):
+    /// they see neither the windows go nor, while macOS gives both displays one number (DisplayNumbers), the other one's picture.
+    /// The Desktop is never on another display for this. A new one that is no use goes, and the old one is shown again
+    /// (`swapEnd`). A pick, a step or the last device leaving goes on as ever meanwhile, and what it left is what starts. A test
+    /// host only says it.
+    private func swapVirtualDesktop() async {
+        guard !virtualDesktopChanging else { return }
+        virtualDesktopChanging = true               // a look meanwhile is left to its end, which looks again
+        virtualDesktopResizing = true               // and the Desktop's display follower too
+        defer {
+            virtualDesktopResizing = false
+            virtualDesktopChanging = false
+            Task { @MainActor in
+                self.lookAtVirtualDesktop()
+                self.lookAtHDR()
+                await self.followDesktopDisplay()   // a Desktop that showed another display as this began
+            }
+        }
+        await switchOver()
+        let now = CFAbsoluteTimeGetCurrent()
+        guard !switching, !shuttingDown, displays.exists(.desktop), desktopLife.role == .virtualDesktop, let size = virtualDesktopNow?.size,
+              case .swap(let why) = desktopLife.look(virtualDesktopSeen(), at: now) else { return }
+        sayVirtualDesktopWaited(.swap(why), now: now)
+        let hdr = HDRPolicy.displayHDR(hdrSeen(making: true)), old = headlessDisplay, oldID = old?.displayID ?? 0
+        let source = active, held = !placeholderStreams && (source == .desktop ? desktopOnSills(desktopStreamDisplay)
+            : asItIs?.lands.map { virtualDesktopBounds()?.contains($0) == true } == true)
+        if held { await capture.stop(); await syntheticCapture.stop() }
+        screensBefore = MainDisplay.before(now: placesNow(), kept: screensBefore)
+        displays.willMake(.desktop)
+        guard let old else {
+            // TEST ONLY: said, never made (SillDisplays.say): the same stop, HDR or not from here on.
+            displays.remove(.desktop)
+            displays.say(.desktop)
+            testDisplayHDR = hdr
+            desktopLife.made(.virtualDesktop, at: now)
+            desktopLife.swapped(at: now)
+            if held { await startAgainAfterSwap(source) }
+            print(VirtualDesktopLife.swappedLine(hdr: hdr, ids: nil, ms: Int((CFAbsoluteTimeGetCurrent() - now) * 1000), moved: 0, of: 0, held: held))
+            return
+        }
+        let new: VirtualDisplay
+        do {
+            new = try displays.makeInPlace(.desktop, hdr: hdr)
+        } catch {
+            await virtualDesktopStays(hdr: hdr, why: "\(error)", source: held ? source : nil)
+            return
+        }
+        desktopLife.made(.virtualDesktop, at: now)
+        let up = await displays.waitUntilUp(new, as: .desktop, timeout: 3, mayMake: { !lockReading.locked }), d = up.display
+        // macOS took it again: the old one is the role's still (SillDisplays.lost). Gone altogether: that removal said so.
+        guard headlessDisplay === d else {
+            if headlessDisplay === old, !shuttingDown { await virtualDesktopStays(hdr: hdr, why: "macOS removed the new display", source: held ? source : nil) }
+            return
+        }
+        let b = d.bounds
+        let came = b.width > 0 ? VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: d.currentScale) : nil
+        let listed = came == nil ? nil : await displays.waitUntilListed(d, as: .desktop, timeout: 3)
+        guard headlessDisplay === d, !shuttingDown else { return }
+        if case .back(let why) = VirtualDesktopLife.swapEnd(like: size, came: came, shares: up.shares.map { _ in DisplayNumbers.summary },
+                                                            listed: listed != nil, locked: lockReading.locked) {
+            displays.putBack(.desktop)
+            desktopLife.swapped(at: CFAbsoluteTimeGetCurrent())
+            await virtualDesktopStays(hdr: hdr, why: why, source: held ? source : nil)
+            return
+        }
+        if hdr {
+            print(HDRPolicy.displayLine("the Virtual Desktop", id: d.displayID, reference: VirtualDisplay.isReference, room: VirtualStage.room(of: d.displayID)))
+        }
+        // macOS may have brought it up as the main display, as at a make (MainDisplay).
+        if desktopLife.handsBackAtMake(virtualDesktopSeen()), let line = await giveMainBack() { print(line) }
+        let moved = await moveVirtualDesktopWindows(from: old, to: d)
+        displays.turnOver(.desktop)
+        // Until the catalog's look has it as the stop: a look can go unanswered, or land after an older one.
+        for _ in 0..<15 {
+            await catalog.refreshWindows()
+            if !catalog.virtualDesktopStop || catalog.desktopCandidates.contains(where: { $0.id == d.displayID }) { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        if held { await startAgainAfterSwap(source) }
+        let ms = Int((CFAbsoluteTimeGetCurrent() - now) * 1000)
+        guard headlessDisplay === d, !shuttingDown else { return }
+        await displays.oldGoes(.desktop)
+        desktopLife.swapped(at: CFAbsoluteTimeGetCurrent())
+        guard headlessDisplay === d, !shuttingDown else { return }
+        print(VirtualDesktopLife.swappedLine(hdr: hdr, ids: (old: oldID, new: d.displayID), ms: ms, moved: moved.moved, of: moved.of, held: held))
+        // macOS arranges the displays anew as the old one goes, too.
+        if desktopLife.handsBackAtMake(virtualDesktopSeen()), let line = await giveMainBack() { print(line) }
+        lookAtDisplays(changed: true)
+    }
+
+    /// A switch under way first, at most 5 s: `select` would return at once.
+    private func switchOver() async {
+        for _ in 0..<100 where switching { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    /// What a swap held starts on the display there is now, if it is what streams still; the Desktop on its stop, whichever a
+    /// device has stepped to meanwhile (the display follower waited for this).
+    private func startAgainAfterSwap(_ source: StreamSource) async {
+        await switchOver()
+        guard active == source, !switching, !shuttingDown else { return }
+        await select(source)
+    }
+
+    /// A swap that came to nothing: `why` for the line, and Color asks no more until it is chosen again; nil: asked again after the
+    /// unlock. `source`: what was held, shown again.
+    private func virtualDesktopStays(hdr: Bool, why: String?, source: StreamSource?) async {
+        if let why {
+            print(VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why))
+            hdrStaysAsMade = true
+        }
+        if let source { await startAgainAfterSwap(source) }
+    }
+
+    /// Every window on `old` to the same place on `new` (DesktopWindowLedger.moveAllOut, as they go to the main display), out of
+    /// full screen first; then waits until the window server shows them off `old`, a second at most (StageRelease: a display
+    /// that goes sooner has macOS move them to the main one). The windows' own homes (VirtualDesktopApps) and the book stay as
+    /// they are: they are on the Virtual Desktop still. Without Accessibility none moves, and macOS moves them as `old` goes.
+    private func moveVirtualDesktopWindows(from old: VirtualDisplay, to new: VirtualDisplay) async -> (moved: Int, of: Int) {
+        let from = old.bounds, to = new.bounds
+        guard AXIsProcessTrusted(), !from.isEmpty, !to.isEmpty, let windows = windowsOn(from) else { return (0, 0) }
+        func area(_ r: CGRect) -> CGRect { WindowSizer.visibleArea(around: r).flatMap { $0.intersects(r) ? $0 : nil } ?? r }
+        var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer))
+        var over = DesktopWindowLedger.Book<WindowSizer.Placement>()
+        let n = DesktopWindowLedger.moveAllOut(windows, area: area(from), mainArea: area(to), on: &access, into: &over)
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < StageRelease.commitDeadline, over.items.contains(where: { id, item in
+            !StageRelease.leftStage(listed: WindowSizer.liveBounds(of: id), home: item.entry.put, stage: from)
+        }) { try? await Task.sleep(for: .seconds(StageRelease.pollInterval)) }
+        return n
+    }
+
     /// The Virtual Desktop taken away (a removal its rule said, or a follow in place that could not put it back at 2x):
     /// the Desktop off it first, to the stop the catalog shows without it (the main display), so its capture never loses the
     /// display under it; its windows to the main display (`movesWindows`; off console none, the screen being another
@@ -7221,6 +7360,7 @@ package final class StreamCoordinator {
         desktopFollow = nil
         testVirtualDisplay = nil
         testDisplayHDR = nil
+        hdrStaysAsMade = false
         headlessHz = nil
         catalog.sillsAsVirtualDesktop = false
         status.update { $0.sillDisplay = nil }
@@ -7274,10 +7414,18 @@ package final class StreamCoordinator {
         let area = WindowSizer.visibleArea(around: bounds).flatMap { $0.intersects(bounds) ? $0 : nil } ?? bounds
         guard AXIsProcessTrusted(), !targetBounds.isEmpty, !targetBounds.intersects(bounds) else { return (0, 0, name) }
         let mainArea = WindowSizer.visibleArea(around: targetBounds).flatMap { $0.intersects(targetBounds) ? $0 : nil } ?? targetBounds
+        guard let windows = windowsOn(bounds) else { return (0, 0, name) }
+        var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: waitsForFullScreen ? 2 : 0)
+        let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook)
+        if let line = VirtualDesktopApps.homeLine(n.home) { print(line) }
+        return (n.moved, n.of, name)
+    }
+
+    /// The windows on the display with these `bounds`, each with what moves it: each app's of layer 0 on screen, not Sill's own, more of
+    /// it there than on any other display (`isOn`), matched to its Accessibility window by its app and frame. Nil: no answer.
+    private func windowsOn(_ bounds: CGRect) -> [(id: CGWindowID, w: WindowSizer.Placement)]? {
         let screens = WindowSizer.displayFrames()
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return (0, 0, name)
-        }
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
         var windows: [(id: CGWindowID, w: WindowSizer.Placement)] = []
         for info in list {
             guard (info[kCGWindowLayer as String] as? Int) == 0, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
@@ -7292,10 +7440,7 @@ package final class StreamCoordinator {
             windows.append((id, WindowSizer.Placement(windowID: id, pid: pid, element: ax, originalFrame: rect,
                                                       appName: (info[kCGWindowOwnerName as String] as? String) ?? "?", title: "")))
         }
-        var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: waitsForFullScreen ? 2 : 0)
-        let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook)
-        if let line = VirtualDesktopApps.homeLine(n.home) { print(line) }
-        return (n.moved, n.of, name)
+        return windows
     }
 
     /// The windows Sill moved off the Virtual Desktop, back now that it returned (DesktopWindowLedger.bringBack): each still
