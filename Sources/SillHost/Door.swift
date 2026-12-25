@@ -25,7 +25,9 @@ import StreamProtocol
 /// Refusals, backoffs and handshakes that never finished are counted and reported at most once a
 /// minute, one line each per door. Devices' connections that never finish theirs one after another,
 /// with none through since, are a run (StallRun, issue #314): the third in a row is said in the menu
-/// (`onStalls`) and the log, and at the home door the server replaces its listener once.
+/// (`onStalls`) and the log, and at the home door the server replaces its listener once. The log then
+/// says, in a line of its own, whether macOS's own log has its network filter failing inside this
+/// process (FilterLog, FilterSigns).
 ///
 /// Admitted sessions pass the device gate here, one place for both doors (DeviceGate; with the
 /// floor above "0" the hello, the first message inside TLS, is read before anything is registered,
@@ -606,6 +608,9 @@ final class Door {
             let replacing = replace && kind == .home && server?.replaceStalledListener() == true
             if replacing { stallRun.replaced(now: now) }
             print(StallRun.sayLine(door: door, count: stallRun.count, from: DoorPolicy.names(stallRun.from), replacing: replacing))
+            // What macOS's own log has of its network filter inside this process, in a line of its own a moment later:
+            // the reporters of #314 found the cause there, with Terminal (FilterSigns). Off this queue.
+            FilterLog.read(last: StallRun.span) { print(FilterSigns.line(door: door, $0, minutes: Int(StallRun.span / 60))) }
             onStalls?(true)
         case .noHelp: print(StallRun.noHelpLine(door: door))
         }

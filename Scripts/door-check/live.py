@@ -161,6 +161,11 @@ def stalls(out):
     verdict(t is not None and "from 127.0.0.1 on lo0" in line and line.endswith("Replacing the listener once, on its own port."), f"the third in a row says it, with where they came from: {line}")
     t2, line2 = h.wait(r"^Listener: listening on port \d+ again", t or 0)
     verdict(t2 is not None and f"port {port} " in line2, f"the listener is back on its own port, {port}: {line2}")
+    # What macOS's own log has of its network filter inside the host (FilterSigns): one line, whatever it found. On a Mac
+    # whose filter works it has none; the one that says it failed is issue #314's, which no test host can make.
+    tf, linef = h.wait(r"^Home door: macOS’s own log ", t or 0)
+    verdict(tf is not None and (" has no failure of its network filter inside Sill in the last 10 minutes" in linef or " has its network filter failing inside Sill" in linef
+                                or " could not be read" in linef), f"…and what macOS's own log has of its network filter is said after it: {linef}")
     verdict(h.ports() == [port], f"…and alone: {h.ports()}")
     summary = h.all(r"in the last minute never finished")
     verdict(bool(summary) and "came from 127.0.0.1 on lo0." in summary[0][1], f"the minute's line names them too: {summary[0][1] if summary else None}")
@@ -170,6 +175,7 @@ def stalls(out):
     silent(h, 3)
     t4, line4 = h.wait(r"^Home door: 3 connections in a row", t3 or 0)
     verdict(t4 is not None and "Replacing" not in line4, f"a second run within the hour leaves the listener alone: {line4}")
+    verdict(len(h.all(r"^Home door: macOS’s own log ")) == 2 or h.wait(r"^Home door: macOS’s own log ", t4 or 0)[0] is not None, "…and has its own line of macOS's log, once a run")
     dial(h, out); _, line5 = h.wait(r"^Home door: a device got in again", t4 or 0)
     verdict(line5 == "Home door: a device got in again.", f"…and its end names no replacement: {line5}")
     verdict(not h.all(r"unpaired|backed off"), "none counted as unpaired, nobody backed off")
