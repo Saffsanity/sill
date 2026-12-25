@@ -48,7 +48,6 @@ struct SettingsBook: View {
         var share: CGFloat = 0
     }
     @State private var pull = Pull()
-    @Environment(\.layoutDirection) private var layoutDirection
 
     /// How many menus are open, one in another: 0, the important settings and the list of menus.
     private var level: Int { pages.count - 2 }
@@ -56,16 +55,15 @@ struct SettingsBook: View {
     var body: some View {
         let level = self.level
         let drawn = pull.level == level ? pull.share : 0
-        // Effects and offsets know no reading direction: right to left, the leading edge is the right one.
-        let way: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
         ZStack(alignment: .topLeading) {
             ForEach(Array(pages.enumerated()), id: \.element.id) { i, page in
                 page.view
                     // The rows stay put under a finger that draws the pages back.
                     .scrollDisabled(drawn > 0)
-                    .offset(x: way * page.x)
+                    // Toward the trailing edge, as the slide: SwiftUI turns offsets and effects round itself, right to left.
+                    .offset(x: page.x)
                     .still()
-                    .modifier(Turned(at: CGFloat(level) - drawn, level: CGFloat(level), turn: fades ? 0 : way * turn).ignoredByLayout())
+                    .modifier(Turned(at: CGFloat(level) - drawn, level: CGFloat(level), turn: fades ? 0 : turn).ignoredByLayout())
                     .allowsHitTesting(i >= level)
                     .accessibilityHidden(i < level)
                     .transition(turning(drawn))
