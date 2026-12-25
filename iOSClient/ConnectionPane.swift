@@ -46,7 +46,7 @@ struct ConnectionPane<Done: View>: View {
     private func floating(_ details: ConnectionDetails, _ place: SettingsPane.CardPlace) -> some View {
         let sheet = place == .sheet
         return fitted {
-            ConnectionCard(details: details, corner: sheet ? 36 : ConnectionCard.corner, foot: sheet ? 10 : 0)
+            ConnectionCard(details: details, corner: sheet ? 36 : ConnectionCard.corner, foot: sheet && layout.size.height >= SettingsPane.cardCentres ? 10 : 0)   // a low screen has no room to spare
         }
         .overlay(alignment: .top) {
             if sheet {
@@ -111,6 +111,7 @@ struct ConnectionPane<Done: View>: View {
             ScrollView {
                 ConnectionCard(details: details)
                     .frame(width: layout.cardWidth)
+                    .frame(maxWidth: .infinity)                         // the laptop pose's column is wider than the card
                     .padding(.bottom, max(layout.bottom, SettingsPane.footGap))
             }
             .scrollBounceBehavior(.basedOnSize)
