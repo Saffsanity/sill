@@ -163,7 +163,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder on disk, both ends: its listing, folders inside it too (with a hash cache on the Mac; none on the device, which
   uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
   place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only
-  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed; both
+  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed, an item that cannot be
+  read now held back by name, never read as emptied or deleted; both
   `Tests/checks/folder-sync`. `SyncNotices.swift` — what a device says over the picture when that folder syncs
   (docs/files-sync-plan.md §12): a round as events, a burst's words, and `Board`, which notice shows when; pure,
   `Tests/checks/sync-notices`. `ISOKeys.swift` — the ISO keyboards'
@@ -211,8 +212,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Reverse Scrolling (issue #143, `Sill.reverseScroll`, never sent) turns a
   finger's drag over the picture and two fingers on the on-screen trackpad
   around, their coast too, never a connected trackpad's or mouse's scroll
-  events (iPadOS's own Natural Scrolling set those); pure,
-  `Tests/checks/protocol`. Kind 44, `keyframeRequest` (device → host, no
+  events (iPadOS's own Natural Scrolling set those); `reversedMark`, what a gesture it turned
+  around says of itself (#334); pure,
+  `Tests/checks/protocol` and `scroll-mark`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
   `AppDates.swift` — `AppDatesAsk` and `AppDates` (kind 63, both ways: when the Mac's apps
@@ -491,7 +493,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   change (`refreshRegistration`, `registrationRemoved`, `watchNetwork`: the service set, then the listener
   replaced, five tries at most), and the registered name the status shows at ready (`registeredServiceName`);
   `ServiceRefresh` the tries' waits and steps, what starts and ends a series, the network's changes and the
-  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; a client too far
+  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; the same
+  replacement once when devices' connections stall at the home door (`replaceStalledListener`, StallRun); app icons
+  and window thumbnails for a device away behind its first picture (`holds`, `lookAtCatalogs`, issues #427 and #484):
+  `CatalogHold` what waits, in which order it goes and when, the strip's icons at once behind the picture and the rest a few at a time while the link is idle, pure,
+  `Tests/checks/catalog-hold`, which also models slow and relayed paths and reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
   frames paced by HomePacing, a remote client's by the bytes its connection
@@ -594,6 +600,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
   `PointerTravel`, where it is counted from: the last event while a device drives, else the
   Mac's pointer; pure, `Tests/checks/pointer-delta`),
+  `ScrollMark` (which way the fingers went, on every event of a device's scroll gesture and its coast,
+  #334: CGEvent's unnamed field 137, `NSEvent.isDirectionInvertedFromDevice`, which a swipe in Mail or
+  Safari goes by; `Tests/checks/scroll-mark` builds events and reads them back, and posts none),
   `InputSourceSwitch` (which of the Mac's input sources a device's keyboard switch chooses,
   #482: the Latin one for a Latin keyboard, whose keys the device sends; under text the device
   types itself, the Mac's layout for it or one that leaves it alone, never an input method, which
@@ -761,7 +770,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `isTestHost`: a host that does not advertise and is not Sill.app's own
   executable; `Places`, what waiting for admission costs an address and its
   IPv6 /64, and the places kept for addresses that proved a paired key; pure,
-  `Tests/checks/door-policy`), `CableLink`
+  `Tests/checks/door-policy`), `StallRun` (devices' connections that never
+  finish their TLS handshake one after another, issue #314: when the menu and the
+  log say so, when the home door's listener is replaced, what ends a run, the
+  words; pure, `Tests/checks/stall-run`), `CableLink`
   Remove at both doors; names the sessions each cut-off closes to the
   coordinator as it decides, `onCutOff`, and says whether a session that
   registers later is still served, `stillServes`). Pairing at home (docs/home-pairing-plan.md): `Door`
@@ -1192,7 +1204,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   running Sill's Unix socket in Application Support/Sill/Terminal, the peers' user ID and code signature,
   the password by Open Directory, the window opened quietly, the QR code from Core Image), `PairingWindowAddress` (the address that window gives to type:
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
-  address; pure, checked with swiftc), `UpdatePolicy` (the update check's rules
+  address; pure, checked with swiftc),
+  `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
+  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
+  `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with
   swiftc) and `UpdateChecker` (main actor; asks GitHub's releases feed and times
   the checks; compiles on its own with swiftc), and `ProcessLife` (whether a process is still
@@ -1607,13 +1622,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
   a leave locked 5 s after, a drop's 30 s with a device back inside it, the default.
   `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
-  docs/steps/2026-12-21-fix-071-keys-2.md) runs six synthetic test hosts on loopback
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs seven synthetic test hosts on loopback
   (about 2 min, each under 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
   ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
   switched to English and to Chinese with what is typed right behind each switch (#482), by
   the shortcut and by selection, on input sources of the host's own
   (`SILL_TEST_INPUT_SOURCES`); and a key held after Caps Lock or a switch, in each of Caps
-  Lock's choices, now and before, by `Tests/checks/keyboard-switch`'s scripted iPad (#513).
+  Lock's choices, now and before, by `Tests/checks/keyboard-switch`'s scripted iPad (#513); and a sideways
+  swipe with its coast, each event saying which way the fingers went (#334).
   `Scripts/special-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-12-21-function-keys.md) runs one such host and one that is locked (about
   15 s): each of the function row's icons, ⇧⌥ with the volume and a plain F5 as they would be
@@ -1659,7 +1675,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes its configuration, `MIC_HOST` naming another build to count with. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
-  through). `Scripts/pacing/` is the pacing harness, away and at home
+  through). `Scripts/door-check/live.py OUT [case…|all]` (TEST ONLY;
+  docs/steps/2026-12-21-fix-door.md) runs synthetic test hosts on loopback through
+  connections that stall one after another (the menu's state aside: the log, the
+  listener replaced, a device in on it) and a device away whose icons come behind
+  its first picture, with nothing streaming and across a lock. `Scripts/pacing/` is the pacing harness, away and at home
   (docs/remote-bundle-plan.md §3 and §11; at home, docs/steps/2026-11-24-home-backlog.md
   and 2026-11-29-home-pacing.md): `build.sh [BASE]` makes two
   throwaway packages under `.build/pacing`, BASE's StreamServer.swift (default
@@ -1673,7 +1693,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frames by `main.swift` (no encoder: a binary that links a media framework is
   refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
   `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
-  --home] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
+  --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
   clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
   `device.py` (the device's reader, pings, stats and liveness;
@@ -1880,7 +1900,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   reaches, `edgeToEdge`; Full Screen's room under the box only where no camera is read: the camera's column at the
   edge the safe area keeps, what iOS keeps of it read from the occlusions, how
   far the area under the bar reaches into it, what it leaves out under the bar,
-  full screen's room under the box); the landscape bar's room (`barHolds`, MacMenuButton.fits) and Spotlight on its side
+  full screen's room under the box); the bars' room (`barHolds`; narrower, `barRoom`: every button stays and the thumbnails give way first) and Spotlight on its side
   (`spotlightPlace`, issue #549: a bar button after Keyboard, else the Menus pull-down's first item, while the Desktop
   streams); where the fold lies, in the way or not (`foldBand`, for DuoPane); no reload of the input views inside the
   keyboard's own animation (`keyboardReloadWait`, keys-flash in the same step file); the harness's stand-ins (the fold, the cover's occlusions)
@@ -2008,9 +2028,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
-  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `AppsKeyboard`,
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; `AppsKeyboard`,
   Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, under Settings › Keys: whether the
-  Apps list opens with the keyboard in its search box, #447); pure,
+  Apps list opens with the keyboard in its search box, #447; and `PictureFocus`, when the
+  picture can have iPadOS's own focus, which gets a key before the first responder does, and asks for
+  it, #471); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
@@ -2027,7 +2049,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
   background (#379), the Lifecycle; pure,
-  `Tests/checks/picture-in-picture`; pbxproj A291/F291) and `PictureInPicture` (AVKit's
+  `Tests/checks/picture-in-picture`; pbxproj A291/F291), `WindowSessionPolicy` (one window, one session,
+  #359: what a session does when its window goes out of sight, ten seconds and then an end until it is
+  seen again, unless Picture in Picture, Stay Connected in the Background or a transfer keeps it, and
+  when the window is gone, for good; what a window nobody sees dials and searches: nothing; `Life`, one
+  window over time; pure, `Tests/checks/window-session`; pbxproj A359/F359; carried out by
+  `StreamClient+Window`, from the window's own scene, which `WindowSessionObserver` names; A35A/F35A) and `PictureInPicture` (AVKit's
   controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
   `PinchRouting` (who a two-finger pinch belongs to, PR #261 and its review: the picture's
   zoom, the Mac's own pinch or nobody's, from fingers on the picture, a trackpad of Sill's
@@ -2143,7 +2170,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides and snaps, `Strip`:
   as many caps as fit at 44 pt or wider and never fewer than six, all of them whole, `stops` the only places it rests
   (esc, the arrows, F1 and each next whole group at the leading edge), one a slide, `rest`; the cut caps fading
-  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
+  while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it, Keyboard the last cap of both, `FunctionLine`; VoiceOver's actions, `Copy`; pure,
   Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera,
   grey while that is off, `live`, so no tap changes the row) right after
   shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
@@ -2330,7 +2357,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
   `launch.swift`, #140),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
-  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`, `StreamClient+Remote`
+  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
+  `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,
+  how it ended and how long it took, #525: the line under a dial that failed, and Copy's whole report, which
+  names no Mac and no address; pure, `Tests/checks/dial-report`; pbxproj A525/F525), `StreamClient+Remote`
   (pairing, remote dials, the reconnect order, links), `StreamClient+Home`
   (pairing at home: `DeviceTLS`, the one TLS builder for every connection to
   a Mac, the session gate at the first window list, the ask, the cable's
@@ -2355,8 +2385,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   app's one window's while exactly one window scene is connected, none with
   two or more; from each scene's `WindowSessionObserver`; asks for a rebuild)
   and `MacMenuButton` (the bars' Menus button: the bar's look, and
-  `MacMenuTrigger`'s clear UIButton with the pull-down over it; `fits`, where
-  a bar holds it and still a whole thumbnail).
+  `MacMenuTrigger`'s clear UIButton with the pull-down over it).
   `PointerPresence` (the rules of the one pointer sprite: the Mac's
   arrow while the Mac or another device moved it last, this device's own only
   for the portrait trackpad; a kind 26's freshness; the network queue's feed
