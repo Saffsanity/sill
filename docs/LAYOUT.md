@@ -378,8 +378,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
   `Tests/checks/desktop-return`), `FullScreenExit` (the watched
   window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
-  is not its next tab unless it stays, `sift`; it stays listed until a screen shows
-  it again, `follow`; its picture is made again once it rests, `Rest`; a start macOS
+  is not its next tab unless it stays, `sift`, or is surely the app's own there,
+  `tabs`; it stays listed until a screen shows it again or its app is hidden, `follow`; its picture is made again once it rests, `Rest`; a start macOS
   refuses is tried again, `Again`; pure, `Tests/checks/full-screen-exit`),
   `WindowsReport`
   (`--print-windows`), `AppDatesReader` (kind 63: when each app of the Apps list was
