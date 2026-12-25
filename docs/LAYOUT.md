@@ -1199,7 +1199,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
   address; pure, checked with swiftc),
   `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
-  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
+  is saved, what is wrong with it, issue #511, and the row's title and words,
+  which ask for the router's internet address where the router did not say it
+  and none is saved, `needed`; pure, `Tests/checks/address-name`),
   `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with
   swiftc) and `UpdateChecker` (main actor; asks GitHub's releases feed and times
