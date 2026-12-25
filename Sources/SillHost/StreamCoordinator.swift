@@ -497,6 +497,8 @@ package final class StreamCoordinator {
     /// Desktop request can land then (StreamClient's window list handling) and must not override
     /// the user's pick.
     private var pickArrivedWhileSwitching: StreamSource?
+    /// The window whose start is tried again (`startWindowAgain`): a pick of something else meanwhile is kept, and ends it.
+    private var startingAgain: StreamSource?
     /// Its reason, for the log's line (SourceChange).
     private var pickArrivedWhy: SourceChange.Why?
     /// The display the Desktop's capture was built on (`desktopCapture`). When the catalog's Desktop
@@ -539,6 +541,8 @@ package final class StreamCoordinator {
     }
     private var fullScreenFollow = FullScreenPick.Follow()
     private var screenRefused: CGWindowID?
+    /// The window came out of full screen and its picture is about to be made again (`restartForFullScreen`).
+    private var resting = false
     /// Its Accessibility window, for telling a close from the second it is off every list as it leaves full screen.
     private var streamedHandle: WindowSizer.Placement?
     /// A window a device asked to go in or out of full screen, and when: off every list for a second or two then
@@ -3698,8 +3702,29 @@ package final class StreamCoordinator {
     /// Its picture made again. A restart: nothing comes forward on the Mac. Out of full screen it is any window again, on
     /// Sill's display with Virtual Display on.
     private func restartForFullScreen() async {
-        guard !switching, !shuttingDown, case .window = active, !(virtualDisplay && stage.isStaged) else { return }
+        guard !switching, !shuttingDown, !resting, case .window(let id) = active, !(virtualDisplay && stage.isStaged) else { return }
+        // Out of full screen: once macOS has put it where it goes (FullScreenExit.Rest). What streams goes on meanwhile.
+        if asItIs != nil, catalog.fullScreen[id] == nil {
+            resting = true
+            await restsOutOfFullScreen(id)
+            await catalog.refreshWindows()
+            resting = false
+            // Picked, locked or gone meanwhile, or in full screen again: the next look says what follows.
+            guard !switching, !shuttingDown, active == .window(id), !(virtualDisplay && stage.isStaged), catalog.window(id: id) != nil,
+                  !catalog.away.contains(id), catalog.fullScreen[id] == nil else { return }
+        }
         await select(active)
+    }
+
+    /// Waits, at most `FullScreenExit.Rest.longest`, until the window `id`, back from full screen, rests.
+    private func restsOutOfFullScreen(_ id: CGWindowID) async {
+        var rest = FullScreenExit.Rest()
+        let started = CFAbsoluteTimeGetCurrent()
+        while !shuttingDown, active == .window(id), !switching {
+            let full = streamedHandle.map { $0.windowID == id && WindowSizer.isFullScreen($0.element) } ?? false
+            if rest.rests(frame: Self.liveBounds(of: id), fullScreen: full, elapsed: CFAbsoluteTimeGetCurrent() - started) { return }
+            try? await Task.sleep(for: .milliseconds(Int(FullScreenExit.Rest.every * 1000)))
+        }
     }
 
     /// The Space of `w` onto its display, as a click on it in the Dock or Mission Control would (FullScreenPick.Coming: by
@@ -3757,6 +3782,10 @@ package final class StreamCoordinator {
         holdUntil = now + FullScreenPick.Coming.all + FullScreenPick.Coming.first + 0.5
         if catalog.fullScreen[w.windowID] != nil { catalog.openingFullScreen(w.windowID) }      // the person swiped away, and is back in it
         Task { @MainActor in
+            // On its way out of the Mac's full screen it comes by itself: nothing is raised in the middle of the slide.
+            while self.catalog.fullScreenExit.leaving?.window == w.windowID, self.active == .window(w.windowID), !self.shuttingDown,
+                  !WindowCatalog.isOnScreen(w.windowID) { try? await Task.sleep(for: .milliseconds(Int(FullScreenPick.Coming.look * 1000))) }
+            guard self.active == .window(w.windowID) else { return }
             let came = await self.bringSpaceForward(w)
             guard self.active == .window(w.windowID) else { return }     // another source meanwhile, whose select took the held input
             if came {
@@ -3931,7 +3960,7 @@ package final class StreamCoordinator {
     private func handlePick(_ source: StreamSource, why: SourceChange.Why?, caller: String = #function) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
-            if let r = restartOf, source != r || stageHold?.blocksStaging == true {
+            if let r = restartOf ?? startingAgain, source != r || stageHold?.blocksStaging == true {
                 pickArrivedWhileSwitching = source; pickArrivedWhy = why
             }
             return
@@ -4432,8 +4461,7 @@ package final class StreamCoordinator {
                                             width: pixels.width, height: pixels.height,
                                             describe: fallback, title: title, kind: kind, picture: .window)
                 } catch {
-                    print("Could not start streaming \(fallback): \(error)")
-                    active = .none
+                    await startWindowAgain(w.windowID, after: error, describe: fallback, title: title)
                 }
             } else if let shown = asItIs, shown.lands != nil, let w = picked, lockAllowed.windows {
                 // Its display's capture did not start: its window alone, as while another Space shows, until it is picked again.
@@ -4447,8 +4475,7 @@ package final class StreamCoordinator {
                                             height: pixels.height, describe: describe, title: title, kind: kind, picture: .window,
                                             asItIs: AsItIs(window: shown.window, picture: .window))
                 } catch {
-                    print("Could not start streaming \(describe): \(error)")
-                    active = .none
+                    await startWindowAgain(w.windowID, after: error, describe: describe, title: title)
                 }
             } else if picture == .placeholder {
                 // The placeholder's encoder refused (no capture to retry): nothing streams; the device asks
@@ -4459,9 +4486,11 @@ package final class StreamCoordinator {
                 // One more try, from a new look at the displays, with one line (CatalogLook.retryLine).
                 await startDesktopAgain(after: error, describe: describe, title: title, kind: kind,
                                         testPattern: (width: width, height: height))
+            } else if case .window(let id) = source {
+                if virtualDisplay { await stage.releaseHome() }   // nothing streams: never leave a window on the virtual display
+                await startWindowAgain(id, after: error, describe: describe, title: title)
             } else {
                 print("Could not start streaming \(describe): \(error)")
-                if virtualDisplay { await stage.releaseHome() }   // nothing streams: never leave a window on the virtual display
                 active = .none
             }
         }
@@ -4708,6 +4737,45 @@ package final class StreamCoordinator {
             print("Could not start streaming \(describe): \(error)")
             active = .none
         }
+    }
+
+    /// A window's start failed. While macOS slides it out of its full screen or into another Space it has nothing to show
+    /// ("The stream is nil"), so the window is looked for again and started where it now is, by itself, a few times
+    /// (FullScreenExit.Again); the devices keep their last picture. Any other failure, a window that is gone, or a
+    /// device's other pick meanwhile: nothing streams, as before.
+    private func startWindowAgain(_ id: CGWindowID, after first: Error, describe: String, title: String) async {
+        var error = first
+        var tries = 1
+        startingAgain = .window(id)
+        defer { startingAgain = nil }
+        while !shuttingDown {
+            let e = error as NSError
+            guard let wait = FullScreenExit.Again.wait(tries: tries, passes: FullScreenExit.Again.passes(domain: e.domain, code: e.code),
+                                                       open: Self.liveBounds(of: id) != nil,
+                                                       picked: pickArrivedWhileSwitching != nil || deselectWhenSettled) else { break }
+            print(FullScreenExit.Again.line(describe, error: "\(error)", wait: wait, tries: tries))
+            try? await Task.sleep(for: .milliseconds(Int(wait * 1000)))
+            await catalog.refreshWindows()
+            guard !shuttingDown, pickArrivedWhileSwitching == nil else { break }
+            if !lockAllowed.windows { await lockedMidSwitch(.window(id)); return }
+            guard let w = await catalog.resolveWindow(id: id) else { break }
+            if !lockAllowed.windows { await lockedMidSwitch(.window(id)); return }
+            let filter = SCContentFilter(desktopIndependentWindow: w)
+            let scale = Self.displayScale(of: filter)
+            let pixels = CaptureScale.windowSize(Self.liveBounds(of: id)?.size ?? w.frame.size, knob: captureScale, displayScale: scale)
+            windowHz = Self.displayHz(under: id)
+            run(at: streamRate(for: .window(id)))
+            do {
+                try await startPipeline(source: .window(id), filter: filter, sourceRect: nil, displayScale: scale,
+                                        width: pixels.width, height: pixels.height, describe: describe, title: title, kind: .window, picture: .window)
+                return
+            } catch let next {
+                error = next
+                tries += 1
+            }
+        }
+        print("Could not start streaming \(describe): \(error)")
+        active = .none
     }
 
     /// Encoder, then capture (ScreenCaptureKit for a filter, the test pattern without one), then
@@ -8608,7 +8676,9 @@ package final class StreamCoordinator {
                     missingPolls += 1
                     var windows = WindowSizer.AXWindows(sizer: sizer)
                     let pressed = pressedFullScreen.map { $0.window == id && CFAbsoluteTimeGetCurrent() - $0.at < Self.fullScreenChange } == true
-                    if WindowRestore.keepsStreaming(fits.entries[id]?.handle ?? streamedHandle, looks: missingPolls,
+                    // One the catalog waited for and gave up, or that closed as it left full screen (FullScreenExit): gone.
+                    if catalog.fullScreenExit.lost != id,
+                       WindowRestore.keepsStreaming(fits.entries[id]?.handle ?? streamedHandle, looks: missingPolls,
                                                     wasFullScreen: listedFullScreen == id || pressed, on: &windows) {
                         broadcastList(); return
                     }
