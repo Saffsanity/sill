@@ -463,6 +463,10 @@ p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s", leftOut: true), e("t/s/b", "B")
 check(!p.mac.contains { $0.isFolder } && p.mac.contains(SyncStep(.remove, "t/s/b", sha256: h("B"))), "…nor one whose subfolder holds something left out")
 p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s")], [], macHeld: ["t/s/b"])
 check(!p.mac.contains { $0.isFolder } && !p.mac.contains { $0.name == "t/s/b" }, "…nor one that holds a file held back")
+p = dplan(tree, [f("t", leftOut: true), e("t/a", "A")], [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B")], macHeld: ["t/s"])
+check(p.isEmpty && p.base == tree, "a folder held back on the Mac (it cannot be read now): all under it stays on the device, what was agreed kept")
+p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B")], [f("t", leftOut: true), e("t/a", "A")], deviceHeld: ["t/s"])
+check(p.isEmpty && p.base == tree, "one held back on the device: nothing of it to the Mac's Trash")
 p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B"), e("t/s/new", "Q")], [])
 check(!p.mac.contains { $0.isFolder && $0.op == "remove" && $0.name != "t/s" } && p.push.map(\.name) == ["t/s/new"]
       && p.device == [SyncStep(.make, "t", sha256: ""), SyncStep(.make, "t/s", sha256: "")], "…and a new file in it comes back, its folders made")
@@ -772,20 +776,20 @@ eq(SyncCopy.deviceLine(.inSync(skipped: 0), mac: "Mac mini"), "In sync with Mac 
 eq(SyncCopy.deviceLine(.inSync(skipped: 2), mac: "Mac mini"),
    "In sync with Mac mini. 2 items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.", "in sync, two left out")
 eq(SyncCopy.deviceLine(.inSync(skipped: 1, unread: 1), mac: "Mac mini"),
-   "In sync with Mac mini. 1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced. 1 file can’t be read now and syncs once it can.",
+   "In sync with Mac mini. 1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced. 1 item can’t be read now and syncs once it can.",
    "in sync, one left out, one unreadable")
-eq(SyncCopy.deviceLine(.inSync(skipped: 0, unread: 3), mac: "Mac mini"), "In sync with Mac mini. 3 files can’t be read now and sync once they can.",
+eq(SyncCopy.deviceLine(.inSync(skipped: 0, unread: 3), mac: "Mac mini"), "In sync with Mac mini. 3 items can’t be read now and sync once they can.",
    "in sync, three unreadable")
 eq(SyncCopy.deviceLine(.refused("tooMany"), mac: "Mac mini"), "The Sill Folder here or on Mac mini holds more than 1,000 items or 250 folders, so nothing syncs.",
    "more than 1,000 items or 250 folders")
 eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.7.1", syncs: true, running: false, lastRefusal: nil, skipped: 2, unread: 1),
    .inSync(skipped: 2, unread: 1), "in sync with files unreadable: said in the line")
 eq(SyncCopy.deviceLine(.refused("locked"), mac: "Mac mini"), "Mac mini is locked. The folder syncs once it’s unlocked.", "the Mac locked")
-eq(SyncCopy.deviceLine(.refused("cantRead"), mac: "Mac mini"), "A file in the Sill Folder on Mac mini can’t be read now, so nothing syncs until it can.",
-   "a file on the Mac that cannot be read")
-eq(SyncCopy.deviceLine(.unreadable, mac: "Mac mini"), "A file in the Sill Folder can’t be read now, so nothing syncs until it can.", "one on the device")
+eq(SyncCopy.deviceLine(.refused("cantRead"), mac: "Mac mini"), "The Sill Folder on Mac mini can’t be read now, so nothing syncs until it can.",
+   "the Mac's folder that cannot be read")
+eq(SyncCopy.deviceLine(.unreadable, mac: "Mac mini"), "The Sill Folder can’t be read now, so nothing syncs until it can.", "the device's own")
 eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.7.1", syncs: true, running: false, lastRefusal: "locked", skipped: 0, unreadable: true),
-   .unreadable, "the device's own unreadable file before the Mac's refusal")
+   .unreadable, "the device's own unreadable folder before the Mac's refusal")
 eq(SyncCopy.deviceState(on: true, hostSync: nil, hostVersion: nil, syncs: false, running: false, lastRefusal: nil, skipped: nil), nil, "the CLI: no line")
 eq(SyncCopy.deviceState(on: true, hostSync: nil, hostVersion: "0.7.0", syncs: false, running: false, lastRefusal: nil, skipped: nil), .older, "older first")
 eq(SyncCopy.deviceState(on: true, hostSync: 0, hostVersion: "0.7.1", syncs: false, running: false, lastRefusal: nil, skipped: nil), .macOff, "then the Mac's switch")
@@ -1153,6 +1157,89 @@ func deepDiskChecks(useStat: Bool) {
 }
 deepDiskChecks(useStat: true)
 deepDiskChecks(useStat: false)
+
+/// What cannot be read is not known, never emptied (the review of 2026-12-21): a folder in the Sill Folder that both sides
+/// agreed on and that this side cannot read now, whole or from half way, is held back, and a plan made from that listing
+/// removes nothing on the other side; the Sill Folder itself unreadable, no listing. Either side may be the one that looks.
+func unreadableChecks(useStat: Bool) {
+    let root = scratch.appendingPathComponent(useStat ? "unreadable-stat" : "unreadable-attributes", isDirectory: true)
+    let folder = root.appendingPathComponent("Sill Folder", isDirectory: true)
+    func url(_ rel: String) -> URL { folder.appendingPathComponent(rel) }
+    for d in ["P/In/Deep", "Other"] { try! fm.createDirectory(at: url(d), withIntermediateDirectories: true) }
+    for (n, c) in [("P/In/a.txt", "A"), ("P/In/b.txt", "B"), ("P/In/Deep/c.txt", "C"), ("P/p.txt", "P"), ("Other/o.txt", "O"), ("top.txt", "T")] { try! Data(c.utf8).write(to: url(n)) }
+    let disk = SyncDisk(folder: folder, useStat: useStat)
+    let all = disk.list(depth: D)
+    check(all.complete && all.held.isEmpty && all.entries.count == 10, "the tree read: \(all.entries.map(\.name))")
+    let agreed = Dictionary(uniqueKeysWithValues: all.entries.map { (pk($0.name), $0.isFolder ? M : $0.sha256) })
+    /// Nothing removed, renamed or replaced on either side, whichever side the listing is, and all that was agreed kept.
+    func harmless(_ l: SyncDisk.Listing, _ what: String) {
+        for mac in [true, false] {
+            let p = Plan.plan(base: agreed, mac: mac ? l.entries : all.entries, device: mac ? all.entries : l.entries, device: "iPad",
+                              macHeld: mac ? l.held : [], deviceHeld: mac ? [] : l.held, depth: D)
+            check(p.isEmpty && p.base == agreed, "\(what), on the \(mac ? "Mac" : "device"): nothing done on either side: \(p.mac + p.device)")
+        }
+    }
+    func judge(_ what: String, held: [String], gone: String) {
+        let l = disk.list(depth: D)
+        check(l.complete && l.held == held && l.unreadable == held.count && !l.entries.contains { $0.name == gone || SyncPaths.inside($0.name, gone) },
+              "\(what): held back by name, never listed as empty: \(l.held), \(l.entries.map(\.name))")
+        check(l.entries.first { $0.name == SyncPaths.parent(held[0]) }?.leftOut == true && l.entries.contains { $0.name == "Other/o.txt" } && l.entries.contains { $0.name == "P/p.txt" },
+              "\(what): the rest listed, the folder it is in never removed whole")
+        harmless(l, what)
+        check(disk.folderDigest("P") == nil, "\(what): no digest of the folder it is in")
+    }
+    let before = disk.signature()
+    chmod(url("P/In").path, 0o000)
+    judge("a folder that cannot be listed", held: ["P/In"], gone: "P/In")
+    check(disk.folderDigest("P/In") == nil, "nor one of its own: never the digest of an empty folder")
+    let shut = disk.signature()
+    chmod(url("P/In").path, 0o444)      // its names read, nothing in it looked at
+    judge("a folder whose items cannot be looked at", held: ["P/In/Deep", "P/In/a.txt", "P/In/b.txt"], gone: "P/In/a.txt")
+    chmod(url("P/In").path, 0o755)
+    check(disk.list(depth: D).entries.map(\.name) == all.entries.map(\.name), "readable again: listed as before")
+    check(shut != before && disk.signature() != shut, "and the look at the folder sees both changes")
+    // A read that fails half way (a volume that goes, a bad block): the names it had are no listing.
+    for after in [0, 3] {
+        var count = 0
+        let inside = fm.fileExists(atPath: url("P/In").path) ? { (d: UnsafeMutablePointer<DIR>) -> Bool in
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            return fcntl(dirfd(d), F_GETPATH, &path) == 0 && String(cString: path).hasSuffix("/P/In")
+        } : { _ in false }
+        disk.nextName = { d in
+            guard inside(d) else { return readdir(d) }
+            count += 1
+            guard count > after else { return readdir(d) }
+            errno = EIO
+            return nil
+        }
+        judge("a folder whose reading fails after \(after) names", held: ["P/In"], gone: "P/In")
+        disk.nextName = { readdir($0) }
+        check(count > after, "that reading did fail")
+    }
+    // The Sill Folder itself: no listing at all, so nothing is planned from it.
+    chmod(folder.path, 0o000)
+    var l = disk.list(depth: D)
+    check(!l.complete && l.unknown && !l.overflow && l.entries.isEmpty && l.held.isEmpty, "the Sill Folder itself unreadable: no listing, not an empty one")
+    chmod(folder.path, 0o755)
+    disk.nextName = { _ in errno = ENXIO; return nil }
+    l = disk.list(depth: 1)
+    check(!l.complete && l.unknown, "its volume gone as it is read: no listing, at the top level too")
+    disk.nextName = { readdir($0) }
+    l = disk.list(depth: D)
+    check(l.complete && l.entries == all.entries, "readable again: the next listing goes on")
+    // An emptied folder is still one: what was in it is deleted.
+    for n in ["P/In/a.txt", "P/In/b.txt", "P/In/Deep"] { try! fm.removeItem(at: url(n)) }
+    l = disk.list(depth: D)
+    let p = Plan.plan(base: agreed, mac: l.entries, device: all.entries, device: "iPad", macHeld: l.held, depth: D)
+    check(l.held.isEmpty && p.device.filter { $0.op == "remove" }.map(\.name).sorted() == ["P/In/Deep", "P/In/a.txt", "P/In/b.txt"], "really emptied: deleted there as before: \(p.device)")
+    // The names as FileManager gives them, in either form of an accent.
+    for n in ["caf\u{E9}.txt", "cafe\u{301}s.txt", "\u{65E5}\u{672C}.txt"] { try! Data("n".utf8).write(to: url("Other/" + n)) }
+    let given = Set(((try? fm.contentsOfDirectory(atPath: url("Other").path)) ?? []).map { Array($0.utf8) })
+    let listed = Set(disk.list(depth: D).entries.filter { SyncPaths.inside($0.name, "Other") }.map { Array(SyncPaths.last($0.name).utf8) })
+    check(given.count == 4 && listed == given, "names read as they are on the disk")
+}
+unreadableChecks(useStat: true)
+unreadableChecks(useStat: false)
 
 
 print(failures == 0 ? "ok   folder-sync: \(checks) checks" : "FAIL folder-sync: \(failures) of \(checks) checks failed")
