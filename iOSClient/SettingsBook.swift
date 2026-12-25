@@ -33,11 +33,11 @@ struct SettingsBook: View {
     /// Reduce Motion: a page fades in and out where it stands, and nothing slides.
     let fades: Bool
     let motion: Animation
-    /// Back a page, with `motion`.
-    let back: () -> Void
     /// DEBUG `-SillSettingsGo`'s `swipe`: a finger holding the pages drawn back this far, 0…1 of the width; nil again, it lifts and
     /// they go back.
     var held: CGFloat? = nil
+    /// Back a page, with `motion`.
+    let back: () -> Void
     /// The way back and Done, given how much of the way back shows.
     let bar: (CGFloat) -> AnyView
 

@@ -8,8 +8,8 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-look")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"place": "iOSClient/SettingsPlace.swift", "look": "iOSClient/SettingsLook.swift", "pager": "iOSClient/SettingsPager.swift",
          "panel": "iOSClient/HostSettingsPanel.swift", "menus": "iOSClient/SettingsMenus.swift",
-         "stream": "iOSClient/StreamScreen.swift", "client": "iOSClient/StreamClient.swift"}
-S, L, G, P, W, C = "place", "look", "pager", "panel", "stream", "client"
+         "stream": "iOSClient/StreamScreen.swift", "client": "iOSClient/StreamClient.swift", "book": "iOSClient/SettingsBook.swift"}
+S, L, G, P, W, C, B = "place", "look", "pager", "panel", "stream", "client", "book"
 MUTANTS = [
     # The motion.
     ("A1 the first screen left where it is under a page", S, "open ? -under * width * (1 - share(pull)) : 0", "0"),
@@ -95,10 +95,31 @@ MUTANTS = [
     ("E23 the rows made twice at each opening", P, "if screen.place.start(screen.scrolling(scroll)).scrolls {", "if false {"),
     ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),
     ("E13 the title's gap by hand", G, "private var gap = SettingsPane.titleGap", "private var gap: CGFloat = 2"),
-    ("E14 the title cut to one line", G, ".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)", ".lineLimit(1)"),
+    ("E14 the title cut to one line", G, ".lineLimit(2)\n                    .fixedSize(horizontal: false, vertical: true)", ".lineLimit(1)"),
     ("E18 a page gone back from keeping the first screen's touches", G, "identity: Standing(x: 0))).lettingGo", "identity: Standing(x: 0)))"),
     ("E19 a page that goes on for a second after it looks still", G, "return .settling(duration: SettingsPane.openSeconds)", "return .spring(duration: SettingsPane.openSeconds, bounce: 0)"),
     ("E20 a page's own motion, not the pane's", P, "reduceMotion ? .easeOut(duration: 0.2) : .settingsMove }", "reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.35) }"),
+    # Two pages side by side (2026-12-25).
+    ("K1 the pages jumping to their places", S, "{ (level - at) * turn }", "{ 0 }"),
+    ("K2 the pages from the other side", S, "{ (level - at) * turn }", "{ (at - level) * turn }"),
+    ("K3 the pages half as far as the finger", S, "share(pull * width / turn)", "share(pull)"),
+    ("K4 a page's controls animated by the slide", B, "                    .still()\n", ""),
+    ("K5 the pages laid out again at each frame", B, "turn: fades ? 0 : way * turn).ignoredByLayout())", "turn: fades ? 0 : way * turn))"),
+    ("K6 the slide the wrong way, right to left", B, "turn: fades ? 0 : way * turn)", "turn: fades ? 0 : turn)"),
+    ("K7 a slide under Reduce Motion", B, "        if fades { return .opacity.lettingGo }\n", ""),
+    ("K8 a gray bar over the middle as they go", B, "                .zIndex(100)\n", "                .zIndex(100)\n            Palette.bar.frame(width: 40)\n"),
+    ("K9 the page gone past the edge still touched", B, "                    .allowsHitTesting(i >= level)\n", ""),
+    ("K10 a page that went keeping its touches", B, "identity: Standing(x: 0))).lettingGo", "identity: Standing(x: 0)))"),
+    ("K11 a page from beside Connection's, over the menus, on a way of two", B, "Standing(x: CGFloat(jump) * turn)", "Standing(x: turn)"),
+    ("K12 a page let go sent too far", B, "Standing(x: (1 - drawn) * turn)", "Standing(x: turn)"),
+    ("K13 what a finger drew kept a page back", B, "let drawn = pull.level == level ? pull.share : 0", "let drawn = pull.share"),
+    ("K14 no swipe back on two pages", B, "SettingsBackSwipe(active: level > 0,", "SettingsBackSwipe(active: false,"),
+    ("K15 one list everywhere", P, "if l.arrangement == .twoColumns {\n            book(l)", "if false {\n            book(l)"),
+    ("K16 a slide from menu to menu", P, "        guard page == nil else { page = p; return }\n", ""),
+    ("K17 the open menu not marked", P, "                        .modifier(OpenRow(open: page == p, first: p == card.first, last: p == card.last))\n", ""),
+    ("K18 a row marked in one list, under its page", B, "let shown = open && marks\n", "let shown = open\n"),
+    ("K19 Stop slid away with the first page", P, "                .opacity(on ? 1 : 0)\n", "                .opacity(leaf == .first ? 1 : 0)\n"),
+    ("K20 a page's place lost as it moves to the left", G, "let at = opened ?? scroll\n", "let at = scroll\n"),
     # A move is drawn, not laid out: the rows and their ground as one (2026-12-23).
     ("G1 a page moved by its layout", G, "content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())", "content.padding(.leading, x).padding(.trailing, -x)"),
     ("G2 a page coming in by its layout", G, "insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),", "insertion: .move(edge: .trailing),"),
@@ -118,7 +139,7 @@ MUTANTS = [
     ("F1 a scroll view finding its width where it is", P, "            .frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)\n",
      "            .ignoresSafeArea(edges: .horizontal)\n"),
     ("F2 the rows' width found", P, "                    .frame(width: column.width, alignment: .leading)\n", ""),
-    ("F3 the pager short of the screen's edges", P, "covered: !deep.isEmpty)\n                .ignoresSafeArea(edges: .horizontal)\n", "covered: !deep.isEmpty)\n"),
+    ("F3 the pager short of the screen's edges", P, "            pages(layout)\n                .ignoresSafeArea(edges: .horizontal)\n", "            pages(layout)\n"),
     ("F4 a menu's place not noted", P, "        firstPlace.opens(p)\n", ""),
     ("F5 the page before's place kept for this one", P, "        pagePlace.forget()\n", ""),
     ("F6 a row's press left to act at the swipe's lift", P, "                takeStroke(from: pan, in: view)\n", ""),
@@ -157,7 +178,7 @@ for name, which, old, new in MUTANTS:
         os.remove(exe)
         subprocess.run(["swiftc", "-O", paths["menus"], paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe], check=True)
         built_from_sources = True
-    r = subprocess.run([exe, paths[G], paths[P], paths[W], paths[C]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[G], paths[P], paths[W], paths[C], paths[B]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

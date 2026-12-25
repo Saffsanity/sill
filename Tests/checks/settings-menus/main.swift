@@ -200,6 +200,32 @@ check("Connection: the Mac's, This iPad, High Frame Rate Away, the name, the bac
       == [.connectionTest, .problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .unlock])
 check("High Frame Rate Away: only where the screen shows more than 60 fps", !M.shows(.highFrameRateAway, phone)
       && !M.content(.connection, phone).device.contains(.highFrameRateAway) && M.shows(.highFrameRateAway, all))
+// MARK: - Two pages side by side (Noah, 2026-12-25)
+
+check("at the start the important settings on the left, the menus on the right", M.leaves(nil, []) == [.first, .menus])
+for p in Page.allCases {
+    let open = M.leaves(p, [])
+    check("\(p.rawValue) open: the menus on the left, its page on the right; back is Settings", Array(open.suffix(2)) == [.menus, .page(p)] && open.count == 3
+          && M.back(open) == "Settings" && M.backHint(open) == M.backHint)
+    for h in [phone, pad, duo, older] {
+        let c = M.content(p, h)
+        check("\(p.rawValue): every row of one list, in its order, on the one page", M.rows(.page(p), h) == c.mac + c.device)
+    }
+}
+let testOpen = M.leaves(.connection, [.test]), figuresOpen = M.leaves(.connection, [.test, .figures])
+check("Connection Test open: the menu it came from on the left; back brings the list of menus in", Array(testOpen.suffix(2)) == [.page(.connection), .deep(.test)]
+      && M.back(testOpen) == "Settings" && M.backHint(testOpen) == "Goes back to Connection and Security.")
+check("All Figures open: the test on the left; back brings the connection's page in", Array(figuresOpen.suffix(2)) == [.deep(.test), .deep(.figures)]
+      && M.back(figuresOpen) == "Connection" && M.backHint(figuresOpen) == "Goes back to the test.")
+check("a page goes from the right to the left as the next opens, and back", [M.leaves(nil, []), M.leaves(.connection, []), testOpen, figuresOpen].enumerated()
+      .allSatisfy { i, l in l.count == i + 2 && Array(figuresOpen.prefix(l.count)) == l })
+check("no menu, no page of Connection Test's", M.leaves(nil, [.test]) == [.first, .menus])
+for h in [phone, pad, duo, older] {
+    check("the first page has the Mac's rows and Full Screen, the second the menus and the version", M.rows(.first, h) == M.firstScreen(h).mac
+          && M.rows(.menus, h) == [.menus, .version])
+}
+check("Connection Test's own pages whole", M.rows(.deep(.test), phone) == M.Deep.test.rows && M.rows(.deep(.figures), phone) == M.Deep.figures.rows)
+
 var noVD = all; noVD.virtualDesktop = false
 check("a row that does not show is left out", !M.content(.picture, noVD).mac.contains(.virtualDesktop))
 check("around a fold: the Mac's leading, this device's trailing", picture.aroundFold.leading == picture.mac
@@ -319,7 +345,12 @@ check("the parts of one builder are gone (thisDevice1…8, macPart, devicePart)"
       !panel.contains("thisDevice1") && !panel.contains("var macPart") && !panel.contains("var devicePart") && !panel.contains("var thisDevice:"))
 check("the screen's rows come from SettingsMenus", panel.contains("let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)"))
 check("Disconnect on the first screen alone", panel.contains("let foot = page == nil") && panel.contains("if foot {\n            withDisconnect("))
-check("around a fold, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 3)
+check("in the laptop pose, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 2)
+check("on two pages side by side, each page's rows SettingsMenus' too, in one list, Disconnect under the first alone",
+      panel.contains("let leaves = SettingsMenus.leaves(page, deep), level = leaves.count - 2")
+      && panel.contains("let list = SettingsMenus.rows(leaf, here)") && panel.contains("rowsWithFoot(leaf == .first, footBottom:")
+      && panel.contains("way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves)")
+      && panel.contains("motion: pageMotion, held: heldPull, back: goBack) { shows in"))
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
 check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")

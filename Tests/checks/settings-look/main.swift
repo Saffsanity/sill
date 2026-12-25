@@ -404,7 +404,8 @@ check("and the slide itself is outside that", pagerBody.range(of: ".still()\n   
       && pagerBody.contains(".still(!nests)\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
-      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection, covered: !deep.isEmpty)\n                .ignoresSafeArea(edges: .horizontal)"))
+      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection, covered: !deep.isEmpty)\n")
+      && panel.contains("            pages(layout)\n                .ignoresSafeArea(edges: .horizontal)\n"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",
@@ -456,7 +457,8 @@ check("but not scrolled there as Settings comes up again: their scroll view is m
       && pager.contains("{ $0.contentSize.height - $0.containerSize.height } action: { _, furthest in\n                    screen.place.goes(furthest, in: screen)"))
 check("nor made twice to see whether they fit, once they are known to scroll",
       panel.contains("if screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
-check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        withAnimation(pageMotion) { page = p }"))
+check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n")
+      && panel.contains("        jump = 1\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
       && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))
@@ -464,10 +466,58 @@ check("a menu's line the first that fits here, measured again as the text grows,
       panel.contains("ViewThatFits(in: .horizontal) { ForEach(lines, id: \\.self) { Text($0) } }.id(typeSize)") && panel.contains(".accessibilityLabel(whole)"))
 let header = part(pager, "struct SettingsPageHeader<Done: View>: View {", to: "#if DEBUG")
 check("a page's name on a line of its own, its gap SettingsPane's, growing with the text", header.contains("@ScaledMetric(relativeTo: .title3) private var gap = SettingsPane.titleGap")
-      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)"))
-check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, back: goBack) { doneButton }").count == 2
+      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n                    .fixedSize(horizontal: false, vertical: true)"))
+check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, name: deep.map(HeaderFocus.deep) ?? .page, back: goBack) { doneButton }").count == 2
       && !header.contains("SettingsLook"))
 check("Done on the way back's line, where the first screen has it", header.contains("Text(verbatim: \"\\u{200B}\").font(.title3.weight(.semibold))"))
+
+// MARK: - Two pages side by side (SettingsBook; Noah, 2026-12-25)
+
+// The row of pages laid out for the level it goes to and drawn from the one it came from: at the move's first frame every page
+// stands where it was, at its last where it is laid out, and in between all of them together.
+for turn in [495.5, 475.5, 566.5, 688] as [CGFloat] {
+    for (from, to) in [(0, 1), (1, 2), (2, 3), (3, 2), (2, 1), (1, 0), (0, 2)] as [(CGFloat, CGFloat)] {
+        for page in stride(from: CGFloat(0), through: 4, by: 1) {
+            func drawn(_ at: CGFloat) -> CGFloat { (page - to) * turn + SettingsMotion.strip(level: to, at: at, turn: turn) }
+            let whole = [0, 0.25, 0.5, 1].allSatisfy { p in abs(drawn(from + (to - from) * p) - (page - from - (to - from) * p) * turn) < 0.001 }
+            check("\(turn) a page, \(from) to \(to), page \(page): from where it stood to where it is laid out", whole
+                  && abs(drawn(from) - (page - from) * turn) < 0.001 && abs(drawn(to) - (page - to) * turn) < 0.001)
+        }
+    }
+}
+for (width, turn) in [(951, 495.5), (951, 475.5), (1133, 566.5), (1376, 688)] as [(CGFloat, CGFloat)] {
+    check("\(width) wide: the pages stay under the finger, to a page and no further",
+          [0, 40, 80, 300].allSatisfy { abs(SettingsMotion.strip(pull: $0 / width, width: width, turn: turn) * turn - $0) < 0.001 }
+          && SettingsMotion.strip(pull: 0.9, width: width, turn: turn) == 1 && SettingsMotion.strip(pull: -0.1, width: width, turn: turn) == 0)
+}
+check("no page's way, nothing drawn", SettingsMotion.strip(pull: 0.5, width: 900, turn: 0) == 0)
+
+let bookFile = source(5, "iOSClient/SettingsBook.swift")
+let book = part(bookFile, "struct SettingsBook: View {", to: "// MARK: - The row that is open")
+check("each page laid out at rest at once, its controls not animated, and drawn along with all the others",
+      book.contains("                    .offset(x: way * page.x)\n                    .still()\n                    .modifier(Turned(at: CGFloat(level) - drawn, level: CGFloat(level), turn: fades ? 0 : way * turn).ignoredByLayout())\n")
+      && book.contains("        get { at }\n        set { at = newValue }\n") && book.contains("SettingsMotion.strip(level: level, at: at, turn: turn), y: 0)"))
+check("nothing over the middle: no ground, no shade, no edge of a page's own", !book.contains("Palette.") && !book.contains("PageEdge") && !book.contains("Color.")
+      && !book.contains("Rectangle(") && !book.contains(".background {"))
+check("a page kept while what opened from it is open, known by what it is", book.contains("ForEach(Array(pages.enumerated()), id: \\.element.id) { i, page in"))
+check("a page comes in with the row and goes out with it, touches let go", book.contains("Standing(x: CGFloat(jump) * turn), identity: Standing(x: 0)),")
+      && book.contains("removal: .modifier(active: Standing(x: (1 - drawn) * turn), identity: Standing(x: 0))).lettingGo\n") && book.contains(".transition(turning(drawn))"))
+check("Reduce Motion: nothing slides, a finger draws nothing", book.contains("if fades { return .opacity.lettingGo }") && book.contains("        guard !fades else { return }\n        pull = Pull("))
+check("only the two pages in view are touched and read", book.contains(".allowsHitTesting(i >= level)") && book.contains(".accessibilityHidden(i < level)"))
+check("the swipe back, on any page but the start; what it drew is nothing once a page back", book.contains("SettingsBackSwipe(active: level > 0, moved: { draw(CGFloat($0)) }, settle: settle, back: back)")
+      && book.contains("let drawn = pull.level == level ? pull.share : 0") && book.contains(".scrollDisabled(drawn > 0)"))
+check("the way back and Done over the pages, the way back only with a menu open", book.contains("bar(level > 0 ? 1 - (level == 1 ? drawn : 0) : 0)\n                .zIndex(100)")
+      && header.contains(".disabled(shows == 0)\n        .accessibilityHidden(shows == 0)"))
+check("two pages where the layout has them, else one list, the same menu open in both", panel.contains("        if l.arrangement == .twoColumns {\n            book(l)\n        } else {\n            SettingsPager(page: page,")
+      && panel.contains("x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level))") && panel.contains("width: l.span.width, turn: l.turn, jump: jump,"))
+check("another menu from the list on the left: its page at once, no slide", panel.contains("        guard page == nil else { page = p; return }\n        jump = 1\n"))
+check("Connection Test from the first page's warning comes two pages on", panel.contains("jump = page == nil ? 2 : 1\n"))
+check("a page's scroll place its own wherever it stands", panel.contains("opened: leaf == .first ? l.macScroll : l.deviceScroll)") && pager.contains("let at = opened ?? scroll\n"))
+check("the open menu marked in the list, Connection Test and All Figures in theirs, only on two pages",
+      panel.contains(".modifier(OpenRow(open: page == p, first: p == card.first, last: p == card.last))") && panel.contains(".modifier(OpenRow(open: !deep.isEmpty))")
+      && panel.contains("figuresOpen: deep.contains(.figures)") && bookFile.contains("let shown = open && marks\n") && book.contains(".environment(\\.settingsMarks, true)")
+      && bookFile.contains("static let defaultValue = false"))
+check("Recording's Stop on the left page, whichever that is", panel.contains("                .opacity(on ? 1 : 0)\n                .allowsHitTesting(on)\n"))
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

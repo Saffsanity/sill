@@ -125,11 +125,12 @@ enum SettingsPane {
                 return
             }
             // The book pose: a column on each page, centred there, each scroll view its page from the screen's edge
-            // up to the band; the band between them holds nothing at rest. Without a fold, or with one whose pages could
+            // up to the band; the band between them holds nothing at rest. Without a fold, or with one off the middle (no
+            // device has one: a page would change its width as it goes from one side to the other) or whose pages could
             // not hold a column, the same on two halves with nothing between.
             if SettingsPane.sideBySide(CGSize(width: W + L + T, height: H + max(0, topInset))) {
                 let down = fold.verticalBand.map { Self.leading($0, width: W, rightToLeft: rightToLeft) }
-                let kept = down.flatMap { min($0.minX, W - $0.maxX) - 2 * m >= SettingsPane.minColumn ? $0 : nil }
+                let kept = down.flatMap { abs($0.midX - W / 2) <= 0.5 && $0.minX - 2 * m >= SettingsPane.minColumn ? $0 : nil }
                 let b = kept ?? CGRect(x: W / 2, y: 0, width: 0, height: H)
                 let leadingPage = b.minX, trailingPage = W - b.maxX
                 let first = min(SettingsPane.maxColumn, leadingPage - 2 * m)

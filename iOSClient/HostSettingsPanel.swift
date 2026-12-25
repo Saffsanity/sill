@@ -498,7 +498,7 @@ struct HostSettingsPanel: View {
         return SettingsBook(pages: leaves.enumerated().map { i, leaf in
                                 SettingsBook.Page(id: leaf, x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level)))
                             },
-                            width: l.span.width, turn: l.turn, jump: jump, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull) { shows in
+                            width: l.span.width, turn: l.turn, jump: jump, fades: reduceMotion, motion: pageMotion, held: heldPull, back: goBack) { shows in
             AnyView(SettingsPageHeader(title: nil, way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves), shows: shows, words: nil,
                                        focus: $headerFocus, back: goBack) { doneButton }
                 .headerRoom()
