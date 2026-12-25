@@ -42,10 +42,9 @@ changed on the device: a device keeps its last picture whenever no frame comes.
 once (room 5.00, and 10.00 as a reference one), and only NSScreen in the very process that made the display went on saying 1.00. No other app was asked and nothing was captured. The comment says so now.
 
 Verified: the five changed files of the host type-check. The checks: `virtual-desktop` about 140,000 (random sessions, 107 of them a swap), `sill-displays` 107, `hdr` 189, `lid-lock` 96, `stage-release` 9,935, `virtual-display-api` 333, `repo-rules` 13 of 13.
-Every pattern of every check's mutants that is in a changed file is still there once (563, read as text). NOT verified: nothing was built, no display was made, no gate and no mutant was run.
-
-Mutants to run: `virtual-desktop` SW1 to SW11 and the three "made anew for HDR" ones; `sill-displays` X1 to X14, N4, N12 and W6; `hdr` D3 and D4. The gate `Scripts/desktop-check/hdr.py` (its `toggles` now asks
-that the main screen never streams), and `live.py` and `rate.py`, whose removals go through the same code.
+Then, on 2026-12-25 with main at ca88bff merged in: the release build; the gates `desktop-check` hdr 19 of 19, live 116 of 116 and rate 22 of 22 verdicts; every mutant run caught: the 13 of
+`virtual-desktop` about this (SW1 to SW11 and the two "made anew for HDR"), all 106 of `hdr` and all 114 of `sill-displays`. NOT verified: no display was made, so two of Sill's at once on a real
+Mac, and the time it takes, are untried.
 
 For Noah, on a build, under two minutes: the Virtual Desktop on his iPhone, a window or two on it. Settings, Color, HDR. The picture stands still for about a second and goes on, the windows where they were.
 Failure: the Mac's main screen shows on the iPhone, or a window is left on a monitor. Then back to SDR, the same.
