@@ -306,6 +306,43 @@ check("#309: no answer over Tailscale: the Mac's end, as before",
       RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: vpnC, vpnName: "Tailscale", device: "iPhone")
         == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac.")
 
+// A Mac paired at home while its Remote Access was off gives this device no address (kind 18 lists none then), so away from
+// home nothing is dialed, and until 2026-12-21 the device said "Mac mini didn't answer. It may be asleep.", which it had
+// never asked. Paired, away, home again with Remote Access on, away again:
+do {
+    let day = 86_400.0, t = 1_797_000_000.0
+    var mac = savedMac(9, paired: t)
+    mac.addresses = []; mac.typedAddresses = nil; mac.rememberedAddresses = nil; mac.infoIssuedAt = 0
+    let fp = mac.fingerprintData!
+    func info(_ list: [MacAddress], on: Bool, at: Double) -> MacInfo {
+        MacInfo(macID: mac.macID, name: "Mac mini", issuedAt: at, remoteAccess: on, remotePort: 7455, internet: false, addresses: list)
+    }
+    func dial(_ m: SavedMac, at now: Double) -> [R.Candidate] {
+        R.order(m.addresses, typed: m.typedAddresses ?? [], remembered: SavedMacs.remembered(m, now: now), remotePort: m.remotePort, lastWorked: m.lastWorked, localIPv4: [])
+    }
+    let words = "This iPhone has no address for Mac mini away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."
+    mac = SavedMacs.refreshed(mac, info: info([], on: false, at: t + 1), fingerprint: fp, allowLoopback: false, now: t + 1) ?? mac
+    check("no address: a Mac paired at home with Remote Access off leaves none", !SavedMacs.hasAddress(mac, now: t + 1) && dial(mac, at: t + 1).isEmpty)
+    let away = R.failed([], candidates: dial(mac, at: t + day))
+    check("no address: that is why the dial failed, not that the Mac didn't answer", away.failure == .noAddress && away.candidate == nil)
+    check("no address: the words say what is missing and what to do", RemoteCopy.dialFailure(away.failure, mac: "Mac mini", candidate: away.candidate, vpnName: nil, device: "iPhone") == words)
+    check("no address: they never say that it may be asleep", !words.contains("asleep") && !words.contains("didn’t answer"))
+    check("no address: with an address dialed, silence is silence still", R.failed([], candidates: [vpnC]).failure == .noAnswer)
+    check("no address: the last of every failure, since nothing else can come with it", R.priority.last == .noAddress && Set(R.priority) == Set(R.Failure.allCases) && R.priority.count == R.Failure.allCases.count)
+    // Home once with Remote Access on: the Mac lists its addresses, and away they are dialed.
+    let ts = MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")
+    let home = SavedMacs.refreshed(mac, info: info([ts], on: true, at: t + 2 * day), fingerprint: fp, allowLoopback: false, now: t + 2 * day) ?? mac
+    check("no address: connected once at home with Remote Access on, it has one", SavedMacs.hasAddress(home, now: t + 3 * day) && dial(home, at: t + 3 * day).map(\.host) == ["100.101.102.103"])
+    // Turned off again, the addresses stay (and a dial then says what the Mac's silence deserves).
+    let off = SavedMacs.refreshed(home, info: info([], on: false, at: t + 4 * day), fingerprint: fp, allowLoopback: false, now: t + 4 * day) ?? home
+    check("no address: Remote Access off again takes none away", SavedMacs.hasAddress(off, now: t + 5 * day))
+    // One typed here, or one an earlier list had, will do; one remembered too long will not.
+    var typed = mac; typed.typedAddresses = [MacAddress(host: "203.0.113.9", kind: MacAddress.internet, via: "")]
+    var kept = mac; kept.rememberedAddresses = [RememberedAddress(address: ts, listedAt: t)]
+    check("no address: a typed one is one", SavedMacs.hasAddress(typed, now: t))
+    check("no address: one remembered is one, for as long as it is dialed", SavedMacs.hasAddress(kept, now: t + SavedMacs.rememberFor) && !SavedMacs.hasAddress(kept, now: t + SavedMacs.rememberFor + 1))
+}
+
 // #140: the launch, a pairing, a SIGKILL and the next launch with each Keychain and UserDefaults fault, in launch.swift.
 launchModel()
 

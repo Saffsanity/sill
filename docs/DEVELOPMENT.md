@@ -1261,7 +1261,9 @@ Mac's trackpad does with Natural Scrolling on. Reverse Scrolling, in the
 Settings panel's This iPad group (This iPhone on a phone; issue #143), turns
 both around, the coast after a flick too: a drag down then moves the content
 up. It is off unless turned on (`Sill.reverseScroll`), the device's own, never
-sent to the Mac, so it works with every Sill for Mac. A trackpad or mouse
+sent to the Mac, so it works with every Sill for Mac (a scroll it turned around
+says so, `reversed`, so that a swipe across a message in Mail still goes the way
+the fingers go, #334). A trackpad or mouse
 connected to the iPad (below) is left alone: its scroll events come already
 turned the way iPadOS's own Natural Scrolling setting says (with the
 trackpad's and the mouse's settings, under Settings › General), and turning
@@ -2486,7 +2488,13 @@ If it doesn't connect:
   for a Mac that should stay reachable, prevent automatic sleeping in System
   Settings › Energy (or Battery).
 - "Tailscale looks off on this iPad or on ‹Mac›": turn it on for both; the device
-  can't tell which end is off (#309).
+  can't tell which end is off (#309). The line under it says which way Sill's
+  connection went: "over cellular, not through your VPN" is this end's (iOS sent it
+  around the VPN), "through your VPN" the Mac's. Copy beside it takes
+  every address tried, for a bug report, with no name or address in it (#525).
+- "This iPad has no address for ‹Mac› away from home": the Mac was paired at
+  home while its Remote Access was off, and tells a device its addresses only
+  while that is on. Turn it on, then connect once at home.
 - Tailscale's Shields Up on the Mac blocks every incoming connection, and a
   tailnet ACL must let the device reach the Mac on port 7455.
 - Testing a port forward from inside your home network can fail on routers

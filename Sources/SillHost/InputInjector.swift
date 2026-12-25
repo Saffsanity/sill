@@ -131,8 +131,8 @@ final class InputInjector {
             scroll(at: point(x, y, in: rect), dx: dx * rect.width, dy: dy * rect.height)
         case .text(let string):
             type(string, from: device)
-        case .scrollGesture(let phase, let x, let y):
-            scrollGesture(phase, at: point(x, y, in: rect))
+        case .scrollGesture(let phase, let x, let y, let reversed):
+            scrollGesture(phase, at: point(x, y, in: rect), reversed: reversed)
         case .key(let hidUsage, let down, let modifiers):
             key(hidUsage: hidUsage, down: down, modifiers: modifiers, from: device)
         case .magnify(let phase, let x, let y, let amount):
@@ -257,11 +257,11 @@ final class InputInjector {
     /// deltas, vertical first as the event's axes are (`postScroll`'s wheel1 and wheel2, the device's dy
     /// and dx in points: positive moves the content down or right), and where it is in a gesture: its
     /// scroll phase (began, changed, ended), its momentum phase (the coast's begin, continue, end), or
-    /// neither (a wheel's plain delta).
+    /// neither (a wheel's plain delta); and "against the fingers" where a gesture says so (ScrollMark).
     private static func scrollTestText(_ event: CGEvent) -> String {
         let dy = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
         let dx = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)
-        let phase: String
+        var phase: String
         switch (event.getIntegerValueField(.scrollWheelEventScrollPhase), event.getIntegerValueField(.scrollWheelEventMomentumPhase)) {
         case (Int64(CGScrollPhase.began.rawValue), _): phase = "gesture began"
         case (Int64(CGScrollPhase.changed.rawValue), _): phase = "gesture changed"
@@ -272,6 +272,7 @@ final class InputInjector {
         case (0, 0): phase = "wheel"
         case (let scroll, let momentum): phase = "phase \(scroll)/\(momentum)"
         }
+        if phase != "wheel", !ScrollMark.isSet(on: event) { phase += ", against the fingers" }
         return "scroll dy \(dy) dx \(dx), \(phase)"
     }
 
@@ -526,7 +527,8 @@ final class InputInjector {
     /// same result as a natural-scrolling trackpad swipe downwards. Axis 2 works the same way
     /// (positive scrolls left, so the content slides right), so neither value is negated. The
     /// system's natural-scrolling preference flips the hardware driver's deltas, not ours, so a
-    /// synthetic event means the same thing whichever way the Mac is set.
+    /// synthetic event means the same thing whichever way the Mac is set. Which way the fingers went
+    /// is said beside them (ScrollMark).
     ///
     /// Inside a gesture the delta is stamped with the phase the Mac expects from a trackpad (see
     /// `ScrollState`); outside one it goes out exactly as before, a bare pixel wheel event.
@@ -587,6 +589,8 @@ final class InputInjector {
 
     private var scrollState = ScrollState.idle
     private var scrollRemainder = CGPoint.zero
+    /// The gesture's or coast's own word that its deltas go against the fingers (ScrollMark), from its beginning.
+    private var scrollReversed: Bool?
     /// Where the last scroll event went, for the closing event the watchdog posts.
     private var lastScrollLocation = CGPoint.zero
     private var scrollWatchdog: Task<Void, Never>?
@@ -598,12 +602,13 @@ final class InputInjector {
     private static let gestureIdleTimeout: Double = 2
     private static let momentumIdleTimeout: Double = 0.5
 
-    private func scrollGesture(_ phase: ScrollPhase, at location: CGPoint) {
+    private func scrollGesture(_ phase: ScrollPhase, at location: CGPoint, reversed: Bool?) {
         Stats.shared.bump("in.scrollPhase")
         switch phase {
         case .began:
             closeScroll(at: location)   // defensive: anything still open ends first
             scrollState = .gesture(begun: false)
+            scrollReversed = reversed
             scrollRemainder = .zero
         case .ended:
             if case .gesture(begun: true) = scrollState {
@@ -613,6 +618,7 @@ final class InputInjector {
         case .momentumBegan:
             closeScroll(at: location)
             scrollState = .momentum(begun: false)
+            scrollReversed = reversed
         case .momentumEnded:
             if case .momentum(begun: true) = scrollState {
                 postScroll(at: location, wheel1: 0, wheel2: 0, phase: nil, momentum: .end)
@@ -697,6 +703,8 @@ final class InputInjector {
             event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
             event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(momentum?.rawValue ?? 0))
         }
+        // Which way the fingers went, for the Mac's swipes (#334).
+        ScrollMark.set(ScrollMark.followsFingers(phased: phase != nil || momentum != nil, reversed: scrollReversed), on: event)
         // Whether a scroll event posted with a location moves the cursor is not known: the note
         // comes first either way (see `watch`).
         watch?.sillMoved()

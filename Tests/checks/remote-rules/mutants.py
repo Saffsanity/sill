@@ -164,6 +164,15 @@ M = [
     (S, "RM the address's own port ignored", 'let key = "\\(address.host.lowercased())|\\(address.port ?? mac.remotePort)"',
         'let key = "\\(address.host.lowercased())|\\(mac.remotePort)"'),
     (S, "RM an empty typed list kept", "next.typedAddresses = kept.isEmpty ? nil : kept", "next.typedAddresses = kept"),
+    # A Mac with no address of its own to dial (paired at home with Remote Access off, 2026-12-21).
+    (R, "NA nothing dialed reads as no answer (0.7.0's)", "guard !candidates.isEmpty else { return (.noAddress, nil) }", "guard !candidates.isEmpty else { return (.noAnswer, nil) }"),
+    (R, "NA every silent dial had no address", "guard !candidates.isEmpty else { return (.noAddress, nil) }", "guard !results.isEmpty else { return (.noAddress, nil) }"),
+    (R, "NA the words of a Mac asleep", 'return "This \\(device) has no address for \\(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."',
+        'return "\\(mac) didn’t answer. It may be asleep."'),
+    (R, "NA left out of the order", ".noAnswer,\n                                      .noAddress]", ".noAnswer]"),
+    (S, "NA a typed address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.addresses.isEmpty || !remembered(mac, now: now).isEmpty"),
+    (S, "NA a remembered address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.allAddresses.isEmpty"),
+    (S, "NA one remembered too long is one", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.allAddresses.isEmpty || mac.rememberedAddresses != nil"),
 ]
 caught = 0
 for f, name, old, new in M:
