@@ -883,8 +883,10 @@ final class StreamServer {
                 registered(name)
                 if !serviceIsTest { onServiceRegistered?(name) }
             } else if case .remove(let endpoint) = change {
-                // A rename's old registration going is no loss of the new one.
-                if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
+                // An old name going (a rename's, or a "(2)" no longer needed) is no loss of the one registered now.
+                var name: String?
+                if case .service(let n, _, _, _) = endpoint { name = n }
+                guard ServiceRefresh.loses(name, retired: retiredServiceNames, registered: registeredServiceName) else { return }
                 registrationRemoved()
                 if !serviceIsTest { onServiceRegistered?(nil) }
             }
