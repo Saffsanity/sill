@@ -2336,7 +2336,11 @@ struct VersionLine: View {
     static let detailsTitle = "Copy Details for Support"
 
     private func copyDetails() {
-        StreamClient.copyFromSill(LastCloseKeeper.shared.details)
+        let details = LastCloseKeeper.shared.details
+        #if DEBUG
+        print("details for support, copied:\n\(details)")
+        #endif
+        StreamClient.copyFromSill(details)
     }
 }
 
