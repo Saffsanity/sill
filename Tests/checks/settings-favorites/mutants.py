@@ -38,6 +38,8 @@ MUTANTS = [
     ("D3 no end to it", F, "return min(max(by, -CGFloat(from) * height - Self.give), CGFloat(count - 1 - from) * height + Self.give)", "return by"),
     ("D4 the page goes along in the middle", F, "        if y > room - near { return fastest", "        if y > room / 2 { return fastest"),
     ("D5 the page goes the other way", F, "return -fastest * min(1, (top + near - y) / near)", "return fastest * min(1, (top + near - y) / near)"),
+    ("D7 a keyboard that floats ends the rows where it floats", F, "keyboard.minY < window.maxY - 1, keyboard.maxY >= window.maxY - 1 else", "keyboard.minY < window.maxY - 1 else"),
+    ("D8 a keyboard under the screen ends the rows at the screen's foot", F, "guard keyboard.height > 0, keyboard.minY < window.maxY - 1, ", "guard keyboard.height > 0, "),
     ("D6 any pull closes the menu", F, "by > 110 || by > 24 && speed > 700", "by > 24"),
     # The search.
     ("E1 the middle of a word", S, "words.contains { $0.hasPrefix(word) }", "words.contains { $0.contains(word) }"),
@@ -69,6 +71,7 @@ MUTANTS = [
     ("G4 the menu closes at the first pick", V, "return Button { toggle(setting) } label: {", "return Button { toggle(setting); close() } label: {"),
     ("G5 no Move Up for VoiceOver", V, "{ step(i, -1) }", "{ }"),
     ("G6 the page scrolls with the handle", V, "            other.view is UIScrollView\n", "            false\n"),
+    ("G11 the pane by the keyboard's frame wherever it floats", V, "        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n", "        return here.height > 0 && here.minY < window.bounds.maxY - 1 ? here.minY : nil\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),
     ("G10 Quality found by the frames its note names", P, "filter { $0.contains(\" fps\") == (setting == .frameRate) }", "filter { _ in setting == .quality }"),
     ("G9 Add a Favorite half under the keyboard", P, "if addingFavorites, top != nil { DispatchQueue.main.async", "if false { DispatchQueue.main.async"),

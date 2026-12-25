@@ -211,6 +211,17 @@ struct SettingsFavorites: Equatable {
     /// Let go after being pulled down by its title, the menu closes: pulled this far, or a shorter way at a flick's speed.
     static func pulledAway(by: CGFloat, speed: CGFloat) -> Bool { by > 110 || by > 24 && speed > 700 }
     static func pull(_ by: CGFloat) -> CGFloat { max(0, by) }
+
+    // MARK: - The keyboard
+
+    /// Where the pane's rows end for a keyboard whose frame is `keyboard`, both in the window's own space: its top edge, while it
+    /// stands at the window's foot. Nil for none on the screen, and for one that floats (an iPad's small keyboard, put wherever
+    /// its owner likes): it lies over a corner of the rows, which go on beside and under it, as iOS's own lists do. Taken for one
+    /// at the foot, it ended the rows wherever it floated, and near the screen's top left them no room at all.
+    static func keyboardTop(_ keyboard: CGRect, in window: CGRect) -> CGFloat? {
+        guard keyboard.height > 0, keyboard.minY < window.maxY - 1, keyboard.maxY >= window.maxY - 1 else { return nil }
+        return keyboard.minY
+    }
 }
 
 /// A favorite carried by its handle, while Edit is on: the row follows the finger, those it passes make room, and near an end of

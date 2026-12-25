@@ -380,7 +380,8 @@ the menu opens). Before: "a section under full screen that holds favorites"; no 
   webcam, volume); else of its menu's name; else, from three letters on, of a note under it, whose sentence is then shown. Names
   first. The Mac's own name counts for nothing.
 - **The keyboard** lies over the pane, which is laid out as though there were none. While favorites are added the first page's rows
-  end where it begins, and follow the newest.
+  end where it begins, and follow the newest. Only a keyboard that stands at the screen's foot ends them: an iPad's floating one
+  lies over a corner and the rows go on under it (`SettingsFavorites.keyboardTop`).
 - **Edit**: a minus, which asks with Delete before it deletes, and a handle. "Favorites" and Done stay at the page's top for as long
   as any of the list is in view. The handle is UIKit's long press, begun as the finger lands, and not a `List`'s own reordering: a
   List scrolls itself, so inside the pane's page it could neither scroll the page at its ends nor leave the heading in sight.

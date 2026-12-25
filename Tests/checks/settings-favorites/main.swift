@@ -152,6 +152,16 @@ check("no room, no scrolling", FavoriteDrag.scroll(at: 10, room: 0) == 0 && Favo
 check("the menu goes when pulled down far, or a little and fast", List.pulledAway(by: 111, speed: 0) && !List.pulledAway(by: 110, speed: 0)
       && List.pulledAway(by: 25, speed: 701) && !List.pulledAway(by: 20, speed: 2000) && !List.pulledAway(by: 60, speed: 300))
 check("up it does not go", List.pull(-30) == 0 && List.pull(30) == 30)
+// The keyboard (an iPad mini's window on its side): the rows end at one that stands at the foot, a hardware keyboard's bar too,
+// whose rest is under the screen; one that floats ends nothing, wherever it is put, nor one that has gone.
+let window = CGRect(x: 0, y: 0, width: 1133, height: 744)
+check("the rows end where a keyboard at the screen's foot begins", List.keyboardTop(CGRect(x: 0, y: 344, width: 1133, height: 400), in: window) == 344
+      && List.keyboardTop(CGRect(x: 0, y: 689, width: 1133, height: 420), in: window) == 689
+      && List.keyboardTop(CGRect(x: -200, y: 500, width: 1500, height: 400), in: window) == 500)
+check("a keyboard that floats ends nothing, at the top or near the foot; nor one that has gone",
+      List.keyboardTop(CGRect(x: 700, y: 60, width: 320, height: 290), in: window) == nil
+      && List.keyboardTop(CGRect(x: 40, y: 420, width: 320, height: 290), in: window) == nil
+      && List.keyboardTop(CGRect(x: 0, y: 744, width: 1133, height: 400), in: window) == nil && List.keyboardTop(.zero, in: window) == nil)
 
 // MARK: - The search
 
@@ -274,6 +284,7 @@ check("a tap in the menu leaves it open", views.contains("return Button { toggle
 check("VoiceOver: a line picked is selected; a row in Edit has Delete, Move Up and Move Down", views.contains(".accessibilityAddTraits(on ? .isSelected : [])")
       && views.contains("Button(SettingsFavorites.Copy.delete) { delete(setting) }") && views.contains("{ step(i, -1) }") && views.contains("{ step(i, 1) }"))
 check("the page's scroll waits for the handle", views.contains("shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {\n            other.view is UIScrollView\n"))
+check("the pane asks that rule where the keyboard is", views.contains("        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n"))
 check("the page goes along only while it can", views.contains("guard speed != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
 check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))
 

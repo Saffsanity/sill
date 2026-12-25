@@ -740,12 +740,13 @@ struct MarkedText: View {
 /// Where the keyboard is. The pane is laid out as though there were none (StreamScreen ignores the room it takes), so what must
 /// stay above it asks here.
 enum KeyboardEdge {
-    /// Its top edge in the window it is over, from its frame's coming change; nil, none on the screen.
+    /// Its top edge in the window it is over, from its frame's coming change; nil, none on the screen, or one that floats
+    /// (SettingsFavorites.keyboardTop).
     @MainActor static func top(_ note: Notification) -> CGFloat? {
         guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
               let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return nil }
         let here = window.convert(frame, from: window.screen.coordinateSpace)
-        return here.height > 0 && here.minY < window.bounds.maxY - 1 ? here.minY : nil
+        return SettingsFavorites.keyboardTop(here, in: window.bounds)
     }
 }
 
