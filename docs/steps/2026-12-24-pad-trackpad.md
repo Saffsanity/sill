@@ -61,5 +61,6 @@ portrait because it's not on top of the picture." How it works: docs/game-contro
   the trackpad, beside its foot neither. The cases say now that games have the controller (`-SillTouchPadNote on`), or every pad had the line in it.
 - **`gamepad`'s mutants:** 284 of 288 caught at first. L3 on the fold (survives on main too), a line narrower than 96 points and a pad of one lean show at
   few sizes, which the check's own stepped over: rows for those now. The fourth, the picture's place not moved back, changed nothing, as that move is by
-  zero wherever it was read: the move is gone from `TouchPadRoom`, the mutant with it. All 287 are caught.
+  zero wherever it was read: the move is gone from `TouchPadRoom`, the mutant with it. All 287 are caught, and all
+  80 of `full-rate` and 97 of `pointer-presence`.
 - **Not verified:** nothing has been under a finger, and what the glass costs over a moving picture is not measured.
