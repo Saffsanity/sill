@@ -217,6 +217,7 @@ check(taken(rect(0, 951, 669, 0)) == nil && taken(rect(0, 950.5, 668.5, 0)) == n
 check(taken(rect(0, 951, 654, 0)) == page && taken(rect(0, 949, 669, 0)) == page, "…as wide or at the foot alone is another window's")
 check(taken(.zero) == nil && taken(nil) == nil, "an empty report (a floating keyboard's) and none")
 check(taken(keyboard(327)) == nil && taken(page) == nil && taken(keyboard(1)) == nil, "a report with a height counts as it is")
+check(taken(rect(180, 300, 320, 260)) == nil && taken(rect(0, 408, 653, 300)) == nil, "…wherever it is: off the foot and narrower than the screen too")
 
 /// The laptop pose and open flat as the screen shows them for a report with no place: what stands in, and the glass drawn.
 func shown(_ end: CGRect, _ fold: FoldInfo, foot: CGFloat, read: CGRect?, last: CGFloat? = nil) -> DuoPosture.KeyboardStandIn? {
