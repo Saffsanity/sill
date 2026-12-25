@@ -550,7 +550,7 @@ struct HostSettingsPanel: View {
         guard page == .connection else { return AnyView(spanned(l, page)) }
         func pager(_ under: AnyView, _ i: Int, over: AnyView?, nests: Bool) -> AnyView {
             AnyView(SettingsPager(page: deep.count > i ? deep[i] : nil, first: under, over: deep.count > i ? over : nil,
-                                  width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack,
+                                  width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
                                   nests: nests, covered: deep.count > i + 1))
         }
         let figures = pager(AnyView(spanned(l, page, .test)), 1, over: AnyView(spanned(l, page, .figures)), nests: false)
