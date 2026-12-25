@@ -8,7 +8,7 @@ would hand macOS, in hex, with the wall clock. A test client (Scripts/sillclient
 --pad-list, --raw55) pairs by the host's link and plays scripted states. Every host runs under a minute. Prints a
 verdict per rule; exits 1 on any FAIL.
 
-    python3 -I Scripts/pad-check/live.py OUT [intact|rules|rates|all]     OUT new or empty
+    python3 -I Scripts/pad-check/live.py OUT [intact|rules|combined|rates|all]     OUT new or empty
     SILL_PAD_HOST=PATH runs another build's SillHost (a "before" for `rates`)
 
 intact: 240 states at 120 a second, with taps, from a paired client: every report the host builds is the one this
@@ -18,6 +18,8 @@ rules: the watchdog (a held button let go within 1.1 s of silence, one line), an
 player), the Mac's switch off (`gamepads=0`, `off`), a build that can't (`gamepads=0`, `notReady`), a locked Mac (no
 `gamepads` in its locked lists, no report), a client without --pads (no kind 55 at all), a host without an identity
 (no `gamepads` in its list), and junk (oversized, unknown types, bad counts) dropped without closing the session.
+combined (2026-12-25): a device with two controllers, two players; then Combine Controllers' list: the second player removed
+at once, the first kept and named by both, its reports the one state sent; then each its own again.
 rates (2026-12-20): 2 s of states at 250 a second (a Bluetooth controller) and at 800 (a wired one, through the device's
 1 ms spacing), each state its own report: how many reached a report, and each one's delay from its send (median, worst)."""
 import json, os, re, signal, statistics, subprocess, sys, threading, time
@@ -289,6 +291,31 @@ def rules(out):
         h.stop()
 
 
+def combined(out):
+    print("== combined: two controllers, then one of both, then two again", flush=True)
+    h = Host(out, "combined", {"SILL_TEST_PADS": "log"})
+    try:
+        ident = paired(h, out)
+        if not ident: return
+        def pads(*names): return ",".join(json.dumps({"slot": i, "kind": "other", "name": n}, separators=(",", ":")) for i, n in enumerate(names))
+        two = '{"pads":[' + pads("Touch Controller", "DualSense") + "]}"
+        one = '{"combined":true,"pads":[{"slot":0,"kind":"other","name":"Combined Controllers","parts":["Touch Controller","DualSense"]}]}'
+        text, code = client(h, "c", 7, "--tls", "--pads", "--stats", f"--pad-list={two}@1.5", f"--pad-list={one}@2.5", "--pad=0,1,0,0,0,0,0,0,0@3",
+                            f"--pad-list={two}@4", identity=ident)
+        said = [l for _, l in h.lines if re.search(r"Test pads: player \d (made|removed)|^Controllers: ", l)]
+        def at(pattern): return next((i for i, l in enumerate(said) if re.search(pattern, l)), None)
+        first, gone, both = at("player 2 made"), at("Test pads: player 2 removed"), at("’s Touch Controller \\+ DualSense is player 1\\.")
+        verdict(None not in (first, gone, both) and first < gone < both and not h.all("Test pads: player 1 removed at|^Test pads: player 1 removed$") [1:],
+                "combined: player 2 goes, player 1 stays and is both")
+        verdict(h.all(f"Test pads: player 1 report {A_HELD}") != [], "the one state reaches player 1")
+        verdict(len(h.all("Test pads: player 2 made")) == 2, "each its own again: player 2 made again")
+        answers = [json.loads(a) for a in re.findall(r"pads: (\{.*\})", text)]
+        counts = [len(a.get("players") or []) for a in answers if a.get("state") == "on"]
+        verdict([c for i, c in enumerate(counts) if i == 0 or c != counts[i - 1]][-3:] == [2, 1, 2], f"the device hears two players, one, two: {counts}")
+    finally:
+        h.stop()
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
@@ -297,6 +324,7 @@ if __name__ == "__main__":
     if not os.path.exists(HOST): raise SystemExit("no .build/release/SillHost: swift build -c release first")
     if which in ("intact", "all"): intact(out)
     if which in ("rules", "all"): rules(out)
+    if which in ("combined", "all"): combined(out)
     if which in ("rates", "all"): rates(out)
     failed = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(failed)} of {len(verdicts)} verdicts ok" + (f"; FAILED: {failed}" if failed else ""))
