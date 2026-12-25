@@ -289,7 +289,9 @@ public final class SyncDisk {
         }
         l.unknown = walk(nil, level: 0) == nil
         if depth == SyncPaths.maxDepth, !l.unknown {
-            cache = cache.filter { live.contains($0.key) }
+            // One that stopped at its limit saw its first items alone: what it did not come to is not gone. Forgotten, the files
+            // past the limit were read again at every listing once `readAhead` had read them (a device asks every 30 s then).
+            if !l.overflow { cache = cache.filter { live.contains($0.key) } }
             folders = l.folders
         }
         return l

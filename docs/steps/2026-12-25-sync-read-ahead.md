@@ -21,3 +21,10 @@ the eight new mutants (listed, patterns found once each; heavy work waited for N
   reading ahead over, and the first one after the folder was in order again read everything new in one go, the fault this
   branch cures. The mark is now cleared as the listing takes it (`FolderSync.listed`). `file-hub`: the folder made unreadable
   for the listing after the wait, then four new files: the next listing is `busy` again, not a plan.
+- In a folder with more items than a listing holds (1,000, or 250 folders: its devices are told so, and ask again every 30 s),
+  the reading ahead read up to 1,000 files past that limit, the listing, which stops at the limit, forgot them as gone
+  (`SyncDisk.list` kept only what it had listed), and the next listing's reading ahead read them again: every 30 s for as long
+  as a device was connected, where main read nothing past the limit. A listing that stopped at its limit now forgets nothing.
+  `file-hub`: 1,003 files read ahead, listed, and nothing left to read for the next listing.
+Both type-checked as the check's module, neither run on this Mac (Noah was streaming from it): CI runs `file-hub`; its two new
+mutants are listed and their patterns found once each.

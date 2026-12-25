@@ -767,6 +767,20 @@ do {
     r.offer(list, from: c)
     check(said().last { $0.knownOp == .syncPlan }?.reason == FileReason.busy.rawValue, "the wait was used up: what came since is read a slice at a time again: \(String(describing: said().last { $0.knownOp == .syncPlan }))")
 }
+do {
+    // More items than a listing holds: the listing stops at its limit, and what was read ahead past it stays read. Forgotten at
+    // each listing, those files were read again at the next, every 30 s for as long as a device was connected.
+    let many = scratch.appendingPathComponent("read-ahead-many", isDirectory: true)
+    try! fm.createDirectory(at: many, withIntermediateDirectories: true)
+    for n in 0..<(SyncPolicy.maxEntries + 3) { try! Data("\(n)".utf8).write(to: many.appendingPathComponent(String(format: "f%04d.txt", n))) }
+    let disk = SyncDisk(folder: many)
+    var first = SyncDisk.Ahead(), passes = 0
+    while passes < 50, !disk.readAhead(&first, depth: SyncPaths.maxDepth, seconds: 5) { passes += 1 }
+    let listed = disk.list(depth: SyncPaths.maxDepth)
+    check(passes < 50 && listed.overflow && listed.entries.count == SyncPolicy.maxEntries, "more items than a listing holds: it stops at its limit (\(listed.entries.count))")
+    var again = SyncDisk.Ahead()
+    check(disk.readAhead(&again, depth: SyncPaths.maxDepth, seconds: 0), "…and what was read ahead past the limit is not read again for the next listing")
+}
 
 // MARK: - A device that lists its Sill Folder without end: a listing a second, the newest
 

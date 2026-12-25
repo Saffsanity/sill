@@ -15,8 +15,9 @@ M = [
     ("a file that never reads tried for good", K, "                    ahead.tried.insert(rel)\n", ""),
     ("read again though the cache has it", K, "!ahead.tried.contains(rel), !cached(rel, m)", "!ahead.tried.contains(rel)"),
     ("a slice without an end", K, "                    guard read == 0 || ProcessInfo.processInfo.systemUptime < end else { return false }\n", ""),
-    # The review of 2026-12-25: a wait used up by a listing that was refused.
+    # The review of 2026-12-25: a wait used up by a listing that was refused, and a folder over a listing's limit.
     ("a listing refused after its wait keeps the wait", Y, "        devices[id] = dev\n        guard waited || readFirst(id, depth: depth) else {", "        guard waited || readFirst(id, depth: depth) else {"),
+    ("a listing at its limit forgets what it did not come to", K, "            if !l.overflow { cache = cache.filter { live.contains($0.key) } }\n", "            cache = cache.filter { live.contains($0.key) }\n"),
     ("a person's files wait behind the Sill Folder's (refused busy)", F, "        yieldSync(id)\n        if let why = FilePolicy.macOffers(", "        if let why = FilePolicy.macOffers("),
     ("the Sill Folder's transfer counted as a person's", F, "    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id].map { !$0.sync } ?? false }",
      "    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id] != nil }"),
