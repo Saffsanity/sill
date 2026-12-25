@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SillHostCore
+import StreamProtocol
 
 /// The app's settings: the host's knobs (`config`) and a few facts the UI remembers, all in
 /// UserDefaults (the bundle's domain, me.saffer.sill.mac; the bare SillMenuBar binary's is
@@ -69,6 +70,8 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let fillPicture = "fillPicture"
+        /// HDR (HostConfig.hdr): "off" or "pq"; "hlg", which a test build of 2026-12-23 could save, is SDR.
+        static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
@@ -358,6 +361,8 @@ final class HostSettings {
             Key.virtualDesktopApps: base.virtualDesktopApps,
             // On, like the CLI (issue #518): an app that can't go as small as the picture fills it; a saved key wins.
             Key.fillPicture: base.fillPicture,
+            // Off, like the CLI (Noah, 2026-12-23: "HDR should default to off for time being also"); a word it does not know is off too.
+            Key.hdr: base.hdr.rawValue,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
@@ -439,6 +444,7 @@ final class HostSettings {
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera),
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
+        saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         let unusedSince = defaults.double(forKey: Key.directUnusedSince)
@@ -498,6 +504,7 @@ final class HostSettings {
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
+        if config.hdr != old.hdr { defaults.set(config.hdr.rawValue, forKey: Key.hdr) }
         if config.fillPicture != old.fillPicture { defaults.set(config.fillPicture, forKey: Key.fillPicture) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
