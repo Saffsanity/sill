@@ -66,7 +66,7 @@ struct SettingsFound: View {
             Button { open(menu, group.hits.first?.setting) } label: {
                 HStack(spacing: 7) {
                     MarkedText(text: menu.title, typed: typed, mac: mac)
-                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                    Image(systemName: "chevron.forward").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(here ? Palette.accent : Palette.muted)
