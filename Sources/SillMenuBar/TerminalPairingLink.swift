@@ -2,7 +2,6 @@ import AppKit
 import CoreImage
 import Darwin
 import OpenDirectory
-import Security
 import SillHostCore
 
 /// Pairing from the terminal's two ends (TerminalPairing has the rules and the words): the command
@@ -35,104 +34,6 @@ enum TerminalPairingLink {
         return p
     }
 
-    // MARK: Both ends
-
-    /// The folder exists, is a folder (not a link), is this user's and no one else can enter it; made so if missing.
-    static func privateFolder(_ url: URL) -> String? {
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        var st = stat()
-        guard lstat(url.path, &st) == 0 else { return "its folder couldn’t be made" }
-        guard (st.st_mode & S_IFMT) == S_IFDIR else { return "its folder is not a folder" }
-        guard st.st_uid == getuid() else { return "its folder belongs to another user" }
-        if st.st_mode & 0o077 != 0, chmod(url.path, 0o700) != 0 { return "its folder is open to others" }
-        return nil
-    }
-
-    static func address(_ path: String) -> sockaddr_un? {
-        var addr = sockaddr_un()
-        addr.sun_family = sa_family_t(AF_UNIX)
-        let bytes = Array(path.utf8)
-        let room = MemoryLayout.size(ofValue: addr.sun_path)
-        guard bytes.count < room else { return nil }
-        withUnsafeMutableBytes(of: &addr.sun_path) { raw in
-            for (i, b) in bytes.enumerated() { raw[i] = b }
-            raw[bytes.count] = 0
-        }
-        addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        return addr
-    }
-
-    /// The other end's user ID and process ID.
-    static func peer(_ fd: Int32) -> (uid: uid_t, pid: pid_t)? {
-        var uid: uid_t = 0, gid: gid_t = 0
-        guard getpeereid(fd, &uid, &gid) == 0 else { return nil }
-        var pid: pid_t = 0
-        var len = socklen_t(MemoryLayout<pid_t>.size)
-        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &len) == 0 else { return nil }
-        return (uid, pid)
-    }
-
-    /// The other end is this very program, by its code signature: it satisfies this process's own designated
-    /// requirement (Sill.app's: its identifier and team; the bare binary's: its own build).
-    static func peerIsThisProgram(_ fd: Int32) -> Bool {
-        var token = audit_token_t()
-        var len = socklen_t(MemoryLayout<audit_token_t>.size)
-        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &len) == 0 else { return false }
-        let tokenData = withUnsafeBytes(of: &token) { Data($0) }
-        var guest: SecCode?
-        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributeAudit: tokenData] as CFDictionary, [], &guest) == errSecSuccess,
-              let guest else { return false }
-        var me: SecCode?
-        guard SecCodeCopySelf([], &me) == errSecSuccess, let me else { return false }
-        var mine: SecStaticCode?
-        guard SecCodeCopyStaticCode(me, [], &mine) == errSecSuccess, let mine else { return false }
-        var requirement: SecRequirement?
-        guard SecCodeCopyDesignatedRequirement(mine, [], &requirement) == errSecSuccess, let requirement else { return false }
-        return SecCodeCheckValidity(guest, [], requirement) == errSecSuccess
-    }
-
-    static func send(_ fd: Int32, _ data: Data) -> Bool {
-        data.withUnsafeBytes { raw -> Bool in
-            var off = 0
-            while off < raw.count {
-                let n = Darwin.write(fd, raw.baseAddress! + off, raw.count - off)
-                if n <= 0 { return false }
-                off += n
-            }
-            return true
-        }
-    }
-
-    /// Lines from a socket, each waited for at most `timeout` seconds (nil: as long as it takes).
-    final class LineReader {
-        let fd: Int32
-        private var buffer = Data()
-        init(fd: Int32) { self.fd = fd }
-
-        enum Result { case line(Data), closed, timedOut }
-
-        func next(timeout: Double?) -> Result {
-            let deadline = timeout.map { Date().addingTimeInterval($0) }
-            while true {
-                if let i = buffer.firstIndex(of: 0x0A) {
-                    let line = buffer.subdata(in: buffer.startIndex..<i)
-                    buffer.removeSubrange(buffer.startIndex...i)
-                    return .line(line)
-                }
-                if buffer.count > 64 * 1024 { return .closed }
-                var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-                let wait = deadline.map { Int32(max(0, $0.timeIntervalSinceNow) * 1000) } ?? -1
-                let r = poll(&p, 1, wait)
-                if r == 0 { return .timedOut }
-                if r < 0 { if errno == EINTR { continue }; return .closed }
-                var chunk = [UInt8](repeating: 0, count: 4096)
-                let n = Darwin.read(fd, &chunk, chunk.count)
-                if n <= 0 { return .closed }
-                buffer.append(contentsOf: chunk[0..<n])
-            }
-        }
-    }
-
     // MARK: The command
 
     /// `Sill --pair-code`: runs and exits; otherwise returns at once and the app starts.
@@ -151,28 +52,21 @@ enum TerminalPairingLink {
     private static func err(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
 
     private static func runCommand(qr: Bool) -> Int32 {
-        guard let folder, let addr = address(folder.appendingPathComponent(TerminalPairing.socketName).path) else {
+        guard let folder, let fd = LocalSocket.dial(folder.appendingPathComponent(TerminalPairing.socketName).path) else {
             err(TerminalPairing.notRunning); return 1
         }
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { err(TerminalPairing.notRunning); return 1 }
-        var a = addr
-        let connected = withUnsafePointer(to: &a) { p in
-            p.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        guard connected == 0 else { err(TerminalPairing.notRunning); return 1 }
         // The password goes only to Sill itself: this user's, and this very program.
-        guard let p = peer(fd), p.uid == getuid(), peerIsThisProgram(fd) else {
+        guard let p = LocalSocket.peer(fd), p.uid == getuid(), LocalSocket.peerIsThisProgram(fd) else {
             err(TerminalPairing.refusalLine(.init(refused: .notSill))); return 1
         }
-        let reader = LineReader(fd: fd)
+        let reader = LocalSocket.LineReader(fd: fd)
         // Sill says at once whether it takes a password now.
         guard case .line(let first) = reader.next(timeout: TerminalPairing.answerWait), let ready = TerminalPairing.decodeReply(first) else {
             err(TerminalPairing.timedOut); return 1
         }
         if ready.refused != nil { err(TerminalPairing.refusalLine(ready)); return 1 }
         guard var password = testPassword ?? readPassword() else { err(TerminalPairing.noTerminal); return 1 }
-        let sent = send(fd, TerminalPairing.encodeLine(TerminalPairing.Request(password: password)))
+        let sent = LocalSocket.send(fd, TerminalPairing.encodeLine(TerminalPairing.Request(password: password)))
         password = String(repeating: "\0", count: password.utf8.count)
         guard sent else { err(TerminalPairing.timedOut); return 1 }
         guard case .line(let answer) = reader.next(timeout: TerminalPairing.answerWait), let offer = TerminalPairing.decodeReply(answer) else {
@@ -196,7 +90,7 @@ enum TerminalPairingLink {
                 out("")
                 out(TerminalPairing.endLine(ended, device: r.device))
                 return ended == .paired ? 0 : 1
-            case .closed, .timedOut:
+            case .closed, .timedOut, .tooLong:
                 out("")
                 err("Sill stopped answering; the code no longer works.")
                 return 1
@@ -209,7 +103,7 @@ enum TerminalPairingLink {
         let tty = open("/dev/tty", O_RDWR | O_NOCTTY)
         guard tty >= 0 else { return nil }
         defer { close(tty) }
-        guard send(tty, Data(TerminalPairing.passwordPrompt(user: NSUserName()).utf8)) else { return nil }
+        guard LocalSocket.send(tty, Data(TerminalPairing.passwordPrompt(user: NSUserName()).utf8)) else { return nil }
         var saved = termios()
         guard tcgetattr(tty, &saved) == 0 else { return nil }
         var quiet = saved
@@ -220,7 +114,7 @@ enum TerminalPairingLink {
         var byte: UInt8 = 0
         while Darwin.read(tty, &byte, 1) == 1, byte != 0x0A, byte != 0x0D, bytes.count < 1024 { bytes.append(byte) }
         _ = tcsetattr(tty, TCSAFLUSH, &saved)
-        _ = send(tty, Data("\n".utf8))
+        _ = LocalSocket.send(tty, Data("\n".utf8))
         defer { for i in bytes.indices { bytes[i] = 0 } }
         return String(decoding: bytes, as: UTF8.self)
     }
@@ -278,28 +172,15 @@ final class TerminalPairingServer {
     /// Listens, when this program takes the command. Its one line says where, or why not.
     func start() {
         guard let folder = TerminalPairingLink.folder else { return }
-        if let why = TerminalPairingLink.privateFolder(folder) { print(TerminalPairing.Log.cannotListen(why)); return }
+        if let why = LocalSocket.privateFolder(folder) { print(TerminalPairing.Log.cannotListen(why)); return }
         let path = folder.appendingPathComponent(TerminalPairing.socketName).path
-        guard var addr = TerminalPairingLink.address(path) else { print(TerminalPairing.Log.cannotListen("its path is too long")); return }
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { print(TerminalPairing.Log.cannotListen("no socket")); return }
-        unlink(path)   // one a Sill before this one left
-        let bound = withUnsafePointer(to: &addr) { p in
-            p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        guard bound == 0, chmod(path, 0o600) == 0, listen(fd, 4) == 0 else {
-            close(fd); print(TerminalPairing.Log.cannotListen("the socket couldn’t be opened (\(String(cString: strerror(errno))))")); return
-        }
-        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+        let (fd, why) = LocalSocket.listener(at: path)
+        if let why { print(TerminalPairing.Log.cannotListen(why)); return }
         listenFD = fd
         socketPath = path
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         source.setEventHandler { [weak self] in
-            let client = accept(fd, nil, nil)
-            guard client >= 0 else { return }
-            _ = fcntl(client, F_SETFL, fcntl(client, F_GETFL) & ~O_NONBLOCK)
-            var on: Int32 = 1
-            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+            guard let client = LocalSocket.accepted(fd) else { return }
             Self.serve(client, server: self)
         }
         source.resume()
@@ -329,22 +210,22 @@ final class TerminalPairingServer {
     private nonisolated static func serve(_ fd: Int32, server: TerminalPairingServer?) {
         Thread.detachNewThread {
             defer { close(fd) }
-            guard let peer = TerminalPairingLink.peer(fd) else { return }
+            guard let peer = LocalSocket.peer(fd) else { return }
             guard peer.uid == getuid() else {
                 print(TerminalPairing.Log.otherUser(uid: peer.uid)); return
             }
-            let isSill = TerminalPairingLink.peerIsThisProgram(fd)
+            let isSill = LocalSocket.peerIsThisProgram(fd)
             let refusal: TerminalPairing.Reply? = DispatchQueue.main.sync {
                 MainActor.assumeIsolated {
                     guard let server else { return TerminalPairing.Reply(refused: .starting) }
                     return server.admit(isSill: isSill, pid: peer.pid)
                 }
             }
-            if let refusal { _ = TerminalPairingLink.send(fd, TerminalPairing.encodeLine(refusal)); return }
+            if let refusal { _ = LocalSocket.send(fd, TerminalPairing.encodeLine(refusal)); return }
             defer { DispatchQueue.main.async { MainActor.assumeIsolated { server?.busy = false } } }
             print(TerminalPairing.Log.asked(pid: peer.pid))
-            _ = TerminalPairingLink.send(fd, TerminalPairing.encodeLine(TerminalPairing.Reply()))
-            let reader = TerminalPairingLink.LineReader(fd: fd)
+            _ = LocalSocket.send(fd, TerminalPairing.encodeLine(TerminalPairing.Reply()))
+            let reader = LocalSocket.LineReader(fd: fd)
             // Two minutes to type a password.
             guard case .line(let line) = reader.next(timeout: 120), let request = TerminalPairing.decodeRequest(line) else { return }
             let right = passwordIsRight(request.password)
@@ -352,7 +233,7 @@ final class TerminalPairingServer {
                 MainActor.assumeIsolated { server?.passwordChecked(right, pid: peer.pid) }
             }
             guard let first = checked else { return }
-            guard first.refused == nil else { _ = TerminalPairingLink.send(fd, TerminalPairing.encodeLine(first)); return }
+            guard first.refused == nil else { _ = LocalSocket.send(fd, TerminalPairing.encodeLine(first)); return }
             // The window opens on the main actor; its offer comes back here.
             let semaphore = DispatchSemaphore(value: 0)
             let box = OfferBox()
@@ -368,12 +249,12 @@ final class TerminalPairingServer {
             let gotOffer = semaphore.wait(timeout: .now() + TerminalPairing.answerWait) == .success
             guard gotOffer, let offer = box.offer else {
                 DispatchQueue.main.async { MainActor.assumeIsolated { server?.awaitingOffer = nil } }
-                _ = TerminalPairingLink.send(fd, TerminalPairing.encodeLine(TerminalPairing.Reply(refused: .noCode)))
+                _ = LocalSocket.send(fd, TerminalPairing.encodeLine(TerminalPairing.Reply(refused: .noCode)))
                 return
             }
             let reply = TerminalPairing.Reply(code: offer.code, link: offer.url,
                                               expiresIn: max(1, Int(offer.expiresAt.timeIntervalSinceNow.rounded())))
-            guard TerminalPairingLink.send(fd, TerminalPairing.encodeLine(reply)) else { return }
+            guard LocalSocket.send(fd, TerminalPairing.encodeLine(reply)) else { return }
             print(TerminalPairing.Log.shown(pid: peer.pid))
             // Waits for the window's end, or the terminal's: a twice-a-second look at the host's status, and a
             // look at the socket for the terminal leaving.
@@ -382,7 +263,7 @@ final class TerminalPairingServer {
                     MainActor.assumeIsolated { server?.windowSeen() ?? .closed }
                 }
                 if let end = TerminalPairing.ending(seen) {
-                    _ = TerminalPairingLink.send(fd, TerminalPairing.encodeLine(TerminalPairing.Reply(ended: end.0, device: end.device)))
+                    _ = LocalSocket.send(fd, TerminalPairing.encodeLine(TerminalPairing.Reply(ended: end.0, device: end.device)))
                     print(TerminalPairing.Log.ended(end.0, pid: peer.pid))
                     return
                 }

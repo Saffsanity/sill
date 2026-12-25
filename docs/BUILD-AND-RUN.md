@@ -374,6 +374,13 @@ command sends it instead of reading the terminal. The live tries, as the branch 
 `-SillQuitAfter 50`; then `.build/release/SillMenuBar --pair-code` with the same two, and
 `sillclient.py PORT 3 none --pair-code=CODE --identity=DIR` with the code it printed. Never with a real
 password, and never against Sill.app.
+AI agents (issue #479; docs/steps/2026-12-25-mcp-server.md), TEST ONLY so far: `SillMenuBar --mcp` speaks the Model
+Context Protocol on stdin and stdout and passes an agent's steps to the running host over `agent.sock`. Sill.app takes
+no agent (its `--mcp` says so and exits 1, and it opens no socket). The bare binary does on a `--synthetic` host with
+`SILL_TEST_AGENT_DIR=<a short folder path of this user's>` alone, with hands that touch nothing ("(stand-in) would click"
+in the log), and `SILL_TEST_AGENT_ANSWER=allow|look|no` is what the person answers (anything else: no answer, 45 s).
+`/usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|look|no|silent|door|all]` runs the gate against
+`.build/release/SillMenuBar` (about 2 minutes); `Tests/checks/agent-link/run.sh` runs both ends with no host.
 Pairing at home, headless: `SillHost --synthetic --pairing` (the bare app's
 home door always speaks TLS, as Sill.app's does) with `SILL_TEST_REMOTE_DIR`,
 `SILL_TEST_NO_ROUTER=1`, `SILL_TEST_SOFTWARE_ENCODER=1` and

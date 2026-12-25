@@ -14,6 +14,10 @@ signal(SIGPIPE, SIG_IGN)
 // configured, so its code reaches only the terminal that asked, never Sill.log.
 TerminalPairingLink.runIfAsked()
 
+// An AI agent's command (`Sill --mcp`, issue #479; docs/mcp-plan.md): runs and exits here for the same reason, and
+// because its stdout carries the protocol alone. TEST ONLY so far: Sill.app says that it takes no agents, and ends.
+AgentHost.runIfAsked()
+
 // Before anything prints: the host's lines go to the Log window's ring and the log file too.
 HostLog.shared.configure(keepLines: 5_000, fileURL: DebugHooks.logFileURL)
 

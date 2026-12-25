@@ -1195,7 +1195,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the code's end, every word and log line, the QR code as text; pure, `Tests/checks/terminal-pairing`),
   `TerminalPairingLink` (its two ends: the command, run before HostLog, and `TerminalPairingServer`, the
   running Sill's Unix socket in Application Support/Sill/Terminal, the peers' user ID and code signature,
-  the password by Open Directory, the window opened quietly, the QR code from Core Image), `PairingWindowAddress` (the address that window gives to type:
+  the password by Open Directory, the window opened quietly, the QR code from Core Image), `LocalSocket`
+  (what those two ends and the agents' share: the private folder, the socket, the other end's user and code
+  signature, the lines; Foundation and Security only), AI agents' way in, TEST ONLY so far (issue #479,
+  docs/steps/2026-12-25-mcp-server.md): `AgentTools` (the eleven tools, their schemas and the check of a call's
+  arguments, from one table), `MCPFront` (the Model Context Protocol, both eras, a line in and a step out),
+  `AgentPolicy` (every rule, refusal and log line; anything unknown is a no) and `AgentWire` (the lines between the
+  command and Sill), all pure, `Tests/checks/agent-rules`; `AgentLink` (`Sill --mcp`, `AgentCommand`, and the running
+  Sill's end, `AgentServer`, one agent at a time; `AgentHands`, the seam for what looks and acts) with `AgentStandIn`
+  (hands that touch nothing), both ends run for real by `Tests/checks/agent-link` and, on a test host, by
+  `Scripts/agent-check/live.py`; `AgentHost` (whether this program takes agents, and the lock and the dark it reads
+  for them), `PairingWindowAddress` (the address that window gives to type:
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
   address; pure, checked with swiftc),
   `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
