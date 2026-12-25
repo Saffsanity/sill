@@ -2317,8 +2317,10 @@ struct HostSettingsPanel: View {
         withAnimation(pageMotion) { addingFavorites = false }
     }
 
-    /// Another page comes: neither the menu to add from nor Edit goes along.
+    /// Another page comes: neither the menu to add from nor Edit goes along, nor the keyboard of a row's own field (Name, where it
+    /// is a favorite): the field stays under the page, or beside it out of sight, and would keep the keyboard over what opened.
     private func leaveFavorites() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         closeAdding()
         editingFavorites = false
     }
