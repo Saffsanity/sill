@@ -42,7 +42,7 @@ MUTANTS = [
         "capWidth = max(0, (rowWidth - CGFloat(whole) * gap) / (CGFloat(whole) + 0.6))"),
     ("M20 a gap too many in the row", "(rowWidth - CGFloat(whole - 1) * gap)", "(rowWidth - CGFloat(whole) * gap)"),
     # K4 where it rests: whole pages.
-    ("M21 the last page full to the trailing edge, over the one before", STOPS, "stops = stride(from: 0, to: max(1, count), by: whole).map { min($0, max(0, count - min(count, whole))) }"),
+    ("M21 the last page full to the trailing edge, over the one before", STOPS, "stops = stride(from: 0, to: max(1, count), by: whole).map { [count, whole] in min($0, max(0, count - whole)) }"),
     ("M22 a page overlaps the one before by a cap", STOPS, "stops = Array(stride(from: 0, to: max(1, count), by: max(1, whole - 1)))"),
     ("M23 a page skips a cap", STOPS, "stops = Array(stride(from: 0, to: max(1, count), by: whole + 1))"),
     ("M24 a rest at every cap", STOPS, "stops = Array(0..<max(1, count))"),
