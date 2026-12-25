@@ -615,6 +615,87 @@ do {
         if acts.contains(.take(automatic: false)) { fresh += 1 }
     }
     check("standing: 5,000 random sessions: the person's keyboard is never asked for with a new first responder", fresh == 0)
+    // Picture in Picture (keyboard-flash): nothing holds the keyboard while its window has the picture.
+    do {
+        // The session's hold: let go as it starts, not taken by the view iOS makes anew in the background, back at its end.
+        var p = P(attached: false, standing: true)
+        _ = p.joined(); _ = p.became(automatic: true)
+        let out = p.picture(out: true)
+        p.resigned()
+        check("picture out: the hold lets go as Picture in Picture starts", out == [.letGo] && p.pictureOut && !p.wantsAutomatic)
+        check("picture out: said twice, nothing more", p.picture(out: true).isEmpty)
+        check("picture out: a view made anew in the background takes nothing", p.joined().isEmpty && p.hold == .none)
+        check("picture out: Settings closing, a keyboard attached: nothing taken",
+              p.takers([.settings]).isEmpty && p.takers([]).isEmpty && p.keyboard(attached: true).isEmpty)
+        _ = p.keyboard(attached: false)
+        check("picture out: a first responder UIKit gives back is let go", p.became(automatic: nil) == [.letGo])
+        p.resigned()
+        check("picture back: the hold is taken again, with nothing drawn", p.picture(out: false) == [.take(automatic: true)])
+        _ = p.became(automatic: true)
+        check("picture back: the keyboard stays down", p.hold == .automatic)
+        check("picture back: said twice, nothing more", p.picture(out: false).isEmpty)
+        // The person's own was up: it comes back, by a swap, through a view made anew.
+        _ = p.toggled()
+        let ownOut = p.picture(out: true)
+        p.resigned(); p.left(); _ = p.joined()
+        let ownBack = p.picture(out: false)
+        let swap = p.became(automatic: true)
+        check("picture back: the person's keyboard comes back, by a swap once placed",
+              ownOut == [.letGo] && ownBack == [.take(automatic: true)] && swap == [.makeOwnWhenPlaced] && p.hold == .own)
+        // Taken down while the picture is out: it stays down.
+        _ = p.picture(out: true); p.resigned()
+        _ = p.shown(false)
+        _ = p.picture(out: false); _ = p.became(automatic: true)
+        check("picture back: a keyboard taken down meanwhile stays down", p.hold == .automatic)
+        // Asked for while the picture is out (a text field on the Mac): nothing then, up as it comes back.
+        _ = p.picture(out: true); p.resigned()
+        let asked = p.shown(true)
+        let back = p.picture(out: false)
+        check("picture out: the person's keyboard asked for waits for the picture",
+              asked.isEmpty && back == [.take(automatic: true)] && p.became(automatic: true) == [.makeOwnWhenPlaced])
+        // Asked for and not yet there as the picture goes out: still wanted after.
+        var w = P(attached: false, standing: true)
+        _ = w.joined(); _ = w.became(automatic: true); w.resigned()
+        _ = w.toggled()
+        _ = w.picture(out: true)
+        _ = w.picture(out: false)
+        check("picture back: a keyboard asked for just before it left comes back", w.became(automatic: true) == [.makeOwnWhenPlaced])
+        // With nobody holding it and Settings open: nothing to let go of, nothing taken back.
+        var n = P(attached: false, standing: true)
+        _ = n.joined(); _ = n.became(automatic: true); _ = n.takers([.settings]); n.resigned()
+        check("picture out and back with Settings open: nothing let go of, nothing taken",
+              n.picture(out: true).isEmpty && n.picture(out: false).isEmpty)
+        check("picture back: Settings closed later takes it", n.takers([]) == [.take(automatic: true)])
+        // Without the standing hold and with no keyboard: the person's own alone, put away and back.
+        var o = P(attached: false)
+        _ = o.joined(); _ = o.toggled(); _ = o.became(automatic: false)
+        let away = o.picture(out: true); o.resigned()
+        check("not standing: the person's keyboard goes and comes back", away == [.letGo] && o.picture(out: false) == [.take(automatic: false)])
+        // Random sessions: whatever happens while the picture is out, no action takes the keyboard or draws one.
+        var rng = SystemRandomNumberGenerator()
+        var bad = 0
+        for _ in 0..<5_000 {
+            var r = P(attached: Bool.random(using: &rng), standing: Bool.random(using: &rng))
+            for _ in 0..<40 {
+                let act: [P.Action]
+                switch Int.random(in: 0..<10, using: &rng) {
+                case 0: act = r.joined()
+                case 1: r.left(); act = []
+                case 2: act = r.toggled()
+                case 3: act = r.shown(Bool.random(using: &rng))
+                case 4: act = r.takers(Bool.random(using: &rng) ? [] : [.drawer])
+                case 5: act = r.keyboard(attached: Bool.random(using: &rng))
+                case 6: act = r.pictureOut || r.hold == .none ? r.became(automatic: nil) : []
+                case 7, 8: act = r.picture(out: Bool.random(using: &rng))
+                default: r.resigned(); act = []
+                }
+                if act.contains(.letGo) { r.resigned() }
+                for a in act { if case .take(let automatic) = a { _ = r.became(automatic: automatic) } }
+                if r.pictureOut, r.hold != .none || act.contains(where: { $0 != .letGo }) { bad += 1 }
+            }
+        }
+        check("picture out: 5,000 random sessions: never held, never taken while it is", bad == 0)
+    }
     // Without the standing hold and without a keyboard: as before, nothing taken at the start, a detach lets go.
     var q = P(attached: false)
     check("not standing, no keyboard: nothing taken at the start", q.joined().isEmpty && !q.wantsAutomatic)

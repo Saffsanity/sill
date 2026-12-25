@@ -85,6 +85,10 @@ struct HardwareKeyboardPolicy: Equatable {
     private(set) var takers: Set<Taker> = []
     /// The current input view is in a window: a session's stream screen shows.
     private(set) var onScreen = false
+    /// The picture is out of Sill's window, in Picture in Picture's (`picture(out:)`): the view holds no keyboard.
+    private(set) var pictureOut = false
+    /// The person's own keyboard was up as the picture went out, or was asked for while it was: it comes back with it.
+    private(set) var ownReturns = false
     /// What this view held before it last let go, for a first responder UIKit gives back by itself
     /// (after a presentation): the same again.
     private(set) var lastHeld: Hold = .none
@@ -103,8 +107,8 @@ struct HardwareKeyboardPolicy: Equatable {
     }
 
     /// The hardware keyboard's hold is wanted: a session's input view in a window, a keyboard attached
-    /// or the hold standing, nothing open that takes the keyboard.
-    var wantsAutomatic: Bool { onScreen && (attached || standing) && takers.isEmpty }
+    /// or the hold standing, nothing open that takes the keyboard, the picture in Sill's window.
+    var wantsAutomatic: Bool { onScreen && (attached || standing) && takers.isEmpty && !pictureOut }
 
     /// The person's own keyboard is up: the Keyboard button lights, the tour counts it.
     var isOwn: Bool { hold == .own }
@@ -119,6 +123,7 @@ struct HardwareKeyboardPolicy: Equatable {
     private var takeOwn: [Action] {
         mutating get {
             guard onScreen else { return [] }
+            if pictureOut { ownReturns = true; return [] }
             guard standing else { return [.take(automatic: false)] }
             ownWanted = true
             return [.take(automatic: true)]
@@ -189,7 +194,7 @@ struct HardwareKeyboardPolicy: Equatable {
     /// `-SillKeyboard 1`), while a view is in a window. False: whoever holds it lets go (the Settings
     /// panel, the tour and the pairing overlay opening).
     mutating func shown(_ show: Bool) -> [Action] {
-        guard show else { ownWanted = false; return hold == .none ? [] : [.letGo] }
+        guard show else { ownWanted = false; ownReturns = false; return hold == .none ? [] : [.letGo] }
         switch hold {
         case .none: return takeOwn
         case .automatic:
@@ -197,6 +202,26 @@ struct HardwareKeyboardPolicy: Equatable {
             return [.makeOwn]
         case .own: return []
         }
+    }
+
+    /// Picture in Picture starts (`out`), before its window shows, or has ended. The view holds no keyboard while the
+    /// picture is out, and takes none: iOS lays Sill out in the background then (for its snapshot of an iPhone Duo's
+    /// other screen, which makes the input view anew), and a view that took the keyboard there got one in Picture in
+    /// Picture's own small window. iOS went on placing Sill's keyboard in that window's space after the picture was
+    /// back (keyboard-flash, 2026-12-25: reports of `0,171 274×0` with that window at 274×171, then `0,408 653×0`), and
+    /// a keyboard that begins there is the one whose letters showed over the picture for a moment, or that Sill could not
+    /// find (#663). The person's own comes back as it was, unless it was taken down meanwhile.
+    mutating func picture(out now: Bool) -> [Action] {
+        guard now != pictureOut else { return [] }
+        pictureOut = now
+        if now {
+            ownReturns = hold == .own || ownWanted
+            ownWanted = false
+            return hold == .none ? [] : [.letGo]
+        }
+        let own = ownReturns
+        ownReturns = false
+        return own ? shown(true) : takeIfWanted
     }
 
     /// The kind a first responder UIKit gives back by itself would be (the view needs it before it
@@ -212,6 +237,10 @@ struct HardwareKeyboardPolicy: Equatable {
     /// did it by itself, which counts as `unpromptedKind`. A hardware keyboard's hold that is not
     /// wanted any more lets go at once.
     mutating func became(automatic: Bool?) -> [Action] {
+        if pictureOut {     // given back by UIKit while the picture is out: not kept (`picture(out:)`)
+            hold = .automatic
+            return [.letGo]
+        }
         if standing, automatic != false {
             // Always with nothing drawn (`unpromptedKind`, `takeOwn`). The person's keyboard, when it is
             // wanted (asked for, or what this view held before UIKit took and gave the keyboard back),

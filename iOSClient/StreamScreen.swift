@@ -798,6 +798,8 @@ struct StreamScreen: View {
             // dictation and an input method may revise (#138).
             let proxy = overlay
             client.onCaretMayMove = { [weak proxy] in proxy?.caretMayHaveMoved() }
+            client.onPictureOut = { [weak proxy] out in proxy?.picture(out: out) }
+            overlay.picture(out: client.pictureInPictureState.active)
             // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
             client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
             proxy.textFields.fullScreen = chromeHidden

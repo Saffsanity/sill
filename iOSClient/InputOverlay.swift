@@ -2396,6 +2396,16 @@ final class InputOverlayProxy {
     func update(takers: Set<HardwareKeyboardPolicy.Taker>) {
         change(takers.isEmpty ? "nothing open" : takers.map(\.rawValue).sorted().joined(separator: ", ") + " open") { $0.takers(takers) }
     }
+    /// Picture in Picture starts, or has ended (StreamClient.onPictureOut): the view holds no keyboard while it shows
+    /// the picture, and the person's comes back with it (HardwareKeyboardPolicy.picture(out:)), except one that came up
+    /// for a text field the cursor has left meanwhile.
+    func picture(out: Bool) {
+        let comesBack = textFields.rule.comesBack
+        change(out ? "the picture goes into Picture in Picture" : "the picture back from Picture in Picture", by: .aside) {
+            if !out, !comesBack { _ = $0.shown(false) }
+            return $0.picture(out: out)
+        }
+    }
     /// Something that may move the Mac's caret is going to the Mac, from anywhere on the stream screen
     /// (StreamClient.onCaretMayMove, before it goes out: the portrait trackpad's clicks, the key row's
     /// keys, a pick, a menu item, a gesture, and the input view's own clicks and keys), or the streamed
@@ -3157,9 +3167,22 @@ enum KeyboardRecorder {
     }()
     private static var began = false
     private(set) static var fromTheTop = 0
+    /// A flash is over before anyone can say so: a screenshot taken after one marks the place in the file.
+    private static let marks: NSObjectProtocol = NotificationCenter.default.addObserver(
+        forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
+        note("MARK: a screenshot was taken here (the letters flashed at the last keyboard above, if that is why)")
+    }
+
+    /// Every window of the app now, each scene's: where a keyboard could be placed.
+    private static func windows() -> String {
+        let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return "windows " + all.map { "\(type(of: $0)) \(describe($0.frame))\($0.isHidden ? " hidden" : "")\($0.isKeyWindow ? " key" : "")" }
+            .joined(separator: "; ")
+    }
 
     static func note(_ line: String) {
         guard let url else { return }
+        _ = marks
         let text = stamp.string(from: Date()) + " " + line + "\n"
         queue.async {
             if !began {
@@ -3202,6 +3225,10 @@ enum KeyboardRecorder {
                 fromTheTop += 1
                 line += "  FROM THE TOP (\(fromTheTop) this run)"
             }
+            // It begins as a line of another width than it ends with: the space of another window (Picture in Picture's).
+            // The one flash seen with the standing hold came in a session with the only two such shows on record.
+            if let begin, begin.width > 1, abs(begin.width - end.width) > 1 { line += "  FROM ANOTHER WINDOW'S SPACE" }
+            if name == UIResponder.keyboardWillShowNotification { line += "  · " + windows() }
         }
         print("keyboard " + line)
         note(line)

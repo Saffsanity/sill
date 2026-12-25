@@ -163,6 +163,7 @@ final class PictureInPicture: NSObject {
         pausedLock.withLock { pausedForAVKit = now.paused }
         #if DEBUG
         print("pip: \(now.active ? (now.paused ? "paused" : "playing") : "off") (\(why))")
+        KeyboardRecorder.note("Picture in Picture \(now.active ? "on" : "off") (\(why))")
         if !now.active { startedInFront = false }
         #endif
         holdSession(offered || now.active)
