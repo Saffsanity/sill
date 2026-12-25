@@ -44,3 +44,6 @@ before gave up; one that never settles, silent starts, the lines, at most 200 ch
 app's sources, Debug and not, against the iOS 27.1 SDK.
 **Not verified.** No app was built and nothing ran on a device or a simulator (Noah was testing; the simulator never opens a
 microphone). The mutants were not run: 40, nine new, each pattern matched once by text. No run-all.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The iOS app in Debug and Release; every mutant of `mic-device`,
+40 of 40.
