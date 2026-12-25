@@ -36,7 +36,8 @@ said yes. His log of that night shows no sign that the game came forward on the 
 too. A game that takes longer than 4 s to reach full screen after the last press is not followed. A second tap in the moment
 between the Mac's change and Sill's look still brings the first app back, as any tap on what streams does.
 
-**Verified**: `full-screen-windows`, `gamepad-host`, `source-change` and `away-quality` with their new rows; every mutant pattern of
-the four found once. **Not verified**: nothing was built or typechecked beyond those checks (Noah was testing on this Mac), the wiring in
-`StreamCoordinator`, `PadHub` and Settings was only parsed, and no mutant was run (new: H1 to H21, W6, AQ-FF1, AQ-FF2 and three of
-`gamepad-host`). Only a real Mac shows the follow itself.
+**Verified** (2026-12-25, with main at ca88bff merged in): the release build of the host and Sill.app; `full-screen-windows` (703,892),
+`gamepad-host`, `source-change`, `away-quality`, `desktop-return` and `repo-rules` pass; every mutant caught: 118 of `full-screen-windows`,
+17 of `source-change`, 180 of `away-quality`, the 40 of `gamepad-host` in `GamepadHostPolicy`. H8 was missed at first: no row had the watched
+app come back to the screen after an untitled window, or after a judgement; two rows and H8b added. Displays' new switch looked at in
+a preview. **Not verified**: the follow itself, which only a real Mac shows.
