@@ -250,6 +250,8 @@ for m in literal.matches(in: titles, range: NSRange(titles.startIndex..., in: ti
     check("\(name): called as its row is", times(panel, "\"\(title)\"") >= 2)
 }
 check("kept on this device, for every Mac", panel.contains("@AppStorage(SettingsFavorites.key) private var storedFavorites = \"\"") && !part(panel, "private func keep(").contains("client.send"))
+check("a row let go is in its new place in the change that lets it go", part(panel, "private func keep(").contains("changedFavorites = list.stored\n        storedFavorites = list.stored")
+      && panel.contains("SettingsFavorites(stored: changedFavorites ?? storedFavorites)") && panel.contains(".onChange(of: storedFavorites) { changedFavorites = nil }"))
 check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) }"))
 check("what a controller's switch does goes with it, not with its menu", panel.contains("RowName(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
 check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 2)

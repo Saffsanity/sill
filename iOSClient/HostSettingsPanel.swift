@@ -219,6 +219,9 @@ struct HostSettingsPanel: View {
     @AppStorage(CustomDeviceName.key) private var customDeviceName = ""
     /// Favorites (SettingsFavorites; Noah, 2026-12-25): this device's own, for every Mac, in the person's order, never sent.
     @AppStorage(SettingsFavorites.key) private var storedFavorites = ""
+    /// The list as it was changed here, until the store says so too: a stored value comes back in a change of its own, and a row let
+    /// go must be in its new place in the very change that takes it from under the finger.
+    @State private var changedFavorites: String?
     /// Edit is on; the menu to add from is open, over the right page or up from the foot; how often one was added, so its page
     /// follows; how tall the first page's rows are.
     @State private var editingFavorites = false
@@ -494,6 +497,7 @@ struct HostSettingsPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
             frameRateRevision += 1
         }
+        .onChange(of: storedFavorites) { changedFavorites = nil }          // another window's change too
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             let top = KeyboardEdge.top(note)
             if top != keyboardTop { keyboardTop = top }
@@ -2269,7 +2273,7 @@ struct HostSettingsPanel: View {
         #if DEBUG
         if let harnessFavorites { return SettingsFavorites(stored: harnessFavorites) }
         #endif
-        return SettingsFavorites(stored: storedFavorites)
+        return SettingsFavorites(stored: changedFavorites ?? storedFavorites)
     }
 
     private func keep(_ list: SettingsFavorites) {
@@ -2278,6 +2282,7 @@ struct HostSettingsPanel: View {
         print("settings: favorites " + (list.names.isEmpty ? "none" : list.stored))
         if harnessFavorites != nil { harnessFavorites = list.stored; return }
         #endif
+        changedFavorites = list.stored
         storedFavorites = list.stored
     }
 
