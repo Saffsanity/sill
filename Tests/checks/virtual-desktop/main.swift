@@ -323,6 +323,12 @@ for limit in [30, 60, 120] {
 check(VDS.fastest([60, 120]) == 120 && VDS.fastest([120, 60]) == 120 && VDS.fastest([60, 60]) == 60 && VDS.fastest([60, nil]) == 120
       && VDS.fastest([75, 60]) == 75, "several devices: the fastest screen's, one that does not say as 120")
 check(VDS.fastest([240]) == 120 && VDS.fastest([10]) == 24 && VDS.fastest([]) == 120 && VDS.fastest([nil]) == 120, "…held to 24 to 120")
+// A rate or a limit under 24 (0 in a file written by hand, a device that says less) counts as 24, the lowest a stream is sent at: of a
+// 100 Hz screen that is 96, the highest rate 24 divides, where 10 or 0 taken as they are would give 100.
+check(VDS.rate(screens: [100], asked: 10, limit: 120) == 96 && VDS.rate(screens: [100], asked: 0, limit: 120) == 96,
+      "a device asking fewer than 24 a second: as 24 (96 Hz of a 100 Hz screen)")
+check(VDS.rate(screens: [100], asked: 120, limit: 10) == 96 && VDS.rate(screens: [100], asked: 120, limit: 0) == 96,
+      "a limit under 24: as 24 (96 Hz of a 100 Hz screen)")
 check(VDS.rate(screens: [120], asked: 10, limit: 120) == 120 && VDS.rate(screens: [120], asked: nil, limit: 10) == 120, "a rate, or a limit, under 24 counts as 24, which divides 120")
 check(VDS.rate(screens: [120], asked: 500, limit: 120) == 120 && VDS.rate(screens: [240], asked: 500, limit: 500) == 120, "a rate past 120: 120")
 check(VDS.rate(screens: [100], asked: 100, limit: 120) == 100 && VDS.rate(screens: [75], asked: 75, limit: 120) == 75 && VDS.rate(screens: [50], asked: 50, limit: 120) == 50,
