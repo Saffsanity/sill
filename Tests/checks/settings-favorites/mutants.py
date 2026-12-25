@@ -68,6 +68,7 @@ MUTANTS = [
     ("G5 no Move Up for VoiceOver", V, "{ step(i, -1) }", "{ }"),
     ("G6 the page scrolls with the handle", V, "            other.view is UIScrollView\n", "            false\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),
+    ("G8 every word found marked in a cut line", V, ".prefix(once ? 1 : .max)", ""),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
 exe = os.path.join(OUT, "mutant")

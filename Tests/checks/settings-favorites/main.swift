@@ -227,6 +227,9 @@ let args = CommandLine.arguments
 func source(_ n: Int, _ path: String) -> String { (try? String(contentsOfFile: args.count > n ? args[n] : path, encoding: .utf8)) ?? "" }
 let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "iOSClient/SettingsFavoritesView.swift")
 check("the sources read", panel.count > 50_000 && views.count > 10_000)
+check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
+      views.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
+      && views.contains("marks(text, typed, mac: mac).prefix(once ? 1 : .max)"))
 /// A declaration's text, to the line that closes it.
 func part(_ text: String, _ from: String) -> String {
     guard let a = text.range(of: from), let b = text.range(of: "\n    }\n", range: a.upperBound..<text.endIndex) else { return "" }

@@ -627,7 +627,7 @@ struct FavoritePicker: View {
                         Text(under).font(.footnote).foregroundStyle(Palette.muted)
                     }
                     if let line = hit?.line {
-                        MarkedText(text: SettingsSearch.excerpt(line, typed, mac: mac), typed: typed, mac: mac)
+                        MarkedText(text: SettingsSearch.excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
                             .lineLimit(1)
@@ -719,12 +719,14 @@ struct MarkedText: View {
     let text: String
     let typed: String
     let mac: String
+    /// The first alone, in a line that may be cut: its "…" is drawn as what it stands for, and was marked with a word out of sight.
+    var once = false
 
     var body: some View { Text(marked) }
 
     private var marked: AttributedString {
         var out = AttributedString(text)
-        for range in SettingsSearch.marks(text, typed, mac: mac) {
+        for range in SettingsSearch.marks(text, typed, mac: mac).prefix(once ? 1 : .max) {
             if let from = AttributedString.Index(range.lowerBound, within: out), let to = AttributedString.Index(range.upperBound, within: out) {
                 out[from..<to].backgroundColor = Palette.accent.opacity(0.26)
             }
