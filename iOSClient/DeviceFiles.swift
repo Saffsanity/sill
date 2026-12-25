@@ -77,9 +77,9 @@ final class DeviceFiles: @unchecked Sendable {
         var refusal: String?
         /// How many items the device's folder left out at its last listing, and the Mac's at its plan.
         var skipped: Int?
-        /// The folder could not be made, or its token read: no listing goes until it can.
+        /// The folder could not be made or read, or its token: no listing goes until it can.
         var unreadable = false
-        /// How many files (the device's and the Mac's) could not be read now and were left out of the last round.
+        /// How many files and folders (the device's and the Mac's) could not be read now and were left out of the last round.
         var unread = 0
     }
 
@@ -849,8 +849,15 @@ final class DeviceFiles: @unchecked Sendable {
         let listing = syncDisk.list(depth: depth)
         syncSignature = syncDisk.signature()
         syncListedAt = now
-        // A file too big or that cannot be read now is held back by name (never listed as gone); more files than a
-        // listing holds, no listing.
+        // The folder itself cannot be read now: what it holds is not known, so no listing says it is gone.
+        guard !listing.unknown else {
+            syncStatus.unreadable = true; syncStatus.running = false
+            syncRetryAt = now + 30
+            onSync?(syncStatus)
+            return
+        }
+        // A file too big, and a file or folder that cannot be read now, is held back by name (never listed as gone);
+        // more items than a listing holds, no listing.
         guard listing.complete else {
             syncStatus.refusal = FileReason.tooMany.rawValue; syncStatus.running = false
             syncRetryAt = now + 30
