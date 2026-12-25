@@ -891,6 +891,11 @@ do {
     check(at(25, .right) == .right && at(20, [.right, .up]) == [.right, .up], "on the line between two: the one held stays")
     check(at(29, .right) == [.right, .up] && at(16, [.right, .up]) == .right, "past the line: the next")
     check(at(-25, .right) == .right && at(-29, .right) == [.down, .right] && at(181, .left) == .left && at(-179, .left) == .left, "the same below and at the far side")
+    // The lower ways too, whose angles are counted the other way round (down is -90°, the sixth way 270°): one held stays on
+    // its lines, both of them, as the upper ones do.
+    check(at(-155, .left) == .left && at(-65, .down) == .down && at(-115, .down) == .down && at(-20, [.down, .right]) == [.down, .right],
+          "on the lines of the lower half: the one held stays")
+    check(at(-151, .left) == [.left, .down] && at(-61, .down) == [.down, .right] && at(-119, .down) == [.left, .down], "past them: the next")
     check(at(0, .right, reach: 72 * 0.2) == .right && at(0, [], reach: 72 * 0.2) == [] && at(0, .right, reach: 72 * 0.14) == [],
           "rolling over the middle: held to 15 % of the way, taken from 25 %")
 }
