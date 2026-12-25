@@ -52,6 +52,13 @@ RULES = [
     ("the bars keeping them into Full Screen", "StreamScreen.swift", ".move(edge: .leading).combined(with: .opacity)).lettingGo", ".move(edge: .leading).combined(with: .opacity))"),
     ("a chip that fades keeping them", "UnlockChip.swift", ".combined(with: .scale(scale: 0.96)).lettingGo)", ".combined(with: .scale(scale: 0.96)))"),
     ("letting go of nothing", "SettingsPager.swift", "TakesTouches(on: false), identity", "TakesTouches(on: true), identity"),
+    ("the frames' line with Stats for Nerds again", "MoveCount.swift", "@AppStorage(DebugMode.key) private var debugMode = DebugMode.defaultOn", "@AppStorage(StatsForNerds.key) private var debugMode = StatsForNerds.defaultOn"),
+    ("the frames' line in every Debug build", "MoveCount.swift", "MoveCount.shown || (debugMode && ", "MoveCount.shown || (true && "),
+    ("Debug Mode on by itself", "MoveCount.swift", "static let defaultOn = false", "static let defaultOn = true"),
+    ("Debug Mode's switch in every build", "HostSettingsPanel.swift", "        #if DEBUG\n        // DEBUG ONLY (DebugMode)", "        #if !RELEASE\n        // DEBUG ONLY (DebugMode)"),
+    ("Debug Mode's key in every build", "HostSettingsPanel.swift", "    #if DEBUG\n    /// DEBUG ONLY: this device's Debug Mode", "    #if !RELEASE\n    /// DEBUG ONLY: this device's Debug Mode"),
+    ("Debug Mode's words in every build", "SettingsMenus.swift", "        case statsForNerds\n", "        case statsForNerds\n        case debugMode\n"),
+    ("Debug Mode with no switch", "HostSettingsPanel.swift", "Toggle(isOn: $debugMode)", "Toggle(isOn: $statsForNerds)"),
     ("the style at rest beside a moving picture", "FrameClock.swift", "link?.isPaused = false; say()", "link?.isPaused = false"),
 ]
 P, A, C = "iOSClient/FullRatePolicy.swift", "iOSClient/FullRateAnimation.swift", "iOSClient/CameraCorner.swift"

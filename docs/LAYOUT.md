@@ -2179,7 +2179,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `runsAtFullRate()`: the display link that asks, SwiftUI's own clock kept fast while something is animated, the watch of the fingers and what they scroll;
   `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, and `ClockWatch`, when SwiftUI's clock is started again; pure; A6B5/F6B5),
   `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Settling`, Settings' motion; `FastClock`, what has SwiftUI run at 120; `Moves`; A6B6/F6B6),
-  `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot; A6B7/F6B7), all in `Tests/checks/full-rate`,
+  `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot while `DebugMode`, its switch in Settings under Stats for Nerds, is on; A6B7/F6B7), all in `Tests/checks/full-rate`,
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
   long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
   `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj

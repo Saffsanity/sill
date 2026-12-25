@@ -154,6 +154,36 @@ rule("if fades { return .opacity.lettingGo }" in pager and "identity: Standing(x
 rule("topInset: topInset))).lettingGo\n" in stream, "and Settings closing over the stream", f"StreamScreen.settingsTransition: {GOES}")
 rule(".move(edge: .leading).combined(with: .opacity)).lettingGo\n" in stream, "and the bars going into Full Screen", f"StreamScreen.chromeTransition: {GOES}")
 
+# 6. The frames' line at the screen's foot is Debug Mode's, not Stats for Nerds' (Noah, 2026-12-25: "This seems a step above that, more
+# like a debug mode"), and Debug Mode is in Debug builds alone: no switch, key or word of it in any other.
+def released(text):
+    """What a build without DEBUG compiles of `text`: every `#if` that names DEBUG alone taken as false."""
+    kept, stack = [], []        # stack: for each open #if, whether its lines are kept now, and whether it is DEBUG's
+    for line in text.split("\n"):
+        word = line.strip()
+        if word.startswith("#if"):
+            debug = word in ("#if DEBUG", "#if !DEBUG")
+            stack.append([word != "#if DEBUG", debug])
+        elif word.startswith("#else") and stack and stack[-1][1]:
+            stack[-1][0] = not stack[-1][0]
+        elif word.startswith("#endif") and stack:
+            stack.pop()
+        elif all(on for on, _ in stack):
+            kept.append(line)
+    return "\n".join(kept)
+
+
+count, panel = files.get("MoveCount.swift", ""), files.get("HostSettingsPanel.swift", "")
+line = count[count.find("struct MoveCountLine: View {"):]
+rule("private var shows: Bool { MoveCount.shown || (debugMode && " in line and "@AppStorage(DebugMode.key) private var debugMode = DebugMode.defaultOn" in line
+     and "StatsForNerds" not in count, "the frames' line shows with Debug Mode or -SillMoveFrames 1, never with Stats for Nerds", "MoveCount.swift, MoveCountLine")
+rule("static let defaultOn = false" in count[count.find("enum DebugMode {"):], "Debug Mode is off unless turned on", "MoveCount.swift, DebugMode")
+stats = panel[panel.find("var statsForNerdsRow: some View {"):panel.find("var keepInBackgroundRow: some View {")]
+rule(0 < stats.find("Toggle(isOn: $statsForNerds)") < stats.find("Toggle(isOn: $debugMode)") < stats.find("Footnote(text: DebugMode.Copy.footnote)"),
+     "its switch is right under Stats for Nerds, its words under it", "HostSettingsPanel.statsForNerdsRow")
+places = {n: [0] for n, text in files.items() if re.search(r"debug ?mode", released(text), re.I)}
+rule(not places and "statsForNerds" in released(panel), "nothing of Debug Mode in a build that is not a Debug one", f"{', '.join(places)}: inside #if DEBUG alone")
+
 # What there is, for the record.
 curves = found(r"\.(?:" + "|".join(sorted(declared)) + r")\(duration:", skip=(OURS,))
 counts = [("withAnimation", r"\bwithAnimation(?:\(|\s*\{)"), (".animation(_:value:)", r"\.animation\((?!\s*\.default)[^\n]*"), ("transitions", r"\.transition\("),

@@ -611,7 +611,8 @@ screen that size, folded or not, at the corner of this one; with `-SillSlowMotio
 of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
 and all, in the mock too), `-SillMoveFrames 1` (the frames each of Sill's own moves draws a
 second, the latest three at the screen's foot; the whole of it, with Sill's work for one, on the console as "move frames:"
-lines, which every Debug build prints; on a device the foot's line shows without it while Stats for Nerds is on:
+lines, which every Debug build prints; on a device the foot's line shows without it while Debug Mode is on, Settings'
+switch under Stats for Nerds, in Debug builds alone:
 docs/full-rate-plan.md), with it `-SillFullRate 0` (the screen asked for nothing, SwiftUI told nothing and everything published
 under Settings, as before 2026-12-23), `-SillFullRateClock 0` (SwiftUI's own clock left at
 60, as before 2026-12-24), `-SillFullRateAgain 0` (that clock not started again where SwiftUI lost it), `-SillSettingsScrollTo 1` (Settings'
