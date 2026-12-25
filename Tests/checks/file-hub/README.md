@@ -4,4 +4,4 @@
 
 **Compiles:** `Sources/SillHost/FileHub.swift`, `FileStore.swift`, `LockPolicy.swift`, `RefusalSummary.swift` and `Stats.swift` with `Sources/StreamProtocol` (`module.txt`, `-package-name sill`)
 
-**The Sill Folder read ahead:** A Sill Folder with files not read yet: read a slice at a time (a file at least, those in folders too, each once, none that never reads tried for good), its listings answered `busy`, a person's file taken meanwhile, each device that waits asked once to list again, then planned; one that left never asked.
+**The Sill Folder read ahead:** A Sill Folder with files not read yet: read a slice at a time (a file at least, those in folders too, each once, none that never reads tried for good), its listings answered `busy`, a person's file taken meanwhile, each device that waits asked once to list again, then planned; one that left never asked. A wait is used up by a listing that is then refused (the folder not read at that moment), so what comes later is read a slice at a time again.

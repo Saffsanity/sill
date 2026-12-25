@@ -738,6 +738,35 @@ do {
     check(said(other).filter { $0.knownOp == .syncAsk }.count == asked, "a device that left while the folder was read: not asked")
     for n in names.suffix(2) { chmod(syncDir.appendingPathComponent(n).path, 0o644) }
 }
+do {
+    // A listing that waited, and then could not be planned (the folder not read at that moment): its wait is used up, so what
+    // comes into the folder later is read a slice at a time again, not in one go at the listing after (the review of 2026-12-25).
+    let r = Rig("read-ahead-refused")
+    r.hub.folderSync.slice = 0
+    let c = connection()
+    let syncDir = scratch.appendingPathComponent("read-ahead-refused-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    for n in ["a.txt", "b.txt", "c.txt"] { try! Data(n.utf8).write(to: syncDir.appendingPathComponent(n)) }
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, takesFolders: true, key: "refused-key")
+    r.hub.update(ctx); r.flush()
+    func said() -> [FileTransfer] { r.flush(); return r.box.all.filter { $0.1 == ObjectIdentifier(c) }.map(\.0) }
+    let list = FileTransfer.syncList(folder: "0123456789abcdef", entries: [], skipped: 0, held: [], depth: SyncPaths.maxDepth)
+    r.offer(list, from: c)
+    let end = Date().addingTimeInterval(10)
+    while Date() < end, !(said().contains { $0.knownOp == .syncAsk }) { usleep(5_000) }
+    check(said().first?.reason == FileReason.busy.rawValue && said().contains { $0.knownOp == .syncAsk }, "read first, then asked: \(said().map(\.op))")
+    chmod(syncDir.path, 0o000)
+    usleep(1_100_000)
+    r.offer(list, from: c)
+    check(said().last { $0.knownOp == .syncPlan }?.reason == FileReason.cantRead.rawValue, "the folder not read as it lists again: refused, nothing planned")
+    chmod(syncDir.path, 0o755)
+    for n in 0..<4 { try! Data("later \(n)".utf8).write(to: syncDir.appendingPathComponent("later\(n).txt")) }
+    usleep(1_100_000)
+    r.offer(list, from: c)
+    check(said().last { $0.knownOp == .syncPlan }?.reason == FileReason.busy.rawValue, "the wait was used up: what came since is read a slice at a time again: \(String(describing: said().last { $0.knownOp == .syncPlan }))")
+}
 
 // MARK: - A device that lists its Sill Folder without end: a listing a second, the newest
 

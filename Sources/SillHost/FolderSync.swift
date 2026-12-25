@@ -143,6 +143,9 @@ package final class FolderSync {
         let depth = SyncPolicy.roundDepth(hello: peer.takesFolders ? SyncPolicy.folders : SyncPolicy.generation, listed: t.depth)
         let waited = dev.readFor
         dev.readFor = false
+        // Kept at once: a listing that ends below without a plan (the folder not read now, more items than a listing holds) has
+        // used its wait up all the same. Left as it was, every later listing passed the reading ahead over.
+        devices[id] = dev
         guard waited || readFirst(id, depth: depth) else {
             connections[id] = c
             devices[id] = dev
