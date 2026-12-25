@@ -33,7 +33,7 @@ final class GamepadLink {
     private var coalescer = GamepadPolicy.Coalescer()
     /// Every controller's state goes through it into the coalescer: each its own, or all as one (Combine Controllers).
     private var combiner = GamepadPolicy.Combiner()
-    /// The Mac's last word on this connection, for the lights of a controller that comes later (`showPlayers`).
+    /// The Mac's last word, for the lights of a controller that comes later (`showPlayers`).
     private var status: PadStatus?
     /// Each controller's slot, 0–3, by the controller.
     private var slots: [ObjectIdentifier: UInt8] = [:]
@@ -168,7 +168,6 @@ final class GamepadLink {
         queue.async { [self] in
             coalescer.reset()
             list.newConnection()
-            status = nil
             sendList()
             pump()
         }
