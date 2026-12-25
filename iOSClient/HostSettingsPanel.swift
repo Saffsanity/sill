@@ -1053,7 +1053,9 @@ struct HostSettingsPanel: View {
         case .roll(let seconds): FullRate.roll(seconds)
         case .touch: SettingsTouch.say()
         case .turn(let size, let fold): harnessScreen = (size, fold)
-        case .seek(let words): sought = words
+        case .seek(let words):
+            sought = words
+            seeking = true
         case .reach(let setting): if let menu = setting.menu { open(menu, at: setting) }
         case .add: addFavorites()
         case .type(let words): harnessTyped = words

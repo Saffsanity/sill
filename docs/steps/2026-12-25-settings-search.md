@@ -18,7 +18,7 @@ Decided on the way:
   keyboard covers the lower one. The branch `settings-laptop-one-list` makes that pose one list, and the search goes under its header.
 - Esc clears what is typed while the field has the keyboard, then closes Settings, as before. Done and ⌘. close Settings.
 
-Verified: settings-favorites (445), settings-menus (506), settings-look (917) and app-icon (369) pass. The changed files type-check
+Verified: settings-favorites (446), settings-menus (506), settings-look (917) and app-icon (369) pass. The changed files type-check
 against the iOS 27.1 SDK, as Debug and as Release.
 
 Not verified: the app was not built, so nothing of it has been seen: not the field over the pages as they slide, a finger, the
