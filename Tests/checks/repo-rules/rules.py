@@ -1,8 +1,9 @@
 """The rules that keep branches out of each other's way (2026-11-12, branch `tooling-speedup`): every
 check folder describes itself, no table or list of the checks is kept by hand, CI reads the checks
 with mutants from the folders, and the notes of a piece of work go in its own docs/steps file, not
-back into CLAUDE.md; CLAUDE.md stays lean (2026-11-18, branch `lean-claude-md`); and no property list
-in git names a key twice in one dict (2026-12-08, branch `permissions-removable-volumes`). Prints `ok` or
+back into CLAUDE.md; CLAUDE.md stays lean (2026-11-18, branch `lean-claude-md`); no property list
+in git names a key twice in one dict (2026-12-08, branch `permissions-removable-volumes`); and no Xcode
+project gives one number to two things (2026-12-25, branch `settings-swipe-back`). Prints `ok` or
 `FAIL` per rule, exits 1 on any FAIL. usage: rules.py ROOT"""
 import glob
 import importlib.util
@@ -175,6 +176,37 @@ for rel in lists:
 rule(lists and not doubled and not unread,
      f"none of the {len(lists)} property lists in git names a key twice in one dict",
      "; ".join(doubled + unread) + " (keep one of each: macOS and iOS take the last without a word)")
+
+# 8. No Xcode project gives one number to two things (2026-12-25, branch `settings-swipe-back`). The app's
+#    project is kept by hand, a new file four lines with two numbers of its own choosing. Two branches that
+#    choose the same numbers for different files merge without a conflict, each line being its own, and
+#    Xcode then builds one of the two files and not the other: settings-swipe-back and pad-trackpad both
+#    took A7D1, A7D2, F7D1 and F7D2. A number is a thing's own where it is defined, at the objects' depth.
+def doubled_numbers(text):
+    """Each number an Xcode project `text` defines twice, "A7D1: this, that" (its last four letters)."""
+    seen, found = {}, []
+    for m in re.finditer(r"^\t\t([0-9A-F]{24})(?: /\* (.*?) \*/)? = \{", text, re.M):
+        number, what = m.group(1), m.group(2) or "no name"
+        if number in seen:
+            found.append(f"{number[-4:]}: {seen[number]}, {what}")
+        seen.setdefault(number, what)
+    return found
+
+
+# The rule finds what it is for: a number given to two files, and none in a number used where its file is listed.
+PROJECT = ("\t\tAAAAAAAAAAAAAAAAAAAAA7D1 /* A.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAF7D1 /* A.swift */; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAA7D1 /* B.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAF7D2 /* B.swift */; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAF7D1 /* A.swift */ = {isa = PBXFileReference; path = A.swift; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAF7D2 /* B.swift */ = {isa = PBXFileReference; path = B.swift; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAE001 /* Sources */ = {\n\t\t\tfiles = (\n\t\t\t\tAAAAAAAAAAAAAAAAAAAAA7D1 /* A.swift in Sources */,\n\t\t\t);\n\t\t};\n"
+           "\t\t\t\t\tAAAAAAAAAAAAAAAAAAAAE001 = {\n\t\t\t\t\t\tCreatedOnToolsVersion = 27.0;\n\t\t\t\t\t};\n")
+rule(doubled_numbers(PROJECT) == ["A7D1: A.swift in Sources, B.swift in Sources"],
+     "the doubled-number rule finds a number given to two files, and none where a number is only used",
+     repr(doubled_numbers(PROJECT)))
+projects = subprocess.run(["git", "-C", root, "ls-files", "--", "*.pbxproj"], capture_output=True, text=True).stdout.split()
+twice = [f"{rel} ({d})" for rel in projects for d in doubled_numbers(read(os.path.join(root, rel)))]
+rule(projects and not twice, f"none of the {len(projects)} Xcode projects in git gives one number to two things",
+     "; ".join(twice) + " (give one of the two new numbers that no branch has: all four of its lines)")
 
 print(f"repo-rules: {passed} of {passed + failed} rules hold")
 sys.exit(1 if failed else 0)
