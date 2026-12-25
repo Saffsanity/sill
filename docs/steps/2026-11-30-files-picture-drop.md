@@ -18,4 +18,7 @@ Implements `docs/files-plan.md` §6.5, §7.4, §8.1 (`A18D` / `F18D`), and §8.3
 
 For the #468 review, `swift build` and the files, file-hub, device-files, settings-window, settings-pane, away-quality, compatibility, pen, darken, pointer-watch and repo-rules checks passed. The checks caught all 125 files mutants and all 33 file-hub mutants.
 
+With main at `c325b0cf`, the device names the Mac when a switch is off or the Mac locked, even after the files were saved
+(Noah, 2026-12-16). The line under Drop Files Into Apps names the switch to turn on there and says the Mac’s pointer moves.
+
 Before merging #468, Noah will try the real pointer on the Virtual Desktop and with the Mac’s screen darkened. Integration with #464 waits until it lands.
