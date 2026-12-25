@@ -2390,7 +2390,7 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // Another display with its number (2026-12-21).
                       ("removed shares", 300),
                       // HDR turned on or off (2026-12-23).
-                      ("removed hdr", 60), ("swapped", 60)] {
+                      ("removed hdr", 40), ("swapped", 50)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 

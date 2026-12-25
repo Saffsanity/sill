@@ -40,7 +40,7 @@ changed on the device: a device keeps its last picture whenever no frame comes.
 **Can it be done with no second display at all?** Perhaps; not tried. What was measured on 2026-12-22 is less than the comment in HDRPolicy said: macOS's window server took HDR on a live display at
 once (room 5.00, and 10.00 as a reference one), and only NSScreen in the very process that made the display went on saying 1.00. No other app was asked and nothing was captured. The comment says so now.
 
-Verified: the five changed files of the host type-check. The checks: `virtual-desktop` 140,652, `sill-displays` 106, `hdr` 189, `lid-lock` 96, `stage-release` 9,935, `virtual-display-api` 333, `repo-rules` 13 of 13.
+Verified: the five changed files of the host type-check. The checks: `virtual-desktop` about 140,000 (random sessions, 107 of them a swap), `sill-displays` 106, `hdr` 189, `lid-lock` 96, `stage-release` 9,935, `virtual-display-api` 333, `repo-rules` 13 of 13.
 Every pattern of every check's mutants that is in a changed file is still there once (563, read as text). NOT verified: nothing was built, no display was made, no gate and no mutant was run.
 
 Mutants to run: `virtual-desktop` SW1 to SW11 and the three "made anew for HDR" ones; `sill-displays` X1 to X13, N4, N12 and W6; `hdr` D3 and D4. The gate `Scripts/desktop-check/hdr.py` (its `toggles` now asks
