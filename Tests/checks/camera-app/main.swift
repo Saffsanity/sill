@@ -704,6 +704,20 @@ do {
     check(!S.unheard(v2(feeder: 500, told: true), me: 500, since: 10, at: 99) && !S.unheard(v2(feeder: 501), me: 500, since: 10, at: 99)
           && !S.unheard(v2(), me: 500, since: 10, at: 99) && !S.unheard(nil, me: 500, since: 10, at: 99) && !S.unheard("{", me: 500, since: 10, at: 99),
           "they have; another Sill feeds it; nobody does; nothing read")
+    // Taken, then lost (the review of 2026-12-21): macOS stopped the feed by itself, so Sill Camera names nobody, or another
+    // Sill. A demand that could not be read is no such word.
+    check(S.lost(v2(), me: 500) && S.lost(v2(feeder: 501), me: 500) && S.lost(v2(refused: .init(pid: 500, reason: "changed")), me: 500),
+          "no feeder, another, or this one refused: lost")
+    check(!S.lost(v2(feeder: 500), me: 500) && !S.lost(v2(feeder: 500, refused: .init(pid: 9, reason: "busy"), told: true), me: 500), "still this Sill: not lost")
+    check(!S.lost(nil, me: 500) && !S.lost("", me: 500) && !S.lost("{", me: 500), "nothing read: not lost")
+    check((1...8).map { S.feedsAgain(times: $0) } == [1, 2, 4, 8, 16, 32, 60, 60] && S.feedsAgain(times: 0) == 1 && S.feedsAgain(times: .max) == 60 && S.keptFeed == 60,
+          "fed again a second later, then ever later, a minute at most")
+    // CameraSink does so (its CoreMediaIO cannot run here): judged before anything else is read from the demand, the feed
+    // ended on both sides, Settings and the devices told, and Sill Camera looked for again.
+    let sink = (try? String(contentsOfFile: "Sources/SillMenuBar/CameraSink.swift", encoding: .utf8)) ?? ""
+    check(sink.components(separatedBy: "        lastDemand = text\n        if status == .feeding, CameraSinkPolicy.lost(text, me: Self.me) {\n            lostFeed()\n            return\n        }\n").count == 2,
+          "the sink: a feed that is lost is seen at the next word")
+    check(sink.contains("        stopFeeding()\n        lookingSince = Self.now\n        setStatus(.looking)\n        scheduleRelook(after: wait)\n"), "…and asked for again")
     // The older Sill Camera's own demand, as it wrote it: no feeder, no refusal, no `v`.
     check(S.answer("{\"apps\":[],\"fps\":30,\"height\":720,\"running\":false,\"width\":1280}", me: 500) == .old, "1799's demand: old")
     // A later reason, unknown here, still reads (the reason is a string on the wire).
@@ -749,6 +763,11 @@ do {
     _ = q.arrive(count: 2, capacity: 2, at: 4)
     q.clear()
     check(q.pendingSince == nil && !q.freed(count: 0, capacity: 2, at: 4.01), "cleared")
+    // A queue made for ten holds two all the same.
+    var ten = S.Slots()
+    check(ten.arrive(count: 1, capacity: 10, at: 0) == .enqueue && ten.arrive(count: 2, capacity: 10, at: 0.03) == .hold, "a queue for ten: the third waits")
+    check(!ten.freed(count: 2, capacity: 10, at: 0.04) && ten.freed(count: 1, capacity: 10, at: 0.05), "…until one of the two is taken")
+    check(ten.arrive(count: 0, capacity: 0, at: 1) == .enqueue && ten.arrive(count: 1, capacity: 1, at: 1.1) == .hold, "one for none or one: one")
     var fresh = S.Slots()
     check(fresh.arrive(count: 0, capacity: 0, at: 0) == .enqueue, "a queue that says no capacity yet: one goes in")
 }
