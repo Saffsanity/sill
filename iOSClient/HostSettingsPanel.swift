@@ -2622,7 +2622,10 @@ struct HostSettingsPanel: View {
     /// The notes under it that are about it, as its menu shows them now: what a search looks through after the names.
     private func notes(_ setting: SettingsMenus.Setting) -> [String] {
         switch setting {
-        case .quality: return client.settings.displayed.map { [qualityNow($0)] } ?? []
+        case .quality, .frameRate:
+            // One note under the three first rows: what it says of frames is Frame Rate's.
+            guard let now = client.settings.displayed else { return [] }
+            return SettingsSearch.sentences(qualityNow(now)).filter { $0.contains(" fps") == (setting == .frameRate) }
         case .fullScreen: return fullScreen.map { [$0.note] } ?? []
         case .virtualDisplay: return [virtualDisplayNote]
         case .fillPicture: return [FillPictureWords.footnote(on: client.settings.displayed?.fillPicture == true)]

@@ -73,6 +73,7 @@ MUTANTS = [
     ("H3 a row gone as its switch turns", W, "        if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }\n", ""),
     ("H4 the keyboard over the menu that opens", P, "        seeking = false\n        closeAdding()\n", "        closeAdding()\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),
+    ("G10 Quality found by the frames its note names", P, "filter { $0.contains(\" fps\") == (setting == .frameRate) }", "filter { _ in setting == .quality }"),
     ("G9 Add a Favorite half under the keyboard", P, "if addingFavorites, top != nil { DispatchQueue.main.async", "if false { DispatchQueue.main.async"),
     ("G8 every word found marked in a cut line", W, ".prefix(once ? 1 : .max)", ""),
 ]
