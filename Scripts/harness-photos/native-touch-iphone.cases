@@ -1,3 +1,3 @@
 # Native Touch in Touch Mode on an iPhone (iOS 27.3), the narrowest the three segments get: chosen, and in a large type.
-iphone-native           -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2 -Sill.touchMode native
-iphone-native-ax3       -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2 -Sill.touchMode native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+iphone-native           -SillLayout 402x874 -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2 -Sill.touchMode native
+iphone-native-ax3       -SillLayout 402x874 -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2 -Sill.touchMode native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
