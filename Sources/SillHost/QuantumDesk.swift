@@ -110,7 +110,8 @@ final class QuantumDesk {
             print("Identity: \(s.name) proved its post-quantum key.")
         case .refuse:
             print("Identity: \(s.name) at \(s.connection.endpoint) showed a post-quantum key that is not its own; disconnecting it.")
-            server?.refuse(s.connection, Goodbye.removed)
+            // As one the Mac removed, which it pairs again from; its own words, since it is on the list still.
+            server?.refuse(s.connection, Goodbye(reason: Goodbye.removed, message: "This device has a new key since it paired with \(remote.shownMacName). Tap it to pair again."))
         case .ignored:
             print("Identity: \(s.name) sent a post-quantum proof this Mac can\u{2019}t use.")
         }

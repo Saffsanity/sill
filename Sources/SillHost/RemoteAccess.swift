@@ -518,6 +518,9 @@ package final class RemoteAccess {
 
     // MARK: The post-quantum identity (docs/post-quantum-plan.md, step 3; QuantumDesk)
 
+    /// This Mac's name as its devices know it.
+    var shownMacName: String { macName }
+
     /// The Mac's ML-DSA-65 key, read or made now by the store's rules (QuantumKeys.load). The desk asks once and keeps it.
     func quantumKey() -> QuantumKeys.Loaded {
         guard let store else { return .unusable(identityProblem ?? "no identity") }

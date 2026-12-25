@@ -1547,13 +1547,13 @@ final class StreamServer {
 
     /// The same for one connection alone: its peer proved to be somebody else (QuantumDesk), and another session of the same
     /// device may be the real one. Thread-safe.
-    func refuse(_ connection: NWConnection, _ reason: String) {
+    func refuse(_ connection: NWConnection, _ words: Goodbye) {
         queue.async { [self] in
             guard let client = clients[ObjectIdentifier(connection)], !client.revoked else { return }
             client.revoked = true
             client.endedByMac = .cutOff
             onClientRevoked?(connection)
-            goodbye(Goodbye(reason: reason), to: connection)
+            goodbye(words, to: connection)
         }
     }
 

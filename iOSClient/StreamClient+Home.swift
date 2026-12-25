@@ -416,7 +416,7 @@ extension StreamClient {
                 savedMacs = next
                 persistSavedMacs()
             }
-            endAtHome(DiscoveryPolicy.HomeCopy.removed(mac: name, device: Self.deviceWord))
+            endAtHome(self.goodbye.flatMap(GoodbyePolicy.message) ?? DiscoveryPolicy.HomeCopy.removed(mac: name, device: Self.deviceWord))
         case .pairingRequired:
             endAtHome(DiscoveryPolicy.HomeCopy.pairingRequired(mac: name, device: Self.deviceWord))
         case .otherKey:

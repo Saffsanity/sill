@@ -303,7 +303,8 @@ when both run macOS 26 and iOS 26 or later", only once step 1 has shown it.
 - **A lost key.** P-256's rule holds (#140): made only where the store says there is none, used only once given back; a read that fails
   makes none, and nothing is proved that time. If the key is really gone, the other side refuses the new one and the two pair again,
   which clears the pin on both sides, over the cable too.
-- **A wrong proof** on the Mac ends that one connection (goodbye "removed"), not the device's others, and the device stays on the list:
+- **A wrong proof** on the Mac ends that one connection (goodbye "removed", with the words "This device has a new key since it paired with
+  ‹Mac›. Tap it to pair again."), not the device's others, and the device stays on the list:
   the real one may be connected at the same time. On the device, it is as when a Mac answers with a new P-256 key ("‹Mac› has a new key
   since this iPhone paired. Tap it to pair again."). Without a pin, a wrong proof changes nothing.
 - **Shown** where step 2's line is: "Quantum-safe connection and identity" once both hold (these words are new: the plan had none), and

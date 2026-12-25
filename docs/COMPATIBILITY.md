@@ -342,7 +342,7 @@ device keeps working with Macs from the first public build on, or each says why
   "EXPORTER-sill-pq-identity-v1" (no context), the signer's P-256 fingerprint, the reader's. Another algorithm or form comes with another
   `alg` or `v`, which a reader that does not know it takes as no proof, never as a wrong one. The first good proof is pinned beside the
   P-256 key (`quantumPin`, the SHA-256 of the key, in each side's own record, optional; an older build drops it and enrolls again later);
-  a new pairing clears it. With a pin, a wrong proof or another key ends the session: the Mac says goodbye "removed", the device marks the
+  a new pairing clears it. With a pin, a wrong proof or another key ends the session: the Mac says goodbye "removed" with its words in `message`, the device marks the
   Mac as one with a new key. A missing proof is never refused, only shown: an older Sill put back on either side stays usable. Kinds 19
   and 20 are untouched. Nothing about the key exchange itself (KeyExchange, step 2) is on the wire: each side reads its own hellos.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
