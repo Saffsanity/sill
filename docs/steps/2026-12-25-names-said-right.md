@@ -17,3 +17,7 @@ Words: no sentence changed; the names in them are right.
 Verified: `names` and `terminal-pairing` with their new rows, `listener-retry`, `direct-rest`; the six changed files
 type-checked with their modules. Not verified: the new mutants (listed, patterns found once each; heavy work waited for
 Noah's test), the menu in a preview, the command in a terminal.
+
+**Run afterwards (2026-12-25, with main at ca88bff merged).** The release build; the 12 new and changed mutants of `names`:
+eleven caught, one missed (a chosen name with a number inside its parentheses, cut). "iPad (room14)" in the check catches it:
+12 of 12.
