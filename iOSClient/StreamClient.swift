@@ -5365,7 +5365,8 @@ final class StreamClient: ObservableObject {
     }
 
     /// The fingers on the picture, to the Mac: a move goes as pointer moves do, the newest only; a finger that lands or
-    /// leaves at once, after a move still waiting. It moves no pointer. Main thread.
+    /// leaves at once, after a move still waiting. The Mac's pointer follows where a finger lands and lifts, so this device
+    /// is the one moving it, as with a finger in Direct Touch: the sprite stays hidden (PointerPresence). Main thread.
     private func sendTouches(_ fingers: [TouchFrame.Finger], latest: Bool) {
         guard hostNativeTouch != nil else { return }
         lastInputAt = ProcessInfo.processInfo.systemUptime
@@ -5378,8 +5379,10 @@ final class StreamClient: ObservableObject {
         if inputPaused { print("tour: INPUT SENT WHILE THE TOUR SHOWED: \(fingers.count) fingers") }
         #endif
         let payload = Wire.encode(TouchFrame(touches: fingers))
+        let place = fingers.first.map { CGPoint(x: $0.x, y: $0.y) }
         queue.async { [weak self] in
             guard let self else { return }
+            if let place { self.pointerNote(.pointer(place), "a finger") }
             if latest {
                 self.sendLatest(.touches, payload)
             } else {

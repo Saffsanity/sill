@@ -2218,6 +2218,9 @@ final class StreamServer {
     }
 
     /// Client → host messages share the same framing. Small and rare, so read them one at a time.
+    /// `"touches"`, as a kind 57 that carries fingers has it (TouchFrame).
+    private static let touchesKey = Data("\"touches\"".utf8)
+
     private func receiveLoop(_ client: Client) {
         let c = client.connection
         c.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
@@ -2278,8 +2281,15 @@ final class StreamServer {
                                                     : PointerControl.movesPointer(payload: payload)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
                 }
+                // A finger as a finger (kind 57) moves the Mac's pointer to where it lands and lifts (the coordinator's
+                // pointerFollowsFinger), so its device is the one moving the pointer, as with kind 8, and is sent no kind 26
+                // meanwhile: the Mac's arrow never shows under the finger. The count kind 26's `seen` carries stays kind 8's
+                // and 45's alone, on both sides. A message that only says the device's Touch Mode moves nothing.
+                if header.kind == .touches, payload.range(of: Self.touchesKey) != nil {
+                    self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: true)
+                }
                 // A controller's state, and a finger as a finger (kind 57), are the person's input too: they keep the ticks
-                // going, as kind 8 does, and move no pointer.
+                // going, as kind 8 does.
                 if header.kind == .gamepad || header.kind == .touches {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }

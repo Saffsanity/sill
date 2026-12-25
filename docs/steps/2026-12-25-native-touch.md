@@ -45,6 +45,10 @@ it takes touches, which it never does: his first try in Sill, 2026-12-25, was tu
   after his try in a card game on the Virtual Desktop: with the pointer left on the screen beside it, the game's aim went
   to that side once the touch was over). So the pointer rests where the last touch was, as with Direct Touch; between the
   two it does not move. Not checked by a pure check or the gate: the coordinator's own code.
+  A finger's message therefore makes its device the one moving the pointer, on both sides (StreamServer hands it over as
+  for kind 8; the device notes it as a pointer input it sent), so the Mac's arrow is never drawn under the finger: Noah's
+  question the same evening, "Will this mean the pointer always overlays the screen when you lift up your finger?" The
+  count that kind 26's `seen` carries is still kind 8's and 45's alone.
 
 ## Once Noah's trials pass
 
