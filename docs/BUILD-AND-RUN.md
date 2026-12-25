@@ -500,8 +500,8 @@ Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when 
 stick pushed and A and RT held, `2` the D-pad up right and R3, `3` a finger on its trackpad, with the console saying which view a
 touch on each control and on the trackpad reaches, `4` one just landed there, its light halfway out; `-SillTouchPadPane drawn` the
 trackpad's pane as iOS 17 to 25 draw it, on an iOS with Liquid Glass; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
-caps instead of buttons of their own; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`
-why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
+caps instead of buttons of their own; `-SillTouchPadNote on|off|notReady|unpaired|full|locked|offConsole|update`
+`on` games have it, so nothing is said; the others why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
 how low it goes on its side, `row` without it; `-SillPadDemo 1` a controller of GameController's own making connected and
 held, with `-Sill.gameController 1`; a Debug build says every controller event on the console, "controller: …"; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
