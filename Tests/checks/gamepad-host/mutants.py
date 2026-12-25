@@ -31,12 +31,17 @@ MUTANTS = [
     ("Settings hears of one that is away", P, "players.filter { !$0.away }", "players"),
     ("one away keeps its place from a fifth", P, "let unused = players.first(where: \\.away) { effects", "let unused = players.first(where: { _ in false }) { effects"),
     ("a move without a controller loses it", P, "        players[i].goneAt = nil\n        guard !players[i].away", "        guard !players[i].away"),
+    # A device with its switches off says nothing on a new connection (the review of 2026-12-25).
+    ("kept without a controller, it goes 10 s after a move its device says nothing on", P, "            players[i].session = there\n", ""),
+    ("back within the 10 s without a word, and still counted out", P, "            players[i].session = there\n            players[i].goneAt = nil\n", "            players[i].session = there\n"),
+    ("another device's connection keeps it", P, "{ $0.value.key == players[i].key }", "{ _ in true }"),
+    ("a player with its controller kept without its device's word", P, "for i in players.indices where players[i].away {", "for i in players.indices {"),
     ("silence nobody listened to counts, as until 2026-12-24", P, "if let last = tickedAt, now - last > Self.stall {", "if let last = tickedAt, false, now > last {"),
     ("a stall puts the silence off ten times as long", P, "min(now, players[i].heardAt + (now - last))", "players[i].heardAt + 10 * (now - last)"),
     ("a state read as a stall ends counts as heard later than now", P, "min(now, players[i].heardAt + (now - last))", "players[i].heardAt + (now - last)"),
     ("a reconnect makes a new player", P, "if let i = players.firstIndex(where: { $0.key == key && $0.slot == slot }) {\n            players[i].session = session",
      "if let i = players.firstIndex(where: { $0.session == session && $0.slot == slot }) {\n            players[i].session = session"),
-    ("a reconnect keeps the grace", P, "            players[i].goneAt = nil\n", ""),
+    ("a reconnect keeps the grace", P, "            players[i].goneAt = nil\n            players[i].device = peer.name\n", "            players[i].device = peer.name\n"),
     # Reports
     ("taps dropped", P, "            if !state.tapped.isEmpty {", "            if false {"),
     ("a tap's up skipped", P, "for s in [down, up] where s != players[i].state {", "for s in [down] where s != players[i].state {"),

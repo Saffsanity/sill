@@ -114,6 +114,41 @@ do {
     // The device really goes: 10 s, then it goes.
     _ = p.update(peers: [:], now: t + 60)
     check(removed(p.tick(now: t + 69.9)).isEmpty && removed(p.tick(now: t + 70)) == [1] && p.players.isEmpty, "its device gone: 10 s, then removed")
+    // A device whose switches are both off says nothing on a new connection (the app's GamepadPolicy.ListLedger.owed has no list for
+    // it then): the player it has no controller for is kept all the same. Over a move, both connections there for a moment:
+    p = ready()
+    _ = p.took(list([0], names: ["Touch Controller"]), from: ipad, now: 0)
+    _ = p.took(list([]), from: ipad, now: 1)
+    e = p.update(peers: [ipad: peer("iPad", key: "K1"), ipadAgain: peer("iPad", key: "K1")], now: 2)
+    e += p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: 3)
+    check(e.isEmpty, "a move with its switches off: nothing let go, nothing said of leaving: \(lines(e))")
+    t = 3
+    while t < 600 { t += 0.4; if !p.tick(now: t).isEmpty { check(false, "kept over a move without a word: gone at \(t)"); break } }
+    check(p.players.count == 1 && p.players.first?.session == ipadAgain, "kept over a move on which the device says nothing, with the connection it moved to")
+    t = 700
+    e = p.took(list([0], names: ["Touch Controller"]), from: ipadAgain, now: t)
+    check(made(e).isEmpty && lines(e) == ["Controllers: iPad’s Touch Controller is player 1."], "turned on again after it: the same player: \(lines(e))")
+    // And over a return within the 10 s, as silent.
+    _ = p.took(list([]), from: ipadAgain, now: t)
+    e = p.update(peers: [:], now: t + 1)
+    check(lines(e) == ["Controllers: iPad left; player 1 goes in 10 s."], "its device gone: said: \(lines(e))")
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1")], now: t + 6)
+    check(removed(p.tick(now: t + 60)).isEmpty && p.players.first?.session == ipad, "back within 10 s without a word: kept, with the connection it came back on")
+    // Another device's connection keeps nothing of it.
+    _ = p.update(peers: [phone: peer("iPhone", key: "K2")], now: t + 60)
+    check(removed(p.tick(now: t + 69.9)).isEmpty && removed(p.tick(now: t + 70)) == [1], "another device's connection keeps nothing of it")
+    // A player with its controller still waits for its device's word on the new connection: its list within the 10 s, or it goes.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: 1)
+    check(removed(p.tick(now: 10.9)).isEmpty && removed(p.tick(now: 11)) == [1], "a player with its controller, moved without a word: 10 s, as ever")
+    // Its controller gone while its device was between two connections: the list without it on the new one keeps it.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.update(peers: [:], now: 1)
+    _ = p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: 2)
+    e = p.took(list([]), from: ipadAgain, now: 3)
+    check(removed(e).isEmpty && removed(p.tick(now: 60)).isEmpty && p.players.count == 1, "a list without it on the new connection keeps it")
     // The Mac's switch off: at once, away or not.
     p = ready()
     _ = p.took(list([0]), from: ipad, now: 0)
