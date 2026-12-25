@@ -140,6 +140,52 @@ check("without them, one that begins under its toolbar", look([safari], chromeAw
 let small2 = [win(396, rect(0, 60, 1512, 922)), win(8173, rect(0, 0, 1512, 90), title: "")]
 check("and under one too short for a tile", look([safari], small2, nil, [book]).away == [396])
 
+// MARK: A full-screen Space that slides away (#456 again, by Sill's own log of 2026-12-24 01:55:06, build 3232)
+//
+// Chrome in full screen on the Virtual Desktop (979 × 612 at -979,-436, left of a 2560 × 1440 monitor): window 7067 at
+// (-979,-314,979×490), its toolbar's window 8021 at (-979,-436,979×158). A swipe from a device to the next Space at
+// 01:55:05.457; the look it set off had the Desktop's Space as the one that shows and Chrome's two windows still on the
+// screen, 1,834 points to the right ("Selecting window 8021 Google Chrome —  frame (855.0, -436.0, 979.0, 158.0) onScreen
+// true"): the toolbar's window was a tile, tapped 0.7 s after the swipe.
+let lenovo = rect(0, 0, 2560, 1440), dell = rect(-1920, 176, 1920, 1080), virtual = rect(-979, -436, 979, 612)
+let ufo = win(7067, rect(-979, -314, 979, 490), title: "UFO Test"), bar = win(8021, rect(-979, -436, 979, 158), title: "")
+func slid(_ w: P, _ dx: CGFloat) -> P { var w = w; w.frame.origin.x += dx; return w }
+let claude = win(93, rect(-979, -406, 1003, 582), title: "Sill", pid: 9), finder = win(126, rect(300, 200, 900, 600), title: "Downloads", pid: 10)
+let swiped = MacSpaces(screens: [.init(key: "V", shown: 3, spaces: [desk(3, [93]), full(9, [7067, 8021])]), .init(key: "L", shown: 1, spaces: [desk(1, [126])])])
+let three = [lenovo, dell, virtual]
+for dx in [1834, 0, 40, 979, -700, 3000] as [CGFloat] {
+    let on = [slid(bar, dx), slid(ufo, dx), claude, finder]
+    let first = look(on, swiped, three), whole = look(on, on, swiped, three)
+    check("sliding \(dx) points off: its toolbar's window is no tile at the look that has the screen's windows alone: \(first.strips)", first.strips == [8021])
+    check("nor at the look that has them all, where its window is one in full screen still, with all the Space had: \(whole)",
+          whole == .init(fullScreen: [7067: virtual.offsetBy(dx: dx, dy: 0)], strips: [8021]))
+    check("from the back the same", look(Array(on.reversed()), Array(on.reversed()), swiped, three) == whole)
+}
+check("the slide over, no screen has them: listed as before, in its place",
+      look([claude, finder], [claude, finder, ufo, bar], swiped, three) == .init(fullScreen: [7067: virtual], strips: [8021], away: [7067]))
+check("another app's window on the screen is nothing of that Space's",
+      look([slid(bar, 1834), slid(ufo, 1834), claude, finder], swiped, three).fullScreen.keys.sorted() == [7067])
+check("an app whose toolbar is too short for a tile: its window is in full screen while it slides too",
+      look([slid(low, 300), slid(thin, 300)], [slid(low, 300), slid(thin, 300)], one(1, [desk(1), full(9, [396, 5])]), [book])
+      == .init(fullScreen: [396: book.offsetBy(dx: 300, dy: 0)], strips: [5]))
+check("two Spaces that slide at once, on two displays: each its own",
+      look([slid(bar, 500), slid(ufo, 500), slid(notched, -200)], MacSpaces(screens: [
+          .init(key: "V", shown: 3, spaces: [desk(3), full(9, [7067, 8021])]), .init(key: "B", shown: 1, spaces: [desk(1), full(8, [1])])]), [book, virtual])
+      == .init(fullScreen: [7067: virtual.offsetBy(dx: 500, dy: 0), 1: notched.frame.offsetBy(dx: -200, dy: 0)], strips: [8021]))
+// `sliding` itself: the ones no screen shows; with none of them so, the ones it still has.
+let members: Set<UInt32> = [7067, 8021]
+check("its windows off the screen, as before", CatalogWindows.sliding(members, onScreen: [claude], away: [ufo, bar, finder]) == [ufo, bar])
+check("all of them on the screen still: those", CatalogWindows.sliding(members, onScreen: [claude, bar, ufo], away: [finder]) == [bar, ufo])
+check("some off it and some on it is no slide: the ones off it alone (a window kept on every Space is open in each)",
+      CatalogWindows.sliding(members, onScreen: [bar], away: [ufo]) == [ufo] && CatalogWindows.sliding([7067, 8021, 93], onScreen: [claude], away: [ufo, bar]) == [ufo, bar])
+check("none of them anywhere: none", CatalogWindows.sliding(members, onScreen: [claude], away: [finder]).isEmpty && CatalogWindows.sliding([], onScreen: [bar], away: [ufo]).isEmpty)
+// One that fills the display as a window in full screen would, so that only the rule keeps it out.
+let pinned = win(94, rect(-979, -406, 979, 582), title: "Pinned", pid: 9)
+check("a window kept on every Space, on the screen while its app's full screen is away, is in no full screen for it",
+      look([pinned, finder], [pinned, finder, ufo, bar], MacSpaces(screens: [.init(key: "V", shown: 3, spaces: [desk(3, [94]), full(9, [7067, 8021, 94])]),
+                                                                           .init(key: "L", shown: 1, spaces: [desk(1, [126])])]), three)
+      == .init(fullScreen: [7067: virtual], strips: [8021], away: [7067]))
+
 check("every window is asked for only while something is away", !CatalogWindows.asksForAll(onScreen: [1], spaces: one(1, [desk(1, [1])]), covered: [], streaming: nil))
 check("a full-screen Space that does not show", CatalogWindows.asksForAll(onScreen: [1, 4], spaces: away, covered: [], streaming: nil))
 check("a covered desktop with windows, none without", CatalogWindows.asksForAll(onScreen: [2, 3, 4], spaces: over, covered: [1], streaming: nil)
@@ -299,9 +345,13 @@ struct StandIn {
     struct Screen { var frame: CGRect; var camera: CGFloat; var spaces: [(id: UInt64, full: Bool)]; var shown: UInt64; var last: UInt64 }
     var screens: [Screen], wins: [Win] = [], nextID: UInt32 = 100, nextSpace: UInt64 = 50
     var knowsSpaces = true
+    /// A swipe's slide: the Space that showed on `screen` before it, whose windows the screen still has at the next look,
+    /// `dx` points from their places (the log's 1,834; never under 40, so that no place is taken for the same).
+    var slide: (screen: Int, space: UInt64, dx: CGFloat)? = nil
 
     func shows(_ w: Win) -> Bool { !w.minimized && screens[w.screen].shown == w.space }
-    var onScreen: [P] { wins.filter(shows).map(\.p) }
+    func slides(_ w: Win) -> Bool { slide.map { !w.minimized && w.screen == $0.screen && w.space == $0.space && !shows(w) } ?? false }
+    var onScreen: [P] { wins.filter(shows).map(\.p) + wins.filter(slides).map { var p = $0.p; p.frame.origin.x += slide!.dx; return p } }
     /// The window server's answer, as the reader gets it.
     var raw: [[String: Any]] {
         screens.enumerated().map { i, s in
@@ -363,6 +413,10 @@ struct StandIn {
     }
     mutating func close(_ id: UInt32) { leave(id); wins.removeAll { $0.p.id == id } }
     mutating func show(_ i: Int, _ space: UInt64) {
+        // By the numbers at hand, not the generator: the sessions' steps stay the ones they were before the slides.
+        if screens[i].shown != space {
+            slide = (i, screens[i].shown, CGFloat(40 + Int((space &* 131 &+ UInt64(nextID) &* 17) % 1900)) * (nextID % 2 == 0 ? 1 : -1))
+        }
         screens[i].shown = space
         if screens[i].spaces.contains(where: { $0.id == space && !$0.full }) { screens[i].last = space }
     }
@@ -372,13 +426,13 @@ struct StandIn {
         for w in wins where w.isStripOf == nil && !w.minimized {
             let s = screens[w.screen], covered = s.spaces.contains { $0.id == s.shown && $0.full } && w.space == s.last
             if w.space >= 50 { full.insert(w.p.id) }
-            if shows(w) || w.space >= 50 || covered || w.p.id == streaming { listed.insert(w.p.id) }
+            if shows(w) || slides(w) || w.space >= 50 || covered || w.p.id == streaming { listed.insert(w.p.id) }
         }
         return (listed, full)
     }
 }
 
-var looks = 0, restarts = 0, brought = 0
+var looks = 0, restarts = 0, brought = 0, slidAway = 0, slidToolbars = 0
 for seed in 0..<3000 {
     var g = Random(state: UInt64(seed) &* 2654435761 &+ 7)
     let count = Int.random(in: 1...3, using: &g)
@@ -415,8 +469,11 @@ for seed in 0..<3000 {
             }
         }
         if let id = active, mac.wins.first(where: { $0.p.id == id }).map({ $0.minimized }) ?? true { active = nil; running = nil }
-        // The catalog's look.
+        // The catalog's look: the one a swipe sets off has the windows of the Space that goes too (the slide).
         looks += 1
+        let sliding = mac.wins.filter(mac.slides)
+        if sliding.contains(where: { $0.space >= 50 }) { slidAway += 1 }
+        if sliding.contains(where: { $0.isStripOf != nil && $0.p.listable }) { slidToolbars += 1 }
         let on = mac.onScreen
         var spaces = mac.spaces()!
         spaces.minimized = Set(mac.wins.filter(\.minimized).map(\.p.id))
@@ -426,7 +483,7 @@ for seed in 0..<3000 {
         let l = look(on, asks ? mac.wins.map(\.p) : [], spaces, mac.screens.map(\.frame), covered: covered, streaming: active)
         let listed = Set(on.filter { $0.listable && !l.strips.contains($0.id) }.map(\.id)).union(l.away)
         let want = mac.expected(active)
-        check("seed \(seed): the list \(listed.sorted()) is \(want.listed.sorted())", listed == want.listed)
+        check("seed \(seed): the list \(listed.sorted()) is \(want.listed.sorted())\(sliding.isEmpty ? "" : " (a Space slides away)")", listed == want.listed)
         check("seed \(seed): in full screen \(l.fullScreen.keys.sorted()) are \(want.full.sorted())", Set(l.fullScreen.keys) == want.full)
         for (id, area) in l.fullScreen {
             let s = mac.screens[mac.wins.first { $0.p.id == id }!.screen]
@@ -458,9 +515,12 @@ for seed in 0..<3000 {
                 }
             }
         }
+        mac.slide = nil     // over by the next look
     }
 }
 check("the sessions had something in them: \(looks) looks, \(restarts) restarts, \(brought) Spaces brought", looks == 120_000 && restarts > 1000 && brought > 1000)
+check("and slides: \(slidAway) looks with a full-screen Space sliding away, \(slidToolbars) of them with a toolbar's window a tile would be made of",
+      slidAway > 300 && slidToolbars > 100)
 
 // MARK: The host goes by it, in one place
 
@@ -491,5 +551,5 @@ check("a pick brings it out before anything that streams is touched", host.range
       host[a.upperBound...].prefix(200).contains("await handlePick(source, why: why, caller: caller)") } == true)
 check("the stage makes no display for a window in the Mac's full screen", stage.contains("if placement?.windowID != p.windowID, WindowSizer.isFullScreen(p.element) { throw Failure.inFullScreen }\n\n        // (3)"))
 
-print("\(passes) passed, \(fails) failed; \(looks) looks, \(restarts) pictures made again, \(brought) Spaces brought")
+print("\(passes) passed, \(fails) failed; \(looks) looks, \(restarts) pictures made again, \(brought) Spaces brought, \(slidAway) slides away from a full screen")
 exit(fails == 0 ? 0 : 1)

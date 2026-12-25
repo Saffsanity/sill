@@ -52,6 +52,13 @@ M = [
     ("L10 a Space whose windows are elsewhere believed", C, "if let spaces, spaces.fullScreenShown.allSatisfy({ !$0.isDisjoint(with: shown) }) {", "if let spaces {"),
     ("L11 a toolbar too short for a tile not seen without the Spaces", C, "covering(away.filter { w in w.listable || w.untitled }, displays)", "covering(away.filter { w in w.listable }, displays)"),
     ("L12 a hidden Space that says none of its windows believed", C, "let f = its.isEmpty ? covering(away.filter { $0.listable || $0.untitled }, displays) : filling(its, displays)", "let f = filling(its, displays)"),
+    # A full-screen Space that slides away (#456 again, 2026-12-24).
+    ("S1 a Space that slides away not judged: its toolbar a tile for that look", C, "return hidden.isEmpty ? onScreen.filter { open.contains($0.id) } : hidden", "return hidden"),
+    ("S2 the screen's windows of a Space judged with the ones off it", C, "return hidden.isEmpty ? onScreen.filter { open.contains($0.id) } : hidden", "return hidden + onScreen.filter { open.contains($0.id) }"),
+    ("S3 any window on the screen taken for the sliding Space's", C, "return hidden.isEmpty ? onScreen.filter { open.contains($0.id) } : hidden", "return hidden.isEmpty ? onScreen : hidden"),
+    ("S4 the windows off the screen never asked of the Space", C, "let its = sliding(open, onScreen: onScreen, away: away)", "let its = sliding(open, onScreen: onScreen, away: [])"),
+    ("S5 the screen's windows never asked of the Space", C, "let its = sliding(open, onScreen: onScreen, away: away)", "let its = sliding(open, onScreen: [], away: away)"),
+    ("S6 a window of another Space taken for one off the screen", C, "let hidden = away.filter { open.contains($0.id) }\n        return hidden.isEmpty", "let hidden = away\n        return hidden.isEmpty"),
     ("A1 every window never asked for", C, "        if !spaces.fullScreenAway.isEmpty || !covered.isSubset(of: onScreen) { return true }\n", ""),
     ("A2 a covered desktop not asked for", C, "if !spaces.fullScreenAway.isEmpty || !covered.isSubset(of: onScreen) { return true }", "if !spaces.fullScreenAway.isEmpty { return true }"),
     ("A3 the watched window asked for wherever it is", C, "guard let streaming, !onScreen.contains(streaming) else { return false }", "guard let streaming else { return false }"),
