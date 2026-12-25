@@ -28,6 +28,7 @@ said yes. His log of that night shows no sign that the game came forward on the 
 - **Input** is noted on its way to the stream (`notePress`), a controller's in `PadHub` (`lastPress`,
   `GamepadHostPolicy.presses`): a button, the D-pad or a trigger newly pressed.
 - **Not while Sill moves the Mac itself**: the Desktop button's way back, a held thumbnail's button of a window in another Space.
+- **With the open branches** (`git merge-tree`): clean with `fullscreen-exit` (#649), `fullscreen-shown` (#639) and `fs-bring-full`.
 - **From main, not from #649**: the line "… is where window … was; not followed as its next tab unless it stays" is about the same
   app's windows; this rule is about another app's and needs none of it.
 
