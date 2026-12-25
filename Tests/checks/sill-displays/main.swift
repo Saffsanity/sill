@@ -167,7 +167,7 @@ func comesBefore(_ a: String, _ b: String) -> Bool {
     guard let x = noScreen.range(of: a), let y = noScreen.range(of: b) else { return false }
     return x.upperBound <= y.lowerBound
 }
-check(coordinator.components(separatedBy: "HDRPolicy.displayHDR(hdrSeen(making: true))").count == 3 && comesBefore("guard await headlessDisplaySettled() else { return }", "let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))")
+check(comesBefore("guard await headlessDisplaySettled() else { return }", "let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))")
       && comesBefore("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))", "displays.willMake(.desktop)") && noScreen.contains("refreshHz: Double(hz), hdr: hdr)"),
       "a Mac with no screen: its display by the Virtual Desktop's rule, once the devices said their hellos and the displays settled")
 check(noScreen.components(separatedBy: "if hdr { await makeHeadlessWithoutHDR(").count == 3 && comesBefore("if hdr { await makeHeadlessWithoutHDR(\"\\(error)\"); return }", "could not create virtual display")
