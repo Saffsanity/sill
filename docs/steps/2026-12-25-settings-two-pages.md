@@ -26,13 +26,17 @@ Found on the way:
 - A file of the app can be type-checked alone against the others in two seconds, nothing built (the compiler's own `-typecheck` with
   one primary file, StreamProtocol's and SillAudio's sources beside it).
 
-Verified: settings-pane (640), settings-menus (504), settings-look (915), full-rate (57 rules), tour, text-field-keyboard and repo-rules
-pass. HostSettingsPanel, SettingsBook, SettingsPager, SettingsMenus, SettingsPane, SettingsPlace and ConnectionTestPage type-check
-against the iOS 27.1 SDK, as Debug and as Release.
+Built and photographed on 2026-12-25 (iOS Debug and Release; the agents' Duo on iOS 27.1). What the first photos showed, and mended:
+- The list of menus began half-way down its page: its header's room was taken with `hidden()`, which grew to half the page. It is
+  drawn clear (`opacity(0)`) and the header is as tall as its lines (`fixedSize`).
+- Right to left, the list of menus was off the screen and the pages came from the wrong side: SwiftUI turns an offset and a
+  geometry effect round itself, so what turned them again here (and in `Standing`) is out. The chevrons point the way the pages go.
+- The way back came in over the Mac's name while it still stood there: it waits 0.08 s.
 
-Not verified: the app was not built (Noah was testing on this Mac), so nothing of it has been seen: not the slide, a finger, the
-rate it runs at, VoiceOver or right to left. The photo cases are written, not taken: settings-two-pages-duo.cases (55) and
-settings-two-pages-ipad.cases (30). No mutant was run; the 292 of the three checks were matched by text, each pattern found once.
+Verified: settings-pane (640), settings-menus (504), settings-look (919), full-rate (57 rules) and repo-rules pass. The numbers of
+the photos and mutants after the fixes are in the pull request.
+
+Not verified: a finger, the rate the slide runs at, VoiceOver: a simulator's stills show none of them.
 
 Not done here: the laptop pose as one list (branch `settings-laptop-one-list`), the swipe from the finger's own landing (branch
 `settings-swipe-back`).
