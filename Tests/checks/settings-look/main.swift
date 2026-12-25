@@ -409,7 +409,7 @@ check("nothing that moves reaches for the safe area beside it", !pager.contains(
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",
-      pager.contains("content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())")
+      pager.contains("content.modifier(MovedWhole(x: x, y: 0).ignoredByLayout())")
       && pager.contains("struct MovedWhole: GeometryEffect {") && !pager.contains(".move(edge:") && !pager.contains(".offset(") && !pager.contains(".padding(.leading, x)"))
 check("a page comes in from the trailing edge", pagerBody.contains("insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),"))
 check("each frame of a move is drawn", pager.contains("get { AnimatablePair(x, y) }\n        set { x = newValue.first; y = newValue.second }"))
@@ -495,8 +495,16 @@ check("no page's way, nothing drawn", SettingsMotion.strip(pull: 0.5, width: 900
 let bookFile = source(5, "iOSClient/SettingsBook.swift")
 let book = part(bookFile, "struct SettingsBook: View {", to: "// MARK: - The row that is open")
 check("each page laid out at rest at once, its controls not animated, and drawn along with all the others",
-      book.contains("                    .offset(x: way * page.x)\n                    .still()\n                    .modifier(Turned(at: CGFloat(level) - drawn, level: CGFloat(level), turn: fades ? 0 : way * turn).ignoredByLayout())\n")
+      book.contains("                    .offset(x: page.x)\n                    .still()\n                    .modifier(Turned(at: CGFloat(level) - drawn, level: CGFloat(level), turn: fades ? 0 : turn).ignoredByLayout())\n")
       && book.contains("        get { at }\n        set { at = newValue }\n") && book.contains("SettingsMotion.strip(level: level, at: at, turn: turn), y: 0)"))
+check("right to left: SwiftUI turns the pages' places and their slide round, nothing here does it again",
+      !book.contains("layoutDirection") && !pager.contains("layoutDirection == .rightToLeft ? -x"))
+check("right to left: the way back and the rows' chevrons point the way the pages go", pager.contains("Image(systemName: \"chevron.backward\")")
+      && panel.contains("Image(systemName: \"chevron.forward\")") && !pager.contains("\"chevron.left\"") && !panel.contains("\"chevron.right\""))
+check("the room of the header over the list of menus is a header's, the Mac's name unseen in it", panel.contains(
+      "case .menus: headerRow(words: words, done: false, focus: .unseen).opacity(0).allowsHitTesting(false).accessibilityHidden(true)\n")
+      && panel.contains("        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    private func leafName("))
+check("the way back comes in once the Mac's name has slid from under it", header.contains(".animation(.easeOut(duration: 0.2).delay(shows > 0 ? 0.08 : 0), value: shows > 0)"))
 check("nothing over the middle: no ground, no shade, no edge of a page's own", !book.contains("Palette.") && !book.contains("PageEdge") && !book.contains("Color.")
       && !book.contains("Rectangle(") && !book.contains(".background {"))
 check("a page kept while what opened from it is open, known by what it is", book.contains("ForEach(Array(pages.enumerated()), id: \\.element.id) { i, page in"))

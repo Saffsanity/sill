@@ -539,7 +539,7 @@ struct HostSettingsPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             switch leaf {
             case .first: headerRow(words: words, done: false)
-            case .menus: headerRow(words: words, done: false, focus: .unseen).hidden()
+            case .menus: headerRow(words: words, done: false, focus: .unseen).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
             case .page(let page): leafName(page.title, .page, words: words)
             case .deep(let deep): leafName(deep.title, .deep(deep), words: words)
             }
@@ -549,6 +549,8 @@ struct HostSettingsPanel: View {
                 .allowsHitTesting(on)
                 .accessibilityHidden(!on)
         }
+        // As tall as its lines and no taller: `hidden()` took half the page over the list of menus (iOS 27.1, 2026-12-25).
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func leafName(_ title: String, _ name: HeaderFocus, words: CGFloat?) -> some View {
@@ -1502,7 +1504,7 @@ struct HostSettingsPanel: View {
                 HStack(spacing: 10) {
                     Text(Thanks.Copy.rowTitle).foregroundStyle(Palette.accent)
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Palette.muted)
                         .accessibilityHidden(true)
@@ -2944,7 +2946,7 @@ private struct MenuRow: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)
                     .accessibilityHidden(true)

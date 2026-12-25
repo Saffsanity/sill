@@ -145,13 +145,12 @@ extension View {
     func standing(at x: CGFloat) -> some View { modifier(Standing(x: x)) }
 }
 
-/// A view `x` from its place toward the trailing edge, its size kept; measured from the leading edge, so right to left
-/// mirrors it. Moved as it is drawn, not as it is laid out (`MovedWhole`).
+/// A view `x` from its place toward the trailing edge, its size kept. Moved as it is drawn, not as it is laid out (`MovedWhole`).
+/// SwiftUI turns the move round itself, right to left: turned here too, a page came in from the wrong side (photos, 2026-12-25).
 struct Standing: ViewModifier {
     let x: CGFloat
-    @Environment(\.layoutDirection) private var layoutDirection
     func body(content: Content) -> some View {
-        content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())
+        content.modifier(MovedWhole(x: x, y: 0).ignoredByLayout())
     }
 }
 
@@ -398,7 +397,7 @@ struct SettingsPageHeader<Done: View>: View {
         // A 44 pt tall tap area without moving the words, as Done's.
         Button(action: back) {
             HStack(spacing: 4) {
-                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+                Image(systemName: "chevron.backward").font(.body.weight(.semibold))
                 Text(way)
             }
             .padding(.vertical, 11)
@@ -414,10 +413,10 @@ struct SettingsPageHeader<Done: View>: View {
         .accessibilityHint(hint)
         // ⌘[ goes back, as in a browser or Files.
         .keyboardShortcut("[", modifiers: .command)
-        // Another page's name in it comes at once; only its coming and going fades.
+        // Another page's name in it comes at once; only its coming and going fades, coming once the Mac's name has slid from under it.
         .still()
         .opacity(shows)
-        .animation(.easeOut(duration: 0.2), value: shows > 0)
+        .animation(.easeOut(duration: 0.2).delay(shows > 0 ? 0.08 : 0), value: shows > 0)
         .disabled(shows == 0)
         .accessibilityHidden(shows == 0)
     }
