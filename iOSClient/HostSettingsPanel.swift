@@ -110,6 +110,8 @@ struct HostSettingsPanel: View {
     /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Slide to Move the Cursor, for the full key row's arrows and the software keyboard's space bar.
+    @AppStorage(ArrowScrub.switchKey) private var arrowScrubOn = ArrowScrub.defaultOn
     /// Bring Windows to the Desktop and Fill the Desktop (DesktopPick; Noah, 2026-12-15): this device's own, both on unless
     /// turned off; StreamClient reads them at each pick.
     @AppStorage(DesktopPick.switchKey) private var bringWindows = DesktopPick.defaultOn
@@ -2285,7 +2287,8 @@ struct HostSettingsPanel: View {
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
-    /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
+    /// device, Slide to Move the Cursor (#438, ArrowScrub), on unless turned off, and
+    /// Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
     /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
     /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
@@ -2318,6 +2321,13 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         Footnote(text: AppsKeyboard.Copy.footnote)
+        Rows {
+            Toggle(isOn: $arrowScrubOn) {
+                Text(ArrowScrub.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: ArrowScrub.Copy.footnote)
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)

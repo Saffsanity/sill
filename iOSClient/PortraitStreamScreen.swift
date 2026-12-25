@@ -1153,6 +1153,11 @@ struct KeyRow: View {
     /// Each modifier's hold timer (by its raw value), started as a finger lands on its cap and cancelled as
     /// it leaves: at `ModifierLock.holdSeconds` it locks the modifier, if that finger is still on the cap.
     @State private var lockTimers: [UInt64: Task<Void, Never>] = [:]
+    /// On the full row a slide can take over from the held arrow. The phone's strip scrolls instead.
+    @AppStorage(ArrowScrub.switchKey) private var arrowScrubOn = ArrowScrub.defaultOn
+    @State private var arrowScrub = ArrowScrub()
+    @State private var activeArrowCap: UInt16?
+    @State private var lastScrubHapticAt: Double = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether escape, tab and the arrows are held from the touch to the release: everywhere but where a
     /// long press shows a cap large (the phone's caps at the accessibility text sizes), so that long press
@@ -1241,15 +1246,16 @@ struct KeyRow: View {
         }
         // A switch of the row's turned on or off with a cap held (another finger in Settings): the row it was in has
         // gone, and no release comes from it, so it comes up here.
-        .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in heldCap.releaseAll().forEach(send); stopFunctions() }
+        .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in releaseCaps(); stopFunctions() }
+        .onChange(of: arrowScrubOn) { _, _ in releaseCaps() }
         // The same as Mic or Camera comes or goes (the Mac's switch), which may lay the row out afresh; a modifier's hold too.
-        .onChange(of: share.shown) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
+        .onChange(of: share.shown) { _, _ in releaseCaps(); stopHolds(); stopFunctions() }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
         // alone, whose caps are now the ones to touch.
-        .onDisappear { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
-        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() } }
+        .onDisappear { releaseCaps(); stopHolds(); stopFunctions() }
+        .onChange(of: hidden) { _, now in if now { releaseCaps(); stopHolds(); stopFunctions() } }
         #if DEBUG
         .onAppear(perform: runInputTest)
         #endif
@@ -1304,16 +1310,42 @@ struct KeyRow: View {
         }
     }
 
+    private func releaseCaps() {
+        cancelArrowScrub()
+        heldCap.releaseAll().forEach(send)
+    }
+
+    private func cancelArrowScrub() {
+        activeArrowCap = nil
+        applyScrub(arrowScrub.cancel())
+    }
+
+    private func applyScrub(_ result: ArrowScrub.StepResult) {
+        result.events.forEach(send)
+        if result.spendsLatch { spendLatch() }
+        if result.ticks > 0 {
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastScrubHapticAt >= 0.018 {
+                lastScrubHapticAt = now
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
+        }
+    }
+
     @ViewBuilder private func key(_ key: Key) -> some View {
         switch key {
         case .press(let title, let usage, let label):
             cap(open: false, label: label, largeContent: title, held: capsHold ? { touch(usage, down: $0) } : nil,
                 action: { activate(usage) }) { text(title) }
         case .arrow(let symbol, let usage, let label):
-            cap(open: false, label: label, held: capsHold ? { touch(usage, down: $0) } : nil, action: { activate(usage) }) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.text)
+            if keys == .full && arrowScrubOn {
+                scrubArrowCap(symbol: symbol, usage: usage, label: label)
+            } else {
+                cap(open: false, label: label, held: capsHold ? { touch(usage, down: $0) } : nil, action: { activate(usage) }) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                }
             }
         case .modifier(let title, let flag, let label):
             latchKey(key, title, flag, label: label)
@@ -1440,6 +1472,7 @@ struct KeyRow: View {
             ups.forEach(send)
             return
         }
+        if activeArrowCap != nil { cancelArrowScrub() }
         let events = heldCap.touchDown(usage, latched: latched, at: now)
         note("key \(usage)'s press began", events)
         events.forEach(send)
@@ -1529,6 +1562,47 @@ struct KeyRow: View {
         } else {
             button
         }
+    }
+
+    /// The arrow goes down at the touch. A slide lets it up and takes over moving the cursor.
+    /// ArrowScrubCap tells us about a cancelled touch too, so the key comes up on an interruption.
+    @ViewBuilder
+    private func scrubArrowCap(symbol: String, usage: UInt16, label: String) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let active = activeArrowCap == usage
+        Image(systemName: symbol)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(active && arrowScrub.isScrubbing ? Palette.accent : Palette.text)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(shape.fill(active ? Palette.controlOpen : Palette.control))
+            .opacity(active && !arrowScrub.isScrubbing ? 0.65 : 1)
+            .overlay {
+                ArrowScrubCap(
+                    label: label,
+                    onBegin: { point, time in
+                        heldCap.releaseAll().forEach(send)
+                        activeArrowCap = usage
+                        applyScrub(arrowScrub.begin(cap: usage, at: point, time: time, latched: latched))
+                    },
+                    onMove: { point, time in
+                        guard activeArrowCap == usage else { return }
+                        applyScrub(arrowScrub.move(to: point, time: time))
+                    },
+                    onEnd: { point, time in
+                        guard activeArrowCap == usage else { return }
+                        activeArrowCap = nil
+                        applyScrub(arrowScrub.end(at: point, time: time))
+                    },
+                    onCancel: {
+                        guard activeArrowCap == usage else { return }
+                        cancelArrowScrub()
+                    },
+                    onActivate: {
+                        activate(usage)
+                    }
+                )
+            }
+            .clipShape(shape)
     }
 
     private func text(_ title: String) -> some View {
@@ -1642,6 +1716,73 @@ struct KeyboardToggleFrameKey: PreferenceKey {
 private struct KeyboardToggleFrame: View {
     var body: some View {
         GeometryReader { g in Color.clear.preference(key: KeyboardToggleFrameKey.self, value: g.frame(in: .named(TourSpace.name))) }
+    }
+}
+
+/// Direct UIKit touch surface for an arrow cap (`ArrowScrub`): tracks a single finger from `touchesBegan`
+/// through `touchesMoved`, `touchesEnded` and `touchesCancelled` in window coordinates so a cancelled press
+/// always releases any held chord cleanly.
+private struct ArrowScrubCap: UIViewRepresentable {
+    let label: String
+    var onBegin: (CGPoint, Double) -> Void
+    var onMove: (CGPoint, Double) -> Void
+    var onEnd: (CGPoint, Double) -> Void
+    var onCancel: () -> Void
+    var onActivate: () -> Void
+
+    func makeUIView(context: Context) -> TouchView {
+        let view = TouchView()
+        view.backgroundColor = .clear
+        view.isExclusiveTouch = true
+        view.isAccessibilityElement = true
+        view.accessibilityTraits = .button
+        return view
+    }
+
+    func updateUIView(_ uiView: TouchView, context: Context) {
+        uiView.accessibilityLabel = label
+        uiView.onBegin = onBegin
+        uiView.onMove = onMove
+        uiView.onEnd = onEnd
+        uiView.onCancel = onCancel
+        uiView.onActivate = onActivate
+    }
+
+    final class TouchView: UIView {
+        var onBegin: ((CGPoint, Double) -> Void)?
+        var onMove: ((CGPoint, Double) -> Void)?
+        var onEnd: ((CGPoint, Double) -> Void)?
+        var onCancel: (() -> Void)?
+        var onActivate: (() -> Void)?
+        private weak var tracked: UITouch?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard tracked == nil, let touch = touches.first else { return }
+            tracked = touch
+            onBegin?(touch.location(in: nil), touch.timestamp)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let tracked, touches.contains(tracked) else { return }
+            onMove?(tracked.location(in: nil), tracked.timestamp)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let tracked, touches.contains(tracked) else { return }
+            self.tracked = nil
+            onEnd?(tracked.location(in: nil), tracked.timestamp)
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let tracked, touches.contains(tracked) else { return }
+            self.tracked = nil
+            onCancel?()
+        }
+
+        override func accessibilityActivate() -> Bool {
+            onActivate?()
+            return true
+        }
     }
 }
 
