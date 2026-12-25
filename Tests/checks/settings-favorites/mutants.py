@@ -58,7 +58,7 @@ MUTANTS = [
     ("F1 a second row for a favorite", P, "guard let refusal = refusal(setting) else { return control(setting) }", "guard let refusal = refusal(setting) else { return AnyView(EmptyView()) }"),
     ("F2 a row called otherwise in the search", P, 'case .mute: return "Mute"', 'case .mute: return "Mute Sound"'),
     ("F3 the menu to add from left open under another page", P, "        leaveFavorites()\n        landing = nil\n", "        landing = nil\n"),
-    ("F4 the newest not followed", P, "DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) }", ""),
+    ("F4 the newest not followed", P, ".onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }", ".onChange(of: favoritesAdded) { }"),
     ("F5 Game Controller's effect in its menu alone", P, "        .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }\n", ""),
     ("F7 a row let go back in its old place for a moment", P, "        changedFavorites = list.stored\n", ""),
     ("F6 moving under Reduce Motion", P, "Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }", "Animation? { .easeOut(duration: 0.28) }"),
