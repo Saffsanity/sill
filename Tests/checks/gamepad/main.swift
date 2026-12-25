@@ -401,6 +401,12 @@ do {
     check(sent(7).isEmpty && c.newest.isEmpty, "the last one gone: nothing after the list without it")
     m.attach(1); m.detach(1, from: &c)
     check(sent(7.5).isEmpty, "one that never said anything goes without a word")
+    do {
+        var m = G.Combiner(), c = G.Coalescer()
+        m.turn(true, &c)
+        m.attach(1); m.attach(2); m.detach(1, from: &c)
+        check(c.next(now: 1) == nil, "nor does its going make another speak that never did")
+    }
     // A press on one while the other holds the same button is none; a tap of another rides along.
     m.attach(1); m.attach(2)
     m.read(PadState(slot: 1, held: .south), into: &c); _ = sent(8)
@@ -698,6 +704,12 @@ for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 
 }}
 print("gamepad: arrangement A checked in \(swept) sizes")
 // MARK: On its side (TouchPadLayout.Style.side): the same parts low, by the bottom corners (Noah, 2026-12-22)
+
+// A narrow place on its side with a fold off its middle, where L3's and R3's first places would lie on it (no device has one).
+for fold in [CGRect(x: 103, y: 0, width: 24, height: 360), CGRect(x: 205, y: 0, width: 60, height: 360)] {
+    let clicks = L.controls(size: CGSize(width: 350, height: 360), fold: fold, style: .side(.row)).filter { [.button(.leftStick), .button(.rightStick)].contains($0.kind) }
+    check(clicks.count == 2 && clicks[0].frame.maxX <= fold.minX && clicks[1].frame.minX >= fold.maxX, "L3 and R3 either side of a fold off the middle: \(clicks.map(\.frame))")
+}
 
 /// Every rule of the arrangement on its side for the controls `cs` of an area of `size`; `what` names it.
 func checkSide(_ cs: [L.Control], _ side: L.Side, size: CGSize, insets: L.Insets = L.Insets(), fold: CGRect? = nil,
