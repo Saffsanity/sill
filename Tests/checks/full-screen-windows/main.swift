@@ -355,6 +355,19 @@ do {
     _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
     _ = h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 0.5, now: 4)
     check("untitled still: followed, timed from when it came", h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 0.5, now: 6) == .follows(game, after: 3.5))
+    // The watched app back on the screen: what was seen before it is forgotten.
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    _ = h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 0.5, now: 1)
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: 0.5, now: 2)
+    check("an untitled one after the app was back: a second look again", h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 2.5, now: 3) == .waits)
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    _ = h.look(watched(false), others: [other()], front: nil, on: true, input: nil, now: 1)
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 2)
+    _ = h.look(watched(false, window: 1), others: [], front: nil, on: true, input: nil, now: 3)
+    check("judged, back, another picked for a moment, picked again and left at once: judged anew",
+          h.look(watched(false), others: [other()], front: nil, on: true, input: 4, now: 5) == .follows(game, after: 1))
     // The words.
     check("the line of one followed", H.followsLine(app: "Slay the Spire 2", from: "Steam Helper", device: "Noah’s iPhone Duo", after: 1.46)
           == "Full screen: Slay the Spire 2 came forward in full screen over Steam Helper, 1.5 s after Noah’s iPhone Duo's input; it streams now.")
