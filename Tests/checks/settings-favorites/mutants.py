@@ -1,6 +1,7 @@
 """Mutants of iOSClient/SettingsFavorites.swift, SettingsSearch.swift, and of the panel's and the views' text (docs/settings-pane-plan.md,
-"Favorites"): each changes one of them in one place and must make the check (main.swift) fail.
-usage: mutants.py [NAME…]   only the mutants whose names begin so"""
+"Favorites"): each changes one of them in one place and must make the check (main.swift, or for RULES rules.py) fail.
+usage: mutants.py [NAME…]   only the mutants whose names begin so
+       mutants.py rules     only those of rules.py, the panel's text: nothing is compiled"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -72,9 +73,20 @@ MUTANTS = [
     ("G9 Add a Favorite half under the keyboard", P, "if addingFavorites, top != nil { DispatchQueue.main.async", "if false { DispatchQueue.main.async"),
     ("G8 every word found marked in a cut line", V, ".prefix(once ? 1 : .max)", ""),
 ]
+# The panel's text against rules.py: a switch that Settings draws and neither the search nor Favorites knows.
+RULES = [
+    ("R1 a switch written into its menu's group, as rows were until 2026-12-25", P, "        Rows {\n            one(.statsForNerds)\n        }\n",
+     "        Rows {\n            one(.statsForNerds)\n            RowDivider()\n            Toggle(isOn: $statsForNerds) { Text(\"Every Figure\") }.rowFrame()\n        }\n"),
+    ("R2 a setting's getter that control(_:) does not draw", P, "case .mute: return AnyView(muteControl)", "case .mute: return AnyView(EmptyView())"),
+    ("R3 a switch in a view of the file's own that no setting draws", P, "    var top: CGFloat = 6\n    var body: some View {\n",
+     "    var top: CGFloat = 6\n    var body: some View {\n        Toggle(\"Notes\", isOn: .constant(true))\n"),
+]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
 exe = os.path.join(OUT, "mutant")
-picked = [m for m in MUTANTS if len(sys.argv) < 2 or any(m[0].startswith(a) for a in sys.argv[1:])]
+text_only = sys.argv[1:] == ["rules"]
+named = lambda m: len(sys.argv) < 2 or any(m[0].startswith(a) for a in sys.argv[1:])
+picked = [] if text_only else [m for m in MUTANTS if named(m)]
+rules = [m for m in RULES if text_only or named(m)]
 caught = 0
 for name, which, old, new in picked:
     text = originals[which]
@@ -96,5 +108,18 @@ for name, which, old, new in picked:
         print(f"{name}: caught ({len(failed)} FAIL lines; first: {failed[0][:150] if failed else 'exit ' + str(r.returncode)})")
     else:
         print(f"{name}: SURVIVED")
-print(f"{caught} of {len(picked)} mutants caught")
-sys.exit(0 if caught == len(picked) else 1)
+for name, which, old, new in rules:
+    text = originals[which]
+    if text.count(old) != 1:
+        print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)"); continue
+    path = os.path.join(OUT, "mutant-" + os.path.basename(FILES[which]))
+    open(path, "w", encoding="utf-8").write(text.replace(old, new))
+    r = subprocess.run([sys.executable, os.path.join(SP, "rules.py"), path], capture_output=True, text=True)
+    failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+    if r.returncode == 1 and failed:
+        caught += 1
+        print(f"{name}: caught ({len(failed)} FAIL lines; first: {failed[0][:150]})")
+    else:
+        print(f"{name}: SURVIVED")
+print(f"{caught} of {len(picked) + len(rules)} mutants caught")
+sys.exit(0 if caught == len(picked) + len(rules) else 1)
