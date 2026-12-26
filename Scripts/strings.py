@@ -50,7 +50,8 @@ def english(path, key, entry):
 
 
 def rows(language):
-    """{(English, Key): row}: a sentence both apps say is one row. Plural forms are left to the catalog."""
+    """One row for each (Key, English): a sentence both apps say is one row, and a permission prompt that the two apps
+    word differently (Local Network) is two. Plural forms are left to the catalog."""
     table = {}
     for name, path, catalog in load():
         for key, entry in sorted(catalog["strings"].items()):
@@ -60,7 +61,7 @@ def rows(language):
             if unit and "stringUnit" not in unit:
                 continue
             said = unit.get("stringUnit", {})
-            row = table.setdefault(key, [english(path, key, entry), "", "", [], entry.get("comment", ""), key])
+            row = table.setdefault((key, english(path, key, entry)), [english(path, key, entry), "", "", [], entry.get("comment", ""), key])
             row[3].append(name)
             if said.get("value"):
                 row[1], row[2] = said["value"], STATES.get(said.get("state"), "")
@@ -83,26 +84,26 @@ def export(language):
 def take(language, path):
     with open(path, encoding="utf-8-sig", newline="") as f:
         table = list(csv.DictReader(f))
-    known = {r[5]: r[0] for r in rows(language)}
+    known = {(r[5], r[0]) for r in rows(language)}
     bad, new = [], {}
     for number, row in enumerate(table, 2):
         key, said, state = row["Key"], row["Translation"], row["State"].strip().lower()
         if not said.strip():
             continue
-        if key not in known:
-            bad.append(f"row {number}: the apps no longer say {key!r}")
-        elif placeholders(said) != placeholders(known[key]):
-            bad.append(f"row {number}: {known[key]!r} and {said!r} differ in their placeholders")
+        if (key, row["English"]) not in known:
+            bad.append(f"row {number}: the apps no longer say {row['English']!r}")
+        elif placeholders(said) != placeholders(row["English"]):
+            bad.append(f"row {number}: {row['English']!r} and {said!r} differ in their placeholders")
         elif state not in ("translated", "needs review", ""):
             bad.append(f"row {number}: the state is {state!r}, not \"translated\" or \"needs review\"")
         else:
-            new[key] = {"stringUnit": {"state": "translated" if state == "translated" else "needs_review", "value": said}}
+            new[(key, row["English"])] = {"stringUnit": {"state": "translated" if state == "translated" else "needs_review", "value": said}}
     if bad:
         print("Nothing was changed:\n" + "\n".join(bad), file=sys.stderr)
         return 1
     for _, path, catalog in load():
-        for key, unit in new.items():
-            if key in catalog["strings"]:
+        for (key, said_in_english), unit in new.items():
+            if key in catalog["strings"] and english(path, key, catalog["strings"][key]) == said_in_english:
                 catalog["strings"][key].setdefault("localizations", {})[language] = unit
         save(path, catalog)
     print(f"{language}: {len(new)} sentences. Now: Scripts/strings.py add {language} (a new language), Tests/checks/localization/run.sh")

@@ -49,6 +49,18 @@
             "state" : "translated",
             "value" : "ローカルネットワーク上のMacを探します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在本地网络中查找你的 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尋找區域網路中的 Mac。"
+          }
         }
       }
     },

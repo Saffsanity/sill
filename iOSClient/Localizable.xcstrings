@@ -89,6 +89,12 @@
             "state" : "translated",
             "value" : "と、トラックパッドとキーが使えます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，即可使用触控板和按键。"
+          }
         }
       }
     },
@@ -98,6 +104,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "には操作があります：閉じる、しまう、フルスクリーン、左右へ移動。上下にスワイプすると読み上げます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有这些操作：关闭、最小化、全屏幕、左移或右移。向上或向下轻扫即可听到。"
           }
         }
       }
@@ -138,6 +150,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "は設定のいちばん下にあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在设置的最下面。"
           }
         }
       }
@@ -195,6 +213,12 @@
             "state" : "translated",
             "value" : "には%@のAppが並びます。開いているAppをもう一度選ぶと、次のウインドウに切り替わります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 列出 %@ 上的 App。再次选择一个已打开的 App 可以切换到它的下一个窗口。"
+          }
         }
       }
     },
@@ -204,6 +228,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "には%@のAppが並びます：開いているAppをもう一度タップすると、次のウインドウに切り替わります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 列出 %@ 上的 App：再次轻点一个已打开的 App 可以切换到它的下一个窗口。"
           }
         }
       }
@@ -246,6 +276,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（トラックパッド上）で右クリック。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触控板即可右键点按。"
           }
         }
       }
@@ -377,6 +413,12 @@
             "state" : "translated",
             "value" : "は次のキーまでオンのままです：cmd、続けてCでコピーします。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按下后会保持到下一个键：先按 cmd 再按 C 即可拷贝。"
+          }
         }
       }
     },
@@ -396,6 +438,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（トラックパッド上）して、"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触控板，"
           }
         }
       }
@@ -487,6 +535,12 @@
             "state" : "translated",
             "value" : "で右クリック。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即可右键点按。"
+          }
         }
       }
     },
@@ -506,6 +560,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "でスクロール。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即可滚动。"
           }
         }
       }
@@ -546,6 +606,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "はマウスとして使えます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 可以当鼠标用。"
           }
         }
       }
@@ -599,6 +665,18 @@
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mbps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mbps"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Mbps"
@@ -678,6 +756,18 @@
             "state" : "translated",
             "value" : "%1$@と%2$@には、USBケーブルか非常に高速なWi‑Fiが必要です。映像が遅れる場合は下げてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@和%2$@需要 USB 线或非常快的 Wi‑Fi；如果画面卡顿，请调低一档。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」和「%@」需要 USB 連接線或非常快的 Wi‑Fi；畫面延遲時請調低畫質。"
+          }
         }
       }
     },
@@ -694,6 +784,12 @@
             "state" : "translated",
             "value" : "%1$@が別の鍵で応答したため、この%2$@は再接続しませんでした。タップして接続してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 用另一把密钥应答，所以这台 %2$@ 没有重新连接。轻点它来连接。"
+          }
         }
       }
     },
@@ -703,6 +799,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@から応答はありましたが、Sillがリモート接続を受け付けていません。Sillが開いていてリモートアクセスがオンになっているか確認してください。ポートを変更した場合は、一度自宅で接続してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 有应答，但那里的 Sill 不接受远程连接。请确认 Sill 已打开且“远程访问”已开启。如果你改过它的端口，请在家里连接一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已回應，但該處的 Sill 不接受遠端連線。請確認 Sill 已開啟且「遠端存取」已開啟。如果更改過連接埠，請在家中連線一次。"
           }
         }
       }
@@ -780,6 +888,18 @@
             "state" : "translated",
             "value" : "%@が接続を閉じました。Sillは可能になりしだい再接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 关闭了连接。Sill 会在可以时重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已關閉連線。Sill 會在可以連線時重新連線。"
+          }
         }
       }
     },
@@ -789,6 +909,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が接続を閉じました。タップしてもう一度試してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 关闭了连接。轻点它重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已關閉連線。點一下它以重試。"
           }
         }
       }
@@ -886,6 +1018,18 @@
             "state" : "translated",
             "value" : "%1$@が%2$@で応答しませんでした。自宅のインターネットアドレスが変わった場合は、一度自宅で接続して更新するか、Macでアドレス名を追加してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 在 %2$@ 没有应答。如果你家的互联网地址变了，请在家里连接一次来更新，或在 Mac 上添加一个地址名称。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 未在 %2$@ 回應。如果家中的網際網路位址已更改，請在家中連線一次以更新位址，或在 Mac 上加入一個網域名稱。"
+          }
         }
       }
     },
@@ -895,6 +1039,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が応答しませんでした。Sillが開いているか確認して、もう一度タップしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有应答。请确认它上面已打开 Sill，然后再轻点一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未回應。請確認它已開啟 Sill，然後再點一下它。"
           }
         }
       }
@@ -912,6 +1068,18 @@
             "state" : "translated",
             "value" : "%1$@が応答しませんでした。スリープ中か、Macの%2$@がオフになっている可能性があります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 没有应答。它可能在睡眠，或者 Mac 上的 %2$@ 已关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 未回應。它可能已進入睡眠，或 Mac 上的 %2$@ 未開啟。"
+          }
         }
       }
     },
@@ -921,6 +1089,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が応答しませんでした。スリープ中の可能性があります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有应答。它可能在睡眠。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未回應。它可能已進入睡眠。"
           }
         }
       }
@@ -932,6 +1112,12 @@
             "state" : "translated",
             "value" : "%@が応答しませんでした。メニューをもう一度開いてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有应答。请重新打开菜单。"
+          }
         }
       }
     },
@@ -941,6 +1127,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が応答しませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有应答。请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未回應。請重試。"
           }
         }
       }
@@ -973,6 +1171,18 @@
             "state" : "translated",
             "value" : "%@は自動ではコードを表示しませんでした。Macで、Sillメニューの「iPhoneまたはiPadとペアリング…」を選んでください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有自动显示配对码。请在 Mac 的 Sill 菜单中选择“配对 iPhone 或 iPad…”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有自動顯示配對碼。請在 Mac 的 Sill 選單中選擇「配對 iPhone 或 iPad⋯」。"
+          }
         }
       }
     },
@@ -988,6 +1198,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@はコードを表示しませんでした。Macで、Sillメニューの「iPhoneまたはiPadとペアリング…」を選んでから、もう一度%2$@をタップしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 没有显示配对码。请在 Mac 的 Sill 菜单中选择“配对 iPhone 或 iPad…”，然后再轻点 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 沒有顯示配對碼。請在 Mac 的 Sill 選單中選擇「配對 iPhone 或 iPad⋯」，然後再點一下 %2$@。"
           }
         }
       }
@@ -1009,6 +1231,18 @@
             "state" : "translated",
             "value" : "%@との接続が切れました。Macが戻ると再接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已断开连接。Mac 回来后会自动重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已中斷連線。Mac 恢復可用後會重新連線。"
+          }
         }
       }
     },
@@ -1018,6 +1252,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@との接続が切れました。Sillは接続できるようになりしだい再接続します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已断开连接。Sill 能联系上它时会重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已中斷連線。Sill 會在可以連上它時重新連線。"
           }
         }
       }
@@ -1076,6 +1322,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%2$@がペアリングしたあと、%1$@の鍵が変わりました。タップしてもう一度ペアリングしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %2$@ 配对之后，%1$@ 换了新的密钥。轻点它重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 的金鑰與這台 %2$@ 配對時不同。點一下它以重新配對。"
           }
         }
       }
@@ -1150,6 +1408,18 @@
             "state" : "translated",
             "value" : "%@はすでに8台のデバイスに配信しています。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已经在为 8 台设备提供服务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已在為 8 台裝置提供串流。"
+          }
         }
       }
     },
@@ -1171,6 +1441,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@はロックされています"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已锁定"
           }
         }
       }
@@ -1222,6 +1498,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@はロックされています。ウインドウを見るにはロックを解除してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已锁定。解锁后才能看到它的窗口。"
           }
         }
       }
@@ -1306,6 +1588,18 @@
             "state" : "translated",
             "value" : "%@を保存しました。タップして接続してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已存储。轻点它来连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已儲存。點一下它以連線。"
+          }
         }
       }
     },
@@ -1315,6 +1609,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@がコードを表示しています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 现在正在显示配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 現在已顯示配對碼。"
           }
         }
       }
@@ -1331,6 +1637,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@がコードを表示しています。この%2$@をそのコードに向けてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 正在显示配对码。用这台 %2$@ 对准它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已顯示配對碼。請用這台 %2$@ 對準它。"
           }
         }
       }
@@ -1395,6 +1713,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が応答しません。スリープ中の可能性があります。Sillは試し続けますが、タップするとすぐに試せます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有应答，可能在睡眠。Sill 会继续尝试，你也可以轻点它立即重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 未回應。它可能已進入睡眠。Sill 會繼續嘗試，也可以點一下它立即重試。"
           }
         }
       }
@@ -1472,6 +1802,18 @@
             "state" : "translated",
             "value" : "%@は今ペアリングを受け付けていません。まずMacで「iPhoneまたはiPadとペアリング…」を選んでください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 现在没有在配对。请先在你的 Mac 上选择“配对 iPhone 或 iPad…”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 目前未在配對。請先在 Mac 上選擇「配對 iPhone 或 iPad⋯」。"
+          }
         }
       }
     },
@@ -1481,6 +1823,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が応答していません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有响应。"
           }
         }
       }
@@ -1519,6 +1867,12 @@
             "state" : "translated",
             "value" : "%@は設定を変えませんでした"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 保留了它的设置"
+          }
         }
       }
     },
@@ -1546,6 +1900,18 @@
             "state" : "translated",
             "value" : "%1$@はペアリングなしでデバイスの接続を受け付けています。この%2$@を一度ペアリングしておけば、それが変わっても接続でき、リモートアクセスがオンのあいだは外出先から%3$@に接続できます。%4$@がコードを表示するので、この%5$@でスキャンしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 允许设备不配对就连接。把这台 %2$@ 配对一次，以后即使这一点改变也能继续连接，在“远程访问”开启时还能在不在家时连接 %3$@。%4$@ 会显示配对码，请用这台 %5$@ 扫描。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 允許裝置不經配對直接連線。將這台 %2$@ 配對一次，之後即使該設定改變，也能繼續連線；開啟「遠端存取」後，還能在外連上 %3$@。%4$@ 會顯示配對碼，請用這台 %5$@ 掃描。"
+          }
         }
       }
     },
@@ -1572,6 +1938,18 @@
             "state" : "translated",
             "value" : "この%2$@か%3$@で、%1$@がオフになっているようです。両方でオンにしてから、%4$@をタップしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %2$@ 或 %3$@ 上的 %1$@ 似乎未开启。请为两台设备都开启它，然后轻点 %4$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 %2$@ 或 %3$@ 上的 %1$@ 似乎未開啟。請將兩邊都開啟，然後點一下 %4$@。"
+          }
         }
       }
     },
@@ -1582,6 +1960,12 @@
             "state" : "translated",
             "value" : "毎秒%@メガビット"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mbps"
+          }
         }
       }
     },
@@ -1591,6 +1975,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のメニュー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 菜单"
           }
         }
       }
@@ -1625,6 +2015,18 @@
             "state" : "translated",
             "value" : "%1$@はこの%2$@を受け付けなくなりました。MacのSillの設定からもう一度ペアリングしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 不再接受这台 %2$@。请在 Mac 上 Sill 的设置中重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已不再接受這台 %2$@。請從 Mac 上 Sill 的「設定」重新配對。"
+          }
         }
       }
     },
@@ -1640,6 +2042,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@はデバイスにペアリングを求めるようになりました。タップしてこの%2$@をペアリングしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 现在要求设备先配对。轻点它来配对这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 現在要求裝置配對。點一下它以配對這台 %2$@。"
           }
         }
       }
@@ -1683,6 +2097,18 @@
             "state" : "translated",
             "value" : "%1$@がSillを終了しました。この%2$@は、戻ってきたら再接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 退出了 Sill。它回来后这台 %2$@ 会重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已結束 Sill。Sill 再次執行後，這台 %2$@ 會重新連線。"
+          }
         }
       }
     },
@@ -1699,6 +2125,18 @@
             "state" : "translated",
             "value" : "%1$@がこの%2$@を削除しました。タップしてもう一度ペアリングしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 移除了这台 %2$@。轻点它重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已移除這台 %2$@。點一下它以重新配對。"
+          }
         }
       }
     },
@@ -1714,6 +2152,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@がこの%2$@を削除しました。再び使うには、もう一度ペアリングしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 移除了这台 %2$@。要再次使用，请重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已移除這台 %2$@。請重新配對以再次使用。"
           }
         }
       }
@@ -1738,6 +2188,18 @@
             "state" : "translated",
             "value" : "%@のSillは古いバージョンです。接続するにはMacのSillをアップデートしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 运行的是旧版 Sill。请在 Mac 上更新 Sill 后再连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上的 Sill 版本較舊。請更新 Mac 上的 Sill 後再連線。"
+          }
         }
       }
     },
@@ -1747,6 +2209,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@秒"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 秒"
           }
         }
       }
@@ -1758,6 +2226,12 @@
             "state" : "translated",
             "value" : "%@秒"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 秒"
+          }
         }
       }
     },
@@ -1768,6 +2242,18 @@
             "state" : "translated",
             "value" : "%@はインターネットからの接続を受け付けなくなりました。VPN経由で接続してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已停止接受来自互联网的连接。请通过你的 VPN 连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已停止接受來自網際網路的連線。請透過 VPN 連線。"
+          }
         }
       }
     },
@@ -1777,6 +2263,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードが何度も間違っていたため、%@はペアリングを中止しました。新しいコードを得るには、Macで「iPhoneまたはiPadとペアリング…」を選んでください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 因错误配对码过多已停止配对。请在你的 Mac 上选择“配对 iPhone 或 iPad…”获取新的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 因配對碼錯誤次數過多而停止配對。請在 Mac 上選擇「配對 iPhone 或 iPad⋯」以取得新配對碼。"
           }
         }
       }
@@ -1793,6 +2291,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードが何度も間違っていたため、%1$@はペアリングを中止しました。Macで、Sillメニューの「iPhoneまたはiPadとペアリング…」を選んでから、もう一度%2$@をタップしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 因错误配对码过多已停止配对。请在 Mac 的 Sill 菜单中选择“配对 iPhone 或 iPad…”，然后再轻点 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 因配對碼錯誤次數過多而停止配對。請在 Mac 的 Sill 選單中選擇「配對 iPhone 或 iPad⋯」，然後再點一下 %2$@。"
           }
         }
       }
@@ -1842,6 +2352,12 @@
             "state" : "translated",
             "value" : "%@倍"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 倍"
+          }
         }
       }
     },
@@ -1851,6 +2367,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@がリモートアクセスをオフにしました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 关闭了“远程访问”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已關閉「遠端存取」。"
           }
         }
       }
@@ -1902,6 +2430,12 @@
             "state" : "translated",
             "value" : "%@のウインドウ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 窗口"
+          }
         }
       }
     },
@@ -1911,6 +2445,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のウインドウの操作"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 窗口操作"
           }
         }
       }
@@ -1928,6 +2468,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@のウインドウ：%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 窗口：%2$@"
           }
         }
       }
@@ -1979,6 +2525,12 @@
             "state" : "translated",
             "value" : "%1$@ — %2$lld Mbps"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$lld Mbps"
+          }
         }
       }
     },
@@ -2004,6 +2556,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@、リモート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，远程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，遠端"
           }
         }
       }
@@ -2045,6 +2609,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@、次のキーまで固定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，保持到下一个键"
           }
         }
       }
@@ -2092,6 +2662,18 @@
             "state" : "translated",
             "value" : "%@、未ペアリング"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，未配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，未配對"
+          }
         }
       }
     },
@@ -2117,6 +2699,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@、ステップ%2$lld/%3$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，第 %2$lld 步，共 %3$lld 步"
           }
         }
       }
@@ -2182,6 +2770,18 @@
             "state" : "translated",
             "value" : "%1$@のSillは古すぎて、この%2$@では使えません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 上的 Sill 太旧，不支持这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 上的 Sill 版本過舊，無法連接這台 %2$@。"
+          }
         }
       }
     },
@@ -2202,6 +2802,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のハードウェアエンコーダが使用中か応答しないため、当面は標準解像度で最大60 fpsでストリーミングします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的硬件编码器繁忙或没有响应，所以目前串流最高 60 fps，分辨率为“标准”。"
           }
         }
       }
@@ -2233,7 +2839,22 @@
         }
       }
     },
-    "%lld" : {},
+    "%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
     "%lld KB" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2387,6 +3008,12 @@
             "state" : "translated",
             "value" : "Mac上にあと%lld個"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 上还有 %lld 项"
+          }
         }
       }
     },
@@ -2458,6 +3085,12 @@
             "state" : "translated",
             "value" : "%lld個のウインドウ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个窗口"
+          }
         }
       }
     },
@@ -2489,6 +3122,12 @@
             "state" : "translated",
             "value" : "、外出先の品質、%@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，不在家时的画质，%@"
+          }
         }
       }
     },
@@ -2498,6 +3137,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "、接続：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，%@连接"
           }
         }
       }
@@ -2515,6 +3160,12 @@
             "state" : "translated",
             "value" : "、接続：%1$@、往復%2$lldミリ秒"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，%1$@连接，往返 %2$lld 毫秒"
+          }
         }
       }
     },
@@ -2524,6 +3175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "、自宅の品質、%@。自宅のデバイスが接続中のため"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，家中画质，%@，因为有一台在家的设备已连接"
           }
         }
       }
@@ -2626,6 +3283,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すると、ウインドウの移動やテキストの選択ができます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，即可移动窗口或选择文本。"
           }
         }
       }
@@ -2756,6 +3419,12 @@
             "state" : "translated",
             "value" : "1個のウインドウ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个窗口"
+          }
         }
       }
     },
@@ -2766,6 +3435,18 @@
             "state" : "needs_review",
             "value" : "100.101.102.103またはmac.example.net"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100.101.102.103 或 mac.example.net"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100.101.102.103 或 mac.example.net"
+          }
         }
       }
     },
@@ -2774,6 +3455,18 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "60 fps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 fps"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "60 fps"
           }
         }
@@ -2802,6 +3495,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードは12桁です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码是 12 位数字。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼為 12 位數字。"
           }
         }
       }
@@ -2851,6 +3556,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自宅のデバイスが接続中のため、%1$@は自宅の品質（%2$@）でストリーミングしています。ここで選んだ設定は、すべてのデバイスが外出先になると適用されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一台在家的设备已连接，所以 %1$@ 以家中画质 %2$@ 串流。所有设备都不在家时，才会使用你在这里选的画质。"
           }
         }
       }
@@ -3008,6 +3719,12 @@
             "state" : "translated",
             "value" : "iPadにつないだトラックパッドやマウスは、iPad自体の「ナチュラルなスクロール」設定に従います。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接到 iPad 的触控板或鼠标遵循它自己的“自然滚动”设置。"
+          }
         }
       }
     },
@@ -3051,6 +3768,12 @@
             "state" : "needs_review",
             "value" : "Aa"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aa"
+          }
         }
       }
     },
@@ -3091,6 +3814,18 @@
             "state" : "translated",
             "value" : "追加"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入"
+          }
         }
       }
     },
@@ -3101,6 +3836,18 @@
             "state" : "translated",
             "value" : "Macを追加"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 Mac"
+          }
         }
       }
     },
@@ -3110,6 +3857,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macを追加…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 Mac…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 Mac⋯"
           }
         }
       }
@@ -3205,6 +3964,18 @@
             "state" : "translated",
             "value" : "アドレス"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位址"
+          }
         }
       }
     },
@@ -3256,6 +4027,12 @@
             "state" : "translated",
             "value" : "すべてのApp"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有 App"
+          }
         }
       }
     },
@@ -3267,6 +4044,18 @@
             "state" : "translated",
             "value" : "システム設定で許可…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在系统设置中允许…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在系統設定中允許⋯"
+          }
         }
       }
     },
@@ -3277,6 +4066,18 @@
             "state" : "translated",
             "value" : "近くも探しています"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也在附近查找"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時搜尋附近的 Mac"
+          }
         }
       }
     },
@@ -3286,6 +4087,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wi‑Fiネットワークがなくても、ダイレクトワイヤレス接続をオンにしたMacを探します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也查找开启了“无线直连”、没有 Wi‑Fi 网络的 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時搜尋已開啟「無線直接連線」的 Mac，無需共用 Wi-Fi 網路。"
           }
         }
       }
@@ -3433,6 +4246,12 @@
             "state" : "translated",
             "value" : "別のユーザがこのMacの操作を始めました。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一位用户开始控制这台 Mac。"
+          }
         }
       }
     },
@@ -3444,6 +4263,12 @@
             "state" : "translated",
             "value" : "別のユーザがこのMacの操作を始めました。Sillでの画面共有を再開するには、あなたのアカウントにログインしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一位用户开始控制这台 Mac。请登录你的账户以重新启用 Sill 屏幕共享。"
+          }
         }
       }
     },
@@ -3453,6 +4278,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "アプリExposé"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用程序 Exposé"
           }
         }
       }
@@ -3472,6 +4303,12 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Apple Pencil"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Apple Pencil"
           }
         }
@@ -3504,12 +4341,24 @@
             "state" : "translated",
             "value" : "%@からストリーミングしているすべてのデバイスに適用されます。ストリーミングは一瞬再起動します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对所有从 %@ 串流的设备生效。串流会短暂重新开始。"
+          }
         }
       }
     },
     "Apps" : {
       "localizations" : {
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "App"
@@ -3605,6 +4454,18 @@
             "state" : "translated",
             "value" : "%@にコードを要求中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在向 %@ 请求配对码…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在向 %@ 要求配對碼⋯"
+          }
         }
       }
     },
@@ -3636,6 +4497,18 @@
             "state" : "translated",
             "value" : "利用可能"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以使用"
+          }
         }
       }
     },
@@ -3646,6 +4519,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウのストリーミング中に使えます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅适用于窗口。"
           }
         }
       }
@@ -3679,6 +4558,18 @@
             "state" : "translated",
             "value" : "外出先"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外時"
+          }
         }
       }
     },
@@ -3706,6 +4597,12 @@
             "state" : "translated",
             "value" : "外出先では、%1$@は%2$@でストリーミングします。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时，%1$@ 以 %2$@ 串流。"
+          }
         }
       }
     },
@@ -3721,6 +4618,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外出先では、%1$@はここで選んだ設定でストリーミングし、次回もそれを使います。自宅では%2$@に戻ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时，%1$@ 以你在这里选的画质串流，并在下次继续使用。在家时会恢复为 %2$@。"
           }
         }
       }
@@ -3738,6 +4641,18 @@
             "state" : "translated",
             "value" : "外出先では、Sillはインターネット経由（%2$@）で%1$@に接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时，Sill 通过互联网（%2$@）连接 %1$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外時，Sill 透過網際網路（%2$@）連上 %1$@。"
+          }
         }
       }
     },
@@ -3753,6 +4668,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外出先では、Sillは%2$@経由（%3$@）で%1$@に接続します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时，Sill 通过 %2$@（%3$@）连接 %1$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外時，Sill 透過 %2$@（%3$@）連上 %1$@。"
           }
         }
       }
@@ -3770,6 +4697,18 @@
             "state" : "translated",
             "value" : "外出先では、SillはVPN経由（%2$@）で%1$@に接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时，Sill 通过你的 VPN（%2$@）连接 %1$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外時，Sill 透過 VPN（%2$@）連上 %1$@。"
+          }
         }
       }
     },
@@ -3779,6 +4718,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外出先では、SillはVPNまたはインターネット経由で%@に接続します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家时，Sill 通过你的 VPN 或互联网连接 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外時，Sill 透過 VPN 或網際網路連上 %@。"
           }
         }
       }
@@ -3816,6 +4767,12 @@
             "state" : "translated",
             "value" : "外出先：%@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在家：%@"
+          }
         }
       }
     },
@@ -3837,6 +4794,18 @@
             "state" : "translated",
             "value" : "バランス"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "均衡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanced"
+          }
         }
       }
     },
@@ -3846,6 +4815,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "バーの下：キーの列、その下にトラックパッド。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "栏下方：一行按键，然后是触控板。"
           }
         }
       }
@@ -3857,6 +4832,12 @@
             "state" : "translated",
             "value" : "ベータ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版"
+          }
         }
       }
     },
@@ -3867,6 +4848,12 @@
             "state" : "translated",
             "value" : "ベータ版。ストリーミング中のサウンドは接続中のすべてのデバイスで聞こえ、%@でも引き続き再生されます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版。所有已连接的设备都会听到正在串流的声音，%@ 也会继续播放。"
+          }
         }
       }
     },
@@ -3876,6 +4863,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ベータ版。オンにすると、ストリーミング中のサウンドが接続中のすべてのデバイスで聞こえます。%@でも引き続き再生されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版。打开后，所有已连接的设备都能听到正在串流的声音；%@ 也会继续播放。"
           }
         }
       }
@@ -3892,6 +4885,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ベータ版。この%2$@でサウンドを聞くには、%1$@のSillをアップデートしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版。在 %1$@ 上更新 Sill，就能在这台 %2$@ 上听到它的声音。"
           }
         }
       }
@@ -4028,6 +5027,18 @@
             "state" : "translated",
             "value" : "カメラ。%@のコードに向けてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机。请对准 %@ 上的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相機。請對準 %@ 上的配對碼。"
+          }
         }
       }
     },
@@ -4038,6 +5049,18 @@
             "state" : "translated",
             "value" : "カメラ。Macのコードに向けてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相机。请对准你 Mac 上的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相機。請對準 Mac 上的配對碼。"
+          }
         }
       }
     },
@@ -4047,6 +5070,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キャンセル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
           }
         }
       }
@@ -4216,6 +5251,12 @@
             "state" : "translated",
             "value" : "%@で、またはその近くのデバイスから変更してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 %@ 上更改，或从它附近的设备更改。"
+          }
         }
       }
     },
@@ -4225,6 +5266,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@で、またはそのMacとペアリングしたデバイスから変更してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 %@ 上更改，或从与它配对的设备更改。"
           }
         }
       }
@@ -4333,6 +5380,18 @@
             "state" : "translated",
             "value" : "システム設定で「許可」をクリックしてください：macOSがSillについて一度確認したあと「プライバシーとセキュリティ」が開くので、「他のAppからのペースト」でSillを「許可」にしてください。デバイスから「ペースト」で送られたものは引き続き届きます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按“在系统设置中允许”：macOS 会先询问一次，随后打开“隐私与安全性”，请在“从其他App粘贴”中将 Sill 设为“允许”。设备通过“粘贴”发送的内容仍会送达。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
+          }
         }
       }
     },
@@ -4344,6 +5403,18 @@
             "state" : "translated",
             "value" : "閉じる"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
+          }
         }
       }
     },
@@ -4354,6 +5425,12 @@
             "state" : "translated",
             "value" : "設定を閉じる"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭设置"
+          }
         }
       }
     },
@@ -4363,6 +5440,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appの一覧を閉じる"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭 App 列表"
           }
         }
       }
@@ -4384,6 +5467,12 @@
             "state" : "translated",
             "value" : "ウインドウを閉じる"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭窗口"
+          }
         }
       }
     },
@@ -4403,6 +5492,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼"
           }
         }
       }
@@ -4425,6 +5526,12 @@
             "state" : "needs_review",
             "value" : "Command"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command"
+          }
         }
       }
     },
@@ -4444,6 +5551,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Command、Option、Control、Shiftは次のキーまでオンのままです：Command、続けてCでコピーします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command、Option、Control 和 Shift 按下后会保持到下一个键：先按 Command 再按 C 即可拷贝。"
           }
         }
       }
@@ -4475,6 +5588,18 @@
             "state" : "translated",
             "value" : "接続"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線"
+          }
         }
       }
     },
@@ -4485,6 +5610,18 @@
             "state" : "translated",
             "value" : "リモートで接続"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遠端連線"
+          }
         }
       }
     },
@@ -4494,6 +5631,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macに接続"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接到 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連接 Mac"
           }
         }
       }
@@ -4515,6 +5664,12 @@
             "state" : "translated",
             "value" : "接続：%@。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已%@连接。"
+          }
         }
       }
     },
@@ -4531,6 +5686,12 @@
             "state" : "translated",
             "value" : "接続：%1$@ · %2$@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已%1$@连接 · %2$@"
+          }
         }
       }
     },
@@ -4540,6 +5701,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@に接続済み"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接到 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連接 %@"
           }
         }
       }
@@ -4562,6 +5735,18 @@
             "state" : "translated",
             "value" : "%@に直接接続中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在直接连接到 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在直接連接 %@⋯"
+          }
         }
       }
     },
@@ -4572,6 +5757,18 @@
             "state" : "translated",
             "value" : "%@にリモートで接続中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在远程连接到 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在遠端連接 %@⋯"
+          }
         }
       }
     },
@@ -4581,6 +5778,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@に接続中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接到 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在連接 %@⋯"
           }
         }
       }
@@ -4623,6 +5832,18 @@
             "state" : "translated",
             "value" : "VPNまたはインターネット経由で接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过你的 VPN 或互联网连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 VPN 或網際網路連線。"
+          }
         }
       }
     },
@@ -4633,6 +5854,18 @@
             "state" : "translated",
             "value" : "共通のWi‑Fiネットワークなしで接続"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需共享的 Wi‑Fi 网络即可连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需共用 Wi-Fi 網路即可連線"
+          }
         }
       }
     },
@@ -4642,6 +5875,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ペアリングなしで接続：%@はどのデバイスも受け入れます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需配对即可连接：%@ 允许任何设备接入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需配對即可連線：%@ 允許任何裝置連線。"
           }
         }
       }
@@ -4661,6 +5906,12 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Control"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Control"
           }
         }
@@ -4704,6 +5955,18 @@
             "state" : "translated",
             "value" : "コピーしました"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拷貝"
+          }
         }
       }
     },
@@ -4724,6 +5987,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コピー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝"
           }
         }
       }
@@ -4771,6 +6046,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@を選べませんでした。%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法选择“%1$@”。%2$@"
           }
         }
       }
@@ -4824,6 +6105,18 @@
             "state" : "translated",
             "value" : "カスタム — %@ Mbps"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义 — %@ Mbps"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂 — %@ Mbps"
+          }
         }
       }
     },
@@ -4855,6 +6148,12 @@
             "state" : "translated",
             "value" : "デスクトップ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面"
+          }
         }
       }
     },
@@ -4875,6 +6174,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "デバイス"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裝置"
           }
         }
       }
@@ -4907,6 +6218,12 @@
             "state" : "translated",
             "value" : "%@に届きませんでした。もう一度「ペースト」をお試しください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有送达 %@。请再试一次“粘贴”。"
+          }
         }
       }
     },
@@ -4916,6 +6233,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ダイレクト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直连"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接連線"
           }
         }
       }
@@ -4958,6 +6287,18 @@
             "state" : "translated",
             "value" : "ダイレクトワイヤレス接続"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无线直连"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無線直接連線"
+          }
         }
       }
     },
@@ -4967,6 +6308,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接続解除"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中斷連線"
           }
         }
       }
@@ -4978,6 +6331,18 @@
             "state" : "translated",
             "value" : "%@との接続を解除"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开与 %@ 的连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中斷與 %@ 的連線"
+          }
         }
       }
     },
@@ -4988,6 +6353,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "閉じる"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忽略"
           }
         }
       }
@@ -5077,6 +6448,18 @@
             "state" : "translated",
             "value" : "完了"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
         }
       }
     },
@@ -5107,6 +6490,12 @@
             "state" : "translated",
             "value" : "下矢印"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下箭头"
+          }
         }
       }
     },
@@ -5128,6 +6517,12 @@
             "state" : "translated",
             "value" : "ドラッグ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖移"
+          }
         }
       }
     },
@@ -5138,6 +6533,12 @@
             "state" : "translated",
             "value" : "ドラッグでポインタを移動。タップでクリック、2本指でスクロール。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖移以移动指针。轻点即可点按，双指可滚动。"
+          }
         }
       }
     },
@@ -5147,6 +6548,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "各ウインドウ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个窗口"
           }
         }
       }
@@ -5169,6 +6576,18 @@
             "state" : "translated",
             "value" : "省データ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efficient"
+          }
         }
       }
     },
@@ -5189,6 +6608,12 @@
             "state" : "translated",
             "value" : "ツアーを終了します。設定の「ツアーを見る」でもう一度見られます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束导览。在设置里点“查看导览”可以再看一遍。"
+          }
         }
       }
     },
@@ -5198,6 +6623,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードを入力"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改为输入配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改為輸入配對碼"
           }
         }
       }
@@ -5219,6 +6656,18 @@
             "state" : "translated",
             "value" : "%@のコードを入力"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入 %@ 上的配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入 %@ 上的配對碼"
+          }
         }
       }
     },
@@ -5228,6 +6677,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "esc"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc"
           }
         }
       }
@@ -5320,6 +6775,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最高"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extreme"
           }
         }
       }
@@ -5517,6 +6984,18 @@
             "state" : "translated",
             "value" : "%@を削除"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘记 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘記 %@"
+          }
         }
       }
     },
@@ -5533,6 +7012,18 @@
             "state" : "translated",
             "value" : "%1$@を削除しました。MacのSillの設定で削除するまで、Mac側にはこの%2$@が残ります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忘记 %1$@。在你从 Mac 上 Sill 的设置中移除之前，它仍会列出这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忘記 %1$@。在 Mac 上 Sill 的「設定」中移除這台 %2$@ 之前，它仍會列出此裝置。"
+          }
         }
       }
     },
@@ -5543,6 +7034,12 @@
             "state" : "translated",
             "value" : "4本指のスワイプとMagic Keyboardのトラックパッドのジェスチャは、iPadOSで使われます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四指轻扫和妙控键盘触控板的手势仍由 iPadOS 处理。"
+          }
         }
       }
     },
@@ -5552,6 +7049,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フレームレート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帧率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影格率"
           }
         }
       }
@@ -5583,6 +7092,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フルスクリーン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全屏幕"
           }
         }
       }
@@ -5624,6 +7139,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フルスクリーン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全屏幕"
           }
         }
       }
@@ -5674,6 +7195,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@で入手"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往 %@ 获取"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往 %@ 取得"
           }
         }
       }
@@ -5767,6 +7300,18 @@
             "state" : "translated",
             "value" : "グループ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分组"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組"
+          }
         }
       }
     },
@@ -5776,6 +7321,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "グループ：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分组：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組：%@"
           }
         }
       }
@@ -5882,6 +7439,12 @@
             "state" : "translated",
             "value" : "キーボードを隠す"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏键盘"
+          }
         }
       }
     },
@@ -5933,6 +7496,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "高"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
           }
         }
       }
@@ -5994,6 +7569,12 @@
             "state" : "translated",
             "value" : "長押しでウインドウのコントロールを表示"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住以显示窗口控制"
+          }
         }
       }
     },
@@ -6004,6 +7585,12 @@
             "state" : "translated",
             "value" : "長押しでウインドウのコントロールを表示"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住以显示窗口控制"
+          }
         }
       }
     },
@@ -6013,6 +7600,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を縦向きに持つ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把 %@ 竖过来"
           }
         }
       }
@@ -6034,6 +7627,12 @@
             "state" : "translated",
             "value" : "自宅"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "家"
+          }
         }
       }
     },
@@ -6043,6 +7642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自宅の品質：%@（自宅のデバイスが接続中）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "家中画质：%@（有一台在家的设备已连接）"
           }
         }
       }
@@ -6083,6 +7688,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウのサムネールを押さえてから、閉じる・しまう・フルスクリーンのコントロールが表示され、別の場所にドラッグできるようになるまでの時間。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住窗口缩略图多久后出现关闭、最小化和全屏幕控制，以及多久后可以把它拖到别的位置。"
           }
         }
       }
@@ -6151,6 +7762,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここでコピーした画像は、受け取れるiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里复制的图片会发送到允许接收的 iPhone 和 iPad。每张上限为 8 MB，远程连接时为 2 MB，较大的图片会缩小。设备通过“粘贴”发送的图片会存入这台 Mac 的剪贴板。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。裝置用「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
           }
         }
       }
@@ -6268,6 +7891,18 @@
             "state" : "translated",
             "value" : "画像も含める"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包括图片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含影像"
+          }
         }
       }
     },
@@ -6278,6 +7913,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "インターネット"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互联网"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網際網路"
           }
         }
       }
@@ -6378,6 +8025,12 @@
             "state" : "translated",
             "value" : "ロックが解除されると、ウインドウが戻ります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁后它的窗口就会回来。"
+          }
         }
       }
     },
@@ -6464,6 +8117,12 @@
             "state" : "translated",
             "value" : "キーボード"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "键盘"
+          }
         }
       }
     },
@@ -6514,6 +8173,12 @@
             "state" : "translated",
             "value" : "キーとトラックパッド"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按键和触控板"
+          }
         }
       }
     },
@@ -6559,6 +8224,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "大きい映像"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更大的画面"
           }
         }
       }
@@ -6609,6 +8280,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "左矢印"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左箭头"
           }
         }
       }
@@ -6715,6 +8392,12 @@
             "state" : "translated",
             "value" : "設定を読み込み中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在载入设置…"
+          }
         }
       }
     },
@@ -6736,6 +8419,12 @@
             "state" : "translated",
             "value" : "Sillでの画面共有を再開するには、あなたのアカウントにログインしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请登录你的账户以重新启用 Sill 屏幕共享。"
+          }
         }
       }
     },
@@ -6756,6 +8445,18 @@
             "state" : "translated",
             "value" : "このネットワーク上のMacを探しています"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在此网络上查找 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在搜尋此網路中的 Mac"
+          }
         }
       }
     },
@@ -6765,6 +8466,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このネットワーク上と近くのMacを探しています"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在此网络及附近查找 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在搜尋此網路中及附近的 Mac"
           }
         }
       }
@@ -6776,6 +8489,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "低"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
           }
         }
       }
@@ -6803,6 +8528,12 @@
             "state" : "translated",
             "value" : "低電力モードのため、この%1$@は%2$lld fpsに制限されています。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低电量模式将这台 %1$@ 限制在 %2$lld fps。"
+          }
         }
       }
     },
@@ -6812,6 +8543,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@の負荷が高いときに遅延を抑えます。映像は少し柔らかくなります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 繁忙时延迟更低，但画面更柔和。"
           }
         }
       }
@@ -6914,6 +8651,12 @@
             "state" : "translated",
             "value" : "メニュー"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "菜单"
+          }
         }
       }
     },
@@ -6935,6 +8678,18 @@
             "state" : "translated",
             "value" : "しまう"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最小化"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮到最小"
+          }
         }
       }
     },
@@ -6945,6 +8700,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウをしまう"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最小化窗口"
           }
         }
       }
@@ -6986,6 +8747,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Mission Control"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调度中心"
           }
         }
       }
@@ -7055,6 +8822,12 @@
             "state" : "translated",
             "value" : "左へ移動"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左移"
+          }
         }
       }
     },
@@ -7064,6 +8837,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右へ移動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右移"
           }
         }
       }
@@ -7086,6 +8865,12 @@
             "state" : "translated",
             "value" : "消音"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "静音"
+          }
         }
       }
     },
@@ -7102,6 +8887,12 @@
             "state" : "translated",
             "value" : "消音すると、この%1$@でだけ聞こえなくなります。%2$@は送信と再生を続けます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“静音”只让这台 %1$@ 不出声；%2$@ 会继续发送和播放声音。"
+          }
         }
       }
     },
@@ -7112,6 +8903,12 @@
             "state" : "translated",
             "value" : "%@のサウンドを消音"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 %@ 的声音静音"
+          }
         }
       }
     },
@@ -7121,6 +8918,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名稱"
           }
         }
       }
@@ -7143,6 +8952,18 @@
             "state" : "translated",
             "value" : "Macに無料のSill Appが必要です。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要在你的 Mac 上安装免费的 Sill App。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要在 Mac 上安裝免費的 Sill App。"
+          }
         }
       }
     },
@@ -7164,6 +8985,18 @@
             "state" : "translated",
             "value" : "新規グループ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建分组"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增群組"
+          }
         }
       }
     },
@@ -7174,6 +9007,18 @@
             "state" : "translated",
             "value" : "新規グループ…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建分组…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增群組⋯"
+          }
         }
       }
     },
@@ -7183,6 +9028,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次へ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
           }
         }
       }
@@ -7237,6 +9088,12 @@
             "state" : "translated",
             "value" : "項目なし"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有项目"
+          }
         }
       }
     },
@@ -7286,6 +9143,18 @@
             "state" : "translated",
             "value" : "なし"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無"
+          }
         }
       }
     },
@@ -7295,6 +9164,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接続されていません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接。"
           }
         }
       }
@@ -7317,6 +9192,18 @@
             "state" : "translated",
             "value" : "未ペアリング"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未配對"
+          }
         }
       }
     },
@@ -7326,6 +9213,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ストリーミングしていません"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未在串流"
           }
         }
       }
@@ -7357,6 +9250,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@で応答がありませんでした。アドレスと、MacでSillが開いているかを確認してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有任何应答。请检查地址，并确认你的 Mac 上已打开 Sill。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有回應。請檢查位址，並確認 Mac 上的 Sill 已開啟。"
           }
         }
       }
@@ -7439,6 +9344,12 @@
             "state" : "translated",
             "value" : "オフのあいだは、この%1$@と%2$@のあいだでコピーした内容はやり取りされません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭时，这台 %1$@ 和 %2$@ 之间不会互通任何拷贝的内容。"
+          }
         }
       }
     },
@@ -7469,6 +9380,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オフ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉"
           }
         }
       }
@@ -7518,6 +9441,12 @@
             "state" : "translated",
             "value" : "横向きにすると、Sillにキーとトラックパッドが加わります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "横过来时，Sill 会加上按键和触控板。"
+          }
         }
       }
     },
@@ -7548,6 +9477,12 @@
             "state" : "translated",
             "value" : "仮想ディスプレイ上"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在虚拟显示器上"
+          }
         }
       }
     },
@@ -7557,6 +9492,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macで、Sillメニューの「iPhoneまたはiPadとペアリング…」を選んでから、この%@をコードに向けてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在你 Mac 的 Sill 菜单中选择“配对 iPhone 或 iPad…”，然后用这台 %@ 对准配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在 Mac 的 Sill 選單中選擇「配對 iPhone 或 iPad⋯」，然後用這台 %@ 對準配對碼。"
           }
         }
       }
@@ -7633,6 +9580,18 @@
             "state" : "translated",
             "value" : "ペアリングには、自分のMacが表示したコードだけを使ってください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只与你自己的 Mac 显示的配对码配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請僅使用你自己 Mac 上顯示的配對碼進行配對。"
+          }
         }
       }
     },
@@ -7671,6 +9630,18 @@
             "state" : "translated",
             "value" : "設定を開く"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟設定"
+          }
         }
       }
     },
@@ -7680,6 +9651,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MacでSpotlightを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上打开聚焦搜索"
           }
         }
       }
@@ -7691,6 +9668,12 @@
             "state" : "translated",
             "value" : "今すぐ開く"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开"
+          }
         }
       }
     },
@@ -7700,6 +9683,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appの一覧を開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 App 列表"
           }
         }
       }
@@ -7731,6 +9720,18 @@
             "state" : "translated",
             "value" : "App Storeを開きます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 App Store。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 App Store。"
+          }
         }
       }
     },
@@ -7739,6 +9740,12 @@
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Option"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Option"
           }
         }
@@ -7771,6 +9778,12 @@
             "state" : "translated",
             "value" : "その他"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他"
+          }
         }
       }
     },
@@ -7791,6 +9804,18 @@
             "state" : "translated",
             "value" : "ペアリング"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對"
+          }
         }
       }
     },
@@ -7800,6 +9825,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%@をペアリング…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对这台 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對這台 %@⋯"
           }
         }
       }
@@ -7817,6 +9854,18 @@
             "state" : "translated",
             "value" : "一度ペアリングすると、VPNまたはインターネット経由で%1$@に接続できます。%2$@がコードを表示するので、この%3$@でスキャンしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对一次，就能通过你的 VPN 或互联网连接 %1$@。%2$@ 会显示配对码，请用这台 %3$@ 扫描。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對一次，即可透過 VPN 或網際網路連上 %1$@。%2$@ 會顯示配對碼，請用這台 %3$@ 掃描。"
+          }
         }
       }
     },
@@ -7826,6 +9875,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一度ペアリングすれば、SillはVPNまたはインターネット経由で、どこからでもMacに接続できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对一次后，Sill 就能在任何地方通过你的 VPN 或互联网连接你的 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對一次，Sill 即可透過 VPN 或網際網路從任何地方連上你的 Mac。"
           }
         }
       }
@@ -7903,6 +9964,18 @@
             "state" : "translated",
             "value" : "%@とペアリング"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与 %@ 配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與 %@ 配對"
+          }
         }
       }
     },
@@ -7918,6 +9991,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%2$@の%1$@とペアリングしますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要与位于 %2$@ 的 %1$@ 配对吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要與 %2$@ 上的 %1$@ 配對嗎？"
           }
         }
       }
@@ -7940,6 +10025,18 @@
             "state" : "translated",
             "value" : "ペアリング済み"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已配對"
+          }
         }
       }
     },
@@ -7949,6 +10046,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ケーブルで%@とペアリングしました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过线缆与 %@ 配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已透過傳輸線與 %@ 配對。"
           }
         }
       }
@@ -7960,6 +10069,18 @@
             "state" : "translated",
             "value" : "%@とペアリングしました。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已与 %@ 配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已與 %@ 配對。"
+          }
         }
       }
     },
@@ -7969,6 +10090,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ペアリングが完了しませんでした：%@がコードを知っていることを示せませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对未完成：%@ 无法证明它知道这个配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對未完成：%@ 無法證明它持有配對碼。"
           }
         }
       }
@@ -7980,6 +10113,18 @@
             "state" : "translated",
             "value" : "ペアリングが完了しませんでした：%@がコードを知っていることを示せませんでした。タップしてもう一度試してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对未完成：%@ 无法证明它知道这个配对码。轻点它重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對未完成：%@ 無法證明它持有配對碼。點一下它以重試。"
+          }
         }
       }
     },
@@ -7989,6 +10134,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ペアリングが完了しませんでした：%@のMacがコードを知っていることを示せませんでした。Macと同じネットワークからペアリングするか、代わりにコードをスキャンしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对未完成：位于 %@ 的 Mac 无法证明它知道这个配对码。请在和你的 Mac 相同的网络下配对，或改为扫描配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對未完成：%@ 上的 Mac 無法證明它持有配對碼。請連接與 Mac 相同的網路進行配對，或改為掃描配對碼。"
           }
         }
       }
@@ -8000,6 +10157,18 @@
             "state" : "translated",
             "value" : "ケーブルで%@とペアリング中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过线缆与 %@ 配对…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過傳輸線與 %@ 配對⋯"
+          }
         }
       }
     },
@@ -8009,6 +10178,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@とペアリング中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在与 %@ 配对…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在與 %@ 配對⋯"
           }
         }
       }
@@ -8020,6 +10201,18 @@
             "state" : "translated",
             "value" : "USBケーブルでペアリングしてから接続します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 USB 线配对，然后连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 USB 傳輸線配對，然後連線。"
+          }
         }
       }
     },
@@ -8030,6 +10223,18 @@
             "state" : "translated",
             "value" : "この%@をMacとペアリングして、外出先から接続できるようにします。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这台 %@ 与一台 Mac 配对，这样不在家时也能连接它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將這台 %@ 與 Mac 配對，以便在外時連上 Mac。"
+          }
         }
       }
     },
@@ -8039,6 +10244,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@が表示するコードでペアリングしてから接続します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 %@ 显示的配对码配对，然后连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 %@ 顯示的配對碼配對，然後連線。"
           }
         }
       }
@@ -8061,6 +10278,12 @@
             "state" : "translated",
             "value" : "%@でペースト"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上粘贴"
+          }
         }
       }
     },
@@ -8072,6 +10295,12 @@
             "state" : "translated",
             "value" : "%@ですぐにペースト"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即在 %@ 上粘贴"
+          }
         }
       }
     },
@@ -8082,6 +10311,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@でペースト」はバーの近くにあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以在 %@ 上粘贴了，就在栏旁边。"
           }
         }
       }
@@ -8111,6 +10346,12 @@
             "state" : "translated",
             "value" : "%1$@でペースト。この%2$@でコピーしたテキストを、%3$@のカーソル位置にペーストします。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %1$@ 上粘贴。把你在这台 %2$@ 上拷贝的文本粘贴到 %3$@ 的光标处。"
+          }
         }
       }
     },
@@ -8139,6 +10380,12 @@
             "state" : "translated",
             "value" : "%1$@でペースト。この%2$@でコピーしたテキストを%3$@のクリップボードに送ります。そのあと、そちらでCommand-Vを押してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %1$@ 上粘贴。把你在这台 %2$@ 上拷贝的文本发送到 %3$@ 的剪贴板，然后在那里按 Command-V。"
+          }
         }
       }
     },
@@ -8149,6 +10396,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@でペーストしました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 %@ 上粘贴。"
           }
         }
       }
@@ -8177,6 +10430,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%1$@でコピーしたテキストを、%2$@のカーソル位置にペーストします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把你在这台 %1$@ 上拷贝的文本粘贴到 %2$@ 的光标处。"
           }
         }
       }
@@ -8208,6 +10467,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "個人"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人"
           }
         }
       }
@@ -8268,6 +10533,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ピンチ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捏合"
           }
         }
       }
@@ -8336,6 +10607,18 @@
             "state" : "translated",
             "value" : "%@のコードに向ける"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对准 %@ 上的配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對準 %@ 上的配對碼"
+          }
         }
       }
     },
@@ -8345,6 +10628,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macのコードに向ける"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对准你 Mac 上的配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對準 Mac 上的配對碼"
           }
         }
       }
@@ -8367,6 +10662,12 @@
             "state" : "translated",
             "value" : "エンコード速度を優先"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优先编码速度"
+          }
         }
       }
     },
@@ -8376,6 +10677,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プライバシーポリシー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱私權政策"
           }
         }
       }
@@ -8388,6 +10701,18 @@
             "state" : "translated",
             "value" : "プロ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专业"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro"
+          }
         }
       }
     },
@@ -8398,6 +10723,18 @@
             "state" : "translated",
             "value" : "品質"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画质"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫質"
+          }
         }
       }
     },
@@ -8407,6 +10744,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "品質は60 fpsあたりの値で、120 fpsのストリームにはその2倍が割り当てられます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画质按 60 fps 计算；120 fps 的串流会得到两倍。"
           }
         }
       }
@@ -8513,6 +10856,18 @@
             "state" : "translated",
             "value" : "%@に直接再接続中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新直接连接到 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在直接重新連接 %@⋯"
+          }
         }
       }
     },
@@ -8523,6 +10878,18 @@
             "state" : "translated",
             "value" : "%@にリモートで再接続中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新远程连接到 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在遠端重新連接 %@⋯"
+          }
         }
       }
     },
@@ -8532,6 +10899,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@に再接続中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新连接到 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新連接 %@⋯"
           }
         }
       }
@@ -8639,6 +11018,18 @@
             "state" : "translated",
             "value" : "リモート"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遠端"
+          }
         }
       }
     },
@@ -8659,6 +11050,18 @@
             "state" : "translated",
             "value" : "プレビュー画像を削除"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除预览图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除預覽圖片"
+          }
         }
       }
     },
@@ -8678,6 +11081,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%以降の部分を削除してください：そのままではこのネットワークでしか使えません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请删除 % 之后的部分：它只在此网络中有效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請移除 % 之後的部分：那只在這個網路內有效。"
           }
         }
       }
@@ -8719,6 +11134,18 @@
             "state" : "translated",
             "value" : "解像度"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分辨率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解析度"
+          }
         }
       }
     },
@@ -8751,6 +11178,18 @@
             "state" : "needs_review",
             "value" : "Retina"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retina"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retina"
+          }
         }
       }
     },
@@ -8770,6 +11209,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "スクロールを反転"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反向滚动"
           }
         }
       }
@@ -8800,6 +11245,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右矢印"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右箭头"
           }
         }
       }
@@ -8879,6 +11330,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存"
           }
         }
       }
@@ -9030,6 +11493,18 @@
             "state" : "translated",
             "value" : "コードをスキャン"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改为扫描配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改為掃描配對碼"
+          }
         }
       }
     },
@@ -9040,6 +11515,18 @@
             "state" : "translated",
             "value" : "%@のコードをスキャン"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描 %@ 上的配对码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描 %@ 上的配對碼"
+          }
         }
       }
     },
@@ -9049,6 +11536,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "近くを検索"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索附近"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋附近"
           }
         }
       }
@@ -9070,6 +11569,12 @@
             "state" : "translated",
             "value" : "%@のAppを検索"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上搜索 App"
+          }
         }
       }
     },
@@ -9079,6 +11584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このMacのAppを検索"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这台 Mac 上搜索 App"
           }
         }
       }
@@ -9111,6 +11622,12 @@
             "state" : "translated",
             "value" : "オーディオを送信"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传送声音"
+          }
         }
       }
     },
@@ -9120,6 +11637,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オーディオを送信、ベータ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传送声音，测试版"
           }
         }
       }
@@ -9309,6 +11832,12 @@
             "state" : "translated",
             "value" : "この%1$@でコピーしたテキストを%2$@のクリップボードに送ります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把你在这台 %1$@ 上拷贝的文本发送到 %2$@ 的剪贴板。"
+          }
         }
       }
     },
@@ -9337,6 +11866,12 @@
             "state" : "translated",
             "value" : "%@のクリップボードに送りました。そちらでCommand-Vを押してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送到 %@ 的剪贴板。请在那里按 Command-V。"
+          }
         }
       }
     },
@@ -9347,6 +11882,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のクリップボードに送りました。そちらで⌘Vを押してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送到 %@ 的剪贴板。请在那里按 ⌘V。"
           }
         }
       }
@@ -9366,6 +11907,18 @@
             "state" : "translated",
             "value" : ""
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
         }
       }
     },
@@ -9376,6 +11929,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「プライバシーとセキュリティ」の「他のAppからのペースト」で、Sillを「許可」にしてください。デバイスから「ペースト」で送られたものは引き続き届きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“隐私与安全性”的“从其他App粘贴”中将 Sill 设为“允许”。设备通过“粘贴”发送的内容仍会送达。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「隱私權與安全性」的「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -9424,6 +11989,12 @@
             "state" : "translated",
             "value" : "設定"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
         }
       }
     },
@@ -9434,6 +12005,12 @@
             "state" : "translated",
             "value" : "%@の設定"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的设置"
+          }
         }
       }
     },
@@ -9443,6 +12020,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macの設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 的设置"
           }
         }
       }
@@ -9495,6 +12078,12 @@
             "state" : "translated",
             "value" : "クリップボードを共有"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享剪贴板"
+          }
         }
       }
     },
@@ -9527,6 +12116,12 @@
             "state" : "needs_review",
             "value" : "Shift"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift"
+          }
         }
       }
     },
@@ -9556,6 +12151,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "デスクトップを表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示桌面"
           }
         }
       }
@@ -9598,6 +12199,18 @@
             "state" : "translated",
             "value" : "リストで表示"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以列表显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示為列表"
+          }
         }
       }
     },
@@ -9607,6 +12220,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タイルで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以拼贴显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示為磚塊"
           }
         }
       }
@@ -9618,6 +12243,18 @@
             "state" : "translated",
             "value" : "リストで表示"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以列表显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示為列表"
+          }
         }
       }
     },
@@ -9627,6 +12264,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タイルで表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以拼贴显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示為磚塊"
           }
         }
       }
@@ -9680,6 +12329,12 @@
             "state" : "translated",
             "value" : "Macのデスクトップ全体を表示"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示完整的 Mac 桌面"
+          }
         }
       }
     },
@@ -9699,6 +12354,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "キーボードを表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示键盘"
           }
         }
       }
@@ -9798,6 +12459,12 @@
             "state" : "translated",
             "value" : "この%@でのSillの使い方を表示します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "介绍如何在这台 %@ 上使用 Sill。"
+          }
         }
       }
     },
@@ -9879,6 +12546,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillがカメラを使えません。代わりにコードを入力するか、設定でカメラを許可してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 无法使用相机。请改为输入配对码，或在“设置”中允许使用相机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 無法使用相機。請改為輸入配對碼，或在「設定」中允許使用相機。"
           }
         }
       }
@@ -10003,6 +12682,12 @@
             "state" : "translated",
             "value" : "SillHostは終了するまでこれらを保持します。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SillHost 退出前会一直保留这些设置。"
+          }
         }
       }
     },
@@ -10063,6 +12748,12 @@
             "state" : "translated",
             "value" : "スキップ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过"
+          }
         }
       }
     },
@@ -10105,6 +12796,18 @@
             "state" : "translated",
             "value" : "%@で何かが応答しましたが、Sillではないか、ペアリングするにはSillが古すぎます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 有应答，但它不是 Sill，或者它的 Sill 太旧，无法配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 有回應，但它不是 Sill，或 Sill 版本過舊，無法配對。"
+          }
         }
       }
     },
@@ -10114,6 +12817,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@で何かが応答しましたが、Sillではありません。自宅のインターネットアドレスが変わった可能性があります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 有应答，但它不是 Sill。你家的互联网地址可能变了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 有回應，但它不是 Sill。家中的網際網路位址可能已更改。"
           }
         }
       }
@@ -10144,6 +12859,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ヘッドフォンが外れたため消音しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已静音：耳机已断开。"
           }
         }
       }
@@ -10185,6 +12906,12 @@
             "state" : "translated",
             "value" : "左の操作スペース"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左侧空间"
+          }
         }
       }
     },
@@ -10195,6 +12922,12 @@
             "state" : "translated",
             "value" : "右の操作スペース"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右侧空间"
+          }
         }
       }
     },
@@ -10204,6 +12937,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "操作スペース"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空间"
           }
         }
       }
@@ -10256,6 +12995,12 @@
             "state" : "translated",
             "value" : "広げる"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "张开"
+          }
         }
       }
     },
@@ -10263,6 +13008,18 @@
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标准"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "標準"
@@ -10338,6 +13095,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開始中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在启动…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在啟動⋯"
           }
         }
       }
@@ -10485,6 +13254,18 @@
             "state" : "translated",
             "value" : "%@への接続を中止しました。タップしてもう一度試してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止尝试连接 %@。轻点它重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止嘗試連接 %@。點一下它以重試。"
+          }
         }
       }
     },
@@ -10547,6 +13328,18 @@
             "state" : "translated",
             "value" : "サポート"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支援"
+          }
         }
       }
     },
@@ -10556,6 +13349,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下にスワイプ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向下轻扫"
           }
         }
       }
@@ -10567,6 +13366,12 @@
             "state" : "translated",
             "value" : "左右にスワイプ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向左或向右轻扫"
+          }
         }
       }
     },
@@ -10576,6 +13381,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上にスワイプ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向上轻扫"
           }
         }
       }
@@ -10636,6 +13447,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wi‑Fiに切り替え中…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在切换到 Wi‑Fi…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在切換至 Wi-Fi⋯"
           }
         }
       }
@@ -10708,6 +13531,12 @@
             "state" : "needs_review",
             "value" : "Tab"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab"
+          }
         }
       }
     },
@@ -10727,6 +13556,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ツアーを見る"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看导览"
           }
         }
       }
@@ -10770,6 +13605,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点"
           }
         }
       }
@@ -10823,6 +13664,18 @@
             "state" : "translated",
             "value" : "コードをタップしてもう一度試してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点配对码重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下配對碼以重試。"
+          }
         }
       }
     },
@@ -10833,6 +13686,12 @@
             "state" : "translated",
             "value" : "2本指でタップ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指轻点"
+          }
         }
       }
     },
@@ -10842,6 +13701,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タップ、長押し、ドラッグ、ピンチ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点、按住、拖移和捏合"
           }
         }
       }
@@ -10921,6 +13786,12 @@
             "state" : "translated",
             "value" : "文字サイズ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字大小"
+          }
         }
       }
     },
@@ -10931,6 +13802,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここでコピーしたテキストは接続中のiPhoneやiPadでペーストでき、そちらから「ペースト」で送ったテキストはこのMacのものになります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这里拷贝的文本可以粘贴到已连接的 iPhone 或 iPad 上；从设备通过“粘贴”发送的文本也会进入这台 Mac 的剪贴板。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這裡拷貝的文字可以貼到已連線的 iPhone 或 iPad，裝置用「貼上」傳來的文字會放進這部 Mac 的剪貼板。"
           }
         }
       }
@@ -10949,6 +13832,12 @@
             "state" : "translated",
             "value" : "%1$@でコピーしたテキストは、この%2$@でペーストできます。%3$@でペーストするには、ここでテキストをコピーして「ペースト」をタップしてください：%4$@のカーソル位置に入ります。「%5$@ですぐにペースト」がオフのときは、「ペースト」は%6$@のクリップボードに入れるだけです。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 %1$@ 上拷贝的文本可以直接粘贴到这台 %2$@ 上。要粘贴到 %3$@，在这里拷贝文本并轻点“粘贴”：文本会出现在 %4$@ 的光标处。如果关闭“立即在 %5$@ 上粘贴”，“粘贴”只会把文本放到 %6$@ 的剪贴板。"
+          }
         }
       }
     },
@@ -10965,6 +13854,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@でコピーしたテキストは、この%2$@でペーストできます。%3$@でペーストするには、ここでテキストをコピーして「ペースト」をタップし、そちらで⌘Vを押してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 %1$@ 上拷贝的文本可以直接粘贴到这台 %2$@ 上。要粘贴到 %3$@，在这里拷贝文本，轻点“粘贴”，然后在那里按 ⌘V。"
           }
         }
       }
@@ -11006,6 +13901,12 @@
             "state" : "translated",
             "value" : "コードが正しくありません。Macのコードを確認してください。あと%lld回試せます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码不对。请核对你 Mac 上的配对码。还剩 %lld 次。"
+          }
         }
       }
     },
@@ -11015,6 +13916,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードが正しくありません。Macのコードを確認してください。あと1回試せます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码不对。请核对你 Mac 上的配对码。还剩 1 次。"
           }
         }
       }
@@ -11026,6 +13933,18 @@
             "state" : "translated",
             "value" : "コードの期限が切れました。%@をタップして新しいコードを取得してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码已过期。轻点 %@ 获取新的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼已過期。點一下 %@ 以取得新配對碼。"
+          }
         }
       }
     },
@@ -11035,6 +13954,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コードに入力ミスがあります。Macのコードと照らし合わせてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码有输入错误。请对照你的 Mac 检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼輸入有誤。請與 Mac 上的配對碼核對。"
           }
         }
       }
@@ -11046,6 +13977,18 @@
             "state" : "translated",
             "value" : "このコードはもう使えません。Macで、Sillメニューの「iPhoneまたはiPadとペアリング…」を選んでから、もう一度%@をタップしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个配对码已失效。请在 Mac 的 Sill 菜单中选择“配对 iPhone 或 iPad…”，然后再轻点 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼已失效。請在 Mac 的 Sill 選單中選擇「配對 iPhone 或 iPad⋯」，然後再點一下 %@。"
+          }
         }
       }
     },
@@ -11055,6 +13998,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アドレスではないようです。100.101.102.103やmac.example.netのように入力してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这看起来不像地址。可以试试 100.101.102.103 或 mac.example.net。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這似乎不是位址。請嘗試 100.101.102.103 或 mac.example.net。"
           }
         }
       }
@@ -11130,6 +14085,18 @@
             "state" : "translated",
             "value" : "Sillのコードではありません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是 Sill 的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這不是 Sill 配對碼。"
+          }
         }
       }
     },
@@ -11161,6 +14128,12 @@
             "state" : "translated",
             "value" : "Mac"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac"
+          }
         }
       }
     },
@@ -11170,6 +14143,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のMac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 Mac"
           }
         }
       }
@@ -11181,6 +14160,12 @@
             "state" : "translated",
             "value" : "Macが応答しませんでした。メニューをもう一度開いてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 没有应答。请重新打开菜单。"
+          }
         }
       }
     },
@@ -11190,6 +14175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macが応答しませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 没有应答。请重试。"
           }
         }
       }
@@ -11254,6 +14245,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appが応答していません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 没有响应。"
           }
         }
       }
@@ -11374,6 +14371,12 @@
             "state" : "translated",
             "value" : "バーの最後のボタン。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "栏中的最后一个按钮。"
+          }
         }
       }
     },
@@ -11383,6 +14386,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "映像の下の列の最後のボタン。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面下方那一行的最后一个按钮。"
           }
         }
       }
@@ -11410,6 +14419,12 @@
             "state" : "translated",
             "value" : "回線が%1$@に追いつきません。自宅のデバイスが接続中のあいだ、%2$@はこの設定を保ちます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接带宽跟不上 %1$@；有一台在家的设备已连接时，%2$@ 会保持这个画质。"
+          }
         }
       }
     },
@@ -11426,6 +14441,12 @@
             "state" : "translated",
             "value" : "回線が%1$@に追いつきません。%2$@をおすすめします。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接带宽跟不上 %1$@。建议使用 %2$@。"
+          }
         }
       }
     },
@@ -11435,6 +14456,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回線が%@に追いつきません。設定で下げてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接跟不上 %@。请在设置中调低。"
           }
         }
       }
@@ -11446,6 +14473,12 @@
             "state" : "translated",
             "value" : "%@への回線が追いつきません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到 %@ 的连接跟不上。"
+          }
         }
       }
     },
@@ -11456,6 +14489,12 @@
             "state" : "translated",
             "value" : "%@への回線が遅すぎて、「低」でも映像が安定しません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到 %@ 的连接太慢，即使用“低”画质画面也不稳定。"
+          }
         }
       }
     },
@@ -11465,6 +14504,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "メニューが変わりました。メニューをもう一度開いてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "菜单已改变。请重新打开菜单。"
           }
         }
       }
@@ -11496,6 +14541,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@からの映像が遅れて届いています。品質を「低」にするか、解像度を「標準」にしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自 %@ 的画面到达得很慢。请选择“低”画质或“标准”分辨率。"
           }
         }
       }
@@ -11529,6 +14580,12 @@
             "state" : "translated",
             "value" : "%@の映像はバーの下の画面いっぱいに表示されます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的画面占满栏下方的屏幕。"
+          }
         }
       }
     },
@@ -11539,6 +14596,12 @@
             "state" : "translated",
             "value" : "%@の映像は画面の上半分に表示されます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的画面占据屏幕上半部分。"
+          }
         }
       }
     },
@@ -11548,6 +14611,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@の映像は画面の上部に表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的画面在屏幕顶部。"
           }
         }
       }
@@ -11686,6 +14755,12 @@
             "state" : "translated",
             "value" : "選んだウインドウはストリーミング中、%@上の見えないディスプレイに移るため、隠れても更新が続きます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你选的窗口在串流时会移到 %@ 上一个看不见的显示器，这样被挡住时也会继续更新。"
+          }
         }
       }
     },
@@ -11696,6 +14771,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "そのあと、そちらで⌘Vを押してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然后在那里按 ⌘V。"
           }
         }
       }
@@ -11788,6 +14869,12 @@
             "state" : "translated",
             "value" : "この%@"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %@"
+          }
         }
       }
     },
@@ -11814,6 +14901,18 @@
             "state" : "translated",
             "value" : "この%1$@は%2$@を見つけられません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %1$@ 无法查找 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 %1$@ 無法查詢 %2$@。"
+          }
         }
       }
     },
@@ -11830,6 +14929,18 @@
             "state" : "translated",
             "value" : "この%1$@は%2$@を見つけられません。こちらと%3$@の両方でTailscaleはオンになっていますか？"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %1$@ 无法查询 %2$@。这里和 %3$@ 上的 Tailscale 是否都已开启？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 %1$@ 無法查詢 %2$@。這裡和 %3$@ 上的 Tailscale 是否都已開啟？"
+          }
         }
       }
     },
@@ -11845,6 +14956,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%1$@は鍵を作れませんでした（%2$@）。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %1$@ 无法生成它的密钥（%2$@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 %1$@ 無法建立金鑰（%2$@）。"
           }
         }
       }
@@ -11898,6 +15021,18 @@
             "state" : "translated",
             "value" : "この%1$@には%2$@の鍵がありません。もう一度ペアリングしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %1$@ 没有 %2$@ 的密钥。请重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 %1$@ 沒有 %2$@ 的金鑰。請重新配對。"
+          }
         }
       }
     },
@@ -11919,6 +15054,12 @@
             "state" : "translated",
             "value" : "この%@は直接接続しています：これをオフにすると接続が切れます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %@ 正在直接连接：关闭此项会断开它。"
+          }
         }
       }
     },
@@ -11928,6 +15069,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%@は消音中です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %@ 已静音。"
           }
         }
       }
@@ -11944,6 +15091,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%1$@の表示は最大%2$lld fpsです。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 %1$@ 最高显示 %2$lld fps。"
           }
         }
       }
@@ -12020,6 +15173,18 @@
             "state" : "translated",
             "value" : "このコードは期限切れです。新しいコードを得るには、Macで「iPhoneまたはiPadとペアリング…」を選んでください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个配对码已过期。请在你的 Mac 上选择“配对 iPhone 或 iPad…”获取新的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配對碼已過期。請在 Mac 上選擇「配對 iPhone 或 iPad⋯」以取得新配對碼。"
+          }
         }
       }
     },
@@ -12056,6 +15221,18 @@
             "state" : "translated",
             "value" : "これは、この%2$@がペアリングした%1$@ではありません。そのMacでSillを設定し直した場合は、ここで削除してからもう一度ペアリングしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是这台 %2$@ 配对过的那台 %1$@。如果它上面的 Sill 重新设置过，请在这里忘记它，然后重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這不是這台 %2$@ 曾配對的 %1$@。如果在 Mac 上重新設定過 Sill，請在此忘記它並重新配對。"
+          }
         }
       }
     },
@@ -12076,6 +15253,12 @@
             "state" : "translated",
             "value" : "トラックパッド上、またはストリーミング画面上で3本指。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在触控板上或串流画面上用三指。"
+          }
         }
       }
     },
@@ -12085,6 +15268,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3本指のジェスチャ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指手势"
           }
         }
       }
@@ -12096,6 +15285,12 @@
             "state" : "translated",
             "value" : "オフのあいだは、3本指の操作は何もしません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭时，三指操作不起作用。"
+          }
         }
       }
     },
@@ -12105,6 +15300,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macを見つけるには、設定でSillのローカルネットワークを許可してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要找到你的 Mac，请在“设置”中允许 Sill 使用本地网络。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若要尋找 Mac，請在「設定」中允許 Sill 存取區域網路。"
           }
         }
       }
@@ -12116,6 +15323,18 @@
             "state" : "translated",
             "value" : "外出先から%@に接続するには、MacのSillの設定でリモートアクセスをオンにしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在不在家时连接 %@，请在 Mac 上 Sill 的设置中打开“远程访问”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若要在外連上 %@，請在 Mac 上 Sill 的「設定」中開啟「遠端存取」。"
+          }
         }
       }
     },
@@ -12125,6 +15344,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@に接続するには、設定でSillのローカルネットワークを許可してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要连接 %@，请在“设置”中允许 Sill 使用本地网络。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若要連接 %@，請在「設定」中允許 Sill 存取區域網路。"
           }
         }
       }
@@ -12172,6 +15403,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここからロックを解除するには、パスワードを入力してreturnキーを押してください。ロックが解除されると、ウインドウが戻ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要从这里解锁，请输入它的密码并按 Return。解锁后它的窗口就会回来。"
           }
         }
       }
@@ -12221,6 +15458,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長すぎて送れません：%1$@が受け取れるテキストは%2$@までです。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太长了，无法发送：%1$@ 最多接收 %2$@ 的文本。"
           }
         }
       }
@@ -12272,6 +15515,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長押し"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住"
           }
         }
       }
@@ -12332,6 +15581,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "もう一度試す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試一次"
           }
         }
       }
@@ -12456,6 +15717,12 @@
             "state" : "translated",
             "value" : "%@を横向きにする"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把 %@ 横过来"
+          }
         }
       }
     },
@@ -12466,6 +15733,12 @@
             "state" : "translated",
             "value" : "オフにすると、この%@の接続が切れます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭此项会断开这台 %@ 的连接。"
+          }
         }
       }
     },
@@ -12475,6 +15748,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指のドラッグと、トラックパッドの2本指スクロールの向きを逆にします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让手指拖移和触控板的双指滚动反向。"
           }
         }
       }
@@ -12496,6 +15775,18 @@
             "state" : "translated",
             "value" : "Macに表示されたアドレスとコードを入力してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入你 Mac 上的地址和配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入 Mac 上的位址和配對碼。"
+          }
         }
       }
     },
@@ -12506,6 +15797,18 @@
             "state" : "translated",
             "value" : "MacのSillに表示されたアドレスとコードを入力してください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入 Sill 在你 Mac 上显示的地址和配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入 Mac 上 Sill 顯示的位址和配對碼。"
+          }
         }
       }
     },
@@ -12515,6 +15818,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@に表示されたコードを入力してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入 %@ 显示的配对码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入 %@ 顯示的配對碼。"
           }
         }
       }
@@ -12538,6 +15853,18 @@
             "state" : "translated",
             "value" : "ウルトラ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超高"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra"
+          }
         }
       }
     },
@@ -12547,6 +15874,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ボタンの下：キーの列、その下にトラックパッド。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按钮下方：一行按键，然后是触控板。"
           }
         }
       }
@@ -12597,6 +15930,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウの下：キーの列、その下にトラックパッド。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗口下方：一行按键，然后是触控板。"
           }
         }
       }
@@ -12650,6 +15989,18 @@
             "state" : "translated",
             "value" : "%1$@のロックを解除してから、もう一度「この%2$@をペアリング…」を選んでください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请解锁 %1$@，然后再选择“配对这台 %2$@…”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖 %1$@，然後再次選擇「配對這台 %2$@⋯」。"
+          }
         }
       }
     },
@@ -12659,6 +16010,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のロックを解除してから、もう一度タップしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请解锁 %@，然后再轻点它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖 %@，然後再點一下它。"
           }
         }
       }
@@ -12681,6 +16044,12 @@
             "state" : "translated",
             "value" : "ロックを解除中…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在解锁…"
+          }
         }
       }
     },
@@ -12702,6 +16071,12 @@
             "state" : "translated",
             "value" : "上矢印"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上箭头"
+          }
         }
       }
     },
@@ -12711,6 +16086,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillをアップデート"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 Sill"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 Sill"
           }
         }
       }
@@ -12722,6 +16109,18 @@
             "state" : "translated",
             "value" : "App StoreでSillをアップデート"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 App Store 中更新 Sill"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 App Store 中更新 Sill"
+          }
         }
       }
     },
@@ -12732,6 +16131,12 @@
             "state" : "needs_review",
             "value" : "%@のSillをアップデート"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上更新 Sill"
+          }
         }
       }
     },
@@ -12741,6 +16146,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここから変更するには、%@のSillをアップデートしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上更新 Sill 后才能从这里更改这些设置。"
           }
         }
       }
@@ -12810,6 +16221,12 @@
             "state" : "translated",
             "value" : "これらを使うには、%@のSillをアップデートしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上更新 Sill 后才能使用这些功能。"
+          }
         }
       }
     },
@@ -12820,6 +16237,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "これを使うには、%@のSillをアップデートしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 上更新 Sill 后才能使用此功能。"
           }
         }
       }
@@ -12837,6 +16260,18 @@
             "state" : "translated",
             "value" : "%2$@を使い続けるには、この%1$@のSillをアップデートしてください。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这台 %1$@ 上更新 Sill，才能继续使用 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台 %1$@ 上的 Sill，以繼續使用 %2$@。"
+          }
         }
       }
     },
@@ -12852,6 +16287,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%2$@を使い続けるには、この%1$@のSillをアップデートしてください。バージョン%3$@以降が必要です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这台 %1$@ 上更新 Sill，才能继续使用 %2$@。它需要 %3$@ 或更高版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台 %1$@ 上的 Sill，以繼續使用 %2$@。需要 %3$@ 或更新版本。"
           }
         }
       }
@@ -12880,6 +16327,12 @@
             "state" : "translated",
             "value" : "縦向きにすると、Sillにキーとトラックパッドが加わります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖着拿时，Sill 会加上按键和触控板。"
+          }
         }
       }
     },
@@ -12889,6 +16342,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@を使用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 %@"
           }
         }
       }
@@ -12995,6 +16454,18 @@
             "state" : "translated",
             "value" : "仮想ディスプレイ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟显示器"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虛擬顯示器"
+          }
         }
       }
     },
@@ -13004,6 +16475,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VoiceOverが3本指のジェスチャを使うため、%@では代わりに上の行で行います。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旁白会保留三指手势给自己用，所以上面这几行可以代替在 %@ 上执行这些手势。"
           }
         }
       }
@@ -13056,6 +16533,18 @@
             "state" : "translated",
             "value" : "%@を待っています…"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待 %@…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待 %@⋯"
+          }
         }
       }
     },
@@ -13076,6 +16565,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここでの操作は%@で行われます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在这里的操作会发生在 %@ 上。"
           }
         }
       }
@@ -13146,6 +16641,12 @@
             "state" : "translated",
             "value" : "カーソルの位置。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴到光标处。"
+          }
         }
       }
     },
@@ -13187,6 +16688,12 @@
             "state" : "translated",
             "value" : "ウインドウのストリーミング中は、ジェスチャでまずデスクトップが表示され、反対のジェスチャで開いたものが閉じます。%@はこれらを自身のキーボードショートカットで行います：キーボード設定でオフにしたショートカットは何もしません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "串流窗口时，手势会先显示桌面，反方向的手势会关闭前一个手势打开的内容。%@ 用它自己的键盘快捷键来执行这些操作：在它的键盘设置中关闭的快捷键不会起作用。"
+          }
         }
       }
     },
@@ -13217,6 +16724,18 @@
             "state" : "translated",
             "value" : "ウインドウ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視窗"
+          }
         }
       }
     },
@@ -13243,6 +16762,18 @@
     "Wired" : {
       "localizations" : {
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有線"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有线"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "有線"
@@ -13332,6 +16863,18 @@
             "state" : "needs_review",
             "value" : "Wi‑Fi"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi‑Fi"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi"
+          }
         }
       }
     },
@@ -13353,6 +16896,12 @@
             "state" : "translated",
             "value" : "仕事"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作"
+          }
         }
       }
     },
@@ -13362,6 +16911,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macがこの%@と同じWi‑Fiネットワークにあるか、Sillでダイレクトワイヤレス接続をオンにしている必要があります。外出先では、Macのコードで一度追加してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Mac 必须和这台 %@ 在同一个 Wi‑Fi 网络中，或者在 Sill 中开启了“无线直连”。不在家时，用你 Mac 上的配对码添加一次即可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 必須與這台 %@ 連接同一個 Wi-Fi 網路，或在 Sill 中開啟「無線直接連線」。若要在外存取，請使用 Mac 上的配對碼加入一次。"
           }
         }
       }
@@ -13572,6 +17133,18 @@
             "state" : "translated",
             "value" : "アドレス指定"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以位址連線"
+          }
         }
       }
     },
@@ -13608,6 +17181,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cmd、opt、ctrl、shift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cmd、opt、ctrl 和 shift"
           }
         }
       }
@@ -13824,6 +17403,18 @@
             "state" : "translated",
             "value" : "そのアドレス"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的位址"
+          }
         }
       }
     },
@@ -13843,6 +17434,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "その名前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的名字"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的名稱"
           }
         }
       }
@@ -13891,6 +17494,18 @@
             "state" : "translated",
             "value" : "Sillがクリップボードを読む前にmacOSが確認するため、ここでコピーした内容はこのMacに留まります。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 读取剪贴板前 macOS 会先询问，因此你在这里拷贝的内容会留在这台 Mac 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 讀取剪貼板前 macOS 會先詢問，所以你在這裡拷貝的內容會留在這部 Mac 上。"
+          }
         }
       }
     },
@@ -13901,6 +17516,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOSがSillにクリップボードの読み取りを許可していないため、ここでコピーした内容はこのMacに留まります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 不允许 Sill 读取剪贴板，因此你在这里拷贝的内容会留在这台 Mac 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 不允許 Sill 讀取剪貼板，所以你在這裡拷貝的內容會留在這部 Mac 上。"
           }
         }
       }
@@ -13943,6 +17570,12 @@
             "state" : "translated",
             "value" : "鍵を作れませんでした（%@）"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法生成密钥（%@）"
+          }
         }
       }
     },
@@ -13953,6 +17586,12 @@
             "state" : "translated",
             "value" : "理由は示されていません"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未给出原因"
+          }
         }
       }
     },
@@ -13962,6 +17601,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "インターネット経由"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过互联网"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過網際網路"
           }
         }
       }
@@ -14097,6 +17748,12 @@
             "state" : "translated",
             "value" : "キーチェーンが保存しませんでした"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串没有保留它"
+          }
         }
       }
     },
@@ -14117,6 +17774,12 @@
             "state" : "translated",
             "value" : "キーチェーンが鍵を返しませんでした"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串没有返回密钥"
+          }
         }
       }
     },
@@ -14127,6 +17790,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac"
           }
         }
       }
@@ -14187,6 +17856,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鍵から証明書を作れませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个密钥无法生成证书"
           }
         }
       }
@@ -14278,6 +17953,12 @@
             "state" : "translated",
             "value" : "そのままドラッグ"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然后拖移"
+          }
         }
       }
     },
@@ -14361,6 +18042,18 @@
             "state" : "translated",
             "value" : "%@経由"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 %@"
+          }
         }
       }
     },
@@ -14370,6 +18063,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VPN経由"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过你的 VPN"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過你的 VPN"
           }
         }
       }
@@ -14449,6 +18154,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "あなたのMac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Mac"
           }
         }
       }

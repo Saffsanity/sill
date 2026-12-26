@@ -32,6 +32,18 @@
             "state" : "translated",
             "value" : "Sillは無料のオープンソースソフトウェアです。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 是免费的开源软件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 免費且開放原始碼。"
+          }
         }
       }
     },
@@ -47,7 +59,19 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ローカルネットワーク上のMacを探します。"
+            "value" : "Sillは、同じネットワーク上のiPhoneやiPadからこのMacを見つけられるようにして、このMacのウインドウをストリーミングします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 会让同一网络里的 iPhone 和 iPad 看到这台 Mac，以便串流它的窗口。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 會讓同一個網路上的 iPhone 和 iPad 找到這部 Mac，用來串流它的視窗。"
           }
         }
       }
