@@ -72,7 +72,10 @@ final class TextFocusReader: @unchecked Sendable {
             hit = under(click, app: app)
             hitRole = hit.flatMap { string($0, kAXRoleAttribute) }
         }
-        guard let focused else { return look }
+        // A field of Sill's own (its Settings): out of the picture, and it takes no key from a device (DeviceKeys), so no
+        // device is told to bring its keyboard up for it.
+        var owner: pid_t = 0
+        guard let focused, AXUIElementGetPid(focused, &owner) != .success || owner != getpid() else { return look }
         var settable: DarwinBoolean = false
         AXUIElementIsAttributeSettable(focused, kAXValueAttribute as CFString, &settable)
         var e = TextFocusLook.Element(role: string(focused, kAXRoleAttribute), subrole: string(focused, kAXSubroleAttribute),

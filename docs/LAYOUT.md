@@ -581,6 +581,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   one that left while its input was held: the up of what it holds down, and
   the buttons a cut-off device holds as it leaves (`buttonsLetGo`); pure,
   `Tests/checks/key-strokes`),
+  `DeviceKeys` (a device's key never acts on Sill itself: which key events Sill.app turns away, by the tag
+  InputInjector's carry, what is held back while a menu of Sill's own is open, and the lines; pure,
+  `Tests/checks/device-keys`),
   `KeyEventFlags` (what a keyboard's own key event carries beside its modifiers, which
   InputInjector puts on a device's: fn on the function and navigation keys, fn and the
   numeric pad on the arrows, which the Mac's own ⌃← and F11 look for, on a key's down and
@@ -1182,7 +1185,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
   `LogWindow`, `MainMenu` (key
-  equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
+  equivalents), `DeviceKeyGuard` (NSEvent's local monitor that turns a device's keys away before Sill's own
+  windows and menus get them, but for the Open panel of a device's Get Files, DeviceKeys; `Tests/checks/device-keys`), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
   sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock

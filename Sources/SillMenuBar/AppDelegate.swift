@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Everything a launch starts, once no other Sill of this account is running.
     private func finishLaunching() {
+        DeviceKeyGuard.start()          // before the host: no device's key ever reaches Sill's own windows or menus
         let item = StatusItemController(model: model)        // "Starting…" until the host is up
         statusItem = item
         model.onPresentation = { [weak item] p in item?.show(p) }
