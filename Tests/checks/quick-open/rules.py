@@ -6,7 +6,8 @@ def code(t): return "\n".join(re.sub(r"(^|\s)//.*", "", l) for l in t.split("\n"
 def body(t, head):
     i = t.index(head); return t[i:t.index("\n    }\n", i)]
 shared, policy, wiring = code(read("QuickOpen.swift")), code(read("QuickOpenPolicy.swift")), code(read("StreamClient+QuickOpen.swift"))
-remote, client = code(read("StreamClient+Remote.swift")), code(read("StreamClient.swift"))
+remote, client, screen = code(read("StreamClient+Remote.swift")), code(read("StreamClient.swift")), code(read("StreamScreen.swift"))
+pager = code(read("SettingsPager.swift"))
 rules = []
 def rule(ok, name): rules.append(bool(ok)); print(("ok   " if ok else "FAIL ") + name)
 
@@ -35,6 +36,16 @@ rule("if byPerson, QuickOpenPolicy.inputEnds(streaming: active != .none, locked:
      "the person's input ends it by the rule alone")
 rule("rememberBrought(window: window, app: app)" in body(client, "func bringToDesktop(window") and "if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }" in wiring,
      "what is brought to the Desktop is remembered as watched")
+rule("reconnect = nil\n            reconnectAtReturn = nil\n" in re.sub(r"\n\s*\n", "\n", begin), "a tap for another Mac ends the reconnect kept for Sill's return too, which would take its dial away")
+shown = body(screen, "private func quickOpenShown()")
+rule("quickOpenTaps += 1" in begin and ".onChange(of: client.quickOpenTaps) { _, _ in quickOpened() }" in pager and "open: settingsOpen, quickOpened: quickOpenShown)" in screen and "closeSettings(.done)" in shown and "drawerOpen = false" in shown,
+     "Settings and the Apps list, left open, make way for what a tap asks of the Mac that streams")
+kept = body(wiring, "func rememberForQuickOpen(")
+rule("static var memories: [String: QuickOpenPolicy.Memory]?" in wiring and "quickMemories" not in wiring + client, "one memory for all of Sill's windows")
+rule("let stored = QuickOpenShelf.savedMacs, favorites = QuickOpenShelf.favorites" in wiring and not re.search(r"(?<![.\w])(savedMacs|favoriteApps|displayName)\b", body(wiring, "func publishQuickOpenShelf()").replace("QuickOpenShelf.savedMacs", "")),
+     "the shelf is made of what is stored, not of what one window read as it opened")
+rule("guard !QuickOpenPolicy.sameApps(memory, before) else {" in kept and kept.index("sameApps") < kept.index("storeQuickMemory(") and "QuickOpenShelf.unwritten { storeQuickMemory(kept) }" in wiring
+     and "publishQuickOpenShelf()" in body(client, "func tearDown("), "a title alone is written down as the session ends, not at every list")
 for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
@@ -46,7 +57,10 @@ rule("UserDefaults.standard.data(forKey: QuickOpenShelf.toldKey) != face else { 
      and told.index("!= face") < told.index("reloadAllTimelines()"), "the widgets are told only when what they draw changed")
 rule(client.count("tellWidgets()") == 1 and "self.gamepadActive = false" in client.split("self.tellWidgets()")[0][-120:], "and only as Sill leaves the front")
 rule("now: here ? quickIcon(of: app.id) : nil" in wiring, "an icon is the connected Mac's own")
-rule("QuickOpenDoor.taker = { [weak self] request in self?.quickOpen(request) }" in wiring, "the button's action goes the same way as a link")
+taking = body(wiring, "@MainActor func takeQuickOpens()")
+rule("self.quickOpen(request)\n            return true" in taking and "dial" not in taking, "the button's action goes the same way as a link")
+rule("guard let self, self.windowPlace != .gone else { return false }" in taking, "a window closed since takes no press: the one that opens does")
+rule("if old == nil { UserDefaults.standard.removeObject(forKey: QuickOpenShelf.toldKey) }" in body(wiring, "func publishQuickOpenShelf()"), "with a new pass the widgets are told again, whatever they show")
 rule("protection: .complete)" in wiring and "to: QuickOpenShelf.memoryFile, protection: .complete)" in wiring, "the windows' titles are unreadable while the device is locked")
 rule("isExcludedFromBackup = true" in wiring, "the pass is in no backup")
 print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")

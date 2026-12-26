@@ -86,7 +86,7 @@ private struct MacWidgetView: View {
             switch family {
             case .accessoryCircular: QuickRound(face: face)
             case .accessoryRectangular: QuickLine(face: face)
-            case .accessoryInline: Label(face.name, systemImage: face.symbol)
+            case .accessoryInline: Label(face.name, systemImage: face.symbol).privacySensitive()
             default: QuickSquare(face: face, paint: paint)
             }
         }

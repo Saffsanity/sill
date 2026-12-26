@@ -322,7 +322,7 @@ struct StreamScreen: View {
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
     /// the arrangement keeps until the panel closes; nil while it is closed. The panel hangs under row
     /// 1, which the arrangement moves by the picture's growth (157 pt on an 18 Pro Max), so a change
@@ -811,7 +811,9 @@ struct StreamScreen: View {
             #endif
         }
         // Trackpad mode lies over the picture, so no pinch could undo a zoom made before it (#178).
-        .onChange(of: touchModeRaw) { _, _ in zoom.reset() }
+        .onChange(of: touchModeRaw) { _, _ in zoom.reset(); client.nativeTouchChanged() }
+        // Nor in Native Touch, where a pinch is the Mac's: the whole picture as the Mac's touchscreen comes.
+        .onChange(of: client.nativeTouchActs) { _, acts in if acts { zoom.reset() } }
         .onChange(of: client.active) { _, source in
             // Another source, whoever picked it: the whole picture again (a new frame size of the same
             // source keeps the zoom where it is on the pane).
@@ -900,7 +902,7 @@ struct StreamScreen: View {
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
-        .modifier(SettingsCovers(client: client, open: settingsOpen))
+        .modifier(SettingsCovers(client: client, open: settingsOpen, quickOpened: quickOpenShown))
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .modifier(AaFollows(client: client, held: $aaHeld))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
@@ -1580,6 +1582,15 @@ struct StreamScreen: View {
         Moves.step("keyboard up")
         #endif
         keyboardBeforeSettings = false
+    }
+
+    /// A widget or the Control Center button asked for something on the Mac that streams here: what was left open over the
+    /// picture goes, so what was asked for is what shows.
+    private func quickOpenShown() {
+        closeSettings(.done)
+        windowMenu = nil
+        scaleOpen = false
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
     }
 
     /// The bars' way to Settings (TopBar, PortraitStreamScreen): open, or close; `restoreKeyboard` false from
@@ -2707,7 +2718,8 @@ struct StreamScreen: View {
                              macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              macSwitching: { client.macSwitching },
                              readZoom: { [zoom] in zoom.zoom },
-                             writeZoom: { [zoom] in zoom.set($0) })
+                             writeZoom: { [zoom] in zoom.set($0) },
+                             native: client.nativeTouchLink)
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
                 // which still takes the Pencil, iPadOS's pointer and the keyboard (`pointerTouch`). Its clicks carry
                 // the key row's latch and lock as the input view's touches do: none here, on the device's side (#268).

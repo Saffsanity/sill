@@ -49,6 +49,21 @@ private struct QuickSymbol: View {
     }
 }
 
+private extension View {
+    /// One part to VoiceOver, with these words; none of a Mac or an app while iOS covers names (`privacySensitive`).
+    func quickSpoken(_ words: String) -> some View { modifier(QuickSpoken(words: words)) }
+}
+
+/// Names of Macs and apps are `privacySensitive`: with Lock Screen Widgets or Today View off under Allow Access When Locked
+/// (Settings, Face ID & Passcode) iOS covers them while the device is locked; VoiceOver then says Sill alone.
+private struct QuickSpoken: ViewModifier {
+    @Environment(\.redactionReasons) private var covered
+    let words: String
+    func body(content: Content) -> some View {
+        content.accessibilityElement(children: .ignore).accessibilityLabel(covered.contains(.privacy) ? "Sill" : words)
+    }
+}
+
 /// An app's icon as its Mac draws it, or its first letter until this device has it.
 struct QuickAppIcon: View {
     let app: QuickOpen.App
@@ -70,6 +85,7 @@ struct QuickAppIcon: View {
             }
         }
         .frame(width: size, height: size)
+        .privacySensitive()
         .accessibilityHidden(true)
     }
 
@@ -100,13 +116,12 @@ struct QuickSquare: View {
             }
             .frame(height: 40)
             Spacer(minLength: 0)
-            Text(face.name).font(.headline).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.8)
-            Text(face.detail).font(.footnote).foregroundStyle(c.muted).lineLimit(1).minimumScaleFactor(0.8)
+            Text(face.name).font(.headline).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.8).privacySensitive()
+            Text(face.detail).font(.footnote).foregroundStyle(c.muted).lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.spoken)
+        .quickSpoken(face.spoken)
     }
 }
 
@@ -125,11 +140,10 @@ struct QuickRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 9) {
                     QuickSymbol(name: row.head.symbol, size: 21).foregroundStyle(c.accent)
-                    Text(row.head.name).font(.headline).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(row.head.name).font(.headline).foregroundStyle(c.text).lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
                 }
                 .frame(height: Self.headHeight)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row.head.spoken)
+                .quickSpoken(row.head.spoken)
                 Spacer(minLength: 0)
                 if let hint = row.hint {
                     Text(hint).font(.footnote).foregroundStyle(c.muted).lineLimit(3)
@@ -161,12 +175,11 @@ struct QuickRow: View {
                     .frame(width: side, height: side)
             case .app(let app): QuickAppIcon(app: app, size: side, paint: paint)
             }
-            Text(tile.title).font(.caption2).foregroundStyle(paint.colours.text).lineLimit(1).minimumScaleFactor(0.85)
+            Text(tile.title).font(.caption2).foregroundStyle(paint.colours.text).lineLimit(1).minimumScaleFactor(0.85).privacySensitive()
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tile.spoken)
+        .quickSpoken(tile.spoken)
         if let url = paint.link(tile.request) { Link(destination: url) { look } } else { look }
     }
 }
@@ -196,14 +209,13 @@ struct QuickMacs: View {
         let look = HStack(spacing: 8) {
             QuickSymbol(name: face.symbol, size: 18).foregroundStyle(c.accent).frame(width: 28)
             Text(face.name).font(.system(.footnote, weight: .semibold)).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.85)
-                .multilineTextAlignment(.leading)
+                .multilineTextAlignment(.leading).privacySensitive()
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(c.tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.spoken)
+        .quickSpoken(face.spoken)
         if let url = paint.link(face.request) { Link(destination: url) { look } } else { look }
     }
 }
@@ -218,8 +230,7 @@ struct QuickRound: View {
             AccessoryWidgetBackground()
             QuickSymbol(name: face.symbol, size: 24)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.spoken)
+        .quickSpoken(face.spoken)
     }
 }
 
@@ -230,14 +241,13 @@ struct QuickLine: View {
         HStack(spacing: 8) {
             QuickSymbol(name: face.symbol, size: 24).frame(width: 40)
             VStack(alignment: .leading, spacing: 0) {
-                Text(face.name).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
-                Text(face.detail).font(.subheadline).opacity(0.8).lineLimit(1).minimumScaleFactor(0.8)
+                Text(face.name).font(.headline).lineLimit(2).minimumScaleFactor(0.8).privacySensitive()
+                Text(face.detail).font(.subheadline).opacity(0.8).lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
             }
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.spoken)
+        .quickSpoken(face.spoken)
     }
 }
 

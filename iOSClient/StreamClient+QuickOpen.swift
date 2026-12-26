@@ -18,6 +18,16 @@ enum QuickOpenShelf {
     /// What the widgets were last told of (QuickOpen.face), in UserDefaults.
     static let toldKey = "Sill.widgetsTold"
 
+    /// The apps' memory as every window of Sill's has it, one for all of them: with a copy in each, the window that wrote last
+    /// took away what another had learned. Nil until it was read. `unwritten`: a title in it changed since it was written.
+    static var memories: [String: QuickOpenPolicy.Memory]?
+    static var unwritten = false
+
+    /// The saved Macs, this device's names for them and the favorites as they are stored now, whichever window stored them.
+    static var savedMacs: [SavedMac] { SavedMacs.decode(UserDefaults.standard.string(forKey: SavedMacs.defaultsKey)) }
+    static var nicknames: [String: String] { MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey)) }
+    static var favorites: [String: [String]] { FavoriteApps.decode(UserDefaults.standard.dictionary(forKey: FavoriteApps.key)) }
+
     /// Never in a backup: the pass is this device's alone, and the rest is made again.
     static func write(_ data: Data, to file: URL, protection: FileProtectionType) {
         var folder = file.deletingLastPathComponent()
@@ -52,7 +62,11 @@ extension StreamClient {
 
     /// This window takes what the Control Center button asks for from now on: the one the person used last.
     @MainActor func takeQuickOpens() {
-        QuickOpenDoor.taker = { [weak self] request in self?.quickOpen(request) }
+        QuickOpenDoor.taker = { [weak self] request in
+            guard let self, self.windowPlace != .gone else { return false }     // closed: the window that opens now takes it
+            self.quickOpen(request)
+            return true
+        }
     }
 
     /// Goes to the request's Mac as a tap on its row would, and opens what it names there.
@@ -71,8 +85,11 @@ extension StreamClient {
             return
         case .here:
             quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)
+            quickOpenTaps += 1
         case .connect:
             reconnect = nil
+            // Nor the one kept for Sill's return, when the tap comes before the window is back: it would take this dial away.
+            reconnectAtReturn = nil
             quickOpening = pending
             continueQuickOpen()
         case .leaveFirst:
@@ -158,13 +175,13 @@ extension StreamClient {
     /// Each saved Mac's memory; nil while there is no App Group, or while the file cannot be read.
     private func quickMemory() -> [String: QuickOpenPolicy.Memory]? {
         guard QuickOpen.file != nil, !savedMacsSeeded else { return nil }
-        if let kept = quickMemories { return kept }
+        if let kept = QuickOpenShelf.memories { return kept }
         switch QuickOpen.read(QuickOpenShelf.memoryFile) {
         case .unreadable: return nil
-        case .none: quickMemories = [:]
-        case .data(let data): quickMemories = (try? JSONDecoder().decode([String: QuickOpenPolicy.Memory].self, from: data)) ?? [:]
+        case .none: QuickOpenShelf.memories = [:]
+        case .data(let data): QuickOpenShelf.memories = (try? JSONDecoder().decode([String: QuickOpenPolicy.Memory].self, from: data)) ?? [:]
         }
-        return quickMemories
+        return QuickOpenShelf.memories
     }
 
     /// A window or an app brought to the Desktop (`bringToDesktop`): watched from now on, though the Desktop is what streams.
@@ -187,14 +204,21 @@ extension StreamClient {
             memory = QuickOpenPolicy.watching(.init(app: w.bundleID, name: w.appName, title: w.title), in: memory)
         }
         if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }
-        if !apps.isEmpty { memory = QuickOpenPolicy.naming(favorites, from: apps.map { (id: $0.bundleID, name: $0.name) }, in: memory) }
+        if !apps.isEmpty { memory = QuickOpenPolicy.naming(FavoriteApps.list(QuickOpenShelf.favorites, id: id, name: macName), from: apps.map { (id: $0.bundleID, name: $0.name) }, in: memory) }
         guard memory != before else { return }
-        storeQuickMemory(all.merging([id: memory]) { $1 })
+        let next = all.merging([id: memory]) { $1 }
+        guard !QuickOpenPolicy.sameApps(memory, before) else {
+            QuickOpenShelf.memories = next
+            QuickOpenShelf.unwritten = true
+            return
+        }
+        storeQuickMemory(next)
         publishQuickOpenShelf()
     }
 
     private func storeQuickMemory(_ next: [String: QuickOpenPolicy.Memory]) {
-        quickMemories = next
+        QuickOpenShelf.memories = next
+        QuickOpenShelf.unwritten = false
         guard let data = try? JSONEncoder().encode(next) else { return }
         QuickOpenShelf.write(data, to: QuickOpenShelf.memoryFile, protection: .complete)
     }
@@ -209,10 +233,13 @@ extension StreamClient {
         case .none: old = nil
         case .data(let data): old = QuickOpen.decode(data)
         }
-        let saved = Set(savedMacs.map(\.macID))
+        // From what is stored, not from what this window read as it opened: another of Sill's windows may have paired since.
+        let stored = QuickOpenShelf.savedMacs, favorites = QuickOpenShelf.favorites
+        let names = MacTitles.titles(stored.map { ($0.macID, $0.name, $0.pairedAt) }, nicknames: QuickOpenShelf.nicknames)
+        let saved = Set(stored.map(\.macID))
         let kept = all.filter { saved.contains($0.key) }
-        if kept.count != all.count { storeQuickMemory(kept) }
-        let macs = savedMacs.map { mac in
+        if kept.count != all.count || QuickOpenShelf.unwritten { storeQuickMemory(kept) }
+        let macs = stored.map { mac in
             let memory = kept[mac.macID] ?? .init(), here = session?.macID == mac.macID
             func pictured(_ apps: [QuickOpen.App]) -> [QuickOpen.App] {
                 apps.map { app in
@@ -221,15 +248,17 @@ extension StreamClient {
                     return app
                 }
             }
-            return QuickOpen.Mac(id: mac.macID, name: displayName(mac.macID), kind: mac.kind,
-                                 favorites: pictured(QuickOpenPolicy.favorites(FavoriteApps.list(favoriteApps, id: mac.macID, name: mac.name), memory: memory)),
+            return QuickOpen.Mac(id: mac.macID, name: names[mac.macID] ?? mac.name, kind: mac.kind,
+                                 favorites: pictured(QuickOpenPolicy.favorites(FavoriteApps.list(favorites, id: mac.macID, name: mac.name), memory: memory)),
                                  recent: pictured(QuickOpenPolicy.recent(memory)))
         }
-        let last = savedMacs.filter { $0.lastConnectedAt != nil }.max { $0.lastConnectedAt! < $1.lastConnectedAt! }?.macID
+        let last = stored.filter { $0.lastConnectedAt != nil }.max { $0.lastConnectedAt! < $1.lastConnectedAt! }?.macID
         guard let shelf = QuickOpen.shelf(pass: old?.pass ?? QuickOpen.newPass(), macs: macs, last: last), shelf != old,
               let data = QuickOpen.encode(shelf) else { return }
         // Readable after the first unlock: widgets are drawn on a locked device.
         QuickOpenShelf.write(data, to: file, protection: .completeUntilFirstUserAuthentication)
+        // A new pass: the links the widgets have carry the old one and open nothing, whatever they show. So they are told again.
+        if old == nil { UserDefaults.standard.removeObject(forKey: QuickOpenShelf.toldKey) }
         // The icons no app on it has any more.
         let used = Set(shelf.macs.flatMap { $0.favorites + $0.recent }.compactMap(\.icon))
         let folder = file.deletingLastPathComponent().appendingPathComponent("icons", isDirectory: true)
@@ -256,7 +285,7 @@ extension StreamClient {
     /// none, always while there is no shelf or the Mac is not paired.
     func iconsToSharpen() -> [String]? {
         guard QuickOpen.file != nil, let id = session?.macID, let memory = quickMemory()?[id], let mac = savedMac(id) else { return nil }
-        let apps = QuickOpenPolicy.favorites(FavoriteApps.list(favoriteApps, id: id, name: mac.name), memory: memory) + QuickOpenPolicy.recent(memory)
+        let apps = QuickOpenPolicy.favorites(FavoriteApps.list(QuickOpenShelf.favorites, id: id, name: mac.name), memory: memory) + QuickOpenPolicy.recent(memory)
         return sharpAsks.next(apps.map(\.id)) { app in icons[app].map { Int($0.size.width * $0.scale) } }
     }
 

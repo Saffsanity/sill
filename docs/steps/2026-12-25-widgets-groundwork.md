@@ -30,7 +30,8 @@ Not verified: nothing has run on a device or a simulator. `-SillQuickOpen first,
 **What a tap asked for was lost on its way (Noah, 2026-12-25, with a widget set to Claude: "The widgets open Sill but didn't open
 Claude on the desktop it started me on (virtual, correct) for example when I picked it").** The Mac's log: a new connection, the
 device's own request for the Desktop, and never one for the app, so it was dropped on the device. The log cannot say which of these it was
-(a touch while nothing streams leaves no line on the Mac either); each drops it without a word, and each is mended with its cases and mutants:
+(a touch while nothing streams leaves no line on the Mac either), though the second is the least likely: the
+device's own reconnect asks for the Desktop twice, as the log shows of others, and that connection asked once. Each drops it without a word, and each is mended with its cases and mutants:
 - The row was given up when it could not be dialled that instant. A browser can list a Mac a moment before its record (`p`, how its door
   speaks), and a paired Mac's row reads "Update Sill" until then. `QuickOpenPolicy.row` now takes a row only once a tap would dial it
   pinned, and waits, up to the tap's 60 s.
@@ -43,3 +44,13 @@ device's own request for the Desktop, and never one for the app, so it was dropp
   was ever remembered; Last Window opened the Desktop alone and Used Last stayed empty. What is brought is remembered now (`brought`).
 
 Tried by hand: `-SillQuickOpenAgain 1` with `-SillQuickOpen` makes the tap at a word inside the simulator, while Sill runs.
+
+**A review read all of it before anybody tested it (2026-12-26); four faults mended.**
+- Two of Sill's windows (an iPad, the Duo): each kept its own copy of the apps' memory and wrote the whole file from it, and made the shelf of the Macs, names
+  and favorites it had read as it opened. The one that wrote last took away what the other had learned. One memory for all windows now, and the shelf is made
+  of what is stored (`QuickOpenShelf.memories`, `savedMacs`, `nicknames`, `favorites`).
+- Sill away long enough for its session to end, then a tap for another Mac that reaches Sill before its window is back: the reconnect kept for the return
+  (`reconnectAtReturn`) started after the tap's dial and took it away, so Sill ended on the Mac of before. The tap ends that one too now.
+- Settings or the Apps list, left open as Sill was left, stayed over what a tap asked of the Mac that streams already. They go now (`quickOpenShown`).
+- With Bring Windows to the Desktop off, a watched window whose title moves (a terminal at work) had the memory written and the shelf read at every window list,
+  every 2 s for as long as it streamed, widgets or not. A title alone waits now until the session ends or Sill leaves (`sameApps`).
