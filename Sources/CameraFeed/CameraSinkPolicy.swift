@@ -246,6 +246,19 @@ package enum CameraSinkPolicy {
         return .nothing
     }
 
+    /// Whether the Sill Camera that `me` feeds no longer takes its feed: its demand names no feeder, or another one. macOS
+    /// can stop the feed's stream by itself (a user switch did, 2026-12-21), and Sill Camera then forgets Sill and what it
+    /// was told to show, with no word to Sill but this. A demand that could not be read says nothing either way.
+    package static func lost(_ demandText: String?, me: Int32) -> Bool {
+        guard let text = demandText, let d = CameraFeedPolicy.decodeDemand(text) else { return false }
+        return d.feeder != me
+    }
+
+    /// How long until Sill feeds a Sill Camera again that lost it, the `times`th time in a row: 1 s, then twice as long each
+    /// time, a minute at most. One that took the feed for `keptFeed` counts as the first again.
+    package static let keptFeed = 60.0
+    package static func feedsAgain(times: Int) -> Double { min(60, pow(2, Double(min(max(times, 1), 10) - 1))) }
+
     /// Whether the Sill Camera that `me` feeds since `since` still has none of its words: said in the log, since it then
     /// shows no picture either.
     package static func unheard(_ demandText: String?, me: Int32, since: Double, at now: Double) -> Bool {
@@ -388,9 +401,14 @@ package enum CameraSinkPolicy {
             case replace
         }
 
+        /// How many frames may stand in a queue of `capacity`: CameraFeedPolicy.sinkQueueSize, whatever it could hold.
+        /// CoreMediaIO makes it for ten (its log of 2026-12-21), which would be a third of a second of old pictures, and
+        /// 30 MB, in front of an app once Sill Camera stops taking them.
+        private static func room(_ capacity: Int) -> Int { min(max(1, capacity), CameraFeedPolicy.sinkQueueSize) }
+
         /// A decoded frame arrives while Sill Camera's queue holds `count` of its `capacity`.
         package mutating func arrive(count: Int, capacity: Int, at now: Double) -> Arrival {
-            guard count >= max(1, capacity) else {
+            guard count >= Self.room(capacity) else {
                 // Room: an older pending frame would be older than this one, so it goes (never two in a row out of order).
                 pendingSince = nil
                 return .enqueue
@@ -404,7 +422,7 @@ package enum CameraSinkPolicy {
         /// and it is under `CameraFeedPolicy.frameLifetime` old). Either way nothing waits after this.
         package mutating func freed(count: Int, capacity: Int, at now: Double) -> Bool {
             guard let since = pendingSince else { return false }
-            guard count < max(1, capacity) else { return false }
+            guard count < Self.room(capacity) else { return false }
             pendingSince = nil
             return now - since < CameraFeedPolicy.frameLifetime
         }

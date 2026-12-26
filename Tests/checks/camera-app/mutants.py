@@ -153,13 +153,13 @@ M = [
     ("a use while nothing runs", S, "        guard let text = demandText, let d = CameraFeedPolicy.decodeDemand(text), d.running else { return nil }",
      "        guard let text = demandText, let d = CameraFeedPolicy.decodeDemand(text) else { return nil }"),
     ("an identifier whole", S, "        identifier.split(separator: \".\").last.map(String.init) ?? identifier", "        identifier"),
-    ("a third frame in the queue", S, "        guard count >= max(1, capacity) else {", "        guard count > max(1, capacity) else {"),
+    ("a third frame in the queue", S, "        guard count >= Self.room(capacity) else {", "        guard count > Self.room(capacity) else {"),
     ("the older frame keeps its wait", S, "            let had = pendingSince != nil\n            pendingSince = now\n",
      "            let had = pendingSince != nil\n            if !had { pendingSince = now }\n"),
     ("room keeps the older frame waiting", S, "                // Room: an older pending frame would be older than this one, so it goes (never two in a row out of order).\n                pendingSince = nil\n",
      ""),
     ("a stale frame goes in", S, "            return now - since < CameraFeedPolicy.frameLifetime", "            return true"),
-    ("a full queue takes the frame waiting", S, "            guard count < max(1, capacity) else { return false }\n", ""),
+    ("a full queue takes the frame waiting", S, "            guard count < Self.room(capacity) else { return false }\n", ""),
     # The answer (2026-11-29).
     ("an older Sill Camera fed", S, "        guard (d.v ?? 0) >= CameraFeedPolicy.demandVersion else { return .old }\n", ""),
     ("a Sill Camera of `v` 2 fed", S, "        guard (d.v ?? 0) >= CameraFeedPolicy.demandVersion else { return .old }\n", "        guard d.v != nil else { return .old }\n"),
@@ -236,6 +236,14 @@ M = [
     ("any other shape cropped", T, "        fillsUpright && height > width && into.width > into.height ? .fill : .bars", "        fillsUpright ? .fill : .bars"),
     ("a tall frame's picture cropped", T, " && into.width > into.height ? .fill", " ? .fill"),
     ("a scaled picture called cropped", T, "        if width * into.height == height * into.width {", "        if width == into.width, height == into.height {"),
+    # The feed lost, and the queue's two frames (2026-12-25).
+    ("another Sill's feed taken for this one's", S, "        return d.feeder != me\n", "        return d.feeder == nil\n"),
+    ("a lost feed never seen", S, "        return d.feeder != me\n", "        return false\n"),
+    ("a demand not read taken for a lost feed", S, "let d = CameraFeedPolicy.decodeDemand(text) else { return false }\n        return d.feeder != me", "let d = CameraFeedPolicy.decodeDemand(text) else { return true }\n        return d.feeder != me"),
+    ("a lost feed asked for every second", S, "{ min(60, pow(2, Double(min(max(times, 1), 10) - 1))) }", "{ 1 }"),
+    ("a lost feed asked for ever later", S, "{ min(60, pow(2, Double(min(max(times, 1), 10) - 1))) }", "{ pow(2, Double(min(max(times, 1), 10) - 1)) }"),
+    ("ten frames in a queue for ten", S, "{ min(max(1, capacity), CameraFeedPolicy.sinkQueueSize) }", "{ max(1, capacity) }"),
+    ("two frames in a queue for one", S, "{ min(max(1, capacity), CameraFeedPolicy.sinkQueueSize) }", "{ CameraFeedPolicy.sinkQueueSize }"),
     ("the line names another call", S, "has not come back from \\(call.rawValue) in", "has not come back from \\(Call.look.rawValue) in"),
 ]
 sys.exit(0 if module.mutate("camera-app", M, sys.argv[1]) else 1)
