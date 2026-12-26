@@ -1,4 +1,4 @@
-**Settings in both apps have a Language row that opens the system's own language page for Sill (2026-12-25, branch `language-row` on `languages-1`, #701).**
+**Settings in both apps have a Language row that opens the system's own language page for Sill (2026-12-25, branch `language-row` on `languages-1`, #701; pull request #709).**
 Noah, 2026-12-25: "Settings get a Language row that opens the system's own language page for Sill? Suggested: yes - yes".
 
 - **The rule** (`AppLanguage`, StreamProtocol; `Tests/checks/app-language`): a row only while Sill has more than one language,
