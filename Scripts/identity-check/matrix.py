@@ -17,7 +17,8 @@ GROUPS = sys.argv[3:] or ["versions", "moments", "systems", "roads"]
 if ssl.OPENSSL_VERSION_INFO < (1, 1, 1) or "LibreSSL" in ssl.OPENSSL_VERSION: sys.exit(f"matrix.py: {ssl.OPENSSL_VERSION} has no TLS 1.3; use another python3")
 os.makedirs(OUT, exist_ok=True)
 def versions(kind):
-    have = [f[len(kind) + 1:] for f in os.listdir(BIN) if f.startswith(kind + "-")]
+    # The programs alone: BIN also holds what built them left beside them (device-0.3.0.commit).
+    have = [m.group(1) for f in os.listdir(BIN) if (m := re.fullmatch(kind + r"-(\d+(?:\.\d+)+|main|head)", f))]
     return sorted(have, key=lambda v: (v == "head", v == "main", v))
 HOSTS, DEVICES = versions("host"), versions("device")
 if "head" not in HOSTS or "head" not in DEVICES: sys.exit(f"matrix.py: no host-head or device-head in {BIN}")
@@ -167,6 +168,9 @@ class Device:
 def served(d): return bool(d.get("ready") and d.get("listRead") and d.get("frames") and not d.get("closed") and not d.get("goodbye"))
 def proofs(d): return (d.get("kinds") or {}).get("66", 0)
 def pin(host, name): return (host.record(name) or {}).get("quantumPin")
+def pins(host, name):
+    """Every record's pin under `name`, of which two devices may share one (M19's twin)."""
+    return sorted(d.get("quantumPin") or "none" for d in json.load(open(os.path.join(host.identity, "paired.json"))) if d["name"] == name)
 def at_once(*calls):
     out = [None] * len(calls)
     def one(i): out[i] = calls[i]()
@@ -264,8 +268,8 @@ def group_moments():
         case("M18", p.get("ok") and served(again) and again["verdict"] == "enroll" and pin(h, a.name) == again["ownKey"] != key, "paired again with the code: the device's new key is taken", h.said("proved a post-quantum key"), again)
         twin = Device("head", a.name, devs + "-twin"); p = twin.pair(h); s = twin.session(h); s2 = a.session(h)
         names = [d["name"] for d in json.load(open(os.path.join(mac, "paired.json")))]
-        pins = {d.get("quantumPin") for d in json.load(open(os.path.join(mac, "paired.json"))) if d["name"].startswith(a.name)}
-        case("M19", p.get("ok") and served(s) and served(s2) and {s["ownKey"], s2["ownKey"]} <= pins and s2["verdict"] == "proved", "a second device of the same name: its own two keys, the first one's untouched", f"the Mac's list: {names}", [s, s2])
+        twins = s["ownKey"]
+        case("M19", p.get("ok") and served(s) and served(s2) and pins(h, a.name) == sorted([str(twins), str(s2["ownKey"])]) and s2["verdict"] == "proved", "a second device of the same name: its own two keys, the first one's untouched", f"the Mac's list: {names}", [s, s2])
     # Removed on the Mac, by its list; and a device whose backup brought its Macs but no keys.
     listed = json.load(open(os.path.join(mac, "paired.json")))
     json.dump([d for d in listed if d.get("quantumPin") != again["ownKey"]], open(os.path.join(mac, "paired.json"), "w"))
@@ -273,7 +277,7 @@ def group_moments():
         s = a.session(h, 3)
         case("M20", not served(s) and not s.get("frames") and proofs(s) == 0, "removed on the Mac: not served, no proof sent to it", f"ready {s.get('ready')}, closed {s.get('closed')}, {s.get('goodbye') or s.get('error') or 'ended before any message'}", s)
         p = a.pair(h); s = a.session(h)
-        case("M21", p.get("ok") and served(s) and s["verdict"] == "enroll" and pin(h, a.name) == s["ownKey"], "paired again after Remove: both newer keys enrolled anew", h.said("proved a post-quantum key"), s)
+        case("M21", p.get("ok") and served(s) and s["verdict"] == "enroll" and pins(h, a.name) == sorted([str(twins), str(s["ownKey"])]), "paired again after Remove: both newer keys enrolled anew, the twin's as it was", h.said("proved a post-quantum key"), s)
         new = Device("head", "Test new", devs); new.change(mac=a.record()["mac"], pin=a.record().get("pin"))
         s = new.session(h, 3)
         case("M22", not served(s) and proofs(s) == 0 and not s.get("frames"), "a new device from the old one's backup (its Macs, no keys): not served until it pairs", f"ready {s.get('ready')}, closed {s.get('closed')}, {s.get('goodbye') or s.get('error') or 'ended before any message'}", s)

@@ -20,5 +20,7 @@ Noah, 2026-12-25: "One agent thing that I do want you to work on tonight is addi
   StreamProtocol); then what happens over time (one side updated, both, either going back and coming forward again, a key lost on
   either side, removed and paired again), a side whose system has no hybrid, and the remote door. 0.4.0's SillHost looks at the
   windows on the screen, so its test copy has those two calls taken out.
+- Its first run (2026-12-26, 00:11, df8174238): 39 of 42 ok, and all three FAILs were the script's. It took `device-0.3.0.commit`, the note
+  beside a program, for a program, which ended the versions and M26; M21 read the pin of the twin of the same name (M19). `live.py`: 16 of 16.
 - A proof is judged by the connection it came on (`StreamClient.handle(_:_:from:)`): it read the session's connection a second time, which a
   move could have changed in between, and the old connection's proof held against the new one's secret would have ended the session.
