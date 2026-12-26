@@ -194,7 +194,8 @@ struct ContentView: View {
 /// * `-SillEscViaCommand 1` — the input view hands a hardware Esc on from pressesBegan, as a device
 ///   that keeps it from there would, so its Esc key commands take it (UIKit's own dispatch).
 /// * `-SillTurnAt <s>[,<s>…]` — at each of these seconds after the stream screen shows, the scene is
-///   asked for the other orientation, a turn mid-session (an iPhone's; iPadOS's windowing refuses).
+///   asked for the other orientation, a turn mid-session (an iPhone's; iPadOS's windowing refuses); sideways the
+///   other way round with `-SillTurnTo left`.
 /// * `-SillInputTest 1` — with `-SillConnect` on this Mac's loopback (127.0.0.1, ::1, [::1] or
 ///   localhost), once per launch, in the portrait key row's and trackpad's own code: the key row
 ///   taps cmd, esc, shift and ctrl through its caps' action 1.0, 1.4, 1.8 and 2.0 s after it shows

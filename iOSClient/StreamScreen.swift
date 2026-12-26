@@ -1122,14 +1122,15 @@ struct StreamScreen: View {
         }
         // `-SillTurnAt <s>[,<s>…]`: at each second the scene is asked for the other orientation (upright
         // or sideways, from the screen's shape then), a turn mid-session with no hand on the simulator
-        // (an iPhone's; iPadOS's windowing refuses it, and says so).
+        // (an iPhone's; iPadOS's windowing refuses it, and says so); sideways the other way round with `-SillTurnTo left`.
         let turns = (defaults.string(forKey: "SillTurnAt") ?? "")
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 >= 0 }
         for time in turns {
             after(time) {
                 for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                     let bounds = scene.keyWindow?.bounds ?? .zero
-                    let mask: UIInterfaceOrientationMask = bounds.width > bounds.height ? .portrait : .landscapeRight
+                    let mask: UIInterfaceOrientationMask = bounds.width > bounds.height ? .portrait
+                        : defaults.string(forKey: "SillTurnTo") == "left" ? .landscapeLeft : .landscapeRight
                     print("turn: at \(Self.points(CGFloat(time))) s, asking for " + (mask == .portrait ? "portrait" : "landscape"))
                     scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
                         print("turn: refused: \(error.localizedDescription)")

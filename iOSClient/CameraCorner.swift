@@ -556,13 +556,15 @@ enum CameraCorner {
     }
 
     /// Dots round the pill: the grid over an area of `size`, none within `dotGap` of the outline, in bands `dotBand` deep
-    /// counted outward from it (the same sizes and brightness as round the lens).
-    static func haloDots(size: CGSize, pill: CGRect) -> [Dot] {
+    /// counted outward from it (the same sizes and brightness as round the lens). `centred`: the grid the same on either side
+    /// of the pill (round a Dynamic Island), no dot cut at the area's edge.
+    static func haloDots(size: CGSize, pill: CGRect, centred: Bool = false) -> [Dot] {
         var dots: [Dot] = []
-        var y = dotSpacing / 2
-        while y < size.height {
-            var x = dotSpacing / 2
-            while x < size.width {
+        let across = grid(size.width, middle: centred ? pill.midX : nil), down = grid(size.height, middle: centred ? pill.midY : nil)
+        var y = down.from
+        while y < down.to {
+            var x = across.from
+            while x < across.to {
                 let d = outside(CGPoint(x: x, y: y), pill: pill)
                 if d >= dotGap {
                     let band = Int((d - dotGap) / dotBand)
@@ -573,6 +575,15 @@ enum CameraCorner {
             y += dotSpacing
         }
         return dots
+    }
+
+    /// Where the grid's dots lie along `length`: from half a spacing to its end, or out from `middle` both ways, whole dots
+    /// only (two rows then fit over an island 14 pt from the edge, as many under it).
+    private static func grid(_ length: CGFloat, middle: CGFloat?) -> (from: CGFloat, to: CGFloat) {
+        guard let middle else { return (dotSpacing / 2, length) }
+        let largest: CGFloat = 0.5 + 1.28
+        let first = middle.truncatingRemainder(dividingBy: dotSpacing)
+        return (first < largest ? first + dotSpacing : first, length - largest)
     }
 
     /// The halo's dots as layers: one per band near enough the pill for the wave to move it (`dotNearness` above 0),

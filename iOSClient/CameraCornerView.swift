@@ -604,7 +604,7 @@ private final class CornerLayersView: UIView {
         let format = UIGraphicsImageRendererFormat()
         format.scale = root.contentsScale
         format.opaque = false
-        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill)) {
+        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill, centred: c.halo != .down)) {
             let band = part.band
             let renderer = UIGraphicsImageRenderer(size: part.frame.size, format: format)
             let layer = CALayer()
