@@ -1436,6 +1436,12 @@ package final class StreamCoordinator {
                 self.broadcastList()
             }
         }
+        nativeTouch.onCancelled = { [weak self] id in
+            Task { @MainActor in
+                guard let self else { return }
+                print("Native Touch: a touch from \(self.deviceName(id: id)) was cancelled by the device, so macOS makes no click of it.")
+            }
+        }
         // A device's pick (its Get Files): the Open panel. A test host answers it with SILL_TEST_FILES_PICK's files.
         files.onPick = { [weak self] id, transfer in
             Task { @MainActor in

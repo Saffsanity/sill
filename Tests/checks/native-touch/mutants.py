@@ -108,6 +108,16 @@ MUTANTS = [
     ("an eleventh finger takes a number in use", D, ".first(where: { !taken.contains($0) }) else { return nil }", ".first else { return nil }"),
     ("a move that is none sent", D, "if now != was { down[touch] = now; changed = true }", "down[touch] = now; changed = true"),
     ("a finger that leaves without a word", D, "        gone.end = cancelled ? Finger.cancel : Finger.up\n", ""),
+    # A touch the device cancelled, and the log's counts
+    ("a tap said to be cancelled", P, "        if next.contains(where: { $0.state == .lifted }) { stroke.left = true }\n", ""),
+    ("a cancelled touch said of one that never landed", P, "left && stroke.landed && !stroke.left", "left && !stroke.left"),
+    ("said while a finger is still down", P, "left && stroke.landed && !stroke.left", "cancels && stroke.landed && !stroke.left"),
+    ("one lift silences every later cancel", P, "        if left { stroke = (false, false) }\n", ""),
+    ("a finger no longer named taken for the device's cancel", P, "            cancels = true\n            stroke.left = true\n", "            cancels = true\n"),
+    ("a cancel counted as a lift too", P, "if down.remove(f.id) != nil { n.lifted += 1 }", "n.lifted += 1"),
+    ("a landing counted at each report", P, "if down.insert(f.id).inserted { n.landed += 1 }", "down.insert(f.id); n.landed += 1"),
+    ("a cancel left out of the line", D, "(cancelled ? \"CANCELLED by iOS\" : \"lifted\")", "\"lifted\""),
+    ("a touch before the touchscreen called native", D, "        if begins(mode: mode, mac: mac) { return nil }\n", "        if mode == .native, mac != nil { return nil }\n"),
     ("iOS's cancel sent as a lift", D, "cancelled ? Finger.cancel : Finger.up", "Finger.up"),
     # Touch Mode
     ("Native Touch where nothing was chosen", T, "guard let raw, !raw.isEmpty else { return .direct }", "guard let raw, !raw.isEmpty else { return offersNative(mac) ? .native : .direct }"),
