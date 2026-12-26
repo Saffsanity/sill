@@ -44,7 +44,12 @@ final class LiveActivityKeeper: ObservableObject {
         }
         for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification,
                      UIApplication.didBecomeActiveNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.look() }
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.look()
+                // Sill's state reads its new value only once the notification has gone out: about to be left it still reads as in
+                // front, and the way back's card starts in no other moment.
+                DispatchQueue.main.async { self?.look() }
+            }
         }
     }
 
@@ -77,17 +82,25 @@ final class LiveActivityKeeper: ObservableObject {
         settle()
     }
 
+    /// Where Sill is now.
+    static var place: LiveActivities.Place {
+        switch UIApplication.shared.applicationState {
+        case .active: return .front
+        case .inactive: return .leaving
+        default: return .away
+        }
+    }
+
     private var now: LiveActivities.Now {
         entries.removeAll { $0.client == nil }
         let choice = StreamClient.liveActivities
-        let state = UIApplication.shared.applicationState
         return LiveActivities.Now(
             windows: entries.compactMap { e in
                 e.client.map { LiveActivities.Window(id: e.id, mac: $0.macName, kind: $0.liveMacKind, microphone: $0.liveMicrophone,
                                                        connected: $0.connected, waits: $0.liveWaits, until: $0.liveUntil, used: $0.lastActionAt ?? $0.personSessionAt) }
             },
             wanted: Set(StreamClient.liveActivityKinds.filter(choice.wants)), allowed: allowed,
-            place: state == .active ? .front : state == .inactive ? .leaving : .away,
+            place: Self.place,
             device: StreamClient.deviceWord, at: Date())
     }
 

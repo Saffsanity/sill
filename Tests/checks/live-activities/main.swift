@@ -38,6 +38,7 @@ check("not unticked, not in the background (iOS starts none there), not with not
 check("files nobody here asked for do not begin one, but go along with one that does", !L.asks(wanted: true, transfers: [coming], inBackground: false)
       && L.asks(wanted: true, transfers: [coming, sending], inBackground: false))
 check("at iOS's 30 seconds a transfer stops as before, unless its card carries it", L.stopsAtLimit(carried: false) && !L.stopsAtLimit(carried: true))
+check("iOS ends its task with Sill in front: the transfer goes on; left or half covered, it was perhaps the person's stop", !L.stopsWithTask(.front) && L.stopsWithTask(.leaving) && L.stopsWithTask(.away))
 func keeps(_ files: Bool, _ m: L.Microphone, _ card: Bool) -> Bool { L.keepsSession(filesCarried: files, microphone: m, goesOn: card) }
 check("carried files keep the session, and nothing carried keeps none", keeps(true, .none, false) && !keeps(false, .none, false))
 check("so does the microphone under its card, not without one, nor paused by a call (iOS lets nothing run for that)",

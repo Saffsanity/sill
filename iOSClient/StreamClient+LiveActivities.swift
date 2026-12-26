@@ -62,8 +62,18 @@ extension StreamClient {
         return false
     }
 
-    /// Stopped on the card, by the person or by iOS: as the chip's Cancel. Nothing says which of the two it was.
-    func continuedFilesStopped() { deviceFiles.stop(.cancelled, tellPeer: true) }
+    /// Stopped on the card, by the person or by iOS: as the chip's Cancel. Nothing says which of the two it was, but that a person
+    /// stops none while Sill is in front.
+    func continuedFilesStopped() {
+        guard LiveActivities.stopsWithTask(LiveActivityKeeper.place) else {
+            continuedAskedFor = nil         // asked again with its next word: the Mac answered, the photos are out
+            #if DEBUG
+            print("files: iOS ended its task with Sill in front; the transfer goes on")
+            #endif
+            return
+        }
+        deviceFiles.stop(.cancelled, tellPeer: true)
+    }
 
     // MARK: What was kept for the return
 

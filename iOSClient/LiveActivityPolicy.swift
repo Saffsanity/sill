@@ -94,6 +94,11 @@ enum LiveActivities {
     /// Whether a transfer stops as iOS's 30 seconds in the background are up: not while its card carries it.
     static func stopsAtLimit(carried: Bool) -> Bool { !carried }
 
+    /// Whether the transfer stops with iOS's task for it, which the person's stop on the card and iOS's own end alike: not while
+    /// Sill is in front. No card stands over Sill then, so it was iOS, which ends a task that seems to stand still (a transfer that
+    /// waits for the Mac's answer, or for photos to come out of the library), and in front the transfer needs none.
+    static func stopsWithTask(_ place: Place) -> Bool { place != .front }
+
     /// What iOS's card says, and its bar. One card for both ways: a second would say the same twice.
     struct Words: Equatable {
         var title: String

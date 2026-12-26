@@ -21,3 +21,7 @@ Decisions:
   screen. That's totally fine."); before, it had a count. 24 characters of a name: iOS cuts a title at its end, where the Mac is.
 
 For a branch that adds a kind: a case in `LiveActivities.Kind`, its rule in `Board`, its face in `LiveFace`, its words.
+
+Reviewed by another agent on 2026-12-26 (review-setup), two faults mended: the way back's card started only because the microphone's hub
+happened to look at the right moment (Sill still reads as in front while iOS says it is about to be left); and iOS's own end of its task for
+files stopped a transfer the person was looking at.

@@ -20,7 +20,8 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
 - Sill shows one card of its own at a time. The microphone's comes first; ended with Sill away, it turns into the way back.
   iOS's card for files stands by itself, and there is no way back beside it nor beside Picture in Picture.
 - iOS starts a card only while Sill is on the screen. So the microphone's starts as the microphone does, and the way back's as
-  Sill is being left (UIKit's inactive: Control Center over Sill starts one too, which goes as Sill is back).
+  Sill is being left (UIKit's inactive: Control Center over Sill starts one too, which goes as Sill is back). Sill's state says so
+  only once the notification of it has gone out, so the keeper looks again a turn later.
 - No card, no microphone: away from the screen it records only while its card stands. That is one line in
   StreamClient+Microphone (`d.foreground`), and MicrophonePolicy's rules stay as they were.
 - A card never goes on claiming. Sill says it again each minute; two minutes without a word and iOS itself turns it to "Not up
@@ -38,7 +39,9 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
 
 - BGContinuedProcessingTask (iOS 26): only in response to someone's action, submitted in front, network allowed, must report
   progress or may be stopped; a person's stop and iOS's own look the same to the app (`expirationHandler`), so the chip says
-  "Sending stopped." for both.
+  "Sending stopped." for both. Not with Sill in front: no card stands over it then, so it was iOS, at a transfer that stood still
+  (waiting for the Mac's answer, or for photos to come out of the library). The transfer goes on, and iOS is asked again with its
+  next word.
 - A Live Activity: started in front, eight hours, 4 KB, updated by the app while it runs; a LiveActivityIntent runs in the app,
   on a locked device only after the unlock. `isDynamicIslandLimitedInWidth` (iOS 27): the Duo, an iPhone on its side.
 - An app that records keeps running with the audio background mode; recording cannot begin in the background.
