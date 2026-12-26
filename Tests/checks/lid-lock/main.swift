@@ -419,16 +419,22 @@ func body(_ text: String, _ start: String, _ length: Int = 2400) -> String {
     guard let r = text.range(of: start) else { return "" }
     return String(text[r.lowerBound...].prefix(length))
 }
+/// A method whole, from its first line to the brace that ends it: lines added to it never push out the one asked for (a count
+/// of letters did, twice: #592's and the laptop keyboard's, #597).
+func method(_ text: String, _ start: String) -> String {
+    guard let r = text.range(of: start), let end = text.range(of: "\n    }\n", range: r.upperBound..<text.endIndex) else { return "" }
+    return String(text[r.lowerBound..<end.upperBound])
+}
 check(!coord.isEmpty && !privacy.isEmpty && !watcher.isEmpty, "the sources are read")
-let lidChanged = body(coord, "    private func lidChanged() {", 1600)
+let lidChanged = method(coord, "    private func lidChanged() {")
 check(lidChanged.contains("releaseHeadlessDisplayIfDone()") && lidChanged.contains("lookAtDisplays(changed: true)"),
       "A: the lid opening looks at the displays and releases Sill's display (no display change may come)")
 check(lidChanged.contains("lookAtLid()") && lidChanged.contains("arrangeMain()"), "the lid's change: the lock and the arrangement")
 let unlock = body(coord, "        if !now.locked {\n            lookAtDisplays()", 200)
 check(unlock.contains("releaseHeadlessDisplayIfDone()") && unlock.contains("arrangeMain()"),
       "A: an unlock looks again and releases Sill's display when a real screen works")
-check(body(coord, "    private func lockChanged() async {", 6000).contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
-let polled = body(coord, "    private func catalogPolled() {", 800)
+check(method(coord, "    private func lockChanged() async {").contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
+let polled = method(coord, "    private func catalogPolled() {")
 check(polled.contains("WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }"), "A: the 2 s poll catches a lid the notification missed")
 let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 1000)
 if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: "self.lookAtVirtualDesktop()") {

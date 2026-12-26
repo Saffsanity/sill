@@ -135,6 +135,10 @@ public struct WindowList: Codable {
     /// sends that one the plain F1 to F12. Left out while the Mac is locked or another user is on its screen
     /// (LockPolicy.list). Set after the initializer, as `keyRepeat`.
     public var specialKeys: Int?
+    /// What this Mac's keyboard layout types with each key, where that is not a US keyboard's (`KeyLegends`, issue #403), for
+    /// the caps of a keyboard a device draws itself. Left out for a US layout, by every host before, and while the Mac is
+    /// locked; an older device skips it. Set after the initializer, as `keyRepeat`.
+    public var keyLegends: KeyLegends?
     /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
     /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then

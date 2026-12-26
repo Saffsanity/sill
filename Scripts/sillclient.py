@@ -152,6 +152,7 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
                      keyRepeat= when the host says it (2: also the ISO keyboards' two extra keys, ISOKeys),
                      inputSource= where its input source follows a device's keyboard and capsLockSwitches=1 while its
                      own Caps Lock switches it (InputSource; --input='{"inputSource":{"language":"en-US"}}@T'),
+                     keyLegends= what its layout types with each key, bare|with shift, where that is not a US one
                      and specialKeys= where it takes the function row as its icons say (SpecialKey;
                      --input='{"specialKey":{"name":"volumeUp","modifiers":0}}@T')
   --input=JSON@T     this literal kind 8 payload T seconds in (split on the last @), as written: an
@@ -1920,6 +1921,7 @@ while time.time() - t0 < dur:
                   + (f" inputSource={d['inputSource']}" if "inputSource" in d else "")
                   + (f" capsLockSwitches={1 if d['capsLockSwitches'] else 0}" if "capsLockSwitches" in d else "")
                   + (f" specialKeys={d['specialKeys']}" if "specialKeys" in d else "")
+                  + (f" keyLegends={''.join(d['keyLegends']['bare'])}|{''.join(d['keyLegends']['shifted'])}" if d.get("keyLegends") else "")
                   + (f" desktopDisplays={d['desktopDisplays']}" if "desktopDisplays" in d else "")
                   + (f" desktopDisplay={d['desktopDisplay']}" if "desktopDisplay" in d else "")
                   + (f" desktopVirtual={d['desktopVirtual']}" if "desktopVirtual" in d else "")

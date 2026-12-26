@@ -224,9 +224,9 @@ enum KeyChord {
 
     /// Each of `modifiers`' own keys going down, in `KeyModifiers.keys`' order, each carrying the
     /// flags in force once it is down: what a shortcut and the trackpad's modified click or drag
-    /// press first.
-    static func modifiersDown(_ modifiers: KeyModifiers) -> [InputEvent] {
-        var held: KeyModifiers = []
+    /// press first. `others`: what fingers hold down already (LaptopKeys), in force all along.
+    static func modifiersDown(_ modifiers: KeyModifiers, over others: KeyModifiers = []) -> [InputEvent] {
+        var held = others
         return modifiers.keys.map { key in
             held.insert(key.flag)
             return .key(hidUsage: key.usage, down: true, modifiers: held.rawValue)
@@ -235,10 +235,10 @@ enum KeyChord {
 
     /// The same keys going up in the reverse order, each carrying the flags still in force after it:
     /// what the shortcut and the click or the drag release after.
-    static func modifiersUp(_ modifiers: KeyModifiers) -> [InputEvent] {
-        var held = modifiers
+    static func modifiersUp(_ modifiers: KeyModifiers, over others: KeyModifiers = []) -> [InputEvent] {
+        var held = modifiers.union(others)
         return modifiers.keys.reversed().map { key in
-            held.remove(key.flag)
+            if !others.contains(key.flag) { held.remove(key.flag) }
             return .key(hidUsage: key.usage, down: false, modifiers: held.rawValue)
         }
     }

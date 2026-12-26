@@ -760,6 +760,11 @@ final class InputInjector {
     /// (UnlockKeys.typing), so both type a character with the same key.
     func layoutTable() -> [Character: LayoutKeys.Press] { layout.current() }
 
+    /// What the layout types with each key, for a keyboard a device draws itself (`KeyLegends`); nil for a US layout.
+    func keyLegends() -> KeyLegends? { layout.keyLegends() }
+    /// TEST ONLY: `SILL_TEST_LAYOUT` (LayoutReader.startTest).
+    func startTestLayout(synthetic: Bool, environment: [String: String]) -> String? { layout.startTest(synthetic: synthetic, environment: environment) }
+
     private func tap(virtualKey: CGKeyCode) {
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: down) else { continue }

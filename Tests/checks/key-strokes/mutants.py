@@ -353,6 +353,10 @@ MUTANTS = [
      "guard let touch = touches.removeValue(forKey: flag.rawValue) else { return false }"),
     ("an action leaves its touch", CHORDS, "guard let touch = touches.removeValue(forKey: flag.rawValue) else { return true }",
      "guard let touch = touches[flag.rawValue] else { return true }"),
+    # A click's modifiers while fingers hold others on Sill's own keyboard (#403)
+    ("a click's modifiers say nothing of what fingers hold", CHORDS, "        var held = others\n", "        var held: KeyModifiers = []\n"),
+    ("a click's modifiers let go say nothing of what fingers hold", CHORDS, "var held = modifiers.union(others)", "var held = modifiers"),
+    ("a click's modifier let go though a finger holds it", CHORDS, "if !others.contains(key.flag) { held.remove(key.flag) }", "held.remove(key.flag)"),
     # The clipboard's ⌘V after a Paste's receipt (paste right away)
     ("Paste right away's ⌘V as one key down and up (the stuck command after Spotlight)", CHORDS,
      "static let paste: [InputEvent] = press(ClipboardPolicy.pasteKey, with: .command)",

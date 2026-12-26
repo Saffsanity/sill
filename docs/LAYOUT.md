@@ -175,6 +175,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   function row as its icons say (#297, `InputEvent.specialKey`): the twelve names of the wire,
   brightness to volume, and the window list's `specialKeys` from which a Mac takes them
   (`generation` 1, `macTakes`); pure, checked by `Tests/checks/special-keys` and `protocol`.
+  `KeyLegends.swift` — what a Mac's keyboard layout types with each key, for the caps of a keyboard a device
+  draws itself (#403, the window list's `keyLegends`, from a Mac whose layout is not a US one: read by
+  LayoutReader); pure, checked by `Tests/checks/laptop-keyboard` and `protocol`.
   `InputSource.swift` — the Mac's input source
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
@@ -1631,6 +1634,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   docs/steps/2026-12-21-function-keys.md) runs one such host and one that is locked (about
   15 s): each of the function row's icons, ⇧⌥ with the volume and a plain F5 as they would be
   posted, a name nobody knows, and a locked Mac's list and presses (#297).
+  `Scripts/laptop-keyboard-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-21-laptop-keyboard.md) runs seven
+  synthetic hosts (about a minute): what each says of a US, French, German and Russian layout, of one this Mac does
+  not have and while locked, and Sill's own keyboard's keys as they would be posted (#403).
   `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
@@ -2185,6 +2191,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's control, SDR
   and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
   compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
+  `LaptopKeyboard` (Sill's own keyboard over the trackpad in the iPhone
+  Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`;
+  the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
+  Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F), `LaptopKeys` (its fingers, and
+  what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
+  pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
+  caps, and one touch surface over them; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
+  fingers there click, which only move the pointer, which do nothing; pure, `Tests/checks/typing-palms`; A403D/F403C;
+  TrackpadView.swift's `TypingHands` links the two),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon

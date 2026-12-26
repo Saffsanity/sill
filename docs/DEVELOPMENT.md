@@ -697,7 +697,12 @@ fold; with the software keyboard up there, the key row alone sits between the
 fold and the keyboard (its Keyboard cap takes the keyboard down) and the bar
 comes back with the keyboard down (issue #215); under a keyboard too tall for
 that room (the emoji and Chinese keyboards, 445 pt), the row sits in the fold's
-crease (docs/iphone-duo-plan.md); open flat upright, the
+crease (docs/iphone-duo-plan.md). With Laptop Keyboard on (Settings › Keyboard and
+Dictation › Keys, off unless turned on, issue #403) the lower half is Sill's own
+keyboard, a Mac's 64 keys, over a trackpad, both at once: a tap on its keyboard
+key puts it away for the bar and the key row, whose Keyboard cap brings it back,
+and a hold brings up iOS's own (`LaptopKeyboard`, `LaptopKeys`, and `TypingPalms`
+for the hands that rest on the trackpad); open flat upright, the
 picture takes its own shape across the width and the trackpad the rest. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every
 layout is what it was on any other device.

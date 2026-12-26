@@ -1065,6 +1065,7 @@ package final class StreamCoordinator {
         injector.testLog = synthetic && inputLog.on
         // The input sources a device's keyboard switches (issue #482): this Mac's, or a test host's own.
         if let line = injector.inputSources.start(synthetic: synthetic, environment: env) { print(line) }
+        if let line = injector.startTestLayout(synthetic: synthetic, environment: env) { print(line) }
         injector.penClockArrival = penClock.arrival
         // A held key repeats (KeyRepeat) only while its device is heard from: a network can hold the
         // key's up back for seconds before the device is given up.
@@ -5635,6 +5636,8 @@ package final class StreamCoordinator {
     /// before a fit landed can still give at its old value; a resize is `windowsChanged`'s.
     private func catalogPolled() {
         menusPolled()
+        // Another keyboard layout since the last list: the caps of a device's own keyboard follow it (KeyLegends).
+        if !lockReading.locked, injector.keyLegends() != sentLegends { broadcastList() }
         // A swipe on the Mac left the app in its full screen, or came back to it, with no window of the list changed: what the
         // devices' Desktop button does has (DesktopReturn).
         if !switching, !goingBack, (saidReturns != nil) == desktopReturns(catalog.spaces).isEmpty { broadcastList() }
@@ -8900,6 +8903,8 @@ package final class StreamCoordinator {
         list.capsLockSwitches = injector.inputSources.capsLockSwitches ? true : nil
         // This host presses an Apple keyboard's function row as its icons say (SpecialKeys, issue #297).
         list.specialKeys = SpecialKey.generation
+        // What this Mac's layout types with each key, where it is not a US one, for the caps of a device's own keyboard (#403).
+        list.keyLegends = injector.keyLegends()
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation
@@ -8993,7 +8998,11 @@ package final class StreamCoordinator {
         broadcastList()
     }
 
+    /// The legends the last list to every device had (KeyLegends).
+    private var sentLegends: KeyLegends?
+
     private func broadcastList() {
+        sentLegends = injector.keyLegends()
         let lists = listMessages()
         if let view = lists.view { server.broadcastList(view: view, plain: lists.plain) } else { server.broadcast(lists.plain) }
     }

@@ -33,6 +33,8 @@ struct Trackpad: View {
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
     /// The hint at its foot: hidden while the touch controller lies over the pad (TouchPadLayer).
     var hintShown = true
+    /// Under Sill's own keyboard (LaptopKeyboard, issue #403), the link to it (TypingHands); nil for every other pad.
+    var hands: TypingHands? = nil
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
@@ -42,7 +44,7 @@ struct Trackpad: View {
             DotGrid().allowsHitTesting(false)
             TrackpadView(send: send, setPointer: setPointer, feed: feed, onFingers: onFingers,
                          latched: latched, onModifiersConsumed: onModifiersConsumed, locked: locked,
-                         verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent)
+                         verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent, hands: hands)
             if hintShown {
                 VStack {
                     Spacer(minLength: 0)
@@ -126,6 +128,7 @@ struct TrackpadView: UIViewRepresentable {
     /// picture's input view (`InputOverlayView.takePointerTouch`), which takes them where they point.
     var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    var hands: TypingHands? = nil
 
     func makeUIView(context: Context) -> TrackpadSurface {
         let view = TrackpadSurface(frame: .zero, overPicture: overPicture)
@@ -153,6 +156,48 @@ struct TrackpadView: UIViewRepresentable {
         // it performs needs no hop to the next runloop turn.
         uiView.onModifiersConsumed = onModifiersConsumed
         uiView.macTakesPinch = context.environment.macTakesPinch
+        uiView.hands = hands
+    }
+}
+
+/// The link between Sill's own keyboard and the trackpad under it (LaptopKeyboard, issue #403): each key that goes down there
+/// tells which fingers on the pad are hands at rest (TypingPalms), and what is held on the keys rides a click here.
+@MainActor
+final class TypingHands {
+    fileprivate(set) var palms = TypingPalms()
+    /// The pad under the keyboard, as it joins.
+    fileprivate weak var pad: TrackpadSurface?
+    /// The modifiers under fingers on the keyboard, and the word that the pad uses them now (LaptopKeys.padUsed).
+    var held: () -> KeyModifiers = { [] }
+    var used: () -> Void = {}
+    /// Each touch by its number, and when it landed: UIKit may give a later touch the place in memory of one it never told
+    /// the end of.
+    private var ids: [ObjectIdentifier: (id: Int, landed: TimeInterval)] = [:]
+    private var nextID = 0
+
+    /// A key that types went down at `time` (systemUptime).
+    func key(at time: Double) {
+        let rest = palms.key(at: time, dragging: pad?.isDragging ?? false)
+        if !rest.rest.isEmpty { pad?.rested(goesOn: rest.goesOn) }
+    }
+
+    /// The number of `touch`, which counts it in as it is first asked for.
+    fileprivate func id(_ touch: UITouch, in view: UIView) -> Int {
+        if let known = ids[ObjectIdentifier(touch)] {
+            if touch.phase != .began || touch.timestamp == known.landed { return known.id }
+            palms.lifted(known.id)
+        }
+        nextID += 1
+        ids[ObjectIdentifier(touch)] = (nextID, touch.timestamp)
+        let verdict = palms.landed(nextID, at: touch.location(in: view), radius: touch.majorRadius, time: touch.timestamp)
+        #if DEBUG
+        print(String(format: "hands: a touch %.1f pt wide lands on the trackpad: \(verdict)", Double(touch.majorRadius)))
+        #endif
+        return nextID
+    }
+    fileprivate func lifted(_ touch: UITouch) {
+        guard let known = ids.removeValue(forKey: ObjectIdentifier(touch)) else { return }
+        palms.lifted(known.id)
     }
 }
 
@@ -205,6 +250,32 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// (`StreamClient.fingersSilent`, PenStrokes.Palm): in the laptop layouts the hand that holds it
     /// rests on this pad while it draws on the picture above.
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    /// Sill's own keyboard above this pad (TypingHands, issue #403), nil for every other pad, which then is as it was: a finger
+    /// that is a hand at rest or at the keys (TypingPalms) reaches none of the pad's recognizers, and what is held on the keys
+    /// rides a click.
+    var hands: TypingHands? {
+        didSet {
+            guard hands !== oldValue else { return }
+            handWatch.isEnabled = hands != nil
+            byHand = [:]
+            guard let hands else { return }
+            hands.pad = self
+            if handWatch.view == nil {
+                handWatch.onMoved = { [weak self] in self?.handMoved($0) }
+                handWatch.onEnded = { [weak self] in self?.handLifted($0) }
+                addGestureRecognizer(handWatch)
+                // Each finger is judged before any of them hears of it (`shouldReceive`).
+                for recognizer in gestureRecognizers ?? [] where recognizer !== handWatch { recognizer.delegate = self }
+                tracker.isFinger = { [weak self] in self?.isFinger($0) ?? true }
+            }
+        }
+    }
+    private let handWatch = HandWatch(target: nil, action: nil)
+    /// The fingers that move the pointer by hand, no recognizer's (TypingPalms.Verdict.moves), each to where it was.
+    private var byHand: [Int: CGPoint] = [:]
+    /// The press-and-hold drag holds the button.
+    var isDragging: Bool { dragging }
+
     /// The stroke under way is such a palm's: no pointer move, click, scroll or gesture comes of it.
     /// Never while the press-and-hold drag holds the button, which must still come up.
     private var palm: Bool { !dragging && fingersSilent(strokes.strokeBeganAt) }
@@ -383,8 +454,70 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// All but the two taps, which exclude each other as they do on a pad whose taps ask no delegate (`hands`).
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        !(gestureRecognizer is UITapGestureRecognizer && other is UITapGestureRecognizer)
+    }
+
+    // MARK: - Hands at rest (TypingPalms, under Sill's own keyboard alone)
+
+    /// Whether `touch` is a finger the pad answers: every one but on the pad under Sill's keyboard, where TypingPalms says. A
+    /// mouse's is no hand.
+    private func isFinger(_ touch: UITouch) -> Bool {
+        guard let hands, touch.type == .direct else { return true }
+        return hands.palms.verdict(hands.id(touch, in: self)) == .finger
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        gestureRecognizer === handWatch || isFinger(touch)
+    }
+
+    private func handMoved(_ touch: UITouch) {
+        guard let hands, touch.type == .direct else { return }
+        let id = hands.id(touch, in: self), before = hands.palms.verdict(id), point = touch.location(in: self)
+        let now = hands.palms.moved(id, to: point, radius: touch.majorRadius, dragging: dragging)
+        #if DEBUG
+        if now != before { print(String(format: "hands: a touch %.1f pt wide \(before) → \(now)", Double(touch.majorRadius))) }
+        #endif
+        if now == .rests, before == .finger { forgetFingers() }
+        guard now == .moves else { return }
+        guard let last = byHand[id] else {
+            byHand[id] = point
+            adoptAnchor()
+            return
+        }
+        byHand[id] = point
+        if point != last { moveCursor(dx: point.x - last.x, dy: point.y - last.y) }
+    }
+
+    private func handLifted(_ touch: UITouch) {
+        guard let hands, touch.type == .direct else { return }
+        byHand[hands.id(touch, in: self)] = nil
+        hands.lifted(touch)
+    }
+
+    /// Fingers that lay on the pad as a key went down are hands at rest; `goesOn` alone, at work beside them, goes on moving
+    /// the pointer.
+    func rested(goesOn: Int?) {
+        forgetFingers()
+        if let goesOn { byHand[goesOn] = hands?.palms.place(goesOn) }
+    }
+
+    /// Every finger down now is no recognizer's any more: a scroll under way ends, and the next finger to land begins a stroke
+    /// of its own. A recognizer turned off and on has let go of the touches it had, and hears no more of them.
+    private func forgetFingers() {
+        for recognizer in gestureRecognizers ?? [] where recognizer !== handWatch && recognizer.isEnabled {
+            recognizer.isEnabled = false
+            recognizer.isEnabled = true
+        }
+        if scrolling { endScroll(momentumVelocity: nil) }
+        fingerCounter.forget()
+        strokes.forget()
+        trackLive = false
+        lastTranslation = .zero
+        panTouches = 0
+    }
 
     // MARK: - Pointer
 
@@ -540,6 +673,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// A new two-finger gesture ends any coast still running first (its `.momentumEnded` goes out
     /// before this `.began`), so the host never has two scrolls open.
     private func beginScroll() {
+        hands?.used()
         momentum.stop()
         scrolling = true
         scrollFactor = CGFloat(ScrollDirection.factor(.pad, reversed: StreamClient.reverseScrollOn))
@@ -610,9 +744,9 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         guard !touches.isEmpty else { return }
         super.touchesBegan(touches, with: event)
         let down = event?.touches(for: self)?
-            .filter { $0.phase != .ended && $0.phase != .cancelled && isPads($0) }.count ?? 0
+            .filter { $0.phase != .ended && $0.phase != .cancelled && isPads($0) && isFinger($0) }.count ?? 0
         // The first finger of a new stroke: carry on from wherever the pointer is now.
-        if down == touches.count { adoptAnchor() }
+        if down > 0, down == touches.filter(isFinger).count { adoptAnchor() }
         // Spin the Taptic Engine up now, so a tap's click lands without its start-up delay.
         clickHaptic.prepare()
         if down >= 2 { momentum.stop() }
@@ -803,12 +937,15 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     // released after it, each event carrying the flags in force at that moment.
 
     private func pressModifiers() {
-        held = latchedModifiers
-        KeyChord.modifiersDown(held).forEach(send)
+        // What a finger holds on Sill's own keyboard goes down there; the latched rest is pressed here, around the click.
+        hands?.used()
+        let others = hands?.held() ?? []
+        held = latchedModifiers.subtracting(others)
+        KeyChord.modifiersDown(held, over: others).forEach(send)
     }
 
     private func releaseModifiers() {
-        KeyChord.modifiersUp(held).forEach(send)
+        KeyChord.modifiersUp(held, over: hands?.held() ?? []).forEach(send)
         held = []
     }
 
@@ -891,6 +1028,25 @@ fileprivate extension TouchMode.Arrival {
 
 // MARK: - Finger counter
 
+/// Every touch on the pad under Sill's own keyboard, taken by none (TypingPalms): it never recognizes, as the counter below.
+private final class HandWatch: UIGestureRecognizer, WatchesTouchesOnly {
+    var onMoved: (UITouch) -> Void = { _ in }
+    var onEnded: (UITouch) -> Void = { _ in }
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        isEnabled = false
+    }
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { touches.forEach(onMoved) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { touches.forEach(onEnded) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { touches.forEach(onEnded) }
+}
+
 /// Counts the fingers on the pad for Q1's flip (`StreamClient.trackpadFingers`). The view's own
 /// touch callbacks cannot: the pan and the taps cancel its touches as they recognize, after which it
 /// never hears a finger lift. This recognizer sees every touch and never recognizes (it stays
@@ -903,6 +1059,13 @@ fileprivate extension TouchMode.Arrival {
 private final class FingerCounter: UIGestureRecognizer, WatchesTouchesOnly {
     var onCount: ((Int) -> Void)?
     private var down = Set<UITouch>()
+
+    /// The fingers down now are hands at rest (TypingPalms): none counts any more.
+    func forget() {
+        guard !down.isEmpty else { return }
+        down.removeAll()
+        onCount?(0)
+    }
 
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -949,10 +1112,12 @@ private final class FingerTracker: UILongPressGestureRecognizer {
     /// The pad over the picture (`TrackpadSurface.overPicture`): only the kinds of touch it takes count, so the
     /// Apple Pencil resting on the picture, which goes on to it, is no second finger.
     var fingersOnly = false
+    /// Which touches count as fingers (TypingPalms, under Sill's own keyboard; every one elsewhere).
+    var isFinger: (UITouch) -> Bool = { _ in true }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         if let view,
-           let down = event.touches(for: view)?.filter({ $0.phase != .ended && $0.phase != .cancelled
+           let down = event.touches(for: view)?.filter({ $0.phase != .ended && $0.phase != .cancelled && isFinger($0)
                                                           && (!fingersOnly || allowedTouchTypes.contains(NSNumber(value: $0.type.rawValue))) }),
            down.count >= 2 {
             sawSecondFinger = true

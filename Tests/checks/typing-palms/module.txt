@@ -1,0 +1,2 @@
+# Compiled by ../module.py with main.swift: the rule alone.
+iOSClient/TypingPalms.swift

@@ -176,6 +176,8 @@ struct PortraitStreamScreen: View {
     /// sit on and nothing of the picture's place (RevealCut.halves, RevealCut.phone), its trackpad only the well,
     /// no viewport and no console lines.
     var preview = false
+    /// The tour points at the window bar and the key row, so Sill's own keyboard never stands in their place meanwhile.
+    var tour = false
     /// How the controls go and come as the interface hides and shows (StreamScreen's `chromeTransition`).
     var chromeTransition: AnyTransition = .identity
     /// The hidden picture's Show Controls (HiddenPictureElement).
@@ -198,6 +200,13 @@ struct PortraitStreamScreen: View {
     var openSettingsAt: (SettingsMenus.Row) -> Void = { _ in }
     /// The screen's pixels a point: Follow the Pointer finds the picture where PictureFit draws it (#408's one for one).
     @Environment(\.displayScale) private var displayScale
+    /// Laptop Keyboard (LaptopKeyboard.switchKey, issue #403): off unless turned on, never sent. With it on, Sill's own keyboard
+    /// stands over the trackpad in the laptop pose, but while the person put it away (until the next fold).
+    @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
+    @State private var laptopKeyboardAway = false
+    /// Its fingers, and the trackpad under it (held, not watched: a key redraws the keyboard alone).
+    @State private var typing = LaptopTyping()
+    @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -440,26 +449,87 @@ struct PortraitStreamScreen: View {
     /// `height`: theirs, the trackpad's what the rows leave of it. `hidden`: the key row alone or the toggle above the
     /// software keyboard stands in for them (#215).
     private func controls(width: CGFloat, height: CGFloat, hidden: Bool = false) -> some View {
-        let pad = CGSize(width: width - 2 * metrics.padSide, height: height - metrics.controlsHeight)
+        let laptop = laptopKeyboard.shows, row = width - 2 * metrics.padSide
+        let pad = CGSize(width: row, height: height - metrics.controlsHeight)
         return VStack(spacing: metrics.rowGap) {
-            windowBar(width: width - 2 * metrics.padSide)
-            // The key row stays: it holds the halves' Keyboard key.
-            keyRow(.full, hidden: hidden)
+            ZStack(alignment: .top) {
+                // Where they are while Sill's own keyboard stands in their place, out of sight, touch and VoiceOver, so the
+                // thumbnails' scroll is as it was when they come back.
+                VStack(spacing: metrics.rowGap) {
+                    windowBar(width: row)
+                    // The key row stays: it holds the halves' Keyboard key.
+                    keyRow(.full, hidden: hidden || laptop)
+                }
+                .opacity(laptop ? 0 : 1)
+                .allowsHitTesting(!laptop)
+                .accessibilityHidden(while: laptop)
+                if laptop { laptopKeys(width: row).transition(.opacity) }
+            }
+            .frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)
             // The touch controller, while it is on, in the trackpad's place, which stays empty here (StreamScreen draws it
             // there, in Full Screen too: TouchPadRoom.standing): no trackpad drawn or reachable
             // (TouchPadLayout.Placement.trackpadShown).
             if TouchPadLayout.Placement.trackpadShown(controllerOn: touchPadOn) {
                 // The pad's own height, or a tall picture's shape (PhonePortraitLayout.tallPictureSpan), or on the Duo's
-                // flat pad any picture's (DuoPane.padSpan).
-                trackpad(verticalSpan: PhonePortraitLayout.tallPictureSpan(padWidth: pad.width, video: client.videoSize)
-                            ?? DuoPane.padSpan(pad: pad, video: client.videoSize, fold: duoFold))
+                // flat pad any picture's (DuoPane.padSpan); under Sill's own keyboard, where the pad is much wider than tall,
+                // the picture's (LaptopKeyboard.padSpan).
+                trackpad(verticalSpan: laptop ? LaptopKeyboard.padSpan(width: row, video: client.videoSize)
+                             : PhonePortraitLayout.tallPictureSpan(padWidth: pad.width, video: client.videoSize)
+                                ?? DuoPane.padSpan(pad: pad, video: client.videoSize, fold: duoFold),
+                         hands: laptop ? typing.hands : nil)
             } else {
                 Color.clear
             }
         }
-        .padding(.top, metrics.padTop)
+        .padding(.top, laptop ? LaptopKeyboard.top : metrics.padTop)
         .padding(.horizontal, metrics.padSide)
         .padding(.bottom, metrics.padBottom)
+        .animation(.easeOut(duration: 0.2), value: laptop)
+        // Every fold into the pose starts with the keyboard, and so does its switch; a thumbnail's lights hang from the bar,
+        // which goes.
+        .onChange(of: [laptopKeyboard.folded, laptopKeyboardOn]) { _, now in if now == [true, true] { laptopKeyboardAway = false } }
+        .onChange(of: laptop) { _, shows in if shows, windowMenu != nil { windowMenu = nil } }
+    }
+
+    // MARK: Sill's own keyboard in the laptop pose (issue #403)
+
+    /// Whether it shows, and whether the key row's Keyboard cap is its (LaptopKeyboard.Situation).
+    private var laptopKeyboard: LaptopKeyboard.Situation {
+        LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: !metrics.phone && duoFold.horizontalBand != nil, controlsHidden: hidden,
+                                 systemKeyboard: keyboardShown, hardwareKeyboard: hardwareKeyboards.attached, controller: touchPadOn,
+                                 tour: tour, away: laptopKeyboardAway)
+    }
+
+    private func laptopKeys(width: CGFloat) -> some View {
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys)
+        let standard = UserDefaults.standard.bool(forKey: FunctionKey.standardKey)
+        let legends = LaptopKeyboard.Legends(mac: client.hostKeyLegends)
+        return LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
+                                  functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
+                                  link: laptopLink, live: !preview)
+    }
+
+    /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
+    /// key row's and the trackpad's.
+    private var laptopLink: LaptopTyping.Link {
+        LaptopTyping.Link(
+            send: { client.sendFromKeyRow($0) },
+            latch: { (latched, locked) },
+            setLatch: { latched = $0; locked = $1 },
+            rules: {
+                let defaults = UserDefaults.standard, mac = client.macSwitching
+                return LaptopKeys.Rules(holdToLock: defaults.bool(forKey: ModifierLock.switchKey),
+                                        macTakesSpecialKeys: SpecialKey.macTakes(client.hostSpecialKeys),
+                                        standardFunctionKeys: defaults.bool(forKey: FunctionKey.standardKey),
+                                        capsLockSwitches: mac.takesInputSource && mac.capsLockSwitches,
+                                        legends: LaptopKeyboard.Legends(mac: client.hostKeyLegends))
+            },
+            step: { step in
+                switch step {
+                case .putAway: laptopKeyboardAway = true
+                case .systemKeyboard: overlay.toggleKeyboard()
+                }
+            })
     }
 
     /// The same Apps button and thumbnails as landscape, at the board's tighter size, with no
@@ -809,28 +879,29 @@ struct PortraitStreamScreen: View {
             .tourTarget(.strip, inset: WindowStrip.tourBand(pad: metrics.thumbPad))
     }
 
-    /// A key row key keeps what the sprite shows (StreamClient.sendFromKeyRow).
+    /// A key row key keeps what the sprite shows (StreamClient.sendFromKeyRow). Its Keyboard cap brings Sill's own keyboard
+    /// back where that was put away (LaptopKeyboard.Situation.bringsBack), else iOS's.
     private func keyRow(_ keys: KeyRow.Keys, hidden: Bool = false) -> some View {
         KeyRow(metrics: metrics, keys: keys, latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
-               toggleKeyboard: { overlay.toggleKeyboard() },
+               toggleKeyboard: { if laptopKeyboard.bringsBack { laptopKeyboardAway = false } else { overlay.toggleKeyboard() } },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden)
             .tourTarget(.keys)
     }
 
     @ViewBuilder
-    private func trackpad(verticalSpan: CGFloat?) -> some View {
+    private func trackpad(verticalSpan: CGFloat?, hands: TypingHands? = nil) -> some View {
         if preview {
             // The swipe in's preview: the well as it looks, no surface (its recognizers, the pointer's feed).
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Palette.trackpad)
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         } else {
-            liveTrackpad(verticalSpan: verticalSpan)
+            liveTrackpad(verticalSpan: verticalSpan, hands: hands)
         }
     }
 
-    private func liveTrackpad(verticalSpan: CGFloat?) -> some View {
+    private func liveTrackpad(verticalSpan: CGFloat?, hands: TypingHands?) -> some View {
         Trackpad(send: { client.sendInput($0) },
                  setPointer: { client.setOwnPointer($0, from: .trackpad) },
                  feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
@@ -840,7 +911,8 @@ struct PortraitStreamScreen: View {
                  locked: locked,
                  verticalSpan: verticalSpan,
                  sendGesture: { client.sendGesture($0, fingers: $1) },
-                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                 hands: hands)
             .tourTarget(.trackpad)
     }
 

@@ -163,6 +163,9 @@ struct ContentView: View {
 ///   normal app too, and in the mock (where a real keyboard then upsets the fake screen, but where
 ///   the fake screen is the simulator's own: `-SillLayout 669x951 -SillHinge half` on the iPhone Duo
 ///   simulator folded into the laptop pose draws the key row above the real keyboard, #215).
+/// * `-Sill.laptopKeyboard 1` — Laptop Keyboard on for one run (LaptopKeyboard, #403), in the normal app too, and
+///   `-SillLaptopKeys '<what>[,<what>…]'` its keys as fingers leave them for a photo: `fn` and `caps` tapped, any other by
+///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose).
 /// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
 ///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
 ///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the

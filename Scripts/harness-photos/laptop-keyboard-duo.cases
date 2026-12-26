@@ -1,0 +1,19 @@
+# Sill's own keyboard over the trackpad in the iPhone Duo's laptop pose (issue #403; LaptopKeyboard) on the agents' Duo
+# (iOS 27.1). The first case folds it. -SillHardwareKeyboard 0: no keyboard attached, which would hide it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/laptop-keyboard-duo.cases
+# The mockup's own: both at once; shift latched; a key under a finger; caps on; fn on, for a Mac that takes the icons and one before.
+keyboard          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+shift             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillLatched shift,cmd
+pressed           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillLaptopKeys caps,g
+fn                -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillLaptopKeys fn
+fn-older          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillLaptopKeys fn -SillSpecialKeys 0
+french            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillKeyLegends french
+# iOS's keyboard over it, as its key's hold brings it: the key row alone, as without the mode.
+system            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillKeyboardToggle 1.5 --wait=6
+# Where it is not: the switch off, open flat, Full Screen, a hardware keyboard, the touch controller.
+off               -SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0
+hardware          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 1
+controller        -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillTouchPad 1
+flat              -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+# Its switch.
+settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5

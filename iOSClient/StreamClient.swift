@@ -1185,6 +1185,9 @@ final class StreamClient: ObservableObject {
     /// Whether this session's Mac takes a press of the function row as its icons say (`WindowList.specialKeys`: 1, SpecialKey);
     /// nil from a Mac before it and while it is locked, which gets the plain F1 to F12. Cleared with the session.
     @Published var hostSpecialKeys: Int?
+    /// What this session's Mac types with each key where that is not a US keyboard's (`WindowList.keyLegends`): the caps of
+    /// Sill's own keyboard in the laptop pose (LaptopKeyboard, #403). Nil for a US layout and from a Mac before it.
+    @Published var hostKeyLegends: KeyLegends?
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
     /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
     /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
@@ -4818,6 +4821,7 @@ final class StreamClient: ObservableObject {
         hostPinch = nil
         hostInputSource = nil
         hostSpecialKeys = nil
+        hostKeyLegends = nil
         hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
@@ -5888,6 +5892,7 @@ final class StreamClient: ObservableObject {
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostInputSource = list.inputSource
                 if self.hostSpecialKeys != list.specialKeys { self.hostSpecialKeys = list.specialKeys }
+                if self.hostKeyLegends != list.keyLegends { self.hostKeyLegends = list.keyLegends }
                 if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks

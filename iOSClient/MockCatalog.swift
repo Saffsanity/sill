@@ -710,6 +710,11 @@ enum MockCatalog {
         client.hostPinch = c == .legacy ? nil : Pinch.generation
         // …and the function row as its icons say (`WindowList.specialKeys` 1, #297); `-SillSpecialKeys 0`: a Mac before it.
         client.hostSpecialKeys = c == .legacy || defaults.string(forKey: "SillSpecialKeys") == "0" ? nil : SpecialKey.generation
+        // `-SillKeyLegends french`: a Mac with a French layout, for the caps of Sill's own keyboard (`WindowList.keyLegends`, #403).
+        if defaults.string(forKey: "SillKeyLegends") == "french" {
+            client.hostKeyLegends = KeyLegends(bare: "qbcdefghijkl,noparstuvzxyw&é\"'(§è!çà)-^$`mù<;:=".map(String.init),
+                                               shifted: "QBCDEFGHIJKL?NOPARSTUVZXYW1234567890°_¨*£M%>./+".map(String.init))
+        }
         // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
         // no Mac has it turned on yet.
         client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")

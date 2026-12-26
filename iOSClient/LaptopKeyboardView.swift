@@ -1,0 +1,326 @@
+import StreamProtocol
+import SwiftUI
+import UIKit
+
+// Sill's own keyboard in the iPhone Duo's laptop pose (issue #403): its caps, drawn as the key row's are, and the one surface
+// over them that hears the fingers. The rules are LaptopKeyboard.swift's (what stands where), LaptopKeys.swift's (what a finger
+// does) and TypingPalms.swift's (the hands on the trackpad under it); PortraitStreamScreen says when it shows.
+
+/// The keyboard at work: every finger's step through LaptopKeys, what goes to the Mac sent at once, before anything is drawn
+/// again. One per stream screen's upright half; the keyboard's view alone watches it.
+@MainActor
+final class LaptopTyping: ObservableObject {
+    @Published private(set) var keys = LaptopKeys()
+    /// The trackpad under the keyboard, told of each key (TypingPalms).
+    let hands = TypingHands()
+
+    /// What the stream screen lends it, set as the keyboard shows; each is asked at the moment it is used.
+    struct Link {
+        var send: (InputEvent) -> Void = { _ in }
+        /// What the key row and the trackpad latch with (ModifierLock), read and written.
+        var latch: () -> (latched: KeyModifiers, locked: KeyModifiers) = { ([], []) }
+        var setLatch: (_ latched: KeyModifiers, _ locked: KeyModifiers) -> Void = { _, _ in }
+        var rules: () -> LaptopKeys.Rules = { LaptopKeys.Rules() }
+        var step: (LaptopKeys.Step) -> Void = { _ in }
+    }
+    var link = Link()
+
+    /// A key's tick, the trackpad's own (`TrackpadSurface.clickHaptic`), lighter: many come a second.
+    private lazy var haptic = UIImpactFeedbackGenerator(style: .rigid)
+    private var timer: Task<Void, Never>?
+
+    init() {
+        hands.held = { [weak self] in self?.keys.held ?? [] }
+        hands.used = { [weak self] in
+            guard let self, !self.keys.held.isEmpty else { return }
+            self.keys.padUsed().forEach(self.link.send)
+        }
+    }
+
+    func down(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double) {
+        // A key that types: the hands on the trackpad are at rest. With ⌃, ⌥ or ⌘ it is a shortcut, and they are not.
+        if case .key = key.code, keys.held.union(link.latch().latched).isDisjoint(with: .shortcutMakers) { hands.key(at: time) }
+        apply { $0.down(touch, on: key, at: time, $1) }
+    }
+    func up(_ touch: Int, at time: Double) { apply { $0.up(touch, at: time, $1) } }
+    func slid(_ touch: Int) { apply { keys, _ in keys.slid(touch) } }
+
+    /// A whole press at once: an assistive technology's. The Keyboard key's is `up` alone, a tap.
+    func press(_ key: LaptopKeyboard.Key) {
+        let now = ProcessInfo.processInfo.systemUptime
+        down(-1, on: key, at: now)
+        up(-1, at: now)
+    }
+
+    /// The keyboard goes from the screen: nothing of it stays down on the Mac.
+    func gone() {
+        timer?.cancel()
+        timer = nil
+        keys.releaseAll().forEach(link.send)
+    }
+
+    /// The generator warmed, so the first key's tick is not late.
+    func prepare() { haptic.prepare() }
+
+    private func apply(_ step: (inout LaptopKeys, LaptopKeys.Rules) -> LaptopKeys.Out) {
+        let rules = link.rules(), latch = link.latch()
+        var next = keys
+        next.latched = latch.latched
+        next.locked = latch.locked
+        let out = step(&next, rules)
+        out.events.forEach(link.send)
+        switch out.tick {
+        case .key?: haptic.impactOccurred(intensity: 0.5); haptic.prepare()
+        case .hold?: haptic.impactOccurred(intensity: 1.0)
+        case nil: break
+        }
+        keys = next
+        if next.latched != latch.latched || next.locked != latch.locked { link.setLatch(next.latched, next.locked) }
+        wait(for: next.next(rules))
+        if let step = out.step { link.step(step) }
+    }
+
+    /// Asks LaptopKeys again when the next hold's time comes.
+    private func wait(for due: Double?) {
+        timer?.cancel()
+        timer = nil
+        guard let due else { return }
+        timer = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due - ProcessInfo.processInfo.systemUptime)))
+            guard !Task.isCancelled, let self else { return }
+            let now = max(due, ProcessInfo.processInfo.systemUptime)
+            self.apply { $0.due(at: now, $1) }
+        }
+    }
+
+    #if DEBUG
+    /// DEBUG `-SillLaptopKeys '<what>[,<what>…]'` (ContentView's contract), for photos: `fn` latched, `caps` on, and any key by
+    /// what stands on it (`g`, `esc`, `space`) under a finger that stays, sending nothing.
+    func pose(_ spec: String) {
+        let send = link.send
+        link.send = { _ in }
+        defer { link.send = send }
+        let now = ProcessInfo.processInfo.systemUptime
+        for (n, word) in spec.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }).enumerated() {
+            guard let key = LaptopKeyboard.keys.first(where: {
+                switch LaptopKeyboard.face($0, LaptopKeyboard.Look()) {
+                case .name(let s), .letter(let s): return s == word
+                case .two(_, let s, _): return s == word
+                case .blank: return word == "space"
+                default: return false
+                }
+            }) else { print("harness: -SillLaptopKeys: no key says \(word)"); continue }
+            if word == "fn" || word == "caps" { press(key) } else { down(100 + n, on: key, at: now) }
+        }
+    }
+    #endif
+}
+
+/// The keyboard, `width` wide, at LaptopKeyboard's places. `latched` and `locked`: the stream screen's, for the lit caps.
+/// `live` false: the swipe in's picture of it (StreamScreen's `revealPreview`), which hears nothing.
+struct LaptopKeyboardView: View {
+    @ObservedObject var typing: LaptopTyping
+    let width: CGFloat
+    let latched: KeyModifiers
+    let locked: KeyModifiers
+    let legends: LaptopKeyboard.Legends
+    /// What a tap on a function cap presses (FunctionKey.presses).
+    let functionTap: FunctionKey.Press
+    let link: LaptopTyping.Link
+    var live = true
+
+    var body: some View {
+        let board = LaptopKeyboard.Board(width: width), keys = typing.keys
+        let active = latched.union(keys.held), pressed = keys.pressed
+        let look = LaptopKeyboard.Look(shift: active.contains(.shift), capitals: keys.capitals, fn: keys.functionShown, legends: legends)
+        ZStack(alignment: .topLeading) {
+            ForEach(LaptopKeyboard.keys) { key in
+                let frame = board.frames[key.id]
+                LaptopCap(key: key, face: LaptopKeyboard.face(key, look), lit: lit(key, active: active, keys: keys),
+                          locked: isLocked(key, keys: keys), pressed: pressed.contains(key.id),
+                          dimmed: look.fn && !LaptopKeyboard.fnChanges(key), functionTap: functionTap)
+                    .equatable()
+                    .frame(width: frame.width, height: frame.height)
+                    .accessibilityElement()
+                    .accessibilityLabel(label(key, look, active: active))
+                    .accessibilityAddTraits(.isKeyboardKey)
+                    .accessibilityAction { typing.press(key) }
+                    .accessibilityActions {
+                        if key.code == .keyboard { Button(LaptopKeyboard.Copy.systemKeyboard) { link.step(.systemKeyboard) } }
+                    }
+                    .offset(x: frame.minX, y: frame.minY)
+            }
+            if live {
+                // Past the board's edges to the fold, the screen's sides and half way to the trackpad: a finger there is for the
+                // nearest key (LaptopKeyboard.Board.key).
+                LaptopKeySurface(typing: typing, board: board, inset: Self.reach)
+                    .frame(width: width + Self.reach.leading + Self.reach.trailing, height: LaptopKeyboard.height + Self.reach.top + Self.reach.bottom)
+                    .offset(x: -Self.reach.leading, y: -Self.reach.top)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: width, height: LaptopKeyboard.height, alignment: .topLeading)
+        .onAppear {
+            guard live else { return }
+            typing.link = link
+            typing.prepare()
+            #if DEBUG
+            if let spec = UserDefaults.standard.string(forKey: "SillLaptopKeys") { typing.pose(spec) }
+            #endif
+        }
+        .onDisappear { if live { typing.gone() } }
+    }
+
+    /// How far past the board its surface hears fingers.
+    private static let reach = EdgeInsets(top: LaptopKeyboard.top, leading: 14, bottom: 5, trailing: 14)
+
+    private func lit(_ key: LaptopKeyboard.Key, active: KeyModifiers, keys: LaptopKeys) -> Bool {
+        switch key.code {
+        case .modifier(let usage): return active.isSuperset(of: LaptopKeyboard.flag(usage))
+        case .capsLock: return keys.capitals
+        case .fn: return keys.functionOn
+        case .keyboard: return true
+        case .key: return keys.functionDown(key.id)
+        }
+    }
+
+    private func isLocked(_ key: LaptopKeyboard.Key, keys: LaptopKeys) -> Bool {
+        switch key.code {
+        case .modifier(let usage): return locked.isSuperset(of: LaptopKeyboard.flag(usage))
+        case .fn: return keys.function == .locked
+        default: return false
+        }
+    }
+
+    private func label(_ key: LaptopKeyboard.Key, _ look: LaptopKeyboard.Look, active: KeyModifiers) -> String {
+        let name = LaptopKeyboard.Copy.label(key, look, tap: functionTap)
+        switch key.code {
+        case .modifier(let usage):
+            let flag = LaptopKeyboard.flag(usage)
+            return ModifierLock.Copy.capLabel(name, latched: active.isSuperset(of: flag), locked: locked.isSuperset(of: flag))
+        case .fn: return ModifierLock.Copy.capLabel(name, latched: typing.keys.functionOn, locked: typing.keys.function == .locked)
+        case .capsLock: return look.capitals ? "\(name), on" : name
+        default: return name
+        }
+    }
+}
+
+/// One cap: the key row's colours and shapes, with what stands on it. A finger's key lightens under it.
+private struct LaptopCap: View, Equatable {
+    let key: LaptopKeyboard.Key
+    let face: LaptopKeyboard.Face
+    let lit: Bool
+    let locked: Bool
+    let pressed: Bool
+    let dimmed: Bool
+    let functionTap: FunctionKey.Press
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: LaptopKeyboard.radius, style: .continuous)
+        ZStack {
+            shape.fill(lit ? Palette.controlOpen : Palette.control)
+            if pressed { shape.fill(Color.white.opacity(0.16)) }
+            legend
+                .foregroundStyle(lit ? Palette.accent : Palette.text)
+                .opacity(dimmed ? 0.35 : 1)
+        }
+    }
+
+    @ViewBuilder private var legend: some View {
+        switch face {
+        case .letter(let s):
+            Text(s).font(.system(size: s.first?.isLetter == true ? 19 : 17)).lineLimit(1).minimumScaleFactor(0.6)
+        case .two(let upper, let lower, let shifted):
+            ZStack {
+                Text(upper).font(.system(size: 11)).foregroundStyle(shifted ? Palette.text : Palette.muted).offset(y: -8)
+                Text(lower).font(.system(size: 15)).foregroundStyle(shifted ? Palette.muted : Palette.text).offset(y: 7)
+            }
+        case .name(let s):
+            Text(s).font(.system(size: s.count > 4 && key.units <= 1 ? 11 : 13, weight: .medium)).lineLimit(1)
+                .overlay(alignment: .topTrailing) {
+                    if locked {
+                        Image(systemName: "lock.fill").font(.system(size: 8, weight: .bold)).offset(x: 9, y: -6)
+                    }
+                }
+        case .symbol(let s):
+            Image(systemName: s)
+                .font(.system(size: s.hasPrefix("chevron") ? 15 : s == "keyboard" ? 20 : 18, weight: s.hasPrefix("chevron") ? .semibold : .regular))
+        case .function(let function):
+            FunctionCapFace(key: function, tap: functionTap, lit: lit)
+        case .blank:
+            Color.clear
+        }
+    }
+}
+
+/// The fingers on the keyboard: every touch of its own, each the key it lands nearest to, from its landing to its lift, or
+/// until it slides off. No gesture recognizer takes part, so nothing waits and quick typing rolls from key to key.
+private struct LaptopKeySurface: UIViewRepresentable {
+    let typing: LaptopTyping
+    let board: LaptopKeyboard.Board
+    /// How far past the board the surface reaches.
+    let inset: EdgeInsets
+
+    func makeUIView(context: Context) -> Surface { Surface() }
+
+    func updateUIView(_ view: Surface, context: Context) {
+        view.typing = typing
+        view.board = board
+        view.origin = CGPoint(x: inset.leading, y: inset.top)
+    }
+
+    final class Surface: UIView {
+        weak var typing: LaptopTyping?
+        var board = LaptopKeyboard.Board(width: 0)
+        /// The board's top leading corner in this view.
+        var origin = CGPoint.zero
+        private var fingers: [ObjectIdentifier: (id: Int, key: LaptopKeyboard.Key)] = [:]
+        private var nextID = 0
+
+        init() {
+            super.init(frame: .zero)
+            isMultipleTouchEnabled = true
+            backgroundColor = .clear
+            isAccessibilityElement = false
+            accessibilityElementsHidden = true
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        private func place(_ touch: UITouch) -> CGPoint {
+            let p = touch.location(in: self)
+            return CGPoint(x: p.x - origin.x, y: p.y - origin.y)
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            // Two that land in one event go in the order they landed, else from left to right.
+            for touch in touches.sorted(by: { ($0.timestamp, $0.location(in: self).x) < ($1.timestamp, $1.location(in: self).x) }) {
+                nextID += 1
+                let key = board.key(at: place(touch))
+                fingers[ObjectIdentifier(touch)] = (nextID, key)
+                typing?.down(nextID, on: key, at: touch.timestamp)
+            }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            for touch in touches {
+                guard let finger = fingers[ObjectIdentifier(touch)], !board.holds(finger.key, at: place(touch)) else { continue }
+                fingers[ObjectIdentifier(touch)] = nil
+                typing?.slid(finger.id)
+            }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            for touch in touches {
+                guard let finger = fingers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
+                typing?.up(finger.id, at: touch.timestamp)
+            }
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            for touch in touches {
+                guard let finger = fingers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
+                typing?.slid(finger.id)
+            }
+        }
+    }
+}
