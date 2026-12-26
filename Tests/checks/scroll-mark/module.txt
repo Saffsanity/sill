@@ -1,0 +1,5 @@
+# Compiled as one module by ../module.py, with main.swift.
+Sources/SillHost/ScrollMark.swift
+Sources/StreamProtocol/Input.swift
+Sources/StreamProtocol/ScrollDirection.swift
+flags: -package-name sill
