@@ -5,3 +5,4 @@ Sources/SillHost/FullScreenPick.swift
 Sources/SillHost/WindowRestore.swift
 Sources/SillHost/CaptureScale.swift
 Sources/SillHost/AnswerWithin.swift
+flags: -package-name sill

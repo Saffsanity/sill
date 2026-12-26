@@ -17,6 +17,7 @@ MUTANTS = [
     ("W2 a pick without its device", ': "\\(device) picked it"', ': "a device picked it"'),
     ("W3 left the list said as closed", 'case .leftList: "the window left the Mac\'s window list, though it is still open"', 'case .leftList: "the window closed"'),
     ("W4 could not start without what", 'case .couldNotStart(let target): "\\(target) could not start"', 'case .couldNotStart: "it could not start"'),
+    ("W6 an app brought forward without the app that did it", '"\\(app) brought it forward after', '"an app brought it forward after'),
     ("W5 the caller left out", 'case .other(let caller): "the host\'s own reason (\\(caller))"', 'case .other: "the host\'s own reason"'),
     ("G1 closed and left the list swapped", "stillOpen ? .leftList : .windowClosed", "stillOpen ? .windowClosed : .leftList"),
     ("G2 every gone window closed", "stillOpen ? .leftList : .windowClosed", ".windowClosed"),

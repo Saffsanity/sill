@@ -15,7 +15,7 @@ import Foundation
 /// leaves full screen before it goes home, as before.
 ///
 /// Pure (Foundation, CoreGraphics): `Tests/checks/full-screen-windows`.
-enum FullScreenPick {
+package enum FullScreenPick {
     // MARK: The way
 
     enum Way: Equatable {
@@ -136,6 +136,117 @@ enum FullScreenPick {
             }
             return elapsed >= Self.all || refused ? .givenUp : .wait
         }
+    }
+
+    // MARK: An app in full screen that brings another one forward
+
+    /// Steam's Resume shows its game: the Mac goes from the Space of the app a device watches to another app's. Noah,
+    /// 2026-12-25, on "should the device follow?", "only within a few seconds of your own tap, key or button press, and only
+    /// if the other app is full screen on the same display": yes. Else the device stays on what it picked, as before.
+    ///
+    /// The Mac's own apps did it, so nothing is raised for it: the stream goes where the Mac went. The first app's window is
+    /// there still (closed, or out of full screen, it follows the rules it had). Asked at every look; each time the Mac
+    /// leaves the watched app is judged once.
+    package struct Handover {
+        /// The last tap, key or controller button of a device may be this old as the other app is seen in front: an app
+        /// takes a moment to answer, macOS slides for 0.7 s, and the looks come up to 2 s apart where no notice of a Space
+        /// comes (the CLI).
+        static let within = 4.0
+
+        /// The window a device watches as it is. `display`: the one its Space is on; nil: in full screen no more.
+        /// `pictured`: the picture that runs is of its Space, so a screen showed it.
+        struct Watched: Equatable {
+            var window: UInt32
+            var pid: Int32
+            var display: UInt32?
+            var onScreen: Bool
+            var pictured: Bool
+        }
+
+        /// A window in full screen that a screen shows now.
+        struct Other: Equatable {
+            var window: UInt32
+            var pid: Int32
+            var display: UInt32?
+            var titled: Bool
+            /// Its part of its display, in square points.
+            var size: CGFloat
+        }
+
+        enum Verdict: Equatable {
+            /// Stream this one; the device's input was so long before.
+            case follows(UInt32, after: Double)
+            /// Stay, and why.
+            case stays(UInt32, Why)
+            /// Untitled at its first look: macOS shows a window of its own for a moment as one goes in or out of full screen.
+            case waits
+        }
+
+        enum Why: Equatable {
+            case off
+            /// No device's input in time; how long ago the last was, nil for none.
+            case noInput(Double?)
+        }
+
+        /// The watched window, and when a look last had it on a screen.
+        private var shown: (window: UInt32, at: Double)?
+        /// Judged already since a screen showed it.
+        private var judged: UInt32?
+        private var untitled: (window: UInt32, at: Double)?
+
+        /// `front`: the app in front, which decides between two side by side; `on`: the switch; `input`: the last tap, key
+        /// or button of any device; `now` by the same clock.
+        mutating func look(_ watched: Watched?, others: [Other], front: Int32?, on: Bool, input: Double?, now: Double) -> Verdict? {
+            guard let watched, let display = watched.display else { self = Handover(); return nil }
+            if watched.onScreen {
+                shown = (watched.window, now)
+                judged = nil; untitled = nil
+                return nil
+            }
+            if shown?.window != watched.window {
+                // Picked and left again before any look had it on a screen.
+                guard watched.pictured, judged != watched.window else { return nil }
+                shown = (watched.window, now)
+            }
+            func before(_ a: Other, _ b: Other) -> Bool {
+                if (a.pid == front) != (b.pid == front) { return b.pid == front }
+                return a.size == b.size ? a.window > b.window : a.size < b.size
+            }
+            guard let other = others.filter({ $0.pid != watched.pid && $0.display == display }).max(by: before) else {
+                // A desktop shows there: on its way (a game opens its window there first), or left for good.
+                if let shown, now - shown.at > Self.within { self.shown = nil; judged = watched.window }
+                return nil
+            }
+            var came = now
+            if !other.titled {
+                guard let seen = untitled, seen.window == other.window else { untitled = (other.window, now); return .waits }
+                came = seen.at
+            }
+            shown = nil; untitled = nil
+            judged = watched.window
+            guard on else { return .stays(other.window, .off) }
+            guard let input, came - input <= Self.within else { return .stays(other.window, .noInput(input.map { came - $0 })) }
+            return .follows(other.window, after: max(0, came - input))
+        }
+
+        static func followsLine(app: String, from first: String, device: String, after: Double) -> String {
+            "Full screen: \(app) came forward in full screen over \(first), \(tenths(after)) s after \(device)'s input; it streams now."
+        }
+
+        static func staysLine(app: String, from first: String, why: Why) -> String {
+            let reason = switch why {
+            case .off: "\(macSwitch) is off"
+            case .noInput(nil): "no device sent a tap, a key or a button"
+            case .noInput(let ago?): "a device's last tap, key or button was \(tenths(ago)) s before, not within \(AnswerWithin.words(within))"
+            }
+            return "Full screen: \(app) came forward in full screen over \(first), which streams on: \(reason)."
+        }
+
+        private static func tenths(_ s: Double) -> String { String(format: "%.1f", s) }
+
+        /// The switch in Sill for Mac's Settings › Displays, and the sentence under it.
+        package static let macSwitch = "Follow apps in full screen"
+        package static let macNote = "When you tap, type or press a button in a full-screen app and another full-screen app comes forward, your device shows that app."
     }
 
     // MARK: The lines (Sill.log: an app's name, never a window's title)

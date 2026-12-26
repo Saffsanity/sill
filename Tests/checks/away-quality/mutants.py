@@ -265,6 +265,9 @@ MUTANTS = [
      "                              virtualDesktopApps: nil)"),
     ("AQ-VA12 the apps reported as the Virtual Desktop's switch", H + "DeviceSettings.swift",
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
+    # Follow apps in full screen (HostConfig.followsFullScreenApps): on by default, the Mac's alone.
+    ("AQ-FF1 off by default", H + "HostConfig.swift", "package var followsFullScreenApps = true", "package var followsFullScreenApps = false"),
+    ("AQ-FF2 its change unnamed", H + "HostConfig.swift", "        if followsFullScreenApps != new.followsFullScreenApps {", "        if false {"),
     # HDR (HostConfig.hdr): off by default, a paired device's to set.
     ("AQ-H1 HDR on by default", H + "HostConfig.swift", "package var hdr = HDRChoice.off", "package var hdr = HDRChoice.pq"),
     ("AQ-H8 HLG kept though not offered", H + "HostConfig.swift", " { didSet { hdr = hdr.asOffered } }", ""),

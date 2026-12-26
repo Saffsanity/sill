@@ -247,6 +247,7 @@ package final class StreamCoordinator {
             nextSourceWhy = nil
             if case .window(let id) = active { catalog.activeWindowID = id } else { catalog.activeWindowID = nil }
             if asItIs.map({ active != .window($0.window) }) == true { asItIs = nil }
+            if active != oldValue { handover = FullScreenPick.Handover() }
             if streamedHandle.map({ active != .window($0.windowID) }) == true { streamedHandle = nil }
             if active == .none { status.update { $0.stream = nil } }
             if active == .none || active == .desktop { stageHold = nil }
@@ -540,6 +541,12 @@ package final class StreamCoordinator {
         var lands: CGRect?
     }
     private var fullScreenFollow = FullScreenPick.Follow()
+    /// Another app the one that streams as it is brings forward (`followsBroughtApp`), and when each device last tapped or
+    /// typed, by ProcessInfo's uptime; its controllers' buttons are `pads`'.
+    private var handover = FullScreenPick.Handover()
+    private var pressedAt: [ObjectIdentifier: Double] = [:]
+    /// A device's button of a window in another Space is being pressed (`press`): the Space comes and goes for that.
+    private var pressingElsewhere = false
     private var screenRefused: CGWindowID?
     /// The window came out of full screen and its picture is about to be made again (`restartForFullScreen`).
     private var resting = false
@@ -1277,6 +1284,7 @@ package final class StreamCoordinator {
                 self.microphone?.left(connection)
                 self.micStates[id] = nil
                 self.displayWake.forget(id)
+                self.pressedAt[id] = nil
                 // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
                 // it is forgotten below). Its input still held for an activation is judged as a departed
                 // device's from here on (`gone`: `leftWhileHeld`), and an identifier a later connection
@@ -2854,6 +2862,7 @@ package final class StreamCoordinator {
             // activates and raises nothing either.
             if !synthetic { raiseIfInteracting(event) }
             if landsElsewhere(), !injector.isUpOfSomethingDown(event) { Stats.shared.bump("in.away"); return }
+            notePress(event, from: device)
             deliver(event, in: rect, from: device)
             textFocusInput(event, in: rect, from: device)
             desktopInputMayActivate(event)
@@ -2876,6 +2885,7 @@ package final class StreamCoordinator {
                 if !synthetic { raiseIfInteracting(event) }
             }
             if landsElsewhere(), !injector.penStillGoes(pen) { Stats.shared.bump("in.away"); return }
+            if let event { notePress(event, from: device) }
             deliver(pen: pen, in: rect, from: device)
             if let event { textFocusInput(event, in: rect, from: device); desktopInputMayActivate(event) }
         case .gesture:
@@ -3695,6 +3705,73 @@ package final class StreamCoordinator {
         return fullScreenFollow.restarts(running: asItIs?.picture, seen: fullScreenSeen(id))
     }
 
+    /// At each look: the app that streams from the Mac's full screen brought another app's forward there, and the stream goes
+    /// to it (FullScreenPick.Handover). True: nothing else follows at this look. Not while Sill itself takes the Mac from one
+    /// Space to another.
+    private func followsBroughtApp() -> Bool {
+        guard !switching, !shuttingDown, !goingBack, !pressingElsewhere, lockAllowed.windows else { return false }
+        func display(_ id: CGWindowID) -> UInt32? { catalog.fullScreen[id].flatMap { catalog.display(holding: $0)?.displayID } }
+        var watched: FullScreenPick.Handover.Watched?, first = "?"
+        var others: [FullScreenPick.Handover.Other] = []
+        if case .window(let id) = active, let shown = asItIs, shown.window == id, !(virtualDisplay && stage.isStaged),
+           let w = catalog.window(id: id), let app = w.owningApplication {
+            first = app.applicationName
+            let away = catalog.away.contains(id)
+            watched = FullScreenPick.Handover.Watched(window: id, pid: app.processID, display: display(id), onScreen: !away, pictured: shown.picture != .window)
+            if away {
+                others = catalog.fullScreen.compactMap { (other, area) -> FullScreenPick.Handover.Other? in
+                    guard !catalog.away.contains(other), let o = catalog.window(id: other), let pid = o.owningApplication?.processID else { return nil }
+                    return FullScreenPick.Handover.Other(window: other, pid: pid, display: display(other), titled: !WindowCatalog.placed(o).untitled,
+                                                         size: area.width * area.height)
+                }
+            }
+        }
+        let input = lastDeviceInput()
+        let verdict = handover.look(watched, others: others, front: others.count > 1 ? Self.activePID(trustAppKit: appKitLoop) : nil,
+                                    on: target.followsFullScreenApps, input: input?.at, now: ProcessInfo.processInfo.systemUptime)
+        func name(_ id: CGWindowID) -> String { catalog.window(id: id)?.owningApplication?.applicationName ?? "an app" }
+        switch verdict {
+        case .follows(let id, after: let after)?:
+            let device = input.map { deviceName(id: $0.device) } ?? "a device", was = active
+            let line = FullScreenPick.Handover.followsLine(app: name(id), from: first, device: device, after: after)
+            Task { @MainActor in await self.follow(broughtApp: id, by: first, device: device, from: was, line: line) }
+            return true
+        case .stays(let id, let why)?:
+            print(FullScreenPick.Handover.staysLine(app: name(id), from: first, why: why))
+            return false
+        case .waits?:
+            return true
+        case nil:
+            return false
+        }
+    }
+
+    /// The stream goes to the window the Mac brought forward, as after a pick of it, but that nothing is raised: it is in
+    /// front. The desktop the Desktop button goes back to stays the one before the first app (DesktopReturn).
+    private func follow(broughtApp id: CGWindowID, by first: String, device: String, from was: StreamSource, line: String) async {
+        guard !switching, !shuttingDown, active == was, lockAllowed.windows, catalog.window(id: id) != nil else { return }
+        print(line)
+        catalog.tabSwaps[id] = nil
+        screenRefused = nil
+        if lockAllowed.actsOnWindows { catalog.openingFullScreen(id) }
+        await select(.window(id), why: .broughtForward(by: first, device: device))
+    }
+
+    /// The device that last tapped, typed or pressed a controller's button, and when (ProcessInfo's uptime).
+    private func lastDeviceInput() -> (device: ObjectIdentifier, at: Double)? {
+        connections.keys.compactMap { id in
+            [pressedAt[id], pads.lastPress(from: id)].compactMap { $0 }.max().map { (device: id, at: $0) }
+        }.max { $0.at < $1.at }
+    }
+
+    /// A device's input on its way to the window that streams: a tap or click, a key or text is noted, a move or a scroll not.
+    private func notePress(_ event: InputEvent, from device: ObjectIdentifier) {
+        switch Self.gestureInput(event) {
+        case .buttonDown, .buttonUp, .keyDown, .text: pressedAt[device] = ProcessInfo.processInfo.systemUptime
+        default: break
+        }
+    }
+
     /// Its picture made again. A restart: nothing comes forward on the Mac. Out of full screen it is any window again, on
     /// Sill's display with Virtual Display on.
     private func restartForFullScreen() async {
@@ -3819,6 +3896,8 @@ package final class StreamCoordinator {
         var watched: SCWindow?
         if cmd.action != .fullScreen, case .window(let id) = active, id != cmd.id, !(virtualDisplay && stage.isStaged),
            WindowCatalog.isOnScreen(id) { watched = catalog.window(id: id) }
+        pressingElsewhere = true
+        defer { pressingElsewhere = false }
         _ = await bringSpaceForward(w)      // if it does not come, Accessibility may still have the window
         let outcome = sizer.perform(cmd.action, on: w)
         if let watched, active == .window(watched.windowID), !WindowCatalog.isOnScreen(watched.windowID) { _ = await bringSpaceForward(watched) }
@@ -5622,6 +5701,7 @@ package final class StreamCoordinator {
             return
         }
         pendingStageCaptureRefresh = nil
+        if followsBroughtApp() { return }
         if followsFullScreen() {
             Task { @MainActor in await self.restartForFullScreen() }
             return

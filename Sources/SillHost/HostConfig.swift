@@ -299,6 +299,13 @@ package struct HostConfig: Equatable, Sendable {
     /// A change sizes the window streaming again (`restartNeeded`). Not a parameter of `init`: set after it.
     package var fillPicture = true
 
+    /// Follow apps in full screen (Noah, 2026-12-25; FullScreenPick.Handover): an app that streams from the Mac's full screen
+    /// brings another app's forward just after a device's own tap, key or button, and the stream goes to that one. On in
+    /// both `standard` and `app`. The Mac's alone, as `shareFiles`: absent from StreamSettings, HostSettingsChange and
+    /// DeviceSettings, so no device changes it. Read at each look: a change restarts nothing. Set after `init`, as
+    /// `fillPicture` is.
+    package var followsFullScreenApps = true
+
     /// HDR (HDRPolicy): today's 8-bit picture, or a 10-bit one in PQ, while every connected
     /// device's screen shows HDR; HLG, which is not offered, is SDR (`HDRChoice.asOffered`), whoever sets it. Off in
     /// both `standard` and `app`. Set from the Mac (Sill.app's key `hdr`, Settings › Displays; the row Color; the CLI's `--hdr=hdr`) and from a paired device's
@@ -533,6 +540,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if hdr != new.hdr { parts.append("\(HDRWords.row) \(HDRWords.name(hdr)) → \(HDRWords.name(new.hdr))") }
         if fillPicture != new.fillPicture { parts.append("fill the picture \(onOff(fillPicture)) → \(onOff(new.fillPicture))") }
+        if followsFullScreenApps != new.followsFullScreenApps {
+            parts.append("follow apps in full screen \(onOff(followsFullScreenApps)) → \(onOff(new.followsFullScreenApps))")
+        }
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }

@@ -27,6 +27,11 @@ final class PadHub: @unchecked Sendable {
     private var watch = PadWatch()
     private var watching = false
     private var watchLookedAt = -Double.infinity
+    /// What each player's controller read last, and when a button of each connected device was last pressed, by
+    /// ProcessInfo's uptime (`lastPress`; written on `queue`, read from the main actor).
+    private var read: [Int: PadState] = [:]
+    private let pressLock = NSLock()
+    private var pressedAt: [ObjectIdentifier: Double] = [:]
     /// The players as one line for Sill's Settings and log ("1 iPad (Xbox Wireless Controller)"), at each change.
     var onPlayers: (([GamepadHostPolicy.Player]) -> Void)?
     /// The switch as a test host's SILL_TEST_PADS sets it (`off` turns it off), else nil: the Mac's own.
@@ -39,6 +44,12 @@ final class PadHub: @unchecked Sendable {
     }
 
     var canMake: Bool { pads.canMake }
+
+    /// When a button of a controller of the device connected as `id` was last pressed. From any thread.
+    func lastPress(from id: ObjectIdentifier) -> Double? {
+        pressLock.lock(); defer { pressLock.unlock() }
+        return pressedAt[id]
+    }
 
     /// TEST ONLY lines for a test host's start, and the hook's value: SILL_TEST_PADS=log (no device; each report
     /// printed), off (the same with the switch off), cannot (a build that can't). Honoured only on a synthetic host;
@@ -65,6 +76,7 @@ final class PadHub: @unchecked Sendable {
         queue.async { [self] in
             connections = peers.mapValues { $0.1 }
             for id in statusSent.keys where peers[id] == nil { statusSent[id] = nil }
+            pressLock.lock(); pressedAt = pressedAt.filter { peers[$0.key] != nil }; pressLock.unlock()
             let p = peers.mapValues { $0.0 }
             guard p != policy.peers else { return }
             apply(policy.update(peers: p, now: now))
@@ -126,7 +138,12 @@ final class PadHub: @unchecked Sendable {
             case .report(let n, let state):
                 pads.report(n, state)
                 said(n, state)
-            case .remove(let n): playersChanged = true; pads.remove(n); watch.forget(n)
+                if GamepadHostPolicy.presses(state, after: read[n] ?? .neutral(slot: state.slot)),
+                   let session = policy.players.first(where: { $0.number == n })?.session {
+                    pressLock.lock(); pressedAt[session] = now; pressLock.unlock()
+                }
+                read[n] = state
+            case .remove(let n): playersChanged = true; pads.remove(n); watch.forget(n); read[n] = nil
             case .line(let l): print(l)
             case .refused(let why): Stats.shared.bump("pad.refused.\(why.rawValue)")
             case .rateDropped: Stats.shared.bump("pad.rate")

@@ -38,7 +38,7 @@ check("a path with no reason is named", SourceChange.line(from: SourceChange.des
 // MARK: - Every reason's words: each its own, none empty
 
 let all: [SourceChange.Why] = [.picked(device: "D", fromNothing: false), .picked(device: "D", fromNothing: true), .commandLine, .launched,
-                               .windowClosed, .leftList, .minimized, .tabMoved, .captureStopped, .captureBack, .encoderStopped, .lastDeviceLeft,
+                               .windowClosed, .leftList, .minimized, .tabMoved, .broughtForward(by: "A", device: "D"), .captureStopped, .captureBack, .encoderStopped, .lastDeviceLeft,
                                .locked, .unlocked, .couldNotStart(target: "T"), .quitting, .other(caller: "f()")]
 let words = all.map(SourceChange.words)
 check("every reason has words", words.allSatisfy { !$0.isEmpty })
@@ -53,6 +53,7 @@ check("the expected words, reason by reason", words == [
     "the window left the Mac's window list, though it is still open",
     "the window was minimized",
     "the window's tab moved to another window",
+    "A brought it forward after D's input",
     "the capture stopped and could not be restarted",
     "the capture came back",
     "the encoder stopped answering",

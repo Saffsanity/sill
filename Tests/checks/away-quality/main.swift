@@ -439,6 +439,18 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// Follow apps in full screen (HostConfig.followsFullScreenApps): on in `standard` and `app`; named in the log's line both ways,
+// kept by `validated`, and the Mac's alone: no device's change moves it.
+do {
+    check(standard.followsFullScreenApps && HostConfig.app.followsFullScreenApps, "standard and app: Follow apps in full screen on")
+    var off = standard
+    off.followsFullScreenApps = false
+    eq(standard.changes(to: off), "follow apps in full screen on → off", "changes: Follow apps in full screen")
+    eq(off.changes(to: standard), "follow apps in full screen off → on", "changes: and back")
+    check(!off.validated().followsFullScreenApps && standard.validated().followsFullScreenApps, "validated keeps it either way")
+    check(!off.applying(HostSettingsChange(maxFPS: 60)).followsFullScreenApps && !off.applyingAway(HostSettingsChange(maxFPS: 60)).followsFullScreenApps, "a device's change leaves it")
+}
+
 // HDR (HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
 // device; set from a paired session alone, home or away, as the Virtual Desktop, on only where this Mac can, off always,
 // and to one of its three words alone; moving no other knob.

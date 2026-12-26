@@ -371,7 +371,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (SkyLight's three readings of them by `dlsym`, 0.15 ms and 0.07 ms a Space, no
   permission, the minimized windows by the window server's own mark; and
   `bringForward`, a window of a Space no screen shows brought
-  forward as a click would), `FullScreenPick` (Noah's option A of 2026-12-21, on
+  forward as a click would), `FullScreenPick` (`Handover`, 2026-12-25: the stream goes
+  to another app in full screen that the streamed one brings forward just after a
+  device's own input; Noah's option A of 2026-12-21, on
   trial, in ONE place, `way`: a picked window in the Mac's full screen streams as
   it is, where it is; its picture, when that is made again, how a window's Space
   is brought back, `Coming`; pure, the same check), `DesktopReturn` (the Desktop
