@@ -63,6 +63,13 @@ rule(re.search(r"func perform\(\) async throws -> some IntentResult \{\s+LiveAct
      and shared["SillActivity.swift"].count("static var ") == 1
      and body(keeper, "    private func stopMicrophone()").split("\n")[1:] == ["        MicrophoneSwitch.shared.set(false)", "        look()"]
      and "LiveActivityDoor.stopMicrophone = { [weak self] in self?.stopMicrophone() }" in keeper, "and it does nothing else: it can run without an unlock")
+# The cards' words: each literal with a word in it is a key (String(localized:)), or it is English in every language, whatever a catalog holds.
+card = shared["LiveFace.swift"][shared["LiveFace.swift"].index("    private var macWord"):shared["LiveFace.swift"].index("    func stops(")]
+policy = code("LiveActivityPolicy.swift")
+card += policy[policy.index("    static func words("):policy.index("    static let tellEvery")]
+names = r'\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)'
+bare = [t for key, t in re.findall(r'(localized: )?"([^"\n]*)"', re.sub(names, "", card)) if not key and re.search(r"[A-Za-z][a-z]", t)]
+rule(not bare and '? "your Mac"' not in card and card.count("String(localized:") == 23, "every word of the two cards can be translated")
 rows = body(panel, "    @ViewBuilder private var liveActivityRows")
 rule("Toggle(isOn: $liveActivities)" in rows and "ForEach(kinds, id: \\.self)" in rows and "if liveActivities {" in rows and "TickRow(" in rows, "one switch, and under it a tick for each kind while it is on")
 rule("if !liveKeeper.allowed {" in rows and "openSettingsURLString" in rows and "LiveActivities.Copy.blocked(device: device)" in rows, "iOS's own switch off: a line and a way there")

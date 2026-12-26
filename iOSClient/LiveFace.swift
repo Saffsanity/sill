@@ -28,24 +28,25 @@ struct LiveFace: Codable, Hashable, Sendable {
     /// `held`: until when, once iOS has said how long it lets Sill run.
     var until: Date?
 
-    private var macWord: String { mac.isEmpty ? "Your Mac" : mac }
+    private var macWord: String { mac.isEmpty ? String(localized: "Your Mac") : mac }
 
     /// Its two lines. `stale`: Sill has not said for a while that it is still so (it was closed, or it crashed), and iOS itself
-    /// turns the card to that, so it never goes on claiming what may have stopped.
+    /// turns the card to that, so it never goes on claiming what may have stopped. Each a whole sentence in String(localized:), which
+    /// finds it in the catalog of the program that draws the card: the extension's own.
     func words(stale: Bool) -> (title: String, detail: String) {
         switch stale ? (held ? .ended : nil) : Optional(what) {
-        case nil: return ("Not up to date", "Tap to open Sill.")
-        case .hears?: return ("\(macWord) hears you", "This \(device)’s microphone")
-        case .paused?: return ("Microphone paused", "Paused during the call on this \(device).")
-        case .held?: return ("Connected to \(macWord)", "Tap to go back")
-        case .ended?: return ("Your session has ended", "Tap to go back to \(mac.isEmpty ? "your Mac" : mac)")
+        case nil: return (String(localized: "Not up to date"), String(localized: "Tap to open Sill."))
+        case .hears?: return (String(localized: "\(macWord) hears you"), String(localized: "This \(device)’s microphone"))
+        case .paused?: return (String(localized: "Microphone paused"), String(localized: "Paused during the call on this \(device)."))
+        case .held?: return (String(localized: "Connected to \(macWord)"), String(localized: "Tap to go back"))
+        case .ended?: return (String(localized: "Your session has ended"), String(localized: "Tap to go back to \(mac.isEmpty ? String(localized: "your Mac") : mac)"))
         }
     }
 
     /// The way back's: the session waits, or has ended.
     var held: Bool { what == .held || what == .ended }
 
-    static let stop = "Stop Microphone"
+    static let stop = String(localized: "Stop Microphone")
     func stops(stale: Bool) -> Bool { !stale && what == .hears }
 
     /// The clock beside the words: only while it counts something true.
