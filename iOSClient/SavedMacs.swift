@@ -339,6 +339,14 @@ enum SavedMacs {
         return out
     }
 
+    /// A session with `id` began at `at`: the Mac used last from now on. Nil when it is not saved.
+    static func used(_ id: String, at: Date, in list: [SavedMac]) -> [SavedMac]? {
+        guard let i = list.firstIndex(where: { $0.macID == id }) else { return nil }
+        var next = list
+        next[i].lastConnectedAt = at
+        return next
+    }
+
     /// `homeTLS` set on the Macs of `ids`: seen with `p`, or a TLS session at home with them ran
     /// (docs/home-pairing-plan.md §7.3). Nil when none changes, so a caller writes only a change.
     static func seenOverTLS(_ ids: Set<String>, in list: [SavedMac]) -> [SavedMac]? {
@@ -349,14 +357,6 @@ enum SavedMacs {
             next.homeTLS = true
             return next
         }
-    }
-
-    /// A session with `id` began at `at`: the Mac used last from now on. Nil when it is not saved.
-    static func used(_ id: String, at: Date, in list: [SavedMac]) -> [SavedMac]? {
-        guard let i = list.firstIndex(where: { $0.macID == id }) else { return nil }
-        var next = list
-        next[i].lastConnectedAt = at
-        return next
     }
 
     /// `revoked` set on `id`: the Mac removed this device (goodbye `removed`), or refused its key on
