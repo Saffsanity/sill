@@ -19,11 +19,15 @@ let batteries: [MacBattery?] = [none, noBattery, some, charging]
 check(C.order == [.none, .ripples, .dots, .sunRays, .macBattery], "the menu's order: None, Ripples, Dots, Sun Rays, Mac Battery")
 check(C.order.map(\.name) == ["None", "Ripples", "Dots", "Sun Rays", "Mac Battery"], "the names")
 check(Set(C.order) == Set(C.Style.allCases), "every style in the order")
-check(C.defaultStyle == .dots, "the default: Dots")
+check(C.defaultStyle == .macBattery && C.fallback == .dots, "the start: the Mac Battery; Dots with a Mac that has none (Noah, 2026-12-26)")
 check(C.key == "SillCameraCorner", "kept under SillCameraCorner")
-check(C.stored(nil) == .dots && C.stored("") == .dots && C.stored("connection") == .dots && C.stored("Dots") == .dots,
+check(C.stored(nil) == .macBattery && C.stored("") == .macBattery && C.stored("connection") == .macBattery && C.stored("Dots") == .macBattery,
       "nothing kept, or a value this build does not know: the default")
 for style in C.Style.allCases { check(C.stored(style.rawValue) == style, "kept and read back: \(style)") }
+for b in batteries {
+    check(C.shown(C.stored(nil), battery: b) == (C.batteryShown(b) ? .macBattery : .dots), "nothing chosen: the Mac Battery while the Mac says one, else Dots")
+    for style in [C.Style.none, .ripples, .dots, .sunRays] { check(C.shown(C.stored(style.rawValue), battery: b) == style, "a choice already made is kept: \(style)") }
+}
 check(C.Style.ripples.moves && C.Style.dots.moves && C.Style.sunRays.moves && !C.Style.macBattery.moves && !C.Style.none.moves,
       "the three decorations move; the Mac Battery and None never")
 
@@ -37,7 +41,7 @@ for b in batteries { check(!C.swipeOrder(battery: b).contains(.none) && C.swipeO
 
 // What shows.
 check(C.shown(.macBattery, battery: none) == .dots && C.shown(.macBattery, battery: noBattery) == .dots,
-      "the Mac Battery chosen, the Mac saying no battery or nothing: the default shows")
+      "the Mac Battery chosen, the Mac saying no battery or nothing: Dots shows")
 check(C.shown(.macBattery, battery: some) == .macBattery, "…and the Mac Battery once it says one")
 for b in batteries { for s in [C.Style.none, .ripples, .dots, .sunRays] { check(C.shown(s, battery: b) == s, "\(s) shows as chosen") } }
 
@@ -49,7 +53,7 @@ check(C.step(.sunRays, by: 1, battery: none) == .ripples && C.step(.ripples, by:
       "without a battery the Mac Battery is skipped, both ways")
 check(C.step(.ripples, by: -1, battery: charging) == .macBattery && C.step(.dots, by: -1, battery: some) == .ripples, "the one before")
 check(C.step(.macBattery, by: 1, battery: none) == .sunRays && C.step(.macBattery, by: -1, battery: none) == .ripples,
-      "the Mac Battery chosen but not offered: a swipe steps from the default that shows")
+      "the Mac Battery chosen but not offered: a swipe steps from Dots, which shows")
 for b in batteries {
     check(C.step(.none, by: 1, battery: b) == .none && C.step(.none, by: -1, battery: b) == .none, "None stays None")
     let order = C.swipeOrder(battery: b)
@@ -458,6 +462,10 @@ check(C.Copy.value(.macBattery, battery: MacBattery(percent: 57, lowPower: true)
       "VoiceOver hears what the yellow says")
 check(C.Copy.footnote(mac: "Studio", batteryOffered: true).contains("Studio’s charge")
       && !C.Copy.footnote(mac: "Studio", batteryOffered: false).contains("Studio"), "the footnote")
+check(C.Copy.footnote(mac: "Studio", batteryOffered: true).hasPrefix("On the cover") && !C.Copy.footnote(mac: "Studio", batteryOffered: true).contains("Island")
+      && C.Copy.footnote(mac: "Studio", batteryOffered: true, island: true).hasPrefix("Sill draws around the Dynamic Island. With the iPhone sideways, swipe")
+      && C.Copy.footnote(mac: "Studio", batteryOffered: true, island: true).hasSuffix("Studio’s charge.")
+      && !C.Copy.footnote(mac: "Studio", batteryOffered: false, island: true).contains("cover"), "the footnote on an iPhone with a Dynamic Island: its own words")
 
 // MARK: The wire
 let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys
@@ -581,6 +589,155 @@ for ratio in stride(from: 0.2, through: 5.0, by: 0.05) {
     }
 }
 check(discFailures == 0, "the disc: every shape clear of it, in every way of holding the cover")
+
+// MARK: Round a Dynamic Island (Noah, 2026-12-26; docs/steps/2026-12-26-camera-island.md)
+typealias I = CameraIsland
+func region(_ frame: CGRect, _ t: CGFloat = 0, _ l: CGFloat = 0, _ b: CGFloat = 0, _ tr: CGFloat = 0) -> I.Region { I.Region(frame: frame, top: t, leading: l, bottom: b, trailing: tr) }
+func island(_ regions: [I.Region], _ size: CGSize, kept: I.Rest? = nil) -> CameraIsland? { I.now(regions, size: size, kept: kept, last: nil, lastSize: nil).island }
+let m: CGFloat = 34.0 / 3, long: CGFloat = 376.0 / 3, thick: CGFloat = 110.0 / 3     // iOS's margin, the island (125.3×36.7)
+let p17 = CGSize(width: 402, height: 874), s17 = CGSize(width: 874, height: 402)
+// What an iPhone 17 reported on iOS 27 in the simulator, with the status bar's band beside it.
+let up17 = [region(r(0, 0, 402, 62)), region(r(127, 0, 148, 62), 14, m, m, m)]
+let is17 = island(up17, p17)
+check(is17?.edge == .top && near(is17?.frame, r((402 - long) / 2, 14, long, thick), 0.05) && abs((is17?.depth ?? 0) - 62) < 0.01 && is17?.busy == false,
+      "an iPhone 17 upright: 125.3×36.7, 14 from the top: \(String(describing: is17))")
+// A quarter turn either way.
+let lead17 = [region(r(0, 127, 62, 148), m, 14, m, m)], trail17 = [region(r(812, 127, 62, 148), m, m, m, 14)]
+check(island(lead17, s17)?.edge == .leading && near(island(lead17, s17)?.frame, r(14, (402 - long) / 2, thick, long), 0.05), "sideways, the island at the left")
+check(island(trail17, s17)?.edge == .trailing && near(island(trail17, s17)?.frame, r(874 - 14 - thick, (402 - long) / 2, thick, long), 0.05)
+      && abs((island(trail17, s17)?.depth ?? 0) - 62) < 0.01, "sideways, the island at the right")
+// Nothing that is not one: no word of iOS, the status bar's band, a notch, an iPad's band and window controls, the Duo's cameras.
+let pad = CGSize(width: 744, height: 1133)
+for (what, regions, size) in [("nothing read", [], p17), ("the status bar alone", [region(r(0, 0, 402, 62))], p17),
+                              ("a notch", [region(r(114, 0, 162, 33.6))], CGSize(width: 390, height: 844)),
+                              ("a notch with margins", [region(r(103, 0, 184, 45), 0, 11, 11, 11)], CGSize(width: 390, height: 844)),
+                              ("a notch sideways", [region(r(0, 114, 33.6, 162))], CGSize(width: 844, height: 390)),
+                              ("an iPad's band", [region(r(0, 0, 744, 32))], pad), ("window controls", [region(r(12, 12, 60, 32))], pad),
+                              ("the Duo's camera", [region(lensUp), region(r(384, 0, 82, 84))], upright), ("on its side", [region(lensSide), region(r(0, 0, 84, 82))], side),
+                              ("the Duo's inner camera", [region(r(21, 215.7, 37, 58))], CGSize(width: 669, height: 951)),
+                              ("the same sideways", [region(r(677.3, 21, 58, 37))], CGSize(width: 951, height: 669)),
+                              ("no margins said: at the edge", [region(r(127, 0, 148, 62))], p17), ("no size", up17, .zero)] as [(String, [I.Region], CGSize)] {
+    check(island(regions, size) == nil, "\(what): no island, nothing drawn")
+}
+check(!C.offers(duo: false, island: nil) && C.offers(duo: true, island: nil) && C.offers(duo: false, island: is17), "Settings' group: the Duo, and an iPhone with an island")
+// Every size of screen an iPhone with one has, and a smaller island than any so far known here.
+let phones: [(w: CGFloat, h: CGFloat, inset: CGFloat, length: CGFloat)] = [(393, 852, 59, long), (430, 932, 59, long), (402, 874, 62, long), (440, 956, 62, long),
+                                                                            (420, 912, 68, long), (402, 874, 62, 82), (375, 812, 59, long)]
+/// Every dot whole inside the area, and another as far on the other side of the pill's middle, both ways.
+func even(_ dots: [C.Dot], _ size: CGSize, _ pill: CGRect) -> Bool {
+    func key(_ x: CGFloat, _ y: CGFloat) -> String { "\(Int((x * 10).rounded())) \(Int((y * 10).rounded()))" }
+    let all = Set(dots.map { key($0.centre.x - pill.midX, $0.centre.y - pill.midY) })
+    let room = (x: min(pill.midX, size.width - pill.midX) - 8, y: min(pill.midY, size.height - pill.midY) - 8)
+    return dots.allSatisfy { d in
+        let x = d.centre.x - pill.midX, y = d.centre.y - pill.midY
+        return CGRect(origin: .zero, size: size).contains(CGRect(x: d.centre.x - d.radius, y: d.centre.y - d.radius, width: 2 * d.radius, height: 2 * d.radius))
+            && (abs(x) > room.x || abs(y) > room.y || (all.contains(key(-x, y)) && all.contains(key(x, -y))))
+    }
+}
+for p in phones {
+    let name = "\(Int(p.w))×\(Int(p.h)), \(Int(p.length)) long", gap = p.inset - m - thick, foot: CGFloat = 21
+    let upSize = CGSize(width: p.w, height: p.h), sideSize = CGSize(width: p.h, height: p.w)
+    let u = island([region(r((p.w - p.length) / 2 - m, 0, p.length + 2 * m, p.inset), gap, m, m, m)], upSize)
+    check(near(u?.frame, r((p.w - p.length) / 2, gap, p.length, thick), 0.05), "\(name): the island upright")
+    let place = C.placement(island: u, screen: upSize, safe: 0, foot: 34, pictureTop: p.inset + 8, fullScreen: false)
+    check(near(place?.area, r((p.w - p.length) / 2 - 20, 0, p.length + 40, p.inset + 8), 0.05), "\(name): upright from the top to the picture, 20 each side")
+    check(place?.halo == .lying && place?.swipes == [] && place?.words == nil, "\(name): upright no swipe, no words")
+    check(C.placement(island: u, screen: upSize, safe: 0, foot: 34, pictureTop: p.inset + 8, fullScreen: true) == nil, "\(name): nothing in Full Screen")
+    if let place, let pill = place.pillInArea {
+        let ring = C.outline(C.grown(pill, by: C.batteryOut)).boundingBoxOfPath.insetBy(dx: -C.ringWidth / 2, dy: -C.ringWidth / 2)
+        check(CGRect(origin: .zero, size: place.area.size).contains(ring), "\(name): the battery's ring whole upright")
+        let st = C.standing(size: place.area.size, pill: pill)
+        check(st.pill.height > st.pill.width && CGRect(origin: .zero, size: st.size).contains(st.pill), "\(name): turned to stand for the halo")
+        let dots = C.haloDots(size: st.size, pill: st.pill, centred: true)
+        check(even(dots, st.size, st.pill), "\(name): the grid the same either side of the island, no dot cut")
+        check(dots.count > 60 && dots.allSatisfy { C.outside($0.centre, pill: st.pill) - $0.radius >= C.clearance }, "\(name): dots clear of the island")
+        // Turned back, a dot is as far from the island as it was: the turn is the drawing's (-90 degrees).
+        check(dots.allSatisfy { d in
+            let q = CGPoint(x: d.centre.y, y: place.area.height - d.centre.x)
+            let rho = pill.height / 2, x = min(max(q.x, pill.minX + rho), pill.maxX - rho)
+            return abs(hypot(q.x - x, q.y - pill.midY) - rho - C.outside(d.centre, pill: st.pill)) < 0.01 && CGRect(origin: .zero, size: place.area.size).contains(q)
+        }, "\(name): the turn puts it back round the island")
+        check(place.beyond == C.pillGap && C.rayGap + (0..<C.haloRayCount).map { C.haloRayReach($0, angle: .pi / 2, below: place.beyond) }.max()! <= C.islandSide,
+              "\(name): the rays end before iOS's clock and signs")
+    }
+    for edge in [I.Edge.leading, .trailing] {
+        let x = edge == .leading ? 0 : p.h - p.inset
+        let s = island([region(r(x, (p.w - p.length) / 2 - m, p.inset, p.length + 2 * m), m, edge == .leading ? gap : m, m, edge == .leading ? m : gap)], sideSize)
+        check(s?.edge == edge, "\(name): the island at the \(edge)")
+        let place = C.placement(island: s, screen: sideSize, safe: p.inset, foot: foot, pictureTop: nil, fullScreen: false)
+        check(near(place?.area, r(x, 0, p.inset, p.w), 0.05) && place?.halo == .both, "\(name): the \(edge) strip, its whole height")
+        check(C.placement(island: s, screen: sideSize, safe: p.inset, foot: foot, pictureTop: nil, fullScreen: true) == nil, "\(name): nothing in Full Screen sideways")
+        guard let place, let pill = place.pillInArea else { continue }
+        check(place.words.map { $0.minY >= place.pill!.maxY + C.batteryOut + C.ringWidth / 2 && $0.maxY <= p.w - foot && $0.height == 56 && $0.width == p.inset } == true,
+              "\(name): the percent under the island, over the home bar")
+        check(place.swipes?.count == 2 && place.swipes!.allSatisfy { z in
+            z.height >= 44 && z.minY >= 0 && z.maxY <= p.w - foot && z.width == place.area.width && (z.maxY <= pill.minY - 40 || z.minY >= pill.maxY + 40)
+        }, "\(name): swipes above and below the island alone, clear of the home bar: \(String(describing: place.swipes))")
+        check(abs(place.beyond - (p.w - p.length) / 2) < 0.01, "\(name): the style runs on to the strip's ends")
+        for i in 0..<C.haloRayCount {
+            let at = C.around(C.grown(pill, by: C.rayGap), CGFloat(i) / CGFloat(C.haloRayCount)), reach = C.haloRayReach(i, angle: at.angle, below: place.beyond, both: true)
+            let tip = CGPoint(x: at.point.x + reach * cos(at.angle), y: at.point.y + reach * sin(at.angle))
+            check(tip.y >= 0 && tip.y <= place.area.height && reach >= C.haloRayMaximum(i) - 0.001, "\(name): ray \(i) ends inside the strip")
+            check(abs(reach - C.haloRayReach(i, angle: -at.angle, below: place.beyond, both: true)) < 0.001, "\(name): ray \(i) as long upwards as downwards")
+        }
+        let dots = C.haloDots(size: place.area.size, pill: pill, centred: true)
+        check(even(dots, place.area.size, pill), "\(name): the grid the same either side sideways, no dot cut")
+        check(dots.allSatisfy { C.outside($0.centre, pill: pill) - $0.radius >= C.clearance }, "\(name): dots clear of it sideways")
+    }
+}
+// The Duo's halo as it was: down from its pill to the area's foot, all of it a swipe's.
+check(up?.halo == .down && up?.swipes == nil && filled.map { abs($0.beyond - ($0.area.height - $0.pillInArea!.maxY)) < 0.001 } == true && sd?.beyond == 0, "the Duo's own places unchanged")
+check(C.haloRayReach(30, angle: -.pi / 2, below: 100) == C.haloRayMaximum(30), "on the Duo no ray runs on upwards")
+// Never over the controls, nor where the island would not fit; the picture's top not known: to the end of iOS's band.
+let l17 = island(lead17, s17)
+check(C.placement(island: l17, screen: s17, safe: 50, foot: 21, pictureTop: nil, fullScreen: false) == nil, "a strip too narrow for the ring: nothing")
+check(C.placement(island: l17, screen: s17, safe: 58, foot: 21, pictureTop: nil, fullScreen: false)?.area.width == 58, "never wider than the safe area: the controls start there")
+check(C.placement(island: l17, screen: p17, safe: 62, foot: 21, pictureTop: nil, fullScreen: false) == nil && C.placement(island: is17, screen: s17, safe: 62, foot: 21, pictureTop: nil, fullScreen: false) == nil,
+      "read before a turn: nothing till it is read again")
+check(C.placement(island: is17, screen: p17, safe: 0, foot: 34, pictureTop: nil, fullScreen: false)?.area.height == 62 && C.placement(island: is17, screen: p17, safe: 0, foot: 34, pictureTop: 40, fullScreen: false) == nil,
+      "upright without the picture's top: iOS's band; a picture over the island's foot: nothing")
+check(C.placement(island: nil, screen: p17, safe: 0, foot: 34, pictureTop: 70, fullScreen: false) == nil, "no island: nothing")
+// With an app's thing on it iOS reports it larger: the style stays, a swipe is off, and it is over with the thing.
+let grownUp = [region(r(402 / 2 - 230 / 2 - m, 0, 230 + 2 * m, 62), 14, m, m, m)]
+let now1 = I.now(up17, size: p17, kept: nil, last: nil, lastSize: nil)
+let now2 = I.now(grownUp, size: p17, kept: now1.rest, last: now1.island, lastSize: p17)
+check(now2.island?.frame == now1.island?.frame && now2.island?.busy == true && now2.rest == now1.rest, "a timer on it: where it was, busy")
+check(I.now(up17, size: p17, kept: now2.rest, last: now2.island, lastSize: p17).island == now1.island, "…and at rest again")
+let oneEnd = [region(r(138.33 - m, 0, 160 + 2 * m, 62), 14, m, m, m)]
+check(I.now(oneEnd, size: p17, kept: now1.rest, last: now1.island, lastSize: p17).island.map { $0.busy && $0.frame == now1.island!.frame } == true, "something at one end alone: busy")
+check(I.now(oneEnd, size: p17, kept: nil, last: nil, lastSize: nil).island == nil && I.now(grownUp, size: p17, kept: nil, last: nil, lastSize: nil).island == nil,
+      "only ever seen with something on it: not known, nothing drawn")
+let sideBusy = [region(r(0, (402 - 181.33) / 2 - m, 62, 181.33 + 2 * m), m, 14, m, m)]
+let busySide = I.now(sideBusy, size: s17, kept: now1.rest, last: now1.island, lastSize: p17).island
+check(busySide?.busy == true && near(busySide?.frame, r(14, (402 - long) / 2, thick, long), 0.05), "turned with something on it: its measure upright holds sideways")
+check(C.placement(island: busySide, screen: s17, safe: 62, foot: 21, pictureTop: nil, fullScreen: false)?.swipes == [], "an app's thing on the island: no swipe (Noah: \"then I would remove the swipes\")")
+let card = [region(r(0, 0, 402, 180), 11, 11, 11, 11)]
+check(I.now(card, size: p17, kept: now1.rest, last: now1.island, lastSize: p17).island.map { $0.busy && $0.frame == now1.island!.frame } == true, "open as a card: where it was, busy")
+check(I.now(card, size: s17, kept: now1.rest, last: now1.island, lastSize: p17).island == nil && I.now([], size: p17, kept: now1.rest, last: nil, lastSize: nil).island == nil,
+      "nothing read on another screen, or never: none")
+// The shorter measure is the one at rest: a small island first seen a little grown is put right.
+let small82 = region(r((402 - 82) / 2 - m, 0, 82 + 2 * m, 62), 14, m, m, m), small138 = region(r((402 - 138) / 2 - m, 0, 138 + 2 * m, 62), 14, m, m, m)
+let first = I.now([small138], size: p17, kept: nil, last: nil, lastSize: nil), then = I.now([small82], size: p17, kept: first.rest, last: first.island, lastSize: p17)
+check(abs((then.rest?.length ?? 0) - 82) < 0.01 && then.island?.busy == false && I.now([small138], size: p17, kept: then.rest, last: then.island, lastSize: p17).island?.busy == true,
+      "the shortest seen is the rest")
+// Display Zoom: another screen in points, measured again.
+check(I.now(up17, size: p17, kept: I.Rest(short: 375, long: 815, gap: 13, length: 117, thickness: 34, depth: 58), last: nil, lastSize: nil).rest == now1.rest, "a measure of another screen is not taken")
+// Kept across launches, for this iPhone alone.
+let words17 = I.stored(now1.rest!, model: "iPhone18,3")
+check(I.rest(words17, model: "iPhone18,3") == now1.rest && I.rest(words17, model: "iPhone19,2") == nil && I.rest(nil, model: "iPhone18,3") == nil && I.rest("", model: "") == nil
+      && I.rest("iPhone18,3 402 874 0 125 36 62", model: "iPhone18,3") == nil && I.rest("iPhone18,3 402 874 14", model: "iPhone18,3") == nil, "kept with its iPhone's model: \(words17)")
+check(island(grownUp, p17, kept: I.rest(words17, model: "iPhone18,3")).map { $0.busy && near($0.frame, r((402 - long) / 2, 14, long, thick), 0.05) } == true, "Sill opened with music on the island: known from before")
+// The harness's.
+check(near(I.standIn(inset: 62, edge: .top, size: p17).frame, is17!.frame, 0.01) && abs(I.standIn(inset: 59, edge: .leading, size: CGSize(width: 852, height: 393)).frame.minX - 11) < 0.01, "the harness's island: 14 from the edge at 62, 11 at 59")
+// The outline of a pill that lies on its side: from its top's middle, clockwise, its own bounds; one that stands as before.
+let lying = r(20, 14, 126, 37), lyingPath = C.outline(lying)
+check(near(lyingPath.boundingBoxOfPath, lying, 0.05), "the lying outline's bounds")
+var ends: [CGPoint] = []
+lyingPath.applyWithBlock { e in
+    switch e.pointee.type { case .moveToPoint, .addLineToPoint: ends.append(e.pointee.points[0]); case .addCurveToPoint: ends.append(e.pointee.points[2]); default: break }
+}
+check(ends.first == CGPoint(x: 83, y: 14) && ends[1].x > 83 && ends[1].y == 14 && ends.last.map { abs($0.x - 83) < 0.01 && abs($0.y - 14) < 0.01 } == true
+      && ends.allSatisfy { abs(C.outside(CGPoint(x: 51 - $0.y, y: $0.x), pill: r(0, 20, 37, 126))) < 0.05 }, "from its top's middle clockwise, along the island: \(ends)")
 
 print(failures == 0 ? "camera-corner: all \(checks) checks pass" : "camera-corner: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

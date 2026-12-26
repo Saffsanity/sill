@@ -138,7 +138,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.fastScreen = true
+all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon and Aa, no Mac key commands.
@@ -150,7 +150,7 @@ phone.unlock = true; phone.appIcon = true
 check("an iPhone: every menu but Apple Pencil", M.menus(phone) == Page.allCases.filter { $0 != .pencil })
 var pad = phone; pad.iPad = true; pad.largerPicture = false; pad.hideThumbnails = false; pad.arrowKeys = false
 check("an iPad: all eleven", M.menus(pad) == Page.allCases)
-var duo = phone; duo.duo = true; duo.appIcon = false
+var duo = phone; duo.duo = true; duo.aroundCamera = true; duo.appIcon = false
 check("a Duo where iOS cannot change the icon: Look for Around the Camera", M.menus(duo).contains(.look))
 var bare = phone; bare.appIcon = false; bare.duo = false
 check("neither the icon nor the Duo: Look for the Aa button alone", M.menus(bare).contains(.look) && M.content(.look, bare).device == [.hideAa])
@@ -258,6 +258,9 @@ check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the C
       && M.summary(.look, duo, device: "iPhone") == "Around the Camera, turning sideways, the Aa button" && M.summary(.look, bare, device: "iPad") == "The Aa button")
 check("Hide Aa When It Can’t Be Used on every device and Mac, this device's own, last on Look", [all, phone, pad, duo, bare, older].allSatisfy { M.shows(.hideAa, $0) }
       && !Row.hideAa.macs && Row.hideAa.kind == .setting && M.rows(.look).last == .hideAa)
+var islandPhone = bare; islandPhone.aroundCamera = true
+check("an iPhone with a Dynamic Island: Around the Camera, not the hinge's row", M.shows(.cameraCorner, islandPhone) && !M.shows(.hingeDown, islandPhone)
+      && !M.shows(.cameraCorner, phone) && !M.shows(.cameraCorner, pad) && M.summary(.look, islandPhone, device: "iPhone") == "Around the Camera, the Aa button")
 check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
 check("About and Help, the setup in it but on a Mac that runs the iPad app", M.summary(.about, all, device: "iPad") == "The tour, What’s New, setup, Sponsors and Contributors"
       && M.summary(.about, { var h = all; h.setup = false; return h }(), device: "iPad") == "The tour, What’s New, Sponsors and Contributors" && !M.Here().setup)

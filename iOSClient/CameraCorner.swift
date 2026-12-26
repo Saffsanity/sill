@@ -45,8 +45,11 @@ enum CameraCorner {
 
     /// Where the choice is kept across launches (UserDefaults).
     static let key = "SillCameraCorner"
-    /// The choice until one is made, and what shows while the one made is not offered.
-    static let defaultStyle: Style = .dots
+    /// The choice until one is made (Noah, 2026-12-26: "it should default to Mac battery"; Dots before), on the iPhone Duo and
+    /// on an iPhone with a Dynamic Island alike.
+    static let defaultStyle: Style = .macBattery
+    /// What shows while the choice is not offered: the Mac Battery, with a Mac that has none or does not say.
+    static let fallback: Style = .dots
 
     /// The kept choice: the default for nothing kept or a value this build does not know.
     static func stored(_ raw: String?) -> Style {
@@ -67,10 +70,10 @@ enum CameraCorner {
         offered(battery: battery).filter { $0 != .none }
     }
 
-    /// What shows for the kept choice: it, while it is offered; else the default (the Mac Battery chosen with a Mac
-    /// that does not say its battery), until it is offered again. The choice itself stays kept.
+    /// What shows for the kept choice: it, while it is offered; else Dots (the Mac Battery with a Mac that does not say its
+    /// battery), until it is offered again. The choice itself stays kept.
     static func shown(_ chosen: Style, battery: MacBattery?) -> Style {
-        offered(battery: battery).contains(chosen) ? chosen : defaultStyle
+        offered(battery: battery).contains(chosen) ? chosen : fallback
     }
 
     /// The style after a swipe of `by` (+1 the next, -1 the one before) from what shows, wrapping round. None stays
@@ -135,6 +138,21 @@ enum CameraCorner {
         var corner: Corner
         var pill: CGRect? = nil
         var words: CGRect? = nil
+        /// Which way a halo runs on from its pill: down the column under it (the Duo's cover upright), up and down alike (a
+        /// Dynamic Island sideways), or nowhere, the pill lying on its side (an island upright).
+        var halo: Halo = .down
+        /// Where a swipe changes the style, in the area's own space; nil: all of it.
+        var swipes: [CGRect]? = nil
+
+        /// The room past the pill the halo's rings and long rays run into.
+        var beyond: CGFloat {
+            guard let pill = pillInArea else { return 0 }
+            switch halo {
+            case .down: return area.height - pill.maxY
+            case .both: return max(pill.minY, area.height - pill.maxY)
+            case .lying: return CameraCorner.pillGap
+            }
+        }
 
         /// The lens's centre and radius in the area's own space (its origin the area's top-left).
         var centre: CGPoint { CGPoint(x: lens.midX - area.minX, y: lens.midY - area.minY) }
@@ -142,6 +160,8 @@ enum CameraCorner {
         /// The pill in the area's own space.
         var pillInArea: CGRect? { pill.map { $0.offsetBy(dx: -area.minX, dy: -area.minY) } }
     }
+
+    enum Halo: Equatable { case down, both, lying }
 
     enum Corner: Equatable { case topLeading, topTrailing, bottomLeading, bottomTrailing }
 
@@ -536,13 +556,15 @@ enum CameraCorner {
     }
 
     /// Dots round the pill: the grid over an area of `size`, none within `dotGap` of the outline, in bands `dotBand` deep
-    /// counted outward from it (the same sizes and brightness as round the lens).
-    static func haloDots(size: CGSize, pill: CGRect) -> [Dot] {
+    /// counted outward from it (the same sizes and brightness as round the lens). `centred`: the grid the same on either side
+    /// of the pill (round a Dynamic Island), no dot cut at the area's edge.
+    static func haloDots(size: CGSize, pill: CGRect, centred: Bool = false) -> [Dot] {
         var dots: [Dot] = []
-        var y = dotSpacing / 2
-        while y < size.height {
-            var x = dotSpacing / 2
-            while x < size.width {
+        let across = grid(size.width, middle: centred ? pill.midX : nil), down = grid(size.height, middle: centred ? pill.midY : nil)
+        var y = down.from
+        while y < down.to {
+            var x = across.from
+            while x < across.to {
                 let d = outside(CGPoint(x: x, y: y), pill: pill)
                 if d >= dotGap {
                     let band = Int((d - dotGap) / dotBand)
@@ -553,6 +575,15 @@ enum CameraCorner {
             y += dotSpacing
         }
         return dots
+    }
+
+    /// Where the grid's dots lie along `length`: from half a spacing to its end, or out from `middle` both ways, whole dots
+    /// only (two rows then fit over an island 14 pt from the edge, as many under it).
+    private static func grid(_ length: CGFloat, middle: CGFloat?) -> (from: CGFloat, to: CGFloat) {
+        guard let middle else { return (dotSpacing / 2, length) }
+        let largest: CGFloat = 0.5 + 1.28
+        let first = middle.truncatingRemainder(dividingBy: dotSpacing)
+        return (first < largest ? first + dotSpacing : first, length - largest)
     }
 
     /// The halo's dots as layers: one per band near enough the pill for the wave to move it (`dotNearness` above 0),
@@ -644,8 +675,10 @@ enum CameraCorner {
         return on(top, .pi + s / rho)
     }
 
-    /// The pill's outline as a path from its top's middle, clockwise (the Mac Battery's level runs along it).
+    /// The pill's outline as a path from its top's middle, clockwise (the Mac Battery's level runs along it); of a pill that
+    /// lies on its side too (a Dynamic Island upright).
     static func outline(_ pill: CGRect) -> CGPath {
+        guard pill.width <= pill.height else { return lyingOutline(pill) }
         let rho = pill.width / 2
         let top = CGPoint(x: pill.midX, y: pill.minY + rho), bottom = CGPoint(x: pill.midX, y: max(top.y, pill.maxY - rho))
         let path = CGMutablePath()
@@ -655,6 +688,19 @@ enum CameraCorner {
         path.addRelativeArc(center: bottom, radius: rho, startAngle: 0, delta: .pi)
         path.addLine(to: CGPoint(x: pill.minX, y: top.y))
         path.addRelativeArc(center: top, radius: rho, startAngle: .pi, delta: .pi / 2)
+        return path
+    }
+
+    private static func lyingOutline(_ pill: CGRect) -> CGPath {
+        let rho = pill.height / 2
+        let left = CGPoint(x: pill.minX + rho, y: pill.midY), right = CGPoint(x: pill.maxX - rho, y: pill.midY)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: pill.midX, y: pill.minY))
+        path.addLine(to: CGPoint(x: right.x, y: pill.minY))
+        path.addRelativeArc(center: right, radius: rho, startAngle: -.pi / 2, delta: .pi)
+        path.addLine(to: CGPoint(x: left.x, y: pill.maxY))
+        path.addRelativeArc(center: left, radius: rho, startAngle: .pi / 2, delta: .pi)
+        path.addLine(to: CGPoint(x: pill.midX, y: pill.minY))
         return path
     }
 
@@ -670,8 +716,9 @@ enum CameraCorner {
     /// direction), fading to their tips; the rest as they were. Ray `i`'s longest, at `angle` (0 to the right, a quarter
     /// turn down), from `rayGap` outside the outline. Each swings by the same part of its length as before.
     static let haloRayFoot: CGFloat = 2
-    static func haloRayReach(_ i: Int, angle: CGFloat, below: CGFloat) -> CGFloat {
-        let base = haloRayMaximum(i), down = max(0, sin(angle))
+    /// `both`: those pointing up run on as those pointing down do (`Halo.both`).
+    static func haloRayReach(_ i: Int, angle: CGFloat, below: CGFloat, both: Bool = false) -> CGFloat {
+        let base = haloRayMaximum(i), down = both ? abs(sin(angle)) : max(0, sin(angle))
         return base + max(0, below - rayGap - haloRayFoot - base) * down * down
     }
     /// Where a ray's tip begins to fade, as a part of its length: its own short length solid, the rest fading.
@@ -711,11 +758,14 @@ enum CameraCorner {
     // MARK: Words (Noah's to confirm)
 
     enum Copy {
-        /// The Settings panel's row, on the iPhone Duo.
+        /// The Settings panel's row, on the iPhone Duo and on an iPhone with a Dynamic Island.
         static let rowTitle = "Around the Camera"
         /// Under it: where it shows and how to change it there; and the Mac Battery, or why it is not in the menu.
-        static func footnote(mac: String, batteryOffered: Bool) -> String {
-            let first = "On the cover, closed, Sill draws around the camera. Swipe sideways there to change it."
+        /// `island`: an iPhone with a Dynamic Island, not the Duo.
+        static func footnote(mac: String, batteryOffered: Bool, island: Bool = false) -> String {
+            let first = island
+                ? "Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it."
+                : "On the cover, closed, Sill draws around the camera. Swipe sideways there to change it."
             return batteryOffered ? first + " Mac Battery shows \(mac)’s charge."
                                   : first + " Mac Battery is for a Mac with a battery that runs the latest Sill."
         }

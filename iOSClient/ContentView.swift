@@ -204,7 +204,8 @@ struct ContentView: View {
 /// * `-SillEscViaCommand 1` — the input view hands a hardware Esc on from pressesBegan, as a device
 ///   that keeps it from there would, so its Esc key commands take it (UIKit's own dispatch).
 /// * `-SillTurnAt <s>[,<s>…]` — at each of these seconds after the stream screen shows, the scene is
-///   asked for the other orientation, a turn mid-session (an iPhone's; iPadOS's windowing refuses).
+///   asked for the other orientation, a turn mid-session (an iPhone's; iPadOS's windowing refuses); sideways the
+///   other way round with `-SillTurnTo left`.
 /// * `-SillInputTest 1` — with `-SillConnect` on this Mac's loopback (127.0.0.1, ::1, [::1] or
 ///   localhost), once per launch, in the portrait key row's and trackpad's own code: the key row
 ///   taps cmd, esc, shift and ctrl through its caps' action 1.0, 1.4, 1.8 and 2.0 s after it shows
@@ -520,9 +521,11 @@ struct ContentView: View {
 /// * `-SillDesktopTapAt <s>[,<s>…]` — live: the Desktop button tapped at those seconds, as a finger does (on a
 ///   Mac of two stops or more, with the Desktop streaming, its next stop; full screen's gate shows a hide keeping
 ///   it). The console says "harness: the Desktop button tapped at … (it read …)".
-/// * `-SillMockHardware 1` — an iPhone 15 Pro's Dynamic Island (where the fake safe area puts the sensor
+/// * `-SillMockHardware 1` — an iPhone's Dynamic Island (where the fake safe area puts the sensor
 ///   housing), rounded corners and home indicator drawn over the fake screen (MockHardware), for photos of
-///   where full screen's hidden picture goes.
+///   where full screen's hidden picture goes; and Sill has that island for its style around the camera (CameraIsland;
+///   `-SillCameraCorner` chooses the style). `-SillIsland trailing|busy|none`: on the other side, with an app's thing on
+///   it, or no island. On a real screen (`-SillLayout device`) it is what iOS reports, and the console says `island: …`.
 /// * `-SillTouchPad 1` — the touch controller shown whatever its switch says, and the picture and the trackpad
 ///   without their touches as with it on (TouchPadLayer; docs/game-controller-plan.md §10), and `-SillTouchPadDemo 1` with the left stick pushed up and
 ///   right and A and RT held, so a photo shows the controls lit. `-SillTouchPadNote STATE` stands in for the Mac's word on
@@ -777,10 +780,11 @@ struct ContentView: View {
 /// The container ignores the safe area, and since the frame is centred and smaller than the
 /// device's safe area, the iPad's own insets never reach `StreamScreen`: the fake screen behaves
 /// like a device screen with zero insets.
-/// DEBUG `-SillMockHardware 1` (ContentView's contract): the parts of an iPhone 15 Pro the fake screen does not
+/// DEBUG `-SillMockHardware 1` (ContentView's contract): the parts of an iPhone the fake screen does not
 /// have, drawn over it for full screen's photos (docs/full-screen-plan.md, open question 5): the Dynamic Island
-/// (126×37 pt, 11 pt from the edge) on the side the fake safe area says the sensor housing is (its top inset
-/// upright, its left inset sideways), the display's rounded corners (55 pt, the clip), and the home indicator
+/// (`island`, as iOS reports an iPhone 17's: 125.3×36.7 pt, 14 from the edge where the safe area is 62, 11 where it is
+/// 59) on the side the fake safe area says the sensor housing is (its top inset
+/// upright, its left inset sideways, its right one with `-SillIsland trailing`), the display's rounded corners (55 pt, the clip), and the home indicator
 /// (134×5 pt, 8 pt from the bottom). Nothing here touches the stream screen's own layout.
 struct MockHardware: View {
     let size: CGSize
@@ -788,18 +792,26 @@ struct MockHardware: View {
     static let wanted = UserDefaults.standard.bool(forKey: "SillMockHardware")
     static let cornerRadius: CGFloat = 55
 
+    /// The island of the fake screen, which the style around the camera goes round (DuoEnvironment.island); nil without
+    /// `-SillMockHardware 1` and with `-SillIsland none`. `-SillIsland busy`: an app has something on it.
+    static func island(_ size: CGSize, _ insets: EdgeInsets?) -> CameraIsland? {
+        let asked = UserDefaults.standard.string(forKey: "SillIsland")
+        guard wanted, let insets, asked != "none" else { return nil }
+        let edge: CameraIsland.Edge = size.height > size.width ? .top : asked == "trailing" ? .trailing : .leading
+        let inset = edge == .top ? insets.top : edge == .leading ? insets.leading : insets.trailing
+        return inset > 55 ? .standIn(inset: inset, edge: edge, size: size, busy: asked == "busy") : nil
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let insets, insets.top > 40 {
+            if let island = Self.island(size, insets) {
+                // With an app's thing on it, 52 longer at each end upright, 28 sideways (Apple's figures).
+                let more: CGFloat = island.busy ? (island.edge == .top ? 52 : 28) : 0
+                let frame = island.frame.insetBy(dx: island.edge == .top ? -more : 0, dy: island.edge == .top ? 0 : -more)
                 Capsule().fill(Color.black)
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5))
-                    .frame(width: 126, height: 37)
-                    .offset(x: (size.width - 126) / 2, y: 11)
-            } else if let insets, insets.leading > 40 {
-                Capsule().fill(Color.black)
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5))
-                    .frame(width: 37, height: 126)
-                    .offset(x: 11, y: (size.height - 126) / 2)
+                    .frame(width: frame.width, height: frame.height)
+                    .offset(x: frame.minX, y: frame.minY)
             }
             Capsule().fill(Color.white.opacity(0.85))
                 .frame(width: 134, height: 5)
@@ -893,7 +905,7 @@ struct LayoutHarness: View {
         /// without `-SillHinge`, a stand-in of no hinge and no fold, so that the Duo simulator's own
         /// fold, which DuoPosture.read goes by before a hinge is reported, never reaches the screen).
         var duoEnvironment: DuoEnvironment {
-            guard let hinge else { return DuoEnvironment(hinge: .unknown, source: .standIn(nil)) }
+            guard let hinge else { return DuoEnvironment(hinge: .unknown, source: .standIn(nil), island: MockHardware.island(size, insets)) }
             // Closed, the cover's occlusions as the probe measured them (`-SillCoverBox N|none` for others).
             // On its side with the strip at the trailing edge (`-SillSafeArea 0,0,34,84`), the other turn: the same
             // occlusions half a turn round, the camera and its box at the bottom trailing corner, as the probe measured.

@@ -3,7 +3,8 @@ import UIKit
 import StreamProtocol
 
 // The iPhone Duo's cover, closed: Sill's style around the camera (CameraCorner.swift, the rules; Noah, 2026-12-20). The
-// stream screen puts it over its layouts and under its panels, in the two closed poses only.
+// stream screen puts it over its layouts and under its panels, in the two closed poses only, and since 2026-12-26 round the
+// Dynamic Island of an iPhone that has one, upright and sideways (CameraIsland.swift, the rules).
 //
 // Efficiency first (Noah: "I want them to run as efficiently as possible"): a moving style is Core Animation layers with
 // repeating animations, which the render server runs: at the screen's full rate while that runs at it for something else,
@@ -12,7 +13,7 @@ import StreamProtocol
 // while the stream screen is in front, never with Reduce Motion or in Low Power Mode (then the style is still).
 
 /// The column's style, placed from what iOS reports (DuoPosture.occlusions) over the whole window: nothing at all off
-/// the closed poses, or when nothing can be read.
+/// the closed poses, or when nothing can be read. On an iPhone with a Dynamic Island, round it, as iOS reports it.
 struct CameraCornerLayer: View {
     /// The Mac's battery as its window list says it (`WindowList.macBattery`); nil from a Mac that says nothing.
     let battery: MacBattery?
@@ -28,6 +29,11 @@ struct CameraCornerLayer: View {
     var freeTo: CGFloat? = nil
     /// Full Screen: nothing is drawn round the camera and a swipe there changes nothing (CameraCorner.placement).
     var fullScreen = false
+    /// Round a Dynamic Island: the safe area at the island's edge, the home bar's, and upright how far down the picture starts
+    /// (all from the screen's edges).
+    var safe: CGFloat = 0
+    var foot: CGFloat = 0
+    var pictureTop: CGFloat? = nil
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
@@ -47,7 +53,9 @@ struct CameraCornerLayer: View {
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
                                                   bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top },
-                                                  fullScreen: fullScreen) {
+                                                  fullScreen: fullScreen)
+                ?? CameraCorner.placement(island: posture.hinge == .unknown ? DuoPosture.island(geo, duoEnvironment) : nil,
+                                          screen: geo.size, safe: safe, foot: foot, pictureTop: pictureTop, fullScreen: fullScreen) {
                 // Stats for Nerds keeps off the camera itself, its lens and the pill iOS draws over it upright, whatever
                 // style shows (docs/stats-plan.md, "Wiring for the drafts"); not the style's whole area, which on its
                 // side reaches into the picture's top and pushed the overlay off its corner (photo cover-side-battery).
@@ -64,7 +72,8 @@ struct CameraCornerLayer: View {
                     corner(style, place)
                         .frame(width: place.area.width, height: place.area.height)
                         .clipped()
-                        .contentShape(Rectangle())
+                        .contentShape(SwipeShape(rects: place.swipes))
+                        .allowsHitTesting(place.swipes?.isEmpty != true)
                         .gesture(DragGesture(minimumDistance: 10).onEnded { drag in
                             if let by = CameraCorner.swipeStep(dx: drag.translation.width, dy: drag.translation.height) { step(by) }
                         })
@@ -132,7 +141,8 @@ struct CameraCornerLayer: View {
                 }
             } else if style.moves {
                 CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
-                                              lensRadius: place.lensRadius, pill: place.pillInArea, animates: animates))
+                                              lensRadius: place.lensRadius, pill: place.pillInArea, halo: place.halo,
+                                              beyond: place.beyond, animates: animates))
             }
             if place.pill == nil { words(style, place) }
         }
@@ -202,6 +212,12 @@ struct CameraCornerLayer: View {
     }
 }
 
+/// Where the area takes a swipe (`Placement.swipes`; nil: all of it).
+private struct SwipeShape: Shape {
+    let rects: [CGRect]?
+    func path(in rect: CGRect) -> Path { Path { $0.addRects(rects ?? [rect]) } }
+}
+
 /// The Mac Battery: still, drawn again only when the percent or its colour changes. The ring is the level, from the top clockwise, in
 /// its tint (CameraCorner.tint), over a faint full ring.
 private struct BatteryRing: View, Equatable {
@@ -261,6 +277,9 @@ private struct CornerAnimation: UIViewRepresentable {
         var lensRadius: CGFloat
         /// Upright, the pill (in the area's space): the style is a halo round it.
         var pill: CGRect? = nil
+        /// Which way the halo runs on from it, and how far (CameraCorner.Placement).
+        var halo: CameraCorner.Halo = .down
+        var beyond: CGFloat = 0
         var animates: Bool
     }
     let config: Config
@@ -355,8 +374,16 @@ private final class CornerLayersView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
-        if let config {
+        root.setAffineTransform(.identity)
+        if var config {
             root.frame = CGRect(origin: .zero, size: config.size)
+            // A pill that lies on its side: drawn standing, the whole drawing turned a quarter turn.
+            if config.halo == .lying, let pill = config.pill {
+                let standing = CameraCorner.standing(size: config.size, pill: pill)
+                (config.size, config.pill) = (standing.size, standing.pill)
+                root.bounds = CGRect(origin: .zero, size: standing.size)
+                root.setAffineTransform(CGAffineTransform(rotationAngle: -.pi / 2))
+            }
             root.contentsScale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 3
             switch (config.style, config.pill) {
             case (.ripples, nil): ripples(config)
@@ -528,7 +555,7 @@ private final class CornerLayersView: UIView {
     /// Ripples: rings in the pill's shape, growing outward from just outside it down through the room below as they fade,
     /// spreading apart on the way (CameraCorner.haloRipples).
     private func haloRipples(_ c: CornerAnimation.Config, _ pill: CGRect) {
-        let plan = CameraCorner.haloRipples(below: c.size.height - pill.maxY)
+        let plan = CameraCorner.haloRipples(below: c.beyond)
         let n = plan.count, period = plan.period
         let t = CameraCorner.haloRippleTiming(plan)
         for i in 0..<n {
@@ -564,7 +591,7 @@ private final class CornerLayersView: UIView {
         let format = UIGraphicsImageRendererFormat()
         format.scale = root.contentsScale
         format.opaque = false
-        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill)) {
+        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill, centred: c.halo != .down)) {
             let band = part.band
             let renderer = UIGraphicsImageRenderer(size: part.frame.size, format: format)
             let layer = CALayer()
@@ -598,7 +625,6 @@ private final class CornerLayersView: UIView {
     private func haloRays(_ c: CornerAnimation.Config, _ pill: CGRect) {
         let n = CameraCorner.haloRayCount
         let start = CameraCorner.grown(pill, by: CameraCorner.rayGap)
-        let below = c.size.height - pill.maxY
         let width: CGFloat = 1.6
         for i in 0..<n {
             let at = CameraCorner.around(start, CGFloat(i) / CGFloat(n))
@@ -607,7 +633,7 @@ private final class CornerLayersView: UIView {
             holder.position = at.point
             holder.setAffineTransform(CGAffineTransform(rotationAngle: at.angle))
             let ray = CALayer()
-            let reach = CameraCorner.haloRayReach(i, angle: at.angle, below: below)
+            let reach = CameraCorner.haloRayReach(i, angle: at.angle, below: c.beyond, both: c.halo == .both)
             ray.anchorPoint = CGPoint(x: 0, y: 0.5)
             ray.bounds = CGRect(x: 0, y: 0, width: reach, height: width)
             ray.position = CGPoint(x: 0.5, y: 0.5)

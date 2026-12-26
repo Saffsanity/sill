@@ -1,5 +1,5 @@
 """Mutants of the camera's style around the iPhone Duo's cover camera: iOSClient/CameraCorner.swift (the rules),
-Sources/StreamProtocol/MacBattery.swift (the Mac's battery on the wire) and Sources/SillHost/MacBatteryWatch.swift (the
+iOSClient/CameraIsland.swift (round an iPhone's Dynamic Island), Sources/StreamProtocol/MacBattery.swift (the Mac's battery on the wire) and Sources/SillHost/MacBatteryWatch.swift (the
 host's watch): each changes one place, is compiled with the check as one module (../module.py) and must make it fail.
 usage: mutants.py ROOT"""
 import os, sys
@@ -9,9 +9,11 @@ import module
 C = "iOSClient/CameraCorner.swift"
 B = "Sources/StreamProtocol/MacBattery.swift"
 W = "Sources/SillHost/MacBatteryWatch.swift"
+I = "iOSClient/CameraIsland.swift"
 M = [
     # The styles.
-    ("the default Ripples", C, "static let defaultStyle: Style = .dots", "static let defaultStyle: Style = .ripples"),
+    ("the start Dots, as it was", C, "static let defaultStyle: Style = .macBattery", "static let defaultStyle: Style = .dots"),
+    ("Ripples with a Mac without a battery", C, "static let fallback: Style = .dots", "static let fallback: Style = .ripples"),
     ("an unknown value reads as None", C, "raw.flatMap(Style.init(rawValue:)) ?? defaultStyle", "raw.flatMap(Style.init(rawValue:)) ?? .none"),
     ("the Mac Battery moves", C, "var moves: Bool { self == .ripples || self == .dots || self == .sunRays }",
      "var moves: Bool { self != .none }"),
@@ -27,8 +29,10 @@ M = [
     ("offered with a Mac without one", C, "static func batteryShown(_ battery: MacBattery?) -> Bool { battery?.present == true }",
      "static func batteryShown(_ battery: MacBattery?) -> Bool { battery != nil }"),
     ("a swipe steps to None", C, "offered(battery: battery).filter { $0 != .none }", "offered(battery: battery)"),
-    ("the chosen shows though not offered", C, "offered(battery: battery).contains(chosen) ? chosen : defaultStyle", "chosen"),
-    ("not offered shows None", C, "offered(battery: battery).contains(chosen) ? chosen : defaultStyle",
+    ("the chosen shows though not offered", C, "offered(battery: battery).contains(chosen) ? chosen : fallback", "chosen"),
+    ("not offered shows the start all the same", C, "offered(battery: battery).contains(chosen) ? chosen : fallback",
+     "offered(battery: battery).contains(chosen) ? chosen : defaultStyle"),
+    ("not offered shows None", C, "offered(battery: battery).contains(chosen) ? chosen : fallback",
      "offered(battery: battery).contains(chosen) ? chosen : .none"),
     # A swipe.
     ("a swipe from the choice, not what shows", C, "let from = shown(chosen, battery: battery)", "let from = chosen"),
@@ -98,8 +102,9 @@ M = [
     ("dots off the grid's edge", C, "let inner = r + dotGap\n        var y = dotSpacing / 2\n", "let inner = r + dotGap\n        var y = -dotSpacing / 2\n"),
     ("dots one size", C, "let band = Int((d - inner) / dotBand)\n                    dots.append(Dot(centre: CGPoint(x: x, y: y), radius: 0.5 + 1.28 * dotNearness(band)",
      "let band = Int((d - inner) / dotBand)\n                    dots.append(Dot(centre: CGPoint(x: x, y: y), radius: 1.1"),
-    ("halo dots off the grid's edge", C, "var dots: [Dot] = []\n        var y = dotSpacing / 2\n        while y < size.height {\n            var x = dotSpacing / 2\n            while x < size.width {\n                let d = outside(",
-     "var dots: [Dot] = []\n        var y = -dotSpacing / 2\n        while y < size.height {\n            var x = dotSpacing / 2\n            while x < size.width {\n                let d = outside("),
+    ("halo dots off the grid's edge", C, "guard let middle else { return (dotSpacing / 2, length) }", "guard let middle else { return (-dotSpacing / 2, length) }"),
+    ("island: the grid not centred", C, "centred ? pill.midX : nil", "centred ? pill.midX + 1 : nil"),
+    ("island: dots cut at the edge", C, "return (first < largest ? first + dotSpacing : first, length - largest)", "return (first, length)"),
     ("halo dots one size", C, "let band = Int((d - dotGap) / dotBand)\n                    dots.append(Dot(centre: CGPoint(x: x, y: y), radius: 0.5 + 1.28 * dotNearness(band)",
      "let band = Int((d - dotGap) / dotBand)\n                    dots.append(Dot(centre: CGPoint(x: x, y: y), radius: 1.1"),
     ("a band 1 pt deep", C, "static let dotBand: CGFloat = 3", "static let dotBand: CGFloat = 1"),
@@ -144,7 +149,7 @@ M = [
     ("halo rays past their longest", C, "return (haloRayShortest + haloRaySwing * CGFloat(w) + (rayLong(i) ? haloRayLonger : 0)) / haloRayMaximum(i)",
      "return (haloRayShortest + haloRaySwing * CGFloat(w) + haloRayLonger) / haloRayMaximum(i)"),
     ("halo rays never run on", C, "return base + max(0, below - rayGap - haloRayFoot - base) * down * down", "return base"),
-    ("halo rays run on up too", C, "let base = haloRayMaximum(i), down = max(0, sin(angle))", "let base = haloRayMaximum(i), down = abs(sin(angle))"),
+    ("halo rays run on up too", C, "down = both ? abs(sin(angle)) : max(0, sin(angle))", "down = abs(sin(angle))"),
     ("halo rays to the foot", C, "return base + max(0, below - rayGap - haloRayFoot - base) * down * down", "return base + max(0, below - rayGap - base) * down * down"),
     ("halo rays leaning as far", C, "return base + max(0, below - rayGap - haloRayFoot - base) * down * down", "return base + max(0, below - rayGap - haloRayFoot - base) * down"),
     ("halo rays shorter than before", C, "return base + max(0, below - rayGap - haloRayFoot - base) * down * down", "return base + (below - rayGap - haloRayFoot - base) * down * down"),
@@ -243,5 +248,51 @@ M = [
     ("under the bar lower though clear", C, "return overlaps(picture, disc) ? disc.maxY - panel.minY : 0", "return disc.maxY - panel.minY"),
     ("under the bar no picture taken for a clear one", C, "let size = fitted.width > 0 ? fitted : panel.size", "let size = fitted"),
     ("under the bar down to a disc in the lower half", C, "guard let disc, disc.midY < panel.midY else { return 0 }", "guard let disc else { return 0 }"),
+    # Round a Dynamic Island (2026-12-26).
+    ("island: a notch taken for one", I, "static let gap: ClosedRange<CGFloat> = 5...30", "static let gap: ClosedRange<CGFloat> = 0...30"),
+    ("island: any gap refused past an iPhone 17's", I, "static let gap: ClosedRange<CGFloat> = 5...30", "static let gap: ClosedRange<CGFloat> = 5...15"),
+    ("island: any thickness", I, "guard thickness.contains(thick), self.gap", "guard self.gap"),
+    ("island: a circle taken for one", I, "self.gap.contains(gap), length >= thick * leastShape else", "self.gap.contains(gap) else"),
+    ("island: iOS's margins left on", I, "let r = region.inner\n", "let r = region.frame\n"),
+    ("island: always at the left", I, "r.midX < size.width / 2 ? .leading : .trailing", "size.width > 0 ? .leading : .trailing"),
+    ("island: its depth at the right measured from the left", I, "size.width - region.frame.minX)", "region.frame.minX)"),
+    ("island: the grown one taken for its rest", I, "if read.centred, read.now.length <= read.now.thickness * mostShape, read", "if read.centred, read"),
+    ("island: one end's thing taken for its rest", I, "if read.centred, read.now.length", "if read.now.length"),
+    ("island: the last measure, not the shortest", I, ", read.now.length <= (rest?.length ?? .infinity) { rest = read.now }", " { rest = read.now }"),
+    ("island: the style follows the grown one", I, "frame: frame(rest, edge: read.edge, size: size), depth", "frame: frame(read.now, edge: read.edge, size: size), depth"),
+    ("island: never busy", I, "let busy = !read.centred || read.now.length > rest.length + 2", "let busy = false"),
+    ("island: a thing at one end not busy", I, "let busy = !read.centred || read.now.length > rest.length + 2", "let busy = read.now.length > rest.length + 40"),
+    ("island: gone while open as a card", I, "guard var last, lastSize == size else { return (nil, kept) }", "guard var last, lastSize == size, !size.equalTo(size) else { return (nil, kept) }"),
+    ("island: the last one on another screen", I, "guard var last, lastSize == size else { return (nil, kept) }", "guard var last else { return (nil, kept) }"),
+    ("island: open as a card, not busy", I, "            last.busy = true\n", "            last.busy = false\n"),
+    ("island: another screen's measure taken", I, "kept.flatMap { $0.fits(size) ? $0 : nil }", "kept"),
+    ("island: another iPhone's measure taken", I, "parts.count == 7, parts[0] == model else", "parts.count == 7 else"),
+    ("island: at the right drawn at the left", I, "return CGRect(x: size.width - rest.gap - rest.thickness, y:", "return CGRect(x: rest.gap, y:"),
+    ("island: nowhere but on the Duo", I, "{ duo || island != nil }", "{ duo }"),
+    ("island: everywhere", I, "{ duo || island != nil }", "{ true }"),
+    ("island: drawn in Full Screen", I, "guard let island, !fullScreen, size.width > 0", "guard let island, size.width > 0"),
+    ("island: drawn in the pose before the turn", I, "        guard (island.edge == .top) == (size.height > size.width) else { return nil }\n", ""),
+    ("island: upright into iOS's clock and signs", I, "static let islandSide: CGFloat = 20", "static let islandSide: CGFloat = 40"),
+    ("island: upright over the picture", I, "height: pictureTop ?? island.depth)", "height: (pictureTop ?? island.depth) + 20)"),
+    ("island: upright whatever room is left", I, "guard area.maxY >= pill.maxY + ring, area.minX >= 0 else { return nil }", ""),
+    ("island: a swipe upright", I, "pill: pill, halo: .lying, swipes: [])", "pill: pill, halo: .lying)"),
+    ("island: upright drawn as one that stands", I, "pill: pill, halo: .lying, swipes: [])", "pill: pill, halo: .down, swipes: [])"),
+    ("island: the strip over the controls", I, "let width = min(island.depth, safe)", "let width = island.depth"),
+    ("island: the strip at the left always", I, "x: island.edge == .leading ? 0 : size.width - width, y: 0, width: width", "x: 0, y: 0, width: width"),
+    ("island: too narrow a strip drawn", I, "        guard area.insetBy(dx: -0.01, dy: 0).contains(pill.insetBy(dx: -ring, dy: -ring)) else { return nil }\n", ""),
+    ("island: sideways down alone", I, "words: words, halo: .both,", "words: words, halo: .down,"),
+    ("island: the percent on the battery's ring", I, "let under = pill.maxY + pillGap", "let under = pill.maxY"),
+    ("island: a swipe on the island", I, "static let islandClear: CGFloat = 40", "static let islandClear: CGFloat = 0"),
+    ("island: a swipe on the home bar", I, "height: size.height - foot - pill.maxY - islandClear)", "height: size.height - pill.maxY - islandClear)"),
+    ("island: a swipe with an app's thing on it", I, "let swipes = island.busy ? [] : [above, below]", "let swipes = [above, below]"),
+    ("island: no swipe sideways", I, "let swipes = island.busy ? [] : [above, below]", "let swipes = true ? [] : [above, below]"),
+    ("island: turned the other way", I, "CGRect(x: size.height - pill.maxY, y: pill.minX,", "CGRect(x: pill.minY, y: pill.minX,"),
+    ("island: the rings to one end alone", C, "case .both: return max(pill.minY, area.height - pill.maxY)", "case .both: return pillInArea == nil ? 0 : CameraCorner.pillGap"),
+    ("island: upright the rays run on", C, "case .lying: return CameraCorner.pillGap", "case .lying: return area.width"),
+    ("island: long rays down alone", C, "down = both ? abs(sin(angle)) : max(0, sin(angle))", "down = max(0, sin(angle))"),
+    ("island: the lying outline as a standing one", C, "        guard pill.width <= pill.height else { return lyingOutline(pill) }\n", ""),
+    ("island: the lying outline the other way round", C, "path.addLine(to: CGPoint(x: right.x, y: pill.minY))\n        path.addRelativeArc(center: right, radius: rho, startAngle: -.pi / 2, delta: .pi)",
+     "path.addLine(to: CGPoint(x: left.x, y: pill.minY))\n        path.addRelativeArc(center: right, radius: rho, startAngle: -.pi / 2, delta: .pi)"),
+    ("island: the Duo's words on an iPhone", C, "let first = island\n", "let first = false\n"),
 ]
 sys.exit(0 if module.mutate("camera-corner", M, sys.argv[1]) else 1)
