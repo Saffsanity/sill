@@ -111,7 +111,13 @@ rule([] if sum(map(len, keys.values())) > 1000 else ["fewer than 1,000 keys"], "
 BY_TYPE = {"iOSClient/TourPolicy.swift": r"^(plain|strong|row)$", "iOSClient/ContentView.swift": r"^footerLink$"}
 
 
+# What App Intents takes for keys by type: a widget's form (@Parameter(title:)) and the names of its choices.
+INTENTS = re.compile(r"^@?(Parameter|DisplayRepresentation|TypeDisplayRepresentation|IntentDescription)$")
+
+
 def by_type(path, l):
+    if l["calls"] and INTENTS.search(l["calls"][-1].split(".")[-1]):
+        return words(l["text"])
     return path in BY_TYPE and any(re.search(BY_TYPE[path], c.split(".")[-1]) for c in l["calls"][-1:]) and words(l["text"]) \
         and not (l["callee"] == "row" and l["label"] != "spoken")
 
