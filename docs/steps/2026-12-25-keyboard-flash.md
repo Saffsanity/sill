@@ -118,6 +118,7 @@ windows say which. `ELSEWHERE` with Sill's window the key one all along: launch 
 Verified 2026-12-25 evening (Noah streamed from this Mac throughout, so one compile at a time and nothing heavy):
 `Tests/checks/hardware-keyboard`, 149 checks (19 new: the claim, the wait for the front, and the record's marks against the frames
 above). The four changed files of the app type-check, Debug and Release. The 94 mutants' patterns are each found exactly once in
-the rule, by text. MUTANTS_RUN
+the rule, by text. Its mutants were NOT run at this head: a device connected again as the run was to start (21 of the 94 are new or
+changed here: O1, O5, O6, O11 to O16, R1 to R12).
 
-Not verified: the app built; anything on a device; Picture in Picture ended behind, on a device. That the flash is gone.
+Not verified: the mutants; the app built; anything on a device; Picture in Picture ended behind, on a device. That the flash is gone.

@@ -2433,48 +2433,48 @@ final class InputOverlayProxy {
     /// scene comes to the front (`settleBack`, HardwareKeyboardPolicy.pictureIsBack): nothing is taken in the background.
     func picture(out: Bool) {
         backOwed = !out && policy.pictureOut
-        if out { tellPicture(out: true) } else { settleBack() }
+        if out {
+            stopWaitingForFront()
+            tellPicture(out: true)
+        } else {
+            settleBack()
+        }
     }
 
     /// Picture in Picture has ended and the rule has not been told yet.
     private var backOwed = false
-    #if DEBUG
-    private var backWaitSaid = false
-    #endif
-    /// Each scene's coming to the front: the rule is told then what it is owed (`settleBack`).
+    /// While that is owed with Sill behind: each scene's coming to the front (`settleBack`). Nil at every other time, so a
+    /// proxy that SwiftUI makes and drops with each new StreamScreen value listens to nothing.
     private var frontObserver: NSObjectProtocol?
 
-    init() {
-        frontObserver = NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] said in
-            // The scene named is in front, whatever its state reads inside its own notification (it can still read the old one).
-            self?.settleBack(activated: said.object as? UIScene)
-        }
-    }
+    deinit { stopWaitingForFront() }
 
-    deinit {
+    private func stopWaitingForFront() {
         if let frontObserver { NotificationCenter.default.removeObserver(frontObserver) }
+        frontObserver = nil
     }
 
     /// Tells the rule the picture is back, if that is owed and the view is in a window whose scene is in front
-    /// (`activated`: the scene whose coming to the front is being said now).
+    /// (`activated`: the scene whose coming to the front is being said now); else waits for a scene to come to the front.
     private func settleBack(activated: UIScene? = nil) {
         guard backOwed else { return }
         let window = view?.window
         let scene = window?.windowScene
         guard HardwareKeyboardPolicy.pictureIsBack(inWindow: window != nil,
                                                    sceneInFront: scene?.activationState == .foregroundActive || (scene != nil && scene === activated)) else {
-            #if DEBUG
-            if !backWaitSaid {
-                backWaitSaid = true
+            if frontObserver == nil {
+                frontObserver = NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] said in
+                    // The scene named is in front, whatever its state reads inside its own notification (it can still read the old one).
+                    self?.settleBack(activated: said.object as? UIScene)
+                }
+                #if DEBUG
                 KeyboardRecorder.note("Picture in Picture ended with Sill behind: the keyboard waits until Sill is in front")
+                #endif
             }
-            #endif
             return
         }
         backOwed = false
-        #if DEBUG
-        backWaitSaid = false
-        #endif
+        stopWaitingForFront()
         tellPicture(out: false)
     }
 
