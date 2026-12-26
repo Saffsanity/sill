@@ -72,6 +72,10 @@ Trackpad page on the Duo, closed and open, with a Mac that has native touch and 
 gap of the check, none a fault of the rules: macOS's late answer about the display before, a finger that rested past the wait
 and then moved, and a lock read at last that still says another user. A case each (289 cases); the three are caught.
 
+**Found by the review of 2026-12-26:** of fingers that wait for the touchscreen, a move took the place of the message before it also where that
+was a second finger's landing (or the next tap's), so that finger landed where it had moved to. Every landing is kept now; one case, which
+fails on the rule as it was, and two mutants, both caught (292 cases, 100 mutants, of which the four about waiting ran).
+
 Not verified: the hidden switch taken over in a real Sill for Mac's defaults (its rule is checked, the reading and removing
 are HostSettings' own code); the switch turned off and on with a device connected; a real touchscreen. Where a whole tap
 waited, its landing and its lift reach macOS in the same moment; whether macOS then makes a click of them is Noah's to see
