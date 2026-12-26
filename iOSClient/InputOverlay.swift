@@ -329,6 +329,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
         addGestureRecognizer(strokes)
 
+        // The picture can have iPadOS's focus (PictureFocus), with no ring drawn round it.
+        focusEffect = nil
+
         // iPadOS shows no input source switch while the hardware keyboard's hold draws nothing: the
         // composition label says it instead, for a moment.
         NotificationCenter.default.addObserver(self, selector: #selector(inputModeChanged),
@@ -711,7 +714,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             scrollFactor = ScrollDirection.factor(source.direction, reversed: StreamClient.reverseScrollOn)
             guard let p = normalized(location, clamped: true) else { return }
             if source.phased {
-                send(.scrollGesture(.began, x: p.x, y: p.y))
+                send(.scrollGesture(.began, x: p.x, y: p.y, reversed: ScrollDirection.reversedMark(factor: scrollFactor)))
                 scrollGestureOpen = true
             }
             // A trackpad's or a wheel's first scroll event begins the pan with its delta already in the
@@ -866,9 +869,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Begin and end capture the send closure rather than self, so the end still goes out if
         // this view is torn down mid-coast.
         let send = self.send
+        let reversed = ScrollDirection.reversedMark(factor: scrollFactor)
         momentum.start(
             velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
-            onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y)) },
+            onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y, reversed: reversed)) },
             onStep: { [weak self] step in
                 guard let self else { return }
                 let rect = self.videoRect
@@ -1186,6 +1190,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Any new touch stops a coasting flick, the way touching a moving list does on iOS (and
         // before the Pencil clicks on content that is still sliding).
         momentum.stop()
+        takeFocus()             // the keyboard's keys go where the person is (PictureFocus)
         guard let touch = Self.pointerTouch(in: touches) else {
             super.touchesBegan(touches, with: event); return
         }
@@ -1222,6 +1227,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         switch phase {
         case .began:
             momentum.stop()
+            takeFocus()
             pointerBegan(touch, with: event)
         case .moved: pointerMoved(touch, with: event)
         case .ended: pointerEnded(touch)
@@ -1264,6 +1270,26 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     // MARK: - Keyboard
 
     override var canBecomeFirstResponder: Bool { true }
+
+    // iPadOS's own focus, which gets a hardware keyboard's keys before the first responder (PictureFocus, #471).
+    override var canBecomeFocused: Bool { PictureFocus.takes(holdsKeyboard: isFirstResponder) }
+
+    /// Asks iPadOS for the focus while this view holds the keyboard and has not got it: as it takes the keyboard, as a
+    /// hardware one is attached and as the picture is touched. Nothing on an iPhone, which has none.
+    func takeFocus() {
+        guard PictureFocus.asks(holdsKeyboard: isFirstResponder, hasIt: isFocused) else { return }
+        UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: self)
+    }
+
+    #if DEBUG
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        if context.nextFocusedItem === self { print("keyboard: iPadOS's focus is on the picture") }
+        if context.previouslyFocusedItem === self {
+            print("keyboard: iPadOS's focus left the picture for " + (context.nextFocusedItem.map { "\(type(of: $0))" } ?? "nothing"))
+        }
+    }
+    #endif
 
     /// None of iPadOS's three-finger editing gestures (undo and redo, copy, cut and paste, the edit
     /// bar): three fingers here are the Mac's (docs/trackpad-gestures-plan.md §6.5). This view is the
@@ -1702,6 +1728,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             #else
             KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
             #endif
+            takeFocus()
             #if DEBUG
             if !holdsForHardwareKeyboard { KeyboardGhostProbe.shared.watch(window, why: "first responder") }
             #endif
@@ -1719,6 +1746,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             commitComposition("resigned")
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
+            if isFocused { setNeedsFocusUpdate() }      // the focus goes with the keyboard (PictureFocus)
         }
         return resigned
     }
@@ -2463,7 +2491,10 @@ final class InputOverlayProxy {
         change(shown ? "the person's keyboard back" : "taken down", by: .aside) { $0.shown(shown) }
     }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
-    func update(attached: Bool) { change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) } }
+    func update(attached: Bool) {
+        change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) }
+        if attached { view?.takeFocus() }       // held already (the standing hold, or the person's own): iPadOS has a focus to give now
+    }
     /// What is open over the stream that takes the keyboard (StreamScreen).
     func update(takers: Set<HardwareKeyboardPolicy.Taker>) {
         change(takers.isEmpty ? "nothing open" : takers.map(\.rawValue).sorted().joined(separator: ", ") + " open") { $0.takers(takers) }

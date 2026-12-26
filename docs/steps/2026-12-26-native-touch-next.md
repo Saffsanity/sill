@@ -24,7 +24,10 @@ default to default touch", and "Also on the Mac side, it should default to on fo
 - **Settings › Permissions › Native Touch** from macOS 27.3 on, the switch on or off: the name of the list macOS keeps
   Accessibility in there, the three steps while it is not allowed, and the button that opens it.
 - **Touch Mode**: a device that never chose is in Direct Touch with every Mac (`TouchMode.stored`; the first build made Native
-  Touch the start where it was offered). A choice stays. Native Touch is the first of the three.
+  Touch the start where it was offered). A choice stays. Direct Touch, the default, is
+  the first of the three, then Native Touch, then Trackpad (Noah, 2026-12-26: "It should be the first option at the top. I
+  don't know why it's the second option."; Native Touch stood first until then). The sentences under the row stand in the
+  same order, their words unchanged.
 
 ## The launch's line
 
@@ -57,8 +60,13 @@ Verified on 2026-12-26, one at a time while Noah streamed: `native-touch` 286 ca
 before); the changed files of the host, Sill for Mac and the iOS app typecheck. Settings' section and the Permissions row,
 drawn off screen from SettingsPanes.swift's own code, are byte for byte the mockup Noah saw, in all eight pictures of it.
 
-Queued for a quiet Mac (next/quiet-queue, job native-touch-next): the release build, the loopback gate
-(Scripts/touch-check/live.py) and the three checks' mutants.
+With Direct Touch first (the same day, while he streamed): `native-touch` 286 cases, `pointer-presence` 467 and repo-rules
+pass; every mutant's pattern matches (99 and 100, five of them new: the order of the choices and of their sentences);
+PointerPresence.swift and HostSettingsPanel.swift typecheck, Debug and Release.
+
+Queued for a quiet Mac (next/quiet-queue): job native-touch-next, the release build, the loopback gate
+(Scripts/touch-check/live.py) and the four checks' mutants; job photos-touch-order, the app's build and the Touch and
+Trackpad page on the Duo, closed and open, with a Mac that has native touch and with one that has not.
 
 Not verified: the hidden switch taken over in a real Sill for Mac's defaults (its rule is checked, the reading and removing
 are HostSettings' own code); the switch turned off and on with a device connected; a real touchscreen. Where a whole tap
