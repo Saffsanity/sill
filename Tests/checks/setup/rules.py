@@ -44,14 +44,11 @@ asking = screen[screen.find("        case .search:"):screen.find("    private fu
 rule("SetupMemory.shared.startSearch()" in asking and "if asking, askShown { finish(done: true) }" in screen and "if asking, !askShown { finish(done: true) }" in asking,
      "iOS asks over the page that says why, and its answer ends the setup", "SetupScreen.follow")
 
-# The camera's page: the very question of Settings' group, which changes for iPhones with a Dynamic Island.
-offers = re.search(r"var offersAroundCamera: Bool \{ (.*?) \}\n", screen)
-if "static func offers(duo:" in corner:
-    rule(offers and "CameraCorner.offers(duo: hinge != .unknown, island: island)" in offers.group(1), "the camera's page is offered where Settings offers Around the Camera",
-         "SetupScreen.swift, DuoEnvironment.offersAroundCamera: CameraCorner.offers(duo: hinge != .unknown, island: island), as HostSettingsPanel asks")
-else:
-    rule(offers and offers.group(1) == "hinge != .unknown" and re.search(r"var cameraCorner: some View \{\n        if duoEnvironment\.hinge != \.unknown \{", panel),
-         "the camera's page is offered where Settings offers Around the Camera", "DuoEnvironment.offersAroundCamera and HostSettingsPanel.cameraCorner ask two questions")
+# The camera's page: the very question of Settings' group, on the Duo and on an iPhone whose island iOS reports.
+rule("var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown, island: island) }" in screen
+     and "private var aroundCamera: Bool { CameraCorner.offers(duo: duoEnvironment.hinge != .unknown, island: duoEnvironment.island) }" in panel
+     and re.search(r"var cameraCorner: some View \{\n        if aroundCamera \{", panel), "the camera's page is offered where Settings offers Around the Camera",
+     "DuoEnvironment.offersAroundCamera and HostSettingsPanel.aroundCamera ask two questions")
 rule("camera: duoEnvironment.offersAroundCamera || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
 
 store = screen[screen.find("    private func store("):screen.find("    /// The icon changes once, here")]
@@ -75,7 +72,7 @@ own = drawing[drawing.find("struct CameraCornerPicture: View"):drawing.find("///
 rule(all(f"{part}(" in own and drawing.count(f"{part}(") >= 2 for part in ["BatteryOutline", "BatteryRing", "CornerAnimation", "PercentUnder", "PercentBeside"]) and "                percentText(percent)\n" in own,
      "a style in the setup is made of the very views the cover shows", "CameraCornerView.swift, CameraCornerPicture")
 rule("CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)" in camera and "CameraCornerPreview(style: style, battery: SetupHarness.battery)" in screen
-     and "SetupCameraPicture(camera: camera, style: run.picks.camera" in screen, "both ways, closer and in the tiles", "SetupCameraPicture.screen, SetupScreen.styles")
+     and "halo: place.halo" in own and "beyond: place.beyond" in own and "SetupCameraPicture(camera: camera, style: run.picks.camera" in screen, "both ways, closer and in the tiles", "SetupCameraPicture.screen, SetupScreen.styles")
 rule(not re.search(r"ripple[A-Z]|haloDots|dotSpacing|ray[A-Z]|batteryOut|ringWidth", picture + camera), "and none is drawn by the setup itself", "SetupPicture.swift, SetupCameraPicture.swift")
 
 # The pictures show the device in the hand, and nothing is cut off at the bottom.

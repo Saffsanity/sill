@@ -714,7 +714,8 @@ struct CameraCornerPicture: View {
                 percentText(percent)
             } else if style.moves {
                 CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
-                                              lensRadius: place.lensRadius, pill: place.pillInArea, animates: moves))
+                                              lensRadius: place.lensRadius, pill: place.pillInArea, halo: place.halo,
+                                              beyond: place.beyond, animates: moves))
             }
         }
         .frame(width: place.area.width, height: place.area.height)

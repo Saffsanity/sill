@@ -62,7 +62,7 @@ final class SetupMemory: ObservableObject {
 extension DuoEnvironment {
     /// Whether Around the Camera is offered here, the question Settings' group asks (HostSettingsPanel's `cameraCorner`):
     /// Tests/checks/setup holds the two together.
-    var offersAroundCamera: Bool { hinge != .unknown }
+    var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown, island: island) }
 }
 
 private struct UnderSetupKey: EnvironmentKey { static let defaultValue = false }
@@ -199,8 +199,13 @@ struct SetupScreen: View {
         // edges as it does there.
         .overlay {
             if run.page == .camera {
-                CameraCornerLayer(battery: SetupHarness.battery, front: moves && !SetupHarness.still,
-                                  preview: run.picks.camera, freeTo: run.picks.camera == .macBattery ? 200 : nil)
+                GeometryReader { geo in
+                    // On its side the style round an island takes the safe area at the island's own edge, left or right.
+                    let e = geo.safeAreaInsets, right = (duoEnvironment.island?.edge == .trailing) == (direction == .leftToRight)
+                    CameraCornerLayer(battery: SetupHarness.battery, front: moves && !SetupHarness.still,
+                                      preview: run.picks.camera, freeTo: run.picks.camera == .macBattery ? 200 : nil,
+                                      safe: right ? e.trailing : e.leading, foot: e.bottom)
+                }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .opacity(hidden ? 0 : 1)

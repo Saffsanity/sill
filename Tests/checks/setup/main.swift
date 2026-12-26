@@ -309,7 +309,13 @@ let duo = SetupCamera.duo!
 check("the Duo closed, upright and on its side", duo.upright.device == .cover && duo.sideways.device == .coverSide && [D.cover, .coverSide, .open, .openUpright, .laptop].allSatisfy { SetupCamera.of($0) == duo })
 check("upright: a halo round iOS's pill down to the picture's bottom, the words under it", duo.upright.place.pill != nil && abs(duo.upright.place.area.maxY - D.cover.face.picture.maxY) < 0.01 && duo.upright.place.area.minX == 384 && duo.upright.place.words != nil)
 check("on its side: round the lens, down to the bar's bottom", duo.sideways.place.pill == nil && duo.sideways.place.area == CGRect(x: 0, y: 0, width: 84, height: D.coverSide.face.picture.minY))
-for (name, c) in [("the Duo", duo)] {
+let isle = SetupCamera.island!
+check("an iPhone with an island, upright and on its side", isle.upright.device == .island && isle.sideways.device == .islandSide && [D.island, .islandSide].allSatisfy { SetupCamera.of($0) == isle })
+check("upright: the band round the island down to the picture, no words", isle.upright.place.halo == .lying && isle.upright.place.words == nil && abs(isle.upright.place.area.maxY - D.island.face.picture.minY) < 0.01)
+check("on its side: the strip beside the controls, the whole height, the words under the island", isle.sideways.place.halo == .both && isle.sideways.place.area == CGRect(x: 0, y: 0, width: 62, height: 402) && isle.sideways.place.words != nil
+      && D.islandSide.face.rows[0].cells[0].x >= 62 && D.islandSide.face.picture.minX >= 62)
+check("the upright one ends behind the one in front", isle.upright.foot.map { $0 > isle.sideways.at.y && $0 < isle.sideways.at.y + isle.sideways.size.height * isle.sideways.scale } == true && duo.upright.foot == nil)
+for (name, c) in [("the Duo", duo), ("an iPhone", isle)] {
     func whole(_ s: SetupCamera.Shown) -> CGRect { CGRect(x: s.at.x, y: s.at.y, width: s.size.width * s.scale, height: s.size.height * s.scale) }
     let grid = CGRect(origin: .zero, size: SetupCamera.grid), front = whole(c.sideways).insetBy(dx: -3.5, dy: -3.5)
     check("\(name): on its side whole on the picture, in front", grid.contains(front))
@@ -320,6 +326,9 @@ for (name, c) in [("the Duo", duo)] {
     check("\(name): and is marked where it is", front.contains(c.marked) && abs(c.marked.width / c.marked.height - c.closer.width / c.closer.height) < 0.001)
 }
 check("no such picture where there is no such page", [D.pad, .padSide, .notch, .home, .notchSide, .homeSide].allSatisfy { SetupCamera.of($0) == nil })
+check("the page is offered on the Duo and on an iPhone whose island iOS reports", CameraCorner.offers(duo: true, island: nil) && !CameraCorner.offers(duo: false, island: nil)
+      && CameraCorner.offers(duo: false, island: CameraIsland.standIn(inset: 62, edge: .top, size: CGSize(width: 402, height: 874))))
+check("and starts on the Mac Battery (Noah, 2026-12-26)", SetupPicks().camera == .macBattery)
 
 print("setup: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

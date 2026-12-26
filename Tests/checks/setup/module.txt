@@ -10,5 +10,6 @@ iOSClient/PointerPresence.swift
 iOSClient/TextFieldKeyboard.swift
 iOSClient/AppIconChoice.swift
 iOSClient/CameraCorner.swift
+iOSClient/CameraIsland.swift
 iOSClient/DuoPosture.swift
 iOSClient/SillLinks.swift
