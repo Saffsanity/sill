@@ -9,3 +9,5 @@ Where the touch controller stands (`TouchPadRoom.standing`), over nineteen scree
 `MUTANTS_JOBS=<n>` tries that many mutants at a time (one by default, about 40 s each).
 
 **Compiles:** `iOSClient/GamepadPolicy.swift`, `iOSClient/TouchPadLayout.swift`, `iOSClient/TouchPadRoom.swift`, `iOSClient/PhonePortraitLayout.swift`, `iOSClient/DuoPosture.swift` and `iOSClient/FullScreenPolicy.swift` with `Sources/StreamProtocol` (`build.sh`)
+
+**The leave refused** (2026-12-26): a leave that the connection would not take is owed until it goes, neutral whatever is pressed in Settings meanwhile, a controller gone since left out, or paid by the first state once sending starts again.

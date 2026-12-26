@@ -94,7 +94,10 @@ enum GamepadPolicy {
 
         /// Sending starts (Settings closed, Sill back in front, the session connected): what was pressed and let go while
         /// nothing went is not for the game. What is held now goes, as it is held now.
-        mutating func begin() { tapped = [:]; pressedSinceSend = [:] }
+        mutating func begin() {
+            tapped = [:]; pressedSinceSend = [:]
+            if owesLeave { dirty.formUnion(newest.keys); owesLeave = false }
+        }
 
         /// A controller gone: its slot forgotten, nothing more sent of it. The list without it (`ListLedger`) has the Mac
         /// unplug its player with everything it held; a state of it after that list, a neutral one too, would have the Mac
@@ -156,6 +159,21 @@ enum GamepadPolicy {
             inFlight = true
             lastSent = now
             return PadStates(seq: seq, pads: slots.prefix(Gamepad.maxPads).map { .neutral(slot: $0) })
+        }
+
+        /// The connection would not take the leave (a move's fence): it is owed still, or what was held as Settings opened stays
+        /// held in the game until the Mac's watchdog, a second later. Paid by `leaveAgain`, or by the states as sending starts.
+        private(set) var owesLeave = false
+        mutating func leaveRefused() { owesLeave = true; inFlight = false }
+
+        /// The leave once more, if it is owed: neutral for each controller still there. One gone since is left out: a state of it
+        /// after the list without it would have the Mac plug in a new one.
+        mutating func leaveAgain() -> PadStates? {
+            guard owesLeave else { return nil }
+            owesLeave = false
+            guard !newest.isEmpty else { return nil }
+            seq &+= 1
+            return PadStates(seq: seq, pads: newest.keys.sorted().prefix(Gamepad.maxPads).map { .neutral(slot: $0) })
         }
     }
 
