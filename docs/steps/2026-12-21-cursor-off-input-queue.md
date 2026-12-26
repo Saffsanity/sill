@@ -50,3 +50,20 @@ queue, at most ten times a second and only while input comes (`liveBounds`).
 
 Left out of #561, each for a change of its own: the headless display's 120 Hz, High Frame Rate Away, the Ethernet-only
 setting and the decoder's recovery.
+
+**2026-12-26: main merged in, and a second place that asked on the input queue** (an independent review).
+
+- Main had changed the same reads meanwhile (docs/steps/2026-12-23-battery-wins.md: twenty a second while the Mac is used, two
+  while it is not). That pace stays, asked on the main queue, where it costs nothing; a look skipped because a read is still
+  out is not told to it.
+- Main also asks for the pointer since the keyboard for text fields (docs/steps/2026-12-21-text-focus.md): at each look after a
+  device's click, up to seven in 1.7 s, whether it is the text cursor. `TextFocusWatcher` asked on the main queue, so on a Mac
+  that answers slowly every click would have held the taps and keys again. `TextFocusReader` asks now, on its own queue, before
+  it asks the app.
+- A look skipped for a slow read is counted, `cursor.waits` in the log's line of the second: about twenty a second say that
+  macOS does not answer at all, and the devices keep the last picture.
+- `cursor-shape` says that somebody uses the Mac (with nobody there the pace alone would hold the second read back, and "one
+  read at a time" would pass untested), and its new `scan.py` holds that nothing asks for the pointer on the main queue: 6 more
+  mutants. Two queues asking at once (37,000 reads each in 5 s on this Mac): one picture, no crash.
+
+**Not verified:** a click in a text field on a real Mac whose window server is slow.

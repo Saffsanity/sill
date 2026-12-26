@@ -24,7 +24,6 @@ final class TextFocusReader: @unchecked Sendable {
         var anyApp: Bool
         var terminal: Bool
         var secureInput: Bool
-        var textCursor: Bool
         /// The click to judge, in global points.
         var click: CGPoint?
     }
@@ -44,7 +43,10 @@ final class TextFocusReader: @unchecked Sendable {
 
     func look(_ ask: Ask) -> TextFocusLook {
         dispatchPrecondition(condition: .onQueue(queue))
-        var look = TextFocusLook(terminal: ask.terminal, secureInput: ask.secureInput, textCursor: ask.textCursor)
+        // The text cursor is asked for here and not by the watcher: on a Mac whose window server is slow to say, every
+        // click's looks would hold the devices' input (CursorShapeWatcher).
+        var look = TextFocusLook(terminal: ask.terminal, secureInput: ask.secureInput,
+                                 textCursor: ask.click != nil && CursorShapeWatcher.showsTextCursor())
         let app = AXUIElementCreateApplication(ask.app)
         AXUIElementSetMessagingTimeout(app, Self.timeout)
         var focused: AXUIElement?

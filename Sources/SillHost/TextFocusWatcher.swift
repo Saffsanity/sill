@@ -136,8 +136,7 @@ final class TextFocusWatcher {
         // that settles back before lockChanged runs may never call textFocusFollow again.
         guard mayRead(), let app = appToAsk() else { took(TextFocusLook(), app: nil, of: click, at: now); return }
         let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, terminal: isTerminal(app),
-                                      secureInput: IsSecureEventInputEnabled(),
-                                      textCursor: click != nil && CursorShapeWatcher.showsTextCursor(), click: click)
+                                      secureInput: IsSecureEventInputEnabled(), click: click)
         looking = true
         let epoch = epoch
         reader.queue.async { [weak self, reader] in

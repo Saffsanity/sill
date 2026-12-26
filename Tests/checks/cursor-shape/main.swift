@@ -4,7 +4,8 @@ import os
 // CursorShapeWatcher with a scripted reader in place of macOS's cursor (#561, by mrkinglollipop): a read that takes long
 // leaves the main queue free, one read is out at a time, and what a stopped or restarted watcher's read brings is
 // thrown away. The first scenario is the author's; the others hold what his Mac showed (reads of several 50 ms polls)
-// and what a lock, a restart and a device that joins rely on. Nothing here reads this Mac's cursor.
+// and what a lock, a restart and a device that joins rely on. Nothing here reads this Mac's cursor. Where else Sill asks
+// for the pointer, scan.py reads in the source.
 
 typealias Shape = CursorShapeWatcher.Shape
 
@@ -61,6 +62,13 @@ struct Check {
         return w
     }
 
+    /// The stream starts, and somebody uses the Mac: the cursor is looked at twenty times a second (CursorPace), whether or
+    /// not anybody is at the Mac this check runs on.
+    private static func start(_ w: CursorShapeWatcher) {
+        w.running = true
+        w.used()
+    }
+
     /// Looks again every few milliseconds, on the main queue, until `done` or five seconds.
     private static func until(_ done: () -> Bool) async -> Bool {
         let end = Date().addingTimeInterval(5)
@@ -78,11 +86,11 @@ struct Check {
         // The author's: the stream stops and another starts while a read is out.
         do {
             let r = Reader(shape(1), holdsFirst: true), w = watcher(r)
-            w.running = true
+            start(w)
             check(await until { r.asked.count == 1 }, "a poll begins a read, off the main queue")
             w.running = false
             r.show(shape(2, standard: false))
-            w.running = true
+            start(w)
             r.release()
             check(await until { r.asked.count >= 3 }, "the polls go on after a read whose shape is thrown away")
             check(sent == [Sent(blob: Data([2]), standard: false)], "the old stream's shape is thrown away, the new one's goes out once: \(sent)")
@@ -93,11 +101,11 @@ struct Check {
         // A read of several polls, as the author's Mac showed (up to a second).
         do {
             let r = Reader(shape(1), holdsFirst: true), w = watcher(r)
-            w.running = true
+            start(w)
             check(await until { r.asked.count == 1 }, "a slow read begins")
             var turns = 0
             let end = Date().addingTimeInterval(0.4)             // eight polls' time
-            while Date() < end { turns += 1; try? await Task.sleep(for: .milliseconds(5)) }
+            while Date() < end { turns += 1; w.used(); try? await Task.sleep(for: .milliseconds(5)) }
             check(turns >= 10, "the main queue ran on meanwhile (\(turns) turns)")
             check(r.asked.count == 1 && sent.isEmpty, "no other read waits behind it")
             r.release()
@@ -114,7 +122,7 @@ struct Check {
         // A lock while a read is out: the watcher stops and stays stopped.
         do {
             let r = Reader(shape(1), holdsFirst: true), w = watcher(r)
-            w.running = true
+            start(w)
             check(await until { r.asked.count == 1 }, "a read is out as the Mac locks")
             w.running = false
             r.release()
@@ -122,7 +130,7 @@ struct Check {
             check(sent.isEmpty && w.current == nil, "nothing read before the lock goes out after it")
             check(r.asked.count == 1, "nothing is read while stopped")
             // The unlock.
-            w.running = true
+            start(w)
             check(await until { sent.count == 1 }, "the shape goes out after the unlock")
             check(r.asked.count >= 2 && r.asked[1] == nil, "from a read of its own")
             w.running = false
@@ -131,10 +139,10 @@ struct Check {
         // A restart with the same cursor: the shape goes out again (a device cleared it with its last picture).
         do {
             let r = Reader(shape(4)), w = watcher(r)
-            w.running = true
+            start(w)
             check(await until { sent.count == 1 }, "a shape goes out")
             w.running = false
-            w.running = true
+            start(w)
             check(await until { sent.count == 2 }, "and again after a restart, though it is the same")
             w.running = false
         }
@@ -142,7 +150,7 @@ struct Check {
         // No cursor to read (macOS says none): the polls go on until there is one.
         do {
             let r = Reader(nil), w = watcher(r)
-            w.running = true
+            start(w)
             check(await until { r.asked.count >= 3 } && sent.isEmpty, "no cursor: nothing goes out, the polls go on")
             r.show(shape(5))
             check(await until { sent.count == 1 }, "the first one there is goes out")
