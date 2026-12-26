@@ -26373,8 +26373,110 @@
         }
       }
     },
-    "On this Mac it’s under Device Control and Data Access." : {},
-    "On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections." : {},
+    "On this Mac it’s under Device Control and Data Access." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auf diesem Mac steht es unter „Gerätesteuerung und Datenzugriff“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En este Mac está en “Control de dispositivos y acceso a datos”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sur ce Mac, l’autorisation se trouve sous « Contrôle de l’appareil et accès aux données »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacでは「デバイスの制御とデータへのアクセス」にあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac에서는 ‘기기 제어 및 데이터 접근’에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Neste Mac, fica em “Controle do Dispositivo e Acesso a Dados”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在这台 Mac 上，它位于“设备控制和数据访问”中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在這部 Mac 上，它位於「裝置控制和資料取用」中。"
+          }
+        }
+      }
+    },
+    "On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auf diesem Mac steht es unter „Umgehen von Schutzfunktionen für System und Apps“: Klicke auf +, wähle Sill und dann „Schutzfunktionen des Systems umgehen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En este Mac está en “Anulación de las protecciones del sistema y las apps”: haz clic en +, selecciona Sill y luego “Anular protecciones del sistema”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sur ce Mac, l’autorisation se trouve sous « Ignorer les protections du système et des apps » : cliquez sur +, choisissez Sill, puis « Ignorer les protections système »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacでは「システムとアプリの保護の上書き」にあります：+をクリックしてSillを選び、「システム保護を上書き」を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac에서는 ‘시스템 및 앱 보호 기능 오버라이드’에 있습니다. +를 클릭하고 Sill을 선택한 다음 ‘시스템 보호 기능 오버라이드’를 선택하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Neste Mac, fica em “Ignorar Proteção do Sistema e dos Apps”: clique em +, escolha o Sill e depois “Ignorar Proteções do Sistema”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在这台 Mac 上，它位于“系统与App保护覆盖”中：请点按 +，选取 Sill，然后选取“覆盖系统保护”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在這部 Mac 上，它位於「覆蓋系統與App防護」中：請按一下 +，選擇 Sill，然後選擇「覆蓋系統防護」。"
+          }
+        }
+      }
+    },
     "On · %@" : {
       "localizations" : {
         "de" : {
