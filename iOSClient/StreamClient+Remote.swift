@@ -387,6 +387,7 @@ extension StreamClient {
             persistSavedMacs()
             print("remote: saved Macs and the device key forgotten")
         }
+        if UserDefaults.standard.bool(forKey: "SillSpoilQuantumKey") { DeviceQuantumIdentity.spoil() }
         if UserDefaults.standard.bool(forKey: "SillForgetHomeTLS") {
             savedMacs = SavedMacs.forgettingHomeTLS(savedMacs)
             persistSavedMacs()

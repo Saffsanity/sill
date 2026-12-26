@@ -71,6 +71,16 @@ enum DeviceQuantumIdentity {
         UserDefaults.standard.removeObject(forKey: noteKey)
     }
 
+    #if DEBUG
+    /// `-SillSpoilQuantumKey 1`: the stored key cut short, so that it cannot be used, as after a restore from a backup.
+    static func spoil() {
+        lock.lock(); defer { lock.unlock() }
+        cached = nil
+        guard let record = try? read() else { print("identity: no post-quantum key to spoil"); return }
+        print("identity: the stored post-quantum key spoilt: \((try? replace(Data(record.prefix(9)))) != nil)")
+    }
+    #endif
+
     private static var item: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
     }

@@ -304,9 +304,24 @@ when both run macOS 26 and iOS 26 or later", only once step 1 has shown it.
 - **When each side sends.** The Mac on a paired device's hello; the device at the first window list, not right after its hello, since
   only the list says that the Mac takes it. Neither waits for the other, and the session waits for neither. A proof goes straight to the
   connection it was made for, never into what waits for a move (SessionLink.sendProof): on the next connection it would be a wrong one.
-- **A lost key.** P-256's rule holds (#140): made only where the store says there is none, used only once given back; a read that fails
-  makes none, and nothing is proved that time. If the key is really gone, the other side refuses the new one and the two pair again,
-  which clears the pin on both sides, over the cable too.
+- **A lost key** (Noah, 2026-12-26: yes to "When a person pairs again and the device's stored newer key can no longer be used, may Sill
+  make a new one?"; the rule is `QuantumKeyPolicy`, the same on both sides).
+  - *A connection* makes a key only where there never was one, used only once the store gives it back (#140). Any other key it cannot use is
+    left as it is and nothing is proved that time; the other side serves it and says that the newer key was not shown.
+  - *A pairing a person made* (a code or a QR code; on the device also its tap that pairs over the cable), once it has succeeded, puts a new
+    key in the place of one that **cannot be used**: the Secure Enclave refuses it, the record is damaged, or it is gone while a note says
+    that there was one. Kept even then: one that works, one of a form this build does not know (a later Sill's), one the store cannot read
+    just now.
+  - "Refuses" is a signature that fails, not a key that fails to open: measured on macOS 27.3, the Enclave opens a sealed key it cannot use
+    and only the signature fails (CryptoTokenKit -3, the same code for every reason). So a refusal is believed only when the same Enclave has
+    just made another key and signed with it, and refuses the old one a second time. A busy or locked Enclave refuses everything.
+  - The note is the fingerprint of the P-256 key it was made beside: on the Mac an item of its own beside the key, on the device in its
+    settings, outside the Keychain. With another P-256 key the side is somebody new whose newer key nobody knows, so the note counts for nothing.
+  - What follows: every other Mac that knew the device's old key ends the next session with "This device has a new key since it paired with
+    ‹Mac›. Tap it to pair again.", and every other device that knew the Mac's says "‹Mac› has a new key since this iPhone paired. Tap it to
+    pair again." Pairing once more clears the pin on both sides, over the cable too. Away from home a tap connects and never pairs, so both
+    end there with "Pair it again from Sill’s Settings on the Mac."
+  - A Mac's key is not made anew by a pairing over the cable: that one needs nobody at the Mac.
 - **A wrong proof** on the Mac ends that one connection (goodbye "removed", with the words "This device has a new key since it paired with
   ‹Mac›. Tap it to pair again."), not the device's others, and the device stays on the list:
   the real one may be connected at the same time. On the device, it is as when a Mac answers with a new P-256 key ("‹Mac› has a new key
@@ -365,7 +380,8 @@ the main session's exporter. That's decided in whichever of the two lands second
 **An older peer** sees nothing: no `pqIdentity` in its hello or list, so no kind ‹n›; a 1.0 reader skips
 unknown kinds anyway.
 **Test on real devices.** Enrollment of an already-paired iPhone and iPad without pairing again; a second
-connection proving against the pin; a device restored from a backup (no key: pairs again, as today);
+connection proving against the pin; a device restored from a backup (no key: pairs again, as today; the same device erased first may get
+its P-256 key back and a newer key its Enclave refuses: it pairs again and makes another);
 the Mac's trust list after Remove; a Mac on 15 with a device on 26 (nothing sent); the time from dial to
 first picture, before and after.
 

@@ -3,6 +3,7 @@
 //
 //   gate keys DIR          two devices' P-256 keys, made here; the first's and the second's records in DIR/paired.json
 //   gate run PORT DIR      the cases below against the host that uses DIR, one JSON line each on stdout
+//   gate quiet PORT DIR    one session of the first device that proves nothing: whether the host proved its own key
 //
 // Test keys only, made here, in DIR and in memory. Never anything but loopback.
 import Foundation
@@ -10,7 +11,7 @@ import Network
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
-func usage() -> Never { print("usage: gate keys DIR | gate run PORT DIR"); exit(2) }
+func usage() -> Never { print("usage: gate keys DIR | gate run|quiet PORT DIR"); exit(2) }
 guard args.count >= 3 else { usage() }
 
 func keyFile(_ dir: URL, _ name: String) -> URL { dir.appendingPathComponent("client-\(name)") }
@@ -25,15 +26,16 @@ if args[1] == "keys" {
     try! JSONSerialization.data(withJSONObject: records).write(to: dir.appendingPathComponent("paired.json"))
     exit(0)
 }
-guard args[1] == "run", args.count >= 4, let port = NWEndpoint.Port(args[2]) else { usage() }
+guard args[1] == "run" || args[1] == "quiet", args.count >= 4, let port = NWEndpoint.Port(args[2]) else { usage() }
 let dir = URL(fileURLWithPath: args[3])
 guard QuantumIdentity.isSupported else { print("{\"case\":\"none\",\"unsupported\":true}"); exit(0) }
 
 let q = DispatchQueue(label: "client")
 func identity(_ name: String) -> RemoteIdentity { RemoteIdentity(privateKey: RemoteKey.importPrivate(try! Data(contentsOf: keyFile(dir, name)))!)! }
 func signer() -> QuantumSigner {
-    var kept: Data?
-    guard case .signer(let s, _) = QuantumKeys.load(enclave: false, read: { kept }, write: { kept = $0 }) else { fatalError("no ML-DSA key") }
+    var kept: Data?, note: Data?
+    let store = QuantumKeys.Store(enclave: false, read: { kept }, write: { r, _ in kept = r }, note: { note }, setNote: { note = $0 })
+    guard case .signer(let s, _) = QuantumKeys.load(own: Data(count: 32), in: store) else { fatalError("no ML-DSA key") }
     return s
 }
 
@@ -135,6 +137,7 @@ func say(_ name: String, _ s: Saw, _ who: RemoteIdentity, _ more: [String: Any] 
 }
 
 let a = identity("a"), b = identity("b"), key = signer(), other = signer()
+if args[1] == "quiet" { say("quiet", session(a, said: 1, .none, seconds: 1.5), a); exit(0) }
 let own = Base64URL.encode(key.fingerprint)
 let first = session(a, said: 1, .own(key), seconds: 2)
 say("enrolls", first, a, ["own": own])

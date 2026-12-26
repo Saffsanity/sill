@@ -5,13 +5,14 @@ up by gate.swift, over a synthetic host's own TLS home door on 127.0.0.1.
     swift build -c release && Scripts/identity-check/build.sh      (through the heavy lock)
     Scripts/identity-check/live.py OUT          (every version against every version: matrix.py)
 
-One synthetic host (SILL_TEST_LOOPBACK, SILL_TEST_SOFTWARE_ENCODER, SILL_TEST_NO_ROUTER, SILL_TEST_NO_SCREEN,
+A synthetic host (SILL_TEST_LOOPBACK, SILL_TEST_SOFTWARE_ENCODER, SILL_TEST_NO_ROUTER, SILL_TEST_NO_SCREEN,
 SILL_TEST_LOCK_IGNORE_MAC; --pairing, with its identity and trust list in OUT's own folder, two test devices already in it), under
 a minute. Verdicts: the first good proof is pinned; the next session proves the same key, and so does the Mac each time; another
 key, a proof replayed from an earlier session, and the Mac's own sent back to it get the goodbye "removed" and the pin stays; the
 device itself is then served again, on two connections at once too, one of which stays when the other shows a wrong key; a proof of
 a later form changes nothing; a device that says nothing, or 0, gets no kind 66 and is served; a wrong proof without a pin changes nothing; and a
-device with a pin whose field was taken out is served, and the log says so. On a macOS before 26 only that nothing is sent."""
+device with a pin whose field was taken out is served, and the log says so. Then a second host whose own key the Secure Enclave refuses,
+and which then is gone: served, nothing proved, no other key made by a connection. On a macOS before 26 only that nothing is sent."""
 import json, os, re, signal, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -31,34 +32,36 @@ os.makedirs(ident, mode=0o700)
 subprocess.run([GATE, "keys", ident], check=True)
 env = dict(os.environ, SILL_TEST_LOOPBACK="1", SILL_TEST_SOFTWARE_ENCODER="1", SILL_TEST_NO_ROUTER="1", SILL_TEST_NO_SCREEN="1",
            SILL_TEST_LOCK_IGNORE_MAC="1", SILL_TEST_REMOTE_DIR=ident)
-lines = []
-host = subprocess.Popen(["nice", "-n", "10", HOST, "--synthetic", "--pairing"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        env=env, start_new_session=True, text=True, bufsize=1)
-reader = threading.Thread(target=lambda: [lines.append(l.rstrip("\n")) for l in host.stdout], daemon=True); reader.start()
-def stop_host():
-    if host.poll() is None:
-        os.killpg(host.pid, signal.SIGTERM)
-        try: host.wait(3)
-        except subprocess.TimeoutExpired: os.killpg(host.pid, signal.SIGKILL); host.wait()
-    reader.join(2)
-    with open(os.path.join(OUT, "host.log"), "w") as f: f.write("\n".join(lines) + "\n")
+class Host:
+    """The synthetic host on `ident`, stopped again whatever happens; `name` its log's."""
+    def __init__(self, name):
+        self.name, self.lines = name, []
+        self.p = subprocess.Popen(["nice", "-n", "10", HOST, "--synthetic", "--pairing"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  env=env, start_new_session=True, text=True, bufsize=1)
+        self.reader = threading.Thread(target=lambda: [self.lines.append(l.rstrip("\n")) for l in self.p.stdout], daemon=True); self.reader.start()
+    def __enter__(self):
+        try:
+            for _ in range(100):
+                time.sleep(0.1)
+                r = subprocess.run(["lsof", "-nP", "-a", "-p", str(self.p.pid), "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True)
+                if re.findall(r"(\*|\[::\]|0\.0\.0\.0):(\d+) \(LISTEN\)", r.stdout): sys.exit("live.py: a listener not on loopback")
+                if ports := re.findall(r"127\.0\.0\.1:(\d+) \(LISTEN\)", r.stdout): self.port = ports[0]; time.sleep(0.5); return self
+            sys.exit("live.py: the host has no listening port")
+        except BaseException: self.__exit__(); raise
+    def __exit__(self, *_):
+        if self.p.poll() is None:
+            os.killpg(self.p.pid, signal.SIGTERM)
+            try: self.p.wait(3)
+            except subprocess.TimeoutExpired: os.killpg(self.p.pid, signal.SIGKILL); self.p.wait()
+        self.reader.join(2)
+        with open(os.path.join(OUT, self.name + ".log"), "w") as f: f.write("\n".join(self.lines) + "\n")
+    def gate(self, what):
+        g = subprocess.run([GATE, what, self.port, ident], capture_output=True, text=True, timeout=55)
+        if g.returncode != 0: print(g.stderr[-2000:]); verdict(False, f"the gate exited {g.returncode}")
+        return g.stdout
 
-out = ""
-try:
-    port = None
-    for _ in range(100):
-        time.sleep(0.1)
-        r = subprocess.run(["lsof", "-nP", "-a", "-p", str(host.pid), "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True)
-        if re.findall(r"(\*|\[::\]|0\.0\.0\.0):(\d+) \(LISTEN\)", r.stdout): sys.exit("live.py: a listener not on loopback")
-        ports = re.findall(r"127\.0\.0\.1:(\d+) \(LISTEN\)", r.stdout)
-        if ports: port = ports[0]; break
-    if port is None: sys.exit("live.py: the host has no listening port")
-    time.sleep(0.5)
-    g = subprocess.run([GATE, "run", port, ident], capture_output=True, text=True, timeout=55)
-    out = g.stdout
-    if g.returncode != 0: print(g.stderr[-2000:]); verdict(False, f"the gate exited {g.returncode}")
-finally:
-    stop_host()
+with Host("host") as h: out = h.gate("run")
+lines = h.lines
 with open(os.path.join(OUT, "cases.jsonl"), "w") as f: f.write(out)
 c = {d["case"]: d for d in map(json.loads, filter(None, out.splitlines()))}
 if "none" in c:
@@ -90,6 +93,19 @@ d = get("taken out")
 verdict(served(d) and d.get("proofs") == [] and d.get("pin") == d.get("own") and "Test A didn\u2019t prove the post-quantum key" in log,
         "a device with a pin that sent none: served, and the log says so")
 verdict("Test B didn" not in log, "a device without a pin that sent none: nothing said")
+# The Mac's key cannot be used, then is gone: a connection makes none in its place (a pairing does: matrix.py, M27 on).
+quantum, spoilt = os.path.join(ident, "quantum-key"), b"\x02not a key of this Mac's Secure Enclave"
+verdict(os.path.exists(os.path.join(ident, "quantum-note")), "the Mac noted that it has a key")
+with open(quantum, "wb") as f: f.write(spoilt)
+with Host("host-lost") as h:
+    d = [json.loads(h.gate("quiet") or "{}") for _ in range(2)]
+    verdict(all(served(x) and x.get("proofs") == [] for x in d) and open(quantum, "rb").read() == spoilt, "the Mac's key refused by the Secure Enclave: each connection served, nothing proved, the key left as it is")
+    os.unlink(quantum)
+    x = json.loads(h.gate("quiet") or "{}")
+    verdict(served(x) and x.get("proofs") == [] and not os.path.exists(quantum), "the Mac's key gone: served, nothing proved, and none made by a connection")
+said = [l for l in h.lines if "no post-quantum key this time" in l]
+verdict(len(said) == 3 and all("pairing again makes a new one" in l for l in said), "the Mac's log says why each time, and what helps")
+log += "\n" + "\n".join(said)
 print(log)
 print(f"identity-check: {sum(verdicts)} of {len(verdicts)} verdicts ok")
 sys.exit(0 if all(verdicts) else 1)

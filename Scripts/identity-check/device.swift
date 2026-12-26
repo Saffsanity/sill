@@ -16,11 +16,17 @@ func say(_ d: [String: Any]) { print(String(decoding: try! JSONSerialization.dat
 guard args.count >= 6, let port = NWEndpoint.Port(args[2]) else { print("usage: device pair|session PORT FILE …"); exit(2) }
 let file = URL(fileURLWithPath: args[3]), q = DispatchQueue(label: "device")
 
-/// This device's record: its P-256 key, the Mac's fingerprint, the Mac's pin, its own ML-DSA key as QuantumKeys keeps it.
+/// This device's record: its P-256 key, the Mac's fingerprint, the Mac's pin, its own ML-DSA key as QuantumKeys keeps it, and the note
+/// that it has had one.
 var record = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: String]) ?? [:]
 func keep() { try! JSONSerialization.data(withJSONObject: record, options: [.sortedKeys]).write(to: file, options: .atomic) }
 if record["key"] == nil { record["key"] = RemoteKey.export(RemoteKey.generate()!)!.base64EncodedString(); keep() }
 let own = RemoteIdentity(privateKey: RemoteKey.importPrivate(Data(base64Encoded: record["key"]!)!)!)!
+
+#if PQ_IDENTITY
+let store = QuantumKeys.Store(enclave: false, read: { record["quantum"].flatMap { Data(base64Encoded: $0) } }, write: { r, _ in record["quantum"] = r.base64EncodedString(); keep() },
+                              note: { record["quantumNote"].flatMap(Base64URL.decode) }, setNote: { record["quantumNote"] = Base64URL.encode($0); keep() })
+#endif
 
 func connection(_ alpn: String, pin: Data?) -> NWConnection {
     let p = RemoteTLS.parameters(tls: RemoteTLS.options(identity: own.tls, role: .client(alpn: alpn), verify: { $0 != nil && (pin == nil || $0 == pin) }, queue: q), dialing: true)
@@ -75,6 +81,16 @@ if args[1] == "pair" {
     c.start(queue: q)
     _ = ended.wait(timeout: .now() + 10)
     out["own"] = Base64URL.encode(own.fingerprint)
+    #if PQ_IDENTITY
+    // As the app does once a pairing has succeeded (StreamClient.quantumPaired).
+    if out["ok"] as? Bool == true {
+        switch QuantumKeys.renew(own: own.fingerprint, in: store) {
+        case .made(let s, let why): out["renewed"] = Base64URL.encode(s.fingerprint); out["renewedFor"] = why
+        case .left(let why): out["left"] = why
+        case .nothing: break
+        }
+    }
+    #endif
     say(out)
     exit(out["ok"] as? Bool == true ? 0 : 1)
 }
@@ -87,9 +103,9 @@ var firstFrame: Double?
 said = args.last!.hasPrefix("said=") ? Int(args.last!.dropFirst(5)) : QuantumIdentity.said
 var verdict: QuantumIdentity.Verdict?, takes = false
 let pinBefore = QuantumIdentity.pin(record["pin"])
-/// This device's own key, kept as the app keeps it: made only where there is none.
+/// This device's own key, by the app's rule for a connection: made only where there never was one.
 let signer: QuantumSigner? = {
-    guard case .signer(let s, _) = QuantumKeys.load(enclave: false, read: { record["quantum"].flatMap { Data(base64Encoded: $0) } }, write: { record["quantum"] = $0.base64EncodedString(); keep() }) else { return nil }
+    guard case .signer(let s, _) = QuantumKeys.load(own: own.fingerprint, in: store) else { return nil }
     return s
 }()
 #endif

@@ -178,6 +178,10 @@ def at_once(*calls):
     for t in ts: t.start()
     for t in ts: t.join()
     return out
+SPOILT = b"\x02not a key of this Mac's Secure Enclave"
+def read(path):
+    try: return open(path, "rb").read()
+    except FileNotFoundError: return None
 def folder(name):
     p = os.path.join(OUT, "ids", name); shutil.rmtree(p, ignore_errors=True); os.makedirs(p, mode=0o700); return p
 
@@ -243,24 +247,39 @@ def group_moments():
         case("M13", served(s) and proofs(s) == 0 and pin(h, a.name) == key, "the device's system says it has no such key any more (0): served, the pin kept", f"said 0; kinds {s.get('kinds')}", s)
     # The Mac's key lost and made anew: the device must end the session.
     kept = open(os.path.join(mac, "quantum-key"), "rb").read()
-    os.unlink(os.path.join(mac, "quantum-key"))
+    for f in ("quantum-key", "quantum-note"): os.unlink(os.path.join(mac, f))     # without its note, as a Mac whose key somebody else holds
     with Host("head", mac) as h:
         s = a.session(h, 4)
         case("M14", s.get("ready") and s["verdict"] == "refuse" and s["pin"] == macs, "another newer key on the Mac: the device ends the session and keeps the key it knew", f"verdict {s.get('verdict')}; " + h.said(r"this Mac.s post-quantum key"), s)
         p = a.pair(h); s = a.session(h)
         case("M15", p.get("ok") and served(s) and s["verdict"] == "enroll" and s["pin"] == s["macKey"] != macs, "paired again with the Mac's code: the Mac's new key is taken", h.said(r"^Paired "), s)
+        c = Device("head", "Test C", devs); c.pair(h); knew = c.session(h).get("macKey")
     # The Mac's key cannot be read: nothing proved, nothing replaced, the device served.
-    with open(os.path.join(mac, "quantum-key"), "wb") as f: f.write(b"\x02not a key of this Mac's Secure Enclave")
+    with open(os.path.join(mac, "quantum-key"), "wb") as f: f.write(SPOILT)
     with Host("head", mac) as h:
         s = a.session(h, 11)
-        case("M16", served(s) and s["standing"] == "missing" and proofs(s) == 0 and h.said("no post-quantum key this time") and open(os.path.join(mac, "quantum-key"), "rb").read().startswith(b"\x02not"),
-             "the Mac's newer key cannot be read: served, the device says it is missing, the key left as it is", h.said("no post-quantum key this time"), s)
+        case("M16", served(s) and s["standing"] == "missing" and proofs(s) == 0 and h.said("no post-quantum key this time") and read(os.path.join(mac, "quantum-key")) == SPOILT,
+             "the Mac's newer key cannot be used: served, the device says it is missing, the key left as it is", h.said("no post-quantum key this time"), s)
+        # Paired again by a person: now a new one is made, and the Mac's other devices are asked to pair once more.
+        p = a.pair(h); s = a.session(h); new = s.get("macKey")
+        case("M27", p.get("ok") and served(s) and s["verdict"] == "enroll" and new and new != knew and read(os.path.join(mac, "quantum-key")) != SPOILT and h.said("could not be used any more"),
+             "...then a device pairs again with the code: the Mac makes a new key and the device takes it", h.said("could not be used any more"), s)
+        s = c.session(h, 4)
+        case("M28", s.get("ready") and s["verdict"] == "refuse" and s["pin"] == knew and s["macKey"] == new, "...the Mac's other device ends its next session, keeps the key it knew and asks to pair once more", f"verdict {s.get('verdict')}", s)
+        p = c.pair(h); s = c.session(h)
+        case("M29", p.get("ok") and served(s) and s["verdict"] == "enroll" and s["pin"] == s["macKey"] == new, "...and once it has paired, both hold again; no further key is made", h.said("could not be used any more"), s)
+    os.unlink(os.path.join(mac, "quantum-key"))          # its note stays
+    with Host("head", mac) as h:
+        s = a.session(h); none = read(os.path.join(mac, "quantum-key")) is None
+        p = a.pair(h); t = a.session(h)
+        case("M30", served(s) and proofs(s) == 0 and none and p.get("ok") and served(t) and t["verdict"] == "enroll" and t["macKey"] not in (None, new),
+             "the Mac's newer key is gone: a connection is served and makes none; a pairing with the code does", h.said("no post-quantum key this time"), [s, t])
     with open(os.path.join(mac, "quantum-key"), "wb") as f: f.write(kept)
     a.change(pin=macs)
     # The device's key lost and made anew, its P-256 key the same: the Mac must end the session.
     with Host("head", mac) as h:
         before = a.session(h)
-        a.change(quantum=None)
+        a.change(quantum=None, quantumNote=None)
         s = a.session(h, 4)
         case("M17", served(before) and s.get("goodbye") == "removed" and s["closed"] and pin(h, a.name) == key and h.said("showed a post-quantum key that is not its own"), "another newer key on the device: the Mac ends the session, says why, and keeps the key it knew",
              h.said("showed a post-quantum key that is not its own") + f" (to the device: {s.get('goodbyeWords')})", s)
@@ -292,6 +311,23 @@ def group_moments():
         there = Device("head", "Test A", devs + "-there"); shutil.copy(a.file, there.file); there.change(mac=None, pin=None); p = there.pair(o)
         s, t = at_once(lambda: a.session(h, 3), lambda: there.session(o, 3))
         case("M25", p.get("ok") and served(s) and s["verdict"] == "proved" and served(t) and t["standing"] == "none", f"one device with two Macs, one on {old}: each as its own version, at once", f"head: {s.get('verdict')}; {old}: standing {t.get('standing')}", [s, t])
+    # The device's own key cannot be used (erased and restored from its own backup, say), and it knows two Macs.
+    with Host("head", folder("moments-lost-one")) as h, Host("head", folder("moments-lost-two")) as o:
+        d = Device("head", "Test lost", devs + "-lost"); d.pair(h); key = d.session(h).get("ownKey")
+        there = Device("head", "Test lost", devs + "-lost-there"); shutil.copy(d.file, there.file); there.change(mac=None, pin=None); there.pair(o); there.session(o)
+        spoilt = base64.b64encode(SPOILT).decode(); d.change(quantum=spoilt)
+        s = d.session(h, 11.5)
+        case("M31", served(s) and not s.get("proofSent") and d.record().get("quantum") == spoilt and pin(h, d.name) == key and h.said("prove the post-quantum key this Mac knows"),
+             "the device's newer key cannot be used: served, the Mac says it was not shown, the key left as it is", h.said("prove the post-quantum key this Mac knows"), s)
+        p = d.pair(h); s = d.session(h); new = s.get("ownKey")
+        case("M32", p.get("ok") and p.get("renewed") == new and served(s) and s["verdict"] == "enroll" and new != key and pin(h, d.name) == new,
+             "...then it pairs again with the code: it makes a new key and the Mac takes it", f"{p.get('renewedFor')}; " + h.said("proved a post-quantum key"), [p, s])
+        there.change(quantum=d.record()["quantum"]); s = there.session(o, 4)
+        case("M33", s.get("goodbye") == "removed" and "has a new key since it paired with" in str(s.get("goodbyeWords")) and pin(o, d.name) == key, "...its other Mac ends its next session, says why and keeps the key it knew", s.get("goodbyeWords"), s)
+        p = there.pair(o); s = there.session(o)
+        case("M34", p.get("ok") and not p.get("renewed") and served(s) and s["ownKey"] == new and pin(o, d.name) == new, "...and once paired with that one too, the same new key holds on both", f"pin on both Macs: {pin(h, d.name) == pin(o, d.name)}", [p, s])
+        d.change(quantum=None); s = d.session(h); none = "quantum" not in d.record(); p = d.pair(h); t = d.session(h)
+        case("M35", served(s) and not s.get("proofSent") and none and p.get("renewed") and served(t) and pin(h, d.name) == p.get("renewed") != new, "the device's newer key is gone: a connection is served and makes none; a pairing does", p.get("renewedFor"), [s, p, t])
     with Host("head", folder("moments-many")) as h:
         many = [Device(v, "Test " + v, devs + "-many") for v in DEVICES]
         for d in many: d.pair(h)
@@ -397,9 +433,10 @@ def group_roads():
             t = o.session(h, relay=h.away)
             case(f"R4 {origin}", served(t) and proofs(t) == 0 and t["wire"] == HYBRID, f"an older device the same way ({origin}): served as before", f"kinds {t.get('kinds')}", t)
             if origin == "internet":
-                a.change(quantum=None)
+                a.change(quantum=None, quantumNote=None)
                 s = a.session(h, 4, relay=h.away)
-                case("R5", s.get("goodbye") == "removed" and s["closed"], "a wrong newer key from away: ended there too, with the reason", h.said("showed a post-quantum key that is not its own"), s)
+                case("R5", s.get("goodbye") == "removed" and s["closed"] and "Settings on the Mac" in str(s.get("goodbyeWords")), "a wrong newer key from away: ended there too, and the words send the person to the Mac, for a tap cannot pair from there",
+                     f"{s.get('goodbyeWords')}", s)
 
 def finish(*_): sys.exit(143)
 signal.signal(signal.SIGTERM, finish)
