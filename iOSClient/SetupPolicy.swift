@@ -68,11 +68,13 @@ enum SetupPolicy {
     }
 }
 
-/// What the pages ask, as picked.
+/// What the pages ask, as picked: a new person's, each page starting on its first choice (Noah, 2026-12-26, of the touch, the
+/// desktop and the keyboard page: the one selected is "the top option"). Only Continue stores it, so Not Now leaves every setting
+/// at Sill's own default, which for the keyboard is another (`TextFieldKeyboard.defaultOn`).
 struct SetupPicks: Equatable {
     var touch = TouchMode.direct
     /// Keyboard for Text Fields: the keyboard comes up by itself.
-    var keyboardByItself = TextFieldKeyboard.defaultOn
+    var keyboardByItself = true
     /// Mute, this device's own.
     var muted = false
     var icon = AppIconChoice.standard
@@ -80,12 +82,12 @@ struct SetupPicks: Equatable {
 
     init() {}
 
-    /// What this device does now, from what is stored: what every page starts on, a new person's (nothing stored) and a run
-    /// from Settings. Native Touch chosen shows as chosen, whatever the Mac offers; nothing chosen is what Touch Mode then is,
-    /// with a Mac that says `mac` of native touch.
-    init(touch: String?, mac: Int?, keyboard: Any?, muted: Bool, iconName: String?, camera: String?) {
+    /// What every page starts on, from what is stored. `again`, a run from Settings: what this device does now. A new person's
+    /// first run: what they confirmed already (they quit and came back), else the page's first choice. Native Touch chosen shows as
+    /// chosen, whatever the Mac offers; nothing chosen is what Touch Mode then is, with a Mac that says `mac` of native touch.
+    init(touch: String?, mac: Int?, keyboard: Any?, muted: Bool, iconName: String?, camera: String?, again: Bool) {
         self.touch = touch.flatMap(TouchMode.init(rawValue:)) ?? TouchMode.stored(touch, mac: mac)
-        keyboardByItself = TextFieldKeyboard.on(stored: keyboard)
+        keyboardByItself = keyboard == nil && !again || TextFieldKeyboard.on(stored: keyboard)
         self.muted = muted
         icon = AppIconChoice.current(alternateIconName: iconName)
         self.camera = CameraCorner.stored(camera)
@@ -119,7 +121,7 @@ struct SetupRun: Equatable {
     /// From Settings' Set Up Sill Again.
     let again: Bool
     var picks: SetupPicks
-    /// What is stored: where Not Now leaves a page's pick.
+    /// What Continue stored, else what the pages started on: where Not Now leaves a page's pick.
     private(set) var kept: SetupPicks
 
     /// Where a button goes.

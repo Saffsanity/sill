@@ -44,15 +44,18 @@ check("Welcome in a run from Settings: its first", P.settled(.welcome, in: P.pag
 
 // MARK: Where each page starts
 
-let fresh = SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, iconName: nil, camera: nil)
-check("a new person starts on what Sill does", fresh == SetupPicks() && fresh.touch == .direct && !fresh.keyboardByItself && !fresh.muted
+let fresh = SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, iconName: nil, camera: nil, again: false)
+check("a new person starts on each page's first choice", fresh == SetupPicks() && fresh.touch == .direct && fresh.keyboardByItself && !fresh.muted
       && fresh.icon == .original && fresh.camera == CameraCorner.defaultStyle)
-let mine = SetupPicks(touch: "trackpad", mac: 2, keyboard: true, muted: true, iconName: "AppIconHouseplant", camera: "ripples")
+check("By Itself is selected at the start and nothing more: Sill's own default stays off, for who never sees the setup and for Not Now", !TextFieldKeyboard.defaultOn
+      && !SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, iconName: nil, camera: nil, again: true).keyboardByItself)
+check("quit after Continue on When I Ask: it is still picked", !SetupPicks(touch: nil, mac: nil, keyboard: false, muted: false, iconName: nil, camera: nil, again: false).keyboardByItself)
+let mine = SetupPicks(touch: "trackpad", mac: 2, keyboard: true, muted: true, iconName: "AppIconHouseplant", camera: "ripples", again: true)
 check("from Settings, on what is so now", mine.touch == .trackpad && mine.keyboardByItself && mine.muted && mine.icon == .houseplant && mine.camera == .ripples)
-check("Native Touch chosen shows, whatever the Mac offers", [nil, 0, 1, 2].allSatisfy { SetupPicks(touch: "native", mac: $0, keyboard: nil, muted: false, iconName: nil, camera: nil).touch == .native })
+check("Native Touch chosen shows, whatever the Mac offers", [nil, 0, 1, 2].allSatisfy { SetupPicks(touch: "native", mac: $0, keyboard: nil, muted: false, iconName: nil, camera: nil, again: true).touch == .native })
 check("nothing chosen, with a Mac: what Touch Mode then is", [nil, 0, 1, 2].allSatisfy {
-    SetupPicks(touch: nil, mac: $0, keyboard: nil, muted: false, iconName: nil, camera: nil).touch == TouchMode.stored(nil, mac: $0) })
-check("a word this build does not know: Direct Touch", SetupPicks(touch: "later", mac: 2, keyboard: nil, muted: false, iconName: nil, camera: nil).touch == .direct)
+    SetupPicks(touch: nil, mac: $0, keyboard: nil, muted: false, iconName: nil, camera: nil, again: true).touch == TouchMode.stored(nil, mac: $0) })
+check("a word this build does not know: Direct Touch", SetupPicks(touch: "later", mac: 2, keyboard: nil, muted: false, iconName: nil, camera: nil, again: false).touch == .direct)
 
 // MARK: The buttons
 
@@ -69,12 +72,14 @@ func through(_ pages: [SetupPage], _ picks: SetupPicks, again: Bool = false, _ p
     }
     return (writes, .over(done: false), seen)
 }
-let go = through(seven, mine) { let w = $0.write; return (w, $0.confirmed(in: seven)) }
+var other = mine
+other.keyboardByItself = false
+let go = through(seven, other) { let w = $0.write; return (w, $0.confirmed(in: seven)) }
 check("Continue on every page: each choice stored, once, in the pages' order",
-      go.writes == [.touch(.trackpad), .keyboard(true), .mute(true), .icon(.houseplant), .camera(.ripples)] && go.pages == seven)
+      go.writes == [.touch(.trackpad), .keyboard(false), .mute(true), .icon(.houseplant), .camera(.ripples)] && go.pages == seven)
 check("its last page starts the search, so iOS asks with the reason on screen", go.end == .search)
 let start = through(six, SetupPicks()) { let w = $0.write; return (w, $0.confirmed(in: six)) }
-check("Continue on what was there stores it too: a choice was made", start.writes == [.touch(.direct), .keyboard(false), .mute(false), .icon(.original)])
+check("Continue on what was there stores it too: a choice was made", start.writes == [.touch(.direct), .keyboard(true), .mute(false), .icon(.original)])
 let five = P.pages(icon: true, camera: true, again: true)
 let re = through(five, mine, again: true) { let w = $0.write; return (w, $0.confirmed(in: five)) }
 check("from Settings the last page is the end, done", re.end == .over(done: true) && re.pages == five && re.writes.count == 5)
@@ -95,16 +100,16 @@ _ = run.declined(in: seven)
 check("after Continue and Back, Not Now leaves what Continue stored", run.picks.touch == .trackpad && run.kept.touch == .trackpad)
 for page in seven where page != .welcome && page != .find {
     var one = SetupRun(page: page, again: false, picks: SetupPicks())
-    one.picks = mine
+    one.picks = other
     _ = one.declined(in: seven)
-    var expected = mine
+    var expected = other
     expected.take(page, from: SetupPicks())
-    check("Not Now on \(page.rawValue): that page's pick alone is taken back", one.picks == expected && one.picks != mine)
+    check("Not Now on \(page.rawValue): that page's pick alone is taken back", one.picks == expected && one.picks != other)
     one = SetupRun(page: page, again: false, picks: SetupPicks())
-    one.picks = mine
+    one.picks = other
     _ = one.confirmed(in: seven)
     var kept = SetupPicks()
-    kept.take(page, from: mine)
+    kept.take(page, from: other)
     check("Continue on \(page.rawValue) keeps that page's alone", one.kept == kept && one.kept != SetupPicks())
 }
 check("Find your Mac stores nothing", SetupRun(page: .find, again: false, picks: mine).write == nil)
@@ -157,7 +162,7 @@ func sentences(_ d: String) -> [String] {
         var picks = SetupPicks()
         all.append(C.picture(page, picks, device: d))
         for mode in TouchMode.allCases { picks.touch = mode; all.append(C.picture(page, picks, device: d)) }
-        picks.keyboardByItself = true; picks.muted = true
+        picks.keyboardByItself = false; picks.muted = true
         all.append(C.picture(page, picks, device: d))
     }
     return all
@@ -168,7 +173,7 @@ check("an iPad never reads iPhone, an iPhone never iPad but for the icon of that
 check("each picture says what is picked", {
     var a = SetupPicks(), b = SetupPicks()
     b.touch = .native; a.touch = .trackpad
-    var k = SetupPicks(); k.keyboardByItself = true; k.muted = true
+    var k = SetupPicks(); k.keyboardByItself = false; k.muted = true
     return Set([SetupPicks(), a, b].map { C.picture(.touch, $0, device: "iPad") }).count == 3 && C.picture(.keyboard, k, device: "iPad") != C.picture(.keyboard, SetupPicks(), device: "iPad")
         && C.picture(.sound, k, device: "iPad") != C.picture(.sound, SetupPicks(), device: "iPad")
 }())

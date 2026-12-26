@@ -138,7 +138,7 @@ struct SetupScreen: View {
         let defaults = UserDefaults.standard
         var picks = SetupPicks(touch: defaults.string(forKey: TouchMode.defaultsKey), mac: again ? client.hostNativeTouch : nil,
                                keyboard: defaults.object(forKey: TextFieldKeyboard.key), muted: client.soundMuted,
-                               iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key))
+                               iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key), again: again)
         var page: SetupPage = again ? .touch : .welcome
         if let asked = SetupHarness.asked { asked.apply(&page, &picks) }
         _run = State(initialValue: SetupRun(page: page, again: again, picks: picks))
