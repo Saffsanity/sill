@@ -24,7 +24,7 @@ Every list the app keeps, and whether another window's write could take from it:
   saved Macs' copy, so mended with it.
 - Safe already: the device key (one Keychain item, read each time), the keyboard's remembered heights (one object for the app),
   the clipboard's last count and the last connection test (one value each, the newest is right), the screen's learned rate (a
-  key for each screen), every switch and choice in Settings (one key each, read as it is used).
+  key for each screen), the Sill Folder (the device keeps its files and no list; the Mac keeps what was agreed), every switch and choice in Settings (one key each, read as it is used).
 
 What changes on screen: with two windows open, a Mac paired, renamed, grouped or forgotten in one shows so in the other at once
 (before: at that window's next opening). A window waiting to reconnect to a Mac forgotten in the other stops waiting.
