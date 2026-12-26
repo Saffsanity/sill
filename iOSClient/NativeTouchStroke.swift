@@ -29,7 +29,7 @@ struct NativeTouchStroke {
 
     /// A Debug build's one line about a touch, once its last finger has left: as what it went, where its first finger landed
     /// (nil off the picture), whether every finger was cancelled by iOS, how long it lasted, the keyboard, and how far the
-    /// picture is moved up. "picture:" is a beginning the keyboard trap's record takes (KeyboardTrapRules.Console).
+    /// picture is moved up. "picture:" is a beginning the record of the keyboard's flash takes.
     static func line(whyNot: String?, at place: Place?, cancelled: Bool, seconds: Double, keyboard: Bool, top: Double) -> String {
         let where_ = place.map { String(format: "at %.2f,%.2f", $0.x, $0.y) } ?? "off the picture"
         return "picture: a touch " + (whyNot.map { "not native (\($0))" } ?? "native") + " \(where_), "
