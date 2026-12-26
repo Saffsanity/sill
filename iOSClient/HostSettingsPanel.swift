@@ -163,7 +163,7 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.clipboardKey) private var clipboardOn = true
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
@@ -171,7 +171,9 @@ struct HostSettingsPanel: View {
     /// a change at once (FrameClock.setEven).
     @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
-    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
+    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(touchMode) }
+    /// The mode as this Mac makes it (Native Touch only with one that has it).
+    private var touchMode: TouchMode { TouchMode.stored(touchModeRaw, mac: client.hostNativeTouch) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
     /// Pencil Pressure and Tilt, off unless turned on (Noah, 2026-11-18: new behaviour is off unless
     /// turned on), and under it Ignore Fingers While Drawing (on), Smooth Pencil Lines and Brush Outline
@@ -1714,7 +1716,14 @@ struct HostSettingsPanel: View {
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute {
+                        // The way this connection went, address by address, for a bug report (DialReport, #525): a long
+                        // press, as the version line's Copy.
+                        Footnote(text: "Connected \(r.phrase).")
+                            .contentShape(Rectangle())
+                            .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
+                            .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
+                    }
                 case .reaches:
                     Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
@@ -1737,6 +1746,11 @@ struct HostSettingsPanel: View {
                 Footnote(text: Self.turnOnRemoteAccess(mac))
             }
         }
+    }
+
+    private func copyDial(_ route: RemoteRoute) {
+        client.noteAction()
+        UIPasteboard.general.string = client.copiedDial(route) ?? DialReport.result(connected: route.phrase)
     }
 
     /// With Remote Access off on the Mac: how to reach it away from home.
@@ -1990,7 +2004,9 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: BackgroundStay.footnote(mac: mac))
+        // Where Sill opens several windows (an iPad, the iPhone Duo), that it keeps one behind the others too (#359).
+        Footnote(text: BackgroundStay.footnote(mac: mac)
+                 + (UIApplication.shared.supportsMultipleScenes ? WindowSessionPolicy.Copy.staysConnected : ""))
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
@@ -2166,9 +2182,9 @@ struct HostSettingsPanel: View {
         if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
             Rows {
                 AdaptiveRow(title: "Touch Mode", since: nil) {
-                    Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
+                    Picker("Touch Mode", selection: Binding(get: { touchMode },
                                                             set: { touchModeRaw = $0.rawValue })) {
-                        ForEach(TouchMode.allCases, id: \.self) { mode in
+                        ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \.self) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
@@ -2176,7 +2192,7 @@ struct HostSettingsPanel: View {
                     .fixedSize()
                 }
             }
-            Footnote(text: TouchMode.footnote(mac: mac, device: device))
+            Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
         }
     }
 
@@ -2205,7 +2221,7 @@ struct HostSettingsPanel: View {
             .disabled(!directTouchRowsAct)
             .rowFrame()
         }
-        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
+        Footnote(text: TouchHold.footnote + (TouchMode.holdThenDragNote(touchMode, mac: mac).map { " " + $0 } ?? ""))
     }
 
     @ViewBuilder private var reverseScrollingRow: some View {
@@ -2230,7 +2246,7 @@ struct HostSettingsPanel: View {
             .disabled(!directTouchRowsAct)
             .rowFrame()
         }
-        Footnote(text: StreamZoom.FollowPointer.footnote + (directTouchRowsAct ? "" : " " + TouchMode.followPointerInTrackpadMode))
+        Footnote(text: StreamZoom.FollowPointer.footnote + (TouchMode.followPointerNote(touchMode).map { " " + $0 } ?? ""))
     }
 
     @ViewBuilder private var thumbnailHoldRow: some View {

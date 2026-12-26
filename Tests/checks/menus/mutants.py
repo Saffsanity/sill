@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PATHS = {
     "StreamMessage.swift": "Sources/StreamProtocol/StreamMessage.swift",
     "MacMenu.swift": "Sources/StreamProtocol/MacMenu.swift",
+    "AccessibilityPlace.swift": "Sources/SillHost/AccessibilityPlace.swift",
     "MenuFormat.swift": "Sources/SillHost/MenuFormat.swift",
     "MenuPolicy.swift": "Sources/SillHost/MenuPolicy.swift",
 }
@@ -76,6 +77,12 @@ MUTANTS = [
     ("title(of:) from the menu above", "MenuPolicy.swift", "return byMenu[String(id[..<dot])]?[index]", "return byMenu[id]?[index]"),
     ("an item found again taken for the kept one", "MenuPolicy.swift", "return elementValid ? .press : .pressFound", "return .press"),
     ("the log's app not cleaned", "MenuPolicy.swift", "var parts = [SafeText.label(app)]", "var parts = [app]"),
+    # Where System Settings keeps Accessibility (AccessibilityPlace.swift)
+    ("macOS 27.3 at 27.0's place", "AccessibilityPlace.swift", "(27, 3)", "(27, 4)"),
+    ("macOS 27.2 at 27.3's place", "AccessibilityPlace.swift", "(27, 3)", "(27, 2)"),
+    ("macOS 26 at 27.0's place", "AccessibilityPlace.swift", "(27, 0)", "(26, 0)"),
+    ("a hint up to macOS 26", "AccessibilityPlace.swift", "case .accessibility: nil", 'case .accessibility: ""'),
+    ("the note always at Accessibility", "MenuPolicy.swift", "(\\(place.path)).", "(\\(AccessibilityPlace.accessibility.path))."),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

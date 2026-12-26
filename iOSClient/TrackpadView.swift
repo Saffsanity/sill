@@ -571,7 +571,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // (after the Mac took the pointer, the Mac's arrow becomes the pad's).
         catchUp()
         setPointer(cursor)
-        send(.scrollGesture(.began, x: cursor.x, y: cursor.y))
+        send(.scrollGesture(.began, x: cursor.x, y: cursor.y, reversed: ScrollDirection.reversedMark(factor: Double(scrollFactor))))
     }
 
     /// Two fingers moved `dx`, `dy` points on the pad: the scroll at the cursor, as fractions of the
@@ -597,9 +597,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // Begin and end capture the send closure rather than self, so the end still goes out if
         // this view is torn down mid-coast.
         let send = self.send
+        let reversed = ScrollDirection.reversedMark(factor: Double(scrollFactor))
         momentum.start(
             velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
-            onBegin: { send(.scrollGesture(.momentumBegan, x: at.x, y: at.y)) },
+            onBegin: { send(.scrollGesture(.momentumBegan, x: at.x, y: at.y, reversed: reversed)) },
             onStep: { [weak self] step in
                 // Converted to frame fractions exactly as live two-finger deltas are.
                 guard let self, self.bounds.width > 0, self.bounds.height > 0 else { return }

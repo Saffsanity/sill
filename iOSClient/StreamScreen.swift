@@ -322,7 +322,7 @@ struct StreamScreen: View {
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// The trackpad in the middle of the touch controller (`touchPad`): on unless turned off.
     @AppStorage(GamepadPolicy.touchTrackpadKey) private var controllerTrackpad = GamepadPolicy.touchTrackpadDefaultOn
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
@@ -817,7 +817,9 @@ struct StreamScreen: View {
             #endif
         }
         // Trackpad mode lies over the picture, so no pinch could undo a zoom made before it (#178).
-        .onChange(of: touchModeRaw) { _, _ in zoom.reset() }
+        .onChange(of: touchModeRaw) { _, _ in zoom.reset(); client.nativeTouchChanged() }
+        // Nor in Native Touch, where a pinch is the Mac's: the whole picture as the Mac's touchscreen comes.
+        .onChange(of: client.nativeTouchActs) { _, acts in if acts { zoom.reset() } }
         .onChange(of: client.active) { _, source in
             // Another source, whoever picked it: the whole picture again (a new frame size of the same
             // source keeps the zoom where it is on the pane).
@@ -1782,7 +1784,9 @@ struct StreamScreen: View {
     /// space; the layer reads over the whole window).
     private func coverDecisions(_ geo: GeometryProxy, posture: DuoPosture, insets: FullScreenPolicy.Insets, hidden: Bool,
                                 sideTop: CGFloat) -> String {
-        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
+        // Nothing kept is a null rectangle, at infinity: Int(v) ended a Debug build there as a second window opened or Sill
+        // went to the background on the Duo (2026-12-22).
+        func n(_ v: CGFloat) -> String { !v.isFinite ? "–" : v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
         func r(_ c: CGRect) -> String { "(\(n(c.minX)),\(n(c.minY)) \(n(c.width))×\(n(c.height)))" }
         let read = DuoPosture.occlusions(geo, duoEnvironment)
         let occlusions = coverOcclusions(geo)
@@ -2615,8 +2619,14 @@ struct StreamScreen: View {
         // Around iOS's pill at the inner display's front camera the bar parts instead (BarParting), with the buttons it has at rest.
         let parting = barParting(plain, screen: screen, fold: fold, barShows: !hidden,
                                  before: 1 + (aa ? 1 : 0) + (client.menus.hasMenus ? 1 : 0) + (spotlight == .bar ? 1 : 0))
-        let (bar, stripWidth) = parting != nil ? (plain, nil)
+        let (cleared, stripWidth) = parting != nil ? (plain, nil)
             : plain.clearing(fold, width: width, spotlightBeside: spotlight == .bar && client.menus.hasMenus && aa)
+        // Apps, Menus while the Mac sent some, Aa (where the bar has it), Keyboard, Desktop, Settings, and Spotlight where it is in the
+        // bar, beside the thumbnails, which give way first where the window is narrow (DuoPosture.barRoom). The Mac's sound has no
+        // button: Send Audio and Mute are the Settings panel's switches (Noah, 2026-10-27).
+        let buttons = DuoPosture.barButtons + (client.menus.hasMenus ? 1 : 0) + (spotlight == .bar ? 1 : 0) - (aa ? 0 : 1)
+        let (bar, thumbnails) = parting != nil || stripWidth != nil ? (cleared, true)
+            : cleared.holding(buttons: buttons, width: width - 2 * cleared.padding)
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
         // the column above the picture's panel (the box's last points under the bar) left out of its black and the
@@ -2632,11 +2642,7 @@ struct StreamScreen: View {
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                        settingsOpen: settingsOpen, aaInBar: aa,
-                       // Apps, Menus, Aa (where the bar has it), Keyboard, Desktop, Settings, and the strip (and Spotlight,
-                       // where it is in the bar). The Mac's sound has no button: Send Audio and Mute are the Settings panel's switches (Noah,
-                       // 2026-10-27).
-                       menusFit: parting != nil || MacMenuButton.fits(width: width - 2 * bar.padding, buttons: (spotlight == .bar ? 7 : 6) - (aa ? 0 : 1),
-                                                                       buttonWidth: bar.buttonWidth, gap: bar.gap, thumbWidth: bar.thumbWidth),
+                       thumbnails: thumbnails,
                        spotlight: spotlight,
                        toggleKeyboard: { overlay.toggleKeyboard() },
                        setSettings: { setSettings($0, restoreKeyboard: $1) },
@@ -2752,7 +2758,8 @@ struct StreamScreen: View {
                              macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              macSwitching: { client.macSwitching },
                              readZoom: { [zoom] in zoom.zoom },
-                             writeZoom: { [zoom] in zoom.set($0) })
+                             writeZoom: { [zoom] in zoom.set($0) },
+                             native: client.nativeTouchLink)
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
                 // which still takes the Pencil, iPadOS's pointer and the keyboard (`pointerTouch`). Its clicks carry
                 // the key row's latch and lock as the input view's touches do: none here, on the device's side (#268).
@@ -2999,6 +3006,12 @@ struct BarMetrics {
     let thumbFade: Double
     let showsTextSize: Bool
 
+    /// The symbols sit in a box this tall, the gear's height, the tallest of them, so the words under them share one line, as a
+    /// tab bar's do (2026-12-24; the keyboard's symbol is a third lower, and its word stood 2 to 4 pt over Settings).
+    static func iconBox(symbol: CGFloat) -> CGFloat { symbol + 1 }
+    /// The symbols' size in every landscape bar.
+    static let icon: CGFloat = 22
+
     static let regular = BarMetrics(height: 86, padding: 22, gap: 12,
                                     buttonWidth: 66, buttonHeight: 66, buttonSpacing: 4,
                                     thumbWidth: 104, thumbHeight: 66, thumbRadius: 10,
@@ -3028,8 +3041,8 @@ private struct TopBar: View {
     let settingsOpen: Bool
     /// Whether the bar has Aa (AaButton.inBar): with it hidden, the thumbnails take its room, or Spotlight does.
     let aaInBar: Bool
-    /// Whether the bar holds the Menus button and still a whole thumbnail (`MacMenuButton.fits`).
-    let menusFit: Bool
+    /// Whether the bar has room for thumbnails beside its buttons (`DuoPosture.barRoom`).
+    let thumbnails: Bool
     /// Where Spotlight is (DuoPosture.spotlightPlace): a button after Keyboard, Menus' first item, or nowhere.
     let spotlight: DuoPosture.SpotlightPlace
     let toggleKeyboard: () -> Void
@@ -3056,22 +3069,25 @@ private struct TopBar: View {
                        withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
                    })
 
-            WindowStrip(client: client, width: metrics.thumbWidth, height: metrics.thumbHeight,
-                        radius: metrics.thumbRadius, spacing: metrics.thumbSpacing,
-                        pad: metrics.thumbPad, fade: metrics.thumbFade, menuFor: $windowMenu)
-                .opacity(scaleOpen ? 0.2 : 1)      // the ruler is centred on Aa and reaches over the strip's end
-                .allowsHitTesting(!scaleOpen)
-                .frame(width: stripWidth)
-                .tourTarget(.strip, inset: WindowStrip.tourBand(pad: metrics.thumbPad))
+            if thumbnails {
+                WindowStrip(client: client, width: metrics.thumbWidth, height: metrics.thumbHeight,
+                            radius: metrics.thumbRadius, spacing: metrics.thumbSpacing,
+                            pad: metrics.thumbPad, fade: metrics.thumbFade, menuFor: $windowMenu)
+                    .opacity(scaleOpen ? 0.2 : 1)      // the ruler is centred on Aa and reaches over the strip's end
+                    .allowsHitTesting(!scaleOpen)
+                    .frame(width: stripWidth)
+                    .tourTarget(.strip, inset: WindowStrip.tourBand(pad: metrics.thumbPad))
+                    .transition(.opacity.lettingGo)
+            }
             // The book pose: the fold's band, and nothing on it, between the strip and the buttons.
             if stripWidth != nil { Spacer(minLength: 0) }
 
             // The Mac's menus of the streamed app, next to the thumbnails because they are the picked
-            // window's app's. Only while the Mac sent some, and where the bar holds it: with none the
-            // strip takes its room back.
-            if client.menus.hasMenus, menusFit {
+            // window's app's. Only while the Mac sent some: with none the strip takes its room back.
+            if client.menus.hasMenus {
                 MacMenuButton(client: client, width: metrics.buttonWidth, height: metrics.buttonHeight,
-                              spacing: metrics.buttonSpacing, onOpen: menusOpened, onClose: menusClosed,
+                              spacing: metrics.buttonSpacing, iconBox: BarMetrics.iconBox(symbol: BarMetrics.icon),
+                              onOpen: menusOpened, onClose: menusClosed,
                               spotlight: spotlight == .menus ? { Spotlight.press(send: { client.sendInput($0) }) } : nil)
                     .padding(.leading, foldGap(beside + (aaInBar ? 3 : 2)))
                     .opacity(scaleOpen ? 0 : 1)    // under the Aa ruler, as the buttons after Aa
@@ -3087,6 +3103,7 @@ private struct TopBar: View {
                 TextScaleControl(scale: $textScale, open: $scaleOpen,
                                  width: metrics.buttonWidth, height: metrics.buttonHeight,
                                  pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
+                                 iconBox: BarMetrics.iconBox(symbol: BarMetrics.icon), iconSpacing: metrics.buttonSpacing,
                                  offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                                  unavailableHint: client.textScaleUnavailableHint)
                     .padding(.leading, foldGap(beside + 2))
@@ -3102,7 +3119,7 @@ private struct TopBar: View {
                 .allowsHitTesting(!scaleOpen)
 
             // Spotlight on the Mac, exactly ⌘Space, while the Desktop streams, where the bar holds it (issue #549; upright
-            // it is the key row's last cap). A layout on its side has no key row, so no latch to spend.
+            // it is in the key row, before Keyboard). A layout on its side has no key row, so no latch to spend.
             if spotlight == .bar {
                 button(open: false, symbol: Spotlight.symbol, label: "Spotlight", accessibilityLabel: "Open Spotlight on the Mac",
                        action: { setSettings(false, false); Spotlight.press(send: { client.sendInput($0) }) })
@@ -3149,11 +3166,15 @@ private struct TopBar: View {
                   accessibilityLabel: accessibilityLabel, action: action) {
             VStack(spacing: metrics.buttonSpacing) {
                 Image(systemName: symbol)
-                    .font(.system(size: 22))
+                    .font(.system(size: BarMetrics.icon))
                     .foregroundStyle(open ? Palette.accent : Palette.text)
+                    .frame(height: BarMetrics.iconBox(symbol: BarMetrics.icon))
                 Text(label)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(open ? Palette.accent : Palette.barLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .padding(.horizontal, 2)
             }
         }
     }
@@ -3291,8 +3312,8 @@ struct TextScaleControl: View {
     /// centred on the button, stays inside the screen.
     var pointsPerStep: CGFloat = 44
     /// A fixed height for "Aa", and the space under it, so its value lines up with the labels of
-    /// bar buttons whose symbols sit in a box of that height (a phone's row 1); nil: as tall as the
-    /// text, 2 pt over the value (every bar that has always had it).
+    /// bar buttons whose symbols sit in a box of that height (every bar's); nil: as tall as the
+    /// text, 2 pt over the value.
     var iconBox: CGFloat? = nil
     var iconSpacing: CGFloat = 2
     /// Whether the ruler has an Off detent (`TextScale.detents`, `TextScale.offersOff`).
@@ -3472,9 +3493,13 @@ struct WindowStrip: View {
     var height: CGFloat = 66
     var radius: CGFloat = 10
     var spacing: CGFloat = 16
-    /// Room above and below for the badge (6 pt out) and the active halo (5 pt out), which the
-    /// ScrollView would otherwise clip. It is also what makes the strip as tall as its bar.
+    /// Room above and below for the badge (6 pt out, and its ring 2 more: `hang`) and the active halo
+    /// (5 pt out), which the ScrollView would otherwise clip. It is also what makes the strip as tall
+    /// as its bar; a pad under `hang` (6, the phone's and the compact halves') keeps the bar's height,
+    /// and the ScrollView reaches the difference past it, into the empty room between two rows.
     var pad: CGFloat = 10
+    /// How far the app badge's ring reaches below its thumbnail.
+    static let hang: CGFloat = 8
     var fade: Double = 0.86
     var badge: CGFloat = 24
     /// Which thumbnail has its traffic-light submenu open. Owned by the screen root, which draws
@@ -3548,7 +3573,7 @@ struct WindowStrip: View {
                         .transaction { if lifted == window.id { $0.animation = nil } }
                 }
             }
-            .padding(.vertical, pad)
+            .padding(.vertical, max(pad, Self.hang))
             .padding(.horizontal, 8)
         }
         .coordinateSpace(name: "strip")
@@ -3558,6 +3583,7 @@ struct WindowStrip: View {
                                      .init(color: .black, location: fade),
                                      .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
+        .padding(.vertical, min(0, pad - Self.hang))
         .onChange(of: client.windows) { _, now in
             // A window that closed or minimized takes its menu, and any drag, with it.
             if let id = menuFor, !now.contains(where: { $0.id == id }) { closeMenu() }

@@ -93,6 +93,9 @@ struct PortraitMetrics {
     /// gets the same box (`TextScaleControl.iconBox`).
     static let phoneIconBox: CGFloat = 24
 
+    /// The same for the bar of whichever arrangement this is (BarMetrics.iconBox for the halves').
+    var iconBox: CGFloat { phone ? Self.phoneIconBox : BarMetrics.iconBox(symbol: buttonIcon) }
+
     /// These metrics with the laptop pose's key row alone above the software keyboard (#215): its caps
     /// `caps` tall, the row's gaps between them, in one row.
     func keyboardRow(caps: CGFloat) -> PortraitMetrics {
@@ -158,7 +161,7 @@ struct PortraitStreamScreen: View {
     var cover: PhonePortraitLayout.Column? = nil
     var coverScreen: CGFloat = 0
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
     /// own view, so a pinch redraws nothing else.
     let zoom: StreamZoomModel
@@ -463,22 +466,25 @@ struct PortraitStreamScreen: View {
     /// Keyboard button (it is in the key row) but with the Aa control, whose ruler opens centred on
     /// it; the strip's end and the Desktop button fade while it is open. `width`: the bar's row.
     private func windowBar(width: CGFloat) -> some View {
-        // Apps, Menus, Aa, Desktop, Settings, and the strip: Menus only where the row holds it and
-        // still a whole thumbnail (not in a 320 pt Slide Over). Without Aa (AaButton) one button fewer.
-        let menusFit = MacMenuButton.fits(width: width, buttons: aaInBar ? 5 : 4, buttonWidth: metrics.buttonWidth, gap: 12,
-                                          thumbWidth: metrics.thumbWidth)
-        return HStack(spacing: 12) {
-            appsButton()
+        // Apps, Menus while the Mac sent some, Aa (AaButton), Desktop, Settings, and the strip, which gives way first in a
+        // narrow window (DuoPosture.barRoom).
+        let bar = DuoPosture.barRoom(width: width, buttons: 3 + (client.menus.hasMenus ? 1 : 0) + (aaInBar ? 1 : 0),
+                                     buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
+        return HStack(spacing: bar.gap) {
+            appsButton(width: bar.buttonWidth)
 
-            windowStrip
-                .opacity(scaleOpen ? 0.2 : 1)      // the slider unfolds over the strip's end
-                .allowsHitTesting(!scaleOpen)
+            if bar.strip != nil {
+                windowStrip
+                    .opacity(scaleOpen ? 0.2 : 1)      // the slider unfolds over the strip's end
+                    .allowsHitTesting(!scaleOpen)
+                    .transition(.opacity.lettingGo)
+            }
 
             // The Mac's menus, as in the landscape bar: only while the Mac sent some.
-            if client.menus.hasMenus, menusFit {
-                MacMenuButton(client: client, width: metrics.buttonWidth, height: metrics.buttonHeight,
+            if client.menus.hasMenus {
+                MacMenuButton(client: client, width: bar.buttonWidth, height: metrics.buttonHeight,
                               radius: metrics.buttonRadius, iconSize: metrics.buttonIcon, spacing: metrics.buttonSpacing,
-                              onOpen: menusOpened, onClose: menusClosed)
+                              iconBox: metrics.iconBox, onOpen: menusOpened, onClose: menusClosed)
                     .opacity(scaleOpen ? 0 : 1)
                     .allowsHitTesting(!scaleOpen)
                     .transition(.opacity.lettingGo)
@@ -486,18 +492,19 @@ struct PortraitStreamScreen: View {
 
             if aaInBar {
                 TextScaleControl(scale: $textScale, open: $scaleOpen,
-                                 width: metrics.buttonWidth, height: metrics.buttonHeight,
+                                 width: bar.buttonWidth, height: metrics.buttonHeight,
                                  radius: metrics.buttonRadius, pointsPerStep: 36,
+                                 iconBox: metrics.iconBox, iconSpacing: metrics.buttonSpacing,
                                  offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                                  unavailableHint: client.textScaleUnavailableHint)
                     .transition(.opacity.lettingGo)
             }
 
-            desktopButton()
+            desktopButton(width: bar.buttonWidth)
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
 
-            settingsButton()
+            settingsButton(width: bar.buttonWidth)
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
         }
@@ -752,7 +759,8 @@ struct PortraitStreamScreen: View {
                          macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macSwitching: { client.macSwitching },
                          readZoom: { [zoom] in zoom.zoom },
-                         writeZoom: { [zoom] in zoom.set($0) })
+                         writeZoom: { [zoom] in zoom.set($0) },
+                         native: client.nativeTouchLink)
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
@@ -878,9 +886,9 @@ struct PortraitStreamScreen: View {
             .tourTarget(.settings)
     }
 
-    /// A bar button at the board's size, or at `width` (the phone's share of its row). On the phone
-    /// the symbol sits in a fixed box, so the five labels share one line, and the labels stay on one
-    /// line, shrinking a little before they would wrap (Bold Text at 320 pt); the row does not grow
+    /// A bar button at the board's size, or at `width` (its share of a phone's row or a narrow window's).
+    /// The symbol sits in a fixed box, so the labels share one line, and the labels stay on one
+    /// line, shrinking a little before they would wrap (Bold Text at 320 pt); a phone's row does not grow
     /// with the text size, so at the accessibility sizes a long press shows the button large.
     @ViewBuilder
     private func barButton(open: Bool, symbol: String, label: String, width: CGFloat? = nil,
@@ -910,9 +918,13 @@ struct PortraitStreamScreen: View {
                     Image(systemName: symbol)
                         .font(.system(size: metrics.buttonIcon))
                         .foregroundStyle(open ? Palette.accent : Palette.text)
+                        .frame(height: metrics.iconBox)
                     Text(label)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(open ? Palette.accent : Palette.barLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .padding(.horizontal, 2)
                 }
             }
         }
@@ -1106,15 +1118,15 @@ private enum Key {
 }
 
 /// The keys a Mac needs that a software keyboard does not offer. In the halves (`.full`): escape,
-/// tab, the four modifiers, the four arrows, the keyboard itself and Spotlight, twelve equal caps
+/// tab, the four modifiers, the four arrows, Spotlight and the keyboard itself, twelve equal caps
 /// across the screen at 48 pt tall, ≈49 pt wide at 710 pt — or, in the compact halves where twelve
 /// 44 pt caps do not fit across 472 pt, six and then six, 72 pt wide at 500 pt. On a phone
 /// (`.phone`): escape, tab and the four modifiers, six caps across the row; with Arrow Keys on
 /// (Settings › This iPhone › Keys, off unless turned on; PhoneKeyRow, #287) the four arrows after shift
 /// too, and with Function Keys on F1 to F12 (#297), in one row that slides sideways as the thumbnails above it do
 /// and rests only with whole caps, as many as fit at 44 pt or wider, a dot for each place it rests at under it
-/// (`PhoneKeyStrip`). The halves' row with Function Keys on has F1 to F12 as a second page (`KeyPages`).
-/// Mic and Camera (ShareKeys), each while the Mac takes it from this device: right after shift everywhere, before the arrows; the
+/// (`PhoneKeyStrip`). The halves' row with Function Keys on has F1 to F12 as a second page (`KeyPages`),
+/// Keyboard last on it too. Mic and Camera (ShareKeys), each while the Mac takes it from this device: right after shift everywhere, before the arrows; the
 /// halves' one line then slides as the phone's does, its Keyboard cap standing still at the end (`PhoneKeyRow.Pinned`). Flip
 /// beside Camera, grey while that is off.
 /// The Keyboard button is in row 1, and Spotlight is cmd then space on the keyboard (a latched ⌘ turns
@@ -1207,8 +1219,8 @@ struct KeyRow: View {
 
     private static let functions: [Key] = FunctionKey.allCases.map(Key.function)
 
-    /// One row, or the compact halves' split: the six that name a key, then the four arrows, the
-    /// keyboard and Spotlight. The break falls where the row changes job, not merely where it runs
+    /// One row, or the compact halves' split: the six that name a key, then the four arrows, Spotlight
+    /// and the keyboard. The break falls where the row changes job, not merely where it runs
     /// out of width.
     private var rows: [[Key]] { split(shown) }
 
@@ -1232,7 +1244,7 @@ struct KeyRow: View {
                 KeyPages(gap: metrics.keyGap, height: metrics.keyBlockHeight, under: metrics.underKeys ?? metrics.rowGap) { turn in
                     ownRows(action: (PhoneKeyRow.Copy.show(.functions), turn))
                 } functions: { turn in
-                    capRows(split(Self.functions), action: (PhoneKeyRow.Copy.show(.modifiers), turn))
+                    functionRows(action: (PhoneKeyRow.Copy.show(.modifiers), turn))
                 }
             } else {
                 ownRows()
@@ -1304,6 +1316,25 @@ struct KeyRow: View {
         }
     }
 
+    /// F1 to F12's page: Keyboard after the last of them, where and as wide as the row's own page has it
+    /// (PhoneKeyRow.FunctionLine), so the slide between the two leaves it in its corner.
+    private func functionRows(action: (name: String, perform: () -> Void)) -> some View {
+        let lines = split(Self.functions), last = lines.last ?? [], own = rows.last?.count ?? last.count
+        return VStack(spacing: metrics.keyRowGap) {
+            ForEach(lines.indices.dropLast(), id: \.self) { capRows([lines[$0]], action: action) }
+            GeometryReader { geo in
+                let line = PhoneKeyRow.FunctionLine(rowWidth: geo.size.width, gap: metrics.keyGap, own: own, count: last.count)
+                HStack(spacing: line.gap) {
+                    ForEach(last.indices, id: \.self) { index in
+                        key(last[index]).modifier(NamedAction(action: action)).frame(width: line.cap)
+                    }
+                    key(.keyboard).modifier(NamedAction(action: action)).frame(width: line.keyboard)
+                }
+            }
+            .frame(height: metrics.capHeight)
+        }
+    }
+
     @ViewBuilder private func key(_ key: Key) -> some View {
         switch key {
         case .press(let title, let usage, let label):
@@ -1352,7 +1383,8 @@ struct KeyRow: View {
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(on ? Palette.accent : Palette.muted)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(PhoneKeyRow.wordShrink)
+                    .padding(.horizontal, PhoneKeyRow.wordAir)     // never from edge to edge of a narrow cap
                     .offset(y: 12)
             }
             .opacity(live ? 1 : TextScaleControl.unavailableOpacity)     // as Aa while nothing streams that it could size
