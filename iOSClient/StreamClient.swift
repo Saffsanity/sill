@@ -198,10 +198,11 @@ final class StreamClient: ObservableObject {
     /// follows it.
     @Published var homeAsk: HomeAsk?
 
-    /// A quick launch under way, whether it is what taps now, and what is remembered for it (StreamClient+QuickOpen).
+    /// A quick launch under way, and whether it is what taps now (StreamClient+QuickOpen).
     var quickOpening: QuickOpenPolicy.Pending?
     var quickOpenActs = false
-    var quickMemories: [String: QuickOpenPolicy.Memory]?
+    /// Counts the quick launches to the Mac this session is with already: the stream screen shows itself (`quickOpenShown`).
+    @Published var quickOpenTaps = 0
     /// The connected Mac's icons already beside the widgets' shelf, by app.
     var quickIcons: [String: (image: UIImage, name: String)] = [:]
     var sharpAsks = SharpIcons.Asks()
@@ -4803,7 +4804,8 @@ final class StreamClient: ObservableObject {
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
-        publishQuickOpenShelf()     // the widgets' icons of this Mac's apps, while there are any
+        // Last, the icons of this Mac's apps for the widgets, while there are any.
+        publishQuickOpenShelf()     // what was watched, its titles too
         quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)     // the next session's, unless the person left
         session = nil
         sessionKeyForgotten()

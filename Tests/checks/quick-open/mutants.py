@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 Q, P, W = "QuickOpen.swift", "QuickOpenPolicy.swift", "StreamClient+QuickOpen.swift"
-C, R = "StreamClient.swift", "StreamClient+Remote.swift"
+C, R, S = "StreamClient.swift", "StreamClient+Remote.swift", "StreamScreen.swift"
 MUTANTS = [
     ("the pass not compared", Q, ", same(given, pass) else", " else"),
     ("the pass not asked for", Q, 'let given = values.removeValue(forKey: "pass"), same(given, pass) else', 'same(values.removeValue(forKey: "pass") ?? pass, pass) else'),
@@ -75,6 +75,15 @@ MUTANTS = [
     ("an icon in one list alone", P, "(mac.favorites + mac.recent).first { $0.id == app && $0.icon != nil }", "mac.favorites.first { $0.id == app && $0.icon != nil }"),
     ("an app's first entry decides", P, "$0.id == app && $0.icon != nil", "$0.id == app"),
     ("the old icon stays", P, "        if let now { return now }\n", ""),
+    ("a changed name is no change", P, "b.recent.map { [$0.app, $0.name] }", "b.recent.map { [$0.app, a.recent.first?.name ?? $0.name] }"),
+    ("a change of the favorites' names is none", P, "a.names == b.names && a.recent", "a.recent"),
+    ("a title counts as a change", P, "a.recent.map { [$0.app, $0.name] } == b.recent.map { [$0.app, $0.name] }", "a.recent == b.recent"),
+    ("R: the reconnect kept for the return goes on", W, "            reconnectAtReturn = nil\n", ""),
+    ("R: Settings stays over what a tap asked for", W, "            quickOpenTaps += 1\n", ""),
+    ("R: the stream screen does not hear of a tap", S, "        .onChange(of: client.quickOpenTaps) { _, _ in quickOpenShown() }\n", ""),
+    ("R: the shelf from one window's own list", W, "let stored = QuickOpenShelf.savedMacs,", "let stored = savedMacs,"),
+    ("R: every title written", W, "guard !QuickOpenPolicy.sameApps(memory, before) else {", "guard memory != before else {"),
+    ("R: a title never written", C, "        publishQuickOpenShelf()     // what was watched, its titles too\n", ""),
     ("R: a link without the pass counts", W, "pass: QuickOpen.decode(data)?.pass) else", "pass: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.last?.value) else"),
     ("R: an unpaired row dialled", W, "homeDecision(row, macID: pending.macID, tap: true) == .pinned", "homeDecision(row, macID: pending.macID, tap: true) != .waitForTap"),
     ("R: given up at a row that cannot be dialled yet", W, "            #endif\n            return\n        }\n        let row = macs[at]", "            #endif\n            quickOpening = nil\n            return\n        }\n        let row = macs[at]"),
@@ -94,7 +103,7 @@ MUTANTS = [
     ("R: Disconnect does not end it", C, "    func disconnect() {\n        endQuickOpen()\n", "    func disconnect() {\n"),
     ("R: a pick does not end it", C, "    func select(_ source: StreamSource) {\n        endQuickOpen()\n", "    func select(_ source: StreamSource) {\n"),
 ]
-sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in (Q, P, W, C, R)}
+sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in (Q, P, W, C, R, S)}
 for name, f, old, new in MUTANTS:
     if sources[f].count(old) != 1 or old == new:
         sys.exit(f"error: {name}: its pattern is in {f} {sources[f].count(old)} times")
