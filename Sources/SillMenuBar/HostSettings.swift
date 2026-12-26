@@ -15,7 +15,7 @@ import StreamProtocol
 /// restart.
 ///
 /// Defaults are registered from `HostConfig.app`: the CLI's (`HostConfig.standard`) with the virtual
-/// display and Send Audio on (Noah, 2026-10-27), so a fresh install streams like the CLI with
+/// display and Send Audio on (Noah, 2026-10-27) and Native Touch (2026-12-26), so a fresh install streams like the CLI with
 /// `--virtual-display --audio`. A Mac with no screen's display (`headlessDisplay`) is on in both.
 /// Registered, never written: a key a change saved always wins over them (`virtualDisplay` 0 stays
 /// off whatever the default), and launch arguments override for one run without being saved
@@ -88,6 +88,8 @@ final class HostSettings {
         static let syncFolder = "syncFolder"
         /// Use iPhone and iPad controllers (docs/game-controller-plan.md): off unless turned on.
         static let deviceControllers = "deviceControllers"
+        /// Native Touch (NativeTouchPolicy): on unless turned off.
+        static let nativeTouch = "nativeTouch"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
         static let terminalPairing = "terminalPairing"
         /// The menu bar icon (issue #495): whether it matches the last device's app icon, the one chosen here, and what
@@ -297,6 +299,14 @@ final class HostSettings {
             print("Send Audio: off, as before the update; turn it on in the menu to hear the Mac on your devices.")
         }
         defaults.set(true, forKey: Key.sendAudioSettled)
+        // Native Touch's hidden switch, from before Settings had one: what it said becomes the switch's, once, then the key goes.
+        if defaults.object(forKey: NativeTouchSettings.formerKey) != nil {
+            if let v = NativeTouchSettings.toSave(former: defaults.bool(forKey: NativeTouchSettings.formerKey),
+                                                  saved: defaults.object(forKey: Key.nativeTouch) as? Bool) {
+                defaults.set(v, forKey: Key.nativeTouch)
+            }
+            defaults.removeObject(forKey: NativeTouchSettings.formerKey)
+        }
         defaults.register(defaults: [
             Key.maxFPS: base.maxFPS,
             Key.captureScale: Double(base.captureScale),
@@ -368,6 +378,9 @@ final class HostSettings {
             Key.unlockByDevices: base.unlockByDevices,
             // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
             Key.deviceControllers: base.deviceControllers,
+            // On, unlike the CLI, which can make no touchscreen (Noah, 2026-12-26: "it should default to on for native touch"):
+            // a device chooses it under Touch Mode, and nothing is made before one does. A saved key wins.
+            Key.nativeTouch: base.nativeTouch,
             // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
@@ -445,6 +458,7 @@ final class HostSettings {
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
+        saved.nativeTouch = defaults.bool(forKey: Key.nativeTouch)
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         let unusedSince = defaults.double(forKey: Key.directUnusedSince)
@@ -510,6 +524,7 @@ final class HostSettings {
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
+        if config.nativeTouch != old.nativeTouch { defaults.set(config.nativeTouch, forKey: Key.nativeTouch) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
         }

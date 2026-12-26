@@ -115,13 +115,15 @@ func why(_ change: (inout P.Mac) -> Void = { _ in }, shown: Bool = true, on t: P
     var m = good; change(&m)
     return P.why(m, shown: shown, target: t, refused: refused)
 }
-check(P.key == "SillNativeTouch" && P.Mac().on == false, "its hidden switch, off")
+check(P.Mac().on == false, "nothing before its switch is read")
 check(why() == nil, "all there: it can")
 check(why { $0.on = false } == .off, "off")
 for (v, no) in [((27, 2), P.No.oldMacOS), ((26, 9), .oldMacOS), ((27, 3), nil), ((27, 4), nil), ((28, 0), nil)] as [((Int, Int), P.No?)] { check(why { $0.macOS = v } == no, "macOS \(v)") }
 check(why { $0.entitled = false } == .notApproved, "no approval")
 check(why { $0.accessibility = false } == .noAccessibility, "no Accessibility")
 check(why { $0.lock = .screenLocked } == nil && why { $0.lock = .offConsole } == .otherUser, "at this Mac's lock screen too (Noah, 2026-12-25); never for another user")
+check(why { $0.lock = .offConsole; $0.lockRead = false } == .lockUnread && why { $0.lockRead = false } == .lockUnread && P.Mac().lockRead, "as Sill opens the lock is not read yet: no other user")
+check(P.No.lockUnread.words.contains("has read whether this Mac is locked") && !P.No.lockUnread.words.contains("user"), "and the log says that")
 check(why { $0.dark = true } == .darkened, "not while Sill keeps the screen dark")
 check(why(shown: false) == .nothingShown && why(on: nil) == .noDisplay, "nothing shown; on no display")
 check(why(on: target("not one")) == .noDisplay && why(on: target(w: 0)) == .noDisplay && why(on: target(h: 0)) == .noDisplay, "a display with no usable label or no size")
@@ -130,7 +132,19 @@ check(why(on: turned) == .turned, "a turned display"); turned.rotation = 360
 check(why(on: turned) == nil, "a whole turn is none")
 check(why(refused: [uuidA]) == .refused && why(refused: [uuidB]) == nil, "refused for that display alone")
 check(why { $0.on = false; $0.entitled = false; $0.lock = .screenLocked } == .off && why({ $0.lock = .offConsole }, shown: false) == .otherUser && why({ $0.lock = .screenLocked }, shown: false) == .nothingShown, "the first reason said")
-for no in P.No.allCases where ![.off, .otherUser, .nothingShown].contains(no) { check(no.words.contains("Direct Touch"), "\(no) says what devices use") }
+for no in P.No.allCases where ![.off, .lockUnread, .otherUser, .nothingShown].contains(no) { check(no.words.contains("Direct Touch"), "\(no) says what devices use") }
+
+// Whether devices are offered it at all: their third choice under Touch Mode.
+check(P.offered(on: true, macOS: (27, 3), entitled: true) && P.offered(on: true, macOS: (28, 0), entitled: true), "the switch on, macOS 27.3 or later, Apple's approval: offered")
+check(!P.offered(on: false, macOS: (27, 3), entitled: true), "the switch off: devices hear nothing of it")
+check(!P.offered(on: true, macOS: (27, 2), entitled: true) && !P.offered(on: true, macOS: (26, 9), entitled: true), "an older macOS: nothing, though the switch is saved on")
+check(!P.offered(on: true, macOS: (27, 3), entitled: false), "a version of Sill without Apple's approval: nothing")
+// The hidden switch of the test builds, taken over once.
+typealias S = NativeTouchSettings
+check(S.formerKey == "SillNativeTouch" && S.pointerKey == "SillNativeTouchPointer", "the hidden switch's key, forgotten; the pointer's stays")
+check(S.toSave(former: true, saved: nil) == true && S.toSave(former: false, saved: nil) == false, "what the hidden switch said becomes the switch's")
+check(S.toSave(former: nil, saved: nil) == nil, "never set: nothing saved, so the default counts")
+check(S.toSave(former: false, saved: true) == nil && S.toSave(former: true, saved: false) == nil, "the switch in Settings wins")
 
 // MARK: Where a finger lands
 
@@ -178,7 +192,7 @@ let a = Peer(), b = Peer()
 let A = ObjectIdentifier(a), B = ObjectIdentifier(b)
 func ready(_ t: P.Target = target()) -> NativeTouchState {
     var s = NativeTouchState()
-    _ = s.update(good); _ = s.update(shown: true, target: t); _ = s.asks(true, A); _ = s.made(t, taken: true)
+    _ = s.update(good); _ = s.update(shown: true, target: t); _ = s.asks(true, A); _ = s.made(t, taken: true, at: 1)
     return s
 }
 func reports(_ e: [E]) -> [[R]] { e.compactMap { if case .report(let r) = $0 { return r }; return nil } }
@@ -193,7 +207,7 @@ check(said(s.update(good)).isEmpty, "on, nothing shown yet")
 check(s.update(shown: true, target: target()) == [.say(1)], "a display shown: it can, and nothing is made before a device asks")
 check(s.asks(true, A) == [.make(target())] && s.screen == .making(target().key), "a device asks: made, for that display")
 check(s.asks(true, B).isEmpty, "a second one asks: the same touchscreen")
-var e = s.made(target(), taken: true)
+var e = s.made(target(), taken: true, at: 1)
 check(said(e) == [2] && s.isReady, "macOS took it: ready")
 check(s.asks(false, B).isEmpty && s.isReady, "one leaves it: it stays for the other")
 e = s.asks(false, A)
@@ -201,15 +215,22 @@ check(e == [.remove, .say(1)] && s.screen == .none, "the last leaves it: removed
 
 // Refused: Direct Touch, said once, never tried again for that display until the switch is turned off and on.
 s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target()); _ = s.asks(true, A)
-e = s.made(target(), taken: false)
+e = s.made(target(), taken: false, at: 1)
 check(e.contains(.remove) && said(e) == [0] && lines(e) == ["Native Touch: " + P.No.refused.words], "turned away: removed, not now, and why")
 check(s.asks(false, A).isEmpty && s.asks(true, A).isEmpty, "not tried again for that display")
 e = s.update(shown: true, target: target(uuidB))
 check(e.contains(.make(target(uuidB))) && said(e) == [1], "another display is another question")
 var off = good; off.on = false
 _ = s.update(off); _ = s.update(shown: true, target: target())
-check(s.update(good).contains(.make(target())), "turned off and on: asked afresh")
-check(s.made(target(uuidB), taken: true).isEmpty, "an answer about a display no longer shown is no answer")
+check(s.asking.isEmpty, "off: no device asks any more")
+check(s.update(good) == [.say(1)] && s.asks(true, A) == [.make(target())], "turned off and on: a device asks again, and macOS is asked afresh")
+s = ready(); e = s.update(off)
+check(e == [.remove, .line("Native Touch: off."), .say(0)] && s.asks(false, A).isEmpty && s.update(good) == [.say(1)], "turned off while it is used: removed; on again, not made before a device asks")
+s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target(uuidB))
+check(s.made(target(uuidB), taken: true, at: 1).isEmpty, "an answer about a display no longer shown is no answer")
+s = ready(); _ = s.update(shown: true, target: target(uuidB))
+check(s.made(target(), taken: true, at: 1).isEmpty && s.made(target(), taken: false, at: 1).isEmpty && s.refused.isEmpty && s.screen == .making(target(uuidB).key),
+      "nor is a late one about the display before, while the next one's touchscreen is being made")
 s = ready(); var again = target(); again.displayID = 8
 check(s.update(shown: true, target: again) == [.remove, .make(again), .say(1)], "the same label on another display (Sill's own, made again): another touchscreen")
 
@@ -301,10 +322,78 @@ check(s.gone(A).isEmpty && !s.down.isEmpty, "another's going changes nothing for
 
 // Fingers before it is ready.
 s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target()); _ = s.asks(true, A)
-check(s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: full, at: 1).isEmpty, "before macOS took it: nothing")
-_ = s.made(target(), taken: true)
-check(s.took([F(id: 1, x: 0.5, y: 0.6)], from: A, in: full, at: 1.1).isEmpty, "a finger down since before is none")
-_ = s.asks(false, A); _ = s.asks(true, A); _ = s.made(target(), taken: true)
+check(s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: full, at: 1).isEmpty && s.down.isEmpty, "before macOS took it: no report")
+check(reports(s.made(target(), taken: true, at: 1.05)) == [[R(id: 1, x: 0.5, y: 0.5)]] && s.owner == A, "and once it did, the finger that waited")
+check(reports(s.took([F(id: 1, x: 0.5, y: 0.5, end: F.up)], from: A, in: full, at: 1.1)) == [[R(id: 1, x: 0.5, y: 0.5, state: .lifted)]], "whose lift is a tap's")
+
+// The picture's display changed and a landing is the first to notice (2026-12-26): the finger waits for the new touchscreen.
+let there = target(uuidB, x: -1920, y: 0, w: 1920, h: 1080)
+func making(_ line: Int = #line) -> NativeTouchState {
+    var s = ready()
+    check(s.update(shown: true, target: there).contains(.make(there)), "another display: another touchscreen", line: line)
+    check(s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1).isEmpty && s.down.isEmpty, "the landing waits", line: line)
+    return s
+}
+s = making()
+check(reports(s.made(there, taken: true, at: 1.05)) == [[R(id: 1, x: 0.5, y: 0.5)]], "the first touch after the display changed is not lost")
+s = making()
+_ = s.took([F(id: 1, x: 0.6, y: 0.5)], from: A, in: there.bounds, at: 1.02)
+_ = s.took([F(id: 1, x: 0.7, y: 0.5)], from: A, in: there.bounds, at: 1.03)
+check(s.waiting?.frames.count == 2, "of moves the newest alone")
+_ = s.took([F(id: 1, x: 0.7, y: 0.5, end: F.up)], from: A, in: there.bounds, at: 1.04)
+_ = s.took([F(id: 2, x: 0.1, y: 0.1)], from: A, in: there.bounds, at: 1.05)
+check(reports(s.made(there, taken: true, at: 1.1)) == [[R(id: 1, x: 0.5, y: 0.5)], [R(id: 1, x: 0.7, y: 0.5)], [R(id: 1, x: 0.7, y: 0.5, state: .lifted)], [R(id: 2, x: 0.1, y: 0.1)]],
+      "all of it in its order: where it landed, where it went, its lift, the next finger")
+check(s.waiting == nil && s.down.count == 1, "and nothing waits any more")
+// A pinch: the second finger lands a moment after the first, and moves before the touchscreen is there.
+s = making()
+_ = s.took([F(id: 1, x: 0.5, y: 0.5), F(id: 2, x: 0.2, y: 0.2)], from: A, in: there.bounds, at: 1.01)
+_ = s.took([F(id: 1, x: 0.6, y: 0.5), F(id: 2, x: 0.3, y: 0.2)], from: A, in: there.bounds, at: 1.02)
+_ = s.took([F(id: 1, x: 0.7, y: 0.5), F(id: 2, x: 0.4, y: 0.2)], from: A, in: there.bounds, at: 1.03)
+check(reports(s.made(there, taken: true, at: 1.05)) == [[R(id: 1, x: 0.5, y: 0.5)], [R(id: 1, x: 0.5, y: 0.5), R(id: 2, x: 0.2, y: 0.2)], [R(id: 1, x: 0.7, y: 0.5), R(id: 2, x: 0.4, y: 0.2)]],
+      "each finger lands where it landed, and of moves the newest alone")
+s = making()
+check(reports(s.made(there, taken: true, at: 1 + NativeTouchState.patience + 0.01)).isEmpty && s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1.6).isEmpty, "too long: none, nor what is left of it")
+_ = s.took([F(id: 1, x: 0.5, y: 0.5, end: F.up)], from: A, in: there.bounds, at: 1.7)
+check(!s.took([F(id: 2, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1.8).isEmpty, "the next finger is one")
+s = making()
+_ = s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1 + NativeTouchState.patience + 0.1)
+check(s.waiting == nil && reports(s.made(there, taken: true, at: 1.7)).isEmpty, "a finger that rests past it waits no more")
+check(s.took([F(id: 1, x: 0.6, y: 0.5)], from: A, in: there.bounds, at: 1.8).isEmpty && s.down.isEmpty, "and lands no more as it moves, though the touchscreen is there now")
+s = making(); _ = s.asks(true, B)
+check(s.took([F(id: 1, x: 0.2, y: 0.2)], from: B, in: there.bounds, at: 1.01).isEmpty && reports(s.made(there, taken: true, at: 1.05)) == [[R(id: 1, x: 0.5, y: 0.5)]], "one device's fingers wait")
+check(s.took([F(id: 1, x: 0.3, y: 0.2)], from: B, in: there.bounds, at: 1.1).isEmpty, "the other's are none until they have left")
+// What changes while it waits: it goes nowhere, and a finger still down is none until it has left.
+func waits(_ what: String, _ change: (inout NativeTouchState) -> [E], line: Int = #line) {
+    var s = making()
+    var e = change(&s)
+    e += s.update(good) + s.update(shown: true, target: there) + s.asks(true, B) + s.made(there, taken: true, at: 1.1)
+    check(reports(e).isEmpty && s.waiting == nil && s.isReady, "\(what), while it waits: no touch", line: line)
+}
+waits("another window", { $0.sourceChanged() })
+waits("another display", { $0.update(shown: true, target: target()) })
+waits("a lock", { var m = good; m.lock = .screenLocked; return $0.update(m) })
+waits("the switch", { $0.update(off) })
+waits("the device's Touch Mode, another still asking", { _ = $0.asks(true, B); return $0.asks(false, A) })
+waits("the device gone, another still asking", { _ = $0.asks(true, B); return $0.gone(A) })
+waits("the device not among those there", { _ = $0.asks(true, B); return $0.keep([B]) })
+waits("a wake", { $0.bar(A) })
+s = making(); _ = s.asks(true, B); _ = s.asks(false, A)
+_ = s.took([F(id: 1, x: 0.5, y: 0.5, end: F.up)], from: A, in: there.bounds, at: 1.01)
+_ = s.took([F(id: 2, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1.02)
+check(s.waiting?.session == A, "fingers wait though their device no longer asks")
+_ = s.keep([B])
+check(s.waiting == nil, "and go with it")
+s = making(); _ = s.sourceChanged(); _ = s.made(there, taken: true, at: 1.1)
+check(s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1.2).isEmpty, "still on the glass: none")
+s = making()
+check(reports(s.made(there, taken: false, at: 1.1)).isEmpty && s.waiting == nil && s.why == .refused, "macOS refused it: Direct Touch from the next finger")
+_ = s.took([F(id: 1, x: 0.5, y: 0.5, end: F.up)], from: A, in: there.bounds, at: 1.2)
+
+s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target()); _ = s.asks(true, A)
+check(s.took([F(id: 1, x: 0.5, y: 0.5, end: F.up)], from: A, in: full, at: 1).isEmpty && s.waiting == nil, "a lift alone waits for nothing")
+_ = s.took([F(id: 1, x: 0.5, y: 0.6)], from: A, in: full, at: 1); _ = s.sourceChanged()
+_ = s.asks(false, A); _ = s.asks(true, A); _ = s.made(target(), taken: true, at: 1)
 check(!s.took([F(id: 1, x: 0.5, y: 0.6)], from: A, in: full, at: 1.2).isEmpty, "a device that asks afresh starts clean")
 
 // The log: each reason once, with the switch on.
@@ -314,6 +403,11 @@ check(lines(s.update(old)) == ["Native Touch: " + P.No.oldMacOS.words], "an olde
 check(lines(s.update(shown: true, target: target())).isEmpty, "once")
 check(lines(s.update(off)) == ["Native Touch: off."], "turned off")
 s = ready(); check(lines(s.update(shown: false, target: nil)).isEmpty, "nothing shown is no line")
+s = NativeTouchState()
+var opening = good; opening.lock = .offConsole; opening.lockRead = false
+check(lines(s.update(opening)) == ["Native Touch: " + P.No.lockUnread.words] && s.update(good).isEmpty, "as Sill opens: the lock not read, then nothing more to say")
+s = NativeTouchState(); _ = s.update(opening); opening.lockRead = true
+check(lines(s.update(opening)) == ["Native Touch: " + P.No.otherUser.words], "the lock read, and another user is there after all")
 
 // MARK: The device's fingers
 
@@ -348,11 +442,10 @@ check(reports(e) == [[R(id: 1, x: 0.4, y: 0.4, state: .lifted)]] && s.down.isEmp
 
 // MARK: Touch Mode
 
-check(TouchMode.defaultWhereOffered == .native, "the default is Native Touch where a Mac has it (Noah's lock screen test, 2026-12-25)")
-check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.native, .direct, .trackpad], "a third choice only with a Mac that has it, the first")
+check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.direct, .native, .trackpad], "a third choice only with a Mac that has it; Direct Touch, the default, first, then Native Touch (Noah, 2026-12-26)")
 check(TouchMode.stored("native") == .direct && TouchMode.stored("native", mac: 0) == .native, "Native Touch only with a Mac that has it")
-check(TouchMode.stored(nil) == .direct && TouchMode.stored(nil, mac: 2) == TouchMode.defaultWhereOffered && TouchMode.stored("", mac: 2) == TouchMode.defaultWhereOffered, "nothing chosen")
-check(TouchMode.stored("direct", mac: 2) == .direct && TouchMode.stored("trackpad", mac: 2) == .trackpad && TouchMode.stored("junk", mac: 2) == .direct, "what was chosen stays")
+for mac in [nil, 0, 1, 2] { check(TouchMode.stored(nil, mac: mac) == .direct && TouchMode.stored("", mac: mac) == .direct, "never chosen: Direct Touch, also where the Mac has Native Touch (Noah, 2026-12-26)") }
+check(TouchMode.stored("native", mac: 2) == .native && TouchMode.stored("direct", mac: 2) == .direct && TouchMode.stored("trackpad", mac: 2) == .trackpad && TouchMode.stored("junk", mac: 2) == .direct, "what was chosen stays")
 
 print(failures == 0 ? "ok   native-touch: \(checks) checks" : "FAIL native-touch: \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

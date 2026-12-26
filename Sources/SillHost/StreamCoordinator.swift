@@ -787,9 +787,9 @@ package final class StreamCoordinator {
     /// `sill.pad`. The main actor pushes the switch, the lock and the sessions (`pushPadContext`).
     let pads: PadHub
     /// Native touch (kind 57, NativeTouchHub): the touchscreen made for the display shown, for a device that asks. Does nothing
-    /// unless NativeTouchPolicy.key is set (`pushNativeTouch`).
+    /// unless this Mac offers it (NativeTouchPolicy.offered, `pushNativeTouch`).
     let nativeTouch: NativeTouchHub
-    /// What the window list says of it: nil while it is not turned on.
+    /// What the window list says of it: nil while it is not offered.
     private var nativeTouchSaid: Int?
     /// Counts landings and lifts, so a pointer move that waits for a lift (`pointerFollowsFinger`) knows it is still the last.
     private var nativeLift = 0
@@ -2044,6 +2044,7 @@ package final class StreamCoordinator {
         let syncWas = target.syncFolder
         let unlockWas = target.unlockByDevices
         let padsWere = target.deviceControllers
+        let touchWas = target.nativeTouch
         pendingConfig = new
         publishSettings()
         // Let devices unlock this Mac, at once: the lists say `unlockTyping` (or no longer), and kind 51 follows `target`.
@@ -2053,6 +2054,12 @@ package final class StreamCoordinator {
         if new.shareFiles != filesWere || new.syncFolder != syncWas { broadcastList() }
         // Use iPhone and iPad controllers, at once: off removes every player (PadHub), and the lists say 0 or 1.
         if new.deviceControllers != padsWere { broadcastList() }
+        // Native Touch, at once: off takes the fingers back and removes the touchscreen (NativeTouchHub), and the lists say it
+        // or no longer do, so a device's Touch Mode gains or loses the choice (pushNativeTouch sends the list as it goes).
+        if new.nativeTouch != touchWas {
+            pushNativeTouch()
+            if nativeTouchSaid != nil { broadcastList() }
+        }
         pushFilesContext()
         Task { @MainActor in await self.applyPending() }   // a burst before it runs is one restart
         return true
@@ -8674,8 +8681,12 @@ package final class StreamCoordinator {
     }
 
     private func windowsChanged(_ infos: [WindowInfo]) async {
-        // The pointer's rectangle follows the catalog: the Desktop's display, a window's bounds.
-        defer { pointer.setGeometry(pointerGeometry(), fps: fps) }
+        // The pointer's rectangle follows the catalog: the Desktop's display, a window's bounds. So does the touchscreen, to the
+        // display the window is on now, so it is there before the next finger lands; never under one (it may be dragging the window).
+        defer {
+            pointer.setGeometry(pointerGeometry(), fps: fps)
+            if touching.isEmpty { pushNativeTouch() }
+        }
         // Locked, with no window streaming: the devices' list has no windows whatever changed, and no
         // launched app's window is picked (LockPolicy).
         if !lockAllowed.windows, !Self.isWindow(active) { return }
@@ -9208,17 +9219,19 @@ package final class StreamCoordinator {
     // MARK: Native touch (kind 57, NativeTouchHub; NativeTouchPolicy's rules)
 
     /// What NativeTouchHub knows: the switch, the Mac, the sessions, and the display shown. Pushed at the controllers' moments,
-    /// as the source changes and as a finger lands. While it is not turned on, as for everyone today, one read of a default.
+    /// as the source changes and as a finger lands. Where it is not offered (NativeTouchPolicy.offered: its switch, this Mac's macOS, this version of Sill),
+    /// nothing.
     private func pushNativeTouch() {
-        let on = nativeTouch.testHook != nil || (isSillApp && UserDefaults.standard.bool(forKey: NativeTouchPolicy.key))
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        let on = nativeTouch.testHook != nil
+            || (isSillApp && NativeTouchPolicy.offered(on: target.nativeTouch, macOS: (v.majorVersion, v.minorVersion), entitled: nativeTouch.canMake))
         guard on || nativeTouchSaid != nil else { return }
         // A lock, an unlock, another user: the touches were taken back, so what lifts after it is no tap of ours.
         if lockReading != nativeTouchLock || lockReading == .offConsole { touching = [:] }
         nativeTouchLock = lockReading
-        let v = ProcessInfo.processInfo.operatingSystemVersion
         nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
                                                  entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),
-                                                 lock: lockReading, dark: status.snapshot.privacyDark))
+                                                 lock: lockReading, lockRead: lockGate.established, dark: status.snapshot.privacyDark))
         nativeTouch.keep(Set(connections.keys))
         nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
         if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }

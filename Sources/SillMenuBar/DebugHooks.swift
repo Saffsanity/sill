@@ -434,6 +434,7 @@ enum DebugHooks {
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
+        case "nativeTouch": config.nativeTouch = flag
         case "deviceMicrophone": config.deviceMicrophone = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
@@ -678,12 +679,20 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-controllers-\(state)-\(name).png"))
             }
         }
-        // AGENT-RULES rule 16: Native Touch's row in each state (pane-permissions-touch-<state>).
-        for (state, canMake, newEnough, accessibility) in [("allowed", true, true, true), ("notapproved", false, true, true),
-                                                           ("oldmacos", true, false, true), ("noaccessibility", true, true, false)] {
+        // AGENT-RULES rule 16: Native Touch's row in each state (pane-permissions-touch-<state>), and Settings › Streaming's
+        // section (pane-touch-<state>): off, on, on without Accessibility or Apple's approval, and dimmed before macOS 27.3.
+        for (state, on, newEnough, canMake, accessibility) in [("off", false, true, true, true), ("on", true, true, true, true),
+                                                               ("noaccessibility", true, true, true, false), ("notapproved", true, true, false, true),
+                                                               ("oldmacos", true, false, true, true)] {
             for (name, appearance) in appearances {
-                let status = NativeTouchPermission.status(canMake: canMake, macOSTakesIt: newEnough, accessibility: accessibility)
-                render(Form { NativeTouchRow(status: status) {} }
+                render(Form { NativeTouchSection(on: .constant(on), macOSTakesIt: newEnough, canMake: canMake, accessibility: accessibility) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-touch-\(state)-\(name).png"))
+            }
+        }
+        for (state, canMake, accessibility) in [("allowed", true, true), ("notapproved", false, true), ("noaccessibility", true, false)] {
+            for (name, appearance) in appearances {
+                render(Form { NativeTouchRow(canMake: canMake, accessibility: accessibility) {} }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-touch-\(state)-\(name).png"))
             }

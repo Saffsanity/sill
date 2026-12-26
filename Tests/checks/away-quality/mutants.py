@@ -274,6 +274,13 @@ MUTANTS = [
     ("AQ-H5 any word taken for HDR", H + "DeviceSettings.swift", "HDRChoice(rawValue: v) == nil {", "false {"),
     ("AQ-H6 HDR off refused with it unavailable", H + "DeviceSettings.swift", "v != HDRChoice.off.rawValue, !hdrAvailable {", "!hdrAvailable {"),
     ("AQ-H7 a device's HDR laid over nothing", H + "DeviceSettings.swift", "        if let v = change.hdr { c.hdr = HDRChoice.read(v) }\n", ""),
+    # Native Touch (HostConfig.nativeTouch): on in Sill.app alone, named, the Mac's alone.
+    ("AQ-T1 off in Sill.app", H + "HostConfig.swift", "        c.nativeTouch = true\n", ""),
+    ("AQ-T2 on in the CLI", H + "HostConfig.swift", "package var nativeTouch = false", "package var nativeTouch = true"),
+    ("AQ-T3 its change unnamed", H + "HostConfig.swift", "        if nativeTouch != new.nativeTouch { parts.append(", "        if false { parts.append("),
+    ("AQ-T4 its change said backwards", H + "HostConfig.swift", 'native touch \\(onOff(nativeTouch)) → \\(onOff(new.nativeTouch))', 'native touch \\(onOff(new.nativeTouch)) → \\(onOff(nativeTouch))'),
+    ("AQ-T5 a device's change turns it on", H + "DeviceSettings.swift", "        if let v = change.sendAudio { c.sendAudio = v }\n",
+     "        if let v = change.sendAudio { c.sendAudio = v }\n        c.nativeTouch = true\n"),
     # Fill the Picture (issue #518; HostConfig.fillPicture): on by default, any device's to set.
     ("AQ-F1 off by default", H + "HostConfig.swift", "package var fillPicture = true", "package var fillPicture = false"),
     ("AQ-F2 its change unnamed", H + "HostConfig.swift", "        if fillPicture != new.fillPicture { parts.append(", "        if false { parts.append("),
