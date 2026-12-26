@@ -68,3 +68,7 @@ picture up 230 points, a touch 100 points down window B's picture was nobody's, 
 upright layouts alike; and when B's layout came after that (a turn, a resize, a new window) it wrote 0, so A's bar went dead
 again. Now each pane has its own (above). The check has both cases with two panes, the wiring as text, and that no such static
 comes back; T3 to T6 are new for it.
+
+Run on 2026-12-26 with that in: 127 checks, 55 of 55 mutants, and the hit tests above on the agents' Duo again, the same table: the
+bar's four points the bar's, the picture's two the input view's, the pad's and the sink's. It merges by itself with #671, #673, #675,
+#718, #720, #721, #723 and the test tree of that day. Two windows on an iPad: by the check and the code, not seen.
