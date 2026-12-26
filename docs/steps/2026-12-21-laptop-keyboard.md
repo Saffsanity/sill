@@ -33,3 +33,8 @@ on the board.
 
 Checks: `laptop-keyboard`, `laptop-keys`, `typing-palms`, and `protocol`, `lock-policy`, `settings-menus`, `key-strokes` extended; the gate
 `Scripts/laptop-keyboard-check/live.py`. Photos: `Scripts/harness-photos/laptop-keyboard-duo.cases`.
+
+**Its red check, and main merged in (2026-12-26).** CI was red from 2026-12-22 on one check of about 135, `lid-lock`: "the 2 s poll catches a lid
+the notification missed". The code was right. The check read the first 400 letters of `catalogPolled()` and this branch adds two lines at its
+top, so the lid's line, unchanged, lay past them. Main had met the same from #592 and read 800; with main merged in that was too few again.
+The check now reads the methods it asks about whole. Main's 569 commits are merged in, eleven files by hand (the merge commit names each).
