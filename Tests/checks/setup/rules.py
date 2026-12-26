@@ -89,6 +89,10 @@ rule(-1 < column.find("ScrollView(.vertical)") < column.find("            foot(l
 fitted = screen[screen.find("    @ViewBuilder private func fitted("):screen.find("    private func words(_ l: SetupLayout, _ fit")]
 rule("if typeSize > .large {\n            ViewThatFits(in: .vertical) { words(l, .full); words(l, .snug) }\n" in fitted and "ViewThatFits(in: .vertical) { words(l, .full); words(l, .snug); words(l, .brief); words(l, .least) }" in fitted
      and "fitted(l)" in column and "words(l" not in column, "no page scrolls at the ordinary text size: the first form that fits", "SetupScreen.fitted")
+words = screen[screen.find("    private func words(_ l: SetupLayout, _ fit"):screen.find("    @ViewBuilder private func choices(")]
+rule(words.rstrip().endswith("        .fixedSize(horizontal: false, vertical: true)\n    }"), "with the largest text a page scrolls: its words are never pressed into the room, one over the other", "SetupScreen.words")
+mac = screen[screen.find("    private func macRow("):screen.find("    // MARK: The line under the choices")]
+rule("let under = typeSize.isAccessibilitySize" in mac and "under ? AnyLayout(VStackLayout" in mac, "and Find your Mac's button goes under its words", "SetupScreen.macRow")
 parts = screen[screen.find("private struct PageParts: Layout {"):]
 rule("ProposedViewSize(width: width, height: max(0, room - wordsFrom))" in parts and parts.count("words(width)") == 1 and "proposal: words(bounds.width))" in parts, "asked in the room it has", "SetupScreen.PageParts")
 
