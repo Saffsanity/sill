@@ -214,17 +214,20 @@ struct HardwareKeyboardPolicy: Equatable {
     /// other screen, which makes the input view anew), and a view that took the keyboard there got one in Picture in
     /// Picture's own small window. iOS went on placing Sill's keyboard in that window's space after the picture was
     /// back (keyboard-flash, 2026-12-25: reports of `0,171 274×0` with that window at 274×171, then `0,408 653×0`), and
-    /// a keyboard that begins there is the one whose letters showed over the picture for a moment, or that Sill could not
-    /// find (#663). The person's own comes back as it was, unless it was taken down meanwhile.
+    /// one placed there is one Sill cannot find (#663). THIS RULE DOES NOT STOP THAT, and is no cure of the keyboard's flash
+    /// (below). The person's own comes back as it was, unless it was taken down meanwhile.
     ///
     /// As the picture comes back the view's window is claimed first (`claimWindow`), whatever is then taken in it. The
     /// record of 2026-12-25 (keyboard-flash-2) shows that taking the keyboard again is not enough by itself: with Picture
     /// in Picture over, Sill let go and took the keyboard three times in front (18:23:57, 18:24:44, 18:26:22), and the
     /// keyboard asked for next was still placed for Picture in Picture's hidden window (`254,0 327×653`: the foot of a
     /// window the picture's size, 653×424, on the cover's screen). UIKit gives a keyboard's views to the scene it counts
-    /// as the key one (`pictureIsBack` names the evidence), so Sill's scene has to be that one first. Whether the claim
-    /// makes it so is NOT known: no record says which window iOS had as the key one then, and the Debug build's record
-    /// now does (KeyboardRecorder).
+    /// as the key one (`pictureIsBack` names the evidence), so the thought was that Sill's scene has to be that one first.
+    ///
+    /// Tried on that iPhone Duo the same evening (its record's launch of 20:24:54, a build with this rule whole): Picture in
+    /// Picture came and went five times. Sill had let go each time, and its window was the key window ALREADY each time as it
+    /// was claimed. The next eleven keyboards (20:30:21 to 20:30:31) were placed at `254,0 327×653` all the same. So neither
+    /// half changes where iOS puts the keyboard. And the flash was seen that night in a launch without Picture in Picture.
     mutating func picture(out now: Bool) -> [Action] {
         guard now != pictureOut else { return [] }
         pictureOut = now

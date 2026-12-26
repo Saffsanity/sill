@@ -2556,7 +2556,7 @@ final class InputOverlayProxy {
             case .claimWindow:
                 // The picture is back from Picture in Picture, whose own window iOS placed Sill's keyboard for
                 // (HardwareKeyboardPolicy.picture(out:)): Sill's window is the key one before the view takes the keyboard.
-                // Asked even where UIKit says it is the key window already: no record says what UIKit counts then.
+                // Asked even where UIKit says it is the key window already, which it did all five times on record.
                 if let window = view?.window {
                     let was = window.isKeyWindow
                     window.makeKey()
@@ -3272,8 +3272,8 @@ enum KeyboardShowPath {
 /// standing hold's is, is not); and a begin or an end frame that is no keyboard's place on the screen Sill's window is
 /// on, `BEGINS ELSEWHERE` and `ENDS ELSEWHERE`, with that screen's size, the screen iOS names in the report when it is
 /// another, and every window of the app (`windows`). Those are the frames of Picture in Picture's own window, which on an
-/// iPhone Duo is on the cover's screen: every opening on record with one came after Picture in Picture, and the letters
-/// that show at the top of the screen for a moment are a keyboard placed by them.
+/// iPhone Duo is on the cover's screen: every opening on record with one came after Picture in Picture. Whether the letters
+/// that show at the top of the screen for a moment have to do with them is not known: they were seen without it too.
 ///
 /// It also says when a scene of Sill's goes to the back and comes to the front, when Picture in Picture goes on and off
 /// (PictureInPicture), whether Sill's window was the key one as the picture came back (the proxy's `claimWindow`: `was

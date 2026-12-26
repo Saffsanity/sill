@@ -1,4 +1,6 @@
-**The keyboard's letters no longer flash from Picture in Picture's space: Sill lets the keyboard go while the picture is out (2026-12-25, branch `keyboard-flash` from main at 91f081a).**
+**Sill lets the keyboard go while the picture is in Picture in Picture. It does NOT cure the keyboard's flash on the iPhone Duo (2026-12-25, branch `keyboard-flash` from main at 91f081a).**
+
+Read the last part first: it was tried on his Duo on the evening of 2026-12-25 and changed nothing of what iOS does.
 
 What: the stream's input view holds the keyboard all session with nothing drawn (the standing hold of 2026-12-22). It kept
 taking it while Picture in Picture had the picture too: iOS lays Sill out in the background for its snapshot of the Duo's
@@ -125,3 +127,24 @@ the rule, by text. Its mutants were NOT run at this head: a device connected aga
 changed here: O1, O5, O6, O11 to O16, R1 to R12).
 
 Not verified: the mutants; the app built; anything on a device; Picture in Picture ended behind, on a device. That the flash is gone.
+
+**2026-12-26, a review: the change was on his Duo that evening, and the record says it is no cure.**
+
+His Duo's build from 20:22 on was test-all-1225 at 3e83f3e, which holds this branch whole (3de4b84). Its record, copied at 22:31, has
+the launch of 20:24:54 with five times Picture in Picture on and off:
+- Each time it went on with Sill holding the keyboard, Sill let go ("the picture goes into Picture in Picture: … let go").
+- Each of the five times it ended, "Sill's window was the key window ALREADY: made key". So iOS had the right key window all along, and
+  the claim had nothing to put right. "was NOT the key window" is nowhere in the file.
+- After the fourth (20:30:20.550), the next eleven openings, 20:30:21.165 to 20:30:31.475, each end at `254,0 327×653`: the foot of
+  Picture in Picture's hidden window again. Four more from 20:33:05. One in all that launch came in place after it.
+- The windows named there are the news: from the first Picture in Picture on there is a second `UITextEffectsWindow` beside AVKit's
+  own window, as large as it, on the cover's screen (`935×566 on 678×466`), and it stays.
+- Reports of a keyboard with no height in another window's place go on after it too, so #663's cause is not taken away either;
+  `laptop-keyboard-bar` (#692) cures what Sill makes of it.
+
+And the flash: Noah, 22:31 the same evening, "Keyboard glitch happened, never used PiP". The launch he wrote from has no Picture in
+Picture in it. So whatever is wrong with the keyboard after Picture in Picture, it is not (or not alone) what flashes.
+
+What is left of this branch: the hold let go meanwhile and the person's keyboard back afterwards (never seen on a device: each start
+on record had no keyboard of the person's up); the claim, which can go; and the trial that is still untried, `-SillPiPFresh 1`
+(AVKit's controller, and with it that second window, let go each time). The flash itself is `keyboard-flash-trap`'s to catch (#718).
