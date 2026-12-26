@@ -674,7 +674,7 @@ enum MockCatalog {
                          MacAddress(host: "192.168.1.20", kind: MacAddress.lan, via: "Wi\u{2011}Fi")]
         if internet { addresses.append(MacAddress(host: "203.0.113.9", kind: MacAddress.internet, via: "Router")) }
         return MacInfo(macID: "A3C5HR4RBV67YR21", name: "Mac mini", issuedAt: 1_790_265_600, remoteAccess: remoteAccess,
-                       remotePort: 7455, internet: internet, addresses: remoteAccess ? addresses : [])
+                       remotePort: 7455, internet: internet, addresses: remoteAccess ? addresses : [], kind: MacKind.macMini)
     }
 
     /// One second of link numbers with this round trip (ms), for the route line.
@@ -1058,7 +1058,7 @@ enum MockCatalog {
                                                            MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")],
                                           infoIssuedAt: 0, bonjourName: nil, lastWorked: nil,
                                           pairedAt: Date(timeIntervalSince1970: 1_794_000_000), method: "qr",
-                                          lastConnectedAt: nil, lastRoute: "Tailscale")]
+                                          lastConnectedAt: nil, lastRoute: "Tailscale", kind: MacKind.macBookPro)]
         case .homerows:
             // The long names check that "Not paired" and "Update Sill" never truncate or wrap: the
             // title does.
@@ -1158,12 +1158,14 @@ enum MockCatalog {
                                                                     debug: StreamClient.debugBuild, method: .wifi, cable: false))
             client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), byName, home("Office iMac", .wired, saved: false),
                            remote("Noah Saffer’s MacBook Pro in the Studio", "A3C5HR4RBV67YR21"), remote("Mac mini", "0123456789ABCDEF")]
-            func saved(_ id: String, _ name: String, _ at: Double) -> SavedMac {
+            func saved(_ id: String, _ name: String, _ at: Double, _ kind: String?) -> SavedMac {
                 SavedMac(macID: id, fingerprint: "", name: name, recognitionKey: "", remotePort: 7455, addresses: [], infoIssuedAt: 0,
-                         pairedAt: Date(timeIntervalSince1970: at), method: "qr")
+                         pairedAt: Date(timeIntervalSince1970: at), method: "qr", kind: kind)
             }
-            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1), saved("HOMEPAIRING6", "Studio", 2),
-                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3), saved("0123456789ABCDEF", "Mac mini", 4)]
+            // Each its own shape (MacIcon): a Mac mini, a Mac Studio, a MacBook Pro, and one with an older Sill, which has not said.
+            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1, MacKind.macMini), saved("HOMEPAIRING6", "Studio", 2, MacKind.macStudio),
+                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3, MacKind.macBookPro),
+                                saved("0123456789ABCDEF", "Mac mini", 4, nil)]
             if UserDefaults.standard.object(forKey: MacTitles.nicknamesKey) == nil {
                 client.macNicknames = ["HOMEPAIRING8": "Living Room", "HOMEPAIRING6": "Den", "A3C5HR4RBV67YR21": "Studio Pro",
                                        "0123456789ABCDEF": "Guest\u{2019}s Account"]

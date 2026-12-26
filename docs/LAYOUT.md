@@ -63,7 +63,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
   streams at from every device's request and its own Frame Rate (`stream`), and the bits a rate costs (`bitrate`),
   which the coordinator runs by and a device words its warning from; pure, `Tests/checks/away-rate`. Remote access:
-  `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
+  `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
+  keeps; pure, `Tests/checks/mac-kind`), `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
   `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons
   `shown`, `openOnMac` and `locked`, and `message`), `Goodbye` (with
@@ -860,7 +861,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   starting "Recording · ", the bare app's preview samples `recording` and
   `recording-two`), `DeviceIconWatch` (issue #495: what one connection says of its device's app icon, in its hello and
   in each second's stats, handed to Sill.app when it is new, `StreamCoordinator.onDeviceIcon`, from a paired key
-  alone; pure, `Tests/checks/menu-bar-icon`), `ConnectionTestMac` (the Mac's own side of a Connection Test, read once while one runs,
+  alone; pure, `Tests/checks/menu-bar-icon`), `ThisMac` (what kind of Mac this is, for kind 18, from macOS's own table of
+  Apple's devices, else the firmware's product name; `Tests/checks/mac-kind`), `ConnectionTestMac` (the Mac's own side of a Connection Test, read once while one runs,
   and `ConnectionTestPicture`, the moving page the running encoder is fed in the capture's place), `StillCapture` (SyntheticCapture.swift:
   a locked Mac's placeholder, one black frame, no ScreenCaptureKit), `TestHooks` (the door and pairing hooks a host that
   is not a test host ignores, one line each), `AskLimits` (PairingWindow.swift:
@@ -2342,7 +2344,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   addresses a later list lacks, `remembering` and `remembered`, 90 days, four;
   with `DeviceKeyPolicy`, the device key's rules: when the launch clears the saved
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
-  `launch.swift`, #140),
+  `launch.swift`, #140; and its `kind`, what kind of Mac it is, from its verified kind 18),
+  `MacIcon` (the shape that stands for a Mac everywhere the app draws one: the connect screen's rows and tiles, Connection
+  Test; Foundation alone; pure, `Tests/checks/mac-kind`; pbxproj A4C1/F4C1),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
   what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
   `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,

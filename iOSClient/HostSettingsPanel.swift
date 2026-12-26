@@ -839,7 +839,8 @@ struct HostSettingsPanel: View {
     private var figuresFirst: some View { testRows(.figuresFirst) }
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
-        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, openFigures: openFigures)
+        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, macSymbol: client.sessionMacSymbol,
+                           openFigures: openFigures)
     }
 
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.

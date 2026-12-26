@@ -296,6 +296,11 @@ device keeps working with Macs from the first public build on, or each says why
   picked from and shows the Desktop. A pick of the Desktop (kind 6's `desktop`) never does: every device sends one by itself
   before a swipe made over a window. An older device skips the key, so its button picks the Desktop and leaves the Mac on the
   app, as before; with two stops or more its next press, a kind 47, goes back.
+- What kind of Mac it is (2026-12-25), once a public build carries it: `kind` in kind 18's `MacInfo`, one of MacKind's words
+  ("macmini", "macbookair", "macbookpro", "macbookneo", "macbook", "imac", "macstudio", "macpro"), left out by a Mac that
+  cannot tell. The words are never renamed; a kind of later years is a later word. An older device skips the key; an older
+  Mac says none, and a device then draws no particular Mac. A device keeps the word with a paired Mac under kind 18's own
+  rule (signed by the key of this very connection), only as 1 to 24 small letters and digits, known to it or not.
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.
