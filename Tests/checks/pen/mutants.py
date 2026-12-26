@@ -51,7 +51,7 @@ MUTANTS = [
     ("a leave posted when out of range", TABLET, "        if inProximity { inProximity = false; posts.append(.leave) }\n        owner = nil\n        hovering = false\n        return posts",
      "        inProximity = false; posts.append(.leave)\n        owner = nil\n        hovering = false\n        return posts"),
     # Devices
-    ("another device's pen draws over the stroke", TABLET, "        if tipDown, let owner, owner != device { return [] }\n", ""),
+    ("another device's pen draws over the stroke", TABLET, "        if isAnothers(than: device) { return [] }\n", ""),
     ("another device's leave lets go", TABLET, "            guard owner == nil || owner == device else { return [] }   // another device's pen is still here\n", ""),
     ("any device leaving lets go", TABLET, "        guard owner == device else { return [] }\n        return letGo()", "        return letGo()"),
     ("the host's end lets go of nothing", TABLET, "package mutating func releaseAll() -> [Post] { letGo() }", "package mutating func releaseAll() -> [Post] { [] }"),
