@@ -383,7 +383,7 @@ final class MenuMirror {
             return
         }
         guard let menuResult else {
-            if case .failure(.notTrusted)? = topResult { refuse(MenuRefusal.noAccessNote) } else { refuse(MenuRefusal.changedNote) }
+            if case .failure(.notTrusted)? = topResult { refuse(MenuRefusal.noAccessNote(.current)) } else { refuse(MenuRefusal.changedNote) }
             return
         }
         switch menuResult {
@@ -438,7 +438,7 @@ final class MenuMirror {
             publishTop()
             refuse(MenuRefusal.goneNote(label(t.app)))
         case .failure(.notTrusted):
-            refuse(MenuRefusal.noAccessNote)
+            refuse(MenuRefusal.noAccessNote(.current))
         case .failure(.noMenuBar), .failure(.failed):
             refuse(MenuRefusal.changedNote)
         }
@@ -560,7 +560,7 @@ final class MenuMirror {
         case .failure(.gone):
             targetGone()
         case .failure(.notTrusted):
-            setTop(TopLevel(titles: [], enabled: []), [], note: MenuRefusal.noAccessNote)
+            setTop(TopLevel(titles: [], enabled: []), [], note: MenuRefusal.noAccessNote(.current))
             untrusted = true
         case .failure(.noMenuBar):
             setTop(TopLevel(titles: [], enabled: []), [], note: nil)

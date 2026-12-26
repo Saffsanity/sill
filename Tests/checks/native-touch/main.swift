@@ -582,7 +582,7 @@ check(Top.after >= 0.05 && Top.after <= 0.1 && Top.pause > 0, "about 60 ms after
 
 // MARK: Touch Mode
 
-check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.native, .direct, .trackpad], "a third choice only with a Mac that has it, the first")
+check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.direct, .native, .trackpad], "a third choice only with a Mac that has it; Direct Touch, the default, first, then Native Touch (Noah, 2026-12-26)")
 check(TouchMode.stored("native") == .direct && TouchMode.stored("native", mac: 0) == .native, "Native Touch only with a Mac that has it")
 for mac in [nil, 0, 1, 2] { check(TouchMode.stored(nil, mac: mac) == .direct && TouchMode.stored("", mac: mac) == .direct, "never chosen: Direct Touch, also where the Mac has Native Touch (Noah, 2026-12-26)") }
 check(TouchMode.stored("native", mac: 2) == .native && TouchMode.stored("direct", mac: 2) == .direct && TouchMode.stored("trackpad", mac: 2) == .trackpad && TouchMode.stored("junk", mac: 2) == .direct, "what was chosen stays")
