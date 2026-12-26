@@ -40,3 +40,6 @@ The gate's first run (2026-12-25, 20:23, ed36888f7): 21 of 23 held, "a lock ends
   (`SessionLock.unlockedNow`), whoever is connected.
 - New, `live.py lock`: no device at all; the screen's lock by macOS's own road (a notify name of the test's), then another
   user's screen, each with a step under way that must end within a second.
+
+2026-12-26: the gate's test host has no icon in the menu bar any more (`AgentHost.isGate`): the gate runs on the Mac somebody
+works at, and showed a second Sill there for as long as it ran. Sill.app is unchanged by it.

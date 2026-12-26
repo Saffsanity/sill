@@ -28,10 +28,13 @@ enum AgentHost {
         AgentCommand(folder: folder, version: AppModel.version).run()
     }
 
+    /// TEST ONLY: this is the gate's own host (Scripts/agent-check), which has no icon in the menu bar.
+    static var isGate: Bool { CommandLine.arguments.contains("--synthetic") && folder != nil }
+
     /// The running Sill's end, nil where it takes no agents.
     @MainActor
     static func server(for model: AppModel) -> AgentServer? {
-        guard CommandLine.arguments.contains("--synthetic"), let folder else { return nil }
+        guard isGate, let folder else { return nil }
         let answer: AgentPolicy.Consent? = switch variable("SILL_TEST_AGENT_ANSWER") {
         case "allow": .allowed
         case "look": .lookOnly
