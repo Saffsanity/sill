@@ -6,19 +6,22 @@ SILL_TEST_AUDIO_ANSWER says; the device is a socket of this script's own that pl
   never   the first start is never answered, the picture's capture stops by itself at 4 s and is started again, and the
           device picks the Desktop again at 7 s: frames go on, one sound start in all for that connection, the log and the
           device's settings say why; a second device connects at 15 s, and the sound is asked for once more and comes.
-  late    the first start is answered after 4 s: said in the log, no sound from it, no second try.
+  late    the first start is answered after 4 s, a busy Mac: said in the log, no sound from it, tried again 10 s after it was
+          asked for, and the sound comes.
+  hung    the first start is answered after 14 s, as one that hung: said in the log, and not tried again.
+  switch  the first start is never answered, and the device turns Send Audio off and on: asked for once more, and it comes.
   refused the first start fails with an answer: tried again 10 s after, as before, and the sound comes.
   unlock  the Mac locked by another user and unlocked again: the picture is started before the sound is asked for.
 What this cannot show: macOS itself holding a picture's start behind a sound's. The exit status is the number of failed gates.
-usage: gate.py ROOT OUT [never|late|refused|unlock ...]"""
+usage: gate.py ROOT OUT [never|late|hung|switch|refused|unlock ...]"""
 import json, os, re, signal, socket, struct, subprocess, sys, threading, time
 
-ROOT, OUT, CASES = sys.argv[1], sys.argv[2], sys.argv[3:] or ["never", "late", "refused", "unlock"]
+ROOT, OUT, CASES = sys.argv[1], sys.argv[2], sys.argv[3:] or ["never", "late", "hung", "switch", "refused", "unlock"]
 os.makedirs(OUT, exist_ok=True)
 HOST = os.environ.get("SOUND_CHECK_HOST") or os.path.join(ROOT, ".build/release/SillHost")
 ENV = {"SILL_TEST_LOOPBACK": "1", "SILL_TEST_SOFTWARE_ENCODER": "1", "SILL_TEST_NO_ROUTER": "1", "SILL_TEST_NO_SCREEN": "1",
        "SILL_TEST_LOCK_IGNORE_MAC": "1"}
-FRAME, SETTINGS, AUDIO = 1, 16, 43
+FRAME, SETTINGS, CHANGE, AUDIO = 1, 16, 17, 43
 START = "Audio: a test tone"                 # printed as each start is asked for
 GAVE_UP = "Audio: macOS did not answer when Sill asked for the test tone (waited 2 s). Sound stays off until a device connects again"
 NOTE = "Couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again."
@@ -159,13 +162,48 @@ def late():
     try:
         d = Device(host.port, "sound-late")
         t0 = d.first(FRAME)
-        until(t0 + 14); d.close()
+        until(t0 + 15); d.close()
     finally:
         host.stop()
-    said = [line for _, line in host.lines if "Audio: macOS answered a sound start" in line]
+    said, starts = answered_late(host), host.times(START)
     gate("late: the late answer is in the log, once", len(said) == 1 and bool(re.search(r"answered a sound start 2(\.\d)? s late; that capture was stopped", said[0])), said)
-    gate("late: no sound from it, and one start in all", d.count(AUDIO, t0, t0 + 14) == 0 and len(host.times(START)) == 1, len(host.times(START)))
-    gate("late: frames go on", d.quiet(FRAME, t0, t0 + 14) < 1.5, d.quiet(FRAME, t0, t0 + 14))
+    gate("late: tried again 10 s after the first start, once", len(starts) == 2 and 9.9 < starts[1] - starts[0] < 11.5, [round(t - starts[0], 2) for t in starts])
+    gate("late: no sound from the first, and from the second it comes", d.count(AUDIO, t0, starts[-1]) == 0 and d.count(AUDIO, t0 + 12.5, t0 + 15) > 150,
+         (d.count(AUDIO, t0, starts[-1]), d.count(AUDIO, t0 + 12.5, t0 + 15)))
+    gate("late: the device's settings no longer say it is off", bool(d.notes) and d.notes[-1][1] is None, d.notes[-3:])
+    gate("late: frames go on", d.quiet(FRAME, t0, t0 + 15) < 1.5, d.quiet(FRAME, t0, t0 + 15))
+
+
+def answered_late(host): return [line for _, line in host.lines if "Audio: macOS answered a sound start" in line]
+
+
+def hung():
+    host = Host("hung", {"SILL_TEST_AUDIO_ANSWER": "14"})
+    try:
+        d = Device(host.port, "sound-hung")
+        t0 = d.first(FRAME)
+        until(t0 + 28); d.close()
+    finally:
+        host.stop()
+    said = answered_late(host)
+    gate("hung: the late answer is in the log, once", len(said) == 1 and bool(re.search(r"answered a sound start 12(\.\d)? s late; that capture was stopped", said[0])), said)
+    gate("hung: not tried again, and no sound", len(host.times(START)) == 1 and d.count(AUDIO, t0, t0 + 28) == 0, len(host.times(START)))
+    gate("hung: the device's settings still say why", bool(d.notes) and d.notes[-1][1] == NOTE, d.notes[-3:])
+
+
+def switch():
+    host = Host("switch", {"SILL_TEST_AUDIO_ANSWER": "never"})
+    try:
+        d = Device(host.port, "sound-switch")
+        t0 = d.first(FRAME)
+        until(t0 + 4); d.send(CHANGE, {"sendAudio": False, "token": 1})
+        until(t0 + 6); d.send(CHANGE, {"sendAudio": True, "token": 2}); on = time.time()
+        until(on + 4); d.close()
+    finally:
+        host.stop()
+    starts = host.times(START)
+    gate("switch: Send Audio off and on asks once more", len(starts) == 2 and 0 <= starts[1] - on < 1, [round(t - on, 2) for t in starts])
+    gate("switch: …and the sound comes", d.count(AUDIO, on + 1, on + 4) > 200, d.count(AUDIO, on + 1, on + 4))
 
 
 def refused():
@@ -211,7 +249,7 @@ def order(host, after):
             if t >= after and (line.startswith("Streaming ") or START in line)]
 
 
-for case in CASES: {"never": never, "late": late, "refused": refused, "unlock": unlock}[case]()
+for case in CASES: {"never": never, "late": late, "hung": hung, "switch": switch, "refused": refused, "unlock": unlock}[case]()
 for case in CASES:
     gate(f"{case}: the host never used the hardware encoder", "hardware HEVC" not in open(os.path.join(OUT, f"{case}.log")).read())
 print(f"{failures} gates failed")

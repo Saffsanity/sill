@@ -27,6 +27,7 @@ import SillAudio
 final class SyntheticAudio: AudioSource, @unchecked Sendable {   // its state is confined to `queue`
     var onPCM: ((PCMChunk) -> Void)?
     var onStopped: ((String) -> Void)?
+    var onAnsweredLate: ((TimeInterval) -> Void)?
 
     static let sampleRate = 48_000.0
 
@@ -135,7 +136,7 @@ final class SyntheticAudio: AudioSource, @unchecked Sendable {   // its state is
         if n <= answers.count, answers[n - 1] > 0 {
             let after = answers[n - 1]
             print("Test audio: start \(n) of the tone is answered \(after.isFinite ? "after \(Self.seconds(after)) s" : "never") (SILL_TEST_AUDIO_ANSWER).")
-            try await AudioStart.ask { answer in
+            try await AudioStart.ask(late: onAnsweredLate) { answer in
                 if after.isFinite { queue.asyncAfter(deadline: .now() + after) { answer(nil) } }
             } stopLate: {}
         }

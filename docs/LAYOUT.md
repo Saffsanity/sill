@@ -922,7 +922,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `audioFollow` and never during a select, 10 s after its start and up to 160 s
   apart while it keeps failing (`onRetry`, issue #365), but never after a start
   that macOS did not answer (`AudioStart`, #706) until another device that plays
-  sound connects; on `sill.audio` the
+  sound connects or Send Audio is turned off and on, unless macOS answers within
+  10 s more; on `sill.audio` the
   packetizer, the encoder, the epochs and the stamps; the status and kind 16's
   note; `prepare`, AAC-ELD's codec loaded once off `sill.audio` when Send Audio
   is on), `AudioCapture` (ScreenCaptureKit's audio-only stream of one app, on
@@ -1470,7 +1471,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
   app's seal over it, the slices), then removed; never in /Applications, never activated or run; ci.yml runs it with
   `--universal`. `Scripts/sound-check/` (`run.sh`, `gate.py`) is the loopback gate of a sound start that macOS
-  never answers (#706), four synthetic hosts. `Scripts/audio/` is the
+  never answers or answers late (#706), six synthetic hosts. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
   files with `main.swift`: fake frames, the test tone, both doors on

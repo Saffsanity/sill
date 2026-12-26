@@ -67,6 +67,13 @@ MUTANTS = [
     ("only the first device lifts it (#706)", "guard count > devices, leftOff else { return false }", "guard devices == 0, count > 0, leftOff else { return false }"),
     ("the count of devices never kept (#706)", "        defer { devices = count }\n", ""),
     ("said to be lifted when it was not left off (#706)", "guard count > devices, leftOff else { return false }", "guard count > devices else { return false }"),
+    ("a late answer never lifts it (#706)", "guard leftOff, behind <= Self.busy else { return false }", "guard leftOff, behind < 0 else { return false }"),
+    ("an answer after a hang lifts it (#706)", "guard leftOff, behind <= Self.busy else { return false }", "guard leftOff else { return false }"),
+    ("a late answer said to lift what was not left off (#706)", "guard leftOff, behind <= Self.busy else { return false }", "guard behind <= Self.busy else { return false }"),
+    ("a minute late is a busy Mac's (#706)", "static let busy: TimeInterval = 10", "static let busy: TimeInterval = 60"),
+    ("a late answer lifts nothing though it says so (#706)", "guard leftOff, behind <= Self.busy else { return false }\n        leftOff = false\n", "guard leftOff, behind <= Self.busy else { return false }\n"),
+    ("Send Audio turned on again lifts nothing (#706)", "        defer { leftOff = false }\n        return leftOff\n", "        return leftOff\n"),
+    ("Send Audio turned on always said to lift it (#706)", "        defer { leftOff = false }\n        return leftOff\n", "        leftOff = false\n        return true\n"),
     # PCMLayout
     ("big endian taken", "guard formatID == linearPCM, channels >= 1, flags & flagIsBigEndian == 0 else { return nil }", "guard formatID == linearPCM, channels >= 1 else { return nil }"),
     ("the interleaved flag read backwards", "interleaved: flags & flagIsNonInterleaved == 0)", "interleaved: flags & flagIsNonInterleaved != 0)"),

@@ -7,7 +7,7 @@ import Foundation
 // The packet size from the first chunk; the stamps against the anchors (±1 µs); the continuity
 // tolerance at a quarter chunk ± 0.1 ms, later and earlier; a whole chunk missing; a format change;
 // a segment ended with nothing flushed and nothing filled; each block out with the chunk that
-// completes it; AudioSourceRule's table; AudioNoAnswer (#706); PCMLayout's conversions; the first minute's tally.
+// completes it; AudioSourceRule's table; AudioNoAnswer (#706), a busy Mac's late answer; PCMLayout's conversions; the first minute's tally.
 var failures = 0
 var checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
@@ -306,6 +306,27 @@ do {
     check(!n.connected(devices: 1) && n.leftOff, "#706: one of the two leaves: left off")
     check(n.connected(devices: 2), "#706: …and one more connects: once more")
     check(!n.connected(devices: 3), "#706: nothing left off: nothing to lift")
+}
+do {
+    // A busy Mac: the answer comes, only late. Nothing hung, so the sound is not left off for the whole connection.
+    check(AudioNoAnswer.busy == 10, "#706: an answer up to 10 s late is a busy Mac's")
+    for (behind, lifts) in [(0.0, true), (0.3, true), (5.2, true), (10, true), (10.1, false), (56.6, false), (370.5, false)] {
+        var n = AudioNoAnswer()
+        check(!n.answeredLate(behind: behind) && !n.leftOff, "#706: nothing left off, an answer \(behind) s late: nothing to lift")
+        _ = n.connected(devices: 1)
+        n.startFailed(answered: false)
+        check(n.answeredLate(behind: behind) == lifts && n.leftOff == !lifts, "#706: answered \(behind) s late: \(lifts ? "tried again" : "left off")")
+        check(!n.answeredLate(behind: 1) || !lifts, "#706: …once")
+    }
+    // Lifted, the ladder has it: 10 s after the start that was slow, 20 s after the next one.
+    check(near(retryIn(failures: 1, now: 103.5) ?? -1, 6.5) && near(retryIn(failures: 2, now: 103.5) ?? -1, 16.5), "#706: then as after any start that failed")
+    // Send Audio turned off and on: the person asks.
+    var n = AudioNoAnswer()
+    check(!n.turnedOn() && !n.leftOff, "#706: Send Audio turned on, nothing left off: nothing to lift")
+    n.startFailed(answered: false)
+    check(n.turnedOn() && !n.leftOff, "#706: turned on again: asked for once more")
+    n.startFailed(answered: false)
+    check(n.leftOff && !n.connected(devices: 0) && n.leftOff, "#706: that one gets no answer either: left off again")
 }
 do {
     // The report's shape: a start with no answer, then pictures that stop and start, other windows, the retry's own time.

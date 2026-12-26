@@ -2155,8 +2155,9 @@ package final class StreamCoordinator {
         print("Settings: " + old.changes(to: next))
         // The sound's own stream's, not the pipeline's: at once when nothing is switching; inside a
         // select, `active`'s didSet follows once the picture has started. Turned on, the codec loads
-        // in the background, before the first chunk needs it.
-        if !old.sendAudio, next.sendAudio { audio.prepare() }
+        // in the background, before the first chunk needs it, and a sound left off after a start that macOS never answered
+        // may be asked for once more: the person asks.
+        if !old.sendAudio, next.sendAudio { audio.prepare(); audio.turnedOn() }
         if old.sendAudio != next.sendAudio, !switching { audioFollow() }
         // A Mac with no screen's switch (Settings › Virtual Display), Sill's display's alone, never the pipeline's.
         if old.headlessDisplay != next.headlessDisplay { headlessSwitched(on: next.headlessDisplay) }

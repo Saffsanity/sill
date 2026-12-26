@@ -22,6 +22,7 @@ import SillAudio
 final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     var onPCM: ((PCMChunk) -> Void)?
     var onStopped: ((String) -> Void)?
+    var onAnsweredLate: ((TimeInterval) -> Void)?
 
     private let filter: SCContentFilter
     /// The pipeline's `sill.audio`: the buffers, and the thrown-away picture.
@@ -64,7 +65,7 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         streamLock.withLock { current = stream }
         do {
-            try await AudioStart.ask { answer in stream.startCapture { answer($0) } } stopLate: { stream.stopCapture { _ in } }
+            try await AudioStart.ask(late: onAnsweredLate) { answer in stream.startCapture { answer($0) } } stopLate: { stream.stopCapture { _ in } }
         } catch {
             _ = take(stream)
             throw error

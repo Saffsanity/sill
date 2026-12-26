@@ -702,8 +702,9 @@ epoch counter, and what the coordinator and the server see of them.
 - **A start that macOS never answers (#706, 2026-12-26)** is the one failure of the sound that can reach the picture: in a
   report every picture's start waited in macOS's capture service behind a sound start that hung there. After one start
   with no answer in 2 s (`AudioStart`) the sound is left off (`AudioNoAnswer`): no retry, whatever is picked and however
-  often the picture stops, until another device that plays sound connects, which has one try. A start that fails with
-  an answer keeps the retry above. An answer that comes later is logged and its capture stopped. After an unlock the
+  often the picture stops, until another device that plays sound connects, or Send Audio is turned off and on, which has
+  one try. A start that fails with an answer keeps the retry above. An answer that comes later is logged and its capture
+  stopped; one at most 10 s late was a busy Mac's (`AudioNoAnswer.busy`), and the retry above goes on after it. After an unlock the
   picture is asked for first (`LockPolicy.pictureFirst`). This makes the black picture rarer; it does not end it: the
   first start can hang too, and only macOS can let go of it.
 - **Status:** `HostStatus.audio` (§4.8), and `audioNote` for kind 16.
