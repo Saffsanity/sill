@@ -109,6 +109,7 @@ final class GamepadLink {
                 seenChanged()
             }
             if combined != combiner.on {
+                if !combined, let slot = touchSlot, Int(slot) >= Gamepad.maxPads { touchLeavesFifth(slot) }
                 combiner.turn(combined, &coalescer)
                 PadLog.say("Combine Controllers \(combined ? "on" : "off")")
                 showPlayers()
@@ -137,7 +138,7 @@ final class GamepadLink {
                 return
             }
             if touchSlot == nil {
-                guard touchOn, let free = freeSlot() else { return }
+                guard touchOn, let free = GamepadPolicy.touchSlot(beside: Set(controllers.keys), combined: combiner.on) else { return }
                 touchSlot = free
                 combiner.attach(free)
                 seenChanged()
@@ -200,6 +201,14 @@ final class GamepadLink {
 
     private func freeSlot() -> UInt8? {
         (0..<UInt8(Gamepad.maxPads)).first { controllers[$0] == nil && $0 != touchSlot }
+    }
+
+    /// Combine Controllers goes off with the touch controller in the fifth slot, which is no player's: into a free one, or out of
+    /// use while four controllers are connected, as if it had come now.
+    private func touchLeavesFifth(_ slot: UInt8) {
+        touchSlot = freeSlot()
+        if let free = touchSlot { combiner.move(slot, to: free) } else { combiner.detach(slot, from: &coalescer) }
+        seenChanged()
     }
 
     /// A controller connected (PadReader).

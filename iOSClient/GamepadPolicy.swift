@@ -315,7 +315,7 @@ enum GamepadPolicy {
         }
         if touch, seen.touch == nil {
             rows.append(Row(id: Gamepad.maxPads, name: touchName, status: status(player: nil, together: false),
-                            detail: joins && seen.names.count < Gamepad.maxPads ? "Joins when Settings closes." : nil))
+                            detail: joins && touchSlot(beside: Set(seen.names.keys), combined: combined) != nil ? "Joins when Settings closes." : nil))
         }
         return rows + seen.unread.enumerated().map { Row(id: Gamepad.maxPads + 1 + $0.offset, name: $0.element, status: status(player: nil, together: false), detail: unread) }
     }
@@ -377,6 +377,13 @@ enum GamepadPolicy {
         "The Touch Controller and every controller connected to this \(device) are one player on \(mac); when this is off, each is its own player."
     }
 
+    /// The touch controller's slot beside `taken`, the connected controllers': the first of the four that is free. With all four
+    /// taken it has a fifth while they are combined, this device's own number and never the Mac's (`list` and `Combiner` send
+    /// `Gamepad.combinedSlot`): the Mac has room for the one player they are. Not combined there is none, and it is not in use.
+    static func touchSlot(beside taken: Set<UInt8>, combined: Bool) -> UInt8? {
+        (0..<UInt8(Gamepad.maxPads) + (combined ? 1 : 0)).first { !taken.contains($0) }
+    }
+
     /// The slot by which the Mac knows the controller in `slot`.
     static func macSlot(_ slot: UInt8, combined: Bool) -> UInt8 { combined ? Gamepad.combinedSlot : slot }
 
@@ -421,6 +428,13 @@ enum GamepadPolicy {
         mutating func detach(_ slot: UInt8, from c: inout Coalescer) {
             parts[slot] = nil
             if !on { c.detach(slot) } else if parts.isEmpty { c.detach(Gamepad.combinedSlot) } else if c.newest[Gamepad.combinedSlot] != nil { c.read(all) }
+        }
+
+        /// A controller's own number here changes while they are combined (`touchSlot`): the Mac's one player reads as before.
+        mutating func move(_ slot: UInt8, to new: UInt8) {
+            guard on, var state = parts.removeValue(forKey: slot) else { return }
+            state.slot = new
+            parts[new] = state
         }
 
         /// The switch: what every controller holds goes on under the slots the Mac now has.

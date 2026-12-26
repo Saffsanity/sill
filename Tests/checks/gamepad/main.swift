@@ -347,6 +347,10 @@ do {
     check(rows(one, combined: true, players: [0: 1]) == ["DualSense | Player 1", "Touch Controller | Not in use | Joins when Settings closes."], "Touch Controller just turned on")
     check(rows(one, joins: false) == ["DualSense | Not in use", "Touch Controller | Not in use"], "nor does it join a Mac that takes none")
     check(rows(G.Seen(names: [0: "A", 1: "B", 2: "C", 3: "D"])).last == "Touch Controller | Not in use", "nor with four there already")
+    check(rows(G.Seen(names: [0: "A", 1: "B", 2: "C", 3: "D"]), combined: true).last == "Touch Controller | Not in use | Joins when Settings closes.", "combined, it joins the four: they are one player")
+    check(rows(G.Seen(names: [0: "A", 1: "B", 2: "C", 3: "D", 4: "Touch Controller"], touch: 4), combined: true, players: [0: 2]).last == "Touch Controller | Player 2, combined", "and is that player")
+    check(G.touchSlot(beside: [], combined: false) == 0 && G.touchSlot(beside: [0, 2], combined: true) == 1 && G.touchSlot(beside: [0, 1, 2], combined: false) == 3, "the touch controller's slot: the first free")
+    check(G.touchSlot(beside: [0, 1, 2, 3], combined: false) == nil && G.touchSlot(beside: [0, 1, 2, 3], combined: true) == 4, "with four connected none, but combined a fifth of its own")
     check(rows(G.Seen(), touch: false).isEmpty && rows(G.Seen()) == ["Touch Controller | Not in use | Joins when Settings closes."], "none, nothing")
     check(G.status(player: 4, together: false) == "Player 4" && G.status(player: 9, together: true) == "Not in use" && G.status(player: .min, together: false) == "Not in use", "no player for a number that is none's")
 }
@@ -430,6 +434,23 @@ do {
     check(sent(16) == [PadState(slot: 0, held: .east)], "after a leave only what has reported since")
     m.attach(1)
     check(m.parts[1]?.held == .east, "attached twice: what it holds stays")
+    do {
+        // Four controllers and the touch controller, combined: a fifth's buttons are the one player's, and no message or list names its slot.
+        var m = G.Combiner(), c = G.Coalescer()
+        m.turn(true, &c)
+        for slot in 0...4 { m.attach(UInt8(slot)) }
+        m.read(PadState(slot: 4, held: .south), into: &c)
+        check(c.next(now: 1)?.pads == [PadState(slot: 0, held: .south)], "a fifth controller's button, combined: the one player's")
+        c.taken()
+        let five = G.list((0...4).map { PadList.Pad(slot: $0, kind: "xbox", name: "\($0)") }, combined: true)
+        check(five.pads?.map(\.slot) == [0] && PadList(payload: five.encoded()) == five, "one player in the list, as the Mac reads it")
+        // One of the four goes, and then Combine Controllers: into its place, still held.
+        m.detach(2, from: &c); _ = c.next(now: 2); c.taken()
+        m.move(4, to: 2)
+        check(c.next(now: 2.1) == nil && m.parts[2] == PadState(slot: 2, held: .south) && m.parts[4] == nil, "moved to a free slot: the Mac hears nothing of it")
+        m.turn(false, &c)
+        check(Set(c.newest.keys) == [0, 1, 2, 3] && c.newest[2]?.held == .south, "off: four players, each in a slot the Mac takes")
+    }
 
     // 2,000 lives of up to four controllers against the plain rule: what the Mac reads last is the union of what is held.
     var seed: UInt64 = 7
