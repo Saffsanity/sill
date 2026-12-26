@@ -4,8 +4,8 @@ import UIKit
 /// The bars' Menus button (docs/menu-bar-plan.md §7.5): the Mac's menus of the streamed app (the
 /// Desktop's: the frontmost app's) as a pull-down, whenever the Mac sent menus
 /// (`MacMenuState.hasMenus`): in the landscape bar and an iPad's portrait window bar right after the
-/// thumbnails, where the bar holds it and still a whole thumbnail (`fits`; a narrower window, a
-/// Slide Over, leaves it out), and on a phone held upright at the end of the thumbnails' row
+/// thumbnails, which give way to it in a narrow window (DuoPosture.barRoom), and on a phone held
+/// upright at the end of the thumbnails' row
 /// (`PhonePortraitLayout.menus`). The iPad's own menu bar shows the same menus on iPadOS 26
 /// (SillAppDelegate); this is the way in everywhere else, on iPhone, on the Duo's outer display,
 /// before iPadOS 26, and with the bar hidden.
@@ -22,7 +22,7 @@ struct MacMenuButton: View {
     var radius: CGFloat = 16
     var iconSize: CGFloat = 22
     var spacing: CGFloat = 4
-    /// On the phone, the symbol in a box this tall, as row 1's buttons draw theirs.
+    /// The symbol in a box this tall, as the bar's other buttons draw theirs, so the words are level.
     var iconBox: CGFloat? = nil
     /// Opening the pull-down puts the drawer, the Settings panel and a thumbnail's lights away: one
     /// thing open at a time. (While the Aa ruler is open the button is faded out and takes no touch.)
@@ -50,6 +50,7 @@ struct MacMenuButton: View {
                 Text("Menus")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(open ? Palette.accent : Palette.barLabel)
+                    .lineLimit(1)
             }
         }
         .allowsHitTesting(false)
@@ -61,15 +62,6 @@ struct MacMenuButton: View {
         // The first-run tour's bar card lights it wherever it is drawn, and only then (TourPolicy):
         // nothing drawn, nothing hit-tested.
         .tourTarget(.menus)
-    }
-
-    /// Whether a bar holds the Menus button beside its other buttons and still one whole thumbnail
-    /// (the strip pads its thumbnails 8 pt at each end): `width` is the bar's row less its side
-    /// padding, `buttons` its buttons with Menus, and there is one gap between every two of its parts
-    /// (the strip one of them). Narrower, the bar would push its last buttons off the window (a
-    /// Slide Over, 320 pt), so the button is left out: the iPad's menu bar has the menus on iPadOS 26.
-    static func fits(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
-        DuoPosture.barHolds(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
     }
 }
 

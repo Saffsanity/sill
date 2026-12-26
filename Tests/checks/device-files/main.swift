@@ -219,6 +219,9 @@ final class Device {
     private var did: [SyncNotices.Event] = []
     private var moved: [SyncNotices.Moving?] = []
     private var rests = 0
+    /// What the Settings line goes by (DeviceFiles.SyncStatus), the newest.
+    private var status: DeviceFiles.SyncStatus?
+    var syncStatus: DeviceFiles.SyncStatus? { lock.lock(); defer { lock.unlock() }; return status }
     private var readers: [MessageReader] = []
     var connection: NWConnection!
     /// This device's Documents and its staging folder (DeviceInbox), in the check's scratch folder.
@@ -237,6 +240,7 @@ final class Device {
         if sync == nil { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini")) }
         files.onSnapshot = { [weak self] s in self?.record(s) }
         files.onIncoming = { [weak self] s in self?.recordIn(s) }
+        files.onSync = { [weak self] s in self?.keep { $0.status = s } }
         files.onSyncEvents = { [weak self] e in self?.keep { $0.did += e } }
         files.onSyncMoving = { [weak self] m in self?.keep { $0.moved.append(m) } }
         files.onSyncSettled = { [weak self] in self?.keep { $0.rests += 1 } }
@@ -786,6 +790,46 @@ do {
     dev.forgetEvents()
     put(macSync, "notes.txt", "anew")
     check(waitFor(60) { there(devSync, "notes.txt") && !dev.events.isEmpty } && dev.events == [E(.added, "notes.txt")], "and added anew, said so: \(dev.events)")
+    dev.stop(); mac.stop()
+}
+
+// MARK: - What one side cannot read is never taken as emptied: the other side keeps its files (the review of 2026-12-21)
+
+do {
+    let mac = Mac("unreadable-folder")
+    mac.folders = true
+    let macSync = scratch.appendingPathComponent("unread-mac", isDirectory: true), devSync = scratch.appendingPathComponent("unread-dev", isDirectory: true)
+    mac.sync = macSync
+    func put(_ root: URL, _ path: String, _ text: String) {
+        let url = root.appendingPathComponent(path)
+        try! fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! Data(text.utf8).write(to: url)
+    }
+    func there(_ root: URL, _ path: String) -> Bool { fm.fileExists(atPath: root.appendingPathComponent(path).path) }
+    func shut(_ root: URL, _ path: String, _ mode: mode_t) { chmod(root.appendingPathComponent(path).path, mode) }
+    put(macSync, "Trip/a.txt", "a"); put(macSync, "Trip/b.txt", "b"); put(macSync, "top.txt", "top")
+    let dev = Device(mac, sync: devSync, depth: SyncPaths.maxDepth)
+    check(waitFor(60) { there(devSync, "Trip/a.txt") && there(devSync, "Trip/b.txt") && there(devSync, "top.txt") && dev.settled > 0 }, "in step: \(listing(devSync))")
+    for macs in [true, false] {
+        let mine = macs ? macSync : devSync, other = macs ? devSync : macSync, side = macs ? "the Mac's" : "the device's"
+        // A folder inside it: a file made beside it shows that the rounds go on without it.
+        dev.forgetEvents()
+        shut(mine, "Trip", 0o000)
+        put(mine, "beside-\(macs).txt", "x")
+        check(waitFor(60) { there(other, "beside-\(macs).txt") && dev.syncStatus?.unread == 1 && dev.syncStatus?.running == false },
+              "\(side) folder unreadable: the rest syncs, and the line counts it: \(String(describing: dev.syncStatus))")
+        check(there(other, "Trip/a.txt") && there(other, "Trip/b.txt") && !dev.events.contains { $0.what == .deleted }, "\(side) folder unreadable: its files stay on the other side: \(dev.events)")
+        shut(mine, "Trip", 0o755)
+        put(mine, "Trip/c-\(macs).txt", "c")
+        check(waitFor(60) { there(other, "Trip/c-\(macs).txt") && dev.syncStatus?.unread == 0 }, "\(side) folder readable again: it syncs on: \(listing(other))")
+        // The Sill Folder itself.
+        let rested = dev.settled
+        shut(mine, "", 0o000)
+        check(waitFor(60) { macs ? dev.syncStatus?.refusal == "cantRead" : dev.syncStatus?.unreadable == true } && dev.settled == rested,
+              "\(side) Sill Folder unreadable: said, nothing synced: \(String(describing: dev.syncStatus))")
+        shut(mine, "", 0o755)
+        check(["top.txt", "Trip/a.txt", "Trip/b.txt", "Trip/c-\(macs).txt"].allSatisfy { there(other, $0) && there(mine, $0) }, "…and every file is on both sides")
+    }
     dev.stop(); mac.stop()
 }
 

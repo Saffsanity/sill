@@ -12,7 +12,7 @@ random stalls (on 2026-09-26, ext120 on the base build ran at 7-120 fps from run
 clock, 119-120 fps and 8.6 drops a minute every time, the figure the plan's critique measured).
 
 usage: bottleneck.py --listen PORT --to HOST:PORT --rate-mbps R --delay-ms D [--queue-bytes Q]
-                     [--rate-at T:R,T:R...] [--blackhole-at T]
+                     [--rate-at T:R,T:R...] [--blackhole-at T] [--tell]
   --rate-mbps R     downlink (host → device) bottleneck rate
   --delay-ms D      round trip added: D/2 each way
   --queue-bytes Q   the bottleneck's buffer (a cellular cell's per-device queue); the relay stops
@@ -22,8 +22,14 @@ usage: bottleneck.py --listen PORT --to HOST:PORT --rate-mbps R --delay-ms D [--
   --blackhole-at T  from T seconds after the relay started nothing crosses either way, and nothing is
                     closed (a path gone dead both ways; sillrelay.py's --blackhole-after, from the
                     relay's start instead of each connection's)
+  --tell            keep in the file $PACING_HIDDEN (8 bytes, little-endian) how many of the host's bytes the
+                    device has not acknowledged: those the relay took and holds, and those that arrived less
+                    than D/2 ago. The host's TCP ends at the relay, which acknowledges at once; the harness's
+                    copy of StreamServer adds this to TCP's own count (instrument.py), so the path is one whose
+                    TCP ends at the device, as a VPN's is (with a queue no byte waits in front of: --queue-bytes
+                    8000000)
 The uplink (device → host) is only delayed. Prints one line per connection and per rate change."""
-import asyncio, socket, sys, time
+import asyncio, os, socket, struct, sys, time
 from collections import deque
 
 def opt(name, default=None):
@@ -39,6 +45,15 @@ HALF = float(opt("--delay-ms", "70")) / 2000.0
 QUEUE = int(opt("--queue-bytes", "262144"))
 SCHEDULE = [(float(t), float(r)) for t, r in (p.split(":") for p in opt("--rate-at", "").split(",") if p)]
 BLACKHOLE = float(opt("--blackhole-at", "-1"))
+TELL = open(os.environ["PACING_HIDDEN"], "r+b", buffering=0) if "--tell" in sys.argv else None
+HELD = 0
+
+def held(n):
+    """`n` more of the host's bytes the device has not acknowledged (fewer, when negative)."""
+    global HELD
+    if TELL is None: return
+    HELD += n
+    TELL.seek(0); TELL.write(struct.pack("<q", HELD))
 T0 = time.monotonic()
 
 def blackholed():
@@ -91,6 +106,7 @@ async def handle(dev_reader, dev_writer):
                 while blackholed(): await asyncio.sleep(0.1)     # nothing more is taken from the host
                 data = await host_reader.read(16384)
                 if not data: break
+                held(len(data))
                 queue.append(data); queued[0] += len(data); data_ready.set()
         except (ConnectionError, OSError):
             pass
@@ -130,6 +146,7 @@ async def handle(dev_reader, dev_writer):
             if not chunk: break
             try:
                 dev_writer.write(chunk); await dev_writer.drain(); stats["down"] += len(chunk)
+                asyncio.get_running_loop().call_later(HALF, held, -len(chunk))
             except (ConnectionError, OSError):
                 break
         done.set()
