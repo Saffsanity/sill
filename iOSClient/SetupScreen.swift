@@ -342,7 +342,7 @@ struct SetupScreen: View {
                         Color.black
                         LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: longer ? 36 : 8)
                     }
-                    .padding(.horizontal, -60)
+                    .padding(.horizontal, -l.spills)
                     .padding(.top, -46)
                     .padding(.bottom, -8)
                 }

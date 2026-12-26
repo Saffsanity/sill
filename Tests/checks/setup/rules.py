@@ -90,6 +90,7 @@ words = screen[screen.find("    private func words(_ l: SetupLayout, _ fit"):scr
 rule(words.rstrip().endswith("        .fixedSize(horizontal: false, vertical: true)\n    }"), "with the largest text a page scrolls: its words are never pressed into the room, one over the other", "SetupScreen.words")
 rule("Balanced(least: Balanced.widest(title, size: titleSize * min(titleScale, 1.8)))" in screen and "var low = min(width, max(width / 2, least)), high = width" in screen,
      "a title is balanced between its words, never inside one", "SetupScreen.Balanced")
+rule(".padding(.horizontal, -l.spills)" in column, "what scrolls shows as far as the picture reaches", "SetupScreen.column")
 mac = screen[screen.find("    private func macRow("):screen.find("    // MARK: The line under the choices")]
 rule("let under = typeSize.isAccessibilitySize" in mac and "under ? AnyLayout(VStackLayout" in mac, "and Find your Mac's button goes under its words", "SetupScreen.macRow")
 parts = screen[screen.find("private struct PageParts: Layout {"):]
