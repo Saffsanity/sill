@@ -2964,6 +2964,9 @@ struct BarMetrics {
     static func iconBox(symbol: CGFloat) -> CGFloat { symbol + 1 }
     /// The symbols' size in every landscape bar.
     static let icon: CGFloat = 22
+    /// How far a label may shrink to stay whole in its button. English fits at its own size; German's Einstellungen is 72 points
+    /// at 11 and has 52 on the narrowest button (0.85 cut it off on the open Duo, 2026-12-26).
+    static let labelShrink: CGFloat = 0.7
 
     static let regular = BarMetrics(height: 86, padding: 22, gap: 12,
                                     buttonWidth: 66, buttonHeight: 66, buttonSpacing: 4,
@@ -3127,7 +3130,7 @@ private struct TopBar: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(open ? Palette.accent : Palette.barLabel)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(BarMetrics.labelShrink)
                     .padding(.horizontal, 2)
             }
         }
@@ -3311,6 +3314,9 @@ struct TextScaleControl: View {
             Text(TextScale.title(at: position))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Palette.barLabel)
+                .lineLimit(1)
+                .minimumScaleFactor(BarMetrics.labelShrink)
+                .padding(.horizontal, 2)
         }
         .opacity(available ? 1 : Self.unavailableOpacity)     // dimmed: Aa sizes a window, and none streams
         .frame(width: width, height: height)

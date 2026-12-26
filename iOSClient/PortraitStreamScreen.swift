@@ -908,7 +908,7 @@ struct PortraitStreamScreen: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(open ? Palette.accent : Palette.barLabel)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(BarMetrics.labelShrink)
                 }
             }
             .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
@@ -925,7 +925,7 @@ struct PortraitStreamScreen: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(open ? Palette.accent : Palette.barLabel)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(BarMetrics.labelShrink)
                         .padding(.horizontal, 2)
                 }
             }
