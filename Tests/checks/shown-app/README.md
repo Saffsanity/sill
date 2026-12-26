@@ -1,0 +1,5 @@
+# `shown-app`
+
+**Checks:** the app a window is listed under on a device (Noah, 2026-12-25: Steam's windows were called "Steam Helper", beside a blank icon). A window of a helper, a process with no place in the Dock whose bundle lies inside an application's, is that application's: Steam's real paths and Info.plist values, a helper of a browser, a helper inside an app inside an app (the nearest). Itself stays: an app in no other's bundle, an app of its own inside another's (Simulator in Xcode), a helper inside a framework, a service or a bundle with no name or identifier alone, and one inside macOS's own interface. Then which running process is the app (Steam's game overlay has Steam's own identifier), which processes are asked for its windows and in what order, and which copy is opened again (Steam runs from a directory with no ".app", which macOS calls corrupt). 20,000 random paths against a second reading of the rule. That the window list, its icons and the picks of an app go by these is read from the repository.
+
+**Compiles:** `Sources/SillHost/ShownApp.swift` (mutated) with `CatalogWindows.swift` and `MacSpaces.swift` (`module.txt`)
