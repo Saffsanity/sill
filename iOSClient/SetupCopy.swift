@@ -129,6 +129,17 @@ enum SetupCopy {
         static let tour = "When your Mac’s picture first shows, a short tour points out the controls."
     }
 
+    // MARK: A Mac that kept its own desktops
+
+    /// Once, on the first connection after the tour, only where A Virtual Desktop was picked and somebody had chosen none at that Mac.
+    enum Kept {
+        static func title(mac: String) -> String { "\(mac.isEmpty ? "Your Mac" : mac) kept its own setting" }
+        static func body(device: String) -> String {
+            "Someone already chose the desktops there, so this \(device) has no extra one. To add it, turn on Virtual Desktop in Settings."
+        }
+        static let close = "Close"
+    }
+
     // MARK: The pictures, for VoiceOver
 
     static func picture(_ page: SetupPage, _ picks: SetupPicks, device: String) -> String {

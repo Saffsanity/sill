@@ -1189,6 +1189,7 @@ def describe(d):
     away = d.get("away"); link = d.get("link")
     vds = "-" if st.get("virtualDesktop") is None else b(st.get("virtualDesktop"))      # "-": a host before 2b
     if st.get("virtualDesktopApps") is not None: vds = f"{vds},apps:{b(st.get('virtualDesktopApps'))}"   # Open Apps on it (2026-11-29)
+    if d.get("unchosen") is not None: vds = f"{vds},unchosen:{'+'.join(d['unchosen']) or 'none'}"   # what nobody chose there (SetupCarry)
     vstate = d.get("virtualDesktopState")
     dash = lambda x: "-" if x is None else x
     extra = "" if st.get("fillPicture") is None else f" fill={b(st.get('fillPicture'))}"   # Fill the Picture (#518); nothing from a host before it

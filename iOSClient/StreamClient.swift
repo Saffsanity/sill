@@ -251,6 +251,12 @@ final class StreamClient: ObservableObject {
     /// when a list within the spacing still says nothing streams after this device's own request.
     /// Cancelled by the next automatic request (its spacing is over) and at a session's end or move.
     private var desktopRecheck: DispatchWorkItem?
+    /// What the first-time setup picked for this Mac (StreamClient+Setup): sent on this connection; the Desktop's first ask held for
+    /// it, and its release; and the notice that this Mac kept a choice of its own. Main thread.
+    var setupSent = false
+    var setupHoldsDesktop = false
+    var setupRelease: DispatchWorkItem?
+    @Published var setupKept = false
     /// DEBUG `-SillNoAutoDesktop 1`: the device never picks the Desktop by itself, so a live gate's
     /// session streams nothing and no host encodes (a test host's software encoder included) while
     /// it runs. Always false in a Release build.
@@ -3748,6 +3754,7 @@ final class StreamClient: ObservableObject {
         status = "Connected to \(hostName)"
         soundAcrossMove = macHasSound
         settings.reset()
+        resetSetupCarry()
         hdrNotice = HDRNotice()
         settingsProblem = nil
         settingsExpiry?.cancel()
@@ -4902,6 +4909,7 @@ final class StreamClient: ObservableObject {
         lastKeyframeAskAt = nil
         // Nothing of a Mac's settings outlives its connection: the next one sends them afresh.
         settings.reset()
+        resetSetupCarry()
         hdrNotice = HDRNotice()
         soundAcrossMove = nil
         settingsProblem = nil
@@ -5083,9 +5091,17 @@ final class StreamClient: ObservableObject {
         desktopRecheck?.cancel()
         desktopRecheck = nil
         lastAutoDesktop = Date()
+        choicesAtLastAuto = choicesSent
+        guard !holdsDesktopForSetup() else { return }
+        requestDesktopHeld()
+    }
+
+    /// The ask itself, at once or once a new person's answer has gone to the Mac (StreamClient+Setup).
+    func requestDesktopHeld() {
         request(.desktop)
         choicesAtLastAuto = choicesSent
     }
+    var choicesMade: Int { choicesSent }
 
     /// One re-check when the spacing ends (DiscoveryPolicy's `askIn`): a list within it still said
     /// nothing streams after this device's own Desktop request (on 2026-10-28 the Mac could not start
@@ -6337,7 +6353,8 @@ final class StreamClient: ObservableObject {
 extension StreamClient {
     /// A control's action: its field set to an absolute value. Sends only what changes what is
     /// shown, and nothing before this connection's first state (an older Mac never sends one).
-    /// Nothing else ever sends a change: not a connect, not a broadcast, not an `onChange`. Main thread.
+    /// Nothing else ever sends a change: not a connect, not a broadcast, not an `onChange`; but once for each Mac what a new
+    /// person picked before it (StreamClient+Setup), which is marked as that. Main thread.
     func changeSettings(_ change: HostSettingsChange) {
         noteAction()
         // The move home carries a session whose remote connection went (`rescue`): a pick now was
@@ -6351,6 +6368,12 @@ extension StreamClient {
         #if DEBUG
         if connection == nil { mockAnswer(out) }
         #endif
+    }
+
+    /// The next change's token, for one that is no control's (StreamClient+Setup): the ledger holds nothing for it.
+    func takeSettingsToken() -> Int {
+        defer { settingsToken += 1 }
+        return settingsToken
     }
 
     /// A state from the Mac: a broadcast, or the answer to one of this device's picks. Main thread.
@@ -6371,6 +6394,7 @@ extension StreamClient {
         if !refused.isEmpty { settingsRefusals += 1 }
         scheduleSettingsExpiry()
         rememberDirectWireless(state)
+        carrySetup(state)
         updateFilesContext()
         // Bring Windows to the Desktop starts as the Mac's Open Apps on the Virtual Desktop was, the first time a Mac says it
         // (DesktopPick.seed): off where the person had turned that off.

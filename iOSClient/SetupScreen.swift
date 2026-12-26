@@ -1065,6 +1065,45 @@ struct SetupGlyph: View {
     }
 }
 
+// MARK: - A Mac that kept its own desktops
+
+/// The notice when this Mac kept a choice made there over the one picked in the setup (SetupCarry's `notice`): said once, after the
+/// tour, and closed by the person alone. It looks as HDRNoticeCard and stands where that does (StreamScreen).
+struct SetupKeptCard: View {
+    let mac: String
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(SetupCopy.Kept.title(mac: mac)).fontWeight(.semibold).foregroundStyle(Palette.text)
+            Text(SetupCopy.Kept.body(device: StreamClient.deviceWord)).foregroundStyle(Palette.barLabel)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.trailing, 32)         // clear of the X, which reaches past the title's line
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .font(.footnote)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 15)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bar.opacity(0.95)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .overlay(alignment: .topTrailing) {
+            Button(action: close) {
+                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Palette.barLabel)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Palette.control))
+                    .frame(width: 44, height: 44)           // a finger's room around it
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SetupCopy.Kept.close)
+        }
+        .shadow(color: .black.opacity(0.5), radius: 15, y: 8)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .contain)
+    }
+}
+
 // MARK: - The harness
 
 /// The setup's launch arguments, DEBUG only (docs/BUILD-AND-RUN.md):
@@ -1075,6 +1114,7 @@ struct SetupGlyph: View {
 ///   stopped where the mockup's stills have it (`SetupScene.photo`), the lights standing.
 /// - `-SillSetupLook light|dark`; `-SillSetupCamera 1`: Around the Camera's page on a device without it.
 /// - `-SillSetupPress '<s> go|skip|back; …'`: a stand-in for a finger, each so many seconds after the setup came.
+/// - `-SillSetupKept 1`, on the mock's stream: the notice that the Mac kept its own desktops.
 /// On the harness's screen nothing is stored and iOS is asked for nothing; the console says what would be.
 enum SetupHarness {
     struct Asked {

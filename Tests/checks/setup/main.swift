@@ -32,16 +32,16 @@ check("the key and its numbers", P.key == "Sill.setup" && P.owed == 0 && P.versi
 
 let seven: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .icon, .camera, .find]
 let six: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .icon, .find]
-check("seven where the camera has a style", P.pages(icon: true, camera: true, again: false) == seven)
-check("six elsewhere", P.pages(icon: true, camera: false, again: false) == six)
+check("without the desktop's, seven where the camera has a style and six elsewhere", P.pages(icon: true, camera: true, desktop: false, again: false) == seven
+      && P.pages(icon: true, camera: false, desktop: false, again: false) == six)
 let eight: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .desktop, .icon, .camera, .find]
-check("the Desktop page fifth of eight, once a Mac takes it; hidden until then", P.pages(icon: true, camera: true, desktop: true, again: false) == eight
-      && P.pages(icon: true, camera: true, again: false).contains(.desktop) == P.desktopOffered && !P.desktopOffered)
+check("the Desktop page fifth of eight; seven where the camera has no style", P.desktopOffered && P.pages(icon: true, camera: true, again: false) == eight
+      && P.pages(icon: true, camera: false, again: false) == eight.filter { $0 != .camera })
 check("never in a run from Settings, which has the switch", !P.pages(icon: true, camera: true, desktop: true, again: true).contains(.desktop))
 check("its answer is kept on this device", P.desktopKey == "Sill.setupDesktop")
 check("from Settings: no Welcome, no Find your Mac", P.pages(icon: true, camera: true, again: true) == [.touch, .keyboard, .sound, .icon, .camera]
       && P.pages(icon: true, camera: false, again: true) == [.touch, .keyboard, .sound, .icon])
-check("no icon page where iOS cannot change it", P.pages(icon: false, camera: false, again: false) == [.welcome, .touch, .keyboard, .sound, .find])
+check("no icon page where iOS cannot change it", P.pages(icon: false, camera: false, again: false) == [.welcome, .touch, .keyboard, .sound, .desktop, .find])
 check("the pages change under a page that stays: it stays", seven.allSatisfy { P.settled($0, in: seven) == $0 } && P.settled(.find, in: six) == .find)
 check("the camera's page goes under it: the icon's", P.settled(.camera, in: six) == .icon)
 check("both go: the sound's", P.settled(.camera, in: [.welcome, .touch, .keyboard, .sound, .find]) == .sound)
@@ -142,6 +142,8 @@ for d in ["iPhone", "iPad"] {
                                                       note: "It shows first. Tap Desktop again for your Mac’s screens. All your devices can use it.")
           && C.desktop(own: false, device: d) == .init(name: "Just Your Mac’s Screens", sentence: "What’s on your Mac, made smaller to fit.", note: "Tap Desktop to see them.")
           && C.desktopWaits == "Your Mac takes this when you first connect.")
+    check("a Mac that kept its own desktops, on an \(d)", C.Kept.title(mac: "MacBook Pro") == "MacBook Pro kept its own setting" && C.Kept.title(mac: "") == "Your Mac kept its own setting" && C.Kept.close == "Close"
+          && C.Kept.body(device: d) == "Someone already chose the desktops there, so this \(d) has no extra one. To add it, turn on Virtual Desktop in Settings.")
     check("Welcome's words on an \(d)", C.body(.welcome, device: d) == "Your Mac’s windows, on this \(d). A few choices first. They take about a minute, and you can change each one later in Settings.")
     check("the sound's on an \(d)", C.sound(muted: false, device: d) == .init(name: "Play It Here", sentence: "You hear what you stream on this \(d).", note: "Your Mac keeps playing it too. Sound from your Mac is in beta.")
           && C.sound(muted: true, device: d) == .init(name: "Keep It Quiet", sentence: "Only your Mac plays it.", note: "This turns on Mute for this \(d) alone."))
@@ -184,7 +186,7 @@ check("VoiceOver's step, and a card's words", C.step(2, of: 7) == "Step 2 of 7" 
       && C.touch(.direct).spoken == "Direct Touch, Recommended. Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.")
 /// Every sentence there is, for what holds of all.
 func sentences(_ d: String) -> [String] {
-    var all = eight.map { C.title($0, device: d) } + eight.compactMap { C.body($0, device: d) } + [C.desktopWaits,C.settingsTitle, C.settingsHint(device: d), C.settingsFootnote(device: d), C.Mac.sentence, C.Mac.tour, C.Mac.send]
+    var all = eight.map { C.title($0, device: d) } + eight.compactMap { C.body($0, device: d) } + [C.desktopWaits, C.Kept.title(mac: ""), C.Kept.body(device: d),C.settingsTitle, C.settingsHint(device: d), C.settingsFootnote(device: d), C.Mac.sentence, C.Mac.tour, C.Mac.send]
     for c in C.touchOrder.map(C.touch) + [true, false].map(C.keyboard) + [true, false].map({ C.sound(muted: $0, device: d) }) + [true, false].map({ C.desktop(own: $0, device: d) }) { all += [c.name, c.sentence, c.note, c.spoken] }
     all += AppIconChoice.allCases.map(iconLine) + CameraCorner.order.map(C.cameraNote)
     for page in eight {

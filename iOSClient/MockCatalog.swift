@@ -882,6 +882,7 @@ enum MockCatalog {
         }
         client.settings = ledger
         client.hdrNotice.heard(ledger.host?.hdr)
+        client.setupKept = defaults.bool(forKey: "SillSetupKept")
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 

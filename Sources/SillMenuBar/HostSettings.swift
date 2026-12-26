@@ -99,6 +99,7 @@ final class HostSettings {
         didSet {
             guard config != oldValue else { return }
             save(changedFrom: oldValue)
+            readUnchosen()
             onChange?()
         }
     }
@@ -121,6 +122,22 @@ final class HostSettings {
     func answerDirectHint(turnOff: Bool) {
         directUse.answered = true
         if turnOff { config.directWireless = false }
+    }
+
+    /// The settings nobody has chosen on this Mac, of those a new person may pick on their device first (SetupCarry, kind 16's
+    /// `unchosen`): what the app itself never saved, so neither a registered default nor a launch argument counts as a choice.
+    private(set) var unchosen: [String] = SetupCarry.carried
+    /// Read again after each save.
+    private func readUnchosen() {
+        let domain = defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName) ?? [:]
+        let now = SetupCarry.unchosen(saved: Set(domain.keys))
+        if now != unchosen { unchosen = now }
+    }
+    /// A new person's answer from their device, taken: saved as the choice it is before `config` takes it, since `save` writes only
+    /// what changed, and an answer that is the default would leave no mark and the next device could turn it round.
+    func choose(firstSetup change: HostSettingsChange) {
+        if let v = change.virtualDesktop { defaults.set(v, forKey: Key.virtualDesktop) }
+        readUnchosen()
     }
 
     /// Called after `config` changed and was saved, on the main actor, before the assignment returns.
@@ -467,6 +484,7 @@ final class HostSettings {
         // Saved by a later Sill for Mac in a form this one cannot read: none known, as on a Mac that has seen no device.
         knownDevices = defaults.data(forKey: Key.virtualDesktopDevices)
             .flatMap { try? JSONDecoder().decode([VirtualDesktopBudget.Device].self, from: $0) } ?? []
+        readUnchosen()
     }
 
     /// Writes only the keys that changed, so a launch-argument override of another key is not

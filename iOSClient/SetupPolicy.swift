@@ -45,9 +45,9 @@ enum SetupPolicy {
 
     // MARK: The pages
 
-    /// The Desktop page asks for a setting of the Mac's, which waits on this device until a Mac takes it. No Mac can yet, so the
-    /// page is hidden (the harness alone shows it, `-SillSetup desktop`); it comes with the Mac's side of it.
-    static let desktopOffered = false
+    /// The Desktop page asks for a setting of the Mac's, which waits on this device until a Mac takes it (SetupCarry,
+    /// StreamClient+Setup). `false` hides the page but in the harness.
+    static let desktopOffered = true
     /// Its answer, kept on this device (UserDefaults, a Bool): true for A Virtual Desktop, false for Just Your Mac’s Screens; nothing
     /// after Not Now. It stays there once a Mac took it: a Mac paired later is asked the same.
     static let desktopKey = "Sill.setupDesktop"

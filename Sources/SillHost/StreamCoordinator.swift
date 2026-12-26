@@ -929,6 +929,9 @@ package final class StreamCoordinator {
         let vdHook = VirtualDesktopLife.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                  stops: displaysHook.stops != nil, wait: config.virtualDesktopWait.seconds)
         testVirtualDesktop = vdHook.on
+        let testHostNow = DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks)
+        testUnchosen = testHostNow ? env["SILL_TEST_UNCHOSEN"].map { Set($0.split(separator: ",").map(String.init)) } : nil
+        if let testUnchosen { print("TEST ONLY: nobody chose \(testUnchosen.isEmpty ? "nothing" : testUnchosen.sorted().joined(separator: ", ")) here (SILL_TEST_UNCHOSEN).") }
         let hdrHook = HDRPolicy.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks))
         testHDR = hdrHook.on
         testHDRSteps = hdrHook.steps
@@ -1992,6 +1995,12 @@ package final class StreamCoordinator {
     /// (`applying`). Unset (the CLI): the change lands on `target` the same way and lasts until the
     /// process ends. Set it before `start`.
     package var onDeviceSettingsChange: (@MainActor (HostSettingsChange, _ away: Bool) -> HostConfig)?
+    /// Which settings nobody has chosen at this Mac (SetupCarry, kind 16's `unchosen`): Sill.app's, which saves them. Unset (the CLI):
+    /// none is said, so no device sends what its first-time setup asked. Set it before `start`.
+    package var unchosenSettings: (@MainActor () -> [String])?
+    /// TEST ONLY (SILL_TEST_UNCHOSEN on a test host): the same for the CLI, forgotten as they are chosen.
+    private var testUnchosen: Set<String>?
+    private func unchosenNow() -> [String]? { testUnchosen.map { $0.sorted() } ?? unchosenSettings?() }
 
     /// A paired device said which app icon it shows (`Hello.appIcon`), or changed it during its session: the first
     /// characters of its key and the icon's name, for Sill.app's menu bar icon (MenuBarIcon, issue #495). Unset (the
@@ -3044,7 +3053,11 @@ package final class StreamCoordinator {
             // The Virtual Desktop: an "on" only while this Mac can make it now (VirtualDesktopWords.note: the private API, the
             // AppKit loop, Screen Recording, the console, the guard for #380), from a paired session alone.
             refreshVirtualDesktop()
-            let (ok, refused) = DeviceSettings.accepted(change, virtualDisplayAvailable: appKitLoop,
+            // What a new person picked before any Mac (SetupCarry): only where nobody chose here, judged again now.
+            let first = change.firstSetup == true
+            let (wanted, kept) = SetupCarry.taken(change, unchosen: unchosenNow())
+            if !kept.isEmpty { print("Settings from \(who): its first setup’s \(kept.map(SetupCarry.logName).joined(separator: ", ")) not taken: chosen here already.") }
+            let (ok, refused) = DeviceSettings.accepted(wanted, virtualDisplayAvailable: appKitLoop,
                                                         virtualDesktopAvailable: status.snapshot.virtualDesktop.available,
                                                         hdrAvailable: hdrMacCan,
                                                         fromRemote: routes[id].map { $0.isRemote } ?? true,
@@ -3056,11 +3069,16 @@ package final class StreamCoordinator {
                 let away = routes[id]?.isAway ?? false
                 // The Virtual Desktop turned on from this device: shown to it at once, once its switch is taken (open
                 // decision 12 (a), `virtualDesktopSwitched`).
-                if ok.virtualDesktop == true, !before.virtualDesktop { showVirtualDesktopTo = id }
+                if ok.virtualDesktop == true, !before.virtualDesktop, SetupCarry.shows(firstSetup: first, others: connections.count - 1) { showVirtualDesktopTo = id }
+                if let v = ok.virtualDesktop {
+                    testUnchosen?.remove(SetupCarry.virtualDesktop)
+                    if first, v == before.virtualDesktop { print("Settings from \(who): virtual desktop \(v ? "on" : "off"), as it was (its first setup)") }
+                }
                 // The app: the hook assigns its settings, whose didSet has already set the target
                 // (this call then finds it equal). The CLI: the change lands on the target.
                 setTarget(onDeviceSettingsChange?(ok, away) ?? (away ? before.applyingAway(ok) : before.applying(ok)))
-                if target != before { print("Settings from \(who): " + before.changes(to: target)) }
+                if target != before { print("Settings from \(who): " + before.changes(to: target) + (first ? " (its first setup)" : "")) }
+                if first { publishSettings() }      // chosen now, on or off: every device hears it
             }
             // Exactly one answer, to this device alone: the settings as they now stand, so a
             // refused or ignored field goes back to the Mac's value on the device.
@@ -9110,6 +9128,7 @@ package final class StreamCoordinator {
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
         state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)
+        state.unchosen = unchosenNow()
         return state
     }
 

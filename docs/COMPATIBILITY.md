@@ -330,6 +330,14 @@ device keeps working with Macs from the first public build on, or each says why
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
   0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
+- What a new person picked before any Mac (the first-time setup's Desktop page, 2026-12-26; SetupCarry.swift), once a public build
+  carries it: no new kind. Kind 16's `unchosen`, optional: the settings nobody has chosen at this Mac, by their names in kind 16
+  ("virtualDesktop", the only one so far; a name a device does not know says nothing to it), an empty list once all were chosen; from
+  Sill for Mac alone, never from a host that saves nothing. Kind 17's `firstSetup`, optional: true marks that answer. A Mac takes
+  of such a change only what it named in `unchosen` and only the Virtual Desktop, then as every change (a paired session, on only where
+  it can be made), whatever else the change holds. A device sends one only to a Mac that said `unchosen` on this connection, once a
+  connection, and keeps the answer for a Mac that does not: **an older Mac is never sent it, so its setting is never overwritten**, and
+  nothing is said there. An older device skips the key and sends no mark.
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.

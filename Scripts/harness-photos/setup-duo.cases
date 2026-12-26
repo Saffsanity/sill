@@ -45,3 +45,5 @@ cover-camera-moving       -SillLayout 466x678 -SillHinge closed --pose=closed-up
 cover-again               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup touch -SillSetupAgain 1
 device-folds              -SillLayout device -SillSetup touch:native --then=2:laptop --then=1:closed-upright --log
 cover-settings-row        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll setup --wait=5
+cover-kept-notice         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetupKept 1 --wait=5
+coverside-kept-notice     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetupKept 1 --wait=5

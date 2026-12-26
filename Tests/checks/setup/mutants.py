@@ -72,7 +72,7 @@ CODE = [
     ("the icon's page everywhere", P, "case .icon: return icon", "case .icon: return true"),
     ("another order", P, "case welcome, touch, keyboard, sound, desktop, icon, camera, find", "case welcome, keyboard, touch, sound, desktop, icon, camera, find"),
     ("the Desktop page last of the choices", P, "sound, desktop, icon, camera, find", "sound, icon, camera, desktop, find"),
-    ("the Desktop page before any Mac takes it", P, "static let desktopOffered = false", "static let desktopOffered = true"),
+    ("the Desktop page hidden", P, "static let desktopOffered = true", "static let desktopOffered = false"),
     ("the Desktop page in a run from Settings", P, "case .desktop: return desktop && !again", "case .desktop: return desktop"),
     ("the Mac's screens at the start", P, "ownDesktop = desktop ?? true", "ownDesktop = desktop ?? false"),
     ("Continue keeps no desktop", P, "case .desktop: return .desktop(own: picks.ownDesktop)", "case .desktop: return nil"),
