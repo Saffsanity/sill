@@ -231,7 +231,69 @@ check("four icons to a row, six on a wide low page, each a fingertip at the leas
 })
 check("the title's sizes", L(size: CGSize(width: 390, height: 844), safe: .init()).titleSize == 34 && cover.titleSize == 30 && side.titleSize == 25
       && L(size: flat, safe: .init()).titleSize == 38 && L(size: standing, safe: .init()).titleSize == 36)
-check("the picture: what the words leave, or none", L.pictureHeight(room: 600, words: 400) == 200 && L.pictureHeight(room: 600, words: 528) == 72 && L.pictureHeight(room: 600, words: 529) == 0 && L.pictureHeight(room: 600, words: 900) == 0)
+check("the picture: what the words leave, or none", L.pictureHeight(room: 600, words: 400) == 200 && L.pictureHeight(room: 600, words: 536) == 64 && L.pictureHeight(room: 600, words: 537) == 0 && L.pictureHeight(room: 600, words: 900) == 0)
+// Nothing is cut off at the bottom of an iPhone held upright (Noah, 2026-12-26): the buttons are kept whole on the screen, with the
+// largest text too, and the words have room to be read and scrolled above them.
+let smallest = Screen(name: "iPhone SE, Display Zoom", size: CGSize(width: 320, height: 568), safe: .init(top: 20), kind: .phone)
+for s in screens + [smallest] where s.kind == .phone && s.size.height > s.size.width || s.kind == .cover {
+    let l = L(size: s.size, safe: s.safe, pose: s.pose, fold: s.fold)
+    for stacked in [!l.beside, true] {
+        let foot = l.foot(stacked: stacked), room = l.room(stacked: stacked)
+        check("\(s.name)\(stacked ? ", the buttons one over the other" : ""): both buttons whole above the bottom, the words' room over them",
+              foot >= (stacked ? 98 : 54) && room + foot + L.footGap <= l.column.height + 0.01 && l.column.maxY <= s.size.height - (s.safe.bottom > 0 ? 14 : 0) && room >= 260, "foot \(foot), room \(room)")
+    }
+}
+
+// MARK: The device in the pictures: the one in the hand
+
+typealias D = SetupDevice
+func drawn(_ s: Screen) -> D { L(size: s.size, safe: s.safe, pose: s.pose, fold: s.fold, pad: s.name.hasPrefix("iPad"), padSideways: s.size.width > s.size.height).device }
+let hand: [(String, D)] = [("iPhone 393×852", .island), ("iPhone 852×393 on its side", .islandSide), ("iPhone 402×874", .island), ("iPhone 874×402 on its side", .islandSide), ("iPhone 420×912", .island), ("iPhone 440×956", .island),
+                           ("iPhone 390×844", .notch), ("iPhone 844×390 on its side", .notchSide), ("iPhone 375×812", .notch), ("iPhone 375×667", .home), ("iPhone 667×375 on its side", .homeSide), ("Duo closed", .cover),
+                           ("Duo closed, right to left", .cover), ("Duo closed on its side", .coverSide), ("Duo closed on its other side", .coverSide), ("Duo open", .open), ("Duo open with the status bar's strip", .open),
+                           ("Duo as a book", .open), ("Duo as a laptop", .laptop), ("Duo open upright", .openUpright), ("iPad 744×1133", .pad), ("iPad 1133×744 on its side", .padSide), ("iPad 1032×1376", .pad)]
+for (name, device) in hand {
+    guard let s = screens.first(where: { $0.name == name }) else { check("a screen named \(name)", false); continue }
+    check("\(name): drawn as itself", drawn(s) == device, "\(drawn(s))")
+}
+check("a narrow window of an iPad held sideways: the iPad as it is held", D.of(size: CGSize(width: 507, height: 744), safe: .init(top: 32, bottom: 20), pose: .unknown, pad: true, padSideways: true) == .padSide
+      && D.of(size: CGSize(width: 1133, height: 500), safe: .init(top: 32), pose: .unknown, pad: true, padSideways: false) == .pad)
+for d in D.allCases {
+    let f = d.face, screen = CGRect(origin: .zero, size: f.screen), cells = f.rows.flatMap { r in r.cells.map { CGRect(x: $0.x, y: r.y, width: $0.width, height: r.height) } }
+    let parts = [f.picture] + cells + (f.trackpad.map { [$0] } ?? [])
+    check("\(d): all of Sill's screen on its screen, nothing over another", parts.allSatisfy { screen.contains($0) } && !parts.indices.contains { i in parts.indices.contains { $0 > i && parts[$0].intersects(parts[i]) } }, "\(parts)")
+    check("\(d): the Desktop button is one of its buttons, never the first (Apps)", f.rows.indices.contains(f.desktop.row) && f.rows[f.desktop.row].cells.indices.contains(f.desktop.cell) && f.desktop.cell > 0)
+    check("\(d): held as it is", (f.screen.width > f.screen.height) == [.islandSide, .notchSide, .homeSide, .coverSide, .open, .padSide].contains(d))
+    // Where it stands: whole on each picture's grid, clear of the Mac, larger than a thumbnail.
+    let grid = CGRect(x: 0, y: 0, width: 360, height: 240), (beside, mac, m) = d.besideMac, macRect = CGRect(x: mac.x, y: mac.y, width: D.macSize.width * m, height: D.macSize.height * m)
+    check("\(d): beside the Mac, whole and clear of it", grid.contains(beside.bounds) && grid.contains(macRect) && beside.bounds.minX - macRect.maxX >= 8 && beside.bounds.height >= 80, "\(beside.bounds) \(macRect)")
+    check("\(d): its picture and trackpad inside it", beside.bounds.contains(beside.picture) && beside.trackpad.map { beside.bounds.contains($0) } ?? (f.trackpad == nil) && beside.bounds.contains(beside.middle))
+    let own = d.ownDesktop, s = min(1, 74 / own.height)
+    check("\(d): a desktop of its picture's shape, clear of the device", abs(own.width / own.height - f.picture.width / f.picture.height) < 0.001 && min(84, beside.bounds.minX - 28 - own.width * s) >= 14, "\(own)")
+    check("\(d): looks for the Mac left of it", grid.contains(d.looking.bounds) && d.looking.bounds.maxX + 12 < 216)
+    let (w, turn) = d.welcome, a = abs(turn) * .pi / 180, b = w.bounds
+    let across = b.width * cos(a) + b.height * sin(a), down = b.height * cos(a) + b.width * sin(a)
+    check("\(d): on Welcome whole at the right, its foot on the reflection's line", b.midX - across / 2 >= 90 && abs(b.midX + across / 2 - 352) < 0.5 && abs(b.midY + down / 2 - 312) < 0.5 && b.midY - down / 2 >= 60, "\(b) \(turn)")
+}
+check("the laptop's lower half lies towards you: as wide at the fold as the upper, wider at the front", D.Face.bend(0, D.Face.fold) == CGPoint(x: 0, y: D.Face.fold) && D.Face.bend(0, 951).x < -50 && D.Face.bend(669, 951).x > 720 && D.Face.bend(0, 951).y < 951)
+
+// MARK: Around the camera: the app's own style where the app puts it, both ways
+
+let duo = SetupCamera.duo!
+check("the Duo closed, upright and on its side", duo.upright.device == .cover && duo.sideways.device == .coverSide && [D.cover, .coverSide, .open, .openUpright, .laptop].allSatisfy { SetupCamera.of($0) == duo })
+check("upright: a halo round iOS's pill down to the picture's bottom, the words under it", duo.upright.place.pill != nil && abs(duo.upright.place.area.maxY - D.cover.face.picture.maxY) < 0.01 && duo.upright.place.area.minX == 384 && duo.upright.place.words != nil)
+check("on its side: round the lens, down to the bar's bottom", duo.sideways.place.pill == nil && duo.sideways.place.area == CGRect(x: 0, y: 0, width: 84, height: D.coverSide.face.picture.minY))
+for (name, c) in [("the Duo", duo)] {
+    func whole(_ s: SetupCamera.Shown) -> CGRect { CGRect(x: s.at.x, y: s.at.y, width: s.size.width * s.scale, height: s.size.height * s.scale) }
+    let grid = CGRect(origin: .zero, size: SetupCamera.grid), front = whole(c.sideways).insetBy(dx: -3.5, dy: -3.5)
+    check("\(name): on its side whole on the picture, in front", grid.contains(front))
+    let place = c.upright.place.area, shown = CGRect(x: c.upright.at.x + place.minX * c.upright.scale, y: c.upright.at.y + place.minY * c.upright.scale, width: place.width * c.upright.scale, height: (c.upright.place.pill ?? place).maxY * c.upright.scale)
+    check("\(name): upright its camera clear of the one in front and of the closer view", grid.contains(shown) && !shown.intersects(front) && !shown.intersects(c.closer), "\(shown) \(front)")
+    let from = CGRect(x: c.from.x, y: c.from.y, width: c.closer.width / c.closerScale, height: c.closer.height / c.closerScale)
+    check("\(name): the closer view is larger and holds the camera", c.closerScale > c.sideways.scale && from.contains(c.sideways.place.lens) && CGRect(origin: .zero, size: c.sideways.size).contains(from) && !c.closer.intersects(front))
+    check("\(name): and is marked where it is", front.contains(c.marked) && abs(c.marked.width / c.marked.height - c.closer.width / c.closer.height) < 0.001)
+}
+check("no such picture where there is no such page", [D.pad, .padSide, .notch, .home, .notchSide, .homeSide].allSatisfy { SetupCamera.of($0) == nil })
 
 print("setup: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

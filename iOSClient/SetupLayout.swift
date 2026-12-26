@@ -22,6 +22,8 @@ struct SetupLayout: Equatable {
 
     let size: CGSize
     let kind: Kind
+    /// The device the pictures draw: this one, as it is held.
+    let device: SetupDevice
     /// Back and the progress mark.
     let top: CGRect
     /// The picture's own page; nil where it shares the column (`phone`, `cover`).
@@ -46,11 +48,13 @@ struct SetupLayout: Equatable {
     /// The camera's pill on the cover ends here (measured: 163), and what its column takes of the picture.
     static let pillEnd: CGFloat = 170
     /// The picture is left out rather than smaller than this.
-    static let leastPicture: CGFloat = 72
+    static let leastPicture: CGFloat = 64
 
-    /// `fold`: what the Duo's fold takes of the screen, in the way or not; nil without one.
-    init(size: CGSize, safe: Safe, pose: DuoPosture.Pose = .unknown, fold: CGRect? = nil) {
+    /// `fold`: what the Duo's fold takes of the screen, in the way or not; nil without one. `pad`: an iPad, held sideways with
+    /// `padSideways` (a window of its screen does not say).
+    init(size: CGSize, safe: Safe, pose: DuoPosture.Pose = .unknown, fold: CGRect? = nil, pad: Bool = false, padSideways: Bool = false) {
         self.size = size
+        device = SetupDevice.of(size: size, safe: safe, pose: pose, pad: pad, padSideways: padSideways)
         let w = size.width, h = size.height
         switch pose {
         case .closedUpright: kind = .cover
@@ -114,6 +118,13 @@ struct SetupLayout: Equatable {
     var sentences: Bool { kind != .side }
     /// The icons to a row: four, or six in two rows where the page is wide and low (never smaller than a fingertip).
     var iconsAcross: Int { (kind == .tall || kind == .side) && column.width >= 320 ? 6 : 4 }
+
+    /// The two buttons' room at the column's foot, one under the other (`stacked`: always with the largest text) or side by side. It
+    /// is kept whatever the page holds: nothing is cut off at the bottom (Noah, 2026-12-26), the words scroll above it.
+    func foot(stacked: Bool) -> CGFloat { stacked ? buttonHeight + 44 : buttonHeight }
+    static let footGap: CGFloat = 10
+    /// What the words, and the picture over them, have to show themselves in.
+    func room(stacked: Bool) -> CGFloat { column.height - foot(stacked: stacked) - Self.footGap }
 
     /// How tall the picture is in the column it shares, `room` tall, over words `words` tall: what they leave it, or none
     /// where that is under `leastPicture` (Larger Text), the page then scrolling under the buttons.

@@ -24,6 +24,8 @@
 		A1000001000000000000A1CB /* AppIconHouseplant.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1CB /* AppIconHouseplant.icon */; };
 		A1000001000000000000A1CC /* AppIconPointAndTouch.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1CC /* AppIconPointAndTouch.icon */; };
 		A1000001000000000000A1C2 /* AppIconChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C2 /* AppIconChoice.swift */; };
+		A100000100000000005E7A07 /* SetupCameraPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F07 /* SetupCameraPicture.swift */; };
+		A100000100000000005E7A06 /* SetupDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F06 /* SetupDevice.swift */; };
 		A100000100000000005E7A05 /* SetupScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F05 /* SetupScreen.swift */; };
 		A100000100000000005E7A04 /* SetupPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F04 /* SetupPicture.swift */; };
 		A100000100000000005E7A03 /* SetupLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F03 /* SetupLayout.swift */; };
@@ -214,6 +216,8 @@
 		A1000001000000000000F1CB /* AppIconHouseplant.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconHouseplant.icon; path = ../Packaging/AppIconHouseplant.icon; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F1CC /* AppIconPointAndTouch.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconPointAndTouch.icon; path = ../Packaging/AppIconPointAndTouch.icon; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F1C2 /* AppIconChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconChoice.swift; sourceTree = "<group>"; };
+		A100000100000000005E7F07 /* SetupCameraPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCameraPicture.swift; sourceTree = "<group>"; };
+		A100000100000000005E7F06 /* SetupDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupDevice.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F05 /* SetupScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupScreen.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F04 /* SetupPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupPicture.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F03 /* SetupLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupLayout.swift; sourceTree = "<group>"; };
@@ -504,6 +508,8 @@
 				A1000001000000000000F6B6 /* FullRateAnimation.swift */,
 				A1000001000000000000F6B7 /* MoveCount.swift */,
 				A1000001000000000000F1C2 /* AppIconChoice.swift */,
+				A100000100000000005E7F07 /* SetupCameraPicture.swift */,
+				A100000100000000005E7F06 /* SetupDevice.swift */,
 				A100000100000000005E7F05 /* SetupScreen.swift */,
 				A100000100000000005E7F04 /* SetupPicture.swift */,
 				A100000100000000005E7F03 /* SetupLayout.swift */,
@@ -799,6 +805,8 @@
 				A1000001000000000000A6B6 /* FullRateAnimation.swift in Sources */,
 				A1000001000000000000A6B7 /* MoveCount.swift in Sources */,
 				A1000001000000000000A1C2 /* AppIconChoice.swift in Sources */,
+				A100000100000000005E7A07 /* SetupCameraPicture.swift in Sources */,
+				A100000100000000005E7A06 /* SetupDevice.swift in Sources */,
 				A100000100000000005E7A05 /* SetupScreen.swift in Sources */,
 				A100000100000000005E7A04 /* SetupPicture.swift in Sources */,
 				A100000100000000005E7A03 /* SetupLayout.swift in Sources */,

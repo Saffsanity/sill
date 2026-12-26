@@ -7,25 +7,21 @@ import UIKit
 // each plays `plays` times when its page comes or a choice is picked, then its animations are over and gone, and the picture
 // stands on its last moment. None at all under Reduce Motion or in Low Power Mode, which show that moment at once.
 
-/// What a picture shows. Another one is another view: the one before fades as it comes.
+/// What a picture shows. Another one is another view: the one before fades as it comes. The device in it is the one the setup
+/// runs on (SetupDevice). Around the camera's picture is the app's own drawing (SetupCameraPicture), not one of these.
 enum SetupScene: Hashable {
-    case welcome, direct, native, trackpad, keyboardUp, keyboardWaits
-    /// The Mac always plays; the device (an iPad with `pad`) plays too, or is quiet.
-    case sound(plays: Bool, pad: Bool)
+    case welcome(SetupDevice), direct, native, trackpad, keyboardUp, keyboardWaits
+    /// The Mac always plays; the device plays too, or is quiet.
+    case sound(plays: Bool, on: SetupDevice)
+    /// A desktop of its own comes up beside the Mac's screen (`own`), or the Mac's own screen is made small on the device.
+    case desktop(own: Bool, on: SetupDevice)
     case icon(AppIconChoice)
-    /// The top of an iPhone, the style round its Dynamic Island.
-    case camera(CameraCorner.Style)
-    /// On the closed Duo the style plays round the real camera: the picture is the Mac's alone.
-    case cover
-    case find(pad: Bool)
-    /// A camera style's tile among the choices, still.
-    case tile(CameraCorner.Style)
+    case find(SetupDevice)
 
     /// The grid it is drawn on.
     var grid: CGSize {
         switch self {
         case .welcome: return CGSize(width: 360, height: 330)
-        case .tile: return CGSize(width: 44, height: 30)
         default: return CGSize(width: 360, height: 240)
         }
     }
@@ -40,15 +36,11 @@ enum SetupScene: Hashable {
         case .keyboardUp, .keyboardWaits: return 2.4
         case .sound: return 0.6
         case .icon: return 2
-        case .camera: return 0.7
+        case .desktop: return 3
         case .find: return 5.2
-        case .cover, .tile: return 0
         }
     }
 }
-
-/// What the Welcome picture's Mac and iPhone stand on: Noah's to pick, one constant (`SetupArt.ground`).
-enum SetupGroundKind { case shadow, glow, mirror }
 
 struct SetupPicture: UIViewRepresentable {
     let scene: SetupScene
@@ -123,8 +115,6 @@ final class SetupPictureView: UIView {
 
 /// The drawing: the mockup's shapes and timings on its own grid, one layer a shape.
 final class SetupArt {
-    /// What the Welcome picture stands on: the reflection (Noah, 2026-12-26: "I think I like the reflection the best.").
-    static let ground = SetupGroundKind.mirror
     /// How often a picture plays before it rests.
     static let plays = 2
 
@@ -134,7 +124,8 @@ final class SetupArt {
         case held(Double)
     }
 
-    private let k: CGFloat, origin: CGPoint
+    /// The scale and the corner of what is drawn now: the grid's, or a part's own (`scaled`).
+    private var k: CGFloat, origin: CGPoint
     private let tint: UIColor, ink: UIColor
     private let scale: CGFloat
     private let time: Time
@@ -262,15 +253,13 @@ final class SetupArt {
         return layer
     }
 
-    /// A shape's soft shadow, or its light, alone.
-    private func blur(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, r: CGFloat, by deviation: CGFloat, _ colour: UIColor, _ opacity: Float) {
-        let layer = CALayer(), b = box(x, y, w, h), radius = min(r * k, b.height / 2)
-        place(layer, b)
-        layer.shadowPath = CGPath(roundedRect: b, cornerWidth: radius, cornerHeight: radius, transform: nil)
-        layer.shadowColor = colour.cgColor
-        layer.shadowOffset = .zero
-        layer.shadowRadius = deviation * k
-        layer.shadowOpacity = opacity
+    /// What `draw` adds is in points of its own, `s` of the grid's, from (x, y) on.
+    private func scaled(_ x: CGFloat, _ y: CGFloat, _ s: CGFloat, _ draw: () -> Void) {
+        let (k0, origin0) = (k, origin)
+        origin = at(x, y)
+        k *= s
+        draw()
+        (k, origin) = (k0, origin0)
     }
 
     // MARK: Motion
@@ -320,7 +309,7 @@ final class SetupArt {
     // MARK: Parts
 
     /// A Mac window as Sill's icon has it: white, with the periwinkle title bar.
-    private func window(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ body: () -> Void = {}) {
+    private func window(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, bar: UIColor = SetupArt.periwinkle, _ body: () -> Void = {}) {
         rect(x - 2, y + 3, w + 4, h + 3, r: 11, Self.black.withAlphaComponent(0.16))
         rect(x, y, w, h, r: 9, Self.white)
         let p = CGMutablePath(), b = box(x, y, w, 20), r = 9 * k
@@ -329,7 +318,7 @@ final class SetupArt {
         p.addArc(tangent1End: CGPoint(x: b.maxX, y: b.minY), tangent2End: CGPoint(x: b.maxX, y: b.maxY), radius: r)
         p.addLine(to: CGPoint(x: b.maxX, y: b.maxY))
         p.closeSubpath()
-        path(p, b, fill: Self.periwinkle)
+        path(p, b, fill: bar)
         for (i, alpha) in [0.85, 0.6, 0.42].enumerated() { circle(x + 13 + 10 * CGFloat(i), y + 10, 3, Self.white.withAlphaComponent(alpha)) }
         body()
     }
@@ -412,131 +401,186 @@ final class SetupArt {
         }
     }
 
-    /// A Mac's screen on its stand: the frame, the wallpaper, the neck and the foot.
-    private func mac(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, r: CGFloat, chin: CGFloat, inset: CGFloat, neck: CGRect, foot: CGRect) {
-        gradient(x, y, w, h, r: r, Self.metal)
-        gradient(x + inset, y + inset, w - 2 * inset, h - inset - chin, r: r - inset + 1.5, Self.wallpaper).masksToBounds = true
-        gradient(neck.minX, neck.minY, neck.width, neck.height, Self.metal)
-        gradient(foot.minX, foot.minY, foot.width, foot.height, r: foot.height / 2, Self.metal)
+    // MARK: The Mac and the device
+
+    /// A window of a small desktop, drawn `s` of its size.
+    private func smallWindow(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ s: CGFloat, bar: UInt32) {
+        scaled(x, y, s) { window(0, 0, w / s, h / s, bar: Self.hex(bar)) { lines(16, 34, 0.8) } }
     }
 
-    // MARK: Around the camera
-
-    /// The points every `step` along a pill grown by `off`, and which way is out at each.
-    private static func around(_ p: CGRect, _ off: CGFloat, _ step: CGFloat) -> [(CGPoint, CGVector)] {
-        let g = p.insetBy(dx: -off, dy: -off), r = min(g.width, g.height) / 2
-        let a = CGPoint(x: g.minX + r, y: g.minY + r), b = CGPoint(x: g.maxX - r, y: g.maxY - r)
-        let sx = b.x - a.x, sy = b.y - a.y, total = 2 * (sx + sy) + 2 * .pi * r
-        func turn(_ c: CGPoint, _ angle: CGFloat) -> (CGPoint, CGVector) {
-            (CGPoint(x: c.x + r * cos(angle), y: c.y + r * sin(angle)), CGVector(dx: cos(angle), dy: sin(angle)))
-        }
-        let q = CGFloat.pi / 2, corner = q * r, count = max(1, Int((total / step).rounded()))
-        return (0..<count).map { i in
-            var d = CGFloat(i) * total / CGFloat(count)
-            if d <= sx { return (CGPoint(x: a.x + d, y: g.minY), CGVector(dx: 0, dy: -1)) }; d -= sx
-            if d <= corner { return turn(CGPoint(x: b.x, y: a.y), -q + d / r) }; d -= corner
-            if d <= sy { return (CGPoint(x: g.maxX, y: a.y + d), CGVector(dx: 1, dy: 0)) }; d -= sy
-            if d <= corner { return turn(b, d / r) }; d -= corner
-            if d <= sx { return (CGPoint(x: b.x - d, y: g.maxY), CGVector(dx: 0, dy: 1)) }; d -= sx
-            if d <= corner { return turn(CGPoint(x: a.x, y: b.y), q + d / r) }; d -= corner
-            if d <= sy { return (CGPoint(x: g.minX, y: b.y - d), CGVector(dx: -1, dy: 0)) }; d -= sy
-            return turn(a, 2 * q + d / r)
+    /// The Mac's desktop with two windows and the Dock, in 136 by 78.
+    private func macDesktop() {
+        group(0, 0, 136, 78, clip: 7) {
+            gradient(0, 0, 136, 78, Self.wallpaper)
+            rect(0, 0, 136, 5, Self.white.withAlphaComponent(0.28))
+            smallWindow(12, 11, 58, 38, 0.36, bar: 0x9BB7FF)
+            smallWindow(62, 25, 58, 38, 0.36, bar: 0xFFB38A)
+            rect(43, 68, 50, 7.5, r: 2.2, Self.white.withAlphaComponent(0.28))
+            for (i, c) in [0x3B7BE8, 0x2E9E5B, 0x9A7B1E, 0xB8506E, 0x2C8FA8, 0x5B5FE6].enumerated() {
+                rect(44.2 + CGFloat(i) * 8.13, 69.2, 5.1, 5.1, r: 1.5, Self.hex(UInt32(c)))
+            }
         }
     }
 
-    /// The app's styles round a pill, `s` of their size: what each looks like, not the cover's own layers.
-    private func halo(_ style: CameraCorner.Style, _ p: CGRect, _ s: CGFloat = 1) {
-        // Several of one phase are one layer: fewer to draw.
-        func pulse(_ layer: CALayer, _ low: Double, _ seconds: Double, _ times: Int, after: Double) {
-            move(layer, "opacity", [(0, 1), (0.5, low), (1, 1)], seconds, times: times, after: after, .both)
+    /// A desktop of `size`, the shape of the device's picture, with one window on it.
+    private func ownDesktop(_ size: CGSize) {
+        let (w, h) = (size.width, size.height)
+        group(0, 0, w, h, clip: 6) {
+            gradient(0, 0, w, h, Self.wallpaper)
+            rect(0, 0, w, min(7, h * 0.1), Self.white.withAlphaComponent(0.28))
+            // As small as its three lines need where the desktop is low.
+            smallWindow(w * 0.1, h * 0.19, w * 0.8, h * 0.66, min(0.56, h * 0.66 / 80), bar: 0xFF9AD0)
         }
-        let r = min(p.width, p.height) / 2
-        switch style {
+    }
+
+    /// The Mac, its screen on its stand, in 150 by 125 (SetupDevice.macSize); `screen` draws what it shows, in 136 by 78.
+    private func mac(ringed: Bool = false, _ screen: () -> Void) {
+        let its = SetupDevice.macScreen
+        gradient(0, 0, 150, 104, r: 12, Self.metal)
+        gradient(67, 104, 16, 13, Self.metal)
+        gradient(44, 116, 62, 9, r: 4.5, Self.metal)
+        scaled(its.minX, its.minY, 1, screen)
+        if ringed { rect(5, 5, 140, 82, r: 8.5, nil, stroke: tint, width: 2.4) }
+    }
+
+    /// The device the setup runs on where `s` has it, Sill on its screen: `picture` draws the Mac's picture on a sheet of `size`
+    /// (`comes`: it comes late in the play); the Desktop button lit with `lit`. With `empty` nothing is on its screen: it still looks for a Mac.
+    private func device(_ s: SetupDevice.Stand, size: CGSize = CGSize(width: 1, height: 1), lit: Bool = false, comes: Bool = false, empty: Bool = false, picture: () -> Void = {}) {
+        typealias Face = SetupDevice.Face
+        let face = s.device.face, w = face.screen.width, h = face.screen.height, b = face.border, thin = 1 / s.scale
+        let edge = Self.white.withAlphaComponent(0.55), shell = Self.hex(0x1F232C), glass = Self.hex(0x07080B)
+        let outerCorner = face.corner + (face.corner > 10 ? b * 0.9 : 34)
+        func quad(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ fill: UIColor, stroke: UIColor? = nil, width line: CGFloat = 0) {
+            let p = CGMutablePath()
+            p.addLines(between: [Face.bend(x, y), Face.bend(x + width, y), Face.bend(x + width, y + height), Face.bend(x, y + height)].map { at($0.x, $0.y) })
+            p.closeSubpath()
+            path(p, p.boundingBox, fill: fill, stroke: stroke, width: line)
+        }
+        /// A standing half's outline: its two upper corners round, its foot on the fold.
+        func half(_ out: CGFloat, _ corner: CGFloat, _ fill: UIColor, stroke: UIColor? = nil) {
+            let r = box(-out, -out, w + 2 * out, Face.fold + out), p = CGMutablePath(), c = corner * k
+            p.move(to: CGPoint(x: r.minX, y: r.maxY))
+            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY), radius: c)
+            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: c)
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.closeSubpath()
+            path(p, r, fill: fill, stroke: stroke, width: 1.3 * thin)
+        }
+        func cell(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ corner: CGFloat, _ fill: UIColor) {
+            if face.bent, y > Face.fold { quad(x + 5, y + 5, width - 10, height - 10, fill, stroke: fill, width: 10) } else { rect(x, y, width, height, r: corner, fill) }
+        }
+        scaled(s.origin.x, s.origin.y, s.scale) {
+            if face.bent {
+                quad(-b, Face.fold, w + 2 * b, Face.fold + b * 1.6, Self.hex(0x1B1E26), stroke: edge, width: 1.3 * thin)
+                quad(0, Face.fold, w, 468, glass)
+                half(b, outerCorner, shell, stroke: edge)
+                half(0, face.corner, glass)
+            } else {
+                rect(-b - face.sideChin, -b - face.chin, w + 2 * (b + face.sideChin), h + 2 * (b + face.chin), r: outerCorner, shell, stroke: edge, width: 1.3 * thin)
+                rect(0, 0, w, h, r: face.corner, glass)
+            }
+            if !empty {
+                let p = face.picture, fit = min(p.width / size.width, p.height / size.height)
+                // On its side the picture reaches the screen's own corners.
+                group(0, 0, w, face.bent ? Face.fold : h, clip: face.corner) {
+                    rect(p.minX, p.minY, p.width, p.height, r: 12, Self.black)
+                    let its = group(p.minX, p.minY, p.width, p.height, clip: 12) {
+                        scaled(p.midX - size.width * fit / 2, p.midY - size.height * fit / 2, fit, picture)
+                    }
+                    if comes { move(its, "opacity", [(0, 0), (0.34, 0), (0.52, 1), (1, 1)], 4) }
+                }
+                for (r, row) in face.rows.enumerated() {
+                    for (c, one) in row.cells.enumerated() {
+                        cell(one.x, row.y, one.width, row.height, 13, lit && face.desktop == (r, c) ? tint : Self.hex(0x2B2F38))
+                    }
+                }
+                if let pad = face.trackpad { cell(pad.minX, pad.minY, pad.width, pad.height, 24, Self.hex(0x15181E)) }
+            }
+            hardware(face, thin: thin, shell: shell, edge: edge)
+            if face.bent { line([(-b, Face.fold), (w + b, Face.fold)], Self.white.withAlphaComponent(0.5), width: 1.4 * thin) }
+        }
+    }
+
+    /// The camera, the notch, the Home button or the fold, in the device's own points.
+    private func hardware(_ face: SetupDevice.Face, thin: CGFloat, shell: UIColor, edge: UIColor) {
+        let (w, h) = (face.screen.width, face.screen.height), rim = Self.white.withAlphaComponent(0.42), side = face.sideways
+        func pill(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) { rect(x, y, width, height, r: min(width, height) / 2, Self.black, stroke: rim, width: 0.8 * thin) }
+        switch face.cut {
         case .none: break
-        case .ripples:
-            for i in 1...4 {
-                let o = CGFloat(i) * 4.2 * s
-                let ring = rect(p.minX - o, p.minY - o, p.width + 2 * o, p.height + 2 * o, r: r + o, nil,
-                                stroke: Self.periwinkle.withAlphaComponent(1.05 - CGFloat(i) * 0.2), width: 1.6 * s)
-                pulse(ring, 0.25, 2, 4, after: 0.16 * Double(i))
+        case .island: side ? pill(14, h / 2 - 62.7, 36.7, 125.4) : pill(w / 2 - 62.7, 14, 125.4, 36.7)
+        case .notch:
+            // One with the frame, whose inside it begins in.
+            if side {
+                rect(-9, h / 2 - 80, 22, 160, shell)
+                rect(-4, h / 2 - 80, 34, 160, r: 17, shell)
+            } else {
+                rect(w / 2 - 80, -9, 160, 22, shell)
+                rect(w / 2 - 80, -4, 160, 34, r: 17, shell)
             }
-        case .dots:
-            for (j, (o, step, radius, alpha)) in [(5.5, 6.4, 1.8, 0.95), (11.5, 6.8, 1.35, 0.7), (17, 7.2, 0.95, 0.42)].enumerated() {
-                var phases = [Int: CGMutablePath]()
-                for (i, (c, _)) in Self.around(p, o * s, step * s).enumerated() {
-                    let phase = (i * 7 + j * 3) % 8, dots = phases[phase] ?? CGMutablePath()
-                    dots.addEllipse(in: box(c.x - radius * s, c.y - radius * s, 2 * radius * s, 2 * radius * s))
-                    phases[phase] = dots
-                }
-                for (phase, dots) in phases.sorted(by: { $0.key < $1.key }) {
-                    pulse(path(dots, dots.boundingBox, fill: Self.periwinkle.withAlphaComponent(alpha)), 0.35, 1.6, 5, after: 0.2 * Double(phase))
-                }
-            }
-        case .sunRays:
-            var kinds = [Int: CGMutablePath]()
-            for (i, (c, out)) in Self.around(p, 4 * s, 8.4 * s).enumerated() {
-                let l = (i % 2 == 0 ? 9 : 5) * s, kind = i % 2 + (i % 3 == 0 ? 2 : 0), ray = kinds[kind] ?? CGMutablePath()
-                ray.move(to: at(c.x, c.y))
-                ray.addLine(to: at(c.x + out.dx * l, c.y + out.dy * l))
-                kinds[kind] = ray
-            }
-            for (kind, rays) in kinds.sorted(by: { $0.key < $1.key }) {
-                pulse(path(rays, rays.boundingBox, stroke: Self.hex(kind < 2 ? 0xFFB340 : 0xFF8A3C), width: 1.7 * s), 0.4, 2, 4, after: Double(kind % 2))
-            }
-        case .macBattery:
-            let o = 5.5 * s, g = p.insetBy(dx: -o, dy: -o), q = CGMutablePath(), a = at(g.minX, g.minY), radius = (r + o) * k
-            let b = CGRect(x: a.x, y: a.y, width: g.width * k, height: g.height * k)
-            q.move(to: CGPoint(x: b.midX, y: b.minY))
-            q.addArc(tangent1End: CGPoint(x: b.maxX, y: b.minY), tangent2End: CGPoint(x: b.maxX, y: b.maxY), radius: radius)
-            q.addArc(tangent1End: CGPoint(x: b.maxX, y: b.maxY), tangent2End: CGPoint(x: b.minX, y: b.maxY), radius: radius)
-            q.addArc(tangent1End: CGPoint(x: b.minX, y: b.maxY), tangent2End: CGPoint(x: b.minX, y: b.minY), radius: radius)
-            q.addArc(tangent1End: CGPoint(x: b.minX, y: b.minY), tangent2End: CGPoint(x: b.maxX, y: b.minY), radius: radius)
-            q.closeSubpath()
-            path(q, b, stroke: Self.hex(0x2B2E35), width: 4 * s)
-            path(q, b, stroke: Self.hex(0x30D158), width: 4 * s).strokeEnd = 0.76
+        case .home:
+            let slot = Self.hex(0x3A3F4A), button = Self.hex(0x0C0D11)
+            circle(side ? w + 37 : w / 2, side ? h / 2 : h + 37, 25, button, stroke: edge, width: 1.3 * thin)
+            side ? rect(-42, h / 2 - 30, 9, 60, r: 4.5, slot) : rect(w / 2 - 30, -42, 60, 9, r: 4.5, slot)
+        case .lensAndPill:
+            pill(391, 21, 54, 143)
+            circle(418, 48, 13, Self.hex(0x1D2430))
+        case .lens:
+            circle(47.8, 47.8, 21, Self.black, stroke: rim, width: 0.8 * thin)
+            circle(47.8, 47.8, 11, Self.hex(0x1D2430))
+        case .fold:
+            let clear = Self.black.withAlphaComponent(0)
+            gradient(w / 2 - 12.5, 0, 25, h, [(0, clear), (0.5, Self.black.withAlphaComponent(0.5)), (1, clear)], to: CGPoint(x: 1, y: 0))
         }
+    }
+
+    private func shade() { ellipse(180, 228, 150, 9, tint.withAlphaComponent(0.18)) }
+
+    /// Dots that run from the Mac to the device.
+    private func dots(from x1: CGFloat, to x2: CGFloat, _ y: CGFloat) {
+        guard x2 - x1 > 6 else { return }
+        let dots = line([(x1, y), (x2, y)], Self.white.withAlphaComponent(0.85), width: 3.2, dash: [0.1, 9])
+        move(dots, "lineDashPhase", [(0, 0), (1, -9.1 * k)], 0.5, times: 16, .steady)
     }
 
     // MARK: The pictures
 
     func draw(_ scene: SetupScene) {
         switch scene {
-        case .welcome: welcome()
+        case .welcome(let device): welcome(device)
         case .direct:
             screen({ window(64, 36, 180, 122) { lines(78, 68); buttons(click: 0.18) } }, over: { tap(204, 139) })
         case .trackpad: trackpad()
         case .native: native()
         case .keyboardUp: keyboard(comes: true)
         case .keyboardWaits: keyboard(comes: false)
-        case .sound(let plays, let pad): sound(plays, pad: pad)
+        case .sound(let plays, let device): sound(plays, device)
+        case .desktop(let own, let device): desktop(own: own, device)
         case .icon(let icon): self.icon(icon)
-        case .camera(let style): camera(style)
-        case .cover: screen({ window(64, 36, 180, 122) { lines(78, 68) } })
-        case .find(let pad): find(pad: pad)
-        case .tile(let style):
-            let p = CGRect(x: 12, y: 10, width: 20, height: 10)
-            halo(style, p, 0.5)
-            rect(p.minX, p.minY, p.width, p.height, r: 5, Self.black, stroke: Self.white.withAlphaComponent(0.4), width: 0.8)
+        case .find(let device): find(device)
         }
     }
 
-    /// The window leaves the Mac and lands on the device: the two end as Sill's icon has them.
-    private func welcome() {
+    /// The window leaves the Mac and lands on the device in the hand. The two stand on a faint reflection of themselves (Noah,
+    /// 2026-12-26: "I like the reflection the best").
+    private func welcome(_ kind: SetupDevice) {
+        let (its, turn) = kind.welcome
         func stand() {
             gradient(125, 174, 22, 20, Self.metal)
             gradient(92, 192, 88, 12, r: 6, Self.metal)
         }
-        func device() {
-            rect(164, 166, 188, 138, r: 22, Self.hex(0x2A2F3A), stroke: Self.white.withAlphaComponent(0.8), width: 1.4)
-            rect(174, 176, 168, 118, r: 13, Self.hex(0xF7F8FA))
+        func turned() {
+            let b = its.bounds
+            group(b.minX, b.minY, b.width, b.height) {
+                let sheet = CGSize(width: 100, height: 100 * kind.face.picture.height / kind.face.picture.width)
+                device(its, size: sheet) { gradient(0, 0, sheet.width, sheet.height, Self.wallpaper) }
+            }.transform = pose(turn: turn)
         }
-        func turned(_ draw: () -> Void) { group(164, 166, 188, 138, draw).transform = pose(turn: -5) }
         /// `draw` upside down under the line `y`, fading out by `end`.
-        func mirrored(_ x: CGFloat, _ w: CGFloat, _ y: CGFloat, _ end: CGFloat, height: CGFloat, _ draw: () -> Void) {
+        func mirrored(_ x: CGFloat, _ w: CGFloat, _ y: CGFloat, _ end: CGFloat, height: CGFloat, _ opacity: Float, _ draw: () -> Void) {
             let holder = group(x, y, w, height) {
                 let flipped = group(x, y - height, w, 2 * height, draw)
                 flipped.transform = CATransform3DMakeScale(1, -1, 1)
-                flipped.opacity = 0.34
+                flipped.opacity = opacity
             }
             let fade = CAGradientLayer()
             fade.colors = [Self.white.cgColor, Self.white.withAlphaComponent(0).cgColor]
@@ -544,35 +588,21 @@ final class SetupArt {
             fade.frame = holder.bounds
             holder.mask = fade
         }
-        switch Self.ground {
-        case .shadow:
-            blur(96, 199, 80, 9, r: 4.5, by: 4.5, Self.black, 0.62)
-            blur(78, 198, 116, 16, r: 8, by: 13, Self.black, 0.3)
-        case .glow:
-            blur(62, 198, 148, 18, r: 9, by: 13, tint, 0.5)
-            blur(138, 299, 240, 30, r: 15, by: 13, Self.periwinkle, 0.55)
-        case .mirror:
-            mirrored(60, 160, 205, 236, height: 45, stand)
-            mirrored(120, 260, 318, 366, height: 152) { turned(device) }
-        }
+        mirrored(60, 160, 205, 236, height: 45, 0.34, stand)
+        mirrored(100, 280, 316, 366, height: 152, 0.42, turned)
         gradient(16, 10, 240, 164, r: 18, Self.metal)
         rect(26, 20, 220, 126, r: 11, Self.hex(0x07080A))
         stand()
         rect(56, 38, 160, 90, r: 11, nil, stroke: Self.white.withAlphaComponent(0.3), dash: [6, 6])
-        switch Self.ground {
-        case .shadow:
-            turned {
-                blur(172, 180, 172, 132, r: 22, by: 4.5, Self.black, 0.6)
-                blur(160, 184, 196, 146, r: 30, by: 13, Self.black, 0.36)
-            }
-        case .glow: turned { blur(160, 162, 196, 146, r: 26, by: 13, Self.periwinkle, 0.3) }
-        case .mirror: break
-        }
-        turned(device)
-        let its = group(54, 38, 164, 96) { window(56, 38, 160, 90) { lines(72, 70, 0.8) } }
-        move(its, "transform", [(0, pose()), (0.18, pose()), (0.30, pose(0, -8, 1.05)), (0.62, pose(120, 152, 0.94, turn: -5)),
-                                (0.70, pose(120, 152, 0.87, turn: -5)), (0.78, pose(120, 152, 0.9, turn: -5)), (1, pose(120, 152, 0.9, turn: -5))], 5, .land)
-        move(its, "opacity", [(0, 0), (0.06, 1), (1, 1)], 5, .land)
+        turned()
+        // Where the picture's middle is on the turned device, and how large the window is there.
+        let a = turn * .pi / 180, p = its.picture, dx = p.midX - its.bounds.midX, dy = p.midY - its.bounds.midY
+        let x = its.bounds.midX + dx * cos(a) - dy * sin(a) - 136, y = its.bounds.midY + dx * sin(a) + dy * cos(a) - 83
+        let size = min(p.width * 0.84 / 160, p.height * 0.8 / 90)
+        let window = group(54, 38, 164, 96) { self.window(56, 38, 160, 90) { lines(72, 70, 0.8) } }
+        move(window, "transform", [(0, pose()), (0.18, pose()), (0.30, pose(0, -8, 1.05)), (0.62, pose(x, y, size * 1.05, turn: turn)),
+                                   (0.70, pose(x, y, size * 0.96, turn: turn)), (0.78, pose(x, y, size, turn: turn)), (1, pose(x, y, size, turn: turn))], 5, .land)
+        move(window, "opacity", [(0, 0), (0.06, 1), (1, 1)], 5, .land)
     }
 
     /// The finger strokes in one place, the Mac's pointer travels in another, and a tap clicks where the pointer is.
@@ -669,27 +699,50 @@ final class SetupArt {
         }, over: { tap(150, 125) })
     }
 
-    private func sound(_ on: Bool, pad: Bool) {
-        let d = pad ? CGRect(x: 206, y: 34, width: 140, height: 172) : CGRect(x: 238, y: 18, width: 96, height: 196), r: CGFloat = pad ? 15 : 21
-        let pw = d.width - 22, px = d.minX + 11, py = d.minY + 28, ph = (pw * 0.62).rounded(), s = pw / 74, well = pad ? d.maxY - 10 : d.maxY - 48
-        ellipse(180, 228, 150, 9, tint.withAlphaComponent(0.18))
-        mac(26, 34, 150, 104, r: 12, chin: 19, inset: 7, neck: CGRect(x: 93, y: 138, width: 16, height: 13), foot: CGRect(x: 70, y: 150, width: 62, height: 9))
-        window(52, 52, 98, 56) { bars(72, 100, 8, 5, [22, 14, 26, 18, 10]) }
-        speaker(84, 176, on: true)
-        let dots = line([(184, 86), (d.minX - 6, 86)], Self.white.withAlphaComponent(0.85), width: 3.2, dash: [0.1, 9])
-        move(dots, "lineDashPhase", [(0, 0), (1, -9.1 * k)], 0.5, times: 16, .steady)
-        rect(d.minX, d.minY, d.width, d.height, r: r, Self.hex(0x14161C), stroke: Self.white.withAlphaComponent(0.4))
-        rect(d.minX + 5, d.minY + 5, d.width - 10, d.height - 10, r: r - 4.5, Self.hex(0x07080B))
-        gradient(px, py, pw, ph, r: 6, Self.wallpaper).masksToBounds = true
-        let w = CGRect(x: px + 10 * s, y: py + 8 * s, width: pw - 20 * s, height: ph - 16 * s)
-        group(w.minX, w.minY, w.width, w.height, clip: 4) {
-            rect(w.minX, w.minY, w.width, w.height, Self.white)
-            rect(w.minX, w.minY, w.width, 4 + 4 * s, Self.periwinkle)
+    /// The Mac plays, and the device plays along or shows a muted speaker.
+    private func sound(_ on: Bool, _ kind: SetupDevice) {
+        let (its, at, m) = kind.besideMac, p = its.picture, sheet = CGSize(width: 50 * p.width / p.height, height: 50), w = sheet.width
+        shade()
+        scaled(at.x, at.y, m) {
+            mac {
+                gradient(0, 0, 136, 78, r: 7, Self.wallpaper).masksToBounds = true
+                window(19, 11, 98, 56) { bars(39, 59, 8, 5, [22, 14, 26, 18, 10]) }
+            }
         }
-        bars(px + 21 * s, py + ph - 11 * s, 5 * s, 3 * s, [12, 8, 15, 10, 6].map { $0 * s })
-        for i in 0..<5 { rect(px + CGFloat(i) * (pw - 12) / 4, py + ph + 6, 12, 11, r: 3, Self.hex(0x23262C)) }
-        if !pad { rect(px, well, pw, 36, r: 7, Self.hex(0x101215)) }
-        speaker(d.midX - 15, (py + ph + 17 + well) / 2 - 11, on: on)
+        speaker(at.x + 75 * m - 17, at.y + 142 * m, on: true)
+        dots(from: at.x + 150 * m + 8, to: its.bounds.minX - 6, at.y + 52 * m)
+        device(its, size: sheet) {
+            gradient(0, 0, w, 50, Self.wallpaper)
+            group(w * 0.12, 7, w * 0.76, 36, clip: 4) {
+                rect(w * 0.12, 7, w * 0.76, 36, Self.white)
+                rect(w * 0.12, 7, w * 0.76, 8, Self.periwinkle)
+            }
+            bars(w / 2 - 18.5, 39, 5, 3, [14, 9, 18, 12, 7])
+        }
+        let place = its.trackpad ?? CGPoint(x: its.bounds.midX, y: min(its.bounds.maxY + 20, 222))
+        speaker(place.x - 15, place.y - 11, on: on)
+    }
+
+    /// Which desktop: one of this device's own shape comes up beside the Mac's screen, or the Mac's screen is made small on the device.
+    private func desktop(own: Bool, _ kind: SetupDevice) {
+        let (its, at, m) = kind.besideMac, size = kind.ownDesktop, screen = SetupDevice.macScreen.size
+        shade()
+        let mac = group(at.x, at.y, 150 * m, 125 * m) { scaled(at.x, at.y, m) { self.mac(ringed: !own) { macDesktop() } } }
+        if own {
+            mac.opacity = 0.42
+            let s = min(1, 74 / size.height), w = size.width * s, h = size.height * s, x = min(84, its.bounds.minX - 28 - w), y: CGFloat = 90
+            let extra = group(x - 4, y - 4, w + 8, h + 8) {
+                rect(x - 4, y - 4, w + 8, h + 8, r: 11, Self.hex(0x0B0C10, 0.5))
+                scaled(x, y, s) { ownDesktop(size) }
+                rect(x - 3, y - 3, w + 6, h + 6, r: 9, nil, stroke: Self.white, width: 1.8, dash: [6, 5])
+            }
+            move(extra, "transform", [(0, pose(0, 0, 0.5)), (0.08, pose(0, 0, 0.5)), (0.26, pose()), (1, pose())], 4, .wipe)
+            move(extra, "opacity", [(0, 0), (0.08, 0), (0.26, 1), (1, 1)], 4, .out)
+            dots(from: x + w + 10, to: its.bounds.minX - 5, 126)
+        } else {
+            dots(from: at.x + 150 * m + 8, to: its.bounds.minX - 6, at.y + 52 * m)
+        }
+        device(its, size: own ? size : screen, lit: true, comes: true) { own ? ownDesktop(size) : macDesktop() }
     }
 
     /// The picked icon lands on the Home Screen: the app's own picture of it.
@@ -715,57 +768,29 @@ final class SetupArt {
         text("Sill", 180, 174, size: 14, ink, weight: .medium)
     }
 
-    private func camera(_ style: CameraCorner.Style) {
-        let island = CGRect(x: 122.5, y: 28, width: 115, height: 34)
-        let holder = group(0, 0, 360, 270) {
-            // The phone's top, going on below the picture's end.
-            group(0, 17, 360, 253, clip: 0) {
-                rect(0.8, 18, 358.4, 400, r: 50, Self.black, stroke: Self.hex(0x3A3E48), width: 1.6)
-                group(7, 74, 346, 196, clip: 0) {
-                    group(7, 74, 346, 220, clip: 13) {
-                        gradient(7, 74, 346, 200, Self.wallpaper)
-                        rect(7, 74, 346, 10, Self.white.withAlphaComponent(0.14))
-                    }
-                }
-                window(84, 100, 192, 80) { lines(102, 132, 0.9) }
-            }
-            text("9:41", 62, 51, size: 15.5, Self.white, weight: .semibold)
-            arc(297, 48.2, 9.9, from: -135, to: -45, Self.white, width: 1.8)
-            arc(297, 48.2, 5.8, from: -135, to: -45, Self.white, width: 1.8)
-            circle(297, 50.6, 1.4, Self.white)
-            rect(312.4, 40.2, 24.6, 12.3, r: 3.6, nil, stroke: Self.white.withAlphaComponent(0.5), width: 1.1)
-            rect(314.2, 42, 16.8, 8.7, r: 2, Self.white)
-        }
-        let fade = CAGradientLayer()
-        fade.colors = [Self.white.cgColor, Self.white.withAlphaComponent(0).cgColor]
-        fade.locations = [NSNumber(value: 180.0 / 270), NSNumber(value: 242.0 / 270)]
-        fade.frame = holder.bounds
-        holder.mask = fade
-        halo(style, island, 0.92)
-        rect(island.minX, island.minY, island.width, island.height, r: 17, Self.black)
-    }
-
     /// Rings go out from this device, and the Mac answers.
-    private func find(pad: Bool) {
-        let d = pad ? CGRect(x: 60, y: 62, width: 88, height: 112) : CGRect(x: 74, y: 56, width: 60, height: 124), r: CGFloat = pad ? 12 : 14
+    private func find(_ kind: SetupDevice) {
+        let its = kind.looking, x = its.middle.x, down = its.middle.y - 118
         ellipse(190, 222, 150, 9, tint.withAlphaComponent(0.18))
         for delay in [0, 0.66, 1.33] {
-            let ring = circle(d.midX, 118, 34, nil, stroke: tint, width: 2)
+            let ring = circle(x, 118, 34, nil, stroke: tint, width: 2)
             move(ring, "transform", [(0, pose()), (1, pose(0, 0, 4.4))], 2, times: 3, after: delay, .out)
             move(ring, "opacity", [(0, 0.8), (1, 0)], 2, times: 3, after: delay, .out)
         }
-        rect(d.minX, d.minY, d.width, d.height, r: r, Self.hex(0x14161C), stroke: Self.white.withAlphaComponent(0.45))
-        rect(d.minX + 4.5, d.minY + 4.5, d.width - 9, d.height - 9, r: r - 4, Self.hex(0x07080B))
-        arc(d.midX, 128, 22.6, from: -135, to: -45, Self.white, width: 3)
-        arc(d.midX, 128.7, 13.5, from: -135, to: -45, Self.white, width: 3)
-        circle(d.midX, 126.5, 3, Self.white)
-        let link = line([(d.maxX + 12, 118), (216, 118)], Self.white, width: 2.6, dash: [1, 8])
+        device(its, empty: true)
+        arc(x, 128 + down, 22.6, from: -135, to: -45, Self.white, width: 3)
+        arc(x, 128.7 + down, 13.5, from: -135, to: -45, Self.white, width: 3)
+        circle(x, 126.5 + down, 3, Self.white)
+        let link = line([(its.bounds.maxX + 12, 118), (216, 118)], Self.white, width: 2.6, dash: [1, 8])
         move(link, "opacity", [(0, 0), (0.56, 0), (0.70, 0.9), (1, 0.9)], 6, times: 1)
-        let its = group(226, 68, 112, 95) {
-            mac(226, 68, 112, 78, r: 9, chin: 14.5, inset: 5.5, neck: CGRect(x: 275, y: 146, width: 14, height: 11), foot: CGRect(x: 258, y: 156, width: 48, height: 7))
+        let mac = group(226, 68, 112, 95) {
+            gradient(226, 68, 112, 78, r: 9, Self.metal)
+            gradient(231.5, 73.5, 101, 58, r: 5, Self.wallpaper).masksToBounds = true
+            gradient(275, 146, 14, 11, Self.metal)
+            gradient(258, 156, 48, 7, r: 3.5, Self.metal)
         }
-        move(its, "opacity", [(0, 0.22), (0.48, 0.22), (0.60, 1), (1, 1)], 6, times: 1)
-        move(its, "transform", [(0, pose(0, 0, 0.96)), (0.48, pose(0, 0, 0.96)), (0.60, pose()), (1, pose())], 6, times: 1)
+        move(mac, "opacity", [(0, 0.22), (0.48, 0.22), (0.60, 1), (1, 1)], 6, times: 1)
+        move(mac, "transform", [(0, pose(0, 0, 0.96)), (0.48, pose(0, 0, 0.96)), (0.60, pose()), (1, pose())], 6, times: 1)
         let badge = group(324.5, 58.5, 23, 23) {
             circle(336, 70, 11.5, Self.hex(0x30D158))
             line([(330.5, 70), (334.5, 74), (341, 66.5)], Self.white, width: 2.4)

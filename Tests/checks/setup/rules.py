@@ -19,9 +19,9 @@ def text(name):
     return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
 
 
-app, content, client, screen, stream, panel, picture, corner = map(text, [
+app, content, client, screen, stream, panel, picture, corner, camera, drawing = map(text, [
     "SillApp.swift", "ContentView.swift", "StreamClient.swift", "SetupScreen.swift", "StreamScreen.swift", "HostSettingsPanel.swift",
-    "SetupPicture.swift", "CameraCorner.swift"])
+    "SetupPicture.swift", "CameraCorner.swift", "SetupCameraPicture.swift", "CameraCornerView.swift"])
 init = re.search(r"    init\(\) \{\n(.*?)\n    \}\n", app, re.S)
 first = [l.strip() for l in (init.group(1) if init else "").split("\n") if l.strip() and not l.strip().startswith("//")][:1]
 rule(first == ["_ = SetupMemory.shared"], "who sees it is decided before anything else of Sill's runs", "SillApp.init's first line")
@@ -68,8 +68,22 @@ rule(screen.count("setAlternateIconName(") == 1 and "if case .icon(let icon)? = 
 for key in ["TouchMode.defaultsKey", "TextFieldKeyboard.key", "CameraCorner.key"]:
     rule(key in panel, f"Settings reads {key} too", "HostSettingsPanel.swift")
 
+# The camera's page: the app's own drawing of each style (Noah, 2026-12-26: "exactly what's in the app"), never one made to resemble it.
+own = drawing[drawing.find("struct CameraCornerPicture: View"):drawing.find("/// The Mac Battery: still")]
+rule(all(f"{part}(" in own and drawing.count(f"{part}(") >= 2 for part in ["BatteryOutline", "BatteryRing", "CornerAnimation", "PercentUnder", "PercentBeside"]) and "                percentText(percent)\n" in own,
+     "a style in the setup is made of the very views the cover shows", "CameraCornerView.swift, CameraCornerPicture")
+rule("CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)" in camera and "CameraCornerPreview(style: style, battery: SetupHarness.battery)" in screen
+     and "SetupCameraPicture(camera: camera, style: run.picks.camera" in screen, "both ways, closer and in the tiles", "SetupCameraPicture.screen, SetupScreen.styles")
+rule(not re.search(r"ripple[A-Z]|haloDots|dotSpacing|ray[A-Z]|batteryOut|ringWidth", picture + camera), "and none is drawn by the setup itself", "SetupPicture.swift, SetupCameraPicture.swift")
+
+# The pictures show the device in the hand, and nothing is cut off at the bottom.
+rule("pad: pad, padSideways: padSideways(size))" in screen and all(f"{s}" in screen for s in ["return .welcome(device)", "on: device)", "return .find(device)", "let scene = scene(l.device)"]),
+     "each picture with a device draws this one, as it is held", "SetupScreen.scene")
+column = screen[screen.find("    private func column(_ l: SetupLayout)"):screen.find("    private func words(_ l: SetupLayout)")]
+rule(-1 < column.find("ScrollView(.vertical)") < column.find("            foot(l)\n") and column.count("foot(l)") == 1, "the words scroll, the buttons stay under them", "SetupScreen.column")
+
 # Battery: what moves comes to an end.
-rule(not re.search(r"repeatForever|\.infinity\b(?!\))|TimelineView|CADisplayLink|Timer\b", picture), "no picture and no light moves for ever", "SetupPicture.swift")
+rule(not re.search(r"repeatForever|\.infinity\b(?!\))|TimelineView|CADisplayLink|Timer\b", picture + camera), "no picture and no light moves for ever", "SetupPicture.swift")
 rule("moves: moves && !SetupHarness.still, turn: turn)" in screen and "private var moves: Bool { !reduceMotion && !lowPower }" in screen,
      "nothing moves under Reduce Motion or in Low Power Mode", "SetupScreen.moves")
 rule("static func dismantleUIView(_ view: SetupPictureView, coordinator: ()) { view.clear() }" in picture, "a picture that goes takes its layers along", "SetupPicture")

@@ -118,6 +118,8 @@ struct SetupScreen: View {
     @State private var askShown = false
     @State private var sharing = false
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// The page is longer than its room: it scrolls, and fades out over the buttons.
+    @State private var longer = false
     @AccessibilityFocusState private var titleFocused: Bool
 
     @Environment(\.duoEnvironment) private var duoEnvironment
@@ -148,6 +150,11 @@ struct SetupScreen: View {
     }
     private var device: String { StreamClient.deviceWord }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// The iPad's screen as it is held, whatever window of it Sill has; the harness's own screen is all there is.
+    private func padSideways(_ size: CGSize) -> Bool {
+        let screen = SetupHarness.mock ? size : UIScreen.main.bounds.size
+        return screen.width > screen.height
+    }
     private var look: SetupLook { SetupLook(light: SetupHarness.light ?? (SetupLook.follows && colorScheme == .light)) }
     private var hue: SetupHue { SetupHue.of(run.page, run.picks) }
     private var tint: Color { Color(uiColor: hue.tint) }
@@ -159,7 +166,7 @@ struct SetupScreen: View {
             let size = CGSize(width: geo.size.width + e.leading + e.trailing, height: geo.size.height + e.top + e.bottom)
             let posture = DuoPosture.read(geo, duoEnvironment)
             let l = SetupLayout(size: size, safe: .init(top: e.top, leading: e.leading, bottom: e.bottom, trailing: e.trailing),
-                                pose: posture.pose(size), fold: posture.fold?.offsetBy(dx: e.leading, dy: e.top))
+                                pose: posture.pose(size), fold: posture.fold?.offsetBy(dx: e.leading, dy: e.top), pad: pad, padSideways: padSideways(size))
             ZStack(alignment: .topLeading) {
                 SetupGround(hue: hue, page: look.page, sideways: l.kind == .book || l.kind == .side,
                             moves: moves && !SetupHarness.still, turn: turn)
@@ -264,24 +271,30 @@ struct SetupScreen: View {
 
     // MARK: The picture
 
-    private var scene: SetupScene {
+    private func scene(_ device: SetupDevice) -> SetupScene {
         switch run.page {
-        case .welcome: return .welcome
+        case .welcome, .camera: return .welcome(device)
         case .touch: return run.picks.touch == .direct ? .direct : run.picks.touch == .native ? .native : .trackpad
         case .keyboard: return run.picks.keyboardByItself ? .keyboardUp : .keyboardWaits
-        case .sound: return .sound(plays: !run.picks.muted, pad: pad)
+        case .sound: return .sound(plays: !run.picks.muted, on: device)
         case .icon: return .icon(run.picks.icon)
-        case .camera: return duoEnvironment.hinge == .closed ? .cover : .camera(run.picks.camera)
-        case .find: return .find(pad: pad)
+        case .find: return .find(device)
         }
     }
 
-    /// The live picture; a tap plays it again.
+    /// The live picture; a tap plays it again. The device in it is this one, as it is held; around the camera it is the app's own
+    /// drawing of the style, upright and on its side.
     private func picture(_ l: SetupLayout) -> some View {
-        ZStack {
-            SetupPicture(scene: scene, tint: hue.tint, ink: look.ink, moves: moves, turn: turn)
-                .id(scene)
-                .transition(.opacity.lettingGo)
+        let scene = scene(l.device)
+        return ZStack {
+            if run.page == .camera, let camera = SetupCamera.of(l.device) ?? (SetupHarness.camera ? SetupCamera.duo : nil) {
+                SetupCameraPicture(camera: camera, style: run.picks.camera, battery: SetupHarness.battery, moves: moves && !SetupHarness.still)
+                    .transition(.opacity.lettingGo)
+            } else {
+                SetupPicture(scene: scene, tint: hue.tint, ink: look.ink, moves: moves, turn: turn)
+                    .id(scene)
+                    .transition(.opacity.lettingGo)
+            }
         }
         .animation(.easeOut(duration: 0.2), value: scene)
         .environment(\.layoutDirection, .leftToRight)       // a drawing, never mirrored: a Mac's screen is not
@@ -295,10 +308,10 @@ struct SetupScreen: View {
     // MARK: The words and the choices
 
     private func column(_ l: SetupLayout) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: SetupLayout.footGap) {
             GeometryReader { g in
                 ScrollView(.vertical) {
-                    if l.picture == nil {
+                    Group { if l.picture == nil {
                         PictureOverWords(room: g.size.height, wordsFrom: l.wordsFrom) {
                             picture(l)
                                 .padding(.leading, l.pictureLeading)
@@ -309,7 +322,10 @@ struct SetupScreen: View {
                     } else {
                         words(l)
                             .frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .center)
-                    }
+                    } }
+                    .onGeometryChange(for: Bool.self, of: { $0.size.height > g.size.height + 0.5 }) { longer = $0 }
+                    // The last line ends above the fade.
+                    .padding(.bottom, longer ? 24 : 0)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicatorsFlash(onAppear: true)
@@ -320,7 +336,7 @@ struct SetupScreen: View {
                     VStack(spacing: 0) {
                         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 40)
                         Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 8)
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: longer ? 36 : 8)
                     }
                     .padding(.horizontal, -60)
                     .padding(.top, -46)
@@ -519,7 +535,12 @@ struct SetupScreen: View {
                 let on = style == run.picks.camera
                 Button { pick { $0.camera = style } } label: {
                     VStack(spacing: 5) {
-                        SetupPicture(scene: .tile(style), moves: false).frame(width: 44, height: 30)
+                        // Settings' own tile of it.
+                        CameraCornerPreview(style: style, battery: SetupHarness.battery)
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(maxWidth: 44)
+                            .padding(.horizontal, 4)
                         Text(style.name)
                             .font(.system(size: 11.5 * min(textScale, 1.5), weight: .medium))
                             .foregroundStyle(on ? look.text : look.second)
@@ -1052,11 +1073,11 @@ enum SetupHarness {
     }
     #else
     static let asked: Asked? = nil
-    static let camera = false, still = false, iconFailed = false
+    static let camera = false, still = false, iconFailed = false, mock = false
     static let light: Bool? = nil
     static func moment(_ scene: SetupScene) -> Double? { nil }
     #endif
 
-    /// The Mac Battery round the real camera before any Mac: the mockup's charge.
-    static let battery = MacBattery(percent: 76)
+    /// The Mac Battery before any Mac: the charge Settings' own tile of it shows then (CameraCornerPreview).
+    static let battery = MacBattery(percent: 64)
 }

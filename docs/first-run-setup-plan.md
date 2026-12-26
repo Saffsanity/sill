@@ -51,8 +51,18 @@ else's launch changes.
 
 The pictures are Core Animation layers that the render server moves at the screen's full rate, each twice and then over; the colours
 drift for six seconds after a page or a pick. Nothing moves at rest, under Reduce Motion or in Low Power Mode. The one thing that goes
-on for as long as its page shows is the picked style round the real camera, which is the stream screen's own (`CameraCornerLayer`,
-at its resting rate of 30 a second). `SetupLayout` has five arrangements: phone, cover, book, tall, side.
+on for as long as its page shows is the picked style around the camera, on that page alone: round the closed Duo's real one
+(`CameraCornerLayer`) and on the devices in the picture (`CameraCornerPicture`), all the stream screen's own layers at their resting rate
+of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, side.
+
+- **The device in the pictures is the one in the hand** (`SetupDevice`): an iPhone with its island, notch or Home button, the Duo in its pose,
+  an iPad; upright or on its side. A turn or a fold while a page shows draws it anew. An island is told from a notch by what iOS keeps
+  at that edge (59 points and more against 50 and less), never by a list of models.
+- **The camera's page shows both ways** (`SetupCamera`): the device upright and, before it, on its side, on screens of their real size
+  scaled as a whole, the style where `CameraCorner.placement` puts it. On its side it is small, so its place is shown closer as well.
+  The tiles are Settings' own (`CameraCornerPreview`). Nothing of a style is drawn by the setup itself (`Tests/checks/setup/rules.py`).
+- **Nothing is cut off at the bottom:** the two buttons are outside what scrolls; the picture gives way first and is left out under 64
+  points; then the words scroll and fade out over the buttons.
 
 
 ## What it meets

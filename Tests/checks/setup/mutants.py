@@ -28,6 +28,12 @@ RULES = [
     ("the harness stores", S, "        if SetupHarness.mock { return }\n", ""),
     ("Not Now stores", S, "        follow(run.declined(in: pages))", "        if let write = run.write { store(write) }\n        follow(run.declined(in: pages))"),
     ("the icon changes at a tap", S, "        iconFailed = false\n        turn += 1\n", "        iconFailed = false\n        change(to: run.picks.icon)\n        turn += 1\n"),
+    ("a style drawn anew for the setup", "CameraCornerView.swift", "                percentText(percent)\n", ""),
+    ("the setup's battery its own ring", "SetupCameraPicture.swift", "            CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)\n", "            Circle().stroke(Color(hex: 0x30D158, opacity: 1), lineWidth: 4)\n"),
+    ("the tiles an illustration", S, "CameraCornerPreview(style: style, battery: SetupHarness.battery)", "Circle().stroke(.white)"),
+    ("an iPhone in every hand", S, "case .find: return .find(device)", "case .find: return .find(.island)"),
+    ("an iPad always upright", S, "pad: pad, padSideways: padSideways(size))", "pad: pad)"),
+    ("the buttons scroll with the words", S, "            foot(l)\n        }\n    }\n\n    private func words", "        }\n    }\n\n    private func words"),
     ("a picture without end", "SetupPicture.swift", "Float(max(1, times))", ".infinity"),
     ("moving under Reduce Motion", S, "{ !reduceMotion && !lowPower }", "{ !lowPower }"),
     ("the row left out of Settings", H, "                tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)\n", ""),
@@ -35,7 +41,7 @@ RULES = [
     ("keys go to the Mac under it", W, "client.inputPaused = on || tourCard != nil", "client.inputPaused = tourCard != nil"),
     ("it ends on the stream", W, "        showSetup(false)\n        openSettings(at: .tour)", "        showSetup(false)"),
 ]
-P, C, L = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift"
+P, C, L, D = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift", "iOSClient/SetupDevice.swift"
 CODE = [
     # Who sees it.
     ("everybody is new", P, "keys.contains { $0.hasPrefix(prefix) } ?", "false ?"),
@@ -114,6 +120,28 @@ CODE = [
     ("six icons on a narrow page", L, " && column.width >= 320 ? 6 : 4", " ? 6 : 4"),
     ("four on a wide low one", L, "? 6 : 4 }", "? 4 : 4 }"),
     ("sentences on a low screen", L, "var sentences: Bool { kind != .side }", "var sentences: Bool { true }"),
+    ("the lower button past the bottom", L, "stacked ? buttonHeight + 44 : buttonHeight", "buttonHeight"),
+    ("a picture smaller than a thumb", L, "leastPicture: CGFloat = 64", "leastPicture: CGFloat = 40"),
+    # The device in the hand.
+    ("an iPad is an iPhone", D, "if isPad { return padSideways ? .padSide : .pad }", ""),
+    ("an iPad's window says how it is held", D, "return padSideways ? .padSide : .pad", "return size.width > size.height ? .padSide : .pad"),
+    ("the closed Duo drawn open", D, "case .closedUpright: return .cover", "case .closedUpright: return .openUpright"),
+    ("the laptop drawn flat", D, "case .laptop: return .laptop\n", "case .laptop: return .openUpright\n"),
+    ("a notch for an island", D, "islandFrom: CGFloat = 55", "islandFrom: CGFloat = 65"),
+    ("an island for a notch", D, "islandFrom: CGFloat = 55", "islandFrom: CGFloat = 45"),
+    ("on its side its camera not looked for", D, "sideways ? max(safe.leading, safe.trailing) : safe.top", "safe.top"),
+    ("a button over the next", D, "Span(x: a + CGFloat($0) * (w + gap), width: w)", "Span(x: a + CGFloat($0) * w, width: w)"),
+    ("the device over the Mac", D, "wide > 1.2 ? 176 :", "wide > 1.2 ? 230 :"),
+    ("off Welcome's edge", D, "x: 352 - (s.width", "x: 380 - (s.width"),
+    ("every desktop as wide as a Mac's", D, "return a > 1.4 ? CGSize(width: 112, height: 112 / a) :", "return a > 1.4 ? CGSize(width: 112, height: 63) :"),
+    ("the laptop's trackpad where a flat one is", D, "device.face.bent ? Face.bend(pad.midX, pad.midY) : CGPoint", "false ? Face.bend(pad.midX, pad.midY) : CGPoint"),
+    # Around the camera.
+    ("upright the style ends at iOS's pill", D, "freeTo: device == .cover ? face.picture.maxY : nil", "freeTo: nil"),
+    ("on its side past the bar", D, "bottom: device == .coverSide ? face.picture.minY : nil", "bottom: nil"),
+    ("one way alone", D, "let sideways = shown(.coverSide,", "let sideways = shown(.cover,"),
+    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 60))"),
+    ("the closer view no larger", D, "closerScale: 1, from: .zero", "closerScale: 0.4, from: .zero"),
+    ("the mark beside its place", D, "y: sideways.at.y + from.y * sideways.scale,", "y: sideways.at.y + from.y * sideways.scale - 20,"),
 ]
 
 
