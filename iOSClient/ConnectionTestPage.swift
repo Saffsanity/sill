@@ -10,9 +10,10 @@ struct ConnectionTestRows: View {
 
     let group: Group
     @ObservedObject var tester: ConnectionTester
-    /// "iPhone" or "iPad", and the Mac's name.
+    /// "iPhone" or "iPad", the Mac's name, and the symbol of its kind (MacIcon).
     let device: String
     let mac: String
+    let macSymbol: String
     /// Opens All Figures.
     let openFigures: () -> Void
 
@@ -205,7 +206,7 @@ struct ConnectionTestRows: View {
             .font(.title3.weight(.semibold))
             Text(Words.answer(r, viewer)).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
             if let way = Words.way(r) {
-                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: device == "iPad" ? "ipad" : "iphone").padding(.top, 6)
+                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: device == "iPad" ? "ipad" : "iphone", macSymbol: macSymbol).padding(.top, 6)
             }
         }
         .padding(14)
@@ -294,7 +295,7 @@ private struct TestVerdict: View {
 /// The device, the router or the internet, and the Mac, with a line for each leg.
 private struct TestWay: View {
     let way: ConnectionTest.Words.Way
-    let device: String, mac: String, deviceSymbol: String
+    let device: String, mac: String, deviceSymbol: String, macSymbol: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
@@ -305,7 +306,7 @@ private struct TestWay: View {
                     node(way.middle == .internet ? "globe" : "wifi.router.fill", way.middle == .internet ? "Internet" : "Router")
                 }
             }
-            node("desktopcomputer", mac)
+            node(macSymbol, mac)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityHidden(true)       // every word of it is in the parts under it
