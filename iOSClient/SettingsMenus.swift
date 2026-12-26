@@ -132,8 +132,9 @@ enum SettingsMenus {
         case name, keepInBackground, unlock
         // Look.
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
-        /// Be Used (AaButton; Noah, 2026-12-23), every device's.
-        case appIcon, cameraCorner, hingeDown, hideAa
+        /// Be Used (AaButton; Noah, 2026-12-23), every device's; then Language (AppLanguage; Noah, 2026-12-25), the one row
+        /// here that leaves Sill, for iOS's own page.
+        case appIcon, cameraCorner, hingeDown, hideAa, language
         // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
         case tour, thanks
         // Connection Test's own pages (`Deep`).
@@ -184,7 +185,7 @@ enum SettingsMenus {
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
         case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
-        case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]
+        case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa, .language]
         case .about: return [.tour, .thanks]
         }
     }
@@ -243,6 +244,8 @@ enum SettingsMenus {
         var appIcon = false
         /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
         var duo = false
+        /// Sill has more than one language (AppLanguage), on an iPhone or iPad: iOS's page for it is not on a Mac.
+        var language = false
 
         init() {}
     }
@@ -279,6 +282,7 @@ enum SettingsMenus {
         case .unlock: return h.unlock
         case .appIcon: return h.appIcon
         case .cameraCorner, .hingeDown: return h.duo
+        case .language: return h.language
         }
     }
 
@@ -405,6 +409,7 @@ enum SettingsMenus {
             add(String(localized: "Around the Camera"), h.duo)
             add(String(localized: "turning sideways"), h.duo)
             add(String(localized: "the Aa button"))
+            add(String(localized: "language"), h.language)
         case .about:
             add(String(localized: "the tour"))
             add(String(localized: "What’s New"))
@@ -451,6 +456,7 @@ enum SettingsMenus {
         case "cameracorner": return .cameraCorner
         case "hinge": return .hingeDown
         case "aa": return .hideAa
+        case "language": return .language
         case "appicon": return .appIcon
         case "recording": return .recording
         case "pencil": return .pencil
@@ -478,7 +484,7 @@ enum SettingsMenus {
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
-                             "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
+                             "camera", "cameracorner", "hinge", "aa", "language", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "stats"]
 
