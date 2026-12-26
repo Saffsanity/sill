@@ -198,10 +198,11 @@ final class StreamClient: ObservableObject {
     /// follows it.
     @Published var homeAsk: HomeAsk?
 
-    /// A quick launch under way, whether it is what taps now, and what is remembered for it (StreamClient+QuickOpen).
+    /// A quick launch under way, and whether it is what taps now (StreamClient+QuickOpen).
     var quickOpening: QuickOpenPolicy.Pending?
     var quickOpenActs = false
-    var quickMemories: [String: QuickOpenPolicy.Memory]?
+    /// Counts the quick launches to the Mac this session is with already: the stream screen shows itself (`quickOpenShown`).
+    @Published var quickOpenTaps = 0
     /// The home door's pairing dial in flight (an ask, or a proof): one at a time.
     var homeDialer: HomeDialer?
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
@@ -4799,6 +4800,7 @@ final class StreamClient: ObservableObject {
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
+        publishQuickOpenShelf()     // what was watched, its titles too
         quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)     // the next session's, unless the person left
         session = nil
         sessionKeyForgotten()

@@ -44,3 +44,13 @@ device's own reconnect asks for the Desktop twice, as the log shows of others, a
   was ever remembered; Last Window opened the Desktop alone and Used Last stayed empty. What is brought is remembered now (`brought`).
 
 Tried by hand: `-SillQuickOpenAgain 1` with `-SillQuickOpen` makes the tap at a word inside the simulator, while Sill runs.
+
+**A review read all of it before anybody tested it (2026-12-26); four faults mended.**
+- Two of Sill's windows (an iPad, the Duo): each kept its own copy of the apps' memory and wrote the whole file from it, and made the shelf of the Macs, names
+  and favorites it had read as it opened. The one that wrote last took away what the other had learned. One memory for all windows now, and the shelf is made
+  of what is stored (`QuickOpenShelf.memories`, `savedMacs`, `nicknames`, `favorites`).
+- Sill away long enough for its session to end, then a tap for another Mac that reaches Sill before its window is back: the reconnect kept for the return
+  (`reconnectAtReturn`) started after the tap's dial and took it away, so Sill ended on the Mac of before. The tap ends that one too now.
+- Settings or the Apps list, left open as Sill was left, stayed over what a tap asked of the Mac that streams already. They go now (`quickOpenShown`).
+- With Bring Windows to the Desktop off, a watched window whose title moves (a terminal at work) had the memory written and the shelf read at every window list,
+  every 2 s for as long as it streamed, widgets or not. A title alone waits now until the session ends or Sill leaves (`sameApps`).

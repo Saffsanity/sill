@@ -203,6 +203,12 @@ check(P.brought(window: 99, app: nil, windows: ws, names: called) == nil && P.br
 check(P.brought(window: 5, app: nil, windows: ws, names: [:])?.name == "c", "brought: an app without a name goes by its ID")
 let opened = P.watching(P.brought(window: nil, app: "a", windows: [], names: called)!, in: .init())
 check(P.decide(pend(.lastWindow), list: .init(showing: .desktop, windows: ws), last: opened.recent.first, now: 101) == (.pick(2), nil), "last window: of the app brought last, though the Desktop streamed")
+let one = P.watching(last("a", "make"), in: .init()), moved = P.watching(last("a", "make: 41%"), in: .init())
+check(one != moved && P.sameApps(one, moved), "a window's title alone changed: nothing to write down now")
+check(!P.sameApps(one, P.watching(last("b", "make"), in: one)) && !P.sameApps(P.watching(last("b", "x"), in: one), P.watching(last("a", "x"), in: P.watching(last("b", "x"), in: one))),
+      "another app, or the other one first: written")
+var named = one; named.recent[0].name = "Eh"
+check(!P.sameApps(one, named) && !P.sameApps(one, P.naming(["f"], from: [("f", "Eff")], in: one)), "an app's new name, a favorite's: written")
 var big = P.Memory(); for i in 0..<12 { big = P.watching(last("a\(i)", ""), in: big) }
 check(big.recent.count == 8 && big.recent.first?.app == "a11", "eight at most, the oldest go")
 m = P.naming(["f", "g"], from: [("f", "Eff"), ("g", "Gee"), ("h", "Aitch")], in: m)

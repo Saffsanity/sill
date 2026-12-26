@@ -901,6 +901,7 @@ struct StreamScreen: View {
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .modifier(SettingsCovers(client: client, open: settingsOpen))
+        .onChange(of: client.quickOpenTaps) { _, _ in quickOpenShown() }
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .modifier(AaFollows(client: client, held: $aaHeld))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
@@ -1580,6 +1581,15 @@ struct StreamScreen: View {
         Moves.step("keyboard up")
         #endif
         keyboardBeforeSettings = false
+    }
+
+    /// A widget or the Control Center button asked for something on the Mac that streams here: what was left open over the
+    /// picture goes, so what was asked for is what shows.
+    private func quickOpenShown() {
+        closeSettings(.done)
+        windowMenu = nil
+        scaleOpen = false
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
     }
 
     /// The bars' way to Settings (TopBar, PortraitStreamScreen): open, or close; `restoreKeyboard` false from
