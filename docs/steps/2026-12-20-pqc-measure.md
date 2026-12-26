@@ -39,3 +39,14 @@ them: no status line, no switch, no new identity, no update key, no words in the
 iOS's own TLS (the simulator harness refuses to dial a host), real routes (Wi-Fi, Direct Wireless, the
 cable, Tailscale, a forwarded port) and older OSes. His Mac's log shows each device's line: the steps
 are in the pull request.
+
+## 2026-12-26: the line kept short, and twenty a minute (found in review)
+
+Each connection wrote its line, and a line named every group of the hello, however many. A line names eight of each list now and
+counts the rest, and a door writes twenty of these lines a minute at most (`TLSHello.Lines`); the next one says how many connections went
+without. A test host writes every one, for the gate counts them. `tls-hello`'s pure half has the cases (before: 42,409 characters for a hello of 6,001 groups),
+and six more mutants.
+
+On Noah's own devices, from his Mac's log since 2026-12-25 23:12 (macOS 27.3.1, iPhone Duo): 41 connections of 41 negotiated X25519MLKEM768 at once, with no
+retry: 24 over Wi-Fi, 15 over Direct Wireless, one through Tailscale at the remote door, one at the Mac's network address. So iOS's TLS
+offers the hybrid too, and a ClientHello of two segments got through on each. The cable and a forwarded port are still open.

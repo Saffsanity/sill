@@ -271,8 +271,35 @@ public enum TLSHello {
         public var isPostQuantum: Bool { group.map(TLSHello.isPostQuantum) ?? false }
     }
 
+    /// The most groups a line names: a device offers five; the rest are counted.
+    static let named = 8
+    private static func list(_ groups: [UInt16], none: String) -> String {
+        guard !groups.isEmpty else { return none }
+        return groups.prefix(named).map(name).joined(separator: " ") + (groups.count > named ? " and \(groups.count - named) more" : "")
+    }
+
+    /// How many of these lines a door of the Mac's writes: each connection's, up to `most` in any `window` seconds, so that a
+    /// network that opens one connection after another leaves the log to everything else. The next line written says how many
+    /// went without one. Times are the caller's, on one clock.
+    public struct Lines: Equatable, Sendable {
+        public static let most = 20
+        public static let window: Double = 60
+        private var at: [Double] = []
+        private var without = 0
+        public init() {}
+
+        /// `line` as it is written at `now`, nil for one that is left out.
+        public mutating func take(_ line: String, now: Double) -> String? {
+            at.removeAll { now - $0 >= Self.window }
+            guard at.count < Self.most else { without += 1; return nil }
+            at.append(now)
+            defer { without = 0 }
+            return line + (without == 0 ? "" : "; \(without) connection\(without == 1 ? "" : "s") before it without a line")
+        }
+    }
+
     /// The log line for `o`, after the caller's own words for the connection ("Home door: ",
-    /// "remote: "). Facts only: the groups by name and number (GREASE left out), the sizes in bytes.
+    /// "remote: "). Facts only: the groups by name and number (GREASE left out, the first `named` of each), the sizes in bytes.
     public static func logLine(_ o: Observation) -> String {
         guard let s = o.server, let group = o.group else {
             if o.failure == nil, o.server != nil { return "key exchange unknown: the ServerHello has no key share" }
@@ -283,8 +310,7 @@ public enum TLSHello {
         if s.isRetry { line += " after a HelloRetryRequest" }
         if let c = o.client {
             let groups = c.groups.filter { !isGrease($0) }, shares = c.keyShares.filter { !isGrease($0) }
-            line += "; offered " + (groups.isEmpty ? "no groups" : groups.map(name).joined(separator: " "))
-            line += ", shares " + (shares.isEmpty ? "none" : shares.map(name).joined(separator: " "))
+            line += "; offered " + list(groups, none: "no groups") + ", shares " + list(shares, none: "none")
             line += "; ClientHello \(c.size) B"
         }
         line += ", ServerHello \(s.size) B"
