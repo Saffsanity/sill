@@ -199,7 +199,7 @@ for (w, h) in [(744.0, 1133.0), (820, 1180), (834, 1210), (1032, 1376)] {
     screens += [Screen(name: "iPad \(Int(w))×\(Int(h))", size: CGSize(width: w, height: h), safe: .init(top: 32, bottom: 20), kind: .tall),
                 Screen(name: "iPad \(Int(h))×\(Int(w)) on its side", size: CGSize(width: h, height: w), safe: .init(top: 32, bottom: 20), kind: .book)]
 }
-for (w, h, kind) in [(375.0, 1133.0, L.Kind.phone), (507, 744, .phone), (590, 820, .phone), (639, 744, .tall), (694, 834, .tall), (500, 480, .phone), (700, 500, .side), (320, 568, .phone), (560, 400, .side)] {
+for (w, h, kind) in [(375.0, 1133.0, L.Kind.phone), (507, 744, .phone), (590, 820, .phone), (639, 744, .tall), (694, 834, .tall), (500, 480, .phone), (700, 500, .side), (320, 568, .phone), (560, 400, .phone), (620, 400, .side)] {
     screens.append(Screen(name: "window \(Int(w))×\(Int(h))", size: CGSize(width: w, height: h), safe: .init(top: 32, bottom: 20), kind: kind))
 }
 for s in screens {
@@ -227,6 +227,10 @@ check("Not Now beside the button where the screen is short or wide", screens.all
     return l.beside == (l.kind == .tall || l.kind == .side || (l.kind != .book && s.size.height < 760)) && l.short == ((l.kind == .phone || l.kind == .cover) && s.size.height < 760)
 })
 check("the names alone on a low screen", screens.allSatisfy { let l = L(size: $0.size, safe: $0.safe, pose: $0.pose, fold: $0.fold); return l.sentences == (l.kind != .side) && l.buttonHeight == (l.kind == .side ? 44 : 54) })
+check("four icons to a row, six on a wide low page, each a fingertip at the least", screens.allSatisfy { s in
+    let l = L(size: s.size, safe: s.safe, pose: s.pose, fold: s.fold), n = CGFloat(l.iconsAcross)
+    return (l.iconsAcross == 6) == ((l.kind == .tall || l.kind == .side) && l.column.width >= 320) && (l.iconsAcross == 6 || l.iconsAcross == 4) && (l.column.width - 10 * (n - 1)) / n >= 44
+})
 check("the title's sizes", L(size: CGSize(width: 390, height: 844), safe: .init()).titleSize == 34 && cover.titleSize == 30 && side.titleSize == 25
       && L(size: flat, safe: .init()).titleSize == 38 && L(size: standing, safe: .init()).titleSize == 36)
 check("the picture: what the words leave, or none", L.pictureHeight(room: 600, words: 400) == 200 && L.pictureHeight(room: 600, words: 528) == 72 && L.pictureHeight(room: 600, words: 529) == 0 && L.pictureHeight(room: 600, words: 900) == 0)

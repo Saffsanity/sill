@@ -110,6 +110,8 @@ CODE = [
     ("Not Now under the button on a short screen", L, "beside = short || kind == .tall || kind == .side", "beside = kind == .tall || kind == .side"),
     ("a picture however small", L, "return left >= leastPicture ? left : 0", "return max(0, left)"),
     ("the words' room taken twice", L, "let left = room - words", "let left = room - 2 * words"),
+    ("six icons on a narrow page", L, " && column.width >= 320 ? 6 : 4", " ? 6 : 4"),
+    ("four on a wide low one", L, "? 6 : 4 }", "? 4 : 4 }"),
     ("sentences on a low screen", L, "var sentences: Bool { kind != .side }", "var sentences: Bool { true }"),
 ]
 

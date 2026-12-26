@@ -58,7 +58,7 @@ struct SetupLayout: Equatable {
         case .book, .flatLandscape: kind = .book
         case .laptop, .flatPortrait: kind = .tall
         case .unknown:
-            if w > h { kind = w < Self.low ? .phone : h < Self.low ? .side : .book } else { kind = w < Self.narrow ? .phone : .tall }
+            if w > h { kind = w < Self.narrow ? .phone : h < Self.low ? .side : .book } else { kind = w < Self.narrow ? .phone : .tall }
         }
         short = (kind == .phone || kind == .cover) && h < Self.shortUnder
         beside = short || kind == .tall || kind == .side
@@ -112,6 +112,8 @@ struct SetupLayout: Equatable {
     var buttonHeight: CGFloat { kind == .side ? 44 : 54 }
     /// A choice's sentence under its name; else its name alone (the line under the choices says more).
     var sentences: Bool { kind != .side }
+    /// The icons to a row: four, or six in two rows where the page is wide and low (never smaller than a fingertip).
+    var iconsAcross: Int { (kind == .tall || kind == .side) && column.width >= 320 ? 6 : 4 }
 
     /// How tall the picture is in the column it shares, `room` tall, over words `words` tall: what they leave it, or none
     /// where that is under `leastPicture` (Larger Text), the page then scrolling under the buttons.

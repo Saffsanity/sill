@@ -322,11 +322,11 @@ struct SetupScreen: View {
     private func words(_ l: SetupLayout) -> some View {
         let page = run.page
         return VStack(alignment: .leading, spacing: 0) {
-            Text(SetupCopy.title(page))
-                .font(.system(size: l.titleSize * min(titleScale, 1.8), weight: .heavy))
-                .tracking(-0.022 * l.titleSize)
-                .lineSpacing(-2)
-                .fixedSize(horizontal: false, vertical: true)
+            Balanced {
+                Text(SetupCopy.title(page))
+                    .font(.system(size: l.titleSize * min(titleScale, 1.8), weight: .heavy))
+                    .tracking(-0.022 * l.titleSize)
+            }
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
                 .accessibilitySortPriority(1)
@@ -369,7 +369,7 @@ struct SetupScreen: View {
             })
         case .icon: icons(l)
         case .camera: styles
-        case .find: macRow
+        case .find: macRow(l)
         }
     }
 
@@ -469,7 +469,7 @@ struct SetupScreen: View {
     // MARK: The icons and the styles
 
     private func icons(_ l: SetupLayout) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: l.iconsAcross), spacing: 12) {
             ForEach(AppIconChoice.allCases) { icon in
                 let on = icon == run.picks.icon
                 Button { pick { $0.icon = icon } } label: {
@@ -494,8 +494,8 @@ struct SetupScreen: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        // On a wide page four to a row would be larger than the pictures are.
-        .frame(maxWidth: 4 * 96 + 30)
+        // On a wide page they would be larger than the pictures are.
+        .frame(maxWidth: CGFloat(l.iconsAcross) * 106 - 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(SetupCopy.title(.icon))
@@ -536,9 +536,9 @@ struct SetupScreen: View {
     // MARK: Find your Mac
 
     /// Where Sill for Mac comes from, and its address to the Mac by AirDrop or however the share sheet offers.
-    private var macRow: some View {
+    private func macRow(_ l: SetupLayout) -> some View {
         HStack(spacing: 12) {
-            SetupGlyph(kind: .mac).frame(width: 34, height: 30)
+            if l.column.width >= 300 { SetupGlyph(kind: .mac).frame(width: 34, height: 30) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(SetupCopy.Mac.name).font(.system(size: 16 * textScale, weight: .semibold))
                 Text(SetupCopy.Mac.sentence)
@@ -552,6 +552,7 @@ struct SetupScreen: View {
                 Text(SetupCopy.Mac.send)
                     .font(.system(size: 14 * min(textScale, 1.5), weight: .semibold))
                     .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(look.text)
                     .padding(.horizontal, 13)
                     .frame(minHeight: 34)
@@ -843,6 +844,29 @@ private struct Pressed: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Words whose lines are about as long as each other: as narrow as they go without another line.
+private struct Balanced: Layout {
+    private func fit(_ proposal: ProposedViewSize, _ words: LayoutSubview) -> CGSize {
+        let whole = words.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        guard let width = proposal.width, width.isFinite, width > 0, words.sizeThatFits(.unspecified).width > width else { return whole }
+        var low = width / 2, high = width
+        for _ in 0..<7 {
+            let middle = (low + high) / 2, size = words.sizeThatFits(ProposedViewSize(width: middle, height: nil))
+            // A word wider than that would be broken: it says a wider size, or takes a line more.
+            if size.height > whole.height + 0.5 || size.width > middle + 0.5 { low = middle } else { high = middle }
+        }
+        return CGSize(width: high.rounded(.up), height: whole.height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first.map { fit(proposal, $0) } ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 
