@@ -84,7 +84,7 @@ second verification's (the same day).
 
 A folder with a `README.md`, a `main.swift` (prints `ok` or `FAIL` per case, exits non-zero on any
 failure) and a `run.sh` that sets `here`, sources `../common.sh` (which sets `root` and `out` and
-changes to the root) and compiles with `swiftc` into `"$out"`; or, for files that compile as one
+changes to the root) and compiles with `swiftc -O` (and `-wmo` where it takes all of `StreamProtocol`) into `"$out"`; or, for files that compile as one
 module with StreamProtocol's sources, a `module.txt` naming them and a `run.sh` that hands the check
 to `../module.py`, as `door-policy/run.sh` does. The `README.md` starts with the check's name as a
 heading (``# `door-policy` ``), then a `**Checks:**` paragraph (what it checks, in a sentence or a
