@@ -215,6 +215,8 @@ struct StreamScreen: View {
     /// The part of `latched` a use does not spend: a modifier locked by a long press on its cap
     /// (ModifierLock, with Hold to Lock Modifiers on). Lives here with `latched`, for the same reason.
     @State private var locked: KeyModifiers = []
+    /// The page the key row was left on, for the row another way up or on the iPhone Duo's other display makes.
+    @State private var keyRowPlace = KeyRowPlace()
     /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): turned off, every lock
     /// is let go (ModifierLock.switchedOff).
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
@@ -749,6 +751,7 @@ struct StreamScreen: View {
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
             // And the function row's icons, for every key row on it (KeyRow: Function Keys).
             .environment(\.macTakesSpecialKeys, SpecialKey.macTakes(client.hostSpecialKeys))
+            .environment(\.keyRowPlace, keyRowPlace)
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
             // what streams, on a phone held upright, each time one of them or the outcome changes.
