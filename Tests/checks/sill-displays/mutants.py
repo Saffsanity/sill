@@ -58,7 +58,7 @@ MUTANTS = [
     (COORD, "N11 the Virtual Desktop shown though it shares", "        if up.shares != nil {\n", "        if false {\n"),
     (MANAGER, "N12 the Mac's screens not read before a removal", "            return nil\n        }\n        noteScreens()\n", "            return nil\n        }\n"),
     (MANAGER, "X1 a second display of one identity", "kind: !SillDisplayRole.hdrKind(old.serialNum))", "kind: hdr)"),
-    (MANAGER, "X2 the new one of another size", "return try make(role, widthPt: old.widthPt, heightPt: old.heightPt,", "return try make(role, widthPt: old.heightPt, heightPt: old.widthPt,"),
+    (MANAGER, "X2 the new one of another size", "try make(role, widthPt: size.width, heightPt: size.height, scale: old.scale", "try make(role, widthPt: old.heightPt, heightPt: old.widthPt, scale: old.scale"),
     (MANAGER, "X3 two stops of Sill's at once", "        if leaving[role] != nil { catalog.setAside.insert(d.displayID) }\n", ""),
     (MANAGER, "X4 the old one still the stop", "        catalog.setAside.insert(old.display.displayID)\n", ""),
     (MANAGER, "X5 the new one gone, and the old one forgotten with it", "        if leaving[role] != nil { putBack(role); return }\n", ""),

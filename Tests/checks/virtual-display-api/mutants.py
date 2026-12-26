@@ -254,7 +254,7 @@ MUTANTS = [
     ("init applies the asked mode alone", "let settings = try Self.newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)",
      "let settings = try Self.newSettings([modes[0]], scale: scale, refreshHz: refreshHz, hdr: hdr)"),
     ("an HDR display's first settings without HDR", "newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: hdr)", "newSettings(modes, scale: scale, refreshHz: refreshHz, hdr: false)"),
-    ("an HDR display that follows its device loses HDR", "newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)", "newSettings(list, scale: scale, refreshHz: rate, hdr: false)"),
+    ("an HDR display that follows its device loses HDR", "bright = newHDR ?? hdr\n", "bright = newHDR ?? false\n"),
     ("every display an HDR one", "            hdr ? try Runtime.newMode(", "            true ? try Runtime.newMode("),
     ("HDR's method called with other types", 'encoding: "@@:IIdI")', 'encoding: "@@:IId")'),
     ("an HDR display that is no reference display", "        if hdr, isReference { try Runtime.setBool(settings, referenceAPI.selector, true) }\n", ""),

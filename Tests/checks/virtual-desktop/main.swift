@@ -2525,6 +2525,7 @@ var untoldK = VDS.TestKnobs(); untoldK.colorUntold = true
 let neverTold = colored(knobs: untoldK)
 check(neverTold.asked == [duoWide, otherDuo, duoWide] && whyNot(neverTold.end) == .notTold, "the apps never told: back at its size, then another display's turn (\(neverTold))")
 check(isDone(colored(toldAfter: 0.8).end), "told as late as the measurement read it: done")
+check(isDone(colored(toldAfter: 1.3).end) && whyNot(colored(toldAfter: 2.5).end) == .notTold, "told half a second after it is back at its size: done; a second later still not: another display's turn")
 check(whyNot(colored(size: duoWide, knobs: noK).end) == .refused, "refused is refused")
 check(colored(noAt: 2).asked == [duoWide, otherDuo] && whyNot(colored(noAt: 2).end) == .notTold, "the other size refused: it is at its own still")
 check(whyNot(colored(noAt: 3).end) == .astray(otherDuo), "the way back refused: said, with where it is")
