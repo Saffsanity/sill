@@ -37,6 +37,26 @@ On main since Keyboard for Text Fields (off by default); upright the picture doe
 
 ## Verified, and not
 
-- `Tests/checks/text-field-keyboard`: 126 checks (18 new: the rows, Noah's Duo, whose move counts, the wiring of the three views).
-- Scripts/harness-photos/lifted-touches-duo.cases: the hit test a tap runs (`-SillHitTest`), at Apps, Keyboard and Settings in the
-  bar, the margin and the picture, with the picture up and not, in Direct Touch, Trackpad mode and under the touch controller.
+Verified on 2026-12-25 (macOS 27.3, Xcode 27.1, the agents' iPhone Duo simulator on iOS 27.1):
+- `Tests/checks/text-field-keyboard`: 126 checks (108 before: the rows, Noah's Duo, whose move counts, the wiring of the three
+  views). Its mutants, 55 of 55 caught, the six new ones (T1 to T6) among them. `repo-rules` 13 of 13.
+- `Scripts/harness-photos/lifted-touches-duo.cases`, the hit test a tap runs (`-SillHitTest`, which the zoom's work had made)
+  at Apps, Keyboard and Settings in the bar, at the margin under the bar and at two places on the picture:
+
+  | | main 6f4f3c6, the picture up | this branch, the picture up | either, the picture not up |
+  |---|---|---|---|
+  | Direct Touch | all six: `InputOverlayView` | four: the bar; two: `InputOverlayView` | the same as this branch's |
+  | Trackpad mode | all six: `TrackpadSurface` | four: the bar; two: `TrackpadSurface` | |
+  | the touch controller on | all six: `Sink` | four: the bar; two: `Sink` | |
+
+  ("the bar" is the hosting view, as wherever SwiftUI's own controls answer.) The photos are the same pixel for pixel, 5 of 5:
+  nothing drawn changes.
+- The app builds for the simulator (Debug). `git merge-tree` into the evening's test tree (test-all-1225), `native-touch` and
+  `keyboard-flash`: clean.
+
+Not verified: anything on a real device (three steps for Noah in the pull request, a minute the first); the touch rig
+(Tests/touchrig, in no gate: it compiles `InputOverlay.swift` and `TrackpadView.swift` with `TextFieldKeyboard.swift`, where
+the new rule is, so by reading it still builds).
+
+A cold simulator: the first launch after a boot found the Duo still closed (its window 466 points wide), so the cases file
+begins with a launch that only warms it up, and asks its hit tests 4 s in with the photo at 7.
