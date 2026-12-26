@@ -235,8 +235,10 @@ for s in screens {
     check("\(s.name): everything on the screen, and of a size", parts.allSatisfy { all.contains($0) && $0.width >= 200 && $0.height >= 44 }, "\(parts)")
     check("\(s.name): nothing over anything else", !l.top.intersects(l.column) && l.picture.map { !$0.intersects(l.column) && !$0.intersects(l.top) } ?? true, "\(parts)")
     check("\(s.name): clear of what iOS keeps at the top", parts.allSatisfy { $0.minY >= s.safe.top || l.kind == .side })
-    check("\(s.name): the picture shares the column of a narrow screen alone", (l.picture == nil) == (l.kind == .phone || l.kind == .cover))
-    if let fold = s.fold { check("\(s.name): nothing on the fold", parts.allSatisfy { !$0.intersects(fold) } || l.kind == .tall && !l.column.intersects(fold) && !l.picture!.intersects(fold), "\(parts)") }
+    check("\(s.name): the picture shares the column of a narrow screen and of one that stands flat", (l.picture == nil) == (l.kind == .phone || l.kind == .cover || l.kind == .tall && s.pose != .laptop))
+    if let fold = s.fold, s.pose != .flatPortrait { check("\(s.name): nothing on the fold", parts.allSatisfy { !$0.intersects(fold) }, "\(parts)") }
+    check("\(s.name): a split where it stands flat and wide alone, at the middle, with the picture's own half as wide as before", (l.split != nil) == (l.kind == .tall && s.pose != .laptop)
+          && l.split.map { abs(l.column.minY + $0 - 28 - s.size.height / 2) < 0.5 && abs(l.column.width + 2 * l.pictureOver - (s.size.width - 96)) < 0.5 } ?? (l.pictureOver == 0))
     if s.kind != .cover { check("\(s.name): the words clear of the sides iOS keeps", l.column.minX >= s.safe.leading && l.column.maxX <= s.size.width - s.safe.trailing && l.top.maxX <= s.size.width - s.safe.trailing) }
 }
 let cover = L(size: CGSize(width: 466, height: 678), safe: .init(bottom: 34, trailing: 84), pose: .closedUpright)
@@ -255,11 +257,29 @@ check("Not Now beside the button where the screen is short or wide", screens.all
 check("the names alone on a low screen", screens.allSatisfy { let l = L(size: $0.size, safe: $0.safe, pose: $0.pose, fold: $0.fold); return l.sentences == (l.kind != .side) && l.buttonHeight == (l.kind == .side ? 44 : 54) })
 check("four icons to a row, six on a wide low page, each a fingertip at the least", screens.allSatisfy { s in
     let l = L(size: s.size, safe: s.safe, pose: s.pose, fold: s.fold), n = CGFloat(l.iconsAcross)
-    return (l.iconsAcross == 6) == ((l.kind == .tall || l.kind == .side) && l.column.width >= 320) && (l.iconsAcross == 6 || l.iconsAcross == 4) && (l.column.width - 10 * (n - 1)) / n >= 44
+    return (l.iconsAcross == 6) == ((l.kind == .tall || l.kind == .side || l.kind == .phone && s.size.width > s.size.height) && l.column.width >= 320) && (l.iconsAcross == 6 || l.iconsAcross == 4) && (l.column.width - 10 * (n - 1)) / n >= 44
 })
 check("the title's sizes", L(size: CGSize(width: 390, height: 844), safe: .init()).titleSize == 34 && cover.titleSize == 30 && side.titleSize == 25
       && L(size: flat, safe: .init()).titleSize == 38 && L(size: standing, safe: .init()).titleSize == 36)
 check("the picture: what the words leave, or none", L.pictureHeight(room: 600, words: 400) == 200 && L.pictureHeight(room: 600, words: 536) == 64 && L.pictureHeight(room: 600, words: 537) == 0 && L.pictureHeight(room: 600, words: 900) == 0)
+// "For the duo in portrait open, you shouldn't have to scroll" (Noah, 2026-12-26): flat, the words keep to their half while they fit it, in
+// its middle; longer ones start higher, up to the whole column, and the picture is what is above them. Which text is how tall only the
+// screen knows: next/first-run-build/scratch/measure asks it for every page (docs/first-run-setup-plan.md).
+func parts(_ room: CGFloat, _ words: CGFloat, _ split: CGFloat?) -> [CGFloat] { let p = L.parts(room: room, words: words, split: split); return [p.picture, p.words] }
+check("in their half's middle, the picture its own half", parts(700, 200, 400) == [348, 450] && parts(700, 300, 400) == [348, 400])
+check("taller than it: as low as they go, a smaller picture above", parts(700, 400, 400) == [274, 300] && parts(700, 301, 400) == [373, 399])
+check("no picture smaller than a thumb, and never above the column", parts(700, 611, 400) == [0, 89] && parts(700, 610, 400) == [64, 90] && parts(700, 900, 400) == [0, 0])
+check("sharing a narrow column: what the words leave", parts(600, 400, nil) == [200, 200] && parts(600, 900, nil) == [0, 0])
+check("the Duo open upright: the whole column over the buttons, nearly twice the laptop pose's half", {
+    let flat = L(size: standing, safe: .init(top: 82, bottom: 34), pose: .flatPortrait, fold: DuoPosture.standInFold(standing)), laptop = L(size: standing, safe: .init(bottom: 34), pose: .laptop, fold: DuoPosture.standInFold(standing))
+    return flat.room(stacked: false) > 600 && laptop.room(stacked: false) < 360
+}())
+typealias F = SetupLayout.Fit
+check("a page says as much as fits: as drawn, smaller, the names alone with the picked one's sentence under them, the names alone", F.allCases == [.full, .snug, .brief, .least]
+      && F.allCases.map(\.sentences) == [true, true, false, false] && F.allCases.map(\.note) == [true, true, true, false] && F.allCases.map(\.tight) == [false, true, true, true] && F.full.title == 1
+      && zip(F.allCases, F.allCases.dropFirst()).allSatisfy { $0.title >= $1.title })
+check("with larger text it keeps every sentence and scrolls", F.scrolls == [.full, .snug] && F.scrolls.allSatisfy { $0.sentences && $0.note })
+check("the picked one's sentence is never lost to a low screen but the lowest", C.touch(.native).line(whole: true) == C.touch(.native).sentence + " " + C.touch(.native).note && C.touch(.native).line(whole: false) == C.touch(.native).note)
 // Nothing is cut off at the bottom of an iPhone held upright (Noah, 2026-12-26): the buttons are kept whole on the screen, with the
 // largest text too, and the words have room to be read and scrolled above them.
 let smallest = Screen(name: "iPhone SE, Display Zoom", size: CGSize(width: 320, height: 568), safe: .init(top: 20), kind: .phone)

@@ -2511,7 +2511,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   first-time setup (docs/first-run-setup-plan.md), an app's own questions to a new person before any Mac:
   `SetupPolicy` (who sees it, by what Sill has stored, `Sill.setup`; the pages; `SetupPicks`, where each starts;
   `SetupRun`, what Continue stores, what Not Now takes back, where each button goes), `SetupCopy` (every sentence),
-  `SetupLayout` (where the page goes on every screen, the Duo's fold and the camera's column clear, the buttons whole at the
+  `SetupLayout` (where the page goes on every screen, the Duo's fold and the camera's column clear, how much it says to fit without scrolling, the buttons whole at the
   bottom) and `SetupDevice` (which device the pictures draw, the one in the hand; what it looks like with Sill on it, where it
   stands; `SetupCamera`, the camera page's two devices and its closer view), all pure, `Tests/checks/setup`; `SetupScreen`
   (`SetupMemory`, decided once at launch and holding the search for a Mac until the setup lets go; the page, its cards,

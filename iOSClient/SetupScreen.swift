@@ -313,18 +313,15 @@ struct SetupScreen: View {
         VStack(spacing: SetupLayout.footGap) {
             GeometryReader { g in
                 ScrollView(.vertical) {
-                    Group { if l.picture == nil {
-                        PictureOverWords(room: g.size.height, wordsFrom: l.wordsFrom) {
+                    PageParts(room: g.size.height, wordsFrom: l.wordsFrom, split: l.split) {
+                        fitted(l)
+                        if l.picture == nil {
                             picture(l)
-                                .padding(.leading, l.pictureLeading)
-                                .padding(.trailing, l.pictureTrailing)
+                                .padding(.leading, l.pictureLeading - l.pictureOver)
+                                .padding(.trailing, l.pictureTrailing - l.pictureOver)
                                 .modifier(PageMotion(beside: beside, hidden: hidden, order: 0, still: reduceMotion))
-                            words(l)
                         }
-                    } else {
-                        words(l)
-                            .frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .center)
-                    } }
+                    }
                     .onGeometryChange(for: Bool.self, of: { $0.size.height > g.size.height + 0.5 }) { longer = $0 }
                     // The last line ends above the fade.
                     .padding(.bottom, longer ? 24 : 0)
@@ -349,69 +346,81 @@ struct SetupScreen: View {
         }
     }
 
-    private func words(_ l: SetupLayout) -> some View {
-        let page = run.page
+    /// The words as large as the page's room takes them without scrolling (SetupLayout.Fit); with text larger than standard they
+    /// keep every sentence and scroll.
+    @ViewBuilder private func fitted(_ l: SetupLayout) -> some View {
+        if typeSize > .large {
+            ViewThatFits(in: .vertical) { words(l, .full); words(l, .snug) }
+        } else {
+            ViewThatFits(in: .vertical) { words(l, .full); words(l, .snug); words(l, .brief); words(l, .least) }
+        }
+    }
+
+    private func words(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
+        let page = run.page, titleSize = l.titleSize * fit.title
         return VStack(alignment: .leading, spacing: 0) {
             Balanced {
                 Text(SetupCopy.title(page, device: device))
-                    .font(.system(size: l.titleSize * min(titleScale, 1.8), weight: .heavy))
-                    .tracking(-0.022 * l.titleSize)
+                    .font(.system(size: titleSize * min(titleScale, 1.8), weight: .heavy))
+                    .tracking(-0.022 * titleSize)
             }
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
                 .accessibilitySortPriority(1)
-                .padding(.top, l.picture == nil ? (l.short ? 10 : 14) : 0)
+                .padding(.top, l.kind != .phone && l.kind != .cover ? 0 : fit.tight ? 4 : l.short ? 10 : 14)
                 .modifier(PageMotion(beside: beside, hidden: hidden, order: 1, still: reduceMotion))
             if let body = SetupCopy.body(page, device: device) {
                 Text(body)
-                    .font(.system(size: 17 * textScale))
+                    .font(.system(size: (fit.tight ? 15 : 17) * textScale))
                     .foregroundStyle(look.second)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 10)
+                    .padding(.top, fit.tight ? 5 : 10)
                     .modifier(PageMotion(beside: beside, hidden: hidden, order: 2, still: reduceMotion))
             }
-            choices(l)
-                .padding(.top, l.kind == .side ? 10 : l.short ? 12 : 16)
+            choices(l, fit)
+                .padding(.top, fit.tight ? 8 : l.kind == .side ? 10 : l.short ? 12 : 16)
                 .modifier(PageMotion(beside: beside, hidden: hidden, order: 3, still: reduceMotion))
-            notes(l)
-                .modifier(PageMotion(beside: beside, hidden: hidden, order: 4, still: reduceMotion))
+            if fit.note || iconFailed && page == .icon {
+                notes(l, fit)
+                    .modifier(PageMotion(beside: beside, hidden: hidden, order: 4, still: reduceMotion))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private func choices(_ l: SetupLayout) -> some View {
+    @ViewBuilder private func choices(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
         switch run.page {
         case .welcome: EmptyView()
         case .touch:
-            cards(l, SetupCopy.touchOrder.map { mode in
+            cards(l, fit, SetupCopy.touchOrder.map { mode in
                 Card(id: mode.rawValue, symbol: mode == .direct ? .direct : mode == .native ? .native : .trackpad, words: SetupCopy.touch(mode),
                      on: run.picks.touch == mode) { pick { $0.touch = mode } }
             })
         case .keyboard:
-            cards(l, [true, false].map { up in
+            cards(l, fit, [true, false].map { up in
                 Card(id: "\(up)", symbol: up ? .keyboardUp : .keyboard, words: SetupCopy.keyboard(byItself: up),
                      on: run.picks.keyboardByItself == up) { pick { $0.keyboardByItself = up } }
             })
         case .sound:
-            cards(l, [false, true].map { muted in
+            cards(l, fit, [false, true].map { muted in
                 Card(id: "\(muted)", symbol: muted ? .quiet : .plays, words: SetupCopy.sound(muted: muted, device: device),
                      on: run.picks.muted == muted) { pick { $0.muted = muted } }
             })
         case .desktop:
-            VStack(alignment: .leading, spacing: l.kind == .side ? 7 : l.short ? 9 : 12) {
-                cards(l, [true, false].map { own in
+            VStack(alignment: .leading, spacing: fit.tight || l.kind == .side ? 7 : l.short ? 9 : 12) {
+                cards(l, fit, [true, false].map { own in
                     Card(id: "\(own)", symbol: own ? .ownDesktop : .mac, words: SetupCopy.desktop(own: own, device: device),
                          on: run.picks.ownDesktop == own) { pick { $0.ownDesktop = own } }
                 })
                 HStack(spacing: 10) {
                     SetupGlyph(kind: .mac).frame(width: 25, height: 22).foregroundStyle(tint)
                     Text(SetupCopy.desktopWaits)
-                        .font(.system(size: (l.kind == .side ? 13.5 : 15) * textScale))
+                        .font(.system(size: (fit.tight || l.kind == .side ? 13.5 : 15) * textScale))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 2)
             }
-        case .icon: icons(l)
+        case .icon: icons(l, fit)
         case .camera: styles
         case .find: macRow(l)
         }
@@ -427,10 +436,10 @@ struct SetupScreen: View {
         let choose: () -> Void
     }
 
-    private func cards(_ l: SetupLayout, _ all: [Card]) -> some View {
-        VStack(spacing: l.kind == .side ? 6 : l.short ? 7 : 8) {
+    private func cards(_ l: SetupLayout, _ fit: SetupLayout.Fit, _ all: [Card]) -> some View {
+        VStack(spacing: fit.tight || l.kind == .side ? 6 : l.short ? 7 : 8) {
             ForEach(Array(all.enumerated()), id: \.element.id) { i, card in
-                Button(action: card.choose) { face(l, card) }
+                Button(action: card.choose) { face(l, fit, card) }
                     .buttonStyle(Pressed(scale: 0.985))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(card.words.spoken)
@@ -442,8 +451,9 @@ struct SetupScreen: View {
         .accessibilityLabel(SetupCopy.title(run.page, device: device))
     }
 
-    private func face(_ l: SetupLayout, _ card: Card) -> some View {
-        let side = l.kind == .side
+    private func face(_ l: SetupLayout, _ fit: SetupLayout.Fit, _ card: Card) -> some View {
+        // The names alone: a low row.
+        let sentence = l.sentences && fit.sentences, side = l.kind == .side || !sentence
         return HStack(spacing: 12) {
             SetupGlyph(kind: card.symbol)
                 .frame(width: side ? 24 : 30, height: side ? 24 : 30)
@@ -452,9 +462,9 @@ struct SetupScreen: View {
                     Text(card.words.name).font(.system(size: (side ? 16 : 17) * textScale, weight: .semibold))
                     if let badge = card.words.badge { badgeFace(badge) }
                 }
-                if l.sentences {
+                if sentence {
                     Text(card.words.sentence)
-                        .font(.system(size: 14 * textScale))
+                        .font(.system(size: (fit.tight ? 13 : 14) * textScale))
                         .foregroundStyle(look.second)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -464,8 +474,8 @@ struct SetupScreen: View {
         }
         .foregroundStyle(look.text)
         .padding(.horizontal, side ? 12 : 14)
-        .padding(.vertical, side ? 5 : l.short ? 8 : 10)
-        .frame(minHeight: side ? 42 : l.short ? 56 : 60)
+        .padding(.vertical, side ? (fit == .least ? 2 : 5) : fit.tight ? 5 : l.short ? 8 : 10)
+        .frame(minHeight: side ? (fit == .least ? 38 : 42) : fit.tight ? 50 : l.short ? 56 : 60)
         .background { ring(on: card.on, radius: side ? 15 : 20) }
         .contentShape(RoundedRectangle(cornerRadius: side ? 15 : 20, style: .continuous))
         .animation(.easeOut(duration: 0.25), value: card.on)
@@ -512,8 +522,8 @@ struct SetupScreen: View {
 
     // MARK: The icons and the styles
 
-    private func icons(_ l: SetupLayout) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: l.iconsAcross), spacing: 12) {
+    private func icons(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: l.iconsAcross), spacing: fit.tight ? 9 : 12) {
             ForEach(AppIconChoice.allCases) { icon in
                 let on = icon == run.picks.icon
                 Button { pick { $0.icon = icon } } label: {
@@ -539,7 +549,7 @@ struct SetupScreen: View {
             }
         }
         // On a wide page they would be larger than the pictures are.
-        .frame(maxWidth: CGFloat(l.iconsAcross) * 106 - 10)
+        .frame(maxWidth: CGFloat(l.iconsAcross) * (fit == .full ? 106 : fit == .snug ? 74 : 56) - 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(SetupCopy.title(.icon, device: device))
@@ -620,16 +630,17 @@ struct SetupScreen: View {
 
     // MARK: The line under the choices
 
-    @ViewBuilder private func notes(_ l: SetupLayout) -> some View {
-        let size = (l.kind == .side ? 12.5 : 13.5) * textScale
+    @ViewBuilder private func notes(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
+        // Where the cards have the names alone for want of room, the picked one's sentence comes here.
+        let size = (l.kind == .side || fit.tight ? 12.5 : 13.5) * textScale, whole = l.sentences && !fit.sentences
         Group {
             switch run.page {
             case .welcome: EmptyView()
             // The room is the longest line's whichever is picked, so nothing moves with a pick.
-            case .touch: note(run.picks.touch, of: SetupCopy.touchOrder, size) { Text(SetupCopy.touch($0).note) }
-            case .keyboard: note(run.picks.keyboardByItself, of: [true, false], size) { Text(SetupCopy.keyboard(byItself: $0).note) }
-            case .sound: note(run.picks.muted, of: [false, true], size) { Text(SetupCopy.sound(muted: $0, device: device).note) }
-            case .desktop: note(run.picks.ownDesktop, of: [true, false], size) { Text(SetupCopy.desktop(own: $0, device: device).note) }
+            case .touch: note(run.picks.touch, of: SetupCopy.touchOrder, size) { Text(SetupCopy.touch($0).line(whole: whole)) }
+            case .keyboard: note(run.picks.keyboardByItself, of: [true, false], size) { Text(SetupCopy.keyboard(byItself: $0).line(whole: whole)) }
+            case .sound: note(run.picks.muted, of: [false, true], size) { Text(SetupCopy.sound(muted: $0, device: device).line(whole: whole)) }
+            case .desktop: note(run.picks.ownDesktop, of: [true, false], size) { Text(SetupCopy.desktop(own: $0, device: device).line(whole: whole)) }
             case .icon:
                 if iconFailed {
                     Label(AppIconChoice.Copy.failed, systemImage: "exclamationmark.triangle.fill")
@@ -647,7 +658,7 @@ struct SetupScreen: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 2)
-        .padding(.top, l.kind == .side ? 6 : 10)
+        .padding(.top, l.kind == .side || fit.tight ? 6 : 10)
     }
 
     private func note<T: Hashable>(_ picked: T, of all: [T], _ size: CGFloat, _ words: @escaping (T) -> Text) -> some View {
@@ -924,28 +935,32 @@ private struct Balanced: Layout {
     }
 }
 
-/// The picture over the words, as tall as the words leave it in `room` (SetupLayout.pictureHeight); taller words scroll.
-private struct PictureOverWords: Layout {
+/// The page's words, first, and the picture over them where the two share a column: where each goes in `room` (SetupLayout.parts). The
+/// words are asked what they need in the room they have, so they come as large as they fit it (`fitted`); longer ones scroll.
+private struct PageParts: Layout {
     let room: CGFloat
     let wordsFrom: CGFloat
+    let split: CGFloat?
 
-    private func heights(_ width: CGFloat, _ subviews: Subviews) -> (picture: CGFloat, words: CGFloat) {
-        guard subviews.count == 2 else { return (0, 0) }
-        let words = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        return (SetupLayout.pictureHeight(room: room, words: words), words)
+    private func words(_ width: CGFloat) -> ProposedViewSize { ProposedViewSize(width: width, height: max(0, room - wordsFrom)) }
+
+    private func places(_ width: CGFloat, _ subviews: Subviews) -> (picture: CGFloat, from: CGFloat, words: CGFloat) {
+        guard let first = subviews.first else { return (0, 0, 0) }
+        let h = first.sizeThatFits(words(width)).height
+        guard subviews.count > 1 else { return (0, max(0, (room - h) / 2), h) }
+        let parts = SetupLayout.parts(room: room, words: h, split: split)
+        return (parts.picture, max(parts.words, wordsFrom), h)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 320, h = heights(width, subviews)
-        return CGSize(width: width, height: max(room, max(h.picture, wordsFrom) + h.words))
+        let width = proposal.width ?? 320, p = places(width, subviews)
+        return CGSize(width: width, height: max(room, p.from + p.words))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let h = heights(bounds.width, subviews)
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: h.picture))
-        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + max(h.picture, wordsFrom)),
-                          proposal: ProposedViewSize(width: bounds.width, height: h.words))
+        let p = places(bounds.width, subviews)
+        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.minY + p.from), proposal: words(bounds.width))
+        if subviews.count > 1 { subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: p.picture)) }
     }
 }
 

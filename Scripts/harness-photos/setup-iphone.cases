@@ -41,6 +41,8 @@ smallest-largest   -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup touch:n
 notch-welcome      -SillLayout 390x844 -SillSafeArea 47,0,34,0 -SillSetup welcome
 small-touch        -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillSetup touch:native
 small-icon         -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillSetup icon
+small-side-touch   -SillLayout 667x375 -SillSafeArea 0,0,0,0 -SillSetup touch
+smallest-side      -SillLayout 568x320 -SillSafeArea 0,0,0,0 -SillSetup icon
 side-touch         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup touch:trackpad
 side-icon          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup icon
 side-desktop       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup desktop

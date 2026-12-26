@@ -54,6 +54,9 @@ enum SetupCopy {
         var badge: Badge? = nil
         var note: String
 
+        /// The line under the choices; with `whole` its sentence too, where the cards have the names alone (SetupLayout.Fit).
+        func line(whole: Bool) -> String { whole ? sentence + " " + note : note }
+
         /// VoiceOver's: the name, the badge and the sentence.
         var spoken: String { ([name, badge?.rawValue].compactMap { $0 }.joined(separator: ", ")) + ". " + sentence }
     }
