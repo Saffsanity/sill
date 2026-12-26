@@ -1,5 +1,5 @@
 **The style around the camera on iPhones with a Dynamic Island, upright and sideways; it starts as Mac Battery (2026-12-26, branch
-`camera-island` from main at 91220be).** Noah, 2026-12-26, of a mockup: "I think we should offer it on iPhones with Dynamic Island,
+`camera-island` from main at 91220be, PR #719, a draft).** Noah, 2026-12-26, of a mockup: "I think we should offer it on iPhones with Dynamic Island,
 but both in portrait and landscape as you demoed, as long as that's doable. The style to start should have the same exact settings as
 Duo, so it should default to Mac battery, but have the same stuff that we currently support. […] We don't have to do it for a notch.
 Nothing in full screen as we decided. The same settings group […]. Unless there's something that would conflict, like an item already
