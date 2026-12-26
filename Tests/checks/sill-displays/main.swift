@@ -97,7 +97,7 @@ check(occurrences("MainWatch.shared.closely()\n", manager) == 4 && manager.conta
 // shares kept until the next is up; and what another display's number asks for later.
 check(occurrences("await displays.waitUntilUp(", stageSource) == 1 && occurrences("await displays.waitUntilUp(", coordinator) == 2
       && !stageSource.contains(".waitUntilOnline(") && !coordinator.contains(".waitUntilOnline("), "every display is waited for where its number is looked at")
-check(manager.contains("        while let other = await sharingOnceNumbered(d, as: role) {\n            guard DisplayNumbers.again(after: count), mayMake() else {"),
+check(manager.contains("        while let other = await sharingOnceNumbered(d, as: role) {\n            if other.what == .sills { numberHad.insert(other.id) }\n            guard DisplayNumbers.again(after: count), mayMake() else {"),
       "one more is made while it shares, as often as the rule says, and never on a Mac locked meanwhile")
 check(manager.contains("backing: d.backing, beside: count, hdr: d.hdr) else {"), "at the same size, rate and backing, HDR as it was, with a serial of its own")
 check(manager.contains("            sharers[role, default: []].append(d)\n            (d, count) = (next, count + 1)\n") && !manager.contains("            d.destroy()\n            (d, count)"),
@@ -117,6 +117,15 @@ check(coordinator.contains("        guard Self.isWindow(active), stage.isStaged,
                            + "        print(DisplayNumbers.cameLine(mine: d.displayID, other: other))"), "a streamed window's display is made again")
 check(coordinator.contains("        s.shares = virtualDesktopShares\n")
       && coordinator.contains("MainWork.uptime() - displaysChangedAt >= DisplayNumbers.settles && displays.sharing(.desktop) != nil"), "and the Virtual Desktop's rule hears of its own")
+// One of Sill's whose number another of its own had for that moment, and which macOS reads no mode of since (DisplayNumbers).
+check(manager.contains("        guard let d = made[role], d.displayID != 0, numberHad.contains(d.displayID) else { return false }\n        return d.reading == nil\n"),
+      "only one whose number was another's, and only while macOS reads no mode of it")
+check(coordinator.contains("        s.unread = virtualDesktopUnread\n")
+      && coordinator.contains("MainWork.uptime() - displaysChangedAt >= DisplayNumbers.settles && displays.unread(.desktop) }"), "and the Virtual Desktop's rule hears of it once the displays are quiet")
+// A follow in place that did not land teaches a size by the rule alone, and a display that goes for it teaches none.
+check(coordinator.contains("phoneSizeNotKept(size, failure: failure, learns: VirtualDesktopSize.saysNotKept(size, outcome: outcome, had: virtualDesktopHad), why: why, at: now)")
+      && occurrences("phoneSizeNotKept(size", coordinator) == 1 && coordinator.contains("        if learns { phoneRefused.insert(VirtualDesktopSize.id(size)) }\n")
+      && occurrences("virtualDesktopHad.insert(VirtualDesktopSize.id(size))", coordinator) == 2, "the rule is asked, with the sizes this Mac has had, made and followed")
 // What each change did to the Mac's own screens (DisplayFacts, #333): read before it, looked at after it.
 check(occurrences("        noteScreens()\n", manager) == 3 && occurrences("lookAtScreens(after: .came)", manager) == 1 && occurrences("lookAtScreens(after: .went)", manager) == 2,
       "the Mac's screens are read before each make and removal, and looked at after it")
@@ -183,8 +192,8 @@ check(occurrences("deviceSize(v)", coordinator) == 3 && coordinator.contains("re
 check(coordinator.contains("        let came = VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: newDisplay.currentScale)\n"
                            + "        if await notKeptAtMake(asked, came: came, works: works) { return }\n"),
       "a make that came up elsewhere than an iPhone's size asked is made again at the size that works")
-check(occurrences("phoneSizeNotKept(size, failure: failure, why: why, at: now)", coordinator) == 2,
-      "a follow in place to an iPhone's size that did not land follows the size that works next")
+check(coordinator.contains("had: virtualDesktopHad), why: why, at: now)\n            // A Mac's display") && coordinator.contains("        desktopFollow?.saw(works, cause: why, at: now)\n    }\n"),
+      "a follow in place to an iPhone's size that did not land follows the size that works next, where the display stays")
 check(occurrences("VirtualDesktopSize.cause(roomBefore: before?.room", coordinator) == 1,
       "the room tells a turn from a tap, from the device's viewport before and this one")
 check(coordinator.contains("guard VirtualDesktopSize.choice(config.virtualDesktopSize) == .device, virtualDesktopShown,"),
