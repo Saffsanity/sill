@@ -29,7 +29,7 @@ for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
 rule("endQuickOpen()" in body(remote, "func connectRemotely("), "Connect Remotely ends it too")
-rule("containerURL(forSecurityApplicationGroupIdentifier: group)?" in shared and wiring.count("guard QuickOpen.file != nil") == 1
+rule("containerURL(forSecurityApplicationGroupIdentifier: group)?" in shared and "guard QuickOpen.file != nil, !savedMacsSeeded else { return nil }" in body(wiring, "private func quickMemory()") and "guard QuickOpen.file != nil, let id" in body(wiring, "func iconsToSharpen()")
      and "guard let file = QuickOpen.file, let all" in wiring, "asleep without the App Group")
 told = body(wiring, "func tellWidgets()")
 rule("UserDefaults.standard.data(forKey: QuickOpenShelf.toldKey) != face else { return }" in told and wiring.count("reloadAllTimelines()") == 1
