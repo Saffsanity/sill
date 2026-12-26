@@ -870,7 +870,7 @@ name as `-SillAppIcon` has it, a style's as `-SillCameraCorner` does), over what
 is stored; on the harness's screen nothing is stored and iOS is asked for
 nothing, and without `-SillLayout` it is the real one, but that it never writes
 that it was seen. `-SillSetupAgain 1` as Set Up Sill Again runs it (in the
-mock); `-SillSetupAt <s>|end|play` the picture at that second of its play, on
+mock), `-SillSetupOver 1` over the stream screen, where it runs; `-SillSetupAt <s>|end|play` the picture at that second of its play, on
 its last moment, or playing (without it still, where the mockup's stills have
 it, the colours standing too); `-SillSetupLook light|dark`; `-SillSetupCamera 1`
 the camera's page on a device that has none (it draws the closed Duo); `-SillSetupPress '<s> go; <s>

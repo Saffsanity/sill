@@ -1075,7 +1075,7 @@ struct SetupGlyph: View {
 /// The setup's launch arguments, DEBUG only (docs/BUILD-AND-RUN.md):
 /// - `-SillSetup <page>[:<choice>]`: that page (SetupPage's names) with that choice picked (Touch Mode's, `itself|ask`,
 ///   `play|quiet`, `own|mac`, an icon's or a style's own name), on the harness's screen (`-SillLayout`) or, without one, in the app as a new
-///   person has it. `-SillSetupAgain 1`: as Set Up Sill Again runs it.
+///   person has it. `-SillSetupAgain 1`: as Set Up Sill Again runs it; `-SillSetupOver 1`: over the stream screen, where it runs.
 /// - `-SillSetupAt <s>|end|play`: the picture stopped at that second of its play, on its last moment, or playing; without it
 ///   stopped where the mockup's stills have it (`SetupScene.photo`), the lights standing.
 /// - `-SillSetupLook light|dark`; `-SillSetupCamera 1`: Around the Camera's page on a device without it.
@@ -1108,6 +1108,7 @@ enum SetupHarness {
         return parts.first.flatMap(SetupPage.init(rawValue:)).map { Asked(page: $0, choice: parts.count > 1 ? parts[1] : nil) }
     }
     static let again = UserDefaults.standard.bool(forKey: "SillSetupAgain")
+    static let overStream = UserDefaults.standard.bool(forKey: "SillSetupOver")
     static let camera = UserDefaults.standard.bool(forKey: "SillSetupCamera")
     static let light: Bool? = word("SillSetupLook").map { $0 == "light" }
     static let iconFailed = asked != nil && UserDefaults.standard.bool(forKey: "SillAppIconFailed")

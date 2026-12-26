@@ -1123,7 +1123,7 @@ struct LayoutHarness: View {
                     ConnectScreen(client: live)
                 }
             }
-        } else if SetupHarness.asked != nil {
+        } else if SetupHarness.asked != nil, !SetupHarness.overStream {
             // `-SillSetup <page>[:<choice>]`: the first-time setup (SetupHarness has its other arguments).
             ZStack {
                 Color.black
