@@ -38,6 +38,8 @@ laptop-icon               -SillLayout 669x951 -SillHinge half --pose=laptop -Sil
 laptop-camera             -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup camera:dots
 upright-sound             -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup sound
 upright-welcome           -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup welcome
+upright-touch             -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup touch:native
+upright-desktop           -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup desktop
 upright-find              -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup find
 cover-camera-moving       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup camera:dots -SillSetupAt play --wait=6 --cpu=8
 cover-again               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup touch -SillSetupAgain 1
