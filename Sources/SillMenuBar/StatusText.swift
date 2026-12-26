@@ -347,9 +347,9 @@ enum StatusText {
     /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
     static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
         guard let d = s.devices.first(where: \.microphone) else {
-            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: shortName($0)) }
         }
-        return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
+        return MicrophoneSetup.Copy.inUse(device: shortName(d))
     }
 
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
@@ -364,11 +364,8 @@ enum StatusText {
         return d.model == nil ? shortName(name) : DeviceNames.short(name, model: d.model)
     }
 
-    /// "iPad" from "iPad (iPad14,1)".
-    static func shortName(_ device: String) -> String {
-        let name = device.components(separatedBy: " (").first ?? device
-        return name.isEmpty ? device : name
-    }
+    /// "iPad" from "iPad (iPad14,1)"; a chosen name whole (DeviceNames.short).
+    static func shortName(_ device: String) -> String { DeviceNames.short(device) }
 
     /// What streams: "Safari — Apple Developer" over "3024×1898 · 118 of 120 fps · 30 Mbps" (a still
     /// picture: "120 fps, still"), and with one device, how it is connected: "… · 30 Mbps · Wi-Fi".

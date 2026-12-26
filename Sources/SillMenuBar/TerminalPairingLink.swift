@@ -185,7 +185,7 @@ enum TerminalPairingLink {
             for line in qrText(link) { out(line) }
             out("")
         }
-        let mac = Host.current().localizedName ?? "this Mac"
+        let mac = offer.mac ?? Host.current().localizedName ?? "this Mac"
         for line in TerminalPairing.offerLines(code: code, expiresIn: offer.expiresIn ?? 300, mac: mac) { out(line) }
         installControlC()
         // The code works while this waits; its window's end (or Sill's) ends this.
@@ -361,6 +361,7 @@ final class TerminalPairingServer {
                 MainActor.assumeIsolated {
                     guard let server else { semaphore.signal(); return }
                     wasOpen = server.windowSeen() == .open
+                    box.mac = server.model?.coordinator?.macName
                     server.awaitingOffer = { offer in box.offer = offer; semaphore.signal() }
                     server.model?.pairFromTerminal()
                 }
@@ -372,7 +373,7 @@ final class TerminalPairingServer {
                 return
             }
             let reply = TerminalPairing.Reply(code: offer.code, link: offer.url,
-                                              expiresIn: max(1, Int(offer.expiresAt.timeIntervalSinceNow.rounded())))
+                                              expiresIn: max(1, Int(offer.expiresAt.timeIntervalSinceNow.rounded())), mac: box.mac)
             guard TerminalPairingLink.send(fd, TerminalPairing.encodeLine(reply)) else { return }
             print(TerminalPairing.Log.shown(pid: peer.pid))
             // Waits for the window's end, or the terminal's: a twice-a-second look at the host's status, and a
@@ -396,7 +397,7 @@ final class TerminalPairingServer {
         }
     }
 
-    private final class OfferBox: @unchecked Sendable { var offer: RemoteAccess.PairingOffer? }
+    private final class OfferBox: @unchecked Sendable { var offer: RemoteAccess.PairingOffer?; var mac: String? }
 
     /// Before the password: nil to take one (and the terminal is now the one), else the refusal.
     private func admit(isSill: Bool, pid: pid_t) -> TerminalPairing.Reply? {

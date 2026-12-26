@@ -59,10 +59,12 @@ package enum DeviceNames {
     }
 
     /// Rename in Settings › Devices: the Mac's own name for the device, kept with its model; nil for a name
-    /// empty after cleaning (refused, as before).
+    /// empty after cleaning (refused, as before), and for the name the device already shows by itself (Return pressed in
+    /// the field with nothing typed): taken as a rename, it kept the name here when the device later changed its own.
     package static func renaming(_ d: PairedDevice, to raw: String) -> PairedDevice? {
         let clean = NameRules.clean(raw)
         guard !clean.isEmpty else { return nil }
+        if !isRenamed(d), clean == NameRules.clean(shown(d)) { return nil }
         var n = d
         n.name = clean
         n.renamed = true
@@ -168,6 +170,16 @@ package enum DeviceNames {
         return cut.isEmpty ? name : cut
     }
 
+    /// The short name of a device known by one string alone (a transfer's, a target's for files, the camera's): "iPad" from
+    /// the model description "iPad (iPad14,1)" or "iPad (iPad16,6 simulator)", every other name whole. Until 2026-12-25 each
+    /// was cut at its first " (", so "iPad (Noah)" and "iPad (work)" were both "iPad" in the menu that sends them files.
+    package static func short(_ name: String) -> String {
+        guard name.hasSuffix(")"), let open = name.range(of: " ("), open.lowerBound > name.startIndex else { return name }
+        let word = name[..<open.lowerBound], inside = name[open.upperBound...]
+        guard inside.hasPrefix(word), inside.dropFirst(word.count).first.map({ $0.isASCII && $0.isNumber }) == true else { return name }
+        return String(word)
+    }
+
     /// The card's symbol, from the model, never from a name: "iphone" or "ipad".
     package static func symbol(model: String?, name: String) -> String {
         (model ?? name).localizedCaseInsensitiveContains("iphone") ? "iphone" : "ipad"
@@ -200,10 +212,20 @@ package enum MacNameWords {
         "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac\u{2019}s name, \u{201C}\(computer)\u{201D}."
     }
 
-    /// When the network registered another name than the one wanted (another device has it, so mDNS added
-    /// " (2)"): one line; nil while they agree or nothing is registered.
+    /// When the network registered the wanted name with a number (another device has it, so mDNS added
+    /// " (2)"): one line; nil while they agree, nothing is registered, or the name registered is another one: the old name,
+    /// for the moment a rename takes to reach the network, which is no other device's doing.
     package static func clash(wanted: String, registered: String?) -> String? {
-        guard let registered, registered != wanted else { return nil }
+        guard let registered, registered != wanted, numbered(registered, of: wanted) else { return nil }
         return "Another device on your network uses \u{201C}\(wanted)\u{201D}, so this Mac shows as \u{201C}\(registered)\u{201D}."
+    }
+
+    /// Whether `name` is `wanted` with a number, "Kitchen (2)" of "Kitchen": a wanted name near Bonjour's 63 bytes is cut to
+    /// make room for the number.
+    private static func numbered(_ name: String, of wanted: String) -> Bool {
+        guard name.hasSuffix(")"), let open = name.range(of: " (", options: .backwards) else { return false }
+        let number = name[open.upperBound...].dropLast(), base = name[..<open.lowerBound]
+        guard !number.isEmpty, number.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
+        return base == wanted || (wanted.utf8.count > 56 && !base.isEmpty && wanted.hasPrefix(base))
     }
 }
