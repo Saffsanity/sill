@@ -211,31 +211,55 @@ struct SettingsFavorites: Equatable {
     /// Let go after being pulled down by its title, the menu closes: pulled this far, or a shorter way at a flick's speed.
     static func pulledAway(by: CGFloat, speed: CGFloat) -> Bool { by > 110 || by > 24 && speed > 700 }
     static func pull(_ by: CGFloat) -> CGFloat { max(0, by) }
+
+    // MARK: - The keyboard
+
+    /// Where the pane's rows end for a keyboard whose frame is `keyboard`, both in the window's own space: its top edge, while it
+    /// stands at the window's foot. Nil for none on the screen, and for one that floats (an iPad's small keyboard, put wherever
+    /// its owner likes): it lies over a corner of the rows, which go on beside and under it, as iOS's own lists do. Taken for one
+    /// at the foot, it ended the rows wherever it floated, and near the screen's top left them no room at all.
+    static func keyboardTop(_ keyboard: CGRect, in window: CGRect) -> CGFloat? {
+        guard keyboard.height > 0, keyboard.minY < window.maxY - 1, keyboard.maxY >= window.maxY - 1 else { return nil }
+        return keyboard.minY
+    }
 }
 
 /// A favorite carried by its handle, while Edit is on: the row follows the finger, those it passes make room, and near an end of
 /// the page the page goes along.
 struct FavoriteDrag: Equatable {
-    /// Which row was taken, of how many, each `height` tall.
+    /// Which row was taken, and how tall each is.
     let from: Int
-    let count: Int
-    let height: CGFloat
+    let heights: [CGFloat]
     /// How far the finger has gone, what the page scrolled under it in it.
     var by: CGFloat = 0
 
     /// Past either end the row follows this much further, to be seen to end there.
     static let give: CGFloat = 6
 
-    /// How far from its place the row is drawn.
+    private var height: CGFloat { heights.indices.contains(from) ? heights[from] : 0 }
+
+    /// How far it is to the first place and to the last: the rows over it, and those under it.
+    var reach: (up: CGFloat, down: CGFloat) {
+        guard height > 0 else { return (0, 0) }
+        return (heights[..<from].reduce(0, +), heights[(from + 1)...].reduce(0, +))
+    }
+
+    /// How far from its place the row is drawn: where the finger is, to the point, but for either end.
     var offset: CGFloat {
-        guard height > 0, count > 0 else { return 0 }
-        return min(max(by, -CGFloat(from) * height - Self.give), CGFloat(count - 1 - from) * height + Self.give)
+        guard height > 0 else { return 0 }
+        return min(max(by, -reach.up - Self.give), reach.down + Self.give)
     }
 
     /// The place it is over: past the middle of a row is past that row.
     var to: Int {
-        guard height > 0, count > 0 else { return from }
-        return min(max(from + Int((offset / height).rounded()), 0), count - 1)
+        guard height > 0 else { return from }
+        var place = from, way = abs(offset)
+        let next = offset > 0 ? 1 : -1
+        while heights.indices.contains(place + next), way >= heights[place + next] / 2 {
+            place += next
+            way -= heights[place]
+        }
+        return place
     }
 
     /// How far the row at `i` stands aside.
@@ -246,17 +270,38 @@ struct FavoriteDrag: Equatable {
     }
 
     /// The row's own way to the place it is over.
-    var landing: CGFloat { CGFloat(to - from) * height }
+    var landing: CGFloat {
+        let to = to
+        return to > from ? heights[(from + 1)...to].reduce(0, +) : -heights[to..<max(to, from)].reduce(0, +)
+    }
 
     /// Points a second the page scrolls with the finger at `y` of a room from 0 to `room`: none in the middle, faster the nearer
     /// an end, up and down. The heading stands over the first `top` points.
-    static func scroll(at y: CGFloat, room: CGFloat, top: CGFloat = 0) -> CGFloat {
+    ///
+    /// `taken`: where the finger took the row. Near an end already, it goes along only once the finger has gone on toward that end:
+    /// on the Duo's cover most of the rows stand near one, and a page that ran on as a handle was touched took the row down while
+    /// the finger took it up (Noah, 2026-12-25: "you have to move your finger a lot to just move an element up one or two levels").
+    static func scroll(at y: CGFloat, taken: CGFloat, room: CGFloat, top: CGFloat = heading) -> CGFloat {
         let near = min(edge, max(0, (room - top) / 3))
         guard near > 0 else { return 0 }
-        if y < top + near { return -fastest * min(1, (top + near - y) / near) }
-        if y > room - near { return fastest * min(1, (y - (room - near)) / near) }
+        let up = min(top + near, taken - slack), down = max(room - near, taken + slack)
+        if y < up { return -fastest * min(1, (up - y) / near) }
+        if y > down { return fastest * min(1, (y - down) / near) }
         return 0
     }
     static let edge: CGFloat = 48
     static let fastest: CGFloat = 540
+    /// A finger that only rests moves less than this.
+    static let slack: CGFloat = 8
+    /// The heading's height, and the fade's over the page's foot.
+    static let heading: CGFloat = 40, foot: CGFloat = 12
+
+    /// How much of `step` the page goes, the finger at `y` of its room and `grab` below the row's middle: no further than takes the
+    /// row to the first place or the last, and there into sight. Scrolled on past that, the page took the rows from under the
+    /// finger, which had all of that way to go back before the row came along again.
+    func page(_ step: CGFloat, at y: CGFloat, grab: CGFloat, room: CGFloat) -> CGFloat {
+        let middle = y - grab
+        if step > 0 { return min(step, max(0, reach.down + max(0, middle + height / 2 + Self.foot - room) - by)) }
+        return max(step, min(0, -reach.up - max(0, Self.heading + height / 2 - middle) - by))
+    }
 }

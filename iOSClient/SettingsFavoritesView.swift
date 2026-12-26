@@ -54,7 +54,15 @@ struct FavoritesSection: View {
     @State private var taken: Setting?
     @State private var drag: FavoriteDrag?
     @State private var lands = false
-    @State private var rowHeight: CGFloat = 44
+    /// The list the row was taken from, and what waits for it to have landed.
+    @State private var takenFrom: [Setting] = []
+    @State private var landing: Task<Void, Never>?
+    @State private var heights = Heights()
+
+    /// How tall each row stands now; an object, so that nothing is drawn again for it.
+    private final class Heights {
+        var of: [Setting: CGFloat] = [:]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -67,8 +75,12 @@ struct FavoritesSection: View {
         }
         .coordinateSpace(.named(Self.space))
         .animation(motion, value: Look(shown: shown, editing: editing))
-        .onChange(of: editing) { letGo() }
-        .onChange(of: shown) { if drag != nil, !lands { letGo() } }
+        .onChange(of: editing) {
+            // Done tapped as a row lands: it is in its new place.
+            landed()
+            letGo()
+        }
+        .onChange(of: shown) { _, now in if drag != nil, !lands, now != takenFrom { letGo() } }
         #if DEBUG
         .onChange(of: held) { _, held in hold(held) }
         #endif
@@ -145,7 +157,7 @@ struct FavoritesSection: View {
         .offset(y: offset)
         // Under a finger the row is where the finger is; the others make room, and it lands, in a moment.
         .animation(mine && !lands ? nil : motion.map { _ in .easeOut(duration: Self.lands) }, value: offset)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if editing { rowHeight = $0 } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.of[setting] = $0 }
         .id(SettingsPlace.Mark.favorite(setting))
         .modifier(SettingsMark(.favorite(setting)))
         .transition(.opacity.lettingGo)
@@ -196,7 +208,9 @@ struct FavoritesSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { asked = nil }
-            FavoriteGrip(taken: { take(i, setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } }, dropped: drop)
+            FavoriteGrip(setting: setting, taken: { take(setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
+                         goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 },
+                         dropped: { if taken == setting { drop($0) } })
                 .frame(width: 54, height: 44)
                 .overlay {
                     Image(systemName: "line.3.horizontal").foregroundStyle(Palette.muted).allowsHitTesting(false)
@@ -242,35 +256,49 @@ struct FavoritesSection: View {
     /// How long a row takes to make room, and to land.
     private static let lands = 0.2
 
-    private func take(_ i: Int, _ setting: Setting) {
-        guard drag == nil else { return }
+    /// The handle has the finger. A row still landing is in its place at once, so one moved a place at a time, quickly, is taken
+    /// each time; while a finger carries one, a second takes none.
+    private func take(_ setting: Setting) {
+        guard drag == nil || lands else { return }
+        let shown = landed()
+        guard let i = shown.firstIndex(of: setting) else { return }
         asked = nil
         taken = setting
-        drag = FavoriteDrag(from: i, count: shown.count, height: rowHeight)
+        takenFrom = shown
+        drag = FavoriteDrag(from: i, heights: shown.map { heights.of[$0] ?? 44 })
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
     /// Let go (`kept`), or the touch taken away: the row goes to the place it is over, or back, and once there the list has the new
     /// order, in which nothing stands anywhere else than it was drawn.
     private func drop(_ kept: Bool) {
-        guard var last = drag, let setting = taken, !lands else { return }
+        guard var last = drag, !lands else { return }
         if !kept { last.by = 0 }
         drag = last
         lands = true
-        let list = SettingsFavorites.moved(shown, from: last.from, to: last.to), before = shown
-        Task { @MainActor in
+        landing = Task { @MainActor in
             if motion != nil { try? await Task.sleep(for: .seconds(Self.lands)) }
-            guard taken == setting else { return }
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) {
-                if shown == before, list != before { order(list) }
-                letGo()
-            }
+            guard !Task.isCancelled else { return }
+            landed()
         }
     }
 
+    /// The row that lands, if one does, is in its place in the list; the list as it is then.
+    @discardableResult private func landed() -> [Setting] {
+        guard lands, let last = drag else { return shown }
+        let list = SettingsFavorites.moved(takenFrom, from: last.from, to: last.to)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            if list != takenFrom { order(list) }
+            letGo()
+        }
+        return list
+    }
+
     private func letGo() {
+        landing?.cancel()
+        landing = nil
         asked = nil
         taken = nil
         drag = nil
@@ -282,7 +310,7 @@ struct FavoritesSection: View {
         switch held {
         case .asked(let setting): asked = setting
         case .carried(let setting, let by):
-            if let i = shown.firstIndex(of: setting) { take(i, setting) }
+            take(setting)
             drag?.by = by
         case nil: letGo()
         }
@@ -291,11 +319,15 @@ struct FavoritesSection: View {
 }
 
 /// A row's handle: the drag begins as the finger lands, so the page under it never scrolls with that finger, and goes on while the
-/// finger rests near the page's top or foot, which then scrolls along. `moved` says how far the row has gone from where it was
-/// taken, down positive, the page's own way in it.
-private struct FavoriteGrip: UIViewRepresentable {
+/// finger rests near the page's top or foot, which then scrolls along (FavoriteDrag's sums). `moved` says how far the finger has gone
+/// among the rows from where it took one, down positive, whatever the page has scrolled in the meantime.
+struct FavoriteGrip: UIViewRepresentable {
+    /// Whose row it is, for the harness.
+    let setting: SettingsMenus.Setting
     let taken: () -> Void
     let moved: (CGFloat) -> Void
+    /// How much of a step the page may go (FavoriteDrag.page).
+    let goes: (_ step: CGFloat, _ at: CGFloat, _ grab: CGFloat, _ room: CGFloat) -> CGFloat
     /// True, the finger lifted; false, the touch was taken away.
     let dropped: (Bool) -> Void
 
@@ -310,6 +342,10 @@ private struct FavoriteGrip: UIViewRepresentable {
         press.allowableMovement = .greatestFiniteMagnitude
         press.delegate = context.coordinator
         view.addGestureRecognizer(press)
+        #if DEBUG
+        context.coordinator.view = view
+        Coordinator.all.add(context.coordinator)
+        #endif
         return view
     }
 
@@ -320,10 +356,11 @@ private struct FavoriteGrip: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: FavoriteGrip
         private weak var page: UIScrollView?
+        /// The finger, in the window; where among the rows it took one, how high in the page's room and how far below the row's middle.
+        private var finger = CGPoint.zero
         private var start: CGFloat = 0
-        private var startOffset: CGFloat = 0
-        private var at: CGFloat = 0
-        private var place = 0
+        private var taken: CGFloat = 0
+        private var grab: CGFloat = 0
         private var link: CADisplayLink?
 
         init(_ parent: FavoriteGrip) { self.parent = parent }
@@ -334,14 +371,24 @@ private struct FavoriteGrip: UIViewRepresentable {
         }
 
         @objc func pressed(_ press: UILongPressGestureRecognizer) {
-            at = press.location(in: nil).y
-            switch press.state {
+            guard let view = press.view else { return }
+            touched(press.state, at: press.location(in: nil), on: view)
+        }
+
+        /// The finger at `at` in the window.
+        private func touched(_ state: UIGestureRecognizer.State, at: CGPoint, on view: UIView) {
+            finger = at
+            switch state {
             case .began:
-                var up = press.view?.superview
+                var up = view.superview
                 while let view = up, !(view is UIScrollView) { up = view.superview }
                 page = up as? UIScrollView
-                start = at
-                startOffset = page?.contentOffset.y ?? 0
+                // The page's own scroll has had this finger, by UIKit's own way of ending one: off and on.
+                page?.panGestureRecognizer.isEnabled = false
+                page?.panGestureRecognizer.isEnabled = true
+                start = among
+                taken = high
+                grab = view.convert(at, from: nil).y - view.bounds.midY
                 parent.taken()
             case .changed:
                 follow()
@@ -357,20 +404,26 @@ private struct FavoriteGrip: UIViewRepresentable {
             }
         }
 
+        /// Where the finger is among the rows, in the page's own space: that goes along with what the page scrolls.
+        private var among: CGFloat { page?.convert(finger, from: nil).y ?? finger.y }
+        /// And in the part of the page in sight, from its top.
+        private var high: CGFloat { among - (page?.bounds.minY ?? 0) }
+
         private func follow() {
             Moves.moved()
-            parent.moved(at - start + (page?.contentOffset.y ?? 0) - startOffset)
+            parent.moved(among - start)
         }
 
-        /// How fast the page goes along, in points a second: only near an end of it.
-        private var speed: CGFloat {
+        /// How far the page goes along in this many seconds: only near an end of it, and only for a row that has places left there.
+        private func way(_ seconds: CGFloat) -> CGFloat {
             guard let page, page.window != nil else { return 0 }
-            return FavoriteDrag.scroll(at: at - page.convert(page.bounds.origin, to: nil).y, room: page.bounds.height, top: 40)
+            let speed = FavoriteDrag.scroll(at: high, taken: taken, room: page.bounds.height)
+            return speed == 0 ? 0 : parent.goes(speed * seconds, high, grab, page.bounds.height)
         }
 
         /// A display link only while the page has somewhere to go: a finger that rests in the middle costs nothing.
         private func near() {
-            guard speed != 0 else { stop(); return }
+            guard way(1) != 0 else { stop(); return }
             guard link == nil else { return }
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
             link.preferredFrameRateRange = ScreenPace.full
@@ -382,7 +435,7 @@ private struct FavoriteGrip: UIViewRepresentable {
             guard let page else { stop(); return }
             let top = -page.adjustedContentInset.top
             let foot = max(top, page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height)
-            let next = min(max(page.contentOffset.y + speed * CGFloat(link.targetTimestamp - link.timestamp), top), foot)
+            let next = min(max(page.contentOffset.y + way(CGFloat(link.targetTimestamp - link.timestamp)), top), foot)
             guard next != page.contentOffset.y else { stop(); return }
             page.contentOffset.y = next
             follow()
@@ -392,6 +445,43 @@ private struct FavoriteGrip: UIViewRepresentable {
             link?.invalidate()
             link = nil
         }
+
+        #if DEBUG
+        /// `-SillSettingsGo`'s `finger` and `up` (SettingsHarness): this handle's own code under a finger that nobody has, put on it,
+        /// moved 3 pt a refresh by each of `ways` and left to rest half a second after each; and what it did, on the console.
+        static let all = NSHashTable<Coordinator>.weakObjects()
+        weak var view: UIView?
+
+        static func finger(on setting: SettingsMenus.Setting, _ ways: [CGFloat]) async {
+            guard let one = all.allObjects.first(where: { $0.parent.setting == setting && $0.view?.window != nil }), let view = one.view else {
+                print("finger: no handle of \(setting)")
+                return
+            }
+            var at = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            one.touched(.began, at: at, on: view)
+            func say() {
+                let row = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil).y
+                print(String(format: "finger: %@: finger %.1f, its row %.1f, %.1f apart; its place %@", setting.rawValue, at.y, row, row - at.y,
+                             one.page.map { String(format: "%.1f with the page at %.1f", $0.convert(at, from: nil).y - one.start, $0.contentOffset.y) } ?? "on a page that stands"))
+            }
+            for way in ways {
+                for i in 1...max(1, Int(abs(way) / 3)) {
+                    at.y += i == max(1, Int(abs(way) / 3)) ? way - CGFloat(i - 1) * (way < 0 ? -3 : 3) : way < 0 ? -3 : 3
+                    one.touched(.changed, at: at, on: view)
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+                say()
+                try? await Task.sleep(for: .milliseconds(500))
+                say()
+            }
+        }
+
+        static func up() {
+            for one in all.allObjects where one.view?.window != nil {
+                if let view = one.view { one.touched(.ended, at: one.finger, on: view) }
+            }
+        }
+        #endif
     }
 }
 
@@ -656,12 +746,13 @@ struct FavoritePicker: View {
 /// Where the keyboard is. The pane is laid out as though there were none (StreamScreen ignores the room it takes), so what must
 /// stay above it asks here.
 enum KeyboardEdge {
-    /// Its top edge in the window it is over, from its frame's coming change; nil, none on the screen.
+    /// Its top edge in the window it is over, from its frame's coming change; nil, none on the screen, or one that floats
+    /// (SettingsFavorites.keyboardTop).
     @MainActor static func top(_ note: Notification) -> CGFloat? {
         guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
               let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return nil }
         let here = window.convert(frame, from: window.screen.coordinateSpace)
-        return here.height > 0 && here.minY < window.bounds.maxY - 1 ? here.minY : nil
+        return SettingsFavorites.keyboardTop(here, in: window.bounds)
     }
 }
 

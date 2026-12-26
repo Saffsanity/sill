@@ -37,3 +37,17 @@ Not verified: the app was not built (Noah was testing on this Mac), so nothing o
 the page going along at its ends, the keyboard, the motions, VoiceOver, the largest type or right to left. The photo cases are written,
 not taken: settings-favorites-duo.cases (54) and settings-favorites-ipad.cases (45). No mutant was run; the patterns of
 settings-favorites' 52 and the three other checks' were matched by text, each found once.
+
+**The drag did not follow the finger (2026-12-25, evening).** Noah, on his iPhone Duo: "when I tried to rearrange the favorites inside
+settings, you have to move your finger a lot to just move an element up one or two levels. There's something wrong there, it doesn't
+follow your finger."
+- The page went along with a drag wherever the finger stood near its top or foot (88 and 48 pt), whichever way the finger was going, from
+  the first point it moved. On the cover the second and third favorite stand there as Settings opens. A finger that took one up had the
+  page run down under it at up to 540 pt a second, and what it ran was added to the row's way, past its last place too. By the old sums
+  a finger that rests 0.3 s, 34 pt over the foot, had to go 76 pt for the first place up, and 189 pt after a second; half a row, 22 pt,
+  is right. Now the page waits until the finger has gone 8 pt on toward that end, and goes no further than the row's last place in sight.
+- The finger's way is read in the rows' own space, so nothing the page scrolls can part the two.
+- One height stood for every row and was learned only where Edit changed one: with large text it could stay at 44 pt. Each row's counts now.
+- A second drag within 0.2 s of the first was lost, Done in that moment put the row back, and a second finger's lift dropped the row.
+- The harness has a finger (`-SillSettingsGo '… finger <setting> <pt>'`): the handle's own code, and the console says how far the row is from it
+  (settings-favorites-drag-duo.cases, settings-favorites-drag-ipad.cases). What UIKit does with a real finger it cannot show.

@@ -1070,6 +1070,8 @@ struct HostSettingsPanel: View {
         case .edit: editingFavorites.toggle()
         case .minus(let setting): harnessHeld = .asked(setting)
         case .carry(let setting, let by): harnessHeld = .carried(setting, by)
+        case .finger(let setting, let ways): Task { await FavoriteGrip.Coordinator.finger(on: setting, ways) }
+        case .up: FavoriteGrip.Coordinator.up()
         }
     }
     #endif
