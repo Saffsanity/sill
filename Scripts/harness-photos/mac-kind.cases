@@ -1,0 +1,4 @@
+rows    -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillConnectCase names -Sill.connectionStyle list
+tiles   -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillConnectCase names -Sill.connectionStyle tiles
+address -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillConnectCase addaddress -Sill.connectionStyle list
+test    -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSettingsCase remote

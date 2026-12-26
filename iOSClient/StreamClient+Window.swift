@@ -28,6 +28,11 @@ extension StreamClient {
             guard let self, ours(note) else { return }
             self.windowCarriesOut(self.windowLife.went())
         }
+        // A Mac tapped in the menu of Sill's icon, for this window.
+        center.addObserver(forName: IconMenuDoor.knocked, object: nil, queue: .main) { [weak self] note in
+            guard let self, ours(note) else { return }
+            self.takeIconMenu()
+        }
         // The scene's own word, should one of the above never have come: a window on screen is never taken for a hidden one.
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.windowOnScreen else { return }
@@ -42,6 +47,7 @@ extension StreamClient {
         guard scene !== windowScene || windowLife.place == .gone else { return }
         windowScene = scene
         windowCarriesOut(windowLife.seen())
+        takeIconMenu()              // one tapped before this window had its client
         // One that iOS brings up out of sight says so by its state alone, once it has settled.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.windowScene?.activationState == .background else { return }
