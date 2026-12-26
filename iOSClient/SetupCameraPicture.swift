@@ -18,8 +18,8 @@ struct SetupCameraPicture: View {
                 // The one in front stands clear of the one behind it.
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
                     .fill(.black.opacity(0.4))
-                    .frame(width: camera.sideways.size.width * camera.sideways.scale + 14, height: camera.sideways.size.height * camera.sideways.scale + 10)
-                    .offset(x: 0, y: camera.sideways.at.y - 5)
+                    .frame(width: camera.sideways.size.width * camera.sideways.scale + 9, height: camera.sideways.size.height * camera.sideways.scale + 9)
+                    .offset(x: camera.sideways.at.x - 4.5, y: camera.sideways.at.y - 4.5)
                 phone(camera.sideways)
                 closer
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
