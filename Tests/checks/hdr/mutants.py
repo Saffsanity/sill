@@ -73,7 +73,7 @@ M = [
     ("N1 a closed notice comes back", W, "    public mutating func close() { closed = true }\n", "    public mutating func close() {}\n"),
     ("N2 one that was over comes back", W, "        if self.state?.keepsUpAt != nil, state?.keepsUpAt == nil { closed = true }\n", ""),
     ("V1 an unknown word is HDR", W, "?? .off }\n}\n\npublic enum HDRWire", "?? .pq }\n}\n\npublic enum HDRWire"),
-    ("V2 the levers' words swapped", W, 'case .sixty: return "HDR at 60 fps"', 'case .sixty: return "SDR at 60 fps"'),
+    ("V2 the levers' words swapped", W, 'case .sixty: return String(localized: "HDR at 60 fps")', 'case .sixty: return "SDR at 60 fps"'),
     ("V3 SDR still named Off", W, 'c.isOn ? "HDR" : "SDR"', 'c.isOn ? "HDR" : "Off"'),
     ("V4 the row names the curve", W, 'c.isOn ? "HDR" : "SDR"', 'c == .hlg ? "HLG" : c.isOn ? "PQ" : "SDR"'),
     ("V5 --hdr=sdr and hdr not taken", W, '["sdr": .off, "hdr": .pq][word] ?? HDRChoice(rawValue: word)', "HDRChoice(rawValue: word)"),

@@ -66,7 +66,7 @@ M = [
     ("W1 no word on the text's size", W, "to fill it. The text stays the same size.\"", "to fill it.\""),
     ("W2 the switch off says what on does", W, "        on ? ", "        !on ? "),
     ("W3 a straight apostrophe", W, "your device’s picture", "your device's picture"),
-    ("W4 title case on the Mac", W, "macSwitch = \"Fill the picture\"", "macSwitch = \"Fill the Picture\""),
+    ("W4 title case on the Mac", W, "macSwitch = String(localized: \"Fill the picture\")", "macSwitch = \"Fill the Picture\""),
     ("W5 the log without the app", F, "\"Fill the Picture: \\(app) is at least", "\"Fill the Picture: the window is at least"),
 ]
 sys.exit(0 if module.mutate("stage-fill", M, sys.argv[1]) else 1)

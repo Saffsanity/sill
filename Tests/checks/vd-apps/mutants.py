@@ -138,9 +138,9 @@ MUTANTS = [
     ("T15 a closed app's window never appears", "apps", "            guard let a = app(bundleID), a.frame != nil else { return false }\n            mac.show(a)",
      "            guard let a = app(bundleID), a.frame != nil else { return false }"),
     # The words
-    ("V1 the device's row without its name", "words", "    public static let appsRow = \"Open Apps on the \\(name)\"", "    public static let appsRow = \"Open Apps There\""),
+    ("V1 the device's row without its name", "words", 'String(localized: "Open Apps on the Virtual Desktop")', 'String(localized: "Open Apps There")'),
     # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
-    ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
+    ("V3 the footnotes swapped", "words", '        on ? String(localized: "An app you open from the Apps list while', '        !on ? String(localized: "An app you open from the Apps list while'),
 ]
 if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[0].split()[0] in sys.argv[1:]]   # only those, by their first word
 caught = 0

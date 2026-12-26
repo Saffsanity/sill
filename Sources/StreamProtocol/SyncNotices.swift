@@ -307,7 +307,7 @@ public enum SyncNotices {
         if both.count == 1 {
             return [Notice(.both, "Kept both versions of \(quoted(first.path)) in \(place).", detail: "This \(device)’s is \(quoted(first.copy)).")]
         }
-        return [Notice(.both, "Kept both versions of \(both.count) files in \(place).", detail: "This \(device)’s have its name in brackets.")]
+        return [Notice(.both, String(localized: "Kept both versions of \(both.count) files in \(place)."), detail: String(localized: "This \(device)’s have its name in brackets."))]
     }
 
     /// One notice for each reason, in the order they came.
@@ -331,44 +331,44 @@ public enum SyncNotices {
     }
 
     private static func stoppedWords(_ reason: String, mac: String) -> String {
-        reason == FileReason.cantSave.rawValue ? "Sill couldn’t make the Sill Folder on \(mac), so nothing syncs."
+        reason == FileReason.cantSave.rawValue ? String(localized: "Sill couldn’t make the Sill Folder on \(mac), so nothing syncs.")
                                                : SyncCopy.deviceLine(.refused(reason), mac: mac)
     }
 
     private static func failedWords(_ reason: String, byMac: Bool, _ paths: [String], mac: String, device: String) -> String {
-        let file = paths.count == 1 ? quoted(paths[0]) : "\(paths.count) files"
-        let where_ = byMac ? mac : "this \(device)"
+        let file = paths.count == 1 ? quoted(paths[0]) : String(localized: "\(paths.count) files")
+        let where_ = byMac ? mac : String(localized: "this \(device)")
         switch FileReason(rawValue: reason) {
-        case .noRoom?: return "There isn’t enough room on \(where_) to sync \(file)."
-        case .cantSave?: return "Sill couldn’t save \(file) in the Sill Folder on \(where_)."
-        default: return "Syncing \(file) stopped moving. Sill tries again."        // `stalled`, the only other (`problems`)
+        case .noRoom?: return String(localized: "There isn’t enough room on \(where_) to sync \(file).")
+        case .cantSave?: return String(localized: "Sill couldn’t save \(file) in the Sill Folder on \(where_).")
+        default: return String(localized: "Syncing \(file) stopped moving. Sill tries again.")        // `stalled`, the only other (`problems`)
         }
     }
 
     /// The line while files come, no period: "Adding “movie.mov” to the Sill Folder", its percentage under it.
     public static func moving(_ m: Moving) -> Notice {
-        let what = m.paths.count == 1 ? quoted(m.paths[0]) : "\(m.paths.count) files"
+        let what = m.paths.count == 1 ? quoted(m.paths[0]) : String(localized: "\(m.paths.count) files")
         let place = place(common(m.paths))
-        let text = m.updates == 0 ? "Adding \(what) to \(place)" : m.updates >= m.paths.count ? "Updating \(what) in \(place)"
-                                                                                              : "Syncing \(what) in \(place)"
+        let text = m.updates == 0 ? String(localized: "Adding \(what) to \(place)") : m.updates >= m.paths.count ? String(localized: "Updating \(what) in \(place)")
+                                                                                              : String(localized: "Syncing \(what) in \(place)")
         return Notice(.moving, text, detail: "\(m.percent)%", fraction: Double(m.percent) / 100)
     }
 
     // MARK: - The switches
 
     /// Show Sync Notices, in the device's Settings under Sync the Sill Folder: on unless turned off (Noah's wish).
-    public static let switchTitle = "Show Sync Notices"
+    public static let switchTitle = String(localized: "Show Sync Notices")
     /// Under it, while it is on: off unless turned on.
-    public static func ownTitle(device: String) -> String { "Include This \(device)’s Changes" }
+    public static func ownTitle(device: String) -> String { String(localized: "Include This \(device)’s Changes") }
 
     public static func footnote(on: Bool, own: Bool, mac: String, device: String) -> String {
-        guard on else { return "Changes in the Sill Folder sync without a word." }
-        return own ? "Says over the picture what \(mac) changed in the Sill Folder, and when a change made on this \(device) has reached \(mac)."
-                   : "Says over the picture what \(mac) changed in the Sill Folder."
+        guard on else { return String(localized: "Changes in the Sill Folder sync without a word.") }
+        return own ? String(localized: "Says over the picture what \(mac) changed in the Sill Folder, and when a change made on this \(device) has reached \(mac).")
+                   : String(localized: "Says over the picture what \(mac) changed in the Sill Folder.")
     }
 
     /// The chip's button while files come: the line goes, the files keep coming.
-    public static let hideSpoken = "Hide this notice"
+    public static let hideSpoken = String(localized: "Hide this notice")
 
     // MARK: - Which shows when
 

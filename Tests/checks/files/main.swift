@@ -988,6 +988,12 @@ eq(FM.dropChoices(names: ["iPad", "iPhone", "iPad"]), [FM.Choice(index: 0, title
    FM.Choice(index: 2, title: "iPad (2)")], "the drop's choices: names, no ellipsis, a name twice numbered")
 eq(FM.dropTitle, "Send Files To", "the drop's menu title")
 eq(C.reasonLine("tookTooLong", mac: "Mac mini", device: "iPad"), "Nobody chose files on Mac mini for 3 minutes, so it stopped asking.", "the panel's time")
+// What goes over the wire with a reason an older device does not know: the same sentence, in English on every Mac.
+for r in FileReason.allCases {
+    let said = C.wireLine(r, mac: "Mac mini")
+    check((said != nil) == (r == .dark || r == .tookTooLong), "words go with \(r.rawValue) only if a device needs them")
+    if let said { eq(said, C.reasonLine(r.rawValue, mac: "Mac mini", device: "iPad"), "the wire's words for \(r.rawValue)") }
+}
 eq(C.logReason("tookTooLong"), "nobody chose for 3 minutes", "the panel's time in the log")
 eq(FM.why("tookTooLong", byPeer: false, way: .toDevice, device: "iPad"), "Nobody chose files for 3 minutes.", "the panel's time in the menu")
 eq(C.reasonLine("dark", mac: "Mac mini", device: "iPad"),

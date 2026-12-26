@@ -19,10 +19,10 @@ enum NativeTouchPermission {
         return accessibility ? .allowed : .words(noAccessibility)
     }
 
-    static let title = "Native Touch"
-    static let explanation = "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility."
-    static let notApproved = "Not in this version"
-    static let oldMacOS = "Needs a newer macOS"
-    static let noAccessibility = "Needs Accessibility"
-    static let openSettings = "Open System Settings…"
+    static let title = String(localized: "Native Touch")
+    static let explanation = String(localized: "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility.")
+    static let notApproved = String(localized: "Not in this version")
+    static let oldMacOS = String(localized: "Needs a newer macOS")
+    static let noAccessibility = String(localized: "Needs Accessibility")
+    static let openSettings = String(localized: "Open System Settings…")
 }

@@ -84,9 +84,9 @@ public enum UnlockTyping {
     /// The Mac's words: its switch in Settings › Devices, beside Lock this Mac when the last device leaves, and its
     /// footnote either way.
     public enum Words {
-        public static let toggle = "Let devices unlock this Mac"
-        public static let footnoteOff = "A paired iPhone or iPad that keeps this Mac’s password can type it on the lock screen after Face ID or Touch ID, once this is on."
-        public static let footnoteOn = "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it."
+        public static let toggle = String(localized: "Let devices unlock this Mac")
+        public static let footnoteOff = String(localized: "A paired iPhone or iPad that keeps this Mac’s password can type it on the lock screen after Face ID or Touch ID, once this is on.")
+        public static let footnoteOn = String(localized: "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it.")
     }
 
     /// What became of a request (`UnlockAnswer.result`). A device reads a value it does not know as refused.

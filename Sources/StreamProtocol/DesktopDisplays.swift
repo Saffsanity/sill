@@ -279,16 +279,16 @@ public enum DesktopDisplays {
     public static let maxDots = 6
 
     /// VoiceOver's label for today's button: with one stop, and from a Mac before this.
-    public static let todaysLabel = "Show the full Mac desktop"
+    public static var todaysLabel: String { String(localized: "Show the full Mac desktop") }
 
     /// VoiceOver's hint while a tap takes the Mac back from an app in its full screen.
-    public static let returnsHint = "Goes back from the full-screen app to the desktop."
+    public static let returnsHint = String(localized: "Goes back from the full-screen app to the desktop.")
 
     /// The button's symbols: a screen's, and the Virtual Desktop's (a dashed screen).
     public static let desktopSymbol = "desktopcomputer"
     public static let virtualSymbol = "rectangle.dashed"
     /// The Virtual Desktop's label under its symbol.
-    public static let virtualLabel = "Virtual"
+    public static var virtualLabel: String { String(localized: "Virtual") }
 
     /// The Desktop button as a device draws it and VoiceOver reads it.
     public struct Button: Equatable {
@@ -324,7 +324,7 @@ public enum DesktopDisplays {
     public static func button(displays: Int?, current: Int?, names: [String]?, desktopStreams: Bool, virtual: Int? = nil,
                               virtualFirst: Bool = false, returns: Bool = false) -> Button {
         guard let n = shown(displays: displays, current: current), let count = displays else {
-            return Button(symbol: desktopSymbol, label: "Desktop", dots: 0, lit: 0, counter: nil, accessibilityLabel: todaysLabel,
+            return Button(symbol: desktopSymbol, label: String(localized: "Desktop"), dots: 0, lit: 0, counter: nil, accessibilityLabel: todaysLabel,
                           accessibilityValue: nil, accessibilityHint: returns ? returnsHint : nil, steps: returns)
         }
         let onVirtual = virtual == n
@@ -333,17 +333,17 @@ public enum DesktopDisplays {
         return Button(symbol: onVirtual ? virtualSymbol : desktopSymbol,
                       label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? at : 0,
                       counter: desktopStreams && count > maxDots ? "\(at)/\(count)" : nil,
-                      accessibilityLabel: "Desktop",
-                      accessibilityValue: onVirtual ? "\(virtualDesktopName), \(at) of \(count)" : value(n, of: count, names: names, at: at),
-                      accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",
+                      accessibilityLabel: String(localized: "Desktop"),
+                      accessibilityValue: onVirtual ? String(localized: "Virtual Desktop, \(at) of \(count)") : value(n, of: count, names: names, at: at),
+                      accessibilityHint: returns ? returnsHint : desktopStreams ? String(localized: "Shows the next display.") : String(localized: "Shows the Mac’s desktop."),
                       steps: desktopStreams || returns)
     }
 
     /// The button's words under its symbol: "Desktop" with one stop, from a Mac before this, or when which
     /// one is not known; "Virtual" on the Virtual Desktop's stop (`virtual`); else "Desktop 2".
     public static func label(displays: Int?, current: Int?, virtual: Int? = nil) -> String {
-        guard let n = shown(displays: displays, current: current) else { return "Desktop" }
-        return n == virtual ? virtualLabel : "Desktop \(n)"
+        guard let n = shown(displays: displays, current: current) else { return String(localized: "Desktop") }
+        return n == virtual ? virtualLabel : String(localized: "Desktop \(n)")
     }
 
     /// Whether the Desktop button's tap asks for the next stop (kind 47) rather than picking the Desktop:
@@ -388,8 +388,8 @@ public enum DesktopDisplays {
     public static func value(_ n: Int, of count: Int, names: [String]?, at: Int? = nil) -> String {
         let name = names.flatMap { $0.count == count && (1...count).contains(n) ? $0[n - 1] : nil }?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let at, at != n { return "Display \(n), " + (name.isEmpty ? "" : "\(name), ") + "\(at) of \(count)" }
-        return name.isEmpty ? "Display \(n) of \(count)" : "Display \(n) of \(count), \(name)"
+        if let at, at != n { return name.isEmpty ? String(localized: "Display \(n), \(at) of \(count)") : String(localized: "Display \(n), \(name), \(at) of \(count)") }
+        return name.isEmpty ? String(localized: "Display \(n) of \(count)") : String(localized: "Display \(n) of \(count), \(name)")
     }
 
     private static func shown(displays: Int?, current: Int?) -> Int? {

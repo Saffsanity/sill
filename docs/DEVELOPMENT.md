@@ -2575,6 +2575,68 @@ the passwords of service `me.saffer.sill.remote`. Deleting those makes that
 build new to every device, which must pair again. On the device, a paired
 Mac's row has Forget in its menu (touch and hold).
 
+## Translations
+
+Both apps are in English and Japanese (ja), and follow the device's language
+(on the Mac, System Settings › General › Language & Region, or Sill alone
+under Applications). The English in the source is the key: a translation that
+is missing shows the English.
+
+- What gets translated: a SwiftUI literal (`Text("…")`, `Button("…")`, a
+  `Toggle`'s title) by itself; text that reaches the screen as a `String` (an
+  AppKit menu item, an alert, a status line, a sentence built in a policy)
+  only through `String(localized:)`. A sentence is one key whole, never
+  English fragments joined, so a language can order it its own way; plurals
+  are whole sentences too. An `Int` interpolated into a localized string is
+  formatted for the locale (7,455), so ports, sizes and codes go in as
+  `String(n)`, and a `SillVersion` as `String(describing:)`.
+- One English word at two places that need different words in another language
+  ("Recording", the page in Settings and what is happening now) has a key of its
+  own at one of them: `String(localized: "Recording (Settings page)",
+  defaultValue: "Recording", comment: "…")`. The screen says the defaultValue, a
+  translator sees both the English and the comment, and
+  `Tests/checks/localization` holds the catalogs to it.
+- What stays English: what a host sends on the wire for a device to show
+  (`VirtualDesktopWords.note` and its parts, `virtualDesktopName`, the sound's
+  notes), so a device and a Mac of different builds read each other as
+  before; Sill.log and the harness's lines; macOS's own errors.
+- Where it is: `Packaging/Localizable.xcstrings` (Sill for Mac, compiled into
+  Sill.app by `make-app.sh`) and `iOSClient/Localizable.xcstrings` (compiled
+  by Xcode), with an `InfoPlist.xcstrings` beside each for the permission
+  prompts. A sentence StreamProtocol says is in both.
+- After changing words a person reads, run `Scripts/sync-strings.sh` and commit
+  the catalogs with the change: it adds the new keys and marks the ones the
+  source no longer says (`--drop-stale` takes them out). It needs Xcode, builds
+  nothing and takes about four minutes. `Tests/checks/localization` fails
+  until then. What must stay English though it looks like words for people
+  goes in that check's `english.txt`, with why.
+- To look: Sill.app's executable with `-AppleLanguages "(ja)"`; on the
+  device, the app's language in Settings › Apps › Sill.
+
+### Adding a language, or finishing one
+
+You need a spreadsheet, not Xcode. German (`de`) as the example:
+
+1. `Scripts/strings.py export de > de.csv` writes every sentence of both apps:
+   the English, the translation, its state, which app says it.
+2. Fill in Translation. `%@` stands for a name and `%lld` for a number: keep
+   each once. In another order, number them as they come in the English:
+   `%2$@ … %1$@`. Use Apple's own words for macOS and iOS (Settings,
+   Accessibility, Screen Recording), never translate "Sill", and keep it plain
+   and short. State is `translated` for what someone who speaks the language has
+   read, `needs review` for a draft. A row left empty shows the English.
+3. `Scripts/strings.py import de de.csv` puts them into the catalogs, or says
+   which rows have a placeholder wrong and changes nothing.
+4. For a new language, `Scripts/strings.py add de` lists it in both apps.
+5. `Tests/checks/localization/run.sh`, then a pull request with the four
+   catalogs, `Packaging/Info.plist` and the iOS project.
+
+`Scripts/strings.py missing ja` lists what a language still lacks. A language
+whose nouns have more forms than one and many (Polish, Russian) needs its counts
+written as plural variations, in Xcode or in the catalog's JSON: the table leaves
+those out, and the check says when a form is missing. If you can't run the
+scripts, ask for the table in an issue and attach it filled in.
+
 ## Test tools
 
 None of these needs a device. `docs/BUILD-AND-RUN.md` has the complete list,

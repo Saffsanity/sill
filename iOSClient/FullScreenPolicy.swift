@@ -563,27 +563,27 @@ enum FullScreenPolicy {
 
     enum Copy {
         /// The hint's two lines.
-        static let hintTitle = "Controls hidden"
-        static let hintLine = "Swipe in from the left edge to bring them back."
+        static var hintTitle: String { String(localized: "Controls hidden") }
+        static var hintLine: String { String(localized: "Swipe in from the left edge to bring them back.") }
         /// VoiceOver, every time it hides.
-        static let announcement = "Sill’s controls are hidden. Use the Show Controls action, or the escape gesture, to bring them back."
+        static var announcement: String { String(localized: "Sill’s controls are hidden. Use the Show Controls action, or the escape gesture, to bring them back.") }
         /// VoiceOver, when they come back.
-        static let shownAnnouncement = "Sill’s controls are back."
+        static var shownAnnouncement: String { String(localized: "Sill’s controls are back.") }
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
-        static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Sill’s controls are hidden." }
-        static let action = "Show Controls"
+        static func pictureLabel(mac: String) -> String { String(localized: "\(mac)’s picture. Sill’s controls are hidden.") }
+        static let action = String(localized: "Show Controls")
         /// The hint's card when Settings › Full Screen did not hide the controls after all: never in silence (issue #472).
-        static let refusedTitle = "The controls stay for now"
+        static let refusedTitle = String(localized: "The controls stay for now")
         /// Why, and what to do: the reason that would bring them straight back, or (nil) something open over the picture. No
         /// line for the tour and a pairing, which are on screen themselves.
         static func refusedLine(_ reason: ShowReason?, mac: String) -> String? {
             switch reason {
             case .tour?, .pairing?: return nil
-            case .linkLine?: return "Full Screen works again once the connection keeps up."
-            case .locked?, .offConsoleView?: return "Full Screen works once \(mac) is unlocked."
-            case .nothingStreams?: return "Pick a window or the Desktop first."
+            case .linkLine?: return String(localized: "Full Screen works again once the connection keeps up.")
+            case .locked?, .offConsoleView?: return String(localized: "Full Screen works once \(mac) is unlocked.")
+            case .nothingStreams?: return String(localized: "Pick a window or the Desktop first.")
             case .window?: return notOffered
-            case nil: return "Close what’s open over the picture first."
+            case nil: return String(localized: "Close what’s open over the picture first.")
             }
         }
         /// The words under Settings' Full Screen: what it does; while it is gray, why (until 2026-12 a gray row said so for the
@@ -596,18 +596,18 @@ enum FullScreenPolicy {
         }
         static func cameBackNote(_ why: String) -> String { "Full Screen: the controls came back by themselves (\(why))." }
         /// Voice Control's names for it.
-        static let inputLabels = ["Show Controls", "Show Sill"]
+        static var inputLabels: [String] { [String(localized: "Show Controls"), String(localized: "Show Sill")] }
         /// Settings › This iPad › Full Screen.
-        static let rowTitle = "Full Screen"
-        static let rowHint = "Hides Sill’s controls."
-        static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back."
+        static let rowTitle = String(localized: "Full Screen")
+        static let rowHint = String(localized: "Hides Sill’s controls.")
+        static let footnote = String(localized: "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back.")
         /// Settings › Start in Full Screen, and the line under it (#416).
-        static let startTitle = "Start in Full Screen"
-        static let startFootnote = "Hides Sill’s controls each time you connect, once the picture comes."
+        static let startTitle = String(localized: "Start in Full Screen")
+        static let startFootnote = String(localized: "Hides Sill’s controls each time you connect, once the picture comes.")
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
-        static let shakeTitle = "Shake to Show Controls"
-        static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }
+        static var shakeTitle: String { String(localized: "Shake to Show Controls") }
+        static func shakeFootnote(device: String) -> String { String(localized: "Shaking your \(device) brings the controls back too.") }
         /// Under the row while Sill's window does not fill the screen.
-        static let notOffered = "Full Screen works while Sill fills the screen."
+        static var notOffered: String { String(localized: "Full Screen works while Sill fills the screen.") }
     }
 }

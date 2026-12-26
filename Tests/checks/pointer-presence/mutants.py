@@ -77,9 +77,9 @@ MUTANTS = [
     ("a trackpad's pinch kept by the trackpad", "arrival == .finger ? .trackpad : .picture", "arrival == .finger || arrival == .transform ? .trackpad : .picture"),
     ("a finger handed on to the picture", "arrival == .finger ? .trackpad : .picture", "arrival == .pencil ? .trackpad : .picture"),
     # The Settings panel's words
-    ("the footnote's iPad sentence on an iPhone", '(device == "iPad" ? " The Apple Pencil', '(device != "" ? " The Apple Pencil'),
-    ("the footnote's iPad sentence on no device", '(device == "iPad" ? " The Apple Pencil', '(device == "iPadOS" ? " The Apple Pencil'),
-    ("the footnote without the pinch", '            + " In Trackpad mode, a pinch doesn’t zoom the picture."\n', ""),
+    ("the footnote's iPad sentence on an iPhone", '(device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil', '(device != "" ? sentenceGap + String(localized: "The Apple Pencil'),
+    ("the footnote's iPad sentence on no device", '(device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil', '(device == "iPadOS" ? sentenceGap + String(localized: "The Apple Pencil'),
+    ("the footnote without the pinch", '            + sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture.")\n', ''),
     ("the footnote without the Mac's name", "works as \\(mac)’s trackpad", "works as the Mac’s trackpad"),
     ("the footnote's two-finger tap left out", "tap to click, tap with two fingers to right-click, touch", "tap to click, touch"),
     # Where Touch Mode meets a Mac (2026-11-30): not offered there
@@ -88,8 +88,8 @@ MUTANTS = [
     ("Touch Mode offered on a Mac alone", "static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }",
      "static func offered(isiOSAppOnMac: Bool) -> Bool { isiOSAppOnMac }"),
     # Where Touch Mode meets Hold, Then Drag and Follow the Pointer (2026-11-30): Direct Touch's rows
-    ("Native Touch says nothing under Hold, Then Drag", 'case .native: "In Native Touch, \\(mac) decides what a touch does."', "case .native: nil"),
-    ("Native Touch's sentence with every Mac", "(native ? \"Native Touch:", "(true ? \"Native Touch:"),
+    ("Native Touch says nothing under Hold, Then Drag", 'case .native: String(localized: "In Native Touch, \\(mac) decides what a touch does.")', "case .native: nil"),
+    ("Native Touch's sentence with every Mac", "(native ? String(localized: \"Native Touch:", "(true ? String(localized: \"Native Touch:"),
     ("Direct Touch's rows act in Trackpad mode too", "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }",
      "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { true }"),
     ("Direct Touch's rows act in Trackpad mode alone", "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }",
@@ -123,7 +123,7 @@ MUTANTS = [
     ("down measured by the width", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx / width * travel, y: dy / width * travel)"),
     ("the speed squared (an acceleration)", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx * abs(dx) / width * travel, y: dy / ySpan * travel)"),
     ("a pad with no size moves", "        guard width > 0, ySpan > 0 else { return .zero }\n", "        guard width != 0, ySpan != 0 else { return .zero }\n"),
-    ("the footnote without Trackpad mode", '(TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")', '"."'),
+    ("the footnote without Trackpad mode", 'TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac)\n            ? String(localized: ', 'false\n            ? String(localized: '),
     ("the footnote's iPad sentence on a Mac", 'device == "iPad" && !isiOSAppOnMac ?', 'device == "iPad" ?'),
     ("the footnote's iPad sentence on an iPhone", 'device == "iPad" && !isiOSAppOnMac ?', '!isiOSAppOnMac ?'),
 ]

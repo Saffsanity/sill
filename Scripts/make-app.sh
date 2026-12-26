@@ -141,6 +141,14 @@ if [ "${SILL_RELEASE_NIGHTLY:-}" = 1 ]; then
 fi
 printf 'APPL????' > "$stage/Contents/PkgInfo"
 
+# The translations: Packaging/Localizable.xcstrings (the String Catalog the source's String(localized:)
+# and SwiftUI literals look up in Bundle.main) and Packaging/InfoPlist.xcstrings (macOS's prompts), each
+# compiled into one .lproj per language.
+xcrun --find xcstringstool >/dev/null 2>&1 || { echo "make-app.sh needs Xcode's xcstringstool for the translations: the Command Line Tools have none (xcode-select -s /Applications/Xcode.app)." >&2; exit 1; }
+for catalog in Localizable InfoPlist; do
+    xcrun xcstringstool compile "Packaging/$catalog.xcstrings" --output-directory "$stage/Contents/Resources"
+done
+
 # The icon. Packaging/AppIcon.icon, the Icon Composer document both apps use (design/AppIcon.svg's
 # iMac and iPad in layers, so the system draws them in Liquid Glass; design/README.md), goes to
 # actool, the compiler Xcode uses, which turns it into Assets.car (macOS 26+ masks and lights it)

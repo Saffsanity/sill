@@ -43,11 +43,9 @@ enum BackgroundStay {
 
     // MARK: Words
 
-    static let title = "Stay Connected in the Background"
+    static let title = String(localized: "Stay Connected in the Background")
     /// Under the switch: what it keeps, how long, what happens then, and what it costs.
     static func footnote(mac: String) -> String {
-        "Go to the Home Screen or another app for a moment and you come back to the same window at once. "
-            + "\(mac) keeps your session while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. "
-            + "This uses some battery, and cellular data when you’re not on Wi‑Fi."
+        String(localized: "Go to the Home Screen or another app for a moment and you come back to the same window at once. \(mac) keeps your session while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. This uses some battery, and cellular data when you’re not on Wi‑Fi.")
     }
 }

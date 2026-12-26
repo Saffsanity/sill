@@ -656,11 +656,11 @@ public enum SyncPolicy {
 
 public enum SyncCopy {
     /// Sill for Mac's switch (Settings › General, the Files section).
-    public static let macSwitch = "Sync the Sill Folder with Devices"
+    public static let macSwitch = String(localized: "Sync the Sill Folder with Devices")
     /// Its footnote.
-    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
+    public static let macFootnote = String(localized: "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept.")
     /// The device's switch.
-    public static let deviceSwitch = "Sync the Sill Folder"
+    public static let deviceSwitch = String(localized: "Sync the Sill Folder")
 
     /// What a round did, for the Mac's log: counts only, never a name.
     public static func roundLine(device: String, plan p: SyncPlan) -> String {
@@ -686,7 +686,7 @@ public enum SyncCopy {
     public static func refusedLine(device: String, _ reason: FileReason) -> String {
         let why: String
         switch reason {
-        case .off: why = "\(macSwitch) is off"
+        case .off: why = "Sync the Sill Folder with Devices is off"
         case .busy: why = "a round was still running"
         default: why = FilesCopy.logReason(reason.rawValue)
         }
@@ -718,32 +718,34 @@ public enum SyncCopy {
     public static func deviceLine(_ s: DeviceState, mac: String) -> String {
         let m = SafeText.label(mac)
         switch s {
-        case .older: return "Update Sill on \(m) to sync a folder."
-        case .macOff: return "Turn on \(macSwitch) in Sill’s Settings on \(m)."
-        case .off: return "Keeps Files › Sill › Sill Folder the same as the Sill Folder on \(m) while connected."
-        case .waiting: return "Files › Sill › Sill Folder syncs with \(m) while connected."
-        case .syncing: return "Syncing with \(m)…"
+        case .older: return String(localized: "Update Sill on \(m) to sync a folder.")
+        case .macOff: return String(localized: "Turn on \(macSwitch) in Sill’s Settings on \(m).")
+        case .off: return String(localized: "Keeps Files › Sill › Sill Folder the same as the Sill Folder on \(m) while connected.")
+        case .waiting: return String(localized: "Files › Sill › Sill Folder syncs with \(m) while connected.")
+        case .syncing: return String(localized: "Syncing with \(m)…")
         case .inSync(let skipped, let unread, let folders):
-            var line = "In sync with \(m)."
+            var line = String(localized: "In sync with \(m).")
             if skipped > 0 {
-                line += " " + (skipped == 1 ? "1 item is" : "\(skipped) items are") + " left out: "
-                    + (folders ? "links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced."
-                               : "folders, links, aliases, hidden files and files over 2 GB aren’t synced.")
+                line += gapBetween + (folders
+                    ? (skipped == 1 ? String(localized: "1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced.")
+                                    : String(localized: "\(skipped) items are left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced."))
+                    : (skipped == 1 ? String(localized: "1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.")
+                                    : String(localized: "\(skipped) items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.")))
             }
             if unread > 0 {
-                line += " " + (unread == 1 ? "1 item can’t be read now and syncs once it can." : "\(unread) items can’t be read now and sync once they can.")
+                line += gapBetween + (unread == 1 ? String(localized: "1 item can’t be read now and syncs once it can.") : String(localized: "\(unread) items can’t be read now and sync once they can."))
             }
             return line
         case .refused(let reason):
             switch FileReason(rawValue: reason) {
-            case .locked?: return "\(m) is locked. The folder syncs once it’s unlocked."
-            case .notPaired?: return "Pair with \(m) to sync the folder."
-            case .off?: return "Turn on \(macSwitch) in Sill’s Settings on \(m)."
-            case .cantRead?: return "The Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
-            case .tooMany?: return "The Sill Folder here or on \(m) holds more than 1,000 items or 250 folders, so nothing syncs."
-            default: return "Syncing with \(m)…"
+            case .locked?: return String(localized: "\(m) is locked. The folder syncs once it’s unlocked.")
+            case .notPaired?: return String(localized: "Pair with \(m) to sync the folder.")
+            case .off?: return String(localized: "Turn on \(macSwitch) in Sill’s Settings on \(m).")
+            case .cantRead?: return String(localized: "The Sill Folder on \(m) can’t be read now, so nothing syncs until it can.")
+            case .tooMany?: return String(localized: "The Sill Folder here or on \(m) holds more than 1,000 items or 250 folders, so nothing syncs.")
+            default: return String(localized: "Syncing with \(m)…")
             }
-        case .unreadable: return "The Sill Folder can’t be read now, so nothing syncs until it can."
+        case .unreadable: return String(localized: "The Sill Folder can’t be read now, so nothing syncs until it can.")
         }
     }
 
@@ -763,4 +765,10 @@ public enum SyncCopy {
         if let skipped { return .inSync(skipped: skipped, unread: unread, folders: folders) }
         return .syncing
     }
+}
+
+/// Between two sentences joined into one line: a space in English, none in Chinese and Japanese. A name of its own: the checks
+/// that compile this with PrivacyPolicy.swift would have two.
+private var gapBetween: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

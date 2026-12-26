@@ -395,9 +395,9 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// The segmented control's words.
     var title: String {
         switch self {
-        case .native: "Native Touch"
-        case .direct: "Direct Touch"
-        case .trackpad: "Trackpad"
+        case .native: String(localized: "Native Touch")
+        case .direct: String(localized: "Direct Touch")
+        case .trackpad: String(localized: "Trackpad")
         }
     }
 
@@ -454,10 +454,10 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// clicking where they point (`taker`).
     /// With a Mac that has native touch (`native`), its sentence first.
     static func footnote(mac: String, device: String, native: Bool = false) -> String {
-        (native ? "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. " : "")
-            + "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
-            + " In Trackpad mode, a pinch doesn’t zoom the picture."
-            + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
+        (native ? String(localized: "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture.") + sentenceGap : "")
+            + String(localized: "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll.")
+            + sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture.")
+            + (device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil and a connected trackpad still click where they point.") : "")
     }
 
     /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
@@ -475,25 +475,31 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
 
     /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
-    static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
+    static let holdThenDragInTrackpadMode = String(localized: "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.")
     /// After Follow the Pointer's footnote, in Trackpad mode.
-    static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
+    static let followPointerInTrackpadMode = String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.")
 
     /// After Hold, Then Drag's and Follow the Pointer's footnotes, in the mode they do not act in; nil in Direct Touch.
     static func holdThenDragNote(_ mode: TouchMode, mac: String) -> String? {
         switch mode {
-        case .native: "In Native Touch, \(mac) decides what a touch does."
+        case .native: String(localized: "In Native Touch, \(mac) decides what a touch does.")
         case .direct: nil
         case .trackpad: holdThenDragInTrackpadMode
         }
     }
     static func followPointerNote(_ mode: TouchMode) -> String? {
         switch mode {
-        case .native: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow."
+        case .native: String(localized: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow.")
         case .direct: nil
         case .trackpad: followPointerInTrackpadMode
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
+/// HostSettingsPanel's).
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }
 
 /// Trackpad Speed (issues #86 and #428; PR #172 by addhumal, built on here): how far the Mac's pointer moves for a
@@ -591,17 +597,18 @@ struct TrackpadSpeed: Equatable, Sendable {
     var label: String { raw + "×" }
     var spoken: String { raw + " times" }
 
-    static let reset = "Reset"
+    static let reset = String(localized: "Reset")
 
     /// The row's title in Settings › This ‹device›.
-    static let rowTitle = "Trackpad Speed"
+    static let rowTitle = String(localized: "Trackpad Speed")
 
     /// Under the row, for this ‹device› ("iPad" or "iPhone"): what it changes; on an iPhone and an iPad, that the
     /// picture in Trackpad mode moves at it too (`TouchMode.offered`: never on a Mac running the iPad app, which says
     /// "iPad" too and has no Touch Mode); and on an iPad, that a connected trackpad keeps the iPad's own speed.
     static func footnote(device: String, isiOSAppOnMac: Bool) -> String {
-        "How far the pointer moves when you drag on the trackpad"
-            + (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")
-            + (device == "iPad" && !isiOSAppOnMac ? " A trackpad connected to this iPad moves at the iPad’s own speed." : "")
+        (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac)
+            ? String(localized: "How far the pointer moves when you drag on the trackpad, and on the picture in Trackpad mode.")
+            : String(localized: "How far the pointer moves when you drag on the trackpad."))
+            + (device == "iPad" && !isiOSAppOnMac ? sentenceGap + String(localized: "A trackpad connected to this iPad moves at the iPad’s own speed.") : "")
     }
 }

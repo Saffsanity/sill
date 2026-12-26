@@ -60,18 +60,18 @@ enum FunctionKey: Int, CaseIterable, Hashable {
     /// What the icon does, in words: VoiceOver's.
     var action: String {
         switch self {
-        case .f1: return "Brightness down"
-        case .f2: return "Brightness up"
-        case .f3: return "Mission Control"
-        case .f4: return "Spotlight"
-        case .f5: return "Dictation on the Mac"
-        case .f6: return "Do Not Disturb"
-        case .f7: return "Rewind"
-        case .f8: return "Play or pause"
-        case .f9: return "Fast forward"
-        case .f10: return "Mute"
-        case .f11: return "Volume down"
-        case .f12: return "Volume up"
+        case .f1: return String(localized: "Brightness down")
+        case .f2: return String(localized: "Brightness up")
+        case .f3: return String(localized: "Mission Control")
+        case .f4: return String(localized: "Spotlight")
+        case .f5: return String(localized: "Dictation on the Mac")
+        case .f6: return String(localized: "Do Not Disturb")
+        case .f7: return String(localized: "Rewind")
+        case .f8: return String(localized: "Play or pause")
+        case .f9: return String(localized: "Fast forward")
+        case .f10: return String(localized: "Mute")
+        case .f11: return String(localized: "Volume down")
+        case .f12: return String(localized: "Volume up")
         }
     }
 
@@ -182,15 +182,20 @@ struct FunctionCaps {
 extension FunctionKey {
     /// The words of Settings › Keyboard and Dictation › Keys.
     enum Copy {
-        static let title = "Function Keys"
-        static let standardTitle = "Standard Function Keys"
+        static let title = String(localized: "Function Keys")
+        static let standardTitle = String(localized: "Standard Function Keys")
         /// Under the switch, or both: what it adds, and, once it is on, what a tap and a hold do with this Mac.
         static func footnote(on: Bool, macTakes: Bool, standard: Bool, mac: String) -> String {
-            let adds = "Adds F1 to F12 to the key row, with a Mac keyboard’s icons. Swipe the row to reach them."
+            let adds = String(localized: "Adds F1 to F12 to the key row, with a Mac keyboard’s icons. Swipe the row to reach them.")
             guard on else { return adds }
-            guard macTakes else { return adds + " They press the plain F keys until you update Sill on \(mac)." }
-            return adds + (standard ? " A tap presses the F key itself. Touch and hold for what the icon shows."
-                                    : " A tap does what the icon shows. Touch and hold for the F key itself.")
+            guard macTakes else { return adds + sentenceGap + String(localized: "They press the plain F keys until you update Sill on \(mac).") }
+            return adds + (standard ? sentenceGap + String(localized: "A tap presses the F key itself. Touch and hold for what the icon shows.")
+                                    : sentenceGap + String(localized: "A tap does what the icon shows. Touch and hold for the F key itself."))
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

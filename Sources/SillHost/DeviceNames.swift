@@ -97,14 +97,14 @@ package enum DeviceNames {
     /// otherwise.
     package static func callsItself(_ d: PairedDevice) -> String? {
         guard isRenamed(d), let own = NameRules.own(d.ownName), own != d.name else { return nil }
-        return "Calls itself \u{201C}\(own)\u{201D}"
+        return String(localized: "Calls itself \u{201C}\(own)\u{201D}")
     }
 
     /// The Use “‹own›” item's words, or nil when there is nothing to go back to.
     package static func useOwnTitle(_ d: PairedDevice) -> String? {
         guard isRenamed(d) else { return nil }
-        if let own = NameRules.own(d.ownName) { return "Use \u{201C}\(own)\u{201D}" }
-        return "Use the Device\u{2019}s Name"
+        if let own = NameRules.own(d.ownName) { return String(localized: "Use \u{201C}\(own)\u{201D}") }
+        return String(localized: "Use the Device\u{2019}s Name")
     }
 
     /// Two devices that would read alike: each gets its model, then its key's first characters
@@ -143,11 +143,11 @@ package enum DeviceNames {
     }
 
     /// The menu's ask: "“Den” Wants to Pair", "iPad Wants to Pair".
-    package static func askTitle(_ asker: String) -> String { "\(asker) Wants to Pair" }
+    package static func askTitle(_ asker: String) -> String { String(localized: "\(asker) Wants to Pair") }
 
     /// Its line while this Mac is locked: "…tap it on “Den” again.", "…tap it on the iPad again."
     package static func askLockedLine(_ asker: String) -> String {
-        "Unlock this Mac, then tap it on \(asker.hasPrefix("\u{201C}") ? asker : "the \(asker)") again."
+        String(localized: "Unlock this Mac, then tap it on \(asker.hasPrefix("\u{201C}") ? asker : String(localized: "the \(asker)")) again.")
     }
 
     // MARK: The card and the header
@@ -197,13 +197,13 @@ package enum DeviceNames {
 package enum MacNameWords {
     /// Under the field: what the name is for, who sees it, and what an empty field means.
     package static func footnote(computer: String) -> String {
-        "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac\u{2019}s name, \u{201C}\(computer)\u{201D}."
+        String(localized: "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac\u{2019}s name, \u{201C}\(computer)\u{201D}.")
     }
 
     /// When the network registered another name than the one wanted (another device has it, so mDNS added
     /// " (2)"): one line; nil while they agree or nothing is registered.
     package static func clash(wanted: String, registered: String?) -> String? {
         guard let registered, registered != wanted else { return nil }
-        return "Another device on your network uses \u{201C}\(wanted)\u{201D}, so this Mac shows as \u{201C}\(registered)\u{201D}."
+        return String(localized: "Another device on your network uses \u{201C}\(wanted)\u{201D}, so this Mac shows as \u{201C}\(registered)\u{201D}.")
     }
 }

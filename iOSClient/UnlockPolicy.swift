@@ -218,57 +218,57 @@ enum UnlockPolicy {
 
     /// Every word the feature shows. `device` is "iPhone" or "iPad".
     enum Copy {
-        static func mac(_ name: String) -> String { name.isEmpty ? "the Mac" : name }
+        static func mac(_ name: String) -> String { name.isEmpty ? String(localized: "the Mac") : name }
         /// "‹Mac›’s", or "the Mac’s".
         static func macs(_ name: String) -> String { "\(mac(name))’s" }
 
         // Settings › This iPhone: the switch, one for each Mac, off until a password is kept.
-        static func rowTitle(mac: String, method: Method) -> String { "Unlock \(Copy.mac(mac)) with \(method.name)" }
-        static let changePassword = "Change Password…"
+        static func rowTitle(mac: String, method: Method) -> String { String(localized: "Unlock \(Copy.mac(mac)) with \(method.name)") }
+        static let changePassword = String(localized: "Change Password…")
         static func footnote(mac: String, method: Method, device: String) -> String {
-            "Keeps \(macs(mac)) password on this \(device), readable only with \(method.name), never with the passcode. When \(Copy.mac(mac)) is locked, tap Unlock and it types the password on its lock screen. Anyone who can pass \(method.name) on this \(device) can unlock \(Copy.mac(mac))."
+            String(localized: "Keeps \(macs(mac)) password on this \(device), readable only with \(method.name), never with the passcode. When \(Copy.mac(mac)) is locked, tap Unlock and it types the password on its lock screen. Anyone who can pass \(method.name) on this \(device) can unlock \(Copy.mac(mac)).")
         }
         /// Under the switch when the Mac doesn't take it (an older Sill, or its switch off).
         static func turnOnMac(mac: String) -> String {
-            "To unlock \(Copy.mac(mac)) from here, turn on Let devices unlock this Mac in Sill’s Settings on \(Copy.mac(mac)), under Devices. Update Sill there if it isn’t listed."
+            String(localized: "To unlock \(Copy.mac(mac)) from here, turn on Let devices unlock this Mac in Sill’s Settings on \(Copy.mac(mac)), under Devices. Update Sill there if it isn’t listed.")
         }
         /// Why the switch is off and can't be turned on.
         static func unavailable(_ availability: Availability, device: String) -> String? {
             switch availability {
             case .ready: return nil
-            case .none: return "This \(device) has no Face ID or Touch ID, so it can’t keep a Mac’s password."
-            case .notEnrolled(let m): return "Set up \(m.name) in the Settings app to unlock a Mac from this \(device)."
-            case .lockedOut(let m): return "\(m.name) is locked after too many tries. Unlock this \(device) with its passcode, then try again."
-            case .noPasscode: return "Set a passcode on this \(device) to keep a Mac’s password behind Face ID or Touch ID."
+            case .none: return String(localized: "This \(device) has no Face ID or Touch ID, so it can’t keep a Mac’s password.")
+            case .notEnrolled(let m): return String(localized: "Set up \(m.name) in the Settings app to unlock a Mac from this \(device).")
+            case .lockedOut(let m): return String(localized: "\(m.name) is locked after too many tries. Unlock this \(device) with its passcode, then try again.")
+            case .noPasscode: return String(localized: "Set a passcode on this \(device) to keep a Mac’s password behind Face ID or Touch ID.")
             }
         }
 
         // The one-time dialog: a masked field, shown when the switch is turned on and by Change Password… only.
-        static func alertTitle(mac: String) -> String { "\(macs(mac)) Password" }
+        static func alertTitle(mac: String) -> String { String(localized: "\(macs(mac)) Password") }
         static func alertMessage(mac: String, method: Method, device: String) -> String {
-            "Kept on this \(device) only, behind \(method.name), and never shown again. \(Copy.mac(mac)) types it on its lock screen when you tap Unlock."
+            String(localized: "Kept on this \(device) only, behind \(method.name), and never shown again. \(Copy.mac(mac)) types it on its lock screen when you tap Unlock.")
         }
-        static let fieldTitle = "Password"
-        static let save = "Save"
-        static let cancel = "Cancel"
-        static let notValid = "That password can’t be kept: it is empty, too long, or has a line break in it."
-        static let couldNotSave = "This device couldn’t keep the password (the Keychain didn’t take it)."
+        static let fieldTitle = String(localized: "Password")
+        static let save = String(localized: "Save")
+        static let cancel = String(localized: "Cancel")
+        static let notValid = String(localized: "That password can’t be kept: it is empty, too long, or has a line break in it.")
+        static let couldNotSave = String(localized: "This device couldn’t keep the password (the Keychain didn’t take it).")
 
         // The button over the stream.
-        static func button(method: Method) -> String { "Unlock with \(method.name)" }
-        static func stillLockedTitle(mac: String) -> String { "\(Copy.mac(mac)) is still locked" }
-        static let stillLockedNote = "The password may be wrong."
-        static let enterAgain = "Enter Password"
-        static let tryAgain = "Try Again"
+        static func button(method: Method) -> String { String(localized: "Unlock with \(method.name)") }
+        static func stillLockedTitle(mac: String) -> String { String(localized: "\(Copy.mac(mac)) is still locked") }
+        static let stillLockedNote = String(localized: "The password may be wrong.")
+        static let enterAgain = String(localized: "Enter Password")
+        static let tryAgain = String(localized: "Try Again")
         static func lockedOut(mac: String, method: Method) -> String {
-            "\(method.name) is locked. Type the password on \(macs(mac)) screen."
+            String(localized: "\(method.name) is locked. Type the password on \(macs(mac)) screen.")
         }
         /// The system sheet's reason line.
-        static func reason(mac: String) -> String { "Unlock \(Copy.mac(mac))" }
+        static func reason(mac: String) -> String { String(localized: "Unlock \(Copy.mac(mac))") }
         static func spoken(offer: Offer, mac: String, method: Method) -> String {
             switch offer {
-            case .unlock: return "\(Copy.mac(mac)) is locked. Unlock it with \(method.name)."
-            case .stillLocked: return "\(Copy.mac(mac)) is still locked. The password may be wrong."
+            case .unlock: return String(localized: "\(Copy.mac(mac)) is locked. Unlock it with \(method.name).")
+            case .stillLocked: return String(localized: "\(Copy.mac(mac)) is still locked. The password may be wrong.")
             case .lockedOut: return lockedOut(mac: mac, method: method)
             }
         }
@@ -279,22 +279,22 @@ enum UnlockPolicy {
             let m = Copy.mac(mac)
             switch result {
             case "typed": return nil
-            case "unlocked": return "\(m) was already unlocked. Nothing was typed."
-            case "offConsole": return "Another user is on \(macs(mac)) screen. Nothing was typed."
-            case "notPaired": return "\(m) takes this only from a paired device."
+            case "unlocked": return String(localized: "\(m) was already unlocked. Nothing was typed.")
+            case "offConsole": return String(localized: "Another user is on \(macs(mac)) screen. Nothing was typed.")
+            case "notPaired": return String(localized: "\(m) takes this only from a paired device.")
             case "invalid": return notValid
-            case "tooSoon": return "Wait a moment, then try again."
-            case "off": return "Let devices unlock this Mac is off on \(m). Nothing was typed."
-            case "untypable": return "\(macs(mac)) keyboard has no key for a character of this password. Nothing was typed; type it on the Mac."
-            case "capsLock": return "Caps Lock is on at \(m). Nothing was typed."
-            default: return "\(m) didn’t type it."
+            case "tooSoon": return String(localized: "Wait a moment, then try again.")
+            case "off": return String(localized: "Let devices unlock this Mac is off on \(m). Nothing was typed.")
+            case "untypable": return String(localized: "\(macs(mac)) keyboard has no key for a character of this password. Nothing was typed; type it on the Mac.")
+            case "capsLock": return String(localized: "Caps Lock is on at \(m). Nothing was typed.")
+            default: return String(localized: "\(m) didn’t type it.")
             }
         }
-        static func noAnswer(mac: String) -> String { "\(Copy.mac(mac)) didn’t answer. Try again." }
+        static func noAnswer(mac: String) -> String { String(localized: "\(Copy.mac(mac)) didn’t answer. Try again.") }
         static func changed(method: Method) -> String {
-            "\(method.name) changed on this device, so the kept password was deleted. Add it again in Settings."
+            String(localized: "\(method.name) changed on this device, so the kept password was deleted. Add it again in Settings.")
         }
-        static let gone = "The kept password is gone. Add it again in Settings."
-        static let couldNotRead = "This device couldn’t read the kept password. Add it again in Settings."
+        static let gone = String(localized: "The kept password is gone. Add it again in Settings.")
+        static let couldNotRead = String(localized: "This device couldn’t read the kept password. Add it again in Settings.")
     }
 }

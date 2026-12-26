@@ -12,7 +12,7 @@ C = "Sources/StreamProtocol/Compatibility.swift"
 M = [
     # The names.
     ("N1 one drawing too few", I, "    case houseplant\n    case pointAndTouch\n", "    case houseplant\n    case pointAndTouch = \"pointandtouch\"\n"),
-    ("N2 two titles swapped", I, 'case .retroBlue: return "Sill Blue"', 'case .retroBlue: return "Sunshine"'),
+    ("N2 two titles swapped", I, 'case .retroBlue: return String(localized: "Sill Blue")', 'case .retroBlue: return "Sunshine"'),
     ("N3 an unknown name draws another", I, "init(name: String) { self = MenuBarIcon(rawValue: name) ?? Self.standard }",
      "init(name: String) { self = MenuBarIcon(rawValue: name) ?? .community }"),
     ("N4 the standard is another", I, "static let standard = MenuBarIcon.original", "static let standard = MenuBarIcon.community"),
@@ -36,10 +36,10 @@ M = [
     ("L12 saved the wrong way round", I, 'entries.map { "\\($0.key) \\($0.icon)" }', 'entries.map { "\\($0.icon) \\($0.key)" }'),
     # The words.
     ("W1 no word on several devices", I, " With more than one, the one that connected last decides.", ""),
-    ("W2 nothing said, and no word on it", I, 'guard let said else { return rule + " It changes the next time one connects." }', "guard let said else { return rule }"),
-    ("W3 an unknown icon with no word", I, "            guard MenuBarIcon(rawValue: said) != nil else {\n                return rule + \" This version", "            guard !said.isEmpty else {\n                return rule + \" This version"),
-    ("W4 the switch off, the rule still told", I, 'guard follows else { return "The icon Sill shows in this Mac’s menu bar." }', ""),
-    ("W5 nobody named", I, 'device.map { "\\(icon.title), from \\($0)" } ?? icon.title', "icon.title"),
+    ("W2 nothing said, and no word on it", I, 'guard let said else { return rule + sentenceGap + String(localized: "It changes the next time one connects.") }', 'guard let said else { return rule }'),
+    ("W3 an unknown icon with no word", I, '            guard MenuBarIcon(rawValue: said) != nil else {\n                return rule + sentenceGap + String(localized: "This version', '            guard !said.isEmpty else {\n                return rule + sentenceGap + String(localized: "This version'),
+    ("W4 the switch off, the rule still told", I, 'guard follows else { return String(localized: "The icon Sill shows in this Mac’s menu bar.") }', ""),
+    ("W5 nobody named", I, 'device.map { String(localized: "\\(icon.title), from \\($0)") } ?? icon.title', "icon.title"),
     ("W6 the log names no device", I, 'return "Menu bar icon: \\(icon.title), as on \\(whose)."', 'return "Menu bar icon: \\(icon.title)."'),
     ("W7 a choice here logged as a device's", I, 'guard follows else { return "Menu bar icon: \\(icon.title), chosen on this Mac." }', ""),
     ("W8 a straight apostrophe", I, "this Mac’s menu bar.", "this Mac's menu bar."),

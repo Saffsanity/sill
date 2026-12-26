@@ -1535,10 +1535,10 @@ struct ConnectScreen: View {
     /// "Pair with Mac mini" over the home card; "Add a Mac" over Add a Mac and an outside link's
     /// confirmation; "Add an Address" over a saved Mac's address card.
     private var title: String {
-        if client.pendingLink != nil || adding { return "Add a Mac" }
+        if client.pendingLink != nil || adding { return String(localized: "Add a Mac") }
         if let mac = homeCard { return DiscoveryPolicy.HomeCopy.cardTitle(mac: mac) }
-        if addressCard != nil { return "Add an Address" }
-        return "Connect to a Mac"
+        if addressCard != nil { return String(localized: "Add an Address") }
+        return String(localized: "Connect to a Mac")
     }
 
     private var device: String { StreamClient.deviceWord }
@@ -1637,11 +1637,11 @@ struct ConnectScreen: View {
         // Rename… (docs/names-plan.md): this device's own name for a saved Mac, shown only where that Mac is
         // proven; an empty name brings the Mac's own back.
         .alert(MacTitles.Copy.alertTitle, isPresented: Binding(get: { renameFor != nil }, set: { if !$0 { renameFor = nil } })) {
-            TextField(renameFor.map { client.ownName($0) } ?? "Name", text: $renameText)
+            TextField(renameFor.map { client.ownName($0) } ?? String(localized: "Name"), text: $renameText)
             Button("Save") { if let id = renameFor { client.setNickname(renameText, for: id) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? "Mac", device: device))
+            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? String(localized: "Mac"), device: device))
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1698,7 +1698,7 @@ struct ConnectScreen: View {
 
     /// Not the idle "Looking for Macs…" lines, which change as the search does.
     private func announce(_ line: String) {
-        guard !line.isEmpty, line != StreamClient.lookingOnNetwork, line != StreamClient.lookingNearby else { return }
+        guard !line.isEmpty, !client.statusKind.isQuietSearch else { return }
         AccessibilityNotification.Announcement(line).post()
     }
 
@@ -1761,7 +1761,7 @@ struct ConnectScreen: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(style == .tiles ? "Show as list" : "Show as tiles")
+                        .accessibilityLabel(style == .tiles ? String(localized: "Show as list") : String(localized: "Show as tiles"))
                     }
                 }
 
@@ -1837,7 +1837,7 @@ struct ConnectScreen: View {
         // A Mac that no longer serves this version said so (GoodbyePolicy's "update", its words the
         // status line above): where to get the new one, while the status line still says why. Not
         // before Sill's App Store address is known (SillLinks): the words say what to do anyway.
-        if let notice = client.notice, notice.storeLink, notice.text == client.status, let url = SillLinks.appStore {
+        if let notice = client.notice, notice.storeLink, let url = SillLinks.appStore {
             Link(destination: url) {
                 Text("Update Sill in the App Store")
                     .font(.system(size: 15, weight: .semibold))
@@ -1860,7 +1860,7 @@ struct ConnectScreen: View {
         } else {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
                 if let sectionTitle = section.title {
-                    Text(sectionTitle)
+                    Text(ConnectionList.displayName(sectionTitle))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10)
@@ -1902,7 +1902,7 @@ struct ConnectScreen: View {
                 Button(action: {
                     client.searchNearby()
                     // The button leaves from under VoiceOver's cursor: say what it started.
-                    AccessibilityNotification.Announcement("Also looking nearby").post()
+                    AccessibilityNotification.Announcement(String(localized: "Also looking nearby")).post()
                 }) {
                     Text("Search Nearby")
                         .font(.system(size: 15, weight: .semibold))
@@ -1950,7 +1950,7 @@ struct ConnectScreen: View {
                 Picker("Group", selection: Binding(get: { currentGroup }, set: { client.setGroup($0, for: id) })) {
                     Text("None").tag(String?.none)
                     ForEach(ConnectionList.availableGroups(in: client.macGroups), id: \.self) { group in
-                        Text(group).tag(String?.some(group))
+                        Text(ConnectionList.displayName(group)).tag(String?.some(group))
                     }
                 }
                 .pickerStyle(.inline)
@@ -1959,7 +1959,7 @@ struct ConnectScreen: View {
                     Label("New Group…", systemImage: "folder.badge.plus")
                 }
             } label: {
-                Label(currentGroup.map { "Group: \($0)" } ?? "Group", systemImage: "folder")
+                Label(currentGroup.map { String(localized: "Group: \(ConnectionList.displayName($0))") } ?? String(localized: "Group"), systemImage: "folder")
             }
             Button {
                 renameText = client.macNicknames[id] ?? ""
@@ -1970,7 +1970,7 @@ struct ConnectScreen: View {
             Button {
                 toggleStyle()
             } label: {
-                Label(style == .tiles ? "Show as List" : "Show as Tiles",
+                Label(style == .tiles ? String(localized: "Show as List") : String(localized: "Show as Tiles"),
                       systemImage: style == .tiles ? "list.bullet" : "square.grid.2x2")
             }
             if style == .tiles, client.macPreviews[id] != nil {
@@ -2022,12 +2022,12 @@ struct ConnectScreen: View {
     /// VoiceOver reads a nicknamed Mac's own name after its title: "Studio, Mac mini, Wi‑Fi".
     private func rowLabel(_ mac: FoundMac) -> String {
         let name = MacTitles.Copy.spoken(title: title(mac), own: mac.name)
-        return mac.route == .remote ? "\(name), Remote"
+        return mac.route == .remote ? String(localized: "\(name), Remote")
             : mac.homeWord.label(name: name) + VersionTXT.spoken(version: mac.version, saysRoute: mac.homeWord.saysRoute)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "Connects through your VPN or the internet."
+        mac.route == .remote ? String(localized: "Connects through your VPN or the internet.")
             : mac.homeWord.hint(name: mac.name, device: device, direct: mac.direct)
     }
 

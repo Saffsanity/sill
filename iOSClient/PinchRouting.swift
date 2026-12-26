@@ -104,23 +104,25 @@ enum PinchRouting {
     /// Rotate on ‹Mac›'s row shows under Zoom on ‹Mac›, for a Mac that takes the pinch.
     static func rotateRowShown(zoomOnMac: Bool, macTakesPinch: Bool) -> Bool { zoomOnMac && macTakesPinch }
 
-    static let title = "Pinch"
-    static let zoomPictureTitle = "Zoom Picture"
+    static let title = String(localized: "Pinch")
+    static let zoomPictureTitle = String(localized: "Zoom Picture")
     /// The Mac's segment: "Zoom on ‹Mac›" with a name of at most `segmentNameLimit` characters, "Zoom on the Mac"
     /// past it, as a segmented control neither wraps nor shrinks and a long name would push it off the panel.
-    static func zoomOnMacTitle(mac: String) -> String { "Zoom on \(mac.count <= segmentNameLimit ? mac : "the Mac")" }
+    static func zoomOnMacTitle(mac: String) -> String {
+        mac.count <= segmentNameLimit ? String(localized: "Zoom on \(mac)") : String(localized: "Zoom on the Mac")
+    }
     static let segmentNameLimit = 12
-    static func rotateTitle(mac: String) -> String { "Rotate on \(mac)" }
+    static func rotateTitle(mac: String) -> String { String(localized: "Rotate on \(mac)") }
 
     /// Under Pinch, for ‹Mac› (its name, or "the Mac") and this ‹device› ("iPad" or "iPhone"): what each choice
     /// does (the review's words, 2026-11-18); for a Mac that cannot take the pinch, what to update.
     static func footnote(mac: String, device: String, macTakesPinch: Bool) -> String {
-        guard macTakesPinch else { return "Update Sill on \(mac) to send pinches to its apps." }
-        return "Zoom Picture magnifies the picture on this \(device), up to 5×, and sends nothing. Zoom on \(mac) sends the pinch to the app under your fingers, as \(mac)’s trackpad would, so Maps, Safari or Preview zoom their own content. On a trackpad, it goes where the pointer is."
+        guard macTakesPinch else { return String(localized: "Update Sill on \(mac) to send pinches to its apps.") }
+        return String(localized: "Zoom Picture magnifies the picture on this \(device), up to 5×, and sends nothing. Zoom on \(mac) sends the pinch to the app under your fingers, as \(mac)’s trackpad would, so Maps, Safari or Preview zoom their own content. On a trackpad, it goes where the pointer is.")
     }
 
     /// Under Rotate on ‹Mac› (the review's words).
-    static let rotateFootnote = "Turn two fingers to rotate what’s under them in apps that rotate, such as Preview, Photos and Maps."
+    static let rotateFootnote = String(localized: "Turn two fingers to rotate what’s under them in apps that rotate, such as Preview, Photos and Maps.")
 }
 
 /// The Mac's pinch and turn a surface has open (InputOverlayView.sendMac): for each of the two, who opened it

@@ -61,7 +61,7 @@ enum SettingsLook: String, CaseIterable, Sendable {
     /// that is less than the rate chosen (`showsNote`, its words).
     static func qualityNow(fps: Int, fastLink: Bool, fastLinkNote: String, showsNote: String?, applies: String) -> String {
         var parts: [String] = []
-        if fps > 60, showsNote == nil { parts.append("At \(fps) fps the stream gets twice Quality’s rate.") }
+        if fps > 60, showsNote == nil { parts.append(String(localized: "At \(fps) fps the stream gets twice Quality’s rate.")) }
         if fastLink { parts.append(fastLinkNote) }
         if let showsNote { parts.append(showsNote) }
         return (parts + [applies]).joined(separator: " ")
@@ -72,7 +72,7 @@ enum SettingsLook: String, CaseIterable, Sendable {
 
     /// Under Full Screen's own card: `whole`, today's two lines on the cover, or in `c` its one line, the way back.
     func fullScreenNote(whole: String) -> String { self == .c ? Self.fullScreenLine : whole }
-    static let fullScreenLine = "Swipe in from the left edge to come back."
+    static let fullScreenLine = String(localized: "Swipe in from the left edge to come back.")
 
     // MARK: - The menus
 

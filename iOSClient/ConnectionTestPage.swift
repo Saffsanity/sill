@@ -252,7 +252,7 @@ struct ConnectionTestRows: View {
     private static func when(_ r: Test.Report) -> String {
         let f = DateFormatter()
         f.dateStyle = .medium; f.timeStyle = .short; f.doesRelativeDateFormatting = true
-        return "Tested: \(f.string(from: Date(timeIntervalSince1970: r.at)))."
+        return String(localized: "Tested: \(f.string(from: Date(timeIntervalSince1970: r.at))).")
     }
 }
 
@@ -302,7 +302,7 @@ private struct TestWay: View {
             ForEach(Array(way.legs.enumerated()), id: \.offset) { i, leg in
                 line(leg)
                 if i == 0, way.legs.count > 1 {
-                    node(way.middle == .internet ? "globe" : "wifi.router.fill", way.middle == .internet ? "Internet" : "Router")
+                    node(way.middle == .internet ? "globe" : "wifi.router.fill", way.middle == .internet ? String(localized: "Internet") : String(localized: "Router"))
                 }
             }
             node("desktopcomputer", mac)

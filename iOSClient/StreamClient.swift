@@ -82,7 +82,7 @@ struct FoundMac: Identifiable, Hashable {
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
     /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.7.1".
     var word: String? {
-        route == .remote ? "Remote" : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
+        route == .remote ? String(localized: "Remote") : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
     }
 }
 
@@ -104,13 +104,31 @@ enum SessionRoute: Equatable {
 final class StreamClient: ObservableObject {
     // Connection. The setters of what the connect screen shows are internal: the DEBUG harness
     // seeds them.
+    enum StatusKind {
+        case searchingNetwork, searchingNearby, localNetworkPermission, homeAsk, message
+
+        var followsDiscovery: Bool {
+            self == .searchingNetwork || self == .searchingNearby || self == .localNetworkPermission
+        }
+        var isQuietSearch: Bool { self == .searchingNetwork || self == .searchingNearby }
+    }
+    // Discovery and pairing own their status lines by kind, independently of the displayed words.
+    private(set) var statusKind: StatusKind = .searchingNetwork
     @Published var status = StreamClient.lookingOnNetwork {
         didSet {
+            statusKind = .message
+            if notice != nil { notice = nil }
             #if DEBUG
             if status != oldValue { print("status: \(status)") }    // the simulator tests read the status line here
             #endif
         }
     }
+
+    func setStatus(_ text: String, kind: StatusKind) {
+        status = text
+        statusKind = kind
+    }
+
     /// The connect screen's rows (DiscoveryPolicy.rows): every Mac the network browser lists, then
     /// those seen only over peer-to-peer Wi-Fi.
     @Published var macs: [FoundMac] = []
@@ -207,7 +225,11 @@ final class StreamClient: ObservableObject {
     /// Pair This iPad…'s ask over a session at home that speaks TLS (`askOverStream`): the line the
     /// overlay shows under its title, from what the Mac answered; nil over any other session, where
     /// kind 21 asks as before (a plain door always opens a window for it).
-    @Published var overlayAskLine: String?
+    @Published var overlayAskLine: String? {
+        didSet { overlayAskIsPending = false }
+    }
+    // The initial request stays silent; an answer's words do not decide whether it is pending.
+    var overlayAskIsPending = false
     /// That ask's dial while it runs, and, once the Mac showed a code for it, where the overlay's
     /// Cancel withdraws it (`endOverlayAsk`).
     var overlayAskDialer: HomeDialer?
@@ -225,9 +247,9 @@ final class StreamClient: ObservableObject {
 
     /// The connect screen's idle status lines: only these follow the nearby search and Local Network
     /// access (updateDiscovery); any other status (a disconnect, a failure) stays as it was set.
-    static let lookingOnNetwork = "Looking for Macs on this network"
-    static let lookingNearby = "Looking for Macs on this network and nearby"
-    static let allowLocalNetwork = "To find your Mac, allow Local Network for Sill in Settings."
+    static var lookingOnNetwork: String { String(localized: "Looking for Macs on this network") }
+    static var lookingNearby: String { String(localized: "Looking for Macs on this network and nearby") }
+    static var allowLocalNetwork: String { String(localized: "To find your Mac, allow Local Network for Sill in Settings.") }
 
     // Switcher catalog, as the host sends it. Published on main.
     /// The session's title for the Mac (MacTitles.session): this device's own name for it (Rename…) while the
@@ -1119,10 +1141,9 @@ final class StreamClient: ObservableObject {
     /// The Mac's own words from the goodbye that ended the last session, when it was a notice
     /// ("update", or a reason this build does not know): the connect screen's status line
     /// (GoodbyePolicy), and for "update" the App Store link under it, shown while the status line
-    /// still says it: the next status (a tap, a dial, Forget) takes the link away. Cleared by the
-    /// next session's tear-down.
+    /// still says it: the next status (a tap, a dial, Forget) takes the link away via status.didSet.
+    /// Also cleared by the next session's tear-down.
     struct Notice: Equatable {
-        let text: String
         var storeLink = false
     }
     @Published var notice: Notice?
@@ -2549,10 +2570,14 @@ final class StreamClient: ObservableObject {
         if showsNearbyHint != out.showHint { showsNearbyHint = out.showHint }
         // "…and nearby" while the nearby search runs, but not under the hint: the line in Search
         // Nearby's place says it there (ConnectScreen), and the status would only repeat it.
-        if [Self.lookingOnNetwork, Self.lookingNearby, Self.allowLocalNetwork].contains(status) {
-            let idle = localNetworkDenied ? Self.allowLocalNetwork
-                : (out.browseNearby && !out.showHint ? Self.lookingNearby : Self.lookingOnNetwork)
-            if status != idle { status = idle }
+        if statusKind.followsDiscovery {
+            let kind: StatusKind = localNetworkDenied ? .localNetworkPermission
+                : (out.browseNearby && !out.showHint ? .searchingNearby : .searchingNetwork)
+            if statusKind != kind {
+                let text = kind == .localNetworkPermission ? Self.allowLocalNetwork
+                    : (kind == .searchingNearby ? Self.lookingNearby : Self.lookingOnNetwork)
+                setStatus(text, kind: kind)
+            }
         }
         discoveryRecheck?.cancel()
         discoveryRecheck = nil
@@ -2833,7 +2858,7 @@ final class StreamClient: ObservableObject {
                           endpoint: endpoint)
         sessionKeyForgotten() // …and which Mac this is, until its connection shows its key
         goodbye = nil
-        status = peerToPeer ? "Connecting to \(name) directly…" : "Connecting to \(name)…"
+        status = peerToPeer ? String(localized: "Connecting to \(name) directly…") : String(localized: "Connecting to \(name)…")
         #if DEBUG
         if trust.tls { print("home: dialing \(name) over TLS, \(DiscoveryPolicy.pin(trust) == .anyKey ? "any key" : "pinned")") }
         #endif
@@ -2904,7 +2929,7 @@ final class StreamClient: ObservableObject {
                 // A tap's dial says so; the automatic reconnect's keeps its own line (DiscoveryPolicy.
                 // reconnectLine), which would otherwise flip with every dial.
                 DispatchQueue.main.async {
-                    if self.connection === c, self.reconnect == nil { self.status = "Waiting for \(name)…" }
+                    if self.connection === c, self.reconnect == nil { self.status = String(localized: "Waiting for \(name)…") }
                 }
                 // A connection that never gets past waiting would block every reconnect path
                 // (they all require `connection == nil`): give it five seconds, then let it go. Its
@@ -3001,7 +3026,7 @@ final class StreamClient: ObservableObject {
         askedNearby = false
         sessionClock.began(at: Date())
         pinRefusedRows = []
-        status = "Connected to \(name)"
+        status = String(localized: "Connected to \(name)")
         updateDiscovery()   // stops the nearby browser; the network one keeps running
         #if DEBUG
         if let endpoint, let test = UserDefaults.standard.string(forKey: "SillMoveTest") {
@@ -3192,7 +3217,7 @@ final class StreamClient: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         lastMoveAttempt = now
         lastMoveUp = now
-        status = "Switching to Wi\u{2011}Fi…"
+        status = String(localized: "Switching to Wi\u{2011}Fi…")
         if let first = firstDial(for: mac) {
             #if DEBUG
             print("discovery: moving the session to the network on \(first.via)")
@@ -3744,7 +3769,7 @@ final class StreamClient: ObservableObject {
         lastPongAt = ProcessInfo.processInfo.systemUptime
         sessionCameIn(ethernet)
         setRoute(from: c.currentPath, fresh: true)   // the new connection's, which carries the session now
-        status = "Connected to \(hostName)"
+        status = String(localized: "Connected to \(hostName)")
         soundAcrossMove = macHasSound
         settings.reset()
         hdrNotice = HDRNotice()
@@ -3854,7 +3879,7 @@ final class StreamClient: ObservableObject {
             endSession()
             return
         }
-        if connected { status = "Connected to \(hostName)" }
+        if connected { status = String(localized: "Connected to \(hostName)") }
         switch move.kind {
         case .fromRemote:
             // Still remote. A move that did not complete: the next try waits DiscoveryPolicy.upWait,
@@ -4587,6 +4612,7 @@ final class StreamClient: ObservableObject {
         connection = nil
         c?.cancel()
         tearDown(status: Self.lookingOnNetwork)
+        setStatus(Self.lookingOnNetwork, kind: .searchingNetwork)
         updateDiscovery()
     }
 
@@ -6441,7 +6467,8 @@ extension StreamClient {
         if mockFrozen { return }
         #endif
         if settings.expire(now: ProcessInfo.processInfo.systemUptime, timeout: settingsTimeout) {
-            settingsProblem = "\(macName.isEmpty ? "The Mac" : macName) didn’t answer. Try again."
+            settingsProblem = macName.isEmpty ? String(localized: "The Mac didn’t answer. Try again.")
+                : String(localized: "\(macName) didn’t answer. Try again.")
         }
         scheduleSettingsExpiry()   // a later pick, or a timeout that grew with the RTT
     }

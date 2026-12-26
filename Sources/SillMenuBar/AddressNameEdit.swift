@@ -42,8 +42,8 @@ struct AddressNameEdit: Equatable {
         guard !name.isEmpty else { return nil }
         switch AddressParser.parse(name) {
         case .success: return nil
-        case .failure(.zone): return "Remove the part after %: it only works on this network."
-        case .failure: return "That doesn’t look like an address. Try home.example.net, or home.example.net:17455."
+        case .failure(.zone): return String(localized: "Remove the part after %: it only works on this network.")
+        case .failure: return String(localized: "That doesn’t look like an address. Try home.example.net, or home.example.net:17455.")
         }
     }
 }

@@ -20,7 +20,7 @@ MUTANTS = [
     ("how long left out", ", for about 30 seconds at most.", "."),
     ("the picture stopped at once", "static let settle: Double = 3", "static let settle: Double = 0"),
     ("the picture never stopped", "static let settle: Double = 3", "static let settle: Double = 40"),
-    ("the cost left out", '            + "This uses some battery, and cellular data when you’re not on Wi‑Fi."\n', ""),
+    ("the cost left out", ' This uses some battery, and cellular data when you’re not on Wi‑Fi.', ''),
 ]
 caught = 0
 for name, old, new in MUTANTS:

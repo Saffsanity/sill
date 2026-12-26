@@ -35,16 +35,17 @@ public struct WindowInfo: Codable, Hashable, Identifiable {
 /// The words and the picture of a window's green light on a device (its thumbnail's menu), as macOS has them: a window in
 /// the Mac's full screen leaves it. Pure; `Tests/checks/compatibility`, with the field it goes by.
 public enum FullScreenLight {
-    public static func label(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit Full Screen" : "Full Screen" }
+    public static func label(_ window: WindowInfo) -> String { window.fullScreen == true ? String(localized: "Exit Full Screen") : String(localized: "Full Screen") }
     public static func symbol(_ window: WindowInfo) -> String {
         window.fullScreen == true ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
     }
     /// VoiceOver's action on the thumbnail.
-    public static func action(_ window: WindowInfo) -> String { window.fullScreen == true ? "Exit full screen" : "Full screen" }
+    public static func action(_ window: WindowInfo) -> String { window.fullScreen == true ? String(localized: "Exit full screen") : String(localized: "Full screen") }
     /// VoiceOver's words for the thumbnail: its app and title, that it is in full screen or minimized, that it shows now.
     public static func spoken(_ window: WindowInfo, active: Bool) -> String {
-        "\(window.appName) window: \(window.title)" + (window.fullScreen == true ? ", in full screen" : "")
-            + (window.minimized == true ? ", minimized" : "") + (active ? ", showing now" : "")
+        [String(localized: "\(window.appName) window: \(window.title)"), window.fullScreen == true ? String(localized: "in full screen") : nil,
+         window.minimized == true ? String(localized: "minimized") : nil, active ? String(localized: "showing now") : nil]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -56,14 +57,14 @@ public enum MinimizedWindow {
 
     /// The yellow light's words and picture: a window in the Dock comes back, as a tap on its thumbnail brings it.
     public static func light(_ window: WindowInfo) -> (label: String, symbol: String, action: String) {
-        window.minimized == true ? ("Bring Back", "plus", "Bring back from the Dock") : ("Minimize", "minus", "Minimize window")
+        window.minimized == true ? (String(localized: "Bring Back"), "plus", String(localized: "Bring back from the Dock")) : (String(localized: "Minimize"), "minus", String(localized: "Minimize window"))
     }
 
     /// The Apps list's words beside an open app: how many windows it has; with none but minimized ones, that they are.
     public static func count(_ windows: [WindowInfo]) -> String {
         let n = windows.count, inDock = windows.allSatisfy { $0.minimized == true }
-        if inDock, n > 0 { return n == 1 ? "Minimized" : "\(n) minimized" }
-        return n == 1 ? "1 window" : "\(n) windows"
+        if inDock, n > 0 { return n == 1 ? String(localized: "Minimized") : String(localized: "\(n) minimized") }
+        return n == 1 ? String(localized: "1 window") : String(localized: "\(n) windows")
     }
 
     /// The window an app's row in the Apps list shows: its first, or the one after the one that streams; never one in the
@@ -385,10 +386,10 @@ public enum LockedMac {
 
     /// The line over the stream while the off-console view lasts (where the link's line goes), three lines at
     /// most; VoiceOver hears it once as it comes.
-    public static let viewLine = "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen."
+    public static var viewLine: String { String(localized: "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen.") }
 
     /// The Settings panel's header and the Apps drawer, above its open apps, in the off-console view.
-    public static let viewPanelLine = "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it."
+    public static var viewPanelLine: String { String(localized: "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it.") }
 
     /// Whether `list` says its lock screen streams from Sill's own display, with no real screen working
     /// (`WindowList.lockOnSills`): this session's own screen locked, never off console.
@@ -399,17 +400,17 @@ public enum LockedMac {
     /// The line over the stream (where the link's line goes) while `blind` says so, to a paired device alone (only its
     /// keys reach a locked screen), and nothing is open over the stream; VoiceOver hears it once as it comes. It covers
     /// nothing: the lock screen stays in view.
-    public static let blindLine = "The password field may not show here. Type the Mac’s password and press Return to unlock it."
+    public static let blindLine = String(localized: "The password field may not show here. Type the Mac’s password and press Return to unlock it.")
 
     /// What VoiceOver hears after a dimmed Aa's name and value in the off-console view (no window is sized).
-    public static let viewTextScaleHint = "Available once your account is back on this Mac’s screen."
+    public static var viewTextScaleHint: String { String(localized: "Available once your account is back on this Mac’s screen.") }
 
     /// The Apps drawer's and the Settings panel's line, where the Mac's windows would be. Another user's
     /// is the cover's title and line together, in Noah's words (2026-11-02), with no Mac's name in them.
     public static func line(mac: String, why: Why) -> String {
         switch why {
-        case .screenLocked: return "\(name(mac)) is locked. Unlock it to see its windows."
-        case .otherUser: return "Another user started controlling this Mac. Log in to your account to reactivate screen sharing with Sill."
+        case .screenLocked: return String(localized: "\(name(mac)) is locked. Unlock it to see its windows.")
+        case .otherUser: return String(localized: "Another user started controlling this Mac. Log in to your account to reactivate screen sharing with Sill.")
         }
     }
 
@@ -417,9 +418,9 @@ public enum LockedMac {
     /// text to …"), with no Mac's name in them.
     public static func title(mac: String, shade: Shade) -> String {
         switch shade {
-        case .locked(.screenLocked): return "\(name(mac)) is locked"
-        case .locked(.otherUser): return "Another user started controlling this Mac."
-        case .unlocking: return "Unlocking…"
+        case .locked(.screenLocked): return String(localized: "\(name(mac)) is locked")
+        case .locked(.otherUser): return String(localized: "Another user started controlling this Mac.")
+        case .unlocking: return String(localized: "Unlocking…")
         }
     }
 
@@ -429,16 +430,16 @@ public enum LockedMac {
     public static func detail(shade: Shade, paired: Bool?) -> String? {
         switch shade {
         case .locked(.screenLocked):
-            return paired == true ? "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked."
-                                  : "Its windows come back once it is unlocked."
+            return paired == true ? String(localized: "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked.")
+                                  : String(localized: "Its windows come back once it is unlocked.")
         case .locked(.otherUser):
-            return "Log in to your account to reactivate screen sharing with Sill."
+            return String(localized: "Log in to your account to reactivate screen sharing with Sill.")
         case .unlocking:
             return nil
         }
     }
 
-    private static func name(_ mac: String) -> String { mac.isEmpty ? "The Mac" : mac }
+    private static func name(_ mac: String) -> String { mac.isEmpty ? String(localized: "The Mac") : mac }
 }
 
 public struct LaunchApp: Codable {

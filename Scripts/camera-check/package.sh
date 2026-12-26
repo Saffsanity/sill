@@ -126,7 +126,17 @@ judge "$( [ -z "$(plist "$plain/Contents/Info.plist" NSCameraUsageDescription)" 
 codesign -d --entitlements - --xml "$plain" > "$out/plain-entitlements.plist" 2>/dev/null || true
 judge "$( ! grep -qE 'security.device.camera|system-extension.install' "$out/plain-entitlements.plist"; echo $?)" "without it: neither entitlement"
 files="$(cd "$plain" && find . -type f -not -path './Contents/_CodeSignature/*' -not -path './Contents/Library/Audio/*' | sort | xargs)"
-judge "$(is "$files" "./Contents/Info.plist ./Contents/MacOS/Sill ./Contents/PkgInfo ./Contents/Resources/AppIcon.icns ./Contents/Resources/Assets.car")" "without it: the bundle's files as ever, beside Sill Microphone's ($files)"
+# The languages' files are those Xcode's compiler names for the two String Catalogs make-app.sh compiles, so a language added
+# to the catalogs needs no change here; the languages the app says it has are then the folders it holds.
+words="$(for catalog in Localizable InfoPlist; do
+    xcrun xcstringstool compile "Packaging/$catalog.xcstrings" --dry-run --output-directory "$plain/Contents/Resources"
+done | sed -E 's|^.*/([^/]+\.lproj/[^/]+)$|./Contents/Resources/\1|')"
+wanted="$(printf '%s\n' ./Contents/Info.plist ./Contents/MacOS/Sill ./Contents/PkgInfo ./Contents/Resources/AppIcon.icns ./Contents/Resources/Assets.car "$words" | sort | xargs)"
+judge "$(is "$files" "$wanted")" "without it: the bundle's files as ever and the catalogs' languages, beside Sill Microphone's ($files)"
+if [ "$files" != "$wanted" ]; then echo "     expected: $wanted"; fi
+held="$(cd "$plain/Contents/Resources" && find . -name '*.lproj' | sed -E 's|^\./(.*)\.lproj$|\1|' | sort | xargs)"
+says="$(plutil -convert json -o - "$plain/Contents/Info.plist" | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin).get("CFBundleLocalizations", [])))' | sort | xargs)"
+judge "$(is "$held" "$says")" "without it: a folder for each language the app says it has ($says)"
 judge "$(codesign --verify --strict --deep "$plain" >/dev/null 2>&1; echo $?)" "without it: the signature, strictly and deep"
 if [ "$keep" = 1 ]; then echo "kept: $plain"; else rm -rf "$out/plain"; echo "removed $plain"; fi
 

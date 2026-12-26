@@ -16,7 +16,7 @@ M = [
     (D, "sightings: a leave dated at the first sighting", "for name in previous.since.keys where !listed.contains(name) { next.leftAt[name] = now }",
         "for name in previous.since.keys where !listed.contains(name) { next.leftAt[name] = previous.since[name] }"),
     (D, "flat retries", "static let remoteRetry: [Double] = [2, 4, 8, 10]", "static let remoteRetry: [Double] = [2, 2, 2, 2]"),
-    (R, "#309: VPN off blames this device alone", 'return "\\(name) looks off on this \\(device) or on \\(mac). Turn it on for both, then tap \\(mac)."',
+    (R, "#309: VPN off blames this device alone", 'return String(localized: "\\(name) looks off on this \\(device) or on \\(mac). Turn it on for both, then tap \\(mac).")',
         'return "\\(name) looks off on this \\(device). Turn it on, then tap \\(mac)."'),
     (R, "#309: a Tailscale name's lookup asks about this device alone", 'Is Tailscale on, here and on \\(mac)?"', 'Is Tailscale on?"'),
     (R, "lastWorked ignored", "if let lastWorked, let i = ordered.firstIndex(where: { $0.key == lastWorked }), i > 0 {",
@@ -167,7 +167,7 @@ M = [
     # A Mac with no address of its own to dial (paired at home with Remote Access off, 2026-12-21).
     (R, "NA nothing dialed reads as no answer (0.7.0's)", "guard !candidates.isEmpty else { return (.noAddress, nil) }", "guard !candidates.isEmpty else { return (.noAnswer, nil) }"),
     (R, "NA every silent dial had no address", "guard !candidates.isEmpty else { return (.noAddress, nil) }", "guard !results.isEmpty else { return (.noAddress, nil) }"),
-    (R, "NA the words of a Mac asleep", 'return "This \\(device) has no address for \\(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."',
+    (R, "NA the words of a Mac asleep", 'return String(localized: "This \\(device) has no address for \\(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home.")',
         'return "\\(mac) didn’t answer. It may be asleep."'),
     (R, "NA left out of the order", ".noAnswer,\n                                      .noAddress]", ".noAnswer]"),
     (S, "NA a typed address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.addresses.isEmpty || !remembered(mac, now: now).isEmpty"),

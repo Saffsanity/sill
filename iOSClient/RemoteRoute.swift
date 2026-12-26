@@ -15,10 +15,10 @@ enum RemoteRoute: Equatable {
     /// "through Tailscale", "through your VPN", "over the internet", "by address".
     var phrase: String {
         switch self {
-        case .vpn(let name?): return "through \(name)"
-        case .vpn(nil): return "through your VPN"
-        case .internet: return "over the internet"
-        case .address: return "by address"
+        case .vpn(let name?): return String(localized: "through \(name)")
+        case .vpn(nil): return String(localized: "through your VPN")
+        case .internet: return String(localized: "over the internet")
+        case .address: return String(localized: "by address")
         }
     }
 

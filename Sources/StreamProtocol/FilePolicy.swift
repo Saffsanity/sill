@@ -659,37 +659,48 @@ public struct FileSender: Equatable, Sendable {
 /// iOSClient/FilesCopy+Device.swift, the Mac's menu and Settings in StatusText and SettingsPanes.
 public enum FilesCopy {
     /// Where the Mac keeps files from devices, as its menu, its log and a device say it.
-    public static let defaultPlace = "Downloads › Sill"
+    public static let defaultPlace = String(localized: "Downloads › Sill")
 
     /// A reason as the person reads it. `mac`, `device`: the names; `name`: the file it is about, if one;
     /// `message`: the other end's own words for a reason this build does not know (cleaned here).
     public static func reasonLine(_ reason: String, mac: String, device: String, name: String? = nil,
                                   message: String? = nil) -> String {
-        let file = name.map { "“\($0)”" } ?? "The file"
+        let file = name.map { "“\($0)”" } ?? String(localized: "The file")
         switch FileReason(rawValue: reason) {
-        case .off?: return "\(mac) doesn’t take files now."
-        case .notPaired?: return "Files go only between paired devices."
-        case .locked?: return "\(mac) is locked. Unlock it to send files."
-        case .busy?: return "Another transfer with \(mac) is still going. Try again when it’s done."
-        case .tooMany?: return "That’s more than \(FilePolicy.maxFiles) files. Send fewer at a time."
-        case .tooBig?: return "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB. Send less at a time."
-        case .noRoom?: return "There isn’t enough room on \(mac) for these files."
-        case .rate?: return "Too many at once. Try again in a moment."
-        case .declined?: return "\(device) declined the files."
-        case .noAnswer?: return "Nobody answered on \(device)."
-        case .stalled?: return "The transfer stopped moving. Send it again."
-        case .damaged?: return "\(file) didn’t arrive whole. Send it again."
-        case .lost?: return "The connection to \(mac) ended. Send it again."
-        case .cantSave?: return "\(mac) couldn’t save \(name.map { "“\($0)”" } ?? "the files")."
-        case .cantRead?: return "Sill couldn’t read \(name.map { "“\($0)”" } ?? "the file") on this \(device)."
-        case .nothingChosen?: return "No files were chosen on \(mac)."
-        case .background?: return "Sending stopped when Sill left the screen. Send it again."
-        case .cancelled?: return "The transfer was stopped."
-        case .dark?: return "\(mac)’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on \(mac) when you’re at it."
-        case .tookTooLong?: return "Nobody chose files on \(mac) for \(Int(FilePolicy.panelLimit / 60)) minutes, so it stopped asking."
+        case .off?: return String(localized: "\(mac) doesn’t take files now.")
+        case .notPaired?: return String(localized: "Files go only between paired devices.")
+        case .locked?: return String(localized: "\(mac) is locked. Unlock it to send files.")
+        case .busy?: return String(localized: "Another transfer with \(mac) is still going. Try again when it’s done.")
+        case .tooMany?: return String(localized: "That’s more than \(FilePolicy.maxFiles) files. Send fewer at a time.")
+        case .tooBig?: return String(localized: "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB. Send less at a time.")
+        case .noRoom?: return String(localized: "There isn’t enough room on \(mac) for these files.")
+        case .rate?: return String(localized: "Too many at once. Try again in a moment.")
+        case .declined?: return String(localized: "\(device) declined the files.")
+        case .noAnswer?: return String(localized: "Nobody answered on \(device).")
+        case .stalled?: return String(localized: "The transfer stopped moving. Send it again.")
+        case .damaged?: return String(localized: "\(file) didn’t arrive whole. Send it again.")
+        case .lost?: return String(localized: "The connection to \(mac) ended. Send it again.")
+        case .cantSave?: return name.map { String(localized: "\(mac) couldn’t save “\($0)”.") } ?? String(localized: "\(mac) couldn’t save the files.")
+        case .cantRead?: return name.map { String(localized: "Sill couldn’t read “\($0)” on this \(device).") } ?? String(localized: "Sill couldn’t read the file on this \(device).")
+        case .nothingChosen?: return String(localized: "No files were chosen on \(mac).")
+        case .background?: return String(localized: "Sending stopped when Sill left the screen. Send it again.")
+        case .cancelled?: return String(localized: "The transfer was stopped.")
+        case .dark?: return String(localized: "\(mac)’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on \(mac) when you’re at it.")
+        case .tookTooLong?: return String(localized: "Nobody chose files on \(mac) for \(Int(FilePolicy.panelLimit / 60)) minutes, so it stopped asking.")
         case nil:
             let own = SafeText.label(message ?? "", limit: 200)
-            return own.isEmpty ? "\(mac) couldn’t take the files." : own
+            return own.isEmpty ? String(localized: "\(mac) couldn’t take the files.") : own
+        }
+    }
+
+    /// The words the Mac sends with a reason that a device from before it does not know: that device shows them as they
+    /// are, whatever language either is set to, so they go in English (docs/COMPATIBILITY.md), the same as `reasonLine`'s
+    /// (Tests/checks/files). Nil for a reason every device knows.
+    public static func wireLine(_ reason: FileReason, mac: String) -> String? {
+        switch reason {
+        case .dark: return "\(mac)’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on \(mac) when you’re at it."
+        case .tookTooLong: return "Nobody chose files on \(mac) for \(Int(FilePolicy.panelLimit / 60)) minutes, so it stopped asking."
+        default: return nil
         }
     }
 
@@ -697,18 +708,18 @@ public enum FilesCopy {
 
     /// "12.3 MB", "512 KB", "1 byte": decimal, as Finder counts.
     public static func size(_ bytes: UInt64) -> String {
-        if bytes == 1 { return "1 byte" }
-        if bytes < 1_000 { return "\(bytes) bytes" }
+        if bytes == 1 { return String(localized: "1 byte") }
+        if bytes < 1_000 { return String(localized: "\(bytes) bytes") }
         let units: [(Double, String)] = [(1e12, "TB"), (1e9, "GB"), (1e6, "MB"), (1e3, "KB")]
         let b = Double(bytes)
         for (scale, unit) in units where b >= scale {
             let v = b / scale
             return v < 10 ? String(format: "%.1f", v) + " " + unit : "\(Int(v.rounded())) \(unit)"
         }
-        return "\(bytes) bytes"
+        return String(localized: "\(bytes) bytes")
     }
 
-    static func count(_ n: Int) -> String { n == 1 ? "1 file" : "\(n) files" }
+    static func count(_ n: Int) -> String { n == 1 ? String(localized: "1 file") : String(localized: "\(n) files") }
 
     /// "Files: saved 2 files (12.3 MB) from iPad in Downloads/Sill in 4.1 s."
     public static func savedLine(files: Int, bytes: UInt64, device: String, folder: String, seconds: Double) -> String {
@@ -822,16 +833,16 @@ public enum FilesMenu {
     }
 
     /// The submenu's title with two devices or more.
-    public static let submenuTitle = "Send Files To"
+    public static let submenuTitle = String(localized: "Send Files To")
     /// The Open panel's button.
-    public static let panelPrompt = "Send"
+    public static let panelPrompt = String(localized: "Send")
 
     /// "Send Files to iPad…"
-    public static func itemTitle(device: String) -> String { "Send Files to \(device)…" }
+    public static func itemTitle(device: String) -> String { String(localized: "Send Files to \(device)…") }
     /// The Open panel's title: "Send Files to iPad".
-    public static func panelTitle(device: String) -> String { "Send Files to \(device)" }
+    public static func panelTitle(device: String) -> String { String(localized: "Send Files to \(device)") }
     /// The Open panel's message for a device's own Get Files.
-    public static func pickMessage(device: String) -> String { "\(device) asked for files from this Mac. Choose what to send." }
+    public static func pickMessage(device: String) -> String { String(localized: "\(device) asked for files from this Mac. Choose what to send.") }
 
     /// The devices the menu offers files to, in their order: those the Mac would offer to now.
     public static func targets(shareFiles: Bool, locked: Bool, devices: [Device]) -> [Int] {
@@ -919,13 +930,13 @@ extension FilesMenu {
     /// How long a transfer's end stays in the menu.
     public static let endShownFor = 30.0
     /// The item under the card that shows files from a device in Finder.
-    public static let showInFinder = "Show in Finder"
+    public static let showInFinder = String(localized: "Show in Finder")
 
     /// The item under the card that stops a running transfer: "Stop Transfer", or with several running, which:
     /// "Stop Sending to iPad", "Stop Receiving from iPad".
     public static func stopTitle(_ t: Transfer, several: Bool) -> String {
-        guard several else { return "Stop Transfer" }
-        return t.way == .toDevice ? "Stop Sending to \(t.device)" : "Stop Receiving from \(t.device)"
+        guard several else { return String(localized: "Stop Transfer") }
+        return t.way == .toDevice ? String(localized: "Stop Sending to \(t.device)") : String(localized: "Stop Receiving from \(t.device)")
     }
 
     /// A whole percent, never 100 before the last byte nor past it.
@@ -935,27 +946,27 @@ extension FilesMenu {
         return min(99, Int(Double(done) * 100 / Double(total)))
     }
 
-    static func what(_ names: [String]) -> String { names.count == 1 ? "“\(names[0])”" : "\(names.count) files" }
+    static func what(_ names: [String]) -> String { names.count == 1 ? "“\(names[0])”" : String(localized: "\(names.count) files") }
 
     /// The card's line: "Sending “a.pdf” to iPad", "Received 3 files from iPad", "“a.pdf” wasn’t sent to iPad".
     public static func title(_ t: Transfer) -> String {
         let w = what(t.names)
         switch (t.state, t.way) {
-        case (.waiting, .toDevice), (.moving, .toDevice): return "Sending \(w) to \(t.device)"
-        case (.waiting, .fromDevice), (.moving, .fromDevice): return "Receiving \(w) from \(t.device)"
-        case (.done, .toDevice): return "Sent \(w) to \(t.device)"
-        case (.done, .fromDevice): return "Received \(w) from \(t.device)"
-        case (.stopped, .toDevice): return "\(w) \(t.names.count == 1 ? "wasn’t" : "weren’t") sent to \(t.device)"
-        case (.stopped, .fromDevice): return "\(w) from \(t.device) \(t.names.count == 1 ? "wasn’t" : "weren’t") saved"
+        case (.waiting, .toDevice), (.moving, .toDevice): return String(localized: "Sending \(w) to \(t.device)")
+        case (.waiting, .fromDevice), (.moving, .fromDevice): return String(localized: "Receiving \(w) from \(t.device)")
+        case (.done, .toDevice): return String(localized: "Sent \(w) to \(t.device)")
+        case (.done, .fromDevice): return String(localized: "Received \(w) from \(t.device)")
+        case (.stopped, .toDevice): return String(localized: "\(w) \(t.names.count == 1 ? "wasn’t" : "weren’t") sent to \(t.device)")
+        case (.stopped, .fromDevice): return String(localized: "\(w) from \(t.device) \(t.names.count == 1 ? "wasn’t" : "weren’t") saved")
         }
     }
 
     /// Under it: the percentage while it moves, whom it waits for, where the files are, or why it stopped.
     public static func detail(_ t: Transfer) -> String? {
         switch t.state {
-        case .waiting: return "Waiting for \(t.device) to accept"
+        case .waiting: return String(localized: "Waiting for \(t.device) to accept")
         case .moving: return "\(t.percent)%"
-        case .done: return t.way == .fromDevice ? t.place.map { "In \($0)" } : nil
+        case .done: return t.way == .fromDevice ? t.place.map { String(localized: "In \($0)") } : nil
         case .stopped(let reason, let byPeer): return why(reason, byPeer: byPeer, way: t.way, device: t.device)
         }
     }
@@ -963,27 +974,27 @@ extension FilesMenu {
     /// Why a transfer ended, in the Mac's words.
     public static func why(_ reason: String, byPeer: Bool, way: Transfer.Way, device: String) -> String {
         switch FileReason(rawValue: reason) {
-        case .declined?: return "\(device) declined."
-        case .noAnswer?: return "Nobody answered on \(device)."
-        case .cancelled?: return byPeer ? "Stopped on \(device)." : "Stopped on this Mac."
-        case .locked?: return "This Mac locked."
-        case .off?: return byPeer ? "\(device) doesn’t take files now." : "Share files with devices is off."
-        case .notPaired?: return "\(device) isn’t paired with this Mac."
-        case .busy?: return "Another transfer with \(device) is still going."
-        case .tooMany?: return "That’s more than \(FilePolicy.maxFiles) files."
-        case .tooBig?: return "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB."
-        case .noRoom?: return way == .toDevice ? "There isn’t enough room on \(device)." : "There isn’t enough room on this Mac."
-        case .rate?: return "Too many at once. Try again in a moment."
-        case .stalled?: return "It stopped moving."
-        case .damaged?: return "It didn’t arrive whole."
-        case .lost?: return "The connection to \(device) ended."
-        case .cantSave?: return byPeer ? "\(device) couldn’t save it." : "This Mac couldn’t save it."
-        case .cantRead?: return byPeer ? "\(device) couldn’t read it." : "Sill couldn’t read it on this Mac."
-        case .nothingChosen?: return "No files were chosen."
-        case .background?: return "Sill left the screen on \(device)."
-        case .dark?: return "This Mac’s screen is dark."
-        case .tookTooLong?: return "Nobody chose files for \(Int(FilePolicy.panelLimit / 60)) minutes."
-        case nil: return byPeer ? "\(device) couldn’t take the files." : "It stopped."
+        case .declined?: return String(localized: "\(device) declined.")
+        case .noAnswer?: return String(localized: "Nobody answered on \(device).")
+        case .cancelled?: return byPeer ? String(localized: "Stopped on \(device).") : String(localized: "Stopped on this Mac.")
+        case .locked?: return String(localized: "This Mac locked.")
+        case .off?: return byPeer ? String(localized: "\(device) doesn’t take files now.") : String(localized: "Share files with devices is off.")
+        case .notPaired?: return String(localized: "\(device) isn’t paired with this Mac.")
+        case .busy?: return String(localized: "Another transfer with \(device) is still going.")
+        case .tooMany?: return String(localized: "That’s more than \(FilePolicy.maxFiles) files.")
+        case .tooBig?: return String(localized: "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB.")
+        case .noRoom?: return way == .toDevice ? String(localized: "There isn’t enough room on \(device).") : String(localized: "There isn’t enough room on this Mac.")
+        case .rate?: return String(localized: "Too many at once. Try again in a moment.")
+        case .stalled?: return String(localized: "It stopped moving.")
+        case .damaged?: return String(localized: "It didn’t arrive whole.")
+        case .lost?: return String(localized: "The connection to \(device) ended.")
+        case .cantSave?: return byPeer ? String(localized: "\(device) couldn’t save it.") : String(localized: "This Mac couldn’t save it.")
+        case .cantRead?: return byPeer ? String(localized: "\(device) couldn’t read it.") : String(localized: "Sill couldn’t read it on this Mac.")
+        case .nothingChosen?: return String(localized: "No files were chosen.")
+        case .background?: return String(localized: "Sill left the screen on \(device).")
+        case .dark?: return String(localized: "This Mac’s screen is dark.")
+        case .tookTooLong?: return String(localized: "Nobody chose files for \(Int(FilePolicy.panelLimit / 60)) minutes.")
+        case nil: return byPeer ? String(localized: "\(device) couldn’t take the files.") : String(localized: "It stopped.")
         }
     }
 
@@ -1016,7 +1027,7 @@ extension FilesMenu {
     public static func zipName(_ name: String) -> String { name + ".zip" }
 
     /// The Open panel's note: what it dims and how a package goes.
-    public static let panelNote = "Apps can’t be sent. Documents saved as packages go as .zip files."
+    public static let panelNote = String(localized: "Apps can’t be sent. Documents saved as packages go as .zip files.")
 
     // MARK: A drop on Sill's menu bar icon
 
@@ -1031,7 +1042,7 @@ extension FilesMenu {
 
     /// The menu a drop with several targets opens at the icon: its title, and each device by name (a name said twice
     /// numbered, as `item` does), no ellipsis: a choice sends at once.
-    public static let dropTitle = "Send Files To"
+    public static let dropTitle = String(localized: "Send Files To")
     public static func dropChoices(names: [String]) -> [Choice] {
         var seen: [String: Int] = [:]
         return names.indices.map { i in
