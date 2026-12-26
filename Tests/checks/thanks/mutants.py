@@ -44,6 +44,8 @@ MUTANTS = [
     ("R12 macOS made MacOS", S, "!word.dropFirst().contains(where: \\.isUppercase)", "true"),
     ("R13 one private sponsor said as many", S, 'case 1: return String(localized: "And one more who sponsors privately.")\n', ""),
     ("R14 none who sponsor privately still said", S, "case ..<1: return nil", "case ..<0: return nil"),
+    ("R15 an English word in every language", S, "english ? words(n) : String(n)", "words(n)"),
+    ("R16 digits in English too", S, "english ? words(n) : String(n)", "String(n)"),
     ("W1 the row's words", S, 'static let rowTitle = String(localized: "Sponsors and Contributors")', 'static let rowTitle = "Supporters"'),
     ("W2 the sponsors' footnote without the month", S, '"As of \\(asOf). Sponsors who', '"Sponsors who'),
     ("W3 the maker's line as a list of work", S, 'static let makerLine = String(localized: "Creator and maintainer of Sill")', 'static let makerLine = "Settings menus and everything else"'),

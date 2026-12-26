@@ -364,7 +364,8 @@ public extension ConnectionTest {
                     : String(localized: "A round trip takes \(ms(t.middle)), so what you do shows late.")
             case .picture:
                 guard let sent = r.picture.sent, let shown = r.picture.shown else { return String(localized: "The picture is the weak spot.") }
-                return String(localized: "Only \(whole(shown)) of \(whole(sent)) frames a second \(r.picture.arrivedOnly == true ? "arrive" : String(localized: "reach the screen")).")
+                let arrive = String(localized: "arrive", comment: "Of a picture’s frames, in “Only 80 of 120 frames a second arrive.”")
+                return String(localized: "Only \(whole(shown)) of \(whole(sent)) frames a second \(r.picture.arrivedOnly == true ? arrive : String(localized: "reach the screen")).")
             case .internet:
                 return r.device.online == false ? String(localized: "\(v.device) isn’t online.") : String(localized: "\(v.mac) isn’t online.")
             }

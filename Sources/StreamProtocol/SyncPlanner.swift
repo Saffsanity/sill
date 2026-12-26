@@ -726,14 +726,14 @@ public enum SyncCopy {
         case .inSync(let skipped, let unread, let folders):
             var line = String(localized: "In sync with \(m).")
             if skipped > 0 {
-                line += sentenceGap + (folders
+                line += gapBetween + (folders
                     ? (skipped == 1 ? String(localized: "1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced.")
                                     : String(localized: "\(skipped) items are left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced."))
                     : (skipped == 1 ? String(localized: "1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.")
                                     : String(localized: "\(skipped) items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.")))
             }
             if unread > 0 {
-                line += sentenceGap + (unread == 1 ? String(localized: "1 item can’t be read now and syncs once it can.") : String(localized: "\(unread) items can’t be read now and sync once they can."))
+                line += gapBetween + (unread == 1 ? String(localized: "1 item can’t be read now and syncs once it can.") : String(localized: "\(unread) items can’t be read now and sync once they can."))
             }
             return line
         case .refused(let reason):
@@ -767,7 +767,8 @@ public enum SyncCopy {
     }
 }
 
-/// Between two sentences joined into one line: a space in English, none in Chinese and Japanese.
-private var sentenceGap: String {
+/// Between two sentences joined into one line: a space in English, none in Chinese and Japanese. A name of its own: the checks
+/// that compile this with PrivacyPolicy.swift would have two.
+private var gapBetween: String {
     String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

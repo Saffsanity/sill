@@ -3018,8 +3018,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@はすでにそのアドレスを試しています。"
+            "state" : "translated",
+            "value" : "そのアドレスは、すでに%@への接続に使われています。"
           }
         },
         "ko" : {
@@ -3299,8 +3299,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@、%2$lld fps"
+            "state" : "translated",
+            "value" : "%1$@（%2$lld fps）"
           }
         },
         "ko" : {
@@ -3620,8 +3620,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@が読み込めませんでした。"
+            "state" : "translated",
+            "value" : "%@がファイルを読み込めませんでした。"
           }
         },
         "ko" : {
@@ -3673,8 +3673,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@が保存できませんでした。"
+            "state" : "translated",
+            "value" : "%@がファイルを保存できませんでした。"
           }
         },
         "ko" : {
@@ -4532,8 +4532,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@が入力しませんでした。"
+            "state" : "translated",
+            "value" : "%@はパスワードを入力しませんでした。"
           }
         },
         "ko" : {
@@ -7948,8 +7948,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "何度もやり直しになったため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
+            "state" : "translated",
+            "value" : "マイクが何度も中断と再開を繰り返したため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
           }
         },
         "ko" : {
@@ -9479,8 +9479,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@の%2$@が弱点です。"
+            "state" : "translated",
+            "value" : "%1$@の%2$@がボトルネックです。"
           }
         },
         "ko" : {
@@ -10503,8 +10503,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld個をしまい済み"
+            "state" : "translated",
+            "value" : "しまったウインドウ%lld個"
           }
         },
         "ko" : {
@@ -12936,8 +12936,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mac用Sillが新しければ、ここにさらに多くの情報が表示されます。"
+            "state" : "translated",
+            "value" : "Mac用Sillをアップデートすると、ここにさらに多くの情報が表示されます。"
           }
         },
         "ko" : {
@@ -12989,8 +12989,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mac用Sillが新しければ、ここでさらに詳しくテストできます。"
+            "state" : "translated",
+            "value" : "Mac用Sillをアップデートすると、ここでさらに詳しくテストできます。"
           }
         },
         "ko" : {
@@ -17348,8 +17348,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "外出先でも、この%@は60 fpsではなく最大120 fpsを求めます。Macの「フレームレート」と低電力モードによる制限は引き続き適用されます。"
+            "state" : "translated",
+            "value" : "外出先でも、この%@は60 fpsではなく最大120 fpsを求めます。Macの「フレームレート」の設定と、デバイスの低電力モードによる制限は引き続き適用されます。"
           }
         },
         "ko" : {
@@ -29516,6 +29516,110 @@
         }
       }
     },
+    "In Native Touch, %@ decides what a touch does." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bei „Native Berührung“ entscheidet %@, was eine Berührung tut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En Toque nativo, %@ decide qué hace un toque."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Avec Toucher natif, %@ décide de ce que fait un toucher."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブタッチでは、タッチの動作は%@が決めます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "네이티브 터치에서는 터치의 동작을 %@에서 결정합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No Toque Nativo, %@ decide o que um toque faz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在原生触控下，触控的作用由 %@ 决定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在原生觸控下，觸控的作用由 %@ 決定。"
+          }
+        }
+      }
+    },
+    "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bei „Native Berührung“ zoomt eine Zoomgeste das Bild nicht, es gibt also nichts, dem es folgen könnte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En Toque nativo, un pellizco no amplía la imagen, así que no tiene nada que seguir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Avec Toucher natif, un pincement ne zoome pas l’image : elle n’a donc rien à suivre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブタッチではピンチで映像が拡大しないため、追いかけるものがありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "네이티브 터치에서는 핀치로 화면이 확대되지 않으므로 따라갈 것이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No Toque Nativo, um gesto de pinça não amplia a imagem, então ela não tem o que seguir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在原生触控下，捏合不会缩放画面，因此没有可跟随的内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在原生觸控下，捏合不會縮放畫面，因此沒有可跟隨的內容。"
+          }
+        }
+      }
+    },
     "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow." : {
       "localizations" : {
         "de" : {
@@ -31310,8 +31414,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最後に更新した順"
+            "state" : "translated",
+            "value" : "最近アップデートした順"
           }
         },
         "ko" : {
@@ -31362,8 +31466,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最後に使った順"
+            "state" : "translated",
+            "value" : "最近使った順"
           }
         },
         "ko" : {
@@ -33338,8 +33442,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "しまい済み"
+            "state" : "translated",
+            "value" : "しまったウインドウ"
           }
         },
         "ko" : {
@@ -34279,6 +34383,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名稱"
+          }
+        }
+      }
+    },
+    "Native Touch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Native Berührung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toque nativo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toucher natif"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブタッチ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "네이티브 터치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toque Nativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "原生触控"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "原生觸控"
+          }
+        }
+      }
+    },
+    "Native Touch: apps on %@ feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Native Berührung: Apps auf %@ spüren deine Finger als Berührungen und entscheiden, was diese tun. Eine Zoomgeste geht an die App und zoomt das Bild nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toque nativo: las apps de %@ sienten tus dedos como toques y deciden qué hacen. Un pellizco va a la app y no amplía la imagen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toucher natif : les apps de %@ sentent vos doigts comme des touchers et décident de ce qu’ils font. Un pincement va à l’app et ne zoome pas l’image."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブタッチ：%@のAppが指をタッチとして受け取り、その動作を決めます。ピンチはAppに送られ、映像は拡大しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "네이티브 터치: %@의 앱이 손가락을 터치로 인식하고 어떻게 동작할지 결정합니다. 핀치는 앱으로 전달되며 화면을 확대하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toque Nativo: os apps de %@ sentem seus dedos como toques e decidem o que eles fazem. Um gesto de pinça vai para o app e não amplia a imagem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "原生触控：%@ 上的 App 会把你的手指识别为触控，并决定其作用。捏合会发送给 App，不会缩放画面。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "原生觸控：%@ 上的 App 會把你的手指識別為觸控，並決定其作用。捏合會傳送給 App，不會縮放畫面。"
           }
         }
       }
@@ -35960,8 +36168,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "今"
+            "state" : "translated",
+            "value" : "たった今"
           }
         },
         "ko" : {
@@ -39449,8 +39657,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "この%@での通話中は一時停止します。"
+            "state" : "translated",
+            "value" : "この%@で通話中のため、一時停止しています。"
           }
         },
         "ko" : {
@@ -40290,8 +40498,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -40350,8 +40558,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -40410,8 +40618,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -40470,8 +40678,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -45861,8 +46069,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "シェア"
+            "state" : "translated",
+            "value" : "共有"
           }
         },
         "ko" : {
@@ -48011,8 +48219,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "SillがこのMacで読み込めませんでした。"
+            "state" : "translated",
+            "value" : "SillがこのMacのファイルを読み込めませんでした。"
           }
         },
         "ko" : {
@@ -55080,8 +55288,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "コントロールは今は表示されたままです"
+            "state" : "translated",
+            "value" : "コントロールはまだ隠せません"
           }
         },
         "ko" : {
@@ -56038,8 +56246,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "映像が弱点です。"
+            "state" : "translated",
+            "value" : "映像がボトルネックです。"
           }
         },
         "ko" : {
@@ -56783,8 +56991,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "両者のあいだの経路が弱点です。"
+            "state" : "translated",
+            "value" : "2台のあいだの経路がボトルネックです。"
           }
         },
         "ko" : {
@@ -58187,8 +58395,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "このMacが保存できませんでした。"
+            "state" : "translated",
+            "value" : "このMacがファイルを保存できませんでした。"
           }
         },
         "ko" : {
@@ -58559,8 +58767,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@のこのバージョンのSillでは、まだゲームコントローラを作れません。"
+            "state" : "translated",
+            "value" : "%@に入っているバージョンのSillでは、まだゲームコントローラを作れません。"
           }
         },
         "ko" : {
@@ -62757,8 +62965,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ビュー"
+            "state" : "translated",
+            "value" : "View"
           }
         },
         "ko" : {
@@ -63235,8 +63443,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@の受け入れを待っています"
+            "state" : "translated",
+            "value" : "%@が受け入れるのを待っています"
           }
         },
         "ko" : {
@@ -64453,8 +64661,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ここの言語が1つだけのときは、Caps Lockで%@の入力ソースが切り替わります（Mac自体のキーボードと同じです）。大文字を入力するには長押ししてください。"
+            "state" : "translated",
+            "value" : "こちらのキーボードの言語が1つだけのときは、Caps Lockで%@の入力ソースが切り替わります（Mac自体のキーボードと同じです）。大文字を入力するには長押ししてください。"
           }
         },
         "ko" : {
@@ -64505,8 +64713,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ここの言語が1つだけのときは、大文字を入力します。"
+            "state" : "translated",
+            "value" : "こちらのキーボードの言語が1つだけのときは、大文字を入力します。"
           }
         },
         "ko" : {
@@ -65634,6 +65842,60 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "其他使用者正在使用螢幕"
+          }
+        }
+      }
+    },
+    "arrive" : {
+      "comment" : "Of a picture’s frames, in “Only 80 of 120 frames a second arrive.”",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "kommen an"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "llegan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "arrivent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "届く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "도착합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "chegam"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "到达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "到達"
           }
         }
       }
@@ -67661,8 +67923,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "しまい済み"
+            "state" : "translated",
+            "value" : "Dockにしまってあります"
           }
         },
         "ko" : {

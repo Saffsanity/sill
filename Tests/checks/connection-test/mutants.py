@@ -24,6 +24,7 @@ MUTANTS = [
     ("a whole picture advised a lower Quality", W, "if (speedJudged(r) ?? .good) > .good, let why", "if share >= 0.5, let why"),
     ("little room not said", W, ': share <= 1 ? String(localized: "Carries \\(name), which uses', ': share <= 0 ? String(localized: "Carries \\(name), which uses'),
     ("good news under Fair", W, 'if share > 1 { return String(localized: "\\(name) needs', 'if share > 0 { return String(localized: "\\(name) needs'),
+    ("frames that only arrived said to be shown", W, 'arrivedOnly == true ? arrive :', 'arrivedOnly == false ? arrive :'),
     ("half of the speed is not enough", R, "share < 0.5 ? .good", "share < 0.6 ? .good"),
     ("the speed's fair without its limit", R, "share <= LimitsOfFit.most ? .fair", "share <= 0.8 ? .fair"),
     ("the router by its middle alone", R, "judge(t.middle, 10, 30), judge(t.most, 25, 60), judge(t.lostShare, 0.05, 0.15)", "judge(t.middle, 10, 30), judge(t.lostShare, 0.05, 0.15)"),

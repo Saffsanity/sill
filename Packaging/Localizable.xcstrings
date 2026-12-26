@@ -838,8 +838,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@、%2$lld fps"
+            "state" : "translated",
+            "value" : "%1$@（%2$lld fps）"
           }
         },
         "ko" : {
@@ -1208,8 +1208,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@が読み込めませんでした。"
+            "state" : "translated",
+            "value" : "%@がファイルを読み込めませんでした。"
           }
         },
         "ko" : {
@@ -1260,8 +1260,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@が保存できませんでした。"
+            "state" : "translated",
+            "value" : "%@がファイルを保存できませんでした。"
           }
         },
         "ko" : {
@@ -3059,8 +3059,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "何度もやり直しになったため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
+            "state" : "translated",
+            "value" : "マイクが何度も中断と再開を繰り返したため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
           }
         },
         "ko" : {
@@ -3951,8 +3951,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@の%2$@が弱点です。"
+            "state" : "translated",
+            "value" : "%1$@の%2$@がボトルネックです。"
           }
         },
         "ko" : {
@@ -4107,8 +4107,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@のマイクが何度もやり直しになりました。Sillは1分以内にもう一度受け取ります。"
+            "state" : "translated",
+            "value" : "%@のマイクが何度も中断と再開を繰り返しました。Sillは1分以内にもう一度受け取ります。"
           }
         },
         "ko" : {
@@ -4853,8 +4853,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld個をしまい済み"
+            "state" : "translated",
+            "value" : "しまったウインドウ%lld個"
           }
         },
         "ko" : {
@@ -6384,8 +6384,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mac用Sillが新しければ、ここでさらに詳しくテストできます。"
+            "state" : "translated",
+            "value" : "Mac用Sillをアップデートすると、ここでさらに詳しくテストできます。"
           }
         },
         "ko" : {
@@ -22314,6 +22314,58 @@
         }
       }
     },
+    "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lässt Apps auf diesem Mac deine Finger auf einem iPhone oder iPad als Berührungen spüren, nicht als Maus. Dazu sind eine Genehmigung von Apple, die in Sill eingebaut ist, und „Bedienungshilfen“ nötig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permite que las apps de este Mac sientan tus dedos en un iPhone o iPad como toques, no como un ratón. Necesita la aprobación de Apple, que viene integrada en Sill, y Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permet aux apps de ce Mac de sentir vos doigts sur un iPhone ou un iPad comme des touchers, et non comme une souris. Cela requiert une approbation d’Apple, intégrée à Sill, et Accessibilité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPad上の指の動きを、マウスとしてではなくタッチとして、このMacのAppに伝えます。Sillに組み込まれているAppleの承認と、アクセシビリティが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad에서의 손가락 움직임을 이 Mac의 앱이 마우스가 아닌 터치로 인식하게 합니다. Sill에 내장되어 제공되는 Apple의 승인과 손쉬운 사용 권한이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permite que os apps deste Mac sintam seus dedos em um iPhone ou iPad como toques, não como um mouse. Precisa da aprovação da Apple, que já vem no Sill, e de Acessibilidade."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "让这台 Mac 上的 App 把你在 iPhone 或 iPad 上的手指识别为触控，而不是鼠标。这需要 Apple 的批准（已内建在 Sill 中）和辅助功能权限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "讓這部 Mac 上的 App 把你在 iPhone 或 iPad 上的手指識別為觸控，而不是滑鼠。這需要 Apple 的核准（已內建在 Sill 中）和「輔助使用」權限。"
+          }
+        }
+      }
+    },
     "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming." : {
       "localizations" : {
         "de" : {
@@ -23385,8 +23437,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "しまい済み"
+            "state" : "translated",
+            "value" : "しまったウインドウ"
           }
         },
         "ko" : {
@@ -23681,6 +23733,58 @@
         }
       }
     },
+    "Native Touch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Native Berührung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toque nativo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toucher natif"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブタッチ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "네이티브 터치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toque Nativo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "原生触控"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "原生觸控"
+          }
+        }
+      }
+    },
     "Needed to show your windows on your devices." : {
       "localizations" : {
         "de" : {
@@ -23937,6 +24041,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "需要 %@ 上有更新的 Mac 版 Sill。"
+          }
+        }
+      }
+    },
+    "Needs a newer macOS" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Braucht ein neueres macOS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Necesita un macOS más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nécessite un macOS plus récent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "より新しいmacOSが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "더 새로운 macOS 필요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Precisa de um macOS mais recente"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "需要更新版本的 macOS"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "需要較新版本的 macOS"
           }
         }
       }
@@ -29135,8 +29291,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "この%@での通話中は一時停止します。"
+            "state" : "translated",
+            "value" : "この%@で通話中のため、一時停止しています。"
           }
         },
         "ko" : {
@@ -29708,8 +29864,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -29768,8 +29924,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -29828,8 +29984,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -29888,8 +30044,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不良"
+            "state" : "translated",
+            "value" : "悪い"
           }
         },
         "ko" : {
@@ -36491,8 +36647,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "オフのあいだもSill Cameraはインストールされたままで、Appの一覧にも引き続き表示されます。"
+            "state" : "translated",
+            "value" : "オフのあいだもSill Cameraはインストールされたままで、Appのカメラの選択肢にも引き続き表示されます。"
           }
         },
         "ko" : {
@@ -37693,8 +37849,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "SillがこのMacで読み込めませんでした。"
+            "state" : "translated",
+            "value" : "SillがこのMacのファイルを読み込めませんでした。"
           }
         },
         "ko" : {
@@ -44632,8 +44788,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "映像が弱点です。"
+            "state" : "translated",
+            "value" : "映像がボトルネックです。"
           }
         },
         "ko" : {
@@ -45101,8 +45257,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "両者のあいだの経路が弱点です。"
+            "state" : "translated",
+            "value" : "2台のあいだの経路がボトルネックです。"
           }
         },
         "ko" : {
@@ -45939,8 +46095,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "このMacが保存できませんでした。"
+            "state" : "translated",
+            "value" : "このMacがファイルを保存できませんでした。"
           }
         },
         "ko" : {
@@ -50441,8 +50597,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@の受け入れを待っています"
+            "state" : "translated",
+            "value" : "%@が受け入れるのを待っています"
           }
         },
         "ko" : {
@@ -53144,6 +53300,59 @@
         }
       }
     },
+    "arrive" : {
+      "comment" : "Of a picture’s frames, in “Only 80 of 120 frames a second arrive.”",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "kommen an"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "llegan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "arrivent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "届く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "도착합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "chegam"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "到达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "到達"
+          }
+        }
+      }
+    },
     "at home" : {
       "localizations" : {
         "de" : {
@@ -54839,8 +55048,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "しまい済み"
+            "state" : "translated",
+            "value" : "Dockにしまってあります"
           }
         },
         "ko" : {

@@ -42,7 +42,8 @@ the connection. "Skipped" is worded without a gender.
 ## Japanese (ja)
 
 Read from all 1,204 sentences of YoshiokaAsahi (#474), which stay as written but "Open now" (below). The rest, drafted on 2026-12-25,
-follow these choices and are marked "needs review" in the catalogs.
+follow these choices and are marked "needs review" in the catalogs. On 2026-12-26 the contributor went over a comparison of
+all the drafts with the English (#711) and reworded 34 of them, which are "translated" now: their words below come before a draft's.
 
 ### Tone and form
 - Polite form (です・ます) in sentences; requests end in 〜してください; a failure is 〜できませんでした.
@@ -94,6 +95,13 @@ follow these choices and are marked "needs review" in the catalogs.
 | Favorites (new) | お気に入り |
 | Game Controller (new) | ゲームコントローラ |
 | round trip (new) | 往復(時間) |
+| Good, Fair, Poor of a connection | Poor is 悪い, as in Apple's Wireless Diagnostics (never 不良, a broken part) |
+| the weak spot | ボトルネック (never 弱点) |
+| minimized | しまったウインドウ (the windows); Dockにしまってあります (one window's state) |
+| Last Used / Last Updated (a sort order) | 最近使った順 / 最近アップデートした順 |
+| Now, beside "3 minutes ago" | たった今 |
+| a controller's Share / View | 共有 / View |
+| it couldn’t read or save it | ファイルを読み込めませんでした / 保存できませんでした: name what, or %@が reads as the thing itself |
 
 Stay in English: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, Removed from Sill Folder, the app
 icons' names (Original, Lifted, Windowsill …), Tailscale, AirDrop, FaceTime, GitHub, HDR, SDR, Retina, ProMotion, Aa,
