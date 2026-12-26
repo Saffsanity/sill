@@ -1122,9 +1122,7 @@ private struct PermissionsPane: View {
                               button: model.settings.askedScreenRecording ? "Open System Settings…" : "Allow…") {
                     permissions.requestScreenRecording()
                 }
-                PermissionRow(title: "Accessibility", allowed: permissions.accessibility,
-                              explanation: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back.",
-                              button: model.settings.askedAccessibility ? "Open System Settings…" : "Allow…") {
+                AccessibilityRow(allowed: permissions.accessibility, asked: model.settings.askedAccessibility) {
                     permissions.requestAccessibility()
                 }
                 // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
@@ -1227,6 +1225,23 @@ struct PermissionRow: View {
             Text(title)
             Text(explanation)
         }
+    }
+}
+
+/// Accessibility's row (Settings › Permissions): while it is not allowed, where macOS keeps it if not under that name
+/// (AccessibilityPlace). DebugHooks draws it on each macOS.
+struct AccessibilityRow: View {
+    let allowed: Bool
+    let asked: Bool
+    var place = AccessibilityPlace.current
+    let action: () -> Void
+
+    private static let explanation = "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."
+
+    var body: some View {
+        PermissionRow(title: "Accessibility", allowed: allowed,
+                      explanation: [Self.explanation, allowed ? nil : place.rowHint].compactMap { $0 }.joined(separator: " "),
+                      button: asked ? "Open System Settings…" : "Allow…", action: action)
     }
 }
 
