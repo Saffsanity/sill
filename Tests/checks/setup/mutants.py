@@ -81,7 +81,8 @@ CODE = [
     ("a page left out", P, "return .page(pages[at + 1])", "return .page(pages[min(at + 2, pages.count - 1)])"),
     # The words.
     ("Recommended on Native Touch", C, 'Where your Mac offers it.", badge: .experimental', 'Where your Mac offers it.", badge: .recommended'),
-    ("no word of where it is offered", C, 'nativeTouch.rawValue + " Where your Mac offers it."', "nativeTouch.rawValue"),
+    ("no word of where it is offered", C, 'nativeTouch + " Where your Mac offers it."', "nativeTouch"),
+    ("Native Touch's sentence not as Noah wrote it", C, "Apple’s limited touchscreen APIs", "Apple’s touchscreen APIs"),
     ("Native Touch first", C, "[.direct, .native, .trackpad]", "[.native, .direct, .trackpad]"),
     ("this iPhone on an iPad", C, "You hear what you stream on this \\(device).", "You hear what you stream on this iPhone."),
     ("Continue on the last page from Settings", C, 'return again && last ? "Done" : "Continue"', 'return "Continue"'),

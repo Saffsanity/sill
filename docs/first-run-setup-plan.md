@@ -13,6 +13,8 @@ is a pretty good start"), for 0.8. It asks for the app's own preferences; it pai
 - Anyone who already uses Sill never sees it and keeps everything. They can run it: Set Up Sill Again, "next to the tour button and
   the what's new button" (Settings › About and Help).
 - Welcome's sentence follows the device. Around the camera is asked on an iPhone Duo and on iPhones with a Dynamic Island alone.
+- Native Touch's sentence is his: "Uses Apple’s limited touchscreen APIs to allow pinching inside of apps." The Welcome picture stands
+  on its reflection ("I think I like the reflection the best").
 - Dark, as the rest of Sill; the light look is there behind `SetupLook.follows`.
 
 ## Who sees it
@@ -52,10 +54,6 @@ drift for six seconds after a page or a pick. Nothing moves at rest, under Reduc
 on for as long as its page shows is the picked style round the real camera, which is the stream screen's own (`CameraCornerLayer`,
 at its resting rate of 30 a second). `SetupLayout` has five arrangements: phone, cover, book, tall, side.
 
-## Noah's to pick, one constant each
-
-1. Native Touch's sentence: `SetupCopy.nativeTouch`, `.touchscreen` (built) or `.interfaces` (his wording).
-2. What the Welcome picture stands on: `SetupArt.ground`, `.shadow` (built), `.glow` or `.mirror`.
 
 ## What it meets
 

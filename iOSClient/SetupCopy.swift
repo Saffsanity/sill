@@ -3,15 +3,6 @@ import Foundation
 /// Every sentence of the first-time setup (SetupPolicy), as Noah approved them on 2026-12-26; `device` is "iPhone" or "iPad"
 /// (an iPhone Duo is an iPhone). Pure, checked word for word by Tests/checks/setup.
 enum SetupCopy {
-    // MARK: Noah's to pick
-
-    /// Native Touch's sentence, the one constant to change: `.touchscreen`, or `.interfaces`, his own wording.
-    static let nativeTouch = NativeTouchWords.touchscreen
-    enum NativeTouchWords: String, CaseIterable {
-        case touchscreen = "Your Mac sees a touchscreen, so you can pinch and scroll inside apps."
-        case interfaces = "Uses Apple’s touchscreen APIs to allow pinching inside of apps."
-    }
-
     // MARK: The pages
 
     static func title(_ page: SetupPage) -> String {
@@ -65,6 +56,8 @@ enum SetupCopy {
         var spoken: String { ([name, badge?.rawValue].compactMap { $0 }.joined(separator: ", ")) + ". " + sentence }
     }
 
+    /// Native Touch's sentence, Noah's own (2026-12-26).
+    static let nativeTouch = "Uses Apple’s limited touchscreen APIs to allow pinching inside of apps."
     /// The Touch page's, in its order.
     static let touchOrder: [TouchMode] = [.direct, .native, .trackpad]
     static func touch(_ mode: TouchMode) -> Choice {
@@ -73,7 +66,7 @@ enum SetupCopy {
             return Choice(name: mode.title, sentence: "Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.",
                           badge: .recommended, note: "Drag to scroll. Touch and hold to right-click.")
         case .native:
-            return Choice(name: mode.title, sentence: nativeTouch.rawValue + " Where your Mac offers it.", badge: .experimental,
+            return Choice(name: mode.title, sentence: nativeTouch + " Where your Mac offers it.", badge: .experimental,
                           note: "It needs macOS 27.3 or later on your Mac, and some apps don’t act on touches. Where your Mac doesn’t offer it, Sill uses Direct Touch.")
         case .trackpad:
             return Choice(name: mode.title, sentence: "The picture is your Mac’s trackpad.",

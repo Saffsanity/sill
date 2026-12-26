@@ -123,8 +123,8 @@ final class SetupPictureView: UIView {
 
 /// The drawing: the mockup's shapes and timings on its own grid, one layer a shape.
 final class SetupArt {
-    /// Noah's to pick: what the Welcome picture stands on (`.shadow` in the mockup; `.glow`, `.mirror`).
-    static let ground = SetupGroundKind.shadow
+    /// What the Welcome picture stands on: the reflection (Noah, 2026-12-26: "I think I like the reflection the best.").
+    static let ground = SetupGroundKind.mirror
     /// How often a picture plays before it rests.
     static let plays = 2
 

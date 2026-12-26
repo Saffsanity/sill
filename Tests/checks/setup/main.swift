@@ -132,10 +132,8 @@ check("no words under the other titles", seven.filter { C.body($0, device: "iPad
 check("the touch page's order", C.touchOrder == [.direct, .native, .trackpad] && Set(C.touchOrder) == Set(TouchMode.allCases))
 check("Direct Touch: Noah's sentence, Recommended", C.touch(.direct) == .init(name: "Direct Touch", sentence: "Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.",
                                                                              badge: .recommended, note: "Drag to scroll. Touch and hold to right-click."))
-check("Native Touch: Experimental, and where it is offered", C.touch(.native).badge == .experimental && C.touch(.native).sentence == C.nativeTouch.rawValue + " Where your Mac offers it."
+check("Native Touch: Experimental, and where it is offered", C.touch(.native).badge == .experimental && C.touch(.native).sentence == "Uses Apple’s limited touchscreen APIs to allow pinching inside of apps. Where your Mac offers it."
       && C.touch(.native).note == "It needs macOS 27.3 or later on your Mac, and some apps don’t act on touches. Where your Mac doesn’t offer it, Sill uses Direct Touch.")
-check("Native Touch's sentence, the two Noah picks from", C.NativeTouchWords.allCases.map(\.rawValue) == ["Your Mac sees a touchscreen, so you can pinch and scroll inside apps.",
-                                                                                                        "Uses Apple’s touchscreen APIs to allow pinching inside of apps."])
 check("Trackpad", C.touch(.trackpad) == .init(name: "Trackpad", sentence: "The picture is your Mac’s trackpad.", note: "Drag to move the pointer and tap to click. Drag two fingers to scroll."))
 check("the badges' words", C.Badge.recommended.rawValue == "Recommended" && C.Badge.experimental.rawValue == "Experimental")
 check("the keyboard's", C.keyboard(byItself: true) == .init(name: "By Itself", sentence: "When you tap a text field on your Mac.", note: "It goes away when you leave the field. Not in Full Screen or with a keyboard connected.")
