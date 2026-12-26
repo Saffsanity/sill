@@ -56,6 +56,13 @@ MUTANTS = [
     ("V7 a keyboard afloat", "let keyboard, keyboard.width * 2 > pane.width, keyboard.maxY", "let keyboard, keyboard.maxY"),
     ("V8 a keyboard that ends over the foot", "keyboard.width * 2 > pane.width, keyboard.maxY >= pane.maxY,\n", "keyboard.width * 2 > pane.width,\n"),
     ("V9 only one as wide as the pane", "keyboard.width * 2 > pane.width", "keyboard.width >= pane.width"),
+    # Whose a touch is while the picture is up.
+    ("T1 the rows over the bar are the picture's", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { true }"),
+    ("T2 the pane's first row refused", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { y > lifted }"),
+    ("T3 another pane's going takes the move", "            guard self.pane == pane else { return }\n", ""),
+    ("T4 a pane that goes leaves its move", "            self.pane = nil\n            points = 0\n", "            self.pane = nil\n"),
+    ("T5 moved down", "            self.points = max(0, points)\n", "            self.points = points\n"),
+    ("T6 the pane that said it not noted", "            self.pane = pane\n            self.points", "            self.points"),
     # What the Mac is told.
     ("M1 an older Mac told", "        guard hostSays else { return (nil, false) }\n", ""),
     ("M2 told again and again", "        guard switchOn == stopped else { return (nil, stopped) }\n", ""),

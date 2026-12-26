@@ -1991,7 +1991,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TextFieldKeyboard` (Keyboard for Text Fields, #310 and #470, Settings › Keyboard and Dictation, off unless turned on,
   `Sill.textFieldKeyboard`: when the software keyboard comes up by itself for a tap in a text field on the Mac or for
   Spotlight, when it goes, and what the person's own hand settles; `TextFieldLift`, how far the picture moves up on a
-  screen on its side so that the field shows over it; Keyboard When Apps Opens, `AppsKeyboard`, off unless turned on, `Sill.appsKeyboard`,
+  screen on its side so that the field shows over it, and that the views moved with it (the input view, Trackpad mode's pad, the
+  touch controller's sink) take no touch in the rows over the bar (`takesTouch`, `Moved`; docs/steps/2026-12-25-lifted-picture-touches.md); Keyboard When Apps Opens, `AppsKeyboard`, off unless turned on, `Sill.appsKeyboard`,
   is HardwareKeyboardPolicy's; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
   (the InputOverlayProxy's: the session's kind 64 and clicks in, the keyboard up and away through the proxy;
   `TextFieldInView`, the picture's move; the client's side of kind 64; DEBUG `-SillTextField`; pbxproj A64B/F64B),
