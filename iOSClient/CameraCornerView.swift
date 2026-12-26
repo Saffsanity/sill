@@ -748,7 +748,8 @@ struct CameraCornerPicture: View {
 /// tile as App Icon's are, its picture over its name, the one the cover shows ringed and checked; a tap chooses it, the
 /// same choice a swipe on the cover makes. Each picture is the style itself, still, drawn by the cover's own code round a
 /// lens, scaled down. None and the Mac Battery included, the Mac Battery only while the Mac says its battery
-/// (CameraCorner.offered). One row that scrolls sideways when the tiles do not fit (larger text, a narrow screen).
+/// (CameraCorner.offered). One row that scrolls sideways when the tiles do not fit (larger text, a narrow screen), and
+/// starts with the one in use in sight.
 struct CameraCornerPicker: View {
     let battery: MacBattery?
     @Binding var stored: String
@@ -761,17 +762,21 @@ struct CameraCornerPicker: View {
 
     var body: some View {
         let shown = CameraCorner.shown(CameraCorner.stored(stored), battery: battery)
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(CameraCorner.offered(battery: battery), id: \.self) { style in
-                    tile(style, selected: style == shown)
-                        .frame(width: column)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(CameraCorner.offered(battery: battery), id: \.self) { style in
+                        tile(style, selected: style == shown)
+                            .frame(width: column)
+                    }
                 }
+                .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
             }
-            .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            // The one in use may lie past the row's end (the Mac Battery is the last, and an iPhone held upright shows four).
+            .onAppear { DispatchQueue.main.async { reader.scrollTo(shown, anchor: .center) } }
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         // Never wider than the group: asked its ideal width (the Settings pane measures its column so), the row says
         // none, so five tiles on the narrow cover scroll inside the group instead of widening the pane.
         .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)

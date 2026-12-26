@@ -36,3 +36,8 @@ on the Dynamic Island. If that's the case, then I would remove the swipes."
 Release; the drawing itself, compiled from the app's file and drawn off screen for three sizes of screen upright and both turns.
 **Not verified** (queued, next/camera-island in the hand-off folder): the app's builds, the mutants, photos in the simulator, what iOS
 reports on a turned iPhone, the app's CPU time by style. On no simulator: the island grown by another app, and any real iPhone.
+
+Photographed for the first time on 2026-12-26 (fd9762bce, 36 on the iPhone, 28 on the Duo beside main): every style upright and on
+its side as the mockup, on the simulator's own screen too. iOS's word as it turns: top, for a moment nothing, then leading or trailing, the
+same island turned (14.0 from the edge, 125.3×36.7, depth 62), so the rules' guess holds. One fault: Settings' row showed four of its
+five styles on an iPhone held upright, and the one in use, the Mac Battery, is the fifth. The row starts with the one in use in sight now.
