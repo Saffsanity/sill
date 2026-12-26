@@ -67,7 +67,7 @@ for (what, path) in [("in no other's bundle", "/Applications/Agent.app"), ("in a
     check("an agent \(what) is itself", shown("Agent", "org.example.agent", path) == .init(name: "Agent", bundleID: "org.example.agent"))
 }
 check("a process with no bundle is itself", shown("tool", "", nil) == .init(name: "tool", bundleID: ""))
-check("no \"Contents\" at the root, nor as the bundle's own name", S.enclosing("/Contents/A.app").isEmpty && S.enclosing("/A.app/Contents").isEmpty)
+check("no \"Contents\" at the root, nor as the bundle's own name", S.enclosing("/Contents/A.app").isEmpty && S.enclosing("/Contents/Tools/A.app").isEmpty && S.enclosing("/A.app/Contents").isEmpty)
 check("a slash at the end is no part", S.enclosing(helperPath + "/") == [steam])
 
 // Its name from its Info.plist.
