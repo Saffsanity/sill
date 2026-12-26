@@ -716,7 +716,7 @@ public enum ClipboardPolicy {
         public static func footnote(on: Bool, rightAway: Bool, images: Bool?, mac: String, device: String) -> String {
             let words = footnote(on: on, rightAway: rightAway, mac: mac, device: device)
             guard on, let images else { return words }
-            return words + " " + imagesNote(on: images, mac: mac, device: device)
+            return words + gapBetween + imagesNote(on: images, mac: mac, device: device)
         }
 
         // Include Images: this device's switch under Paste on ‹Mac› Right Away (generation 2), off unless
@@ -789,4 +789,10 @@ public enum ClipboardPolicy {
             return "Clipboard from devices ignored in a minute: " + (parts.isEmpty ? "none" : parts.joined(separator: ", ")) + "."
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese. By this name, for
+/// PrivacyPolicy.swift has a `sentenceGap` the whole package sees, and some checks compile the two together (as in SyncPlanner.swift).
+private var gapBetween: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

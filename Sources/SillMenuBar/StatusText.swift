@@ -102,7 +102,7 @@ enum StatusText {
         // A device's microphone that Sill Microphone hears comes next (docs/microphone-plan.md §8): the Mac's person
         // sees whose microphone an app on this Mac records from.
         let notes = [recordingSubtitle(s), microphoneSubtitle(s), explanation].compactMap { $0 }
-        let subtitle = notes.isEmpty ? nil : notes.joined(separator: " ")
+        let subtitle = notes.isEmpty ? nil : notes.joined(separator: sentenceGap)
 
         var attention: [StatusPresentation.Attention] = []
         if !permissions.screenRecording {
@@ -254,7 +254,7 @@ enum StatusText {
         default: subtitle = String(localized: "Click to show a code.")
         }
         let note = request.reason == "locked" ? nil : PairingWindowSharing.requestNote(switchOn: windowShown)
-        if let note { subtitle += " " + note }
+        if let note { subtitle += sentenceGap + note }
         return .init(title: DeviceNames.askTitle(asker), subtitle: subtitle,
                      action: .pairingRequest(name: request.name, showing: request.reason == "showing"))
     }

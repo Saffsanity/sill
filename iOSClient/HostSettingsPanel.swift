@@ -1949,7 +1949,7 @@ struct HostSettingsPanel: View {
         // being removed is not promised its `onChange`: what was typed is kept as the row goes.
         .onDisappear(perform: commitName)
         Footnote(text: CustomDeviceName.Copy.footnote(device: device)
-                 + (client.connected && client.sessionPinnedMacID == nil ? " " + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : ""))
+                 + (client.connected && client.sessionPinnedMacID == nil ? sentenceGap + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : ""))
     }
 
     /// Picture in Picture (#291, docs/picture-in-picture-plan.md): where iOS has it. The hub looks again when it
@@ -2302,7 +2302,7 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)
-                 + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
+                 + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? sentenceGap + PinchRouting.rotateFootnote : ""))
     }
 
     /// Game Controller (GamepadPolicy): the switch, then each controller with its player and what the Mac said.
