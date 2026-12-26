@@ -7,16 +7,21 @@ import StreamProtocol
 /// something changes under them. Pure: it decides, NativeTouchHub does it on `sill.touch`, VirtualTouchscreen makes the
 /// device. Checked by Tests/checks/native-touch.
 ///
-/// UNPROVEN until Noah has run the test app (Tests/touchprobe, draft pull request #565): so it does nothing at all unless
-/// `key` is set in Sill's defaults, which nothing in Sill does.
+/// Its switch is Settings › Streaming's Native Touch (HostConfig.nativeTouch), on by default (Noah, 2026-12-26). Devices are
+/// offered it only by a Mac that can ever have it (`offered`); with any other their Touch Mode has two choices, as before it.
 ///
 /// The fallback: whenever it cannot be (`No`), the window list says so and devices send a finger as before, Direct Touch.
 /// Nothing is lost but the touches of that moment, which end as cancels, never as taps.
 struct NativeTouchPolicy {
-    /// The hidden switch, off: `defaults write me.saffer.sill.mac SillNativeTouch -bool YES`.
-    static let key = "SillNativeTouch"
     /// macOS from which it is offered.
     static let macOS = (major: 27, minor: 3)
+
+    static func takes(macOS v: (major: Int, minor: Int)) -> Bool { (v.major, v.minor) >= (macOS.major, macOS.minor) }
+
+    /// Whether the window list says anything of it (`WindowList.nativeTouch`), so that a device has the choice: the switch is
+    /// on, and neither this Mac's macOS nor this version of Sill rules it out for good. What passes (Accessibility not
+    /// allowed yet, a darkened screen, a turned display) is a 0 there, and the choice stays.
+    static func offered(on: Bool, macOS v: (major: Int, minor: Int), entitled: Bool) -> Bool { on && takes(macOS: v) && entitled }
 
     // MARK: Whether it can be
 
@@ -94,7 +99,7 @@ struct NativeTouchPolicy {
     /// Why there is no touchscreen now, or nil where one can be.
     static func why(_ mac: Mac, shown: Bool, target: Target?, refused: Set<String>) -> No? {
         if !mac.on { return .off }
-        if (mac.macOS.major, mac.macOS.minor) < (macOS.major, macOS.minor) { return .oldMacOS }
+        if !takes(macOS: mac.macOS) { return .oldMacOS }
         if !mac.entitled { return .notApproved }
         if !mac.accessibility { return .noAccessibility }
         // At this Mac's lock screen it stays (Noah, 2026-12-25, after his lock screen trial: "I want to be able to use the touch
@@ -133,9 +138,13 @@ struct NativeTouchPolicy {
     }
 }
 
-/// What Sill.app's Settings read of it.
+/// What Sill.app's settings read of it.
 package enum NativeTouchSettings {
-    package static var on: Bool { UserDefaults.standard.bool(forKey: NativeTouchPolicy.key) }
+    /// The hidden switch of the test builds before Settings › Streaming had one, a key nothing reads any more.
+    package static let formerKey = "SillNativeTouch"
+    /// What Sill.app saves for its switch at launch, before it forgets `formerKey`: what the hidden switch said, once, and
+    /// nil to save nothing (it was never set, or the switch in Settings has been used, which wins).
+    package static func toSave(former: Bool?, saved: Bool?) -> Bool? { saved == nil ? former : nil }
     /// A hidden choice while it is being settled on Noah's Mac, read each time so it can be changed while Sill runs:
     /// `defaults write me.saffer.sill.mac SillNativeTouchPointer -string off|warp|move`. Anything else, and nothing: off.
     static let pointerKey = "SillNativeTouchPointer"
@@ -144,7 +153,7 @@ package enum NativeTouchSettings {
     }
     package static var macOSTakesIt: Bool {
         let v = ProcessInfo.processInfo.operatingSystemVersion
-        return (v.majorVersion, v.minorVersion) >= (NativeTouchPolicy.macOS.major, NativeTouchPolicy.macOS.minor)
+        return NativeTouchPolicy.takes(macOS: (v.majorVersion, v.minorVersion))
     }
 }
 
@@ -204,8 +213,9 @@ struct NativeTouchState {
 
     mutating func update(_ new: NativeTouchPolicy.Mac) -> [Effect] {
         guard new != mac else { return [] }
-        // Turned off and on again asks macOS afresh.
-        if mac.on, !new.on { refused = [] }
+        // Turned off and on again asks macOS afresh, and each device says again what it wants: with the switch off it hears
+        // nothing of native touch, and cannot say that it chose another Touch Mode meanwhile.
+        if mac.on, !new.on { refused = []; asking = [] }
         // The lock screen came up or went under a finger: it was aimed at what was there before.
         let locked = mac.lock != new.lock
         mac = new

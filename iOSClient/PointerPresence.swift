@@ -382,8 +382,8 @@ struct PadCursor: Equatable {
 /// never sent: nothing goes to the Mac that the on-screen trackpad does not already send.
 ///
 /// Native Touch (2026-12-25; NativeTouchStroke): the fingers go to the Mac as fingers, for a touchscreen it makes, and its
-/// apps decide what they do. A third choice only with a Mac that says it has it (`WindowList.nativeTouch`), which none does
-/// unless its hidden switch is on (the host's NativeTouchPolicy.key). While it is chosen and the Mac cannot at that moment,
+/// apps decide what they do. A third choice, the first of the three, only with a Mac that says it has it
+/// (`WindowList.nativeTouch`: its own switch is on and its macOS has it). A device that never chose stays in Direct Touch. While it is chosen and the Mac cannot at that moment,
 /// or with any other Mac, a finger is Direct Touch's.
 enum TouchMode: String, CaseIterable, Equatable, Sendable {
     case native
@@ -401,11 +401,6 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
         }
     }
 
-    /// The mode of a device that never chose one, with a Mac that has native touch. Noah, 2026-12-25: "Native touch should be
-    /// the default. Once we test the lock screen, of course." His test of that day passed (real touches on the main display
-    /// and on the Virtual Desktop; at the lock screen they reach the lock screen alone, and he keeps them there).
-    static let defaultWhereOffered: TouchMode = .native
-
     /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
     static func offersNative(_ mac: Int?) -> Bool { mac != nil }
 
@@ -414,9 +409,10 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
 
     /// What `Sill.touchMode` holds, with a Mac that says `mac` of native touch: "trackpad" is Trackpad; "native" is Native Touch
     /// with a Mac that has it; anything else, and "native" with any other Mac, is Direct Touch. Nothing chosen is
-    /// `defaultWhereOffered` with a Mac that has it, else Direct Touch.
+    /// Direct Touch, also with a Mac that has it (Noah, 2026-12-26: "anyone who's been using the app should default to whatever
+    /// they were already using. For new users, it should default to" Direct Touch).
     static func stored(_ raw: String?, mac: Int? = nil) -> TouchMode {
-        guard let raw, !raw.isEmpty else { return offersNative(mac) ? defaultWhereOffered : .direct }
+        guard let raw, !raw.isEmpty else { return .direct }
         let mode = TouchMode(rawValue: raw) ?? .direct
         return mode == .native && !offersNative(mac) ? .direct : mode
     }

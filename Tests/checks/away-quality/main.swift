@@ -467,6 +467,16 @@ do {
     check(standard.applying(change("hlg")) == standard && pq.applying(change("hlg")) == standard, "HLG, which no Mac offers, from a test build's device: SDR")
 }
 
+// Native Touch (HostConfig.nativeTouch): on in Sill.app alone (Noah, 2026-12-26), the Mac's alone, and named as it changes.
+do {
+    check(!standard.nativeTouch && HostConfig.app.nativeTouch, "Native Touch: on in Sill.app, off in the CLI, which can make no touchscreen")
+    var off = HostConfig.app
+    off.nativeTouch = false
+    check(!off.validated().nativeTouch && HostConfig.app.validated().nativeTouch, "Native Touch: validated keeps it either way")
+    check(HostConfig.app.changes(to: off) == "native touch on → off" && off.changes(to: .app) == "native touch off → on", "Native Touch: its change named: \(HostConfig.app.changes(to: off))")
+    check(!off.applying(HostSettingsChange(maxFPS: 60, sendAudio: true)).nativeTouch, "Native Touch: a device's change leaves it")
+}
+
 // Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;
 // named in the log's line both ways, kept by `validated`, reported to every device, and any device's to set, on or off, from
 // home or away, paired or not, as Virtual Display's off is; moving no other knob.
@@ -790,7 +800,7 @@ do {
           "a device's change never moves them, at home or away")
 }
 // Sill.app's defaults (HostConfig.app, which its HostSettings registers): the CLI's with the virtual
-// display and Send Audio on (Noah, 2026-10-27); the CLI keeps both off unless --virtual-display and
+// display and Send Audio on (Noah, 2026-10-27), and Native Touch (2026-12-26); the CLI keeps both off unless --virtual-display and
 // --audio.
 do {
     let app = HostConfig.app
@@ -798,12 +808,13 @@ do {
     check(!standard.sendAudio, "standard (the CLI): Send Audio off")
     check(app.virtualDisplay, "app (Sill.app): the virtual display on")
     check(app.sendAudio, "app (Sill.app): Send Audio on")
-    var sameButTheTwo = app
-    sameButTheTwo.virtualDisplay = standard.virtualDisplay
-    sameButTheTwo.sendAudio = standard.sendAudio
-    check(sameButTheTwo == standard, "app is standard but for the virtual display and Send Audio")
+    var sameButTheThree = app
+    sameButTheThree.virtualDisplay = standard.virtualDisplay
+    sameButTheThree.sendAudio = standard.sendAudio
+    sameButTheThree.nativeTouch = standard.nativeTouch
+    check(sameButTheThree == standard, "app is standard but for the virtual display, Send Audio and Native Touch")
     check(app.validated() == app, "app is valid as it is")
-    eq(standard.changes(to: app), "virtual display off → on, send audio off → on", "changes: the two knobs that differ")
+    eq(standard.changes(to: app), "virtual display off → on, send audio off → on, native touch off → on", "changes: the three knobs that differ")
 }
 
 // Send Audio after an update (issue #419): an update keeps what its user had. Coming from 0.5.x (the

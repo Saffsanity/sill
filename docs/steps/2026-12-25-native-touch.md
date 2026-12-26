@@ -56,6 +56,9 @@ it takes touches, which it never does: his first try in Sill, 2026-12-25, was tu
 
 ## Once Noah's trials pass
 
+(1 and 2 changed on 2026-12-26: the switch is in Settings, on, and Direct Touch is the start everywhere:
+docs/steps/2026-12-26-native-touch-next.md.)
+
 1. DONE 2026-12-25: the default (his word) is Native Touch where a Mac has it (`TouchMode.defaultWhereOffered`), with the
    check's line and its mutant turned round.
 2. The hidden switch: `NativeTouchPolicy.key` gives way to a switch in Settings › Streaming (its words and default are his).

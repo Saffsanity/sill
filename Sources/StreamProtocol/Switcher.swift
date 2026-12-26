@@ -311,7 +311,8 @@ public struct WindowList: Codable {
     /// 1, it can make a touchscreen for the display shown, for a device that asks; 2, the touchscreen is there, and that
     /// device's fingers may go as fingers. A device offers Native Touch in Touch Mode only while its Mac says this at all, and
     /// uses Direct Touch at anything but 2. Left out by every host before 2026-12-25, by one whose native touch is not turned
-    /// on (NativeTouchPolicy.key), and while the Mac is locked (LockPolicy.list). Set after the initializer, as `keyRepeat`.
+    /// on (the host's NativeTouchPolicy.offered), and while another user is on its screen (LockPolicy.list).
+    /// Set after the initializer, as `keyRepeat`.
     public var nativeTouch: Int?
 
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,

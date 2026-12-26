@@ -1,5 +1,30 @@
-**Native touch: the first touch after the picture's display changes is not lost, and Sill's launch no longer names another user (2026-12-26, branch `native-touch-next`, stacked on `native-touch` at 0e848e0a3, pull request #682).**
-Two mends of what docs/steps/2026-12-25-native-touch.md built. Its pull request waits for #682's merge; then main is its base.
+**Native Touch has its switch on the Mac, on by default, and whoever never chose a Touch Mode stays in Direct Touch; before that, the first touch after the picture's display changes is not lost, and Sill's launch no longer names another user (2026-12-26, branch `native-touch-next`, stacked on `native-touch` at 0e848e0a3, pull request #682).**
+What docs/steps/2026-12-25-native-touch.md left for after Noah's trials, and two mends of what it built. Its pull request waits
+for #682's merge; then main is its base.
+
+## The switch, the row and the start (Noah, 2026-12-26)
+
+His words, on the mockup's two questions: "For number 1, I agree with your suggestion of direct touch with native touch as a
+choice. I think anyone who's been using the app should default to whatever they were already using. For new users, it should
+default to default touch", and "Also on the Mac side, it should default to on for native touch."
+
+- **Settings › Streaming › Native Touch**, between Send audio and Use iPhone and iPad controllers (`HostConfig.nativeTouch`,
+  key `nativeTouch`): on in Sill for Mac, off in the CLI, which can make no touchscreen. At once, both ways: off takes the
+  fingers back, removes the touchscreen, and Touch Mode on the device goes back to two choices; on, a device says again
+  what it wants. Below it, where something is missing: Accessibility, Apple's approval (a build from source), or a macOS
+  before 27.3, where the switch is dimmed and reads off while what is saved stays for the day macOS is updated.
+- **Nothing is made until a device asks**, so on by default costs a Mac nobody uses it with one look at the display shown as
+  the source or the windows change.
+- **Offered only where it can ever be** (`NativeTouchPolicy.offered`: the switch, macOS 27.3, Apple's approval). With the
+  switch hidden, a Mac that had it on and could not said 0, and the device showed a third choice that never worked. On by
+  default that would be every Mac before 27.3, so those now leave `WindowList.nativeTouch` out, as every Mac before it. What
+  passes (Accessibility, a darkened screen, a turned display) is still 0. Nothing new on the wire.
+- **The hidden `SillNativeTouch` is gone**: what it said becomes the switch's at the first launch, once, and the key is
+  removed (`NativeTouchSettings.toSave`). `SillNativeTouchPointer` stays hidden, as it was.
+- **Settings › Permissions › Native Touch** from macOS 27.3 on, the switch on or off: the name of the list macOS keeps
+  Accessibility in there, the three steps while it is not allowed, and the button that opens it.
+- **Touch Mode**: a device that never chose is in Direct Touch with every Mac (`TouchMode.stored`; the first build made Native
+  Touch the start where it was offered). A choice stays. Native Touch is the first of the three.
 
 ## The launch's line
 
@@ -27,9 +52,15 @@ The Desktop's own steps, the Virtual Desktop made again and a turn already pushe
 
 ## Verified, and not
 
-`native-touch` 274 cases; its 89 patterns match (14 new mutants); the three changed host files typecheck; repo-rules,
-lock-policy, permission-rows, capture-scale, catalog-windows and window-restore pass. Queued
-for a quiet Mac: the 89 mutants, the release build, the loopback gate (Scripts/touch-check/live.py).
+Verified on 2026-12-26, one at a time while Noah streamed: `native-touch` 286 cases, `permission-rows` 76, `away-quality`,
+`pointer-presence`, `lock-policy` and repo-rules pass; every mutant's pattern matches (96, 51 and 183; 7, 9 and 5 more than
+before); the changed files of the host, Sill for Mac and the iOS app typecheck. Settings' section and the Permissions row,
+drawn off screen from SettingsPanes.swift's own code, are byte for byte the mockup Noah saw, in all eight pictures of it.
 
-Not verified: a real touchscreen. Where a whole tap waited, its landing and its lift reach macOS in the same moment; whether
-macOS then makes a click of them is Noah's to see (before this the tap was lost either way).
+Queued for a quiet Mac (next/quiet-queue, job native-touch-next): the release build, the loopback gate
+(Scripts/touch-check/live.py) and the three checks' mutants.
+
+Not verified: the hidden switch taken over in a real Sill for Mac's defaults (its rule is checked, the reading and removing
+are HostSettings' own code); the switch turned off and on with a device connected; a real touchscreen. Where a whole tap
+waited, its landing and its lift reach macOS in the same moment; whether macOS then makes a click of them is Noah's to see
+(before this the tap was lost either way).

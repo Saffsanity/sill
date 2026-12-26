@@ -306,6 +306,14 @@ package struct HostConfig: Equatable, Sendable {
     /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
     package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }
 
+    /// Native Touch (NativeTouchPolicy; docs/steps/2026-12-26-native-touch-next.md): a device whose Touch Mode is Native Touch
+    /// has its fingers reach this Mac's apps as touches. On in `app` (Noah, 2026-12-26: "Also on the Mac side, it should
+    /// default to on for native touch"), off in `standard`: only Sill.app can make a touchscreen. Nothing is made until a
+    /// device asks. The Mac's alone, as `shareFiles`: absent from StreamSettings, HostSettingsChange and DeviceSettings.
+    /// Applied at once (`StreamCoordinator.setTarget`): off removes the touchscreen, and the lists say nothing of it. Not a
+    /// parameter of `init`: set after it.
+    package var nativeTouch = false
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
@@ -364,7 +372,7 @@ package struct HostConfig: Equatable, Sendable {
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
-    /// the app's but for the virtual display and Send Audio (`app`). Virtual display off here: the CLI turns it on
+    /// the app's but for the virtual display, Send Audio and Native Touch (`app`). Virtual display off here: the CLI turns it on
     /// with --virtual-display, which runs the AppKit loop the display needs. Direct Wireless off in
     /// both (Noah, 2026-09-24): AWDL costs every Wi-Fi stream its steadiness, and a shared network needs
     /// none of it. Remote access and internet access off in both: only the Mac's own user widens
@@ -411,6 +419,7 @@ package struct HostConfig: Equatable, Sendable {
         // Send Audio on too (Noah, 2026-10-27: "Send Audio should be on by default"): a fresh Sill.app
         // sends the Mac's sound to its devices; the CLI's `--audio` still opts in. A saved key wins.
         c.sendAudio = true
+        c.nativeTouch = true
         return c
     }()
 
@@ -544,6 +553,7 @@ package struct HostConfig: Equatable, Sendable {
         if deviceControllers != new.deviceControllers {
             parts.append("device controllers \(onOff(deviceControllers)) → \(onOff(new.deviceControllers))")
         }
+        if nativeTouch != new.nativeTouch { parts.append("native touch \(onOff(nativeTouch)) → \(onOff(new.nativeTouch))") }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")

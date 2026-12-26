@@ -676,6 +676,9 @@ private struct StreamingPane: View {
             } footer: {
                 Footnote("Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded.")
             }
+            // Devices' fingers as touches (NativeTouchHub): at once, no restart; off removes the touchscreen.
+            NativeTouchSection(on: $settings.config.nativeTouch, macOSTakesIt: NativeTouchSettings.macOSTakesIt,
+                               canMake: PadEntitlement.present(), accessibility: model.permissions.accessibility)
             // Devices' game controllers (PadHub, docs/game-controller-plan.md), a beta: at once, no restart; off removes
             // every player.
             ControllersSection(on: $settings.config.deviceControllers, canMake: PadEntitlement.present(),
@@ -1155,10 +1158,9 @@ private struct PermissionsPane: View {
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
                 }
-                // AGENT-RULES rule 16: Native Touch, while its hidden switch is on (NativeTouchPolicy).
-                if NativeTouchSettings.on {
-                    NativeTouchRow(status: NativeTouchPermission.status(canMake: PadEntitlement.present(), macOSTakesIt: NativeTouchSettings.macOSTakesIt,
-                                                                        accessibility: permissions.accessibility)) {
+                // AGENT-RULES rule 16: Native Touch, on a macOS that has it.
+                if NativeTouchPermission.rowShown(macOSTakesIt: NativeTouchSettings.macOSTakesIt) {
+                    NativeTouchRow(canMake: PadEntitlement.present(), accessibility: permissions.accessibility) {
                         permissions.openPrivacyPane("Privacy_Accessibility")
                     }
                 }
@@ -1266,13 +1268,14 @@ struct ControllersRow: View {
 
 /// Native Touch's row (Settings › Permissions; AGENT-RULES rule 16) in the form of Game Controllers' (NativeTouchPermission).
 struct NativeTouchRow: View {
-    let status: NativeTouchPermission.Status
+    let canMake: Bool
+    let accessibility: Bool
     let open: () -> Void
 
     var body: some View {
         LabeledContent {
             HStack(spacing: 6) {
-                switch status {
+                switch NativeTouchPermission.status(canMake: canMake, accessibility: accessibility) {
                 case .allowed:
                     Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
@@ -1284,7 +1287,28 @@ struct NativeTouchRow: View {
             }
         } label: {
             Text(NativeTouchPermission.title)
-            Text(NativeTouchPermission.explanation)
+            Text(NativeTouchPermission.explanation(accessibility: accessibility))
+        }
+    }
+}
+
+/// Settings › Streaming's Native Touch: the switch, what is missing, and the footnote (NativeTouchPermission's words). Before
+/// macOS 27.3 the switch is dimmed and reads off, and what is saved stays.
+struct NativeTouchSection: View {
+    @Binding var on: Bool
+    let macOSTakesIt: Bool
+    let canMake: Bool
+    let accessibility: Bool
+
+    var body: some View {
+        Section {
+            Toggle(NativeTouchPermission.toggle, isOn: Binding(get: { NativeTouchPermission.switchOn(on, macOSTakesIt: macOSTakesIt) }, set: { on = $0 }))
+                .disabled(!macOSTakesIt)
+            if let line = NativeTouchPermission.line(on: on, macOSTakesIt: macOSTakesIt, canMake: canMake, accessibility: accessibility) {
+                if line.warns { Warning(line.words) } else { Text(line.words).foregroundStyle(.secondary) }
+            }
+        } footer: {
+            Footnote(NativeTouchPermission.footnote)
         }
     }
 }

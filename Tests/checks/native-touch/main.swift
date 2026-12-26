@@ -115,7 +115,7 @@ func why(_ change: (inout P.Mac) -> Void = { _ in }, shown: Bool = true, on t: P
     var m = good; change(&m)
     return P.why(m, shown: shown, target: t, refused: refused)
 }
-check(P.key == "SillNativeTouch" && P.Mac().on == false, "its hidden switch, off")
+check(P.Mac().on == false, "nothing before its switch is read")
 check(why() == nil, "all there: it can")
 check(why { $0.on = false } == .off, "off")
 for (v, no) in [((27, 2), P.No.oldMacOS), ((26, 9), .oldMacOS), ((27, 3), nil), ((27, 4), nil), ((28, 0), nil)] as [((Int, Int), P.No?)] { check(why { $0.macOS = v } == no, "macOS \(v)") }
@@ -133,6 +133,18 @@ check(why(on: turned) == nil, "a whole turn is none")
 check(why(refused: [uuidA]) == .refused && why(refused: [uuidB]) == nil, "refused for that display alone")
 check(why { $0.on = false; $0.entitled = false; $0.lock = .screenLocked } == .off && why({ $0.lock = .offConsole }, shown: false) == .otherUser && why({ $0.lock = .screenLocked }, shown: false) == .nothingShown, "the first reason said")
 for no in P.No.allCases where ![.off, .lockUnread, .otherUser, .nothingShown].contains(no) { check(no.words.contains("Direct Touch"), "\(no) says what devices use") }
+
+// Whether devices are offered it at all: their third choice under Touch Mode.
+check(P.offered(on: true, macOS: (27, 3), entitled: true) && P.offered(on: true, macOS: (28, 0), entitled: true), "the switch on, macOS 27.3 or later, Apple's approval: offered")
+check(!P.offered(on: false, macOS: (27, 3), entitled: true), "the switch off: devices hear nothing of it")
+check(!P.offered(on: true, macOS: (27, 2), entitled: true) && !P.offered(on: true, macOS: (26, 9), entitled: true), "an older macOS: nothing, though the switch is saved on")
+check(!P.offered(on: true, macOS: (27, 3), entitled: false), "a version of Sill without Apple's approval: nothing")
+// The hidden switch of the test builds, taken over once.
+typealias S = NativeTouchSettings
+check(S.formerKey == "SillNativeTouch" && S.pointerKey == "SillNativeTouchPointer", "the hidden switch's key, forgotten; the pointer's stays")
+check(S.toSave(former: true, saved: nil) == true && S.toSave(former: false, saved: nil) == false, "what the hidden switch said becomes the switch's")
+check(S.toSave(former: nil, saved: nil) == nil, "never set: nothing saved, so the default counts")
+check(S.toSave(former: false, saved: true) == nil && S.toSave(former: true, saved: false) == nil, "the switch in Settings wins")
 
 // MARK: Where a finger lands
 
@@ -210,7 +222,11 @@ e = s.update(shown: true, target: target(uuidB))
 check(e.contains(.make(target(uuidB))) && said(e) == [1], "another display is another question")
 var off = good; off.on = false
 _ = s.update(off); _ = s.update(shown: true, target: target())
-check(s.update(good).contains(.make(target())), "turned off and on: asked afresh")
+check(s.asking.isEmpty, "off: no device asks any more")
+check(s.update(good) == [.say(1)] && s.asks(true, A) == [.make(target())], "turned off and on: a device asks again, and macOS is asked afresh")
+s = ready(); e = s.update(off)
+check(e == [.remove, .line("Native Touch: off."), .say(0)] && s.asks(false, A).isEmpty && s.update(good) == [.say(1)], "turned off while it is used: removed; on again, not made before a device asks")
+s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target(uuidB))
 check(s.made(target(uuidB), taken: true, at: 1).isEmpty, "an answer about a display no longer shown is no answer")
 s = ready(); var again = target(); again.displayID = 8
 check(s.update(shown: true, target: again) == [.remove, .make(again), .say(1)], "the same label on another display (Sill's own, made again): another touchscreen")
@@ -413,11 +429,10 @@ check(reports(e) == [[R(id: 1, x: 0.4, y: 0.4, state: .lifted)]] && s.down.isEmp
 
 // MARK: Touch Mode
 
-check(TouchMode.defaultWhereOffered == .native, "the default is Native Touch where a Mac has it (Noah's lock screen test, 2026-12-25)")
 check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.native, .direct, .trackpad], "a third choice only with a Mac that has it, the first")
 check(TouchMode.stored("native") == .direct && TouchMode.stored("native", mac: 0) == .native, "Native Touch only with a Mac that has it")
-check(TouchMode.stored(nil) == .direct && TouchMode.stored(nil, mac: 2) == TouchMode.defaultWhereOffered && TouchMode.stored("", mac: 2) == TouchMode.defaultWhereOffered, "nothing chosen")
-check(TouchMode.stored("direct", mac: 2) == .direct && TouchMode.stored("trackpad", mac: 2) == .trackpad && TouchMode.stored("junk", mac: 2) == .direct, "what was chosen stays")
+for mac in [nil, 0, 1, 2] { check(TouchMode.stored(nil, mac: mac) == .direct && TouchMode.stored("", mac: mac) == .direct, "never chosen: Direct Touch, also where the Mac has Native Touch (Noah, 2026-12-26)") }
+check(TouchMode.stored("native", mac: 2) == .native && TouchMode.stored("direct", mac: 2) == .direct && TouchMode.stored("trackpad", mac: 2) == .trackpad && TouchMode.stored("junk", mac: 2) == .direct, "what was chosen stays")
 
 print(failures == 0 ? "ok   native-touch: \(checks) checks" : "FAIL native-touch: \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

@@ -15,7 +15,7 @@ final class NativeTouchHub: @unchecked Sendable {
     private var state = NativeTouchState()
     private let screen: VirtualTouchscreen
     private var timer: DispatchSourceTimer?
-    /// Its switch as a test host has it, else nil: the Mac's own (NativeTouchPolicy.key).
+    /// Its switch as a test host has it, else nil: the Mac's own (HostConfig.nativeTouch).
     let testHook: String?
     var onSay: ((Int) -> Void)?
 
