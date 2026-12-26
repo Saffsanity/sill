@@ -878,8 +878,8 @@ private struct VirtualDisplayPane: View {
 /// place (Noah, 2026-12-15), and the footnote after the section's own says it (DesktopPick.macFootnote); the setting stays,
 /// unseen, for devices on Sill 0.7.x. Under the switch, Remove it when no device shows it (HostConfig
 /// .virtualDesktopOnlyWhileShown, off by default: it stays while its device is connected; Noah, 2026-12-24) and the wait,
-/// Keep it after your device disconnects, or with that switch on after no device shows it (.virtualDesktopWait: 5 seconds
-/// by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after the last device leaves, both
+/// Keep it after your device disconnects, or with that switch on after no device shows it (.virtualDesktopWait: 30 seconds
+/// by default, or 5; Noah, 2026-11-29 and 2026-12-26), in the form of Settings › Devices' Stay dark after the last device leaves, both
 /// disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen and what it counts from.
 struct VirtualDesktopSection: View {
     @Binding var on: Bool

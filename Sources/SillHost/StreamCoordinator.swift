@@ -367,7 +367,7 @@ package final class StreamCoordinator {
     // default): the last of the Desktop's stops, Sill's Desktop display (SillDisplays' `.desktop`, the same identity as a
     // Mac with no screen's: one display in two roles), made when a device shows its stop, kept while a device that showed it
     // is connected (or, with HostConfig.virtualDesktopOnlyWhileShown, while shown) and its grace after
-    // (HostConfig.virtualDesktopWait: 5 s, or 30), its windows moved to the main display as it goes and back as it
+    // (HostConfig.virtualDesktopWait: 30 s in Sill.app, or 5), its windows moved to the main display as it goes and back as it
     // returns. `lookAtVirtualDesktop` asks its rule.
     /// When it exists (VirtualDesktopLife): told of every make and removal of the Desktop's display, either role.
     private var desktopLife: VirtualDesktopLife

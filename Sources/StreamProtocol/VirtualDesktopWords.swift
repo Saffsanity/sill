@@ -92,7 +92,7 @@ public enum VirtualDesktopWords {
     public static let onlyShownMacSwitch = "Remove it when no device shows it"
     public static let onlyShownMacNote = "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else."
     /// The wait's picker under the switches (HostConfig.virtualDesktopWait; Noah, 2026-11-29: "a choice in Settings of 5 or
-    /// 30 seconds, with 5 as the default"), in the form of Settings › Devices' Stay dark after the last device leaves: it says
+    /// 30 seconds"; 30 by default since 2026-12-26), in the form of Settings › Devices' Stay dark after the last device leaves: it says
     /// what the wait counts from (`onlyShown`, as macFootnote's). The Mac's alone: a device's panel shows no wait.
     public static func waitMacPicker(onlyShown: Bool) -> String {
         onlyShown ? "Keep it after no device shows it" : "Keep it after your device disconnects"
@@ -109,8 +109,8 @@ public enum VirtualDesktopWords {
     public static let withoutAccessibility = "Without Accessibility, windows left on it go where macOS puts them"
 
     /// "Showing on iPad mini: 1218 × 800, 60 Hz" (Settings › Displays' status), or while it exists and no device shows it
-    /// "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 5 seconds" (`seconds`: the wait in force), or
-    /// with `onlyShown` "…, until no device has shown it for 5 seconds".
+    /// "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 30 seconds" (`seconds`: the wait in force), or
+    /// with `onlyShown` "…, until no device has shown it for 30 seconds".
     public static func status(widthPt: Int, heightPt: Int, hz: Int, device: String?, shown: Bool, seconds: Int, onlyShown: Bool) -> String {
         let size = "\(widthPt) × \(heightPt), \(hz) Hz"
         if shown { return device.map { "Showing on \($0): \(size)" } ?? "Showing: \(size)" }

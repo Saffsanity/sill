@@ -4,7 +4,7 @@ import Foundation
 /// what the coordinator sees in, make, keep or remove out. Noah, 2026-11-11 and 11-12: off by default, "only while a
 /// device shows it, plus 30 s", windows left on it moved to the main display and back (DesktopWindowLedger); and
 /// 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the default" (HostConfig.virtualDesktopWait, the
-/// grace). Noah, 2026-12-24, revised the first of these: it stays for as long as a device that showed it is connected ("Otherwise,
+/// grace; Sill.app's is 30 since 2026-12-26). Noah, 2026-12-24, revised the first of these: it stays for as long as a device that showed it is connected ("Otherwise,
 /// you just get random stuff warping to your desktop 30 seconds later"), and the rule of 2026-11-11 is a switch, off by default
 /// (HostConfig.virtualDesktopOnlyWhileShown; `stays` is its opposite).
 /// Sill's display for the Desktop is one display in two roles (plan §1, SillDisplays' `.desktop`):

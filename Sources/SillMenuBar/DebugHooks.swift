@@ -1132,9 +1132,9 @@ enum DebugHooks {
     /// that this Mac's encoder takes only scaled (its note); and one an iPad mini gets scaled.
     /// (Open apps on the Virtual Desktop's row, 2026-11-29, is gone since Bring Windows to the Desktop, a device's own
     /// switch, took its place on 2026-12-15: its `apps-off` sample with it; the section's footnote says the new switch.)
-    /// Remove it when no device shows it (2026-12-24, off by default) and the wait (2026-11-29) under them: 5 seconds in each
-    /// (its default), disabled while it is off; and 30 seconds while it is made and kept, the footnote and the status saying
-    /// 30 (`kept-30`), and what they say with the switch on (`kept-only-shown`).
+    /// Remove it when no device shows it (2026-12-24, off by default) and the wait (2026-11-29) under them: 30 seconds in each
+    /// (its default since 2026-12-26), disabled while it is off; and 5 seconds while it is made and kept, the footnote and the
+    /// status saying 5 (`kept-5`), and what they say with the switch on (`kept-only-shown`).
     static func virtualDesktopSamples() -> [(name: String, on: Bool, onlyShown: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
                                             status: HostStatusSnapshot, accessibility: Bool, known: [VirtualDesktopBudget.Device],
                                             draft: (width: String, height: String, retina: Bool, hz: String)?)] {
@@ -1169,23 +1169,23 @@ enum DebugHooks {
         hdrShowing.hdr = HDRState(running: "pq")
         hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
-            ("hdr-sdr", true, false, .short, "device", 0, hdrOff, true, [], nil),
-            ("hdr-hdr", true, false, .short, "device", 0, hdrShowing, true, [], nil),
-            ("off", false, false, .short, "device", 0, available, true, [], nil),
-            ("on", true, false, .short, "device", 0, available, true, [], nil),
-            ("on-5k", true, false, .short, "2560x1440@2", 60, available, true, [], nil),
-            ("showing", true, false, .short, "device", 0, showing, true, [], nil),
-            ("kept", true, false, .short, "device", 0, kept, true, [], nil),
-            ("kept-30", true, false, .long, "device", 0, kept, true, [], nil),
-            ("kept-only-shown", true, true, .short, "device", 0, kept, true, [], nil),
-            ("noaccessibility", true, false, .short, "device", 0, available, false, [], nil),
-            ("norecording", true, false, .short, "device", 0, noRecording, true, [], nil),
-            ("guard", true, false, .short, "device", 0, held, true, [], nil),
-            ("custom-empty", true, false, .short, "device", 0, available, true, [], ("", "", true, "")),
-            ("custom-within", true, false, .short, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
-            ("custom-over", true, false, .short, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
-            ("custom-encoder", true, false, .short, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
-            ("custom-scaled", true, false, .short, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
+            ("hdr-sdr", true, false, .long, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hdr", true, false, .long, "device", 0, hdrShowing, true, [], nil),
+            ("off", false, false, .long, "device", 0, available, true, [], nil),
+            ("on", true, false, .long, "device", 0, available, true, [], nil),
+            ("on-5k", true, false, .long, "2560x1440@2", 60, available, true, [], nil),
+            ("showing", true, false, .long, "device", 0, showing, true, [], nil),
+            ("kept", true, false, .long, "device", 0, kept, true, [], nil),
+            ("kept-5", true, false, .short, "device", 0, kept, true, [], nil),
+            ("kept-only-shown", true, true, .long, "device", 0, kept, true, [], nil),
+            ("noaccessibility", true, false, .long, "device", 0, available, false, [], nil),
+            ("norecording", true, false, .long, "device", 0, noRecording, true, [], nil),
+            ("guard", true, false, .long, "device", 0, held, true, [], nil),
+            ("custom-empty", true, false, .long, "device", 0, available, true, [], ("", "", true, "")),
+            ("custom-within", true, false, .long, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
+            ("custom-over", true, false, .long, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
+            ("custom-encoder", true, false, .long, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
+            ("custom-scaled", true, false, .long, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
         ]
     }
 

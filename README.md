@@ -147,8 +147,8 @@ Sill has layouts of its own.
   Start on the Virtual Desktop there to connect straight to it. It takes
   your device's size and refreshes as fast as its screen (120 Hz or 60), follows
   it as it turns, stays while your device is connected so the windows on it
-  don't move, and goes 5 seconds after it disconnects (or, with Remove it when
-  no device shows it, 5 seconds after you look at something else). An app you open from Apps while you're
+  don't move, and goes 30 seconds after it disconnects (or, with Remove it when
+  no device shows it, 30 seconds after you look at something else). An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
   A Mac with no working screen, such as a MacBook with its lid closed or a Mac
   mini with no monitor, gets a display of Sill's own when a device shows the

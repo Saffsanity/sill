@@ -2083,7 +2083,7 @@ qs.exists = true
 qs.shown = false
 check(quick.look(qs, at: 5) == .keep(until: 8) && quick.look(qs, at: 8) == .remove(.grace), "a 3 s grace: kept 3 s, then removed")
 // Settings' wait (HostConfig.virtualDesktopWait; Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the
-// default"): a device that steps away and back around the 5 seconds, the spacing that now matters more, and the wait
+// default"; 30 in Sill.app since 2026-12-26): a device that steps away and back around the 5 seconds, the spacing that now matters more, and the wait
 // changed while the Virtual Desktop lingers (it counts from the same last show).
 var five = Life(grace: 5)
 var fs = asked
@@ -2222,8 +2222,10 @@ check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", sh
       "the status while a device shows it, as the plan words it")
 check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30, onlyShown: true)
       == "1218 × 800, 60 Hz, for iPad mini, until no device has shown it for 30 seconds", "…made and kept, no device showing it, with Remove it when no device shows it")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30, onlyShown: false)
+      == "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 30 seconds", "…and as it is by default (Noah, 2026-12-24 and 2026-12-26)")
 check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 5, onlyShown: false)
-      == "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 5 seconds", "…and as it is by default (Noah, 2026-12-24)")
+      == "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 5 seconds", "…and with 5 seconds chosen")
 check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: nil, shown: false, seconds: 5, onlyShown: true)
       == "1218 × 800, 60 Hz, until no device has shown it for 5 seconds", "…with Settings' 5 s: the wait in force")
 check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true, seconds: 30, onlyShown: true) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
@@ -2242,7 +2244,9 @@ check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(s
       && Words.pickersFootnote.contains("Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop."), "Settings › Displays' switch and footnotes")
 check(Words.macFootnote(seconds: 5, onlyShown: false).contains("and stays until that device disconnects. Windows you leave on it move to your main screen 5 seconds after that, and go back")
       && !Words.macFootnote(seconds: 5, onlyShown: false).contains("30") && !Words.macFootnote(seconds: 5, onlyShown: false).contains("only while")
-      && Words.macFootnote(seconds: 5, onlyShown: true).contains("5 seconds after no device shows it"), "the footnote says the wait in force (Settings' 5 s by default) and what it counts from")
+      && Words.macFootnote(seconds: 5, onlyShown: true).contains("5 seconds after no device shows it")
+      && Words.macFootnote(seconds: 30, onlyShown: false).contains("stays until that device disconnects. Windows you leave on it move to your main screen 30 seconds after that"),
+      "the footnote says the wait in force (30 s by default, 5 chosen) and what it counts from")
 check(Words.waitMacPicker(onlyShown: true) == "Keep it after no device shows it" && Words.waitMacPicker(onlyShown: false) == "Keep it after your device disconnects",
       "Settings › Displays' wait, in the form of Stay dark after the last device leaves")
 check(Words.onlyShownMacSwitch == "Remove it when no device shows it"

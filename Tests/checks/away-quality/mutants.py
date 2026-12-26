@@ -282,7 +282,7 @@ MUTANTS = [
     ("AQ-F5 a device's dropped", H + "DeviceSettings.swift", "        ok.fillPicture = c.fillPicture\n", ""),
     ("AQ-F6 a device's laid over nothing", H + "DeviceSettings.swift", "        if let v = change.fillPicture { c.fillPicture = v }\n", ""),
     ("AQ-F7 a device's laid over Virtual Display", H + "DeviceSettings.swift", "        if let v = change.fillPicture { c.fillPicture = v }\n", "        if let v = change.fillPicture { c.fillPicture = v; c.virtualDisplay = v }\n"),
-    # The Virtual Desktop's wait (2026-11-29; HostConfig.virtualDesktopWait): 5 s by default, the Mac's alone.
+    # The Virtual Desktop's wait (2026-11-29; HostConfig.virtualDesktopWait): 30 s in Sill.app (2026-12-26), 5 s in the CLI, the Mac's alone.
     ("AQ-W1 standard keeps the Virtual Desktop 30 s", H + "HostConfig.swift", "                                             virtualDesktopWait: .short,\n",
      "                                             virtualDesktopWait: .long,\n"),
     ("AQ-W2 the wait's change unnamed", H + "HostConfig.swift", "        if virtualDesktopWait != new.virtualDesktopWait {\n", "        if false {\n"),
@@ -297,6 +297,7 @@ MUTANTS = [
      "        if let v = change.sendAudio { c.sendAudio = v }\n        c.virtualDesktopWait = .long\n"),
     ("AQ-W8 a device's Virtual Desktop sets the wait", H + "DeviceSettings.swift", "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }\n",
      "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v; c.virtualDesktopWait = v ? .short : .long }\n"),
+    ("AQ-W9 Sill.app keeps the Virtual Desktop 5 s", H + "HostConfig.swift", "        c.virtualDesktopWait = .long\n        return c\n", "        return c\n"),
     # Remove it when no device shows it (2026-12-24; HostConfig.virtualDesktopOnlyWhileShown): off by default, the Mac's alone.
     ("AQ-V1 the old rule by default", H + "HostConfig.swift", "package var virtualDesktopOnlyWhileShown = false", "package var virtualDesktopOnlyWhileShown = true"),
     ("AQ-V2 its change unnamed", H + "HostConfig.swift", "        if virtualDesktopOnlyWhileShown != new.virtualDesktopOnlyWhileShown {\n", "        if false {\n"),

@@ -209,10 +209,12 @@ package struct HostConfig: Equatable, Sendable {
     /// restart of the pipeline (absent from `restartNeeded`).
     package var virtualDesktopApps: Bool
     /// How long the Virtual Desktop stays once the devices that showed it are gone, or, with `virtualDesktopOnlyWhileShown`,
-    /// once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it after…): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through
-    /// which a step away and back, or a connection that drops and comes back, finds it and its windows still there). Noah,
-    /// 2026-11-29, after his Mac's screens dimmed at its removal 30 s after his iPad stepped off it ("Why does it wait 30
-    /// seconds? Could it be faster?"): "a choice in Settings of 5 or 30 seconds, with 5 as the default". The Mac's alone,
+    /// once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it after…): 5 s (`short`) or 30 s (`long`,
+    /// through which a connection that drops and comes back finds it and its windows still there). Noah, 2026-11-29, after his
+    /// Mac's screens dimmed at its removal 30 s after his iPad stepped off it: "a choice in Settings of 5 or 30 seconds, with
+    /// 5 as the default"; 2026-12-26, now that it stays while its device is connected: not gone "unless the app disconnects
+    /// for … 30 seconds". So `app` has 30 s, for both rules (one value, one picker), and a wait somebody saved is kept;
+    /// `standard` keeps 5 s, or the CLI's removal line would say another number. The Mac's alone,
     /// like `darkenWait`: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and
     /// `restartNeeded`; a device's sentences about the Virtual Desktop name no wait. Applied at once (`StreamCoordinator.adopt`:
     /// the rule looks again with it). The spacing (VirtualDesktopLife: 3 s between changes, ten a minute) stays either way.
@@ -373,7 +375,7 @@ package struct HostConfig: Equatable, Sendable {
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
-    /// the app's but for the virtual display and Send Audio (`app`). Virtual display off here: the CLI turns it on
+    /// the app's but for the virtual display, Send Audio and the Virtual Desktop's wait (`app`). Virtual display off here: the CLI turns it on
     /// with --virtual-display, which runs the AppKit loop the display needs. Direct Wireless off in
     /// both (Noah, 2026-09-24): AWDL costs every Wi-Fi stream its steadiness, and a shared network needs
     /// none of it. Remote access and internet access off in both: only the Mac's own user widens
@@ -420,6 +422,8 @@ package struct HostConfig: Equatable, Sendable {
         // Send Audio on too (Noah, 2026-10-27: "Send Audio should be on by default"): a fresh Sill.app
         // sends the Mac's sound to its devices; the CLI's `--audio` still opts in. A saved key wins.
         c.sendAudio = true
+        // The Virtual Desktop kept 30 s once its devices are gone (Noah, 2026-12-26). A saved key wins.
+        c.virtualDesktopWait = .long
         return c
     }()
 

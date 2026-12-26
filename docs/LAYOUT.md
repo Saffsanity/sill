@@ -691,7 +691,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device shows it (HostConfig.virtualDesktopOnlyWhileShown), only while one does; a new size taken as one shows it anew,
   `Refit`; the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
   it is never removed for that, the main place is given back, `handBack`, `handsBackAtMake`, `staysInstead`, #576, #535;
-  its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
+  its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s; Sill.app's 30, the CLI's 5), set again when it changes;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP),
   `MainDisplay` (#576, #535, 2026-12-21: why macOS makes Sill's display the main one, from WindowServer's log; `plan`,
   the Mac's screens back where they were before the make and Sill's display beside them, kept by macOS only when that is
@@ -1166,7 +1166,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   loopback), `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
   value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Remove it when no
   device shows it (off by default, 2026-12-24), Keep it after your device disconnects, or with that on after no device
-  shows it (5 or 30 seconds, 2026-11-29; both greyed while off), Resolution and
+  shows it (30 seconds, or 5; both greyed while off), Resolution and
   Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
   pixels, Retina, a rate of 24 to 120 Hz, refused with VirtualDesktopBudget's sentence over the largest budget among
   the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the

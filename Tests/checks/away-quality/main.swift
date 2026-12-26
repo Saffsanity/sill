@@ -393,13 +393,13 @@ do {
     check(back == standard, "they move no other knob")
 }
 
-// The Virtual Desktop's wait (Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the default";
-// HostConfig.virtualDesktopWait, Settings › Displays' Keep it after no device shows it), the Mac's alone like the dark's: 5 s
-// in `standard` and `app`, the two waits' seconds, named in the log's line both ways, kept by `validated`, set by a HostConfig
+// The Virtual Desktop's wait (Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds"; HostConfig.virtualDesktopWait,
+// Settings › Displays' Keep it after your device disconnects), the Mac's alone like the dark's: 30 s in `app` (Noah,
+// 2026-12-26), 5 s in `standard` (the CLI's lines as they were), the two waits' seconds, named in the log's line both ways, kept by `validated`, set by a HostConfig
 // made with it, never moved by a device's change at home or away, and moving no other knob.
 do {
-    check(standard.virtualDesktopWait == .short && HostConfig.app.virtualDesktopWait == .short,
-          "standard and app: the Virtual Desktop kept 5 s after no device shows it")
+    check(HostConfig.app.virtualDesktopWait == .long && standard.virtualDesktopWait == .short,
+          "app (Sill.app): the Virtual Desktop kept 30 s once its devices are gone; standard (the CLI): 5 s")
     eq(HostConfig.VirtualDesktopWait.allCases.map(\.rawValue), [5, 30], "the two waits, in seconds (the CLI's --virtual-desktop-wait=5|30, the saved value)")
     eq(HostConfig.VirtualDesktopWait.allCases.map(\.seconds), [5.0, 30.0], "and as the rule's seconds")
     var long = standard
@@ -813,7 +813,7 @@ do {
           "a device's change never moves them, at home or away")
 }
 // Sill.app's defaults (HostConfig.app, which its HostSettings registers): the CLI's with the virtual
-// display and Send Audio on (Noah, 2026-10-27); the CLI keeps both off unless --virtual-display and
+// display and Send Audio on (Noah, 2026-10-27) and the Virtual Desktop's wait 30 s (2026-12-26); the CLI keeps both off unless --virtual-display and
 // --audio.
 do {
     let app = HostConfig.app
@@ -821,12 +821,13 @@ do {
     check(!standard.sendAudio, "standard (the CLI): Send Audio off")
     check(app.virtualDisplay, "app (Sill.app): the virtual display on")
     check(app.sendAudio, "app (Sill.app): Send Audio on")
-    var sameButTheTwo = app
-    sameButTheTwo.virtualDisplay = standard.virtualDisplay
-    sameButTheTwo.sendAudio = standard.sendAudio
-    check(sameButTheTwo == standard, "app is standard but for the virtual display and Send Audio")
+    var sameButTheThree = app
+    sameButTheThree.virtualDisplay = standard.virtualDisplay
+    sameButTheThree.sendAudio = standard.sendAudio
+    sameButTheThree.virtualDesktopWait = standard.virtualDesktopWait
+    check(sameButTheThree == standard, "app is standard but for the virtual display, Send Audio and the Virtual Desktop's wait")
     check(app.validated() == app, "app is valid as it is")
-    eq(standard.changes(to: app), "virtual display off → on, send audio off → on", "changes: the two knobs that differ")
+    eq(standard.changes(to: app), "virtual display off → on, send audio off → on, virtual desktop kept after no device shows it 5 → 30 s", "changes: the three knobs that differ")
 }
 
 // Send Audio after an update (issue #419): an update keeps what its user had. Coming from 0.5.x (the

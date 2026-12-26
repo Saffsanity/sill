@@ -250,8 +250,8 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--hdr=") }) {
 
 // `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once its devices are gone (or no device shows
 // it, with the flag above), for this run
-// (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
-// after your device disconnects; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
+// (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default (Sill.app's is 30 s since 2026-12-26: Settings ›
+// Displays, Keep it after your device disconnects), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
 // doesn't know is ignored with one line. Without it the wait is 5 s.
 if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--virtual-desktop-wait") }) {
     let value = raw.hasPrefix("--virtual-desktop-wait=") ? Int(raw.dropFirst("--virtual-desktop-wait=".count)) : nil

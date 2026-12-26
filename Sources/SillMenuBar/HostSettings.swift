@@ -369,9 +369,9 @@ final class HostSettings {
             Key.unlockByDevices: base.unlockByDevices,
             // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
             Key.deviceControllers: base.deviceControllers,
-            // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
-            // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
-            // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
+            // Kept 30 s once its devices are gone (or 5), unlike the CLI (Noah, 2026-12-26; 5 s from 2026-11-29 until then).
+            // Seconds, as saved: a value that is neither reads as 30. Saved only when its picker changes, so a Mac whose user
+            // never touched it goes to 30, and one whose user picked a wait keeps it.
             Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
             // Off, like the CLI (Noah, 2026-12-24): it stays while a device that showed it is connected.
             Key.virtualDesktopOnlyWhileShown: base.virtualDesktopOnlyWhileShown,
