@@ -22,13 +22,17 @@ func say(_ s: String) { print(s); fflush(stdout) }
 
 let key = Curve25519.Signing.PrivateKey()
 let otherKey = Curve25519.Signing.PrivateKey()
+/// Made for this run and dropped, as every key here.
+@available(macOS 26, *)
+enum QuantumTestKeys { static let mine = try! MLDSA65.PrivateKey(), other = try! MLDSA65.PrivateKey() }
 let publicKey = key.publicKey.rawRepresentation.base64EncodedString()
 let testTrust = P.Trust(signer: "identifier \"me.saffer.sill.updater-test\"", notarized: false, bundleName: "UpdTest.app", executable: "UpdTest",
                         identifier: "me.saffer.sill.updater-test", teamID: nil, stapledTicket: false, hardenedRuntime: true,
                         runningRequirement: false, entitlements: [], updateKeys: [publicKey])
 func endpoints(asset: String) -> P.Endpoints {
     P.Endpoints(latestRelease: URL(string: base + "/repos/test/releases/latest")!, apiOrigins: [base], downloadPrefix: base + "/download/",
-                assetName: asset, manifestName: asset + ".manifest", stopName: asset + ".stop", redirectOrigins: [base], redirectPathPrefix: "/assets/",
+                assetName: asset, manifestName: asset + ".manifest", stopName: asset + ".stop",
+                quantumName: asset + ".manifest-pq", redirectOrigins: [base], redirectPathPrefix: "/assets/",
                 maxRedirects: 3, minAssetBytes: 1024, maxAssetBytes: 64 << 20)
 }
 let testEndpoints = endpoints(asset: "UpdTest.zip")
@@ -62,6 +66,8 @@ struct Release {
     /// release, signed with a key the Sill doesn't know, or not a stop at all; or naming its version in another
     /// form ("v1.1.0" for v1.1: the third security pass's N10 l).
     var stop: StopKind?
+    /// The manifest's post-quantum signature beside it (docs/post-quantum-plan.md, step 5).
+    var quantum: QuantumKind?
     /// GitHub's `published_at` (nil: none in the answer), and the answers' Date header (nil: the stand-in's clock;
     /// "": none; else these words): the third security pass's AU1 and CL1.
     var publishedAt: String? = "2026-11-12T08:00:00Z"
@@ -69,6 +75,7 @@ struct Release {
     /// GitHub's id of the release object (nil: none in the answer): the fourth security pass's AU2.
     var releaseID: Int? = 248_311_004
 }
+enum QuantumKind { case this, otherKey, otherManifest, garbage }
 enum StopKind { case this, otherRelease, otherKey, garbage, sameVersionOtherText }
 func publish(_ r: Release) {
     let fm = FileManager.default
@@ -95,6 +102,13 @@ func publish(_ r: Release) {
     if r.withManifest {
         list.append(["name": manifestName, "size": manifest.utf8.count, "state": "uploaded",
                      "browser_download_url": "\(base)/download/\(r.tag)/\(manifestName)"])
+    }
+    if #available(macOS 26, *), let kind = r.quantum {
+        let name = r.asset + ".manifest-pq", signer = kind == .otherKey ? QuantumTestKeys.other : QuantumTestKeys.mine
+        let text = M.quantumText(manifest: Data((kind == .otherManifest ? manifest + " " : manifest).utf8), signedAt: Date(), keyID: M.keyID(signer.publicKey.rawRepresentation))
+        let doc = kind == .garbage ? "not a signature\n" : M.document(signedText: text, signature: try! signer.signature(for: Data(text.utf8)))
+        try! Data(doc.utf8).write(to: assets.appendingPathComponent(name))
+        list.append(["name": name, "size": doc.utf8.count, "state": "uploaded", "browser_download_url": "\(base)/download/\(r.tag)/\(name)"])
     }
     if let kind = r.stop {
         let stopName = r.asset + ".stop"
@@ -343,6 +357,33 @@ if let s = o.staging { UpdateInstaller.remove(s) }
 o = await installs("a redirect to the asset host", { var r = v11; r.modes = ["UpdTest.zip": "redirect-same", "UpdTest.zip.manifest": "redirect-same"]; return r }())
 o = await installs("no digest from GitHub (the manifest's alone)", { var r = v11; r.apiDigest = .some(nil); return r }())
 o = await installs("a bundle held for the path across the swap (Bundle.main)", v11, holdBundle: true)
+
+// A Sill with a post-quantum key (docs/post-quantum-plan.md, step 5): both signatures, or nothing. The Sill of every other case
+// here has none, and takes the same releases whatever lies beside them.
+if #available(macOS 26, *) {
+    say("== the post-quantum signature")
+    var trust = testTrust
+    trust.quantumKeys = [QuantumTestKeys.mine.publicKey.rawRepresentation.base64EncodedString()]
+    let sill = UpdateInstaller(trust: trust, endpoints: testEndpoints, userAgent: "Sill/test")
+    func looks(_ kind: QuantumKind?, modes: [String: String] = [:], with installer: UpdateInstaller) async -> P.Failure? {
+        var r = v11; r.quantum = kind; r.modes = modes
+        publish(r)
+        switch await installer.prepare(offeredTag: "v1.1", running: SillVersion("1.0")!, cancel: UpdateInstaller.Cancel()) {
+        case .failure(let f): return f
+        case .success(let p):
+            let id = M.keyID(QuantumTestKeys.mine.publicKey.rawRepresentation)
+            check(p.release.quantumKeyID == (installer === sill ? id : nil), "pq: the key that signed it, only where one is asked for")
+            return nil
+        }
+    }
+    check(await looks(.this, with: sill) == nil, "pq: both signatures hold")
+    check(await looks(.this, modes: ["UpdTest.zip.manifest-pq": "redirect-same"], with: sill) == nil, "pq: over a redirect to the asset host")
+    check(await looks(nil, with: sill) == .notQuantumSigned, "pq: without the file, refused")
+    if case .quantum(.unknownKey)? = await looks(.otherKey, with: sill) {} else { check(false, "pq: another key's, refused") }
+    check(await looks(.otherManifest, with: sill) == .quantum(.otherManifest), "pq: another manifest's, refused")
+    check(await looks(.garbage, with: sill) == .quantum(.format("first")), "pq: no signature at all, refused")
+    for kind in [nil, .this, .otherKey, .garbage] as [QuantumKind?] { check(await looks(kind, with: installer) == nil, "pq: a Sill without the key takes the release as before") }
+}
 
 say("== refused: the release and its manifest")
 await refused("missing manifest", { var r = v11; r.withManifest = false; return r }()) { $0 == .notSigned }

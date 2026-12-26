@@ -418,6 +418,24 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       publish it (part 2), though no Sill installs it through Update Now: the audit checks every release from
       the lowest version you signed, so leaving it unsigned would leave the versions between it and the next
       signed one checked by their manifests alone (the fifth security pass's N12 b).
+- [ ] The post-quantum update key (docs/post-quantum-plan.md, step 5; macOS 26 or later; optional, whenever Noah wants it). While
+      `releaseQuantumKeys` is empty nothing changes for anybody. In Terminal.app, never a terminal inside the Claude app:
+      1. `Scripts/sign-update.sh --install-signer` from the commit you read (the signer's folder is locked: unlock it first, and
+         lock it again after). The first signing after this change needs it anyway, key or no key: the recorded trust now has the
+         line `releaseQuantumKeys`, `quantumKeys` and the file's name.
+      2. `Scripts/sign-update.sh --new-pq-key`: makes an ML-DSA-65 key, keeps its seed in the login keychain (service
+         `me.saffer.sill.update-signing`, account `ml-dsa-65`, not synchronizable) and prints the public key (2,604 characters on
+         one line) and its key ID.
+      3. One copy off the Mac, as for the first key: `security find-generic-password -s me.saffer.sill.update-signing -a
+         ml-dsa-65 -w`, Allow, never Always Allow; 44 characters.
+      4. The public key into `Sources/SillMenuBar/UpdateManifest.swift`, `releaseQuantumKeys` (one line, a commit of its own):
+         that part is public, and an agent can do it. `Tests/checks/update-install` checks that it is usable. Then
+         `--install-signer` again from that commit.
+      5. From the first release that carries it on, `sign-update.sh v<version>` signs with both keys under one Touch ID and uploads
+         `Sill.zip.manifest-pq`, then `Sill.zip.manifest`; without the key it signs nothing.
+      Every Sill that carries the key, on macOS 26 or later, then installs only releases signed with both. So never publish a later
+      release without the file; and if the key is lost, the way out is the first key's: a release installed by hand once, with a new
+      key or none.
 - Rotation: a release carries both keys and is signed with the old one (`--install-signer` from it first:
       the trust then lists both); the next is signed with the new one; a later one drops the old. Lost: releases go out without a manifest (Update Now doesn't show;
       Open Release Page… as before) until one carrying a new key is installed by hand once (say so in its

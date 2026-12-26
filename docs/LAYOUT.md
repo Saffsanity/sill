@@ -1240,7 +1240,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   update key, ID dbbd6d58, in his login keychain; the nightly key, ID 3e6d90f4, a secret of the GitHub
   environment `nightly`), so builds from then on show Update Now, Automatically update Sill and Use
   nightly builds, and Sill 0.6.2 is the first release that has them; the tests' key, `testKeySeed`, which anyone
-  can make and no Sill trusts; pure), `UpdateArchive` (Sill's own zip
+  can make and no Sill trusts; and the post-quantum signature of a manifest, `Quantum` (`Sill.zip.manifest-pq`, ML-DSA-65), asked
+  for only once `releaseQuantumKeys` has a key, which it has not; pure), `UpdateArchive` (Sill's own zip
   reader and inflate; pure), `UpdateAutoPolicy` (Automatically update Sill and Use
   nightly builds: when it begins; the cooling-off, 48 hours from this Sill's first sight
   of the verified manifest (never from its signed line) on this Mac's clock and on GitHub's

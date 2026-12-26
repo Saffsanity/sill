@@ -1701,7 +1701,7 @@ do {
     check(P.menuItem(.idle, offered: v062, running: v062, available: false, refusal: nil, runningBuild: 1471).subtitle == "You have nightly 0.6.2 (1471); opens its download page",
           "…where it opens the page too")
     // The app's sources: every read of the release and every check of the app says whether this Sill is a nightly.
-    check(installerText.contains("switch Policy.releaseToInstall(body.data, offeredTag: offeredTag, running: running, endpoints: endpoints, overNightly: runningIsNightly) {"),
+    check(installerText.contains("switch Policy.releaseToInstall(body.data, offeredTag: offeredTag, running: running, endpoints: endpoints, overNightly: runningIsNightly,\n                                       quantum: quantum) {"),
           "prepare reads GitHub's answer as a nightly or a release does")
     check(after("if let f = Policy.manifestMatches(m, release: release, endpoints: endpoints) { return .failure(f) }",
                 "guard Policy.isNewer(m.version, build: Int(m.build), than: running, runningBuild: runningBuild, byBuild: false,\n                                 overNightly: runningIsNightly) else { return .failure(.releaseNotNewer) }\n            manifest = m",
@@ -1733,6 +1733,93 @@ do {
     check(text("StatusItemController.swift").contains("runningBuild: install.runningBuild)") && updater.contains("runningBuild: runningIsNightly ? runningBuild : nil)"),
           "the menu and the pane are told when this Sill is a nightly")
 }
+
+// MARK: The post-quantum signature (docs/post-quantum-plan.md, step 5)
+
+// The key list: one literal, each key usable; none in this build, so nothing of it is asked for.
+check(text("UpdateManifest.swift").contains("static let releaseQuantumKeys: [String] = ["), "pq: the key list is one literal")
+check(P.Trust.release.quantumKeys == M.releaseQuantumKeys, "pq: the trust's keys are the compiled-in ones")
+for k in M.releaseQuantumKeys { check(M.usableQuantumKey(k) != nil, "pq: a compiled-in key is not usable") }
+check(P.Endpoints.github.quantumName == "Sill.zip.manifest-pq" && P.Endpoints.nightly.quantumName == nil, "pq: the file's name, releases alone")
+check(P.quantumNeed(keys: [], supported: true) == .none && P.quantumNeed(keys: [], supported: false) == .none, "pq: no key, nothing asked")
+check(P.quantumNeed(keys: ["k"], supported: true) == .required && P.quantumNeed(keys: ["k"], supported: false) == .cannotCheck, "pq: with a key, required where macOS can check it")
+let pqURL = "https://github.com/Saffsanity/sill/releases/download/v0.4.0/Sill.zip.manifest-pq"
+check(P.assetURL(tag: "v0.4.0", name: "Sill.zip.manifest-pq", endpoints: gh)?.absoluteString == pqURL
+      && P.assetURL(tag: "nightly", name: "Sill.zip.manifest-pq", endpoints: P.Endpoints.nightly) == nil, "pq: its URL, built by Sill")
+let bothAssets = [asset("Sill.zip", zipURL), asset("Sill.zip.manifest", manURL, size: 700, digest: nil)]
+func needing(_ assets: [[String: Any]], _ need: P.QuantumNeed) -> Result<P.Release, P.Failure> {
+    P.releaseToInstall(body(assets: assets), offeredTag: "v0.4.0", running: v030, endpoints: gh, quantum: need)
+}
+check(failure(needing(bothAssets, .required)) == .notQuantumSigned, "pq: a release without the file, to a Sill that needs it: refused, so leaving it out gets nobody past")
+for need in [P.QuantumNeed.none, .cannotCheck] {
+    if case .success(let r) = needing(bothAssets, need) { check(r.quantum == nil, "pq: \(need): none read") } else { check(false, "pq: \(need): the release as before") }
+    if case .success(let r) = needing(bothAssets + [asset("Sill.zip.manifest-pq", "https://evil.example/x", size: 1 << 30)], need) {
+        check(r.quantum == nil, "pq: \(need): whatever the file is, it is not looked at")
+    } else { check(false, "pq: \(need): an odd file changes nothing") }
+}
+if case .success(let r) = needing(bothAssets + [asset("Sill.zip.manifest-pq", pqURL, size: 4600, digest: nil)], .required) {
+    check(r.quantum == P.Asset(name: "Sill.zip.manifest-pq", url: u(pqURL), size: 4600, digest: nil) && r.quantumKeyID == nil, "pq: the file, as it will be fetched")
+} else { check(false, "pq: a release with it") }
+for (bad, why) in [(asset("Sill.zip.manifest-pq", pqURL, size: 8193, digest: nil), "size"), (asset("Sill.zip.manifest-pq", "https://evil.example/Sill.zip.manifest-pq", size: 4600), "URL")] {
+    check(failure(needing(bothAssets + [bad], .required)) == .releaseUnreadable("Sill.zip.manifest-pq\u{2019}s \(why)"), "pq: its \(why)")
+}
+
+// The words: apart from the Ed25519 key's, and the log's.
+check(P.line(.notQuantumSigned, running: v030, offered: v040, keptAt: nil) == "Sill 0.4 isn\u{2019}t signed with Sill\u{2019}s post-quantum update key yet, so it can\u{2019}t be installed from here. Try again later, or open its release page.", "pq line: not signed")
+for (p, why) in [(M.Problem.badSignature, "the release\u{2019}s signature with Sill\u{2019}s post-quantum update key isn\u{2019}t valid"), (.otherManifest, "the release\u{2019}s signature with Sill\u{2019}s post-quantum update key isn\u{2019}t valid"),
+                 (.unknownKey("1a2b3c4d"), "the release is signed with a post-quantum update key this Sill doesn\u{2019}t know"), (.badKey, "this Sill has no usable post-quantum update key"),
+                 (.format("key"), "the release\u{2019}s signature with Sill\u{2019}s post-quantum update key can\u{2019}t be read"), (.quantumTooLarge, "the release\u{2019}s signature with Sill\u{2019}s post-quantum update key can\u{2019}t be read")] {
+    check(P.line(.quantum(p), running: v030, offered: v040, keptAt: nil) == "Couldn\u{2019}t update: \(why). Sill 0.3 is unchanged.", "pq line: \(p)")
+    check(P.logText(.quantum(p)) == "the manifest\u{2019}s post-quantum signature: \(p.text)", "pq log: \(p)")
+}
+
+// The file and its signature, with keys made here (macOS 26 or later has ML-DSA).
+if #available(macOS 26, *) {
+    let pq = try! MLDSA65.PrivateKey(), pqOther = try! MLDSA65.PrivateKey()
+    func pub(_ k: MLDSA65.PrivateKey) -> String { k.publicKey.rawRepresentation.base64EncodedString() }
+    let manifestBytes = Data("Sill update 1\nany bytes: only their SHA-256 is signed\n".utf8), at = M.date("2026-12-30T09:00:00Z")!
+    func file(_ k: MLDSA65.PrivateKey, of m: Data = manifestBytes, id: String? = nil) -> String {
+        let t = M.quantumText(manifest: m, signedAt: at, keyID: id ?? M.keyID(k.publicKey.rawRepresentation))
+        return M.document(signedText: t, signature: try! k.signature(for: Data(t.utf8)))
+    }
+    func judged(_ f: String, of m: Data = manifestBytes, keys: [String]) -> Result<M.Quantum, M.Problem> { M.verifyQuantum(Data(f.utf8), of: m, keys: keys) }
+    func problem(_ r: Result<M.Quantum, M.Problem>) -> M.Problem? { if case .failure(let p) = r { return p }; return nil }
+    let good = file(pq), id = M.keyID(pq.publicKey.rawRepresentation)
+    check(M.checksQuantum && good.utf8.count < M.Quantum.maxBytes && good.utf8.count > M.maxBytes, "pq: the file is \(good.utf8.count) bytes, too many for a line in the manifest")
+    let digest = SHA256.hash(data: manifestBytes).map { String(format: "%02x", $0) }.joined()
+    if case .success(let q) = judged(good, keys: [pub(pq)]) { check(q == M.Quantum(manifestSHA256: digest, signedAt: at, keyID: id), "pq: what it says") } else { check(false, "pq: a good one holds") }
+    if case .success(let q) = judged(good, keys: [pub(pqOther), pub(pq)]) { check(q.keyID == id, "pq: one of two keys (a rotation)") } else { check(false, "pq: one of two keys") }
+    check(good.hasPrefix("Sill update pq 1\nmanifest-sha256 \(digest)\nsigned 2026-12-30T09:00:00Z\nkey \(id)\nsignature "), "pq: the form, byte for byte")
+    check(problem(judged(good, keys: [])) == .noKey, "pq: no key")
+    check(problem(judged(good, keys: [pub(pqOther)])) == .unknownKey(id), "pq: another key")
+    check(problem(judged(good, keys: [pub(pq), "AAAA"])) == .badKey, "pq: a key that is none beside a good one: none is trusted")
+    check(problem(judged(file(pqOther, id: id), keys: [pub(pq)])) == .badSignature, "pq: another key's signature under this one's name")
+    check(problem(judged(good, of: manifestBytes + Data("x".utf8), keys: [pub(pq)])) == .otherManifest, "pq: another manifest's signature (an older release's put beside this one)")
+    check(problem(judged(good.replacingOccurrences(of: "09:00:00", with: "09:00:01"), keys: [pub(pq)])) == .badSignature, "pq: a changed line")
+    check(problem(judged(good.replacingOccurrences(of: digest, with: String(repeating: "0", count: 64)), keys: [pub(pq)])) == .badSignature, "pq: a changed SHA-256")
+    for (what, f, p) in [("a line more", good + "x\n", M.Problem.format("first")), ("no last newline", String(good.dropLast()), .notText), ("a release's first line", good.replacingOccurrences(of: "update pq 1", with: "update 1"), .format("first")),
+                         ("a SHA-256 of capitals", good.replacingOccurrences(of: digest, with: digest.uppercased()), .format("manifest-sha256")), ("no date", good.replacingOccurrences(of: "2026-12-30T", with: "2026-02-30T"), .format("signed")),
+                         ("a short key ID", good.replacingOccurrences(of: "key \(id)", with: "key 1a2b"), .format("key")), ("half a signature", String(good.prefix(good.count - 2000)) + "\n", .format("signature")),
+                         ("not ASCII", good.replacingOccurrences(of: "Sill", with: "S\u{ed}ll"), .notText), ("nothing", "", .notText)] as [(String, String, M.Problem)] {
+        check(problem(judged(f, keys: [pub(pq)])) == p, "pq: \(what): \(String(describing: problem(judged(f, keys: [pub(pq)]))))")
+    }
+    check(problem(judged(good + String(repeating: "x", count: 8192), keys: [pub(pq)])) == .quantumTooLarge, "pq: past 8 KB")
+    check(M.usableQuantumKey(pub(pq)) == pq.publicKey.rawRepresentation && M.usableQuantumKey(String(pub(pq).dropLast(4))) == nil && M.usableQuantumKey(pub(pq) + "\n") == nil && M.usableQuantumKey("") == nil,
+          "pq: a usable key is 1952 bytes in base64, nothing else")
+    // Neither file stands for the other, whichever key signed it.
+    if case .success = M.verify(Data(good.utf8), keys: M.releaseKeys) { check(false, "pq: never read as a manifest") }
+    if case .success = M.verifyStop(Data(good.utf8), keys: M.releaseKeys) { check(false, "pq: never read as a stop") }
+} else {
+    check(!M.checksQuantum, "pq: no ML-DSA before macOS 26")
+}
+// The order in `prepare`: after the Ed25519 signature and the manifest's own checks, over the bytes that were read, before the
+// stop and any download; and both have to hold.
+let installerSource = text("UpdateInstaller.swift")
+check(installerSource.contains("let quantum = Policy.quantumNeed(keys: trust.quantumKeys, supported: UpdateManifest.checksQuantum)"), "pq: needed by the trust's keys")
+check(installerSource.contains("switch UpdateManifest.verifyQuantum(quantumBody.data, of: manifestBody.data, keys: trust.quantumKeys) {\n            case .failure(let p): return .failure(.quantum(p))"), "pq: over the manifest's own bytes, and a wrong one ends it")
+check(after("switch UpdateManifest.verify(manifestBody.data, keys: keys, channel: .release)", "UpdateManifest.verifyQuantum(", in: installerSource)
+      && after("UpdateManifest.verifyQuantum(", "if let stopAsset = release.stop", in: installerSource), "pq: after the first key's, before the stop")
+check(installerSource.contains("guard let asset = release.quantum else { return .failure(.notQuantumSigned) }"), "pq: without it, refused")
 
 print("update-install: \(checks - failures) of \(checks) checks passed")
 exit(failures == 0 ? 0 : 1)
