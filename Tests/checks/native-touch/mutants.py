@@ -112,6 +112,9 @@ MUTANTS = [
     # Touch Mode
     ("Native Touch where nothing was chosen", T, "guard let raw, !raw.isEmpty else { return .direct }", "guard let raw, !raw.isEmpty else { return offersNative(mac) ? .native : .direct }"),
     ("a third choice with every Mac", T, "offersNative(mac) ? allCases : [.direct, .trackpad]", "allCases"),
+    ("Native Touch the first choice", T, "    case direct\n    case native\n    case trackpad\n", "    case native\n    case direct\n    case trackpad\n"),
+    ("Native Touch the last choice", T, "    case direct\n    case native\n    case trackpad\n", "    case direct\n    case trackpad\n    case native\n"),
+    ("Trackpad before Direct Touch", T, "offersNative(mac) ? allCases : [.direct, .trackpad]", "offersNative(mac) ? allCases : [.trackpad, .direct]"),
     ("Native Touch with a Mac that has none", T, "return mode == .native && !offersNative(mac) ? .direct : mode", "return mode"),
     ("a stray value is Native Touch", T, "TouchMode(rawValue: raw) ?? .direct\n        return", "TouchMode(rawValue: raw) ?? .native\n        return"),
 ]

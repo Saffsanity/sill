@@ -2465,7 +2465,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Native Touch: `NativeTouchStroke` (pure: a stroke's fingers as
   kind 57 says them, and when they go; `Tests/checks/native-touch`), Touch Mode's third choice (`TouchMode.native`,
-  PointerPresence.swift), the first of the three, only with a Mac that says it has it; Direct Touch until one is chosen. Game controllers (docs/game-controller-plan.md §6):
+  PointerPresence.swift), listed after Direct Touch and before Trackpad, only with a Mac that says it has it; Direct Touch, the first, until one is chosen. Game controllers (docs/game-controller-plan.md §6):
   `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
   while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
