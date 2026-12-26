@@ -100,6 +100,9 @@ struct SetupScreen: View {
     let client: StreamClient
     /// From Settings: no Welcome, no Find your Mac, each page on what is so now, Done on the last.
     let again: Bool
+    /// What the window keeps free at its foot (the home bar's), where the screen it stands in ignores that edge and so reports
+    /// none: over the stream (StreamScreen's `insets`, as Settings' pane has it). Else 0: this screen reads it itself.
+    let bottomInset: CGFloat
     /// It is over; `done`, by the last page's own button.
     let over: (_ done: Bool) -> Void
 
@@ -131,9 +134,10 @@ struct SetupScreen: View {
     @ScaledMetric(relativeTo: .largeTitle) private var titleScale: CGFloat = 1
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
-    init(client: StreamClient, again: Bool, over: @escaping (_ done: Bool) -> Void) {
+    init(client: StreamClient, again: Bool, bottomInset: CGFloat = 0, over: @escaping (_ done: Bool) -> Void) {
         self.client = client
         self.again = again
+        self.bottomInset = bottomInset
         self.over = over
         let defaults = UserDefaults.standard
         var picks = SetupPicks(touch: defaults.string(forKey: TouchMode.defaultsKey), mac: again ? client.hostNativeTouch : nil,
@@ -166,7 +170,7 @@ struct SetupScreen: View {
             let e = geo.safeAreaInsets
             let size = CGSize(width: geo.size.width + e.leading + e.trailing, height: geo.size.height + e.top + e.bottom)
             let posture = DuoPosture.read(geo, duoEnvironment)
-            let l = SetupLayout(size: size, safe: .init(top: e.top, leading: e.leading, bottom: e.bottom, trailing: e.trailing),
+            let l = SetupLayout(size: size, safe: .init(top: e.top, leading: e.leading, bottom: max(e.bottom, bottomInset), trailing: e.trailing),
                                 pose: posture.pose(size), fold: posture.fold?.offsetBy(dx: e.leading, dy: e.top), pad: pad, padSideways: padSideways(size))
             ZStack(alignment: .topLeading) {
                 SetupGround(hue: hue, page: look.page, sideways: l.kind == .book || l.kind == .side,

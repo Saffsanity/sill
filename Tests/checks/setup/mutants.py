@@ -48,6 +48,8 @@ RULES = [
     ("the row left out of Settings", H, "                tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)\n", ""),
     ("the stream takes its touches", W, " && !settingsOpen && !setupAgain)", " && !settingsOpen)"),
     ("keys go to the Mac under it", W, "client.inputPaused = on || tourCard != nil", "client.inputPaused = tourCard != nil"),
+    ("its buttons ten points lower over the stream", W, "setupLayer(bottomInset: insets.bottom)", "setupLayer(bottomInset: 0)"),
+    ("what it is told of the home bar unused", S, "bottom: max(e.bottom, bottomInset), trailing", "bottom: e.bottom, trailing"),
     ("it ends on the stream", W, "        showSetup(false)\n        openSettings(at: .tour)", "        showSetup(false)"),
 ]
 P, C, L, D = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift", "iOSClient/SetupDevice.swift"
@@ -110,6 +112,7 @@ CODE = [
     ("Native Touch's sentence not as Noah wrote it", C, "Apple’s limited touchscreen APIs", "Apple’s touchscreen APIs"),
     ("Native Touch first", C, "[.direct, .native, .trackpad]", "[.native, .direct, .trackpad]"),
     ("this iPhone on an iPad", C, "You hear what you stream on this \\(device).", "You hear what you stream on this iPhone."),
+    ("iOS asks on an iPad", C, 'device == "iPad" ? "iPadOS" : "iOS"', '"iOS"'),
     ("Continue on the last page from Settings", C, 'return again && last ? "Done" : "Continue"', 'return "Continue"'),
     ("Done on every page from Settings", C, "return again && last ?", "return again ?"),
     ("Mute turned round", C, "        muted\n            ? Choice", "        !muted\n            ? Choice"),
@@ -145,6 +148,7 @@ CODE = [
     ("short words at the foot", L, "if words <= room - split { return (max(0, split - splitGap), split + (room - split - words) / 2) }", ""),
     ("the laptop pose's words over its fold when longer", L, "if pose == .laptop {", "if false {"),
     ("the Duo open upright halved for good", L, "if pose == .laptop {", "if true {"),
+    ("the buttons lower than the mockup's over the home bar", L, "max(14, safe.bottom - 4)", "max(14, safe.bottom - 14)"),
     ("the names alone and nothing said of the picked one", L, "var note: Bool { self != .least }", "var note: Bool { sentences }"),
     ("larger text loses its sentences", L, "static let scrolls: [Fit] = [.full, .snug]", "static let scrolls: [Fit] = [.full, .snug, .brief]"),
     ("the sentence lost with the cards'", C, 'whole ? sentence + " " + note : note', "note"),
