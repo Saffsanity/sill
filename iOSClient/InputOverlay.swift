@@ -361,10 +361,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         if composition.isComposing { layoutCompositionLabel() }
     }
 
-    /// Moved up with the picture so a text field shows over the keyboard (TextFieldInView), this view's first rows lie over
-    /// the bar, unseen: a touch there is not this view's (TextFieldLift.takesTouch), so the bar's buttons answer it.
+    /// How far the picture's pane is moved up so a text field shows over the keyboard (TextFieldInView); nil upright, where
+    /// it never is. This view's first rows lie over the bar then, unseen: a touch there is not this view's
+    /// (TextFieldLift.takesTouch), so the bar's buttons answer it.
+    var movedPane: TextFieldLift.Moved?
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard TextFieldLift.takesTouch(at: point.y, lifted: TextFieldLift.moved.points) else { return false }
+        if let movedPane, !movedPane.takesTouch(at: point.y) { return false }
         return super.point(inside: point, with: event)
     }
 
@@ -3377,6 +3379,16 @@ final class KeyboardGhostProbe: NSObject {
 }
 #endif
 
+private struct MovedPaneKey: EnvironmentKey { static let defaultValue: TextFieldLift.Moved? = nil }
+
+extension EnvironmentValues {
+    /// How far the pane a view is in is moved up over the keyboard (TextFieldInView gives its own); nil in a layout that never moves.
+    var movedPane: TextFieldLift.Moved? {
+        get { self[MovedPaneKey.self] }
+        set { self[MovedPaneKey.self] = newValue }
+    }
+}
+
 struct InputOverlay: UIViewRepresentable {
     let videoSize: CGSize
     let send: (InputEvent) -> Void
@@ -3438,6 +3450,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch
+        uiView.movedPane = context.environment.movedPane
         // Called straight from a UIKit text-input callback, never from inside a SwiftUI update,
         // so writing the binding here needs no hop.
         uiView.onModifiersConsumed = onModifiersConsumed

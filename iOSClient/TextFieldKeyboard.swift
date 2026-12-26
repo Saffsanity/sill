@@ -174,26 +174,18 @@ enum TextFieldLift {
     /// while the picture was up, and the touch went to the Mac at a place nobody saw (Noah, 2026-12-25).
     static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }
 
-    /// Whose pane is moved, and how far: one stream screen's at a time. A pane that goes takes only its own move with it,
-    /// so a layout that comes as another goes (a turn) keeps what it said, whichever is told first.
-    struct Moved: Equatable {
-        private var pane: UUID?
-        /// How far up, in points: 0 while nothing is moved.
+    /// How far one pane is moved up now. `TextFieldInView` has one for its own pane and says it here; the views in that pane
+    /// that take touches (the picture's input view, Trackpad mode's pad over it, the touch controller's sink) are handed it
+    /// and ask it where UIKit asks them. One a pane, never one for the app: an iPad can show two of Sill's windows, and one's
+    /// picture moved up must not take the first rows of the other's, nor the other's layout put them back over this one's bar.
+    /// Main thread.
+    final class Moved {
+        /// How far up, in points: 0 while the pane is where it belongs.
         private(set) var points: Double = 0
 
-        mutating func moved(_ pane: UUID, by points: Double) {
-            self.pane = pane
-            self.points = max(0, points)
-        }
+        func up(by points: Double) { self.points = max(0, points) }
 
-        mutating func gone(_ pane: UUID) {
-            guard self.pane == pane else { return }
-            self.pane = nil
-            points = 0
-        }
+        /// Whether a touch `y` points down a view of this pane is that view's own.
+        func takesTouch(at y: Double) -> Bool { TextFieldLift.takesTouch(at: y, lifted: points) }
     }
-
-    /// The pane moved now, as `TextFieldInView` says it, for the views in it that take touches (the picture's input view,
-    /// Trackpad mode's pad over it, the touch controller's sink): UIKit asks each where a touch lands. Main thread.
-    static var moved = Moved()
 }

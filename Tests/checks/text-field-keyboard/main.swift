@@ -323,21 +323,19 @@ check(duo == 82 + 540 + L.clearance - 428 && duo > 82, "there the picture goes u
 check(!L.takesTouch(at: 41 - (82 - duo), lifted: duo), "the bar's Keyboard button, 41 points down the screen, is not the picture's then")
 check(!L.takesTouch(at: 78 - (82 - duo), lifted: duo), "nor the margin between the bar and the picture")
 check(L.takesTouch(at: 100 - (82 - duo), lifted: duo), "and a touch 18 points into the pane is, at the row drawn there")
-var moved = L.Moved()
-let sideways = UUID(), next = UUID()
-check(moved.points == 0, "no pane is moved before one says so")
-moved.moved(sideways, by: 216)
-check(moved.points == 216, "a pane says how far it moved")
-moved.gone(next)
-check(moved.points == 216, "another pane going leaves that")
-moved.moved(sideways, by: 0)
-check(moved.points == 0, "the keyboard gone: back")
-moved.moved(sideways, by: 216); moved.gone(sideways)
-check(moved.points == 0, "a pane that goes takes its move with it (a turn upright)")
-moved.moved(sideways, by: 216); moved.moved(next, by: 120); moved.gone(sideways)
-check(moved.points == 120, "a layout that came before the old one went keeps what it said")
-moved.moved(next, by: -5)
-check(moved.points == 0, "never down")
+let mine = L.Moved(), other = L.Moved()       // two of Sill's windows on an iPad, a pane each
+check(mine.points == 0 && mine.takesTouch(at: 0), "no pane is moved before it says so")
+mine.up(by: 216)
+check(mine.points == 216 && !mine.takesTouch(at: 215) && mine.takesTouch(at: 216), "a pane moved up keeps the rows that still show, no more")
+check(other.points == 0 && other.takesTouch(at: 0) && other.takesTouch(at: 100), "another window's picture, not moved, keeps its first rows")
+other.up(by: 0)
+check(!mine.takesTouch(at: 100), "nor does the other's layout, as it comes, put the picture back over the first one's bar")
+other.up(by: 120)
+check(mine.points == 216 && other.points == 120, "each by its own move")
+mine.up(by: 0)
+check(mine.takesTouch(at: 0) && !other.takesTouch(at: 100), "the keyboard gone: back, and the other as it was")
+mine.up(by: -5)
+check(mine.points == 0, "never down")
 
 // MARK: - What the Mac is told
 
@@ -384,13 +382,17 @@ check(client.contains("hello.textFocus = TextFocus.generation") && client.contai
 check(client.contains("textFocusStopped = false\n        updateTextFocusAsk()"), "a new connection is told of a switch that is off")
 check(screen.contains(".modifier(TextFieldInView(overlay.textFields))") && link.contains(".offset(y: -lift)"), "the picture and the input view move together, on its side alone")
 check(panel.contains(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }"), "the switch tells the Mac at once")
-check(link.contains(".onChange(of: lift, initial: true) { _, now in TextFieldLift.moved.moved(id, by: now) }")
-      && link.contains(".onDisappear { TextFieldLift.moved.gone(id) }"), "the moved pane says how far, at every change, and that it went")
-let asks = "TextFieldLift.takesTouch(at: point.y, lifted: TextFieldLift.moved.points)"
-check(proxy.contains("        guard \(asks) else { return false }\n        return super.point(inside: point, with: event)"),
-      "the picture's input view takes no touch in the rows that left the pane")
-check(text("TrackpadView.swift").contains("        if overPicture, !\(asks) { return false }"), "nor Trackpad mode's pad over the picture")
-check(text("TouchPadView.swift").contains("            \(asks) && super.point(inside: point, with: event)"), "nor the touch controller's sink")
+check(link.contains("@State private var moved = TextFieldLift.Moved()") && link.contains(".environment(\\.movedPane, moved)\n            .offset(y: -lift)")
+      && link.contains(".onChange(of: lift, initial: true) { _, now in moved.up(by: now) }"), "each pane says how far it moved, at every change, to the views in it alone")
+let padFile = text("TrackpadView.swift"), sinkFile = text("TouchPadView.swift")
+let asks = "        if let movedPane, !movedPane.takesTouch(at: point.y) { return false }"
+check(proxy.contains(asks + "\n        return super.point(inside: point, with: event)") && proxy.contains("        uiView.movedPane = context.environment.movedPane\n"),
+      "the picture's input view takes no touch in the rows that left its pane")
+check(padFile.contains(asks) && padFile.contains("        uiView.movedPane = overPicture ? context.environment.movedPane : nil\n"), "nor Trackpad mode's pad over the picture")
+check(sinkFile.contains("            movedPane?.takesTouch(at: point.y) != false && super.point(inside: point, with: event)")
+      && sinkFile.contains("{ view.movedPane = context.environment.movedPane }"), "nor the touch controller's sink")
+check(![link, proxy, padFile, sinkFile, text("TextFieldKeyboard.swift")].contains { $0.contains("static var moved") || $0.contains("TextFieldLift.moved") },
+      "no one move for the whole app: an iPad can show two windows")
 
 print("\(passes) checks passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

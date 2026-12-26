@@ -29,8 +29,8 @@ On main since Keyboard for Text Fields (off by default); upright the picture doe
 ## The change
 
 - `TextFieldLift.takesTouch(at:lifted:)` (pure): a view moved up with the picture takes a touch only where it still shows.
-  `TextFieldLift.Moved` (pure) keeps whose pane is moved and how far, `TextFieldLift.moved` is the app's one, and
-  `TextFieldInView` writes it at every change of its move and as its pane goes.
+  `TextFieldLift.Moved` (pure) keeps how far one pane is moved; `TextFieldInView` has one for its own pane, writes it at every
+  change and hands it to the views in the pane (`\.movedPane`). Upright there is none.
 - `InputOverlayView`, `TrackpadSurface` over the picture and `PictureTouchSink.Sink` ask it in `point(inside:with:)`: a touch
   in the rows that left the pane is not theirs, and goes to what is drawn there: the bar's buttons, or nothing in the margin.
 - No switch: nothing a person would want the other way.
@@ -60,3 +60,10 @@ the new rule is, so by reading it still builds).
 
 A cold simulator: the first launch after a boot found the Duo still closed (its window 466 points wide), so the cases file
 begins with a launch that only warms it up, and asks its hit tests 4 s in with the photo at 7.
+
+**2026-12-26, a review of this branch: one move for the whole app, where an iPad can show two of Sill's windows.** As first
+written `TextFieldLift.moved` was one static for every window. Asked as the views ask it (f5b86d5e2's own rule): with window A's
+picture up 230 points, a touch 100 points down window B's picture was nobody's, though B had not moved, in B's sideways and
+upright layouts alike; and when B's layout came after that (a turn, a resize, a new window) it wrote 0, so A's bar went dead
+again. Now each pane has its own (above). The check has both cases with two panes, the wiring as text, and that no such static
+comes back; T3 to T6 are new for it.
