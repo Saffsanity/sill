@@ -1156,7 +1156,7 @@ final class InputInjector {
         print("""
         Input needs Accessibility permission, and it is not granted yet: CGEvents will be \
         dropped silently until it is.
-        System Settings › Privacy & Security › Accessibility, then enable \(launchingAppName()) \
+        \(AccessibilityPlace.current.path), then enable \(launchingAppName()) \
         (the app this host was launched from — Terminal, iTerm, or the Claude app's terminal — \
         not SillHost itself). Restart the host afterwards.
         """)
@@ -1170,7 +1170,7 @@ final class InputInjector {
         guard now - Self.lastReminder > 30 else { return }
         Self.lastReminder = now
         print("Input is arriving but Accessibility is still off: enable \(Self.launchingAppName()) "
-              + "in System Settings › Privacy & Security › Accessibility.")
+              + "in \(AccessibilityPlace.current.path).")
     }
 
     /// The parent process, which is the app the permission actually attaches to. Launched by

@@ -96,5 +96,12 @@ idle = [n for n in getters if n not in drawn]
 rule(len(getters) >= 60 and not idle, f"every row's getter is drawn by control(_:) ({len(getters)})",
      f"{', '.join(idle) or 'too few getters'}: a getter no setting draws")
 
+# Touch Mode's choices and what it is set to are the connected Mac's (Native Touch only with one that has it): asked without the
+# Mac, the row offers it everywhere and says Direct Touch beside a picture that takes touches natively.
+panel = "\n".join(lines)
+unasked = [w for w in ("TouchMode.allCases", "TouchMode.stored(touchModeRaw)", "TouchMode.footnote(mac: mac, device: device)") if w in panel]
+rule(not unasked and "TouchMode.choices(mac: client.hostNativeTouch)" in panel, "Touch Mode's row, its value, its choices and its note are this Mac's",
+     f"{', '.join(unasked) or 'no choices(mac:)'}: use touchMode, TouchMode.choices(mac:) and footnote(…, native:)")
+
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

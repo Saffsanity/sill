@@ -57,3 +57,10 @@ follow your finger."
 - Proved with the harness's finger, the page's old sums and the new (cover on its side, the row 13 pt over the page's foot, 1 pt up, a rest,
   88 pt up in two): old, the row up to 136 pt from the finger and not one place up; new, 0.0 pt and two places up. 0.0 in every case on the
   Duo (13), an iPad mini (2) and an iPhone (1), but where the finger goes past the list's end.
+
+**Main merged in again, with native touch (2026-12-26).** Touch Mode's choices depend on the Mac since #682 (`TouchMode.choices(mac:)`), and its row, its
+value, its choices and its note in words are written apart here. git settled only part of it: four places stayed as they were, and compile, so the row
+would have offered Native Touch with a Mac that has none and Favorites and the search would have said Direct Touch beside it. All four ask the Mac now;
+`rules.py` has a rule for it (mutants R4, R5).
+Mended with it: a menu opened at one of its settings scrolled every page to that setting, by an identity that the setting's row in Favorites
+has as well, so the first page moved along. The row in the menu has its own now (`Landing.Place`; check line, mutant F9; not seen on a device).

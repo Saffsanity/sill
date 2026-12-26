@@ -297,6 +297,8 @@ let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "i
 let found = source(3, "iOSClient/SettingsSearchView.swift")
 check("the sources read", panel.count > 50_000 && views.count > 10_000 && found.count > 5_000)
 check("what the first rows' note says of frames is found as Frame Rate's", panel.contains("filter { $0.contains(\" fps\") == (setting == .frameRate) }"))
+check("a menu opened at a setting goes to that row alone, not to the one of the same name in Favorites", panel.contains(".id(Landing.Place(setting: setting))")
+      && panel.components(separatedBy: "reader.scrollTo(landing.place, anchor: Self.landingAnchor)").count == 3 && !panel.contains("scrollTo(landing.setting"))
 check("the newest favorite followed as it is added", panel.contains(".onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("Add a Favorite kept whole over the keyboard as it comes up with the menu", panel.contains("if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
