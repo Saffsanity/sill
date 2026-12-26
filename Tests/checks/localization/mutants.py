@@ -40,6 +40,18 @@ def entry(path, key, value):
     return change
 
 
+def twice(path, key):
+    """The catalog's entry `key` written a second time, as a merge of two branches that both added it leaves it."""
+    def change(base):
+        full = os.path.join(base, path)
+        with open(full, encoding="utf-8") as f:
+            source = f.read()
+        whole = json.dumps(key, ensure_ascii=False) + " : " + json.dumps(json.loads(source)["strings"][key], ensure_ascii=False) + ","
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(source.replace('"strings" : {', '"strings" : {' + whole, 1))
+    return change
+
+
 def says(language, words, state="translated"):
     return lambda e: dict(e, localizations=dict(e.get("localizations", {}), **{language: {"stringUnit": {"state": state, "value": words}}}))
 
@@ -55,6 +67,7 @@ MUTANTS = [     # (what is broken, how, a piece of the rule that must fail)
     ("StreamProtocol's gone from the device's alone", entry(IOS, "Minimize window", lambda e: None), "every sentence Sill for iPhone and iPad localizes"),
     ("a piece of the tour gone", entry(IOS, " to move the pointer, ", lambda e: None), "every sentence Sill for iPhone and iPad localizes"),
     ("the English corrected, the catalogs not", text(AA, 'localized: "Hide Aa When It Can’t Be Used"', 'localized: "Hide Aa When It Can’t Work"'), "every sentence Sill for iPhone and iPad localizes"),
+    ("an entry a merge doubled", twice(IOS, "Record Sound"), "holds an entry twice"),
     ("a sentence nobody says any more", entry(MAC, "A sentence that went", lambda e: {}), "Packaging/Localizable.xcstrings holds nothing"),
     ("one marked stale", entry(IOS, "Hide Aa When It Can’t Be Used", lambda e: dict(e, extractionState="stale")), "iOSClient/Localizable.xcstrings holds nothing"),
     ("a title as a plain String", text(AA, 'String(localized: "Hide Aa When It Can’t Be Used")', '"Hide Aa When It Can’t Be Used"'), "can be translated"),

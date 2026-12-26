@@ -41,8 +41,18 @@ def read(path):
         return f.read()
 
 
+doubled = set()
+
+
 def catalog(path):
-    return json.loads(read(path))["strings"]
+    def once(pairs):
+        """A dict as json makes it, and the names that stand in it twice, of which json keeps the last."""
+        made = dict(pairs)
+        if len(made) != len(pairs):
+            names = [k for k, _ in pairs]
+            doubled.update(f"{path}: {k!r}" for k in made if names.count(k) > 1)
+        return made
+    return json.loads(read(path), object_pairs_hook=once)["strings"]
 
 
 # --- what there is: the two apps' sources, their catalogs, their prompts
@@ -266,6 +276,9 @@ bad = [f"{side}: lists {' '.join(sorted(has))}, {name}.xcstrings holds {' '.join
        for side, has in listed.items() for name in ("Localizable", "InfoPlist") if languages(f"{side}/{name}.xcstrings") != has]
 rule(bad + ([] if listed["Packaging"] == listed["iOSClient"] else ["the two apps list different languages"]),
      "both apps list the languages their catalogs hold", "CFBundleLocalizations in Packaging/Info.plist, the iOS project's knownRegions")
+
+# 9. each entry stands once: git puts a second one in when two branches add the same (seen 2026-12-26)
+rule(doubled, "no catalog holds an entry twice", "a merge did it: take one of the two out")
 
 # --- what is still to translate: told, never a failure
 for language in sorted(listed["Packaging"] - {"en"}):
