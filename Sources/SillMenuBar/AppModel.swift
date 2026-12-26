@@ -87,6 +87,8 @@ final class AppModel {
     @ObservationIgnored private var napHold = NapHold.none
     /// Pairing from the terminal's socket (TerminalPairing), once the host is up.
     @ObservationIgnored private var terminalPairing: TerminalPairingServer?
+    /// AI agents' way in (AgentHost, issue #479). TEST ONLY so far: nil in Sill.app, which listens for none.
+    @ObservationIgnored private var agents: AgentServer?
     /// Recomputes the presentation when a menu item that lasts a while runs out with nothing else
     /// changing then (the older-device item's 10 minutes).
     @ObservationIgnored private var presentationExpiry: Task<Void, Never>?
@@ -155,7 +157,7 @@ final class AppModel {
         updater.hold = { [weak self] on in self?.coordinator?.holdNewSessions(on) ?? 0 }
     }
 
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+    nonisolated static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unbundled" }
 
     /// Starts the host: the same coordinator as the CLI, under the AppKit loop that is already
@@ -230,6 +232,8 @@ final class AppModel {
                 let terminal = TerminalPairingServer(model: self)
                 terminal.start()
                 terminalPairing = terminal
+                agents = AgentHost.server(for: self)
+                agents?.start()
                 // Sill Camera, once the host is up: with the switch on, the launch's activation request (an
                 // active Sill Camera answers at once) and Sill's feed; with it off, nothing.
                 applyCameraSwitch()

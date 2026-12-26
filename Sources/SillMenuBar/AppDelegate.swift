@@ -42,9 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Everything a launch starts, once no other Sill of this account is running.
     private func finishLaunching() {
-        let item = StatusItemController(model: model)        // "Starting…" until the host is up
-        statusItem = item
-        model.onPresentation = { [weak item] p in item?.show(p) }
+        // "Starting…" until the host is up. None on the agents' gate's test host: it shows nobody anything.
+        if !AgentHost.isGate {
+            let item = StatusItemController(model: model)
+            statusItem = item
+            model.onPresentation = { [weak item] p in item?.show(p) }
+        }
         model.showSettings = { [weak self] tab in self?.showSettings(tab: tab) }
         model.settingsWindowForTests = { [weak self] in self?.settingsWindow }
         model.showLog = { [weak self] in self?.showLog() }
