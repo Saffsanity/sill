@@ -34,3 +34,10 @@ The gates: every argument the scripts pass was read out of them and is in the ch
 Scripts/privacy-check/live.py (`choicedefault`), which was there to be ignored, and Scripts/desktop-check/live.py's size over
 the ceiling, which read the refusal from stdout. Both now expect the refusal. The branch `vd-stays` adds an argument by
 reading `CommandLine` itself: after a merge the check fails until it is a case of `HostArgument`.
+
+Verified (2026-12-26): `cli-arguments` 343 cases, 50 of 50 mutants; run-all, all 197 checks. Built, always with `--synthetic`
+and the five test variables: nine wrong command lines end in 5 to 6 ms (210 ms the first) with one line on stderr and nothing
+on stdout, `--help` and `-h` print the list; ten right ones, 26 of the 28 arguments a host starts with, print the same lines
+as main's build at 8ac07f8 (numbers, codes and links masked). Gates: `privacy-check choicedefault` 3 of 3, `door-check idle` 3 of 3.
+Not run: `--virtual-display` and `--direct-wireless` (the screen, the Wi-Fi), any argument without `--synthetic` (a real host),
+the whole of `desktop-check`, `SillHost` from Xcode, and Sill.app opened by Finder, at login or by an update.
