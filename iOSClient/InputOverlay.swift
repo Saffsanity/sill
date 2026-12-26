@@ -2502,6 +2502,19 @@ final class InputOverlayProxy {
             case .makeOwn: view?.setHoldsForHardwareKeyboard(false)
             case .makeAutomatic: view?.setHoldsForHardwareKeyboard(true)
             case .letGo: if view?.isFirstResponder == true { _ = view?.resignFirstResponder() }
+            case .claimWindow:
+                // The picture is back from Picture in Picture, whose own window iOS placed Sill's keyboard for
+                // (HardwareKeyboardPolicy.picture(out:)): Sill's window is the key one before the view takes the keyboard.
+                // Asked even where UIKit says it is the key window already: no record says what UIKit counts then.
+                if let window = view?.window {
+                    let was = window.isKeyWindow
+                    window.makeKey()
+                    #if DEBUG
+                    let line = "Sill's window " + (was ? "was the key window already" : "was NOT the key window") + ": made key"
+                    print("keyboard: " + line)
+                    KeyboardRecorder.note(line + "  · " + KeyboardRecorder.windows())
+                    #endif
+                }
             case .makeOwnWhenPlaced:
                 // The view is first responder with nothing drawn; the system keyboard is swapped in once iOS has
                 // placed that (HardwareKeyboardPolicy.placementWait), if the hold is still the person's.
@@ -3006,7 +3019,8 @@ final class KeyboardFrameMonitor: ObservableObject {
         let reading = DuoPosture.keyboardReportIsReading(at: at, reloadedAt: reloadedAt, hiding: hiding, animated: duration > 0,
                                                          begin: begin)
         #if DEBUG
-        KeyboardRecorder.report(note.name, begin: begin, end: end, duration: duration, hiding: hiding)
+        KeyboardRecorder.report(note.name, begin: begin, end: end, duration: duration, hiding: hiding,
+                                window: holder?.window ?? InputScript.overlay?.window, named: note.object as? UIScreen)
         #endif
         #if DEBUG
         // `-SillKeyboardProbe 1`: every notification as UIKit sends it (how the inner display's numbers
@@ -3184,10 +3198,20 @@ enum KeyboardShowPath {
 #if DEBUG
 /// A record of every keyboard report and every change of who holds the keyboard, kept in the app's Documents
 /// (`keyboard-flash.log`, read from the device with `devicectl device copy from`), so what happened in ordinary use
-/// can be read afterwards without a console (keys-flash, 2026-12-22). A keyboard that comes after one has gone
-/// begins at the screen's top (its report's begin frame 0,0 0×0, or a frame near the top), where the keyboard's own
-/// process can draw its letters over the picture for a few frames: such a report is marked `FROM THE TOP`. One that
-/// begins at the screen's bottom, as a swap of a held view's input views does, is not. DEBUG only; at most 400 KB.
+/// can be read afterwards without a console (keys-flash, 2026-12-22). DEBUG only; at most 400 KB.
+///
+/// What it marks (KeyboardReportSpace, which says why): a coming keyboard that begins at the screen's top, `FROM THE
+/// TOP` (its begin frame 0,0 0×0, or one above where it ends by more than its height; a line at the screen's foot, as the
+/// standing hold's is, is not); and a begin or an end frame that is no keyboard's place on the screen Sill's window is
+/// on, `BEGINS ELSEWHERE` and `ENDS ELSEWHERE`, with that screen's size, the screen iOS names in the report when it is
+/// another, and every window of the app (`windows`). Those are the frames of Picture in Picture's own window, which on an
+/// iPhone Duo is on the cover's screen: every opening on record with one came after Picture in Picture, and the letters
+/// that show at the top of the screen for a moment are a keyboard placed by them.
+///
+/// It also says when a scene of Sill's goes to the back and comes to the front, when Picture in Picture goes on and off
+/// (PictureInPicture), whether Sill's window was the key one as the picture came back (the proxy's `claimWindow`: `was
+/// the key window already` or `was NOT the key window`), and where a screenshot was taken (`MARK`: a flash is over
+/// before anyone can say so).
 enum KeyboardRecorder {
     private static let url: URL? = SillDocuments.keyboardLog
     private static let queue = DispatchQueue(label: "me.saffer.sill.keyboard-recorder")
@@ -3198,17 +3222,53 @@ enum KeyboardRecorder {
     }()
     private static var began = false
     private(set) static var fromTheTop = 0
-    /// A flash is over before anyone can say so: a screenshot taken after one marks the place in the file.
-    private static let marks: NSObjectProtocol = NotificationCenter.default.addObserver(
-        forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
-        note("MARK: a screenshot was taken here (the letters flashed at the last keyboard above, if that is why)")
+    private(set) static var elsewhere = 0
+    /// A flash is over before anyone can say so: a screenshot taken after one marks the place in the file. And each
+    /// scene's way to the back and the front, which the reports alone do not tell from a turn of the device.
+    private static let marks: [NSObjectProtocol] = {
+        let center = NotificationCenter.default
+        var all = [center.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
+            note("MARK: a screenshot was taken here (the letters flashed at the last keyboard above, if that is why)")
+        }]
+        for (name, word) in [(UIScene.willDeactivateNotification, "no longer active"), (UIScene.didEnterBackgroundNotification, "in the background"),
+                             (UIScene.willEnterForegroundNotification, "coming to the front"), (UIScene.didActivateNotification, "active")] {
+            all.append(center.addObserver(forName: name, object: nil, queue: .main) { said in
+                let size = ((said.object as? UIWindowScene)?.windows.first?.bounds.size).map { " (\(Int($0.width))×\(Int($0.height)))" } ?? ""
+                note("scene\(size): \(word)")
+            })
+        }
+        return all
+    }()
+
+    /// The windows UIKit has asked the app's delegate about (CoverTurningKeeper.supported): AVKit's Picture in Picture
+    /// window is one, and no scene of Sill's lists it. Weak: a window that is gone leaves nothing. Main thread.
+    private static let asked = NSHashTable<UIWindow>.weakObjects()
+    static func saw(_ window: UIWindow?) {
+        if let window, !asked.contains(window) { asked.add(window) }
     }
 
-    /// Every window of the app now, each scene's: where a keyboard could be placed.
-    private static func windows() -> String {
-        let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        return "windows " + all.map { "\(type(of: $0)) \(describe($0.frame))\($0.isHidden ? " hidden" : "")\($0.isKeyWindow ? " key" : "")" }
-            .joined(separator: "; ")
+    /// Every window of the app now: each scene's, then those only UIKit's question named. Its class, its size, the
+    /// screen it is on, whether it is the key one, hidden, and its scene's state: where a keyboard could be placed.
+    /// Main thread.
+    static func windows() -> String {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let others = asked.allObjects.filter { other in !scenes.contains { $0 === other } }
+        func one(_ w: UIWindow) -> String {
+            let screen = (w.windowScene?.screen ?? w.screen).bounds.size
+            var state = "no scene"
+            if let known = w.windowScene?.activationState {
+                switch known {
+                case .foregroundActive: state = "in front"
+                case .foregroundInactive: state = "in front, inactive"
+                case .background: state = "in the background"
+                case .unattached: state = "unattached"
+                @unknown default: state = "in a state unknown"
+                }
+            }
+            return "\(NSStringFromClass(type(of: w))) \(Int(w.bounds.width))×\(Int(w.bounds.height)) on \(Int(screen.width))×\(Int(screen.height))"
+                + (w.isKeyWindow ? " KEY" : "") + (w.isHidden ? " hidden" : "") + ", " + state
+        }
+        return "windows: " + (scenes + others).map(one).joined(separator: "; ")
     }
 
     static func note(_ line: String) {
@@ -3222,7 +3282,7 @@ enum KeyboardRecorder {
                     try? FileManager.default.removeItem(at: url)
                 }
                 let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off"), holder \(Int(KeyboardShowPath.holder)) pt\n", to: url)
+                append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off"), holder \(Int(KeyboardShowPath.holder)) pt, record 2\n", to: url)
             }
             append(text, to: url)
         }
@@ -3244,22 +3304,43 @@ enum KeyboardRecorder {
         return "\(Int(rect.minX.rounded())),\(Int(rect.minY.rounded())) \(Int(rect.width.rounded()))×\(Int(rect.height.rounded()))"
     }
 
-    /// One keyboard report (KeyboardFrameMonitor): where the keyboard begins and ends.
-    static func report(_ name: Notification.Name, begin: CGRect?, end: CGRect?, duration: Double, hiding: Bool) {
+    /// The windows last written in a report's line, and when: the same again within a second is not written twice.
+    private static var lastWindows = ""
+    private static var lastWindowsAt = 0.0
+
+    /// One keyboard report (KeyboardFrameMonitor): where the keyboard begins and ends. `window`: the stream's, whose
+    /// screen the frames are held against; `named`: the screen iOS says the keyboard is on (the notification's object).
+    /// The counts are of openings: one `UIKeyboardWillShow` each, whose `WillChangeFrame` twin carries the mark alone.
+    static func report(_ name: Notification.Name, begin: CGRect?, end: CGRect?, duration: Double, hiding: Bool,
+                       window: UIWindow?, named: UIScreen?) {
         let short = name.rawValue.replacingOccurrences(of: "UIKeyboard", with: "").replacingOccurrences(of: "Notification", with: "")
         var line = "report \(short): begin \(describe(begin)), end \(describe(end)), \(Int(duration * 1000)) ms"
-        // A keyboard with a height coming (not going), whose begin frame is empty or lies above where it ends by more
-        // than its own height: it starts at the top of the screen, not from below it.
-        if !hiding, let end, end.height > 1, name == UIResponder.keyboardWillShowNotification || name == UIResponder.keyboardWillChangeFrameNotification {
-            let top = begin.map { $0.height < 1 || $0.minY < end.minY - end.height } ?? true
-            if top {
-                fromTheTop += 1
-                line += "  FROM THE TOP (\(fromTheTop) this run)"
-            }
-            // It begins as a line of another width than it ends with: the space of another window (Picture in Picture's).
-            // The one flash seen with the standing hold came in a session with the only two such shows on record.
-            if let begin, begin.width > 1, abs(begin.width - end.width) > 1 { line += "  FROM ANOTHER WINDOW'S SPACE" }
-            if name == UIResponder.keyboardWillShowNotification { line += "  · " + windows() }
+        let own = window?.windowScene?.screen ?? window?.screen
+        let screen = own?.bounds.size
+        let shows = name == UIResponder.keyboardWillShowNotification
+        // A keyboard with a height coming (not going) that begins at the top of the screen, not from its foot.
+        if !hiding, let end, end.height > 1, shows || name == UIResponder.keyboardWillChangeFrameNotification,
+           KeyboardReportSpace.fromTheTop(begin: begin, end: end) {
+            if shows { fromTheTop += 1 }
+            line += "  FROM THE TOP" + (shows ? " (\(fromTheTop) this run)" : "")
+        }
+        // A frame that is no keyboard's place on this screen: another window's (Picture in Picture's), each end by itself.
+        let beginsElsewhere = KeyboardReportSpace.elsewhere(begin, screen: screen)
+        let endsElsewhere = KeyboardReportSpace.elsewhere(end, screen: screen)
+        if beginsElsewhere || endsElsewhere {
+            if shows { elsewhere += 1 }
+            line += "  " + [beginsElsewhere ? "BEGINS ELSEWHERE" : nil, endsElsewhere ? "ENDS ELSEWHERE" : nil].compactMap { $0 }.joined(separator: ", ")
+                + (screen.map { " (Sill's screen is \(Int($0.width))×\(Int($0.height))" + (shows ? "; \(elsewhere) this run)" : ")") } ?? "")
+        }
+        if let named, let own, named !== own {
+            line += "  · iOS names another screen, \(Int(named.bounds.width))×\(Int(named.bounds.height))"
+        }
+        // The windows, where a keyboard comes with a height and wherever a frame is another's.
+        if beginsElsewhere || endsElsewhere || (!hiding && shows && (end?.height ?? 0) > 1) {
+            let all = windows(), at = CACurrentMediaTime()
+            line += "  · " + (all == lastWindows && at - lastWindowsAt < 1 ? "windows as above" : all)
+            lastWindows = all
+            lastWindowsAt = at
         }
         print("keyboard " + line)
         note(line)

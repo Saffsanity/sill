@@ -39,3 +39,73 @@ again and caught, so 71 of 71. The app builds for the simulator (Debug).
 
 Not verified: that the flash is gone (once in some 80 openings since 2026-12-22, on a real Duo alone), and Picture in Picture on
 a device with this: no record says the Simulator shows it.
+
+**2026-12-25, evening (keyboard-flash-2): the flash is in a build without this branch; what that evening's record says; Sill's window claimed as the picture comes back; the record's marks put right.**
+
+Noah, 18:27: "Btw the keyboard flashing thing is in the current build". That build was main (6f4f3c644) with native touch: the
+standing hold, none of this branch. Its record was copied off his Duo at 18:28 (2,784 lines, eight launches; the last from 18:03:18
+to 18:27:47, the Duo first sideways, upright from 18:17:00).
+
+What the record proves:
+- **`FROM THE TOP` was the record's own mistake that day.** It marked a begin frame with no height as the top. The standing hold's
+  begin frame is a line at the screen's FOOT (`0,951 669×0` upright, `0,669 951×0` sideways). 72 marked lines in the file, 18 of
+  them in the last launch, and not one opening of that launch began at the top. By the rule as it is now, 18 of the file's 104
+  openings begin there (`0,0 0×0`), none in the last launch.
+- **Five of the last launch's eight openings END outside the screen.** 18:15:46, 18:17:39 and 18:18:14 end where a keyboard
+  belongs (`0,621 669×330`, `0,624 669×327` twice). 18:22:57, 18:26:37, 18:27:41, 18:27:43 and 18:27:44 end at `254,0 327×653`.
+  The last three are 1.5 and 0.9 s apart, the Keyboard button pressed again and again, three seconds before he left Sill to write.
+- **What lies between the two groups is Picture in Picture, started with the person's keyboard up.** 18:18:37.077: with no
+  WillHide before it, `DidChangeFrame: begin 500,0 178×274, end 0,951 669×327`. 18:18:37.229: `an input view in a window: own →
+  none; take (hardware keyboard)`, its four reports in the same millisecond before `took the keyboard` (a take in the background:
+  in front the reports come 30 to 40 ms after it). The Mac's log has the device connected and drawing 15 frames a second all
+  through to 18:22:47, with no input: the picture was in Picture in Picture. 18:22:47.421: back in front.
+- **Both odd frames are one window's, read through one turn.** The Mac streamed its built-in display, 3024×1964: at the Duo's 653
+  points across that is 653×424, and Picture in Picture's window for it is 274×178. Turn a frame a quarter in a space 678 long (the
+  cover's long side) and `500,0 178×274` is `0,0 274×178`, that window whole; `254,0 327×653` is `0,97 653×327`: the foot 327 points
+  of a window 653×424, the picture's own size, which is where Picture in Picture's window is put back as it ends. So iOS placed
+  the keyboard at the foot of Picture in Picture's hidden window. The console of 2026-12-24 says where that window is: `UIWindow
+  274x171 on 466x678 … fold false`, the cover's screen, asked about once, at the first start, and never again (AVKit keeps it).
+  It was made while the Duo was sideways, which is the turn.
+- **Taking the keyboard again in front does not put it right.** Sill let go and took again in front at 18:23:57, 18:24:44 and
+  18:26:22 (Settings); the next opening, 18:26:37, 15 s after the last, is `254,0 327×653` again.
+- **The first opening after Picture in Picture is 3 or 4 points taller**, where the place is right: `669×330` for 327 (18:15:46,
+  03:02:46), `951×245` for 241 (2026-12-23 01:28:55, the session of the flash he saw then; 12-24). The next ones are 327 and 241.
+
+What it refutes: that every opening began at the top (none did); that a begin at the screen's foot is enough (all five began
+there); that Picture in Picture was not in it. The build wrote no line with its name, but its window's sizes are in the frames:
+18:07:51 `512,101 166×0` (166: its window's height for the picture streamed then, 2804×1700), 18:08:18 `765,562 664×0` (the frame
+that follows `pip: started` in the consoles of 12-24), 18:18:37 `500,0 178×274` (its window for 3024×1964). And Sill was left four
+more times after that (takes in the background at 18:23:30, 18:24:21, 18:25:05 and 18:27:47).
+
+What it cannot say: whether iOS would have done the same had Sill held nothing while Picture in Picture was up. In every cycle
+on record, that launch's and the eleven of the consoles of 12-24, Sill's view held the keyboard as it started and took it again
+while it was up. So this branch's rule (hold nothing while the picture is out) is right by every line and proved by none. Nor which
+window iOS had as the key one: no build wrote it down.
+
+The change:
+- `HardwareKeyboardPolicy.picture(out: false)` answers `claimWindow` first: the proxy makes the view's window the key window
+  (asked whatever UIKit says it is), and the record says which it was (`Sill's window was the key window already: made key` or `was NOT the key window: made key`,
+  with every window of the app). Then the hold is taken as before.
+- The record (`KeyboardRecorder`, Debug builds): `FROM THE TOP` only for a keyboard that begins there; `BEGINS ELSEWHERE` and
+  `ENDS ELSEWHERE` for a frame that is no keyboard's place on Sill's screen, each end by itself (the old mark compared widths and
+  missed both that day's shape and a line with no height); the screen iOS names when it is another; every window, AVKit's too
+  (UIKit asks the app's delegate about it, which is how Sill knows it at all); each scene's way to the back and the front. The
+  rule for the marks is `KeyboardReportSpace`, pure, with that day's frames as its cases.
+- `-SillPiPFresh 1` (Debug, off): AVKit's controller let go each time Picture in Picture ends and made anew, to see whether its
+  window goes with it and the keyboard comes right. For the second trial, should the first fail.
+
+For Noah, each under a minute, on the Debug build of this branch's head, then the record is read:
+1. Upright, the keyboard open: go to the Home Screen so the picture floats, wait two seconds, come back, and tap Keyboard off and
+   on three times. If letters show at the top, take a screenshot.
+2. Sideways, the keyboard closed: the same.
+The file then says, for each opening after `Picture in Picture off`, whether it ended at `0,624 669×327` (`0,428 951×241`
+sideways) or carries `ELSEWHERE`, whether the first was 3 or 4 points taller, and which window was the key one. All in place and
+no letters: cured. `ELSEWHERE` with `was NOT the key window`: the claim came too late or is not the cure, and the
+windows say which. `ELSEWHERE` with Sill's window the key one all along: launch with `-SillPiPFresh 1` and do step 1 again.
+
+Verified 2026-12-25 evening (Noah streamed from this Mac throughout, so one compile at a time and nothing heavy):
+`Tests/checks/hardware-keyboard`, 147 checks (17 new: the claim, and the record's marks against the frames above). The four changed
+files of the app type-check, Debug and Release. The 91 mutants' patterns are each found exactly once in the rule, by text.
+
+Not verified: the 15 new mutants and the 76 older ones run (queued for a quiet Mac); the app built; anything on a device. That the
+flash is gone.

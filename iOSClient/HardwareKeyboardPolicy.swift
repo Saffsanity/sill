@@ -48,6 +48,9 @@ struct HardwareKeyboardPolicy: Equatable {
         /// (the proxy waits `HardwareKeyboardPolicy.placementWait`), if the hold is still the person's.
         /// With the standing hold the person's keyboard is never asked for with a new first responder.
         case makeOwnWhenPlaced
+        /// The view's window is made the key window (the proxy asks UIKit, whatever UIKit says it is), before anything
+        /// is taken in it: as the picture comes back from Picture in Picture (`picture(out:)`).
+        case claimWindow
 
         var description: String {
             switch self {
@@ -56,6 +59,7 @@ struct HardwareKeyboardPolicy: Equatable {
             case .makeAutomatic: return "make it the hardware keyboard's"
             case .letGo: return "let go"
             case .makeOwnWhenPlaced: return "the person's, once the held keyboard is placed"
+            case .claimWindow: return "its window the key window"
             }
         }
     }
@@ -212,6 +216,13 @@ struct HardwareKeyboardPolicy: Equatable {
     /// back (keyboard-flash, 2026-12-25: reports of `0,171 274×0` with that window at 274×171, then `0,408 653×0`), and
     /// a keyboard that begins there is the one whose letters showed over the picture for a moment, or that Sill could not
     /// find (#663). The person's own comes back as it was, unless it was taken down meanwhile.
+    ///
+    /// As the picture comes back the view's window is claimed first (`claimWindow`), whatever is then taken in it. The
+    /// record of 2026-12-25 (keyboard-flash-2) shows that taking the keyboard again is not enough by itself: with Picture
+    /// in Picture over, Sill let go and took the keyboard three times in front (18:23:57, 18:24:44, 18:26:22), and the
+    /// keyboard asked for next was still placed for Picture in Picture's hidden window (`254,0 327×653`: the foot of a
+    /// window the picture's size, 653×424, on the cover's screen). Whether the claim cures that is NOT known: no record
+    /// says which window iOS had as the key one then, and the Debug build's record now does (KeyboardRecorder).
     mutating func picture(out now: Bool) -> [Action] {
         guard now != pictureOut else { return [] }
         pictureOut = now
@@ -220,7 +231,8 @@ struct HardwareKeyboardPolicy: Equatable {
             ownWanted = false
             return hold == .none ? [] : [.letGo]
         }
-        return ownReturns ? shown(true) : takeIfWanted
+        let taken = ownReturns ? shown(true) : takeIfWanted
+        return onScreen ? [.claimWindow] + taken : taken
     }
 
     /// The kind a first responder UIKit gives back by itself would be (the view needs it before it
@@ -267,6 +279,49 @@ struct HardwareKeyboardPolicy: Equatable {
         if hold != .none { lastHeld = hold }
         hold = .none
         ownWanted = false
+    }
+}
+
+/// Whose place a keyboard report's frame is, for the Debug build's record of the keyboard (KeyboardRecorder; keyboard-flash-2,
+/// 2026-12-25). UIKit reports a keyboard in the coordinates of the screen it counts the keyboard on. On an iPhone Duo, once
+/// Picture in Picture has shown Sill's picture, it can go on counting Sill's keyboard on AVKit's own window, which is on the
+/// cover's screen ("UIWindow 274x171 on 466x678" in the console of 2026-12-24): the frames are then that window's
+/// (`0,408 653×0`, the foot of a window the picture's size; `254,0 327×653`, the foot 327 points of one 653×424, turned a
+/// quarter by the cover's 678), and every opening on record with such a frame came after Picture in Picture. The record marks
+/// them, each end by itself: an opening can begin in the screen's place and end in the other (2026-12-25), or the other way
+/// round (2026-12-23).
+///
+/// It marks a keyboard `FROM THE TOP` only when it begins there. Until 2026-12-25 a begin frame with no height counted as
+/// the top, and the standing hold's is a line at the screen's foot (`0,951 669×0`): that day the record marked every
+/// opening, 72 lines, and none began at the top.
+///
+/// Pure: Foundation and CoreGraphics, checked in Tests/checks/hardware-keyboard.
+enum KeyboardReportSpace {
+    /// UIKit's frame for a keyboard it has placed nowhere: no size, at the origin (`0,0 0×0`).
+    static func nowhere(_ frame: CGRect) -> Bool {
+        frame.width < 1 && frame.height < 1 && abs(frame.minX) < 1 && abs(frame.minY) < 1
+    }
+
+    /// `frame` is a keyboard's place on a screen of `screen` points: from its leading edge, as wide as it, and reaching its
+    /// foot (a point's slack each way): standing on the foot, or hidden under it. The laptop pose's page and a line with no
+    /// height at the foot are; a line as wide as the picture, a frame turned a quarter, one of the cover's and one the
+    /// screen had before a turn are not.
+    static func onScreen(_ frame: CGRect, screen: CGSize) -> Bool {
+        abs(frame.minX) <= 1 && abs(frame.width - screen.width) <= 1 && frame.maxY >= screen.height - 1
+    }
+
+    /// The record marks `frame`: it is somewhere, and not a keyboard's place on the screen Sill's window is on. Nothing
+    /// is marked while that screen is not known.
+    static func elsewhere(_ frame: CGRect?, screen: CGSize?) -> Bool {
+        guard let frame, let screen, screen.width > 0, screen.height > 0, !nowhere(frame) else { return false }
+        return !onScreen(frame, screen: screen)
+    }
+
+    /// A coming keyboard (`end`, with a height) begins at the top: with no begin frame, from nowhere, or from above where
+    /// it ends by more than its own height. One that begins as a line at the screen's foot does not.
+    static func fromTheTop(begin: CGRect?, end: CGRect) -> Bool {
+        guard let begin else { return true }
+        return nowhere(begin) || begin.minY < end.minY - end.height
     }
 }
 
