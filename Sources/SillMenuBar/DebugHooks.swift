@@ -687,6 +687,16 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-controllers-\(state)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: Native Touch's row in each state (pane-permissions-touch-<state>).
+        for (state, canMake, newEnough, accessibility) in [("allowed", true, true, true), ("notapproved", false, true, true),
+                                                           ("oldmacos", true, false, true), ("noaccessibility", true, true, false)] {
+            for (name, appearance) in appearances {
+                let status = NativeTouchPermission.status(canMake: canMake, macOSTakesIt: newEnough, accessibility: accessibility)
+                render(Form { NativeTouchRow(status: status) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-touch-\(state)-\(name).png"))
+            }
+        }
         let controllerSamples: [(String, Bool, Bool, [String])] = [
             ("off", false, true, []), ("notapproved", true, false, []), ("none", true, true, []),
             ("players", true, true, ["1: iPad (Xbox Wireless Controller)", "2: iPhone (DualSense Wireless Controller)"]),

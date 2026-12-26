@@ -45,7 +45,7 @@ FIRST = "        on && startOffered(host: host) && virtual != nil\n"
 PLACE = "        return (n - virtual + count) % count + 1\n"
 PLACE_GUARD = "        guard virtualFirst, let virtual, count > 0, (1...count).contains(virtual), (1...count).contains(n) else { return n }\n"
 LISTED = "        guard idle, let start = resolve(chosen: chosen, among: candidates, mainOnly: mainOnly) else { return number(of: id, in: candidates) }\n"
-AT_VALUE = '        if let at, at != n {\n            return name.isEmpty'
+AT_VALUE = '        if let at, at != n { return name.isEmpty ? String(localized: "Display \\(n), \\(at) of \\(count)") : String(localized: "Display \\(n), \\(name), \\(at) of \\(count)") }\n'
 MUTANTS = [
     # Start on the Virtual Desktop (Noah, 2026-12-22): which stop first
     ("S1 started there unasked", START, START.replace("asked && ", "")),

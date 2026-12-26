@@ -198,6 +198,13 @@ enum Thanks {
         return tens[n / 10] + (n % 10 == 0 ? "" : "-" + ones[n % 10])
     }
 
+    /// The language the app shows, of those it has, is English: true for an app with no translations, too.
+    static var inEnglish: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("en") ?? true }
+
+    /// A count inside a sentence that is translated: `words` in English, digits in any other language, since `words` knows
+    /// English alone ("sixteen" stood in the Japanese; YoshiokaAsahi, about #711).
+    static func count(_ n: Int, english: Bool) -> String { english ? words(n) : String(n) }
+
     /// Things in a list as the site joins them: "a", "a and b", "a, b and c".
     static func joined(_ items: [String]) -> String {
         guard let last = items.last else { return "" }
@@ -228,11 +235,12 @@ enum Thanks {
         static let sponsorsHeader = String(localized: "Sponsors")
         static let contributorsHeader = String(localized: "Contributors")
         /// After the named sponsors: "And sixteen more who sponsor privately."; nothing when none do.
-        static func privateLine(_ n: Int) -> String? {
+        /// The count is a word in English and digits in every other language (`count`).
+        static func privateLine(_ n: Int, english: Bool = Thanks.inEnglish) -> String? {
             switch n {
             case ..<1: return nil
             case 1: return String(localized: "And one more who sponsors privately.")
-            default: return String(localized: "And \(Thanks.words(n)) more who sponsor privately.")
+            default: return String(localized: "And \(Thanks.count(n, english: english)) more who sponsor privately.")
             }
         }
         /// Under the sponsors.
