@@ -1,0 +1,10 @@
+# Compiled as one module by ../module.py with main.swift. HostLog for CaptureAsks' own way into the log (nothing is written here).
+flags: -package-name sill
+Sources/StreamProtocol/Compatibility.swift
+Sources/StreamProtocol/TextFocus.swift
+Sources/StreamProtocol/Input.swift
+Sources/SillHost/HostLog.swift
+Sources/SillHost/LineBudget.swift
+Sources/SillHost/CaptureAsks.swift
+Sources/SillHost/TextFocusPolicy.swift
+Sources/SillHost/TextFocusWhy.swift

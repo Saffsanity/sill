@@ -23,8 +23,8 @@ host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy D
             PointerControl PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize
             AudioPipeline AudioSourceRule AudioQuiet SyntheticAudio TestTone)
 
-# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
-host_files+=(TextFocusPolicy)
+# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's, and why the log says each word of it TextFocusWhy's.
+host_files+=(TextFocusPolicy TextFocusWhy LineBudget)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

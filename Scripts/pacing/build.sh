@@ -37,8 +37,8 @@ host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy D
 # the second list, and SillAudio whole as a target of its own, as in the real package.
 audio_files=(AudioPipeline AudioPacketizer AudioEncoder SyntheticAudio TestTone)
 audio_files_lib=(AudioPipeline AudioSourceRule SyntheticAudio TestTone)
-# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's; a side before it lacks the file.
-host_files+=(TextFocusPolicy)
+# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's, and why the log says each word of it TextFocusWhy's; a side before it lacks the file.
+host_files+=(TextFocusPolicy TextFocusWhy LineBudget)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
 
