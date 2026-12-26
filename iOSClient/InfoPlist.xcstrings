@@ -16,6 +16,12 @@
             "value" : "Sill scans the code on your Mac to pair with it. With Share Camera on, apps on your Mac can use this camera through Sill."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill escanea el código de tu Mac para enlazarse con él. Con “Compartir cámara” activado, las apps de tu Mac pueden usar esta cámara mediante Sill."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -55,6 +61,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unlocks your Mac from this device by typing its saved password after Face ID."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloquea tu Mac desde este dispositivo escribiendo su contraseña guardada tras Face ID."
           }
         },
         "fr" : {
@@ -98,6 +110,12 @@
             "value" : "Finds your Mac on the local network."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Busca tu Mac en la red local."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -139,6 +157,12 @@
             "value" : "Sill sends what your microphone hears to your Mac while Share Microphone is on in Sill’s settings, so apps there can use it as a microphone."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill envía a tu Mac lo que oye tu micrófono mientras “Compartir micrófono” esté activado en los ajustes de Sill, para que las apps de allí puedan usarlo como micrófono."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -178,6 +202,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill saves photos and videos from your Mac to your library."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill guarda en tu fototeca las fotos y los vídeos de tu Mac."
           }
         },
         "fr" : {

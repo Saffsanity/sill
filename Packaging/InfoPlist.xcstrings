@@ -16,6 +16,12 @@
             "value" : "Sill silences this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill silencia los altavoces de este Mac mientras su pantalla está oscura, cuando “Silenciar también los altavoces de este Mac” está activado. No se graba ni se guarda nada."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -55,6 +61,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill is free and open source."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill es gratuito y de código abierto."
           }
         },
         "fr" : {
@@ -98,6 +110,12 @@
             "value" : "Sill makes this Mac visible to your iPhone and iPad on the same network so they can stream its windows."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill hace visible este Mac para tu iPhone y tu iPad en la misma red para que puedan transmitir sus ventanas."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -137,6 +155,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill lists the apps on your external drives in the Apps list on your iPhone and iPad, and saves the files they send in the folder you chose, if it’s on one of these drives."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill muestra las apps de tus discos externos en la lista de Apps de tu iPhone y iPad, y guarda los archivos que envían en la carpeta que has elegido, si está en uno de esos discos."
           }
         },
         "fr" : {

@@ -42,6 +42,7 @@
 		<string>zh-Hant</string>
 		<string>de</string>
 		<string>fr</string>
+		<string>es</string>
 	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>Sill is free and open source.</string>
