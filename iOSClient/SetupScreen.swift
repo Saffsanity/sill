@@ -838,7 +838,9 @@ struct SetupScreen: View {
         let defaults = UserDefaults.standard
         switch write {
         case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)
-        case .keyboard(let on): defaults.set(on, forKey: TextFieldKeyboard.key)
+        case .keyboard(let on):
+            defaults.set(on, forKey: TextFieldKeyboard.key)
+            client.updateTextFocusAsk()     // run again over a stream: a Mac told to stop looking at its text fields looks again now
         case .mute(let on): client.setSoundMuted(on)
         case .desktop(let own):
             // It shows first: this device's own Start on the Virtual Desktop, off again if the other card is taken after all.
