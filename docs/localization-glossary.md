@@ -41,7 +41,7 @@ the connection. "Skipped" is worded without a gender.
 
 ## Japanese (ja)
 
-Read from all 1,204 sentences of YoshiokaAsahi (#474), which stay exactly as written. The 767 drafted on 2026-12-25
+Read from all 1,204 sentences of YoshiokaAsahi (#474), which stay as written but "Open now" (below). The rest, drafted on 2026-12-25,
 follow these choices and are marked "needs review" in the catalogs.
 
 ### Tone and form
@@ -117,7 +117,7 @@ Places named in the new sentences use the words of this Mac's macOS 27 resources
 
 ## Simplified Chinese (zh-Hans)
 
-From the 721 sentences of zkkzkk (#308; 12 are Wangnov's from #238), which stay as written. The 1,252 drafts follow them.
+From the 721 sentences of zkkzkk (#308; 12 are Wangnov's from #238), which stay as written. The drafts follow them.
 
 - Tone: 你 (never 您); requests begin 请…; progress is 正在…; plain and short.
 - Spacing: a space between Chinese and Latin letters, digits and placeholders (这台 Mac, 8 台设备, 在 %@ 上); none inside
@@ -144,7 +144,7 @@ From the 721 sentences of zkkzkk (#308; 12 are Wangnov's from #238), which stay 
 
 ## Traditional Chinese (zh-Hant)
 
-From the 462 sentences of Wangnov and Ternence Fan (#238), which stay as written. The 1,511 drafts were made from the
+From the 462 sentences of Wangnov and Ternence Fan (#238), which stay as written. The drafts were made from the
 Simplified Chinese ones: characters by ICU's Hans-Hant, then Taiwan's words and #238's choices (a list of about 330 pairs), then read through sentence by sentence.
 
 - Tone 你; 「」 round a switch's or button's name; ⋯ (not …) at the end of a menu item or a progress line, as #238
@@ -167,7 +167,7 @@ Simplified Chinese ones: characters by ICU's Hans-Hant, then Taiwan's words and 
 
 ## German (de)
 
-No contributor wrote German: all 1,972 sentences are drafts, marked "needs review".
+No contributor wrote German: all the sentences are drafts, marked "needs review".
 
 - Tone: du, lower case, as Apple's German does; requests in the imperative (Tippe, Wähle, Schalte … ein); a state
   is said plainly (… ist an, … wurde gestoppt). Lowercase reasons that stand inside another sentence stay lowercase.
@@ -201,7 +201,7 @@ No contributor wrote German: all 1,972 sentences are drafts, marked "needs revie
 
 ## French (fr)
 
-No contributor wrote French: all 1,972 sentences are drafts, marked "needs review".
+No contributor wrote French: all the sentences are drafts, marked "needs review".
 
 - Tone: vous; requests in the imperative (Touchez, Choisissez, Activez); a state is said plainly.
 - Typography: « … » with no-break spaces round the name of a switch or button where the sentence needs it; a
@@ -233,7 +233,7 @@ No contributor wrote French: all 1,972 sentences are drafts, marked "needs revie
 
 ## Spanish (es)
 
-No contributor wrote Spanish: all 1,972 sentences are drafts, marked "needs review". Written as Apple's "es"
+No contributor wrote Spanish: all the sentences are drafts, marked "needs review". Written as Apple's "es"
 (Spain), in words a reader in Latin America also follows.
 
 - Tone: tú; requests in the imperative (Toca, Elige, Activa); a result in the perfect (No se ha podido…).
@@ -265,7 +265,7 @@ No contributor wrote Spanish: all 1,972 sentences are drafts, marked "needs revi
 
 ## Korean (ko)
 
-No contributor wrote Korean: all 1,972 sentences are drafts, marked "needs review".
+No contributor wrote Korean: all the sentences are drafts, marked "needs review".
 
 - Tone: Apple's Korean: requests end in -하십시오, statements in -합니다; a status or a reason inside another
   sentence ends in a noun form (연결됨, 읽을 수 없음).
@@ -297,7 +297,7 @@ No contributor wrote Korean: all 1,972 sentences are drafts, marked "needs revie
 
 ## Brazilian Portuguese (pt-BR)
 
-No contributor has written Brazilian Portuguese yet (rafabittt offered to in #632): all 1,972 sentences are drafts,
+No contributor has written Brazilian Portuguese yet (rafabittt offered to in #632): all the sentences are drafts,
 marked "needs review", for a native speaker to correct.
 
 - Tone: você; requests in the imperative (Toque, Escolha, Ative); a result in the past (não foi possível…, foi salvo).

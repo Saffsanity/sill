@@ -52730,7 +52730,6 @@
       }
     },
     "Test" : {
-      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
