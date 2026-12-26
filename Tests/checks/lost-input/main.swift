@@ -58,10 +58,11 @@ let out = printed {
     LostInputs.count(.touchSame, from: a)
     LostInputs.forget(a)
     LostInputs.count(.noPlace, from: a)
+    LostInputs.count(.noPlace, from: b, person: false)      // its moves alone: no line
     Stats.shared.dump()
 }
 check(out.filter { $0 == LostInput.noPlace.line }.count == 2 && out.count == 3, "a line for each session's first that a person would miss: \(out)")
-check(out.last == "   stats: in.noPlace 4  touch.same 1", "each counts, said or not: \(out.last ?? "")")
+check(out.last == "   stats: in.noPlace 5  touch.same 1", "each counts, said or not: \(out.last ?? "")")
 
 // MARK: What Native Touch's rules drop
 

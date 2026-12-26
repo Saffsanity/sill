@@ -34,6 +34,12 @@ def verdict(ok, what):
     print(("ok   " if ok else "FAIL ") + what, flush=True)
 
 
+def pointer(out, label):
+    """What gives a synthetic host a place for input: a scripted pointer, at rest on the test pattern. The dry run logs what it would post."""
+    path = os.path.join(out, label + "-pointer"); open(path, "w").write("0 756 474\n")
+    return {"SILL_TEST_POINTER_PATH": path, "SILL_TEST_INPUT_LOG": "1"}
+
+
 def play(out, label, seconds, clients, env=None):
     """One host and its clients at once, each (source, arguments). The host's lines, and its counters summed."""
     lines = []
@@ -96,7 +102,7 @@ def main():
         event(2.6, {"inputSource": {"language": "en"}}), pen(2.7, "up", .5, .5),
         '--raw28={"gesture":"spin","fingers":3}@3.0',
         *[f'--raw28={{"gesture":"spin","fingers":3}}@{t}' for t in (5.0, 5.05, 5.1, 5.15, 5.2, 5.25)],
-        fingers(6.0, f(1, .5, .5)), fingers(6.1, f(1, .5, .5, "up"))])])
+        fingers(6.0, f(1, .5, .5)), fingers(6.1, f(1, .5, .5, "up"))])], pointer(out, "keys"))
     expect("keys", lines, counts, {
         "in.unknownKind": (2, None), "in.undecodable": (2, "Input: a device sent something this Mac could not read"),
         "in.unknownKey": (2, "Keys: a device sent a key"), "in.pinchClosed": (1, "Pinch: the rest of a pinch"),
@@ -126,7 +132,7 @@ def main():
     hold = [fingers(round(4.0 + .3 * k, 1), f(1, .3, .3)) for k in range(8)]
     lines, counts = play(out, "two", 9, [
         ("desktop", [asks(2.5), *hold, pen(4.0, "down", .3, .3), pen(6.8, "up", .3, .3)]),
-        ("desktop", [asks(2.5), fingers(5.0, f(1, .7, .7)), fingers(5.1, f(1, .7, .7, "up")), pen(5.0, "down", .7, .7), pen(5.1, "up", .7, .7)])], log)
+        ("desktop", [asks(2.5), fingers(5.0, f(1, .7, .7)), fingers(5.1, f(1, .7, .7, "up")), pen(5.0, "down", .7, .7), pen(5.1, "up", .7, .7)])], {**log, **pointer(out, "two")})
     expect("two", lines, counts, {"touch.otherDevice": (1, "Native Touch: another device has its fingers down"), "touch.barred": (None, None),
                                   "in.penOther": (2, "Apple Pencil: another device is drawing")})
 

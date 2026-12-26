@@ -69,3 +69,8 @@ native-touch 75, pen's), run-all and the app's build: job `silent-paths` of the 
 window or macOS's own refusal (the gate's header lists them): the scan and the pure check alone hold those.
 
 **Untested for Noah.** Nothing here needs a hand. A session's log should read as before, with a few new words in the one-second line.
+
+The queue's first run of the gate (2026-12-26, 13:46, 8245f20d1): 17 of 22. All five were the gate's own: its hosts had no place for
+input (that needs a scripted pointer), so a key, a pinch and a Pencil were lost one step earlier and counted as `in.noPlace`. The hosts of
+`keys` and `two` have one now, with the dry run's log. The check missed one mutant (a move that says its line too): a session that only
+moves is a case now.
