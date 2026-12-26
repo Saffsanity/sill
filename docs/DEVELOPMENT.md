@@ -2572,7 +2572,8 @@ Mac's row has Forget in its menu (touch and hold).
 ## Translations
 
 Both apps are in English, Japanese (ja), Simplified and Traditional Chinese
-(zh-Hans, zh-Hant), German (de), French (fr) and Spanish (es), and follow the device's language
+(zh-Hans, zh-Hant), German (de), French (fr), Spanish (es), Korean (ko) and Brazilian
+Portuguese (pt-BR), and follow the device's language
 (on the Mac, System Settings › General › Language & Region, or Sill alone
 under Applications). The English in the source is the key: a translation that
 is missing shows the English.

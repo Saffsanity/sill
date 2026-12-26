@@ -40,6 +40,12 @@
             "value" : "Sill이 Mac의 코드를 스캔하여 페어링합니다. ‘카메라 공유’가 켜져 있으면 Mac의 앱이 Sill을 통해 이 카메라를 사용할 수 있습니다."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill escaneia o código no seu Mac para emparelhar com ele. Com “Compartilhar Câmera” ativado, os apps do seu Mac podem usar esta câmera pelo Sill."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -91,6 +97,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Face ID 인증 후 저장된 암호를 입력하여 이 기기에서 Mac을 잠금 해제합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloqueia o seu Mac a partir deste dispositivo, digitando a senha salva depois do Face ID."
           }
         },
         "zh-Hans" : {
@@ -146,6 +158,12 @@
             "value" : "로컬 네트워크에서 Mac을 찾습니다."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Encontra o seu Mac na rede local."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -199,6 +217,12 @@
             "value" : "Sill 설정에서 ‘마이크 공유’가 켜져 있는 동안 Sill이 마이크에 들리는 소리를 Mac으로 보내 Mac의 앱이 마이크로 사용할 수 있게 합니다."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill envia o que o seu microfone ouve para o seu Mac enquanto “Compartilhar Microfone” estiver ativado nos ajustes do Sill, para que os apps de lá possam usá-lo como microfone."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -250,6 +274,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Sill이 Mac에서 온 사진과 비디오를 보관함에 저장합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill salva fotos e vídeos do seu Mac na sua fototeca."
           }
         },
         "zh-Hans" : {

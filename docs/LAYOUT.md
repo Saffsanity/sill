@@ -1260,7 +1260,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   watcher and the quit, the wait at launch for a Sill that is quitting, the clean-up
   after a start).
 - `Packaging/Localizable.xcstrings` — Sill for Mac's String Catalog (English keys; Japanese, both Chinese, German,
-  French, Spanish; docs/localization-glossary.md holds each language's words), and
+  French, Spanish, Korean, Brazilian Portuguese; docs/localization-glossary.md holds each language's words), and
   `Packaging/InfoPlist.xcstrings` its permission prompts, which `Scripts/make-app.sh` compiles into Sill.app;
   `iOSClient/Localizable.xcstrings` and `iOSClient/InfoPlist.xcstrings` are the iOS app's. `Scripts/sync-strings.sh`
   brings them up to the source, `Scripts/strings.py` turns a language into a table for a translator and back

@@ -230,3 +230,70 @@ No contributor wrote Spanish: all 1,972 sentences are drafts, marked "needs revi
   where the piece "el %@" follows "de"; la Sill Folder is feminine (la carpeta).
 - Need a photo: Escritorio and Ajustes under the bar's icons; Micro and Girar on the key row; Mantener para mostrar
   controles de ventana (the Settings row measured in three lines).
+
+
+## Korean (ko)
+
+No contributor wrote Korean: all 1,972 sentences are drafts, marked "needs review".
+
+- Tone: Apple's Korean: requests end in -하십시오, statements in -합니다; a status or a reason inside another
+  sentence ends in a noun form (연결됨, 읽을 수 없음).
+- A name or number put into a sentence takes both forms of its particle, as Apple writes them: %@이(가), %@을(를),
+  %@은(는), %@와(과), %@(으)로.
+- Punctuation: ‘ ’ round the name of a switch or button; … attached; a unit touches its number (8MB, 120Hz) except fps.
+- Mac / 이 Mac ("your" is left out); an iPhone or iPad named by kind: 이 %@; device 기기; pair 페어링, 페어링됨;
+  code 코드; the bar 막대, the key row 키 줄, controls 제어기; picture 화면 (영상 for a camera's), stream 스트리밍 /
+  스트림, quality 품질, resolution 해상도, frame rate 프레임률, refresh rate 주사율; window 윈도우, Desktop 데스크탑,
+  Apps 앱, Menus 메뉴, 키보드, 트랙패드, 포인터; Virtual Desktop 가상 데스크탑, Virtual Display 가상 디스플레이;
+  Settings 설정, Permissions 권한, Remote Access 원격 접근, Direct Wireless Connection 직접 무선 연결, Send Audio
+  오디오 보내기, Mute 음소거, Share Clipboard 클립보드 공유, Share Camera 카메라 공유, Share Microphone 마이크 공유;
+  at home 집, away from home 외부; tap 탭, click 클릭, touch and hold 길게 터치, drag 드래그, swipe 쓸어넘기기,
+  pinch 핀치; copy 복사, paste 붙여넣기, save 저장; lock 잠금, unlock 잠금 해제; Full Screen 전체 화면, minimize
+  최소화, thumbnail 축소판; update 업데이트, nightly build 나이틀리 빌드, release 릴리즈; record 녹화 (sound: 녹음),
+  video 비디오; Low 낮음, Efficient 효율, Balanced 균형, High 높음, Extreme 최고, Ultra 울트라, Pro 프로, Medium 중간.
+- English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift,
+  and the spoken names of the modifier keys (Command, Option, Control, Shift), as Apple's Korean keyboards print them.
+- Apple's words, from this Mac's macOS: 시스템 설정, 개인정보 보호 및 보안, 손쉬운 사용, 화면 기록, 화면 및 시스템
+  오디오 녹음, 로컬 네트워크, 로그인 항목 및 확장 프로그램, 카메라 확장 프로그램, 저전력 모드, 방해금지 모드, 받아쓰기,
+  입력 소스, 기능 키, 셀룰러 데이터, 홈 화면, 잠금 화면, 화면 속 화면, 제거 가능한 볼륨, 게임 컨트롤러, 키체인,
+  휴지통, 응용 프로그램 폴더, 화면 공유, 자연스러운 스크롤, 잠자기, 재시동.
+- For a reviewer: 암호 is both a Mac's password and a device's passcode, as in Apple's Korean; 키 is both a key of the
+  keyboard and a cryptographic key; the tour's bold words are nouns and the pieces after them begin with a particle or
+  하여 (드래그하여 포인터를 이동하고, 탭하여 포인터 위치를 클릭합니다); "A to Z" is 가나다순.
+- Need a photo: 데스크탑 under the bar's icon, 마이크 and 전환 on the key row, 길게 눌러 윈도우 제어기 보기 (the
+  Settings row measured in three lines).
+
+
+## Brazilian Portuguese (pt-BR)
+
+No contributor has written Brazilian Portuguese yet (rafabittt offered to in #632): all 1,972 sentences are drafts,
+marked "needs review", for a native speaker to correct.
+
+- Tone: você; requests in the imperative (Toque, Escolha, Ative); a result in the past (não foi possível…, foi salvo).
+- Capitals as the English has them: a title or button in English title case has Apple's Brazilian title case
+  (Atualizar Agora, Compartilhar Câmera); a sentence has sentence case.
+- Punctuation: “ ” round the name of a switch or button where the sentence needs it; … attached; decimal comma; 1.000.
+- Mac o Mac / este Mac / seu Mac; an iPhone or iPad named by kind: este %@ (neste, deste), o %@; device dispositivo;
+  pair emparelhar, emparelhamento, emparelhado; code código; the bar a barra, the key row a fileira de teclas, controls
+  controles; picture imagem, stream transmitir / transmissão, quality qualidade, resolution resolução, frame rate
+  taxa de quadros (fps); window janela, Desktop Mesa, Apps, Menus, Teclado, Trackpad, pointer cursor; Virtual Desktop
+  Mesa Virtual, Virtual Display Tela Virtual; Settings Ajustes, Permissions Permissões, Remote Access Acesso Remoto,
+  Direct Wireless Connection Conexão Sem Fio Direta, Send Audio Enviar Áudio, Mute Silenciar, Share Clipboard
+  Compartilhar Área de Transferência, Share Camera Compartilhar Câmera, Share Microphone Compartilhar Microfone; at home
+  em casa, away from home fora de casa; tap tocar, click clicar, touch and hold manter pressionado, drag arrastar, swipe
+  deslizar, pinch pinçar; copy copiar, paste colar, save salvar; lock bloquear (a modifier key: travar); Full Screen
+  Tela Cheia; update atualizar, nightly build compilação noturna, release versão (publicada); record gravar, video
+  vídeo; game controller controle; quit encerrar; Low Baixa, Efficient Eficiente, Balanced Equilibrada, High Alta,
+  Extreme Extrema, Medium Média, Standard Padrão.
+- English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift,
+  and the spoken names of the keys (Command, Option, Control, Shift, Caps Lock), as Apple's Brazilian systems say them.
+- Apple's words, from this Mac's macOS: Ajustes do Sistema, Privacidade e Segurança, Acessibilidade, Gravação de Tela,
+  Gravação do Áudio do Sistema e da Tela, Rede Local, Itens de Início de Sessão e Extensões, Extensões de Câmera, Modo
+  Pouca Energia, Não Perturbe, Ditado, Teclas de Função, Dados Celulares, Tela de Início, Tela Bloqueada, PIP, Volumes
+  Removíveis, Controles de Videogame, Chaves (the keychain), Lixo, pasta Aplicativos, Compartilhamento de Tela,
+  Rolagem natural, Telas, repouso, autenticação (notarization).
+- For a reviewer: Mesa for the Desktop, as macOS in Brazil names it, where many people say "área de trabalho"; "em o
+  iPad" and "de este iPad" can appear where the pieces "o %@" and "este %@" follow a preposition; a Mac's name stands
+  after "em" and "de" without an article (em MacBook de Ana).
+- Need a photo: Mesa and Ajustes fit the bar; Mic and Virar on the key row; Manter Pressionado para Mostrar Controles da
+  Janela (the Settings row measured in three lines); Seguinte and Pular in the tour.
