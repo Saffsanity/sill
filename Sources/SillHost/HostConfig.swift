@@ -164,7 +164,7 @@ package struct HostConfig: Equatable, Sendable {
     /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; #281, #91): a display of Sill's
     /// own after the Mac's screens, the Desktop's last stop, by default the size and refresh rate of the device that shows
     /// it (Noah, 2026-11-18: "should default to resolution and refresh of client device"), there only while a device shows
-    /// it and `virtualDesktopWait` after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
+    /// it or, since 2026-12-24, while one that showed it is connected, and `virtualDesktopWait` after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
     /// overview of 2026-11-18: a switch that changes the Mac's screens starts off). Set from the Mac (Sill.app's key
     /// `virtualDesktop`) and from a paired device's Settings panel, home or away (`DeviceSettings.accepted`, then `applying`
     /// or `applyingAway`: open decision 11); never from an unpaired session. Applied at once, never by a restart of the
@@ -208,15 +208,26 @@ package struct HostConfig: Equatable, Sendable {
     /// for Mac's row for it is gone (its key, `-SillSetAfter` and the CLI's word stay). Read at each launch, never by a
     /// restart of the pipeline (absent from `restartNeeded`).
     package var virtualDesktopApps: Bool
-    /// How long the Virtual Desktop stays once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it
-    /// after no device shows it): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through
-    /// which a step away and back, or a connection that drops and comes back, finds it and its windows still there). Noah,
-    /// 2026-11-29, after his Mac's screens dimmed at its removal 30 s after his iPad stepped off it ("Why does it wait 30
-    /// seconds? Could it be faster?"): "a choice in Settings of 5 or 30 seconds, with 5 as the default". The Mac's alone,
+    /// How long the Virtual Desktop stays once the devices that showed it are gone, or, with `virtualDesktopOnlyWhileShown`,
+    /// once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it after…): 5 s (`short`) or 30 s (`long`,
+    /// through which a connection that drops and comes back finds it and its windows still there). Noah, 2026-11-29, after his
+    /// Mac's screens dimmed at its removal 30 s after his iPad stepped off it: "a choice in Settings of 5 or 30 seconds, with
+    /// 5 as the default"; 2026-12-26, now that it stays while its device is connected: not gone "unless the app disconnects
+    /// for … 30 seconds". So `app` has 30 s, for both rules (one value, one picker), and a wait somebody saved is kept;
+    /// `standard` keeps 5 s, or the CLI's removal line would say another number. The Mac's alone,
     /// like `darkenWait`: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and
     /// `restartNeeded`; a device's sentences about the Virtual Desktop name no wait. Applied at once (`StreamCoordinator.adopt`:
     /// the rule looks again with it). The spacing (VirtualDesktopLife: 3 s between changes, ten a minute) stays either way.
     package var virtualDesktopWait: VirtualDesktopWait
+    /// Remove the Virtual Desktop when no device shows it (Settings › Displays; Noah, 2026-12-24: "a toggle that is off by
+    /// default, meaning it gets the new behavior"). Off in both `standard` and `app`: it stays for as long as a device that
+    /// has shown it is connected, whatever that device shows now, and `virtualDesktopWait` counts from the last one's
+    /// disconnect, so no window on it moves to the Mac's screen while a device may step back to it. On: the rule from
+    /// 2026-11-11 until then, `virtualDesktopWait` after no device shows it (VirtualDesktopLife.stays). The Mac's alone, like
+    /// `virtualDesktopWait`: Sill.app's key `virtualDesktopOnlyWhileShown`, the CLI's --virtual-desktop-only-while-shown,
+    /// nothing on the wire. Applied at once (`StreamCoordinator.adopt`: turned on, the wait counts from then), never by a
+    /// restart of the pipeline. Not a parameter of `init`: set after it.
+    package var virtualDesktopOnlyWhileShown = false
     /// How long after the last device leaves this Mac locks, with Lock this Mac when the last device leaves on (PrivacyPolicy;
     /// Settings › Devices' Wait before locking): 30 s (`long`, the lock's only wait until 2026-12-08) in both `standard`
     /// and `app`, so no Mac's lock changes by itself, or 5 s (`short`). Noah, 2026-12-08, once the log showed it locked
@@ -364,7 +375,7 @@ package struct HostConfig: Equatable, Sendable {
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
-    /// the app's but for the virtual display and Send Audio (`app`). Virtual display off here: the CLI turns it on
+    /// the app's but for the virtual display, Send Audio and the Virtual Desktop's wait (`app`). Virtual display off here: the CLI turns it on
     /// with --virtual-display, which runs the AppKit loop the display needs. Direct Wireless off in
     /// both (Noah, 2026-09-24): AWDL costs every Wi-Fi stream its steadiness, and a shared network needs
     /// none of it. Remote access and internet access off in both: only the Mac's own user widens
@@ -381,7 +392,7 @@ package struct HostConfig: Equatable, Sendable {
     /// dropped connection, VoiceOver starting locks the Mac, and the lock spares a visit unlocked at the Mac (run 9).
     /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
     /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29);
-    /// it stays 5 s once no device shows it (Noah, 2026-11-29). The lock waits 30 s after the last device leaves, as it
+    /// it stays while a device that showed it is connected (Noah, 2026-12-24) and 5 s after (Noah, 2026-11-29). The lock waits 30 s after the last device leaves, as it
     /// always did, until its user picks 5 (Noah, 2026-12-08).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
@@ -411,6 +422,8 @@ package struct HostConfig: Equatable, Sendable {
         // Send Audio on too (Noah, 2026-10-27: "Send Audio should be on by default"): a fresh Sill.app
         // sends the Mac's sound to its devices; the CLI's `--audio` still opts in. A saved key wins.
         c.sendAudio = true
+        // The Virtual Desktop kept 30 s once its devices are gone (Noah, 2026-12-26). A saved key wins.
+        c.virtualDesktopWait = .long
         return c
     }()
 
@@ -545,6 +558,9 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("device controllers \(onOff(deviceControllers)) → \(onOff(new.deviceControllers))")
         }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
+        if virtualDesktopOnlyWhileShown != new.virtualDesktopOnlyWhileShown {
+            parts.append("virtual desktop removed when no device shows it \(onOff(virtualDesktopOnlyWhileShown)) → \(onOff(new.virtualDesktopOnlyWhileShown))")
+        }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
         }

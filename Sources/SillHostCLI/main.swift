@@ -234,6 +234,12 @@ if noVirtualDesktopApps { config.virtualDesktopApps = false }
 // is made wider or taller until it fills the picture. A device can turn it off and on for the run.
 if CommandLine.arguments.contains("--no-fill-picture") { config.fillPicture = false }
 
+// `SillHost --virtual-desktop-only-while-shown`: the Virtual Desktop goes its wait after no device shows it, for this run, as
+// before 2026-12-24 (HostConfig.virtualDesktopOnlyWhileShown). Off by default, as in Sill.app (Settings › Displays, Remove it
+// when no device shows it): it stays while a device that showed it is connected. Without it the output is as it was.
+let virtualDesktopOnlyWhileShown = CommandLine.arguments.contains("--virtual-desktop-only-while-shown")
+if virtualDesktopOnlyWhileShown { config.virtualDesktopOnlyWhileShown = true }
+
 // `SillHost --hdr=sdr|hdr`: Color, as Settings has it: the Virtual Desktop as an HDR display, it and the Mac's own HDR screens streamed in 10 bits while every connected
 // device's screen shows HDR (HostConfig.hdr, HDRPolicy). SDR without it (the wire's words, "off" and "pq", are taken too), as in Sill.app (Settings › Displays). A
 // paired device can change it for the run. A value it doesn't know ends it with one line.
@@ -242,16 +248,17 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--hdr=") }) {
     config.hdr = choice
 }
 
-// `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
-// (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
-// after no device shows it; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
+// `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once its devices are gone (or no device shows
+// it, with the flag above), for this run
+// (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default (Sill.app's is 30 s since 2026-12-26: Settings ›
+// Displays, Keep it after your device disconnects), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
 // doesn't know is ignored with one line. Without it the wait is 5 s.
 if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--virtual-desktop-wait") }) {
     let value = raw.hasPrefix("--virtual-desktop-wait=") ? Int(raw.dropFirst("--virtual-desktop-wait=".count)) : nil
     if let wait = value.flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) {
         config.virtualDesktopWait = wait
     } else {
-        print("\(raw) ignored: --virtual-desktop-wait=5 or --virtual-desktop-wait=30 (seconds the Virtual Desktop stays once no device shows it).")
+        print("\(raw) ignored: --virtual-desktop-wait=5 or --virtual-desktop-wait=30 (seconds the Virtual Desktop stays once its devices are gone).")
     }
 }
 
@@ -382,6 +389,7 @@ func startHost() {
                       + "\(VirtualDesktopSize.rateWords(config.virtualDesktopHz))): the Desktop's last stop, made while a device shows it; "
                       + "Ctrl-C moves its windows off it.")
             }
+            if virtualDesktopOnlyWhileShown { print("The Virtual Desktop goes when no device shows it, for this run, though its device stays connected.") }
             if noVirtualDesktopApps {
                 print("Open apps on the Virtual Desktop off for this run: an app picked from a device's Apps list is picked as before, its window streaming alone.")
             }
