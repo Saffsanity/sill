@@ -1,0 +1,9 @@
+# The Language row (AppLanguage; Noah, 2026-12-25), last on Settings › Look, on the agents' Duo (iOS 27.1): on the cover, open, at an
+# iPhone's size, with the largest text, and with Sill in Japanese (日本語); then the first screen, whose Look line names it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/language-row-duo.cases
+cover         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll language --pose=closed-upright --wait=5
+flat          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll language --wait=5
+phone         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll language --wait=5
+phone-large   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll language -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL --wait=5
+phone-ja      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll language -AppleLanguages '(ja)' -AppleLocale ja_JP --wait=5
+phone-first   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 --wait=5

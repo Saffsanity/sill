@@ -4521,6 +4521,9 @@
         }
       }
     },
+    "Language" : {
+      "extractionState" : "manual"
+    },
     "Language on the Mac" : {},
     "Laptop Fold" : {},
     "Larger Picture" : {
@@ -5185,6 +5188,8 @@
       }
     },
     "Opens %@’s GitHub page" : {},
+    "Opens Sill’s page in the Settings app, where you choose its language. If Language isn’t there, first add a second language in the Settings app under General › Language & Region." : {},
+    "Opens Sill’s page in the Settings app." : {},
     "Opens its settings." : {},
     "Opens the App Store." : {
       "localizations" : {
@@ -9317,6 +9322,7 @@
     },
     "its software encoder" : {},
     "its sound" : {},
+    "language" : {},
     "low %lld, high %lld" : {
       "localizations" : {
         "en" : {

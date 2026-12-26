@@ -2599,7 +2599,9 @@ is missing shows the English.
   until then. What must stay English though it looks like words for people
   goes in that check's `english.txt`, with why.
 - To look: Sill.app's executable with `-AppleLanguages "(ja)"`; on the
-  device, the app's language in Settings › Apps › Sill.
+  device, the app's language in Settings › Apps › Sill, which Sill's own
+  Settings › Look › Language opens (on the Mac, Settings › General ›
+  Language). Both rows show only while Sill has more than one language.
 
 ### Adding a language, or finishing one
 

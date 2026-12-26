@@ -87,6 +87,11 @@
 	     where they land in From ‹Mac› (SillDocuments); the recordings of #284 share this change. -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<!-- Sill's page in the Settings app offers Language on a device with one language too, where Settings › Look ›
+	     Language leads (AppLanguage). Settings reads this key (iOS 27.1's own code has it); Apple's reference has no page
+	     for it, so the row's footnote also says the other way: a second language in Language & Region. -->
+	<key>UIPrefersShowingLanguageSettings</key>
+	<true/>
 	<!-- Save to Photos (PhotoSaver): add-only access, never read access, asked the first time. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Sill saves photos and videos from your Mac to your library.</string>

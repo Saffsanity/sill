@@ -1640,6 +1640,7 @@
     },
     "Carries %@." : {},
     "Cellular" : {},
+    "Change It in Language & Region…" : {},
     "Change It in Sharing Settings…" : {
       "localizations" : {
         "ja" : {
@@ -2878,6 +2879,7 @@
         }
       }
     },
+    "Language" : {},
     "Laptop Fold" : {},
     "Last checked %@." : {
       "localizations" : {
@@ -7083,6 +7085,7 @@
         }
       }
     },
+    "macOS keeps this under Applications in Language & Region: click +, then choose Sill and a language. Sill changes the next time it opens." : {},
     "macOS stopped the capture. Starting it again…" : {
       "localizations" : {
         "ja" : {

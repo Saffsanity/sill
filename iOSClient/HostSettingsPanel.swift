@@ -1268,6 +1268,7 @@ struct HostSettingsPanel: View {
         h.fullScreen = fullScreen != nil
         h.appIcon = AppIconPicker.offered
         h.duo = duoEnvironment.hinge != .unknown
+        h.language = AppLanguage.ofThisApp != nil && !Self.onAMac
         return h
     }
 
@@ -1355,6 +1356,7 @@ struct HostSettingsPanel: View {
         case .cameraCorner: return AnyView(cameraCorner)
         case .hingeDown: return AnyView(hingeDownRow)
         case .hideAa: return AnyView(hideAaRow)
+        case .language: return AnyView(languageRow)
         case .tour: return AnyView(tour)
         case .thanks: return AnyView(thanks)
         }
@@ -1477,7 +1479,7 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23): on every device, last on Look; the bar follows at once.
+    /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23): on every device, on Look; the bar follows at once.
     @ViewBuilder private var hideAaRow: some View {
         Rows {
             Toggle(isOn: $hidesAa) {
@@ -1488,6 +1490,39 @@ struct HostSettingsPanel: View {
         }
         Footnote(text: AaButton.Copy.footnote)
     }
+
+    /// Language (AppLanguage; Noah, 2026-12-25): the language Sill is in, in its own name, last on Look; a tap opens
+    /// Sill's page in the Settings app, where iOS keeps the choice. iOS has the choice there while the device has two
+    /// languages, and with one because Info.plist asks for it (UIPrefersShowingLanguageSettings); the footnote says the way
+    /// to it where neither holds. No arrow of a menu's: this leaves Sill.
+    @ViewBuilder private var languageRow: some View {
+        if let language = AppLanguage.ofThisApp {
+            Rows {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                } label: {
+                    AdaptiveRow(title: AppLanguage.title, since: nil) {
+                        HStack(spacing: 6) {
+                            Text(language).foregroundStyle(Palette.accent)
+                            Image(systemName: "arrow.up.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .accessibilityLabel(AppLanguage.title)
+                .accessibilityValue(language)
+                .accessibilityHint(Self.languageHint)
+            }
+            Footnote(text: Self.languageFooter)
+        }
+    }
+    /// Under Language, and VoiceOver's hint on it.
+    static let languageFooter = String(localized: "Opens Sill’s page in the Settings app, where you choose its language. If Language isn’t there, first add a second language in the Settings app under General › Language & Region.")
+    static let languageHint = String(localized: "Opens Sill’s page in the Settings app.")
 
     /// The last line, after Take the Tour's footnote (Noah, 2026-11-11: "at the bottom of settings";
     /// docs/version-label-plan.md): this app's version and build, "Sill 0.6.2 (1400)" (VersionLine),
