@@ -39,3 +39,14 @@ The rules are `VirtualDesktopColor` (pure) and `VirtualDesktopLife`'s `.inPlace`
 with `hdr-headless` with no conflict, and then such a display still waits for its next make. next/hdr-after's MEET.patch (the few lines that join #669 with #670) applies to those two, no longer on top of this; next/hdr-in-place's
 MEET-IN-PLACE.patch takes its place, and changes such a display in place.
 
+Verified (2026-12-25, no display made): the release build. The checks `virtual-desktop` about 150,000 (random sessions, 25 at least changed in place, and 3,000 random changes of Color), `sill-displays` 111, `hdr` 189,
+`virtual-display-api` 334, `darken` 850, `away-quality`, `lid-lock` 96, `stage-release` 9,935, `repo-rules` 13 of 13. The gate `desktop-check` hdr 32 of 32 verdicts: in place there and back, told of the plain change, refused, never
+told (both swapped at once, the Mac's own screens never streamed, not tried again). Mutants: the 42 of `virtual-desktop` about Color, all 121 of `sill-displays`, all 126 of `virtual-display-api`, each caught.
+Three were mended on the way: one missing row, and two whose text had moved, each run by itself afterwards.
+Joined with #669 by MEET-IN-PLACE.patch, in a scratch tree: built, the same checks, `headless-check` hdr and hdrlate 7 of 7 verdicts, `desktop-check` hdr 32 of 32.
+
+NOT verified: this on a real display. The measurement rested a second after each step and this does not; it used a smaller size where this uses a larger one; and another size and back from
+HDR to SDR was not measured at all. Each way was measured once. In every case Sill reads what it is told, and the display is swapped when that is not right.
+
+For Noah, on a build, under two minutes: the Virtual Desktop on his iPhone with an HDR video open in Safari. Settings, Color, HDR: the picture stands still for about a second and goes on, the window where it was, the highlights
+brighter than white. Then back to SDR. Failure: the video stays flat until Safari is opened again, or the Mac's main screen shows. Sill.log's line "Color changed, so it is an HDR display now, in place" says each step with its time.
