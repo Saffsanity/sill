@@ -1,0 +1,5 @@
+# `icon-menu`
+
+**Checks:** the Macs iOS lists when Sill's Home Screen icon is held (Noah, 2026-12-25): the one used last first, one never connected to by its pairing, a tie always the same way, four at most (`IconMenu.rows`); each by the name this device calls it, on one line, and by its own kind's picture, an unknown one's no particular Mac; the row's type and key as iOS keeps them, and nothing read from a row that is not one of these (`macID`); a tap asks for the Mac's Desktop, and for nothing on the Mac that streams already (`request`); a session makes a Mac the one used last and changes nothing else of it (`SavedMacs.used`); and in the sources (`rules.py`): a row carries a name, a picture and a Mac ID alone; the rows follow every store of the saved Macs and of their names, never a seeded run's; a tap goes through quick launch, which never dials a Mac that must be paired again; the held reconnect and a dial under way give way to it; a session at home counts as use; the scene delegate leaves links to SwiftUI
+
+**Compiles:** `iOSClient/IconMenu.swift`, `QuickOpen.swift`, `MacIcon.swift` and `SavedMacs.swift` with `Sources/StreamProtocol` (`module.txt`)

@@ -1,0 +1,7 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift.
+Sources/StreamProtocol/*.swift
+iOSClient/SavedMacs.swift
+iOSClient/MacIcon.swift
+iOSClient/QuickOpen.swift
+iOSClient/IconMenu.swift
+flags: -package-name sill

@@ -30,6 +30,7 @@ struct SavedMac: Codable, Hashable, Identifiable {
     var pairedAt: Date
     /// "qr" or "code".
     var method: String
+    /// When this device last had a session with it, at home or away (before 2026-12-25: away only).
     var lastConnectedAt: Date?
     /// "Tailscale", "your VPN", "the internet" or "by address".
     var lastRoute: String?
@@ -348,6 +349,14 @@ enum SavedMacs {
             next.homeTLS = true
             return next
         }
+    }
+
+    /// A session with `id` began at `at`: the Mac used last from now on. Nil when it is not saved.
+    static func used(_ id: String, at: Date, in list: [SavedMac]) -> [SavedMac]? {
+        guard let i = list.firstIndex(where: { $0.macID == id }) else { return nil }
+        var next = list
+        next[i].lastConnectedAt = at
+        return next
     }
 
     /// `revoked` set on `id`: the Mac removed this device (goodbye `removed`), or refused its key on
