@@ -3,6 +3,86 @@
 The commands, test hooks and harness arguments: CLAUDE.md's "Build and run" until 2026-11-18,
 moved here word for word. Below, "Current step" means a step file (CLAUDE.md, "Steps").
 
+## The arguments
+
+An argument `SillHost` doesn't know, or a value it doesn't take, ends it before anything starts: one line on stderr that
+names it, exit status 2. `--help` or `-h`, beside anything, prints this list and ends with 0. The list, the parsing and this
+page come from one table (Sources/SillHostCLI/HostArguments.swift): a new argument goes there, and `Tests/checks/cli-arguments`
+fails until this page carries what `Tests/checks/cli-arguments/run.sh --help-text` prints. Until 2026-12-26 an unknown one was
+ignored and a real host started, so an older build's `SillHost --help` still starts one.
+
+```
+Usage: SillHost [WINDOW] [ARGUMENT ...]
+
+Streams this Mac's windows to Sill on iPhone and iPad, from Terminal. It starts at once, with or without
+arguments: it advertises itself on the local network and reads the Mac's windows. Control-C stops it.
+
+  WINDOW                          stream the first window whose app's name or title matches, before a device picks one
+  --synthetic                     the Desktop is a moving test pattern, never the screen; no device's input is posted
+  --remote[=PORT]                 also take paired devices away from home, on PORT or any free one; the code prints here
+  --internet                      with --remote: also from outside this Mac's networks and VPNs
+  --pairing                       devices at home pair first; the code prints here
+  --name=NAME                     this Mac's name for Sill
+  --direct-wireless               also reach devices with no network in common, over peer-to-peer Wi-Fi
+  --audio                         send the Mac's sound to devices that play it (a beta)
+  --no-clipboard                  share nothing of the clipboard
+  --no-clipboard-images           share the clipboard's text alone
+  --no-files                      take no files from devices
+  --let-devices-unlock            let paired devices unlock this Mac
+  --off-console-view              show this account while another user is on the screen
+  --virtual-display               a picked window streams from a display of Sill's own
+  --no-fill-picture               leave black bars beside a window that won't fit the device's picture
+  --no-headless-display           with --virtual-display: make no display when this Mac has no working screen
+  --virtual-desktop[=device|main|WxH@S[:HZ]]
+                                  a desktop of Sill's own, at the device's size and rate or this one's
+  --virtual-desktop-wait=5|30     seconds it stays once no device shows it (5)
+  --no-virtual-desktop-apps       an app picked on a device doesn't open on the Virtual Desktop
+  --hdr=sdr|hdr                   the Virtual Desktop's color (sdr)
+  --lock-after-session[=away,nosleep,afterunlock]
+                                  with --synthetic only: say when this Mac would lock, and lock nothing
+  --lock-wait=5|30                with --synthetic only: seconds before it would lock (30)
+  --darken=away|any               with --synthetic only: say when the screen would go dark, and darken nothing
+  --darken-keys=lock|pass         with --synthetic only: what a key on the dark Mac does (lock)
+  --darken-wait=5|30              with --synthetic only: seconds it stays dark after the last device leaves (5)
+  --darken-pointer=hide|show      with --synthetic only: the pointer on the dark screen (hide)
+  --darken-drops=cover|wait       with --synthetic only: after a dropped connection (cover)
+  --darken-voiceover=lock|pass    with --synthetic only: VoiceOver starting on the dark Mac (lock)
+  --darken-speakers=silence|play  with --synthetic only: the Mac's speakers while it is dark (play)
+
+These print or test something, then end:
+
+  --print-reachability            the addresses this Mac gives devices away from home
+  --print-cable                   what Sill reads of a USB cable to an iPhone or iPad
+  --print-windows                 this Mac's windows, and what a device's list makes of each
+  --encoder-selftest              whether the video encoder answers: about 5 s
+  --menu-selftest[=APP]           the menus a device would get for APP, or for the app in front
+  --pen-selftest                  what this Mac reads of an Apple Pencil's pressure and tilt
+  --virtual-display-selftest      make one display of Sill's own and remove it; a rate and a size may follow (60 800x830)
+  --help, -h                      this list
+```
+
+Sill.app's own program does the same with an argument that starts with two dashes (Sources/SillMenuBar/AppArguments.swift).
+One dash is macOS's or a saved setting for that run (`-requirePairing NO`, `-SillLogFile PATH`) and is left alone.
+
+```
+Usage: Sill [ARGUMENT ...]
+
+Sill for Mac, started from Terminal. Open it from Applications instead: it needs no arguments.
+
+  --synthetic                     the Desktop is a moving test pattern, never the screen; no device's input is posted
+
+These print or test something, then end:
+
+  --pair-code                     show a pairing code here, from the Sill that is running (--pair-code --help says more)
+  --no-qr                         with --pair-code: without the QR code
+  --encoder-selftest              whether the video encoder answers: about 5 s
+  --menu-selftest[=APP]           the menus a device would get for APP, or for the app in front
+  --virtual-display-selftest      make one display of Sill's own and remove it; a rate and a size may follow (60 800x830)
+  --help, -h                      this list
+```
+
+## The commands
+
 ```
 swift build -c release
 swift run -c release SillHost              # nothing streams until the iOS app picks a window

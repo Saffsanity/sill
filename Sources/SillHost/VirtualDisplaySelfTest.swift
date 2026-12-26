@@ -11,22 +11,16 @@ import ScreenCaptureKit
 /// report says so when it is missing. It moves the pointer onto the display and back (the input
 /// check below). Exit code 0 when the display came up and went away cleanly.
 package enum VirtualDisplaySelfTest {
-    package static func run() -> Never {
+    /// `words`: what follows the flag, a rate and a size in either order (SelfTestDisplay).
+    package static func run(_ words: [String]) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task { @MainActor in
-            let code = await go()
+            let code = await go(words)
             exit(code)
         }
         app.run()
         exit(0)   // app.run() does not return
-    }
-
-    /// "800x830" → 800×830 points; nil for anything else (a refresh rate, another flag).
-    private static func points(_ text: String) -> (width: Int, height: Int)? {
-        let parts = text.lowercased().split(separator: "x")
-        guard parts.count == 2, let w = Int(parts[0]), let h = Int(parts[1]), w > 0, h > 0 else { return nil }
-        return (w, h)
     }
 
     private static func onlineDisplays() -> [CGDirectDisplayID] {
@@ -38,7 +32,7 @@ package enum VirtualDisplaySelfTest {
     }
 
     @MainActor
-    private static func go() async -> Int32 {
+    private static func go(_ words: [String]) async -> Int32 {
         print("Virtual display self-test (macOS \(ProcessInfo.processInfo.operatingSystemVersionString))")
         print("  Screen Recording preflight: \(CGPreflightScreenCaptureAccess()), Accessibility trusted: \(AXIsProcessTrusted()) [informational]")
         let problems = VirtualDisplay.checkPrivateAPI()
@@ -55,10 +49,8 @@ package enum VirtualDisplaySelfTest {
         do {
             // `--virtual-display-selftest 120` asks for a 120 Hz display (what a ProMotion device gets),
             // and `800x830` (either order) for that size in points.
-            let args = CommandLine.arguments
-            let after = args.firstIndex(of: "--virtual-display-selftest").map { Array(args[($0 + 1)...]) } ?? []
-            let hz = after.lazy.compactMap { Double($0) }.first ?? 60
-            let size = after.lazy.compactMap(points).first ?? (width: 1000, height: 700)
+            let hz = words.lazy.compactMap(SelfTestDisplay.hz).first ?? 60
+            let size = words.lazy.compactMap(SelfTestDisplay.points).first ?? (width: 1000, height: 700)
             d = try VirtualDisplay(name: "Sill", widthPt: size.width, heightPt: size.height, scale: 2, refreshHz: hz,
                                    vendorID: VirtualStage.vendorID, productID: VirtualStage.productID, serialNum: VirtualStage.serialNum)
             print("  requested: \(size.width)×\(size.height) pt @2×, \(Int(hz)) Hz")

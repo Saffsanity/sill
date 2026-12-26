@@ -737,7 +737,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a run keeps, macOS's own crash report cut down to one line, the last line of the log; pure, `Tests/checks/last-run`) and
   `LastRunStore` (the mark in Application Support/Sill/running and the reports in ~/Library/Logs/DiagnosticReports, read;
   Sill.app's alone), `DeviceNote` (#472, 2026-12-21: a paired device's own line in this log, `ClientStats.note`; pure,
-  `Tests/checks/device-note`), `VirtualDisplaySelfTest`
+  `Tests/checks/device-note`), `CommandLineArguments` (the reading of a program's arguments from one table, SillHost's
+  `HostArgument` and Sill.app's `AppArgument`: what is refused, in which order, and `--help`'s text; pure,
+  `Tests/checks/cli-arguments`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
@@ -1094,6 +1096,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device say "Update Sill"). `CursorClass` (`CursorPace`, how often the cursor is read; and whether the Mac's cursor is one of
   AppKit's standard ones, by its fingerprint or its 1×–10× images; pure,
   `Tests/checks/pen`), which `CursorShapeWatcher` asks of each new shape for kind 50.
+- `Sources/SillHostCLI/HostArguments.swift` — every argument `SillHost` takes, its values and its line in `--help`: the one
+  table main.swift's parsing, `--help` and docs/BUILD-AND-RUN.md's list come from; an unknown one ends the run before anything
+  starts (2026-12-26; pure, `Tests/checks/cli-arguments`).
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
@@ -1200,7 +1205,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
   pure, `Tests/checks/pairing-sharing`; the note "Hidden from screen sharing." on the menu's
   "‹device› Wants to Pair"; and the notice behind that window while it is hidden, which screen sharing shows in its place,
-  #502, #515, 2026-12-21), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
+  #502, #515, 2026-12-21), `AppArguments` (the arguments Sill.app's own program takes from Terminal, `CommandLineArguments`' table; pure,
+  `Tests/checks/cli-arguments`), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
   which launch is the command, the socket's messages, the wrong passwords' door, the order of Sill's checks,
   the code's end, every word and log line, the QR code as text; pure, `Tests/checks/terminal-pairing`),
   `TerminalPairingLink` (its two ends: the command, run before HostLog, and `TerminalPairingServer`, the
