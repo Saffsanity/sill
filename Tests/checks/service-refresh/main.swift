@@ -22,6 +22,14 @@ same(R.step(try: 1), .setService, "the first try sets the service again")
 same((2...5).map { R.step(try: $0) }, Array(repeating: R.Step.replaceListener, count: 4), "the later ones replace the listener")
 same(R.step(try: 0), .setService, "a count of 0: as the first")
 
+// Which removal is the loss of the registration (the review of 2026-12-21).
+check(R.loses("Kitchen", retired: [], registered: "Kitchen"), "the registered name removed: lost")
+check(!R.loses("Kitchen (2)", retired: [], registered: "Kitchen"), "“Kitchen (2)” going once “Kitchen” is registered: none")
+check(R.loses("Kitchen (2)", retired: ["Kitchen"], registered: "Kitchen (2)"), "the numbered one removed while it is the registered one: lost")
+check(!R.loses("Study", retired: ["Study"], registered: "Kitchen") && !R.loses("Study", retired: ["Study"], registered: nil), "a name a rename gave up: none, before the new one is there too")
+check(R.loses("Kitchen (2)", retired: ["Study"], registered: nil) && R.loses("Kitchen", retired: [], registered: nil), "nothing registered: a removal starts the tries, as before")
+check(R.loses(nil, retired: ["Kitchen"], registered: "Kitchen"), "a removal that names nothing: taken as the loss, as before")
+
 // What starts a series.
 check(R.starts(.removed, running: false, listenerFailing: false, registered: false), "a removal with nothing registered starts one")
 check(!R.starts(.removed, running: false, listenerFailing: false, registered: true), "a removal of a name a new one already replaced does not")
@@ -115,8 +123,10 @@ has(server, """
     registered(name)
     if !serviceIsTest { onServiceRegistered?(name) }
     } else if case .remove(let endpoint) = change {
-    // A rename's old registration going is no loss of the new one.
-    if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
+    // An old name going (a rename's, or a "(2)" no longer needed) is no loss of the one registered now.
+    var name: String?
+    if case .service(let n, _, _, _) = endpoint { name = n }
+    guard ServiceRefresh.loses(name, retired: retiredServiceNames, registered: registeredServiceName) else { return }
     registrationRemoved()
     if !serviceIsTest { onServiceRegistered?(nil) }
     """, "a registration and a removal feed the refresh, and reach the status as before (never a test one's)")

@@ -37,7 +37,12 @@ MUTANTS = [
     ("R21 the wait unsaid", RULE, 'in \\(Int(d)) s (try \\(n) of \\(delays.count)).', '(try \\(n) of \\(delays.count)).'),
     ("R22 the test events unsorted", RULE, "events.sorted { $0.at < $1.at }", "events"),
     ("R23 a negative second taken", RULE, "at >= 0, at.isFinite", "at.isFinite"),
+    ("R24 an old name's going a loss", RULE, "return registered == nil || registered == name", "return true"),
+    ("R25 a rename's old name a loss", RULE, "        if retired.contains(name) { return false }\n", ""),
+    ("R26 a removal with nothing registered passed over", RULE, "return registered == nil || registered == name", "return registered == name"),
+    ("R27 no removal a loss", RULE, "return registered == nil || registered == name", "return registered == nil"),
     # the wiring
+    ("W0 any removal a loss", SERVER, "                guard ServiceRefresh.loses(name, retired: retiredServiceNames, registered: registeredServiceName) else { return }\n", "                _ = name\n"),
     ("W1 the CLI refreshes", SERVER, "serviceNameAndType != nil && (onListenerFailed != nil || (testHost && serviceIsTest && Self.testRegistration != nil))",
      "serviceNameAndType != nil"),
     ("W2 a test host refreshes unasked", SERVER, "(testHost && serviceIsTest && Self.testRegistration != nil)", "(testHost && serviceIsTest)"),
