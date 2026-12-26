@@ -38,6 +38,7 @@ import Foundation
 //   (HostSettingsLedger.swift), rule 9 in the ledger's `pick` for an optional field, the panel's
 //   row, and the DEBUG mock's cases (MockCatalog.swift);
 // • Scripts/sillclient.py: the keys `--set` accepts, and `describe`.
+// • One a new person may pick before any Mac (the first-time setup): SetupCarry.swift too.
 //
 // Away from home (docs/remote-bundle-plan.md §5) splits Quality and Resolution in two: the home
 // quality and the away quality. An away variant of a setting goes in HostConfig's away knobs
@@ -378,6 +379,11 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     public var cameInOn: String?
     /// What HDR does now (HDR.swift): only from a Mac that can stream it. Set after the initializer.
     public var hdr: HDRState?
+    /// The settings nobody has chosen at this Mac yet, by their names here ("virtualDesktop": SetupCarry.carried): what a new
+    /// person picked on their device before any Mac applies to these alone (`HostSettingsChange.firstSetup`). Empty once all were
+    /// chosen. Nil from Sill for Mac before 0.8 and from a host that saves nothing (the CLI), which are sent no such answer. The
+    /// same for every connection. Set after the initializer.
+    public var unchosen: [String]?
 
     /// `cameInOn`'s words.
     public enum CameIn {
@@ -478,6 +484,11 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// and by a Mac that can. A device sends it only to a host that reported it (`StreamSettings.hdr` non-nil). Set after
     /// the initializer.
     public var hdr: String?
+    /// True: not a control's change but what a new person picked in the first-time setup before any Mac (SetupCarry): the host takes
+    /// only what it named in `HostSettingsState.unchosen`, and of that only what travels so. A device sends it only to a host that
+    /// said `unchosen` on this connection: one that does not know the word would take the change over a person's choice. Set after
+    /// the initializer; `isEmpty` and `applied(to:)` leave it out, since it changes nothing by itself.
+    public var firstSetup: Bool?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,

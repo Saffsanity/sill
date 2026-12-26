@@ -104,6 +104,8 @@ enum DeviceSettings {
         var ok = HostSettingsChange(prioritizeSpeed: c.prioritizeSpeed, sendAudio: c.sendAudio)
         // Fill the Picture either way from anywhere: how the window streaming is sized, as Aa is.
         ok.fillPicture = c.fillPicture
+        // A first setup's answer keeps its mark: Sill.app records it as a choice, whatever it is (SetupCarry).
+        ok.firstSetup = c.firstSetup
         var refused: [String] = []
         if let v = c.directWireless {
             if fromRemote {

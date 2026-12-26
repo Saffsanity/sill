@@ -1,5 +1,5 @@
 # The first-time setup (docs/first-run-setup-plan.md) on the agents' iPhone, with its own safe area: every page with its choices
-# where the mockup's stills have them, the Desktop page (hidden but for its argument), the light look, Larger Text, a small iPhone
+# where the mockup's stills have them, the Desktop page, the light look, Larger Text, a small iPhone
 # and the smallest (nothing may be cut off at the bottom), an iPhone on its side, a walk through all of it
 # by a stand-in's presses (its console says what would be stored), the row in Settings. walk-moving's CPU: seconds after the
 # pictures came to rest.
@@ -46,6 +46,7 @@ side-icon          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup icon
 side-desktop       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup desktop
 side-find          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup find
 side-welcome       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup welcome
-walk               -SillLayout device -SillSetup welcome -SillSetupPress '1 go; 1.5 go; 1.5 go; 1.5 skip; 1.5 back; 1.5 go; 1.5 go; 1.5 go; 1 go' --wait=16 --log
+walk               -SillLayout device -SillSetup welcome -SillSetupPress '1 go; 1.5 go; 1.5 go; 1.5 skip; 1.5 back; 1.5 go; 1.5 go; 1.5 go; 1.5 go; 1 go' --wait=18 --log
 walk-moving        -SillLayout device -SillSetup touch -SillSetupAt play --wait=6 --cpu=8
 settings-row       -SillLayout device -SillSettings 1 -SillSettingsScroll setup --wait=5
+kept-notice        -SillLayout device -SillSetupKept 1 --wait=5

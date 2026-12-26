@@ -210,7 +210,11 @@ final class AppModel {
                 // never changes the home one (docs/remote-bundle-plan.md §5). No validated(): the host
                 // accepted only menu values, and validating here would rewrite unrelated hand-set
                 // keys (which save(changedFrom:) would then write).
+                // What a new person picked in the first-time setup on their device (SetupCarry) comes the same way, only for what
+                // nobody chose here, and is a choice from then on, the default itself included.
+                c.unchosenSettings = { [settings] in settings.unchosen }
                 c.onDeviceSettingsChange = { [settings] change, away in
+                    if change.firstSetup == true { settings.choose(firstSetup: change) }
                     settings.config = away ? settings.config.applyingAway(change) : settings.config.applying(change)
                     return settings.config
                 }

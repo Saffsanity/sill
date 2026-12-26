@@ -37,7 +37,7 @@ Deleting the app deletes its settings, so whoever installs it again is new. Neve
 | Touch | Touch Mode, `Sill.touchMode` | Direct Touch | |
 | Keyboard | Keyboard for Text Fields, `Sill.textFieldKeyboard` | By Itself | |
 | Sound | Mute, this device's, `Sill.soundMuted` | Play It Here | |
-| Desktop | `Sill.setupDesktop`, for the Mac; with A Virtual Desktop this device's Start on the Virtual Desktop too | A Virtual Desktop | hidden until a Mac takes it (`SetupPolicy.desktopOffered`) |
+| Desktop | `Sill.setupDesktop`, for the Mac; with A Virtual Desktop this device's Start on the Virtual Desktop too | A Virtual Desktop | |
 | Icon | the Home Screen's icon, once, at Continue | the icon now | where iOS can change it |
 | Around the camera | Around the Camera, `SillCameraCorner` | what is drawn now (`CameraCorner.defaultStyle`) | where Settings offers it |
 | Find your Mac | nothing; Continue starts the search | | |
@@ -52,6 +52,24 @@ iOS asks for the local network when Sill first looks for a Mac. For a new person
 (`SetupMemory.holdsSearch`) until Find your Mac's Continue, so the page that says why is still on screen behind iOS's question; the
 answer, whatever it is, ends the setup. Not Now, or a link, starts the search as the connect screen comes, and iOS asks there. Nobody
 else's launch changes.
+
+## The desktop, on its way to the Mac
+
+The Virtual Desktop is the Mac's setting, one for all its devices, so the answer waits on the device (`Sill.setupDesktop`) and goes to each
+Mac once (`SetupCarry`, `StreamClient+Setup`; the wire in docs/COMPATIBILITY.md). In short:
+
+- **Only where nobody chose.** Sill for Mac says so in kind 16 (`unchosen`): it never saved the setting, from its own Settings or menu nor
+  from a device. A registered default or a launch argument is no choice. No update turns it on for anyone.
+- **It waits:** for a paired session; for the Virtual Desktop, until the Mac can make it (Screen Recording allowed, this user in front); and for
+  a Mac with an older Sill, which is sent nothing, told nothing and asked again at each connection, so it takes the answer once updated.
+- **Every Mac once** (`SavedMac.setupSettled`): the answer stays on the device, so a Mac paired later takes the same.
+- **The first answer counts,** an off as well: the Mac writes it down even where it is the default, so the next new device does not turn it round.
+- **The Virtual Desktop shows first.** The Mac shows it at once to the device that turned it on, as it does for the switch in Settings, but not
+  over another device's stream; the device's own first ask for the Desktop waits for that, a second at most for the Mac's word and three for its
+  picture. From the next connection on the device's Start on the Virtual Desktop does it, which Continue turned on.
+- **One notice,** after the tour, only to who picked A Virtual Desktop where somebody had chosen none: "‹Mac› kept its own setting". It
+  stays until it is closed and never comes back.
+- **Nothing else travels so,** whatever a device sends: no setting of who reaches the Mac, no security, no pairing.
 
 ## How it is drawn
 
@@ -82,5 +100,5 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
   Again" belong in the search's words for the tour's row.
 - The first tour card has a form for Native Touch, "The Picture Is a Touchscreen" (`TourFeatures.nativeTouch`), since the setup makes
   that choice easy to make before the tour: the app decides what a finger does, and a pinch goes to it and doesn't zoom the picture.
-- The Mac's side of the Desktop page: the branch `first-run-desktop`, stacked on this one. The camera's page on iPhones with a Dynamic
+- The camera's page on iPhones with a Dynamic
   Island: `first-run-island`, stacked on this one and #719.

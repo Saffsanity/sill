@@ -80,6 +80,8 @@ fresh.method = "code"
 let afterRemoved = SavedMacs.adding(fresh, to: [seen])
 check("adding: a new pairing with a Mac seen over TLS keeps homeTLS", afterRemoved.count == 1 && afterRemoved[0].homeTLS == true)
 check("adding: a new pairing clears revoked", afterRemoved[0].revoked == nil && afterRemoved[0].method == "code")
+check("the first-time setup's answer: a record from before decodes, and it round-trips", macs[0].setupSettled == nil && { var m = macs[0]; m.setupSettled = true; return SavedMacs.decode(SavedMacs.encode([m])).first?.setupSettled == true }())
+check("adding: a new pairing with a Mac that answered it keeps that", { var m = macs[0]; m.setupSettled = true; return SavedMacs.adding(fresh, to: [m]).first?.setupSettled == true && SavedMacs.adding(fresh, to: [macs[0]]).first?.setupSettled == nil }())
 var freshTLS = fresh; freshTLS.homeTLS = true
 check("adding: a new record's own homeTLS stays", SavedMacs.adding(freshTLS, to: [macs[0]])[0].homeTLS == true)
 check("adding: nothing seen, nothing kept", SavedMacs.adding(fresh, to: [macs[0]])[0].homeTLS == nil)

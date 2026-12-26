@@ -112,7 +112,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   counted from it (`virtualFirst`, `place`); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
   Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
-  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `DesktopPick.swift` — Bring Windows to
+  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `SetupCarry.swift` — what a new person picked in the
+  first-time setup and is a setting of the Mac's (the Virtual Desktop alone), on its way there: when a device sends it, waits, or
+  says that the Mac kept its own; what a Mac takes of it; pure, `Tests/checks/setup-carry`. `DesktopPick.swift` — Bring Windows to
   the Desktop (Noah, 2026-12-15): the device's own switch and Fill the Desktop (both on by default, their keys), when a
   pick sends kind 54 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
   still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
@@ -1567,6 +1569,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   its screen, pixel for pixel upright and on its side, and on a host whose said display refuses a short side, the
   make's and a follow's fall back to the size that works; a size of the person's own, held to an encoder said to take
   no more than 4096 pixels and to an iPhone SE's budget, and the CLI's refusal over the ceiling), a verdict per rule.
+  `Scripts/desktop-check/setup.py OUT` (TEST ONLY; the first-time setup's answer, SetupCarry, 2026-12-26) sends it to four test hosts, with
+  SILL_TEST_UNCHOSEN and without.
   `Scripts/desktop-check/apps.py OUT` (TEST ONLY; Open Apps on the Virtual Desktop, 2026-11-29) runs it on three test
   hosts with SILL_TEST_VD_APPS' said apps (nothing opened, moved, picked or activated; under a minute each): a launch from
   the Apps list on the Virtual Desktop, opened there or moved over and made to fit, refused or in full screen picked as
@@ -2515,7 +2519,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   layers that play twice and end; `SetupHue`, each page's colours; `SetupGround`, the colour behind it) and
   `SetupCameraPicture` (the camera page's picture: the app's own styles, `CameraCornerPicture`, on Sill's screen drawn small,
   `SetupSillScreen`).
-  ContentView shows it where the connect screen goes, StreamScreen over the stream for Settings' Set Up Sill Again. The
+  ContentView shows it where the connect screen goes, StreamScreen over the stream for Settings' Set Up Sill Again.
+  `StreamClient+Setup` takes the Desktop page's answer to each Mac once (SetupCarry), holds the first ask for the Desktop until it
+  has gone out, and has the notice where a Mac kept its own (`SetupKeptCard`, in SetupScreen.swift). The
   first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
   halves, a phone's rows and sideways, and What's New, one card owed apart from
   them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by

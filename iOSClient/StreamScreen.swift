@@ -632,6 +632,7 @@ struct StreamScreen: View {
                         // It has buttons: while it fades out it takes no touch (SettingsPager's `lettingGo`, full-rate's rule).
                         .transition(.opacity.lettingGo)
                 }
+                setupKept
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
                 // overlay, and away while the Apps list is open, which lies over the picture too (StatsForNerds.draws). In
@@ -2530,6 +2531,21 @@ struct StreamScreen: View {
     }
 
     /// Done, or Not Now on the last page: back in Settings, where it was opened from.
+    /// This Mac kept its own desktops, not the one picked in the setup (SetupCarry): on the trackpad where one shows, else in the
+    /// picture's corner, as HDRNotice, which goes first; once the tour's turn is over.
+    @ViewBuilder private var setupKept: some View {
+        if client.setupKept, linkLineAllowed, client.hdrNotice.shows == nil, client.tourSession.decided || !tourStore.automatic,
+           let place = tourTargets[.trackpad] ?? tourTargets[.stream] {
+            let onPad = tourTargets[.trackpad] != nil
+            AnyView(SetupKeptCard(mac: client.macName) { withAnimation(.easeOut(duration: 0.2)) { client.settleSetup() } }
+                .frame(maxWidth: onPad ? HDRNoticeCard.widest : HDRNoticeCard.inPicture)
+                .padding(onPad ? 4 : 24)
+                .frame(width: place.width, height: place.height, alignment: onPad ? .bottom : .bottomTrailing)
+                .position(x: place.midX, y: place.midY))
+                .transition(.opacity.lettingGo)
+        }
+    }
+
     private func setupOver() {
         showSetup(false)
         openSettings(at: .tour)

@@ -20,3 +20,4 @@ again-last       -SillLayout device -SillSetup icon -SillSetupAgain 1
 half             -SillLayout 507x1133 -SillSafeArea 32,0,20,0 -SillSetup touch
 largest-touch    -SillLayout device -SillSetup touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 settings-row     -SillLayout device -SillSettings 1 -SillSettingsScroll setup --wait=5
+kept-notice      -SillLayout device -SillSetupKept 1 --wait=5
