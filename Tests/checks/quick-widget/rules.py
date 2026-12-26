@@ -56,7 +56,8 @@ rule("static let isDiscoverable = false" in intent and "if let request = QuickWi
      and "OpenURLIntent" not in everything and "openURL" not in everything, "the button's action runs in Sill, with no link")
 rule("if let request = waiting, taker?(request) == true { waiting = nil }" in intent and "waiting = taker?(request) == true ? nil : request" in intent,
      "a press no window took waits for the next window")
-# Every intent of Sill's that iOS can run, in the app or the extension, asks for this device to be unlocked first. A widget's or a
+# Every intent of Sill's that iOS can run, in the app or the extension, asks for this device to be unlocked first; the one that
+# stops the microphone alone says that it asks for nothing, and it only stops (live-activities' rules). A widget's or a
 # control's form only holds its choices (its `perform` gives Never), so it is one of these only with a `perform` of its own.
 forms, acting = {"WidgetConfigurationIntent", "ControlConfigurationIntent"}, {}
 def body(text, at):
@@ -71,8 +72,10 @@ for path in sorted(glob.glob(os.path.join(base, "**", "*.swift"), recursive=True
         kinds = set(re.findall(r"\b\w*Intent\b", m[2]))
         its = body(text, m.end() - 1)
         if kinds - forms or (kinds and re.search(r"\bfunc\s+perform\b", its)): acting[m[1]] = its
-bare = [n for n, its in acting.items() if "static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication\n" not in its]
-rule("OpenMacIntent" in acting and not bare, f"every action asks for this device to be unlocked first: {sorted(acting)}, without it: {bare}")
+anytime = {"StopMicrophoneIntent"}
+says = {n: re.findall(r"^    static let authenticationPolicy: IntentAuthenticationPolicy = \.(\w+)$", its, re.M) for n, its in acting.items()}
+bare = [n for n in acting if says[n] != ["alwaysAllowed" if n in anytime else "requiresLocalDeviceAuthentication"]]
+rule({"OpenMacIntent"} | anytime <= set(acting) and not bare, f"every action asks for this device to be unlocked first, but the microphone's stop, which asks for nothing: {sorted(acting)}, not so: {bare}")
 run = re.findall(r"\b(?:action|intent):\s*(\w+)\(", "\n".join(own.values()) + drawn)
 rule(run == ["OpenMacIntent"], f"and the button runs that one, the widgets none: {run}")
 # What Apple reads.

@@ -42,8 +42,14 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
   "Sending stopped." for both. Not with Sill in front: no card stands over it then, so it was iOS, at a transfer that stood still
   (waiting for the Mac's answer, or for photos to come out of the library). The transfer goes on, and iOS is asked again with its
   next word.
-- A Live Activity: started in front, eight hours, 4 KB, updated by the app while it runs; a LiveActivityIntent runs in the app,
-  on a locked device only after the unlock. `isDynamicIslandLimitedInWidth` (iOS 27): the Duo, an iPhone on its side.
+- A Live Activity: started in front, eight hours, 4 KB, updated by the app while it runs; a LiveActivityIntent runs in the app.
+  `isDynamicIslandLimitedInWidth` (iOS 27): the Duo, an iPhone on its side.
+- A button on it, with the device locked: "buttons and toggles are inactive" until the person unlocks (Adding interactivity to widgets
+  and Live Activities). An action's own `authenticationPolicy` can ask for more, and its default lets it run on a locked device;
+  whether that
+  lifts the wait on a card Apple does not say (reports on its developer forum say it does not for widgets). Swiping a card away is possible at any time, and Sill hears it.
+  So Stop Microphone says `.alwaysAllowed`: Sill adds no unlock of its own to stopping a microphone, and on the Lock Screen the swipe
+  is the way without one. Every other action of Sill's asks for the unlock (`quick-widget`).
 - An app that records keeps running with the audio background mode; recording cannot begin in the background.
 
 ## Not built, and why
@@ -57,5 +63,5 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
 ## Only a real device can show
 
 The real cards and the island (the Duo's, closed, above all), and how much of a long title iOS shows on its card for files; whether iOS keeps a carried transfer's connection with the device
-locked, and what its card shows at the end; whether the microphone comes back by itself after a call with Sill away; whether
+locked, whether Stop Microphone waits for the unlock and the swipe does not, and what its card shows at the end; whether the microphone comes back by itself after a call with Sill away; whether
 "Your session has ended" goes as Sill comes back; what the battery says.

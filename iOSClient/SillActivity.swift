@@ -17,11 +17,14 @@ enum LiveActivityDoor {
     static var stopMicrophone: (() -> Void)?
 }
 
-/// Stop Microphone on the card: iOS runs it in Sill, without opening it; on a locked device only once the person has unlocked.
+/// Stop Microphone on the card: iOS runs it in Sill, without opening it.
 struct StopMicrophoneIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Stop Microphone"
     /// The card's own: no action of its own in Shortcuts or Spotlight.
     static let isDiscoverable = false
+    /// Sill asks for no unlock before a microphone is stopped: this turns Share Microphone off and can do nothing else. Apple's
+    /// documentation says that iOS itself keeps the buttons on a card inactive on a locked device until the unlock.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
     @MainActor
     func perform() async throws -> some IntentResult {

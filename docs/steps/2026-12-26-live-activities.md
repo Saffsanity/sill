@@ -29,3 +29,9 @@ Nothing a person sees changed; the cards always drew the Mac through `MacIcon`.
 Reviewed by another agent on 2026-12-26 (review-setup), two faults mended: the way back's card started only because the microphone's hub
 happened to look at the right moment (Sill still reads as in front while iOS says it is about to be left); and iOS's own end of its task for
 files stopped a transfer the person was looking at.
+
+2026-12-26, with `widgets-build` merged in again: its check wants every action to say what it asks before it runs. Stop Microphone, the only
+action Live Activities adds (Stop on the files' card is iOS's own), says `.alwaysAllowed` and is the one exception, named in `quick-widget`'s
+rules: Noah's rule is "No card means no microphone", and stopping must have nothing of Sill's in its way. In exchange `live-activities` holds it
+to turning Share Microphone off and nothing else. Apple's documentation says a card's buttons wait for the unlock on a locked device;
+the swipe is the way without one (docs/live-activities-plan.md).

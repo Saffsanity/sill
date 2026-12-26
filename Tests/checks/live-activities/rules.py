@@ -59,6 +59,10 @@ rule(not re.search(r"SecItem|URLSession|NWConnection|UserDefaults|fileName|\bfil
 rule(not re.search(r"TimelineView|withAnimation|\.animation\(|repeatForever|symbolEffect", drawn), "nothing on it moves but iOS's clock")
 rule("Text(timerInterval:" in drawn and "isDynamicIslandLimitedInWidth" in own and "Button(intent: StopMicrophoneIntent())" in drawn, "the clock is iOS's, the narrow island has its own signs, and the button stops")
 rule("static let isDiscoverable = false" in shared["SillActivity.swift"] and "LiveActivityIntent" in shared["SillActivity.swift"], "the button is the card's alone")
+rule(re.search(r"func perform\(\) async throws -> some IntentResult \{\s+LiveActivityDoor\.stopMicrophone\?\(\)\s+return \.result\(\)\s+\}", shared["SillActivity.swift"])
+     and shared["SillActivity.swift"].count("static var ") == 1
+     and body(keeper, "    private func stopMicrophone()").split("\n")[1:] == ["        MicrophoneSwitch.shared.set(false)", "        look()"]
+     and "LiveActivityDoor.stopMicrophone = { [weak self] in self?.stopMicrophone() }" in keeper, "and it does nothing else: it can run without an unlock")
 rows = body(panel, "    @ViewBuilder private var liveActivityRows")
 rule("Toggle(isOn: $liveActivities)" in rows and "ForEach(kinds, id: \\.self)" in rows and "if liveActivities {" in rows and "TickRow(" in rows, "one switch, and under it a tick for each kind while it is on")
 rule("if !liveKeeper.allowed {" in rows and "openSettingsURLString" in rows and "LiveActivities.Copy.blocked(device: device)" in rows, "iOS's own switch off: a line and a way there")

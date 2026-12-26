@@ -5,6 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 L, T, A, F, C, H = "LiveActivityPolicy.swift", "ContinuedTransfer.swift", "StreamClient+LiveActivities.swift", "StreamClient+Files.swift", "StreamClient.swift", "HostSettingsPanel.swift"
 I, D = "Info.plist", "Info-Debug.plist"
+Y = "SillActivity.swift"
 W, K, M, S, V, X = "LiveFace.swift", "LiveActivityKeeper.swift", "StreamClient+Microphone.swift", "AudioOutput.swift", "LiveActivityViews.swift", "SillWidgets/SillLiveActivity.swift"
 PURE = [L, W, "MacIcon.swift"]
 MUTANTS = [
@@ -103,6 +104,8 @@ MUTANTS = [
     ("R: the way back left to another feature's look", K, "                DispatchQueue.main.async { self?.look() }\n", ""),
     ("R: a transfer on screen ends with iOS's task", A, "        guard LiveActivities.stopsWithTask(LiveActivityKeeper.place) else {", "        guard true else {"),
     ("R: no card for the rest of it", A, "            continuedAskedFor = nil         // asked again with its next word: the Mac answered, the photos are out\n", ""),
+    ("R: the card's button turns the microphone over", K, "    private func stopMicrophone() {\n        MicrophoneSwitch.shared.set(false)\n", "    private func stopMicrophone() {\n        MicrophoneSwitch.shared.set(!MicrophoneSwitch.shared.on)\n"),
+    ("R: the card's button does more than stop", Y, "        LiveActivityDoor.stopMicrophone?()\n", "        LiveActivityDoor.stopMicrophone?()\n        QuickOpenDoor.taker = nil\n"),
     ("R: a late task never ended", T, "                task.setTaskCompleted(success: true)        // over before iOS came to it\n", ""),
     ("R: stopped on the card, it goes on", T, "                self.onStopped?()\n", ""),
     ("R: files from the Mac with no name", A, "files: s.names.count, name: s.names.first, moved: s.written", "files: s.names.count, moved: s.written"),
