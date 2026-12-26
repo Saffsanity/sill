@@ -40,5 +40,5 @@ top, so the lid's line, unchanged, lay past them. Main had met the same from #59
 The check now reads the methods it asks about whole. Main's 569 commits are merged in, eleven files by hand (the merge commit names each).
 What main's checks then found of this branch, mended too: `app-dates`, `apps-list` and `sync-notices` name the wire's files one by one and
 lacked `KeyLegends.swift`; and the keyboard, fading out, still took touches (main's rule since, `full-rate`: what leaves ends in `.lettingGo`).
-Run here: the host's release build, all 197 checks (193 at first, the four above after their mends), the mutants of `lid-lock` (52) and
+Run here: the host's release build, all 199 checks (195 at first, the four above after their mends), the mutants of `lid-lock` (52) and
 `settings-menus` (95), every one caught; `PortraitStreamScreen.swift` type-checked, Debug and Release. Not run: photos of the merged screens.
