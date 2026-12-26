@@ -23,7 +23,8 @@ import ScreenCaptureKit
 ///   own layer, whether the screen is being recorded, and how often a key was typed and the text system told that the document
 ///   changed (counts, never what).
 /// - **Each ask of UIKit's, as it is made** (`asked`: first responder taken or given up, the input views reloaded), so the
-///   refreshes begin with the ask and not after iOS's answer.
+///   refreshes begin with the ask and not after iOS's answer; and from the ask to iOS's report, when each turn of the main
+///   thread ended (`watchTurns`).
 /// - **The console's lines** about the keyboard, the rows, the fold, the picture and Picture in Picture (`ConsoleTee`,
 ///   `KeyboardTrapRules.Console`): what a Debug build already prints and no file kept. Never a line with what was typed.
 /// - **Scenes and key windows** as they change, and the screen's being recorded.
@@ -61,6 +62,12 @@ final class KeyboardTrap: NSObject {
     private weak var picture: HEVCDisplayView?
     private weak var pictureOf: InputOverlayView?
     private var pictureSought = 0.0
+    /// After an ask, until iOS's next report (`watchTurns`): the main thread's turns, each of which is a moment at which Sill
+    /// could hand iOS a change of its own layers before iOS has placed the keyboard.
+    private var turnWatch: CFRunLoopObserver?
+    private var turnsSince = 0.0
+    private var turnEnds: [Double] = []
+    private var turnsOver: DispatchWorkItem?
     /// The first responder that answered `sillKeyboardTrapFirstResponder`.
     fileprivate weak var answered: UIResponder?
     private var clipAsked = false
@@ -141,6 +148,7 @@ final class KeyboardTrap: NSObject {
         console.stop()
         stopLink()
         stopClip()
+        endTurns("Debug Mode turned off")
         KeyboardRecorder.note("trap: off (Debug Mode)")
     }
 
@@ -152,6 +160,7 @@ final class KeyboardTrap: NSObject {
         let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
         let hiding = note.name == UIResponder.keyboardWillHideNotification || note.name == UIResponder.keyboardDidHideNotification
         rule.reported(height: Double(end?.height ?? 0), hiding: hiding, at: Self.now())
+        endTurns("iOS's report (" + note.name.rawValue.replacingOccurrences(of: "UIKeyboard", with: "").replacingOccurrences(of: "Notification", with: "") + ")")
         evaluate()
     }
 
@@ -162,6 +171,37 @@ final class KeyboardTrap: NSObject {
         event("ask: " + what)
         rule.sign(at: Self.now())
         evaluate()
+        watchTurns()
+    }
+
+    /// From an ask to iOS's next keyboard report, a second at most: when each turn of the main thread's run loop ended, in
+    /// milliseconds since the ask (an observer that runs after Core Animation's own at the end of a turn, so each is a moment
+    /// by which Sill's changed layers, if any, have gone to iOS). One line when it is over. On 2026-12-21 holding the main
+    /// thread still for 300 ms after the ask gave 0 flashes in 34 openings and 10 in 16 without: this says, for an opening
+    /// that is marked and for one that is not, what the main thread did in that time.
+    private func watchTurns() {
+        endTurns("another ask")
+        turnsSince = Self.now()
+        turnEnds = []
+        let watch = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 2_000_001) { [weak self] _, _ in
+            guard let self, self.turnEnds.count < 60 else { return }
+            self.turnEnds.append((Self.now() - self.turnsSince) * 1000)
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), watch, .commonModes)
+        turnWatch = watch
+        let over = DispatchWorkItem { [weak self] in self?.endTurns("a second passed with no report") }
+        turnsOver = over
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: over)
+    }
+
+    private func endTurns(_ why: String) {
+        guard let watch = turnWatch else { return }
+        CFRunLoopRemoveObserver(CFRunLoopGetMain(), watch, .commonModes)
+        turnWatch = nil
+        turnsOver?.cancel()
+        turnsOver = nil
+        event(String(format: "turns: from the ask to %@, %.1f ms: the main thread's turns ended at ", why, (Self.now() - turnsSince) * 1000)
+              + (turnEnds.isEmpty ? "no time (none ended)" : turnEnds.map { String(format: "%.1f", $0) }.joined(separator: ", ") + " ms"))
     }
 
     /// Something that happened, by name (a key typed, the text system told that the document changed): counted, and the next

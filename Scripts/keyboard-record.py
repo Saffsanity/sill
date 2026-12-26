@@ -82,7 +82,7 @@ class Line:
             self.kind = 'console'
         elif body.startswith('ask: '):
             self.kind = 'ask'
-        elif body.startswith('trap: ') or body.startswith('clip: '):
+        elif body.startswith('trap: ') or body.startswith('clip: ') or body.startswith('turns: '):
             self.kind = 'trap'
         else:
             self.kind = 'sill'

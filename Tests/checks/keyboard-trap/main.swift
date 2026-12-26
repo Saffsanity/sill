@@ -432,7 +432,10 @@ do {
 }
 check(trap.contains("KeyboardTrapRules.on(stored: defaults.object(forKey: KeyboardTrapRules.switchKey), fallback: false)"), "the trap is on with Debug Mode alone, off unless turned on")
 check(trap.contains("if on, !was { install() } else if !on, was { uninstall() }") && trap.contains("observers.forEach(NotificationCenter.default.removeObserver)")
-      && trap.contains("console.stop()\n        stopLink()\n        stopClip()"), "off, it listens to nothing, reads no console, runs no link and keeps no video")
+      && trap.contains("console.stop()\n        stopLink()\n        stopClip()\n        endTurns("), "off, it listens to nothing, reads no console, runs no link, keeps no video and watches no turn")
+check(trap.contains("        evaluate()\n        watchTurns()\n    }") && trap.contains("endTurns(\"iOS's report (\"") && trap.contains("DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: over)")
+      && trap.components(separatedBy: "CFRunLoopAddObserver(").count == 2 && trap.components(separatedBy: "CFRunLoopRemoveObserver(").count == 2,
+      "the main thread's turns are watched from an ask to iOS's next report alone, a second at most")
 check(trap.components(separatedBy: "guard rule.records else { return }").count == 4 && trap.contains("guard let self, self.rule.records else { return }"), "an ask, a count and a mark do nothing with Debug Mode off")
 check(trap.contains("if rule.runs(at: Self.now()) { startLink() } else { stopLink() }") && trap.contains("guard rule.runs(at: at) else { stopLink(); return }")
       && trap.components(separatedBy: "CADisplayLink(").count == 2, "the one display link runs by the rule alone, and stops itself")

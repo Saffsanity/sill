@@ -53,6 +53,10 @@ otherwise), in Debug builds; off, nothing of it listens, runs or writes. Nothing
 - `KeyboardTrap` (the glue): the display link; the look (public properties only; it asks iOS nothing about the keyboard, no
   input mode and no assistant item, and never moves it); `asked`, called before each of UIKit's calls that move a keyboard;
   the console read through a pipe and written on to where it went; scenes and key windows; the mark.
+- From each ask to iOS's next report (a second at most) the trap writes when each turn of the main thread ended, in
+  milliseconds since the ask (`turns:`). Why: the one thing counted on his Duo that changed the flash for sure was the main
+  thread held still for 300 ms right after the ask (0 of 34 openings on 2026-12-21, 10 of 16 without). A marked opening's
+  turns beside an unmarked one's say whether what Sill's main thread does in those 50 to 100 ms is in it.
 - **The mark is a screenshot** (`UIApplication.userDidTakeScreenshotNotification`): the side button and volume up, or, set once
   in iOS's Settings › Accessibility › Touch › Back Tap › Double Tap › Screenshot, two taps on the Duo's back with both hands
   where they are. It works in every pose and with every one of Sill's layouts, draws nothing of Sill's, cannot move the
@@ -87,7 +91,7 @@ show among the day's that nothing asked for while a keyboard was up. The keyboar
 was touching the picture then (Native Touch). The reader flags such a show in any record, old ones too.
 
 **Verified 2026-12-26** (a device was connected to this Mac throughout, so nothing heavy ran):
-`Tests/checks/keyboard-trap`, 117 checks and the reader's 15 on a sample the check writes from the rules' own lines. Single-file
+`Tests/checks/keyboard-trap`, 118 checks and the reader's 15 on a sample the check writes from the rules' own lines. Single-file
 type-checks, Debug and Release, of every changed file; of `KeyboardTrap.swift` also against the device's SDK, which alone has
 ScreenCaptureKit (the simulator's has none, so the video is compiled for a device alone). The 77 mutants' patterns are each
 found exactly once in the rules, by text. It merges on paper with `keyboard-flash` (#673), `lifted-picture-touches` (#713),
