@@ -12,7 +12,7 @@ card that says so. Unticked, or with the switch off, nothing of it runs and that
 
 | Kind | Goes on | Its card | Ends | Costs |
 | --- | --- | --- | --- | --- |
-| Files on Their Way (iOS 26) | a transfer the person began, to its end | iOS's own: "Sending 3 files to ‹Mac›", "42% · 1.2 GB of 2.9 GB", stop | with the transfer; stopped on the card, the transfer stops | what the transfer costs anyway; the session's pings meanwhile |
+| Files on Their Way (iOS 26) | a transfer the person began, to its end | iOS's own: "Sending Budget.xlsx to ‹Mac›" or "Sending Budget.xlsx and 2 more to ‹Mac›", "42% · 1.2 GB of 2.9 GB", stop | with the transfer; stopped on the card, the transfer stops | what the transfer costs anyway; the session's pings meanwhile |
 | Your Microphone | the microphone, while an app on the Mac listens and Share Microphone is on | Sill's: "‹Mac› hears you", a clock, Stop Microphone | with the microphone; swiped away, Share Microphone goes off; eight hours | the microphone, its encoder and about 7 KB/s; no picture, none of the Mac's sound |
 | The Way Back | nothing more than before: the session, for iOS's 30 seconds | Sill's: "Connected to ‹Mac›", the time left; then "Your session has ended" for 15 minutes | as the person is back | one start and one end of a card each time Sill is left; nothing runs for it |
 
@@ -27,7 +27,10 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
   to date" (`staleDate`). What an earlier run left goes at launch.
 - A call on the device pauses the microphone; the card says so. iOS lets nothing run for that, so the session has iOS's 30
   seconds until the call ends, whatever Stay Connected in the Background says.
-- No file's name on the Lock Screen: a count and the Mac's name.
+- The files' card names the file (Noah, 2026-12-26: "File names can show on the lock screen. That's totally fine."): "Sending
+  Budget.xlsx to ‹Mac›", "Receiving Budget.xlsx from ‹Mac›"; several, the first name and how many more; both ways at once,
+  "Budget.xlsx and 4 more on their way". A name over 24 characters is cut in its middle ("Quarterly Bu…t 2026.xlsx"). While no
+  name is known (photos still coming out of the library) it counts: "Sending 3 files to ‹Mac›". Sill's own card names no file.
 - A transfer's end waits on the chip until Sill is seen again. Files that came while the device was locked get their strict
   protection at the next unlock, and Save to Photos waits for it.
 
@@ -50,6 +53,6 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
 
 ## Only a real device can show
 
-The real cards and the island (the Duo's, closed, above all); whether iOS keeps a carried transfer's connection with the device
+The real cards and the island (the Duo's, closed, above all), and how much of a long title iOS shows on its card for files; whether iOS keeps a carried transfer's connection with the device
 locked, and what its card shows at the end; whether the microphone comes back by itself after a call with Sill away; whether
 "Your session has ended" goes as Sill comes back; what the battery says.

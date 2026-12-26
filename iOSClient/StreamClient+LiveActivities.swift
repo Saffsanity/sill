@@ -23,14 +23,16 @@ extension StreamClient {
 
     // MARK: Files on their way
 
-    /// The transfers that run, as their card tells them. A transfer the Mac offers counts once it is taken.
+    /// The transfers that run, as their card tells them. A transfer the Mac offers counts once it is taken. Photos still on
+    /// their way out of the library (`localSerial`) have no name yet, only what the library suggests.
     private var liveTransfers: [LiveActivities.Transfer] {
         var all: [LiveActivities.Transfer] = []
         if let s = fileOut, !s.isOver {
-            all.append(.init(out: true, files: s.names.count, moved: s.acked, total: s.total, waits: DeviceFilesCopy.detail(s, mac: macName)))
+            all.append(.init(out: true, files: s.names.count, name: s.serial == OutgoingFiles.localSerial ? nil : s.names.first,
+                             moved: s.acked, total: s.total, waits: DeviceFilesCopy.detail(s, mac: macName)))
         }
         if let s = fileIn, case .receiving = s.phase {
-            all.append(.init(out: false, files: s.names.count, moved: s.written, total: s.total, byPerson: s.asked || fileInAccepted == s.serial))
+            all.append(.init(out: false, files: s.names.count, name: s.names.first, moved: s.written, total: s.total, byPerson: s.asked || fileInAccepted == s.serial))
         }
         return all
     }

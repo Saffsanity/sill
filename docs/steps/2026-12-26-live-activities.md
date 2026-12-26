@@ -17,5 +17,7 @@ Decisions:
 - One attributes type and one card for both of Sill's kinds, so the microphone's can turn into the way back with Sill away,
   when iOS starts none.
 - With the tick, the microphone also goes on under Control Center and a half covered Sill, where it used to pause.
+- The files' card names the file since Noah's answer to the mockup, which came after the build ("File names can show on the lock
+  screen. That's totally fine."); before, it had a count. 24 characters of a name: iOS cuts a title at its end, where the Mac is.
 
 For a branch that adds a kind: a case in `LiveActivities.Kind`, its rule in `Board`, its face in `LiveFace`, its words.

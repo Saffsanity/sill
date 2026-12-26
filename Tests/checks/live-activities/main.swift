@@ -54,6 +54,23 @@ let waiting = L.Transfer(out: true, files: 3, moved: 0, total: 0, waits: "Waitin
 check("before the first byte it says what it waits for, over an empty bar", words([waiting]).detail == "Waiting for MacBook Pro…" && words([waiting]).total == 1 && words([waiting]).moved == 0)
 check("and once bytes go, how far", words([L.Transfer(out: true, files: 1, moved: 5, total: 10, waits: "Waiting…")]).detail == "50% · 5 bytes of 10 bytes")
 check("a Mac with no name yet", words([sending], "").title == "Sending 3 files to your Mac")
+func named(_ name: String?, _ files: Int = 1, out: Bool = true) -> L.Transfer { L.Transfer(out: out, files: files, name: name, moved: 1, total: 2) }
+check("one file by its name, either way (Noah: \"File names can show on the lock screen\")", words([named("Budget.xlsx")]).title == "Sending Budget.xlsx to MacBook Pro"
+      && words([named("Budget.xlsx", out: false)]).title == "Receiving Budget.xlsx from MacBook Pro")
+check("several: the first name and how many more", words([named("Budget.xlsx", 3)]).title == "Sending Budget.xlsx and 2 more to MacBook Pro"
+      && words([named("Budget.xlsx", 2, out: false)]).title == "Receiving Budget.xlsx and 1 more from MacBook Pro")
+check("two transfers the same way: one name for all", words([named("a.pdf", 2), named("b.pdf", 3)]).title == "Sending a.pdf and 4 more to MacBook Pro")
+check("both ways", words([named("a.pdf"), named("b.pdf", 2, out: false)]).title == "a.pdf and 2 more on their way")
+check("no name yet: the count alone", words([named(nil)]).title == "Sending 1 file to MacBook Pro" && words([named("", 3)]).title == "Sending 3 files to MacBook Pro")
+check("the first name there is", words([named(nil), named("b.pdf")]).title == "Sending b.pdf and 1 more to MacBook Pro")
+check("a name that just fits is whole", L.short("Quarterly Budget 26.xlsx") == "Quarterly Budget 26.xlsx" && L.short("") == "")
+check("a longer one is cut in its middle, its extension kept", L.short("Quarterly Budget 2026.xlsx") == "Quarterly Bu…t 2026.xlsx"
+      && words([named("Quarterly Budget 2026.xlsx", 3)]).title == "Sending Quarterly Bu…t 2026.xlsx and 2 more to MacBook Pro")
+for n in 0...300 {
+    let name = String((0..<n).map { ["é", "ß", "漢", "👩‍👩‍👧", "a"][$0 % 5] }), cut = L.short(name)
+    check("a name of \(n): never longer than fits, whole characters, its two ends its own", cut.count == min(n, L.nameFits) && (cut == name) == (n <= L.nameFits)
+          && (cut == name || (cut.filter { $0 == "…" }.count == 1 && name.hasPrefix(cut.prefix { $0 != "…" }) && name.hasSuffix(cut.drop { $0 != "…" }.dropFirst()))))
+}
 check("nothing on its way has no words", L.words([], mac: "Mac") == nil)
 check("never 100% before it is", words([L.Transfer(out: true, files: 1, moved: 999, total: 1000)]).detail.hasPrefix("99% "))
 check("never past the end", words([L.Transfer(out: true, files: 1, moved: 12, total: 10)]) == L.Words(title: "Sending 1 file to MacBook Pro", detail: "100% · 10 bytes of 10 bytes", moved: 10, total: 10))
@@ -64,6 +81,7 @@ check("told at once at first", L.tells(next, last: nil, at: 100, now: 100))
 check("the same words are never told twice", !L.tells(next, last: next, at: 0, now: 100))
 next.detail = "43%"
 check("then once a second at most", !L.tells(next, last: words([sending]), at: 100, now: 100.9) && L.tells(next, last: words([sending]), at: 100, now: 101))
+check("a name known at last is told at once", L.tells(words([named("a.pdf")]), last: words([named(nil)]), at: 100, now: 100.1))
 check("but a new title at once", L.tells(both, last: next, at: 100, now: 100.1))
 
 // MARK: Your microphone

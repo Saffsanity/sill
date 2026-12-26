@@ -23,7 +23,8 @@ rule('+ ".files."' in carried and "UUID().uuidString" in carried, "each task a n
 rule(carried.count("BGTaskScheduler.shared.submit(") == 1 and "request.strategy = .fail" in carried, "one place asks iOS, for now or not at all")
 rule("task.setTaskCompleted(success: true)" in body(carried, "    func ask(") and "task.setTaskCompleted(success: success)" in body(carried, "    func end("), "every task is ended")
 rule("self.onStopped?()" in body(carried, "    private func begin("), "stopped on the card, the transfer hears of it")
-rule(not re.search(r"names\b", re.sub(r"names\.count", "", live)), "no file's name reaches the card")
+rule(live.count("files: s.names.count, name: s.names.first, moved: s.written") == 1
+     and re.search(r"files: s\.names\.count, name: s\.serial == OutgoingFiles\.localSerial \? nil : s\.names\.first,\s+moved: s\.acked", live), "iOS's card has the first file's name, once it is the file's own")
 rule(files.count("        carryFiles()\n") == 3, "the card follows both directions and a pick that came to nothing")
 rule("LiveActivities.asks(wanted: Self.wantsLiveActivity(.files), transfers: transfers, inBackground: appInBackground)" in live, "asked as the rule says")
 rule("guard filesBackgroundTask == .invalid, !continuedFiles.carries else { return }" in files
@@ -51,7 +52,7 @@ rule("if !heard, micTap != nil {" in code("AudioOutput.swift"), "the voice engin
 rule("microphone: LiveActivityKeeper.shared.goesOn(self))" in code("StreamClient+Window.swift"), "and a window out of sight keeps its session for it")
 rule("SillLiveActivity()" in code("SillWidgets/SillWidgets.swift"), "the extension has the card")
 rule(set(re.findall(r"^import (\w+)", "\n".join(list(shared.values()) + [own]), re.M)) <= {"ActivityKit", "AppIntents", "Foundation", "SwiftUI", "WidgetKit"}, "Apple's drawing and intents alone in it")
-rule(not re.search(r"SecItem|URLSession|NWConnection|UserDefaults|fileName|\bfiles\b", drawn + shared["LiveFace.swift"] + shared["SillActivity.swift"]), "no settings, network, Keychain or file on the card")
+rule(not re.search(r"SecItem|URLSession|NWConnection|UserDefaults|fileName|\bfiles\b", drawn + shared["LiveFace.swift"] + shared["SillActivity.swift"]), "no settings, network, Keychain or file on Sill's own card")
 rule(not re.search(r"TimelineView|withAnimation|\.animation\(|repeatForever|symbolEffect", drawn), "nothing on it moves but iOS's clock")
 rule("Text(timerInterval:" in drawn and "isDynamicIslandLimitedInWidth" in own and "Button(intent: StopMicrophoneIntent())" in drawn, "the clock is iOS's, the narrow island has its own signs, and the button stops")
 rule("static let isDiscoverable = false" in shared["SillActivity.swift"] and "LiveActivityIntent" in shared["SillActivity.swift"], "the button is the card's alone")

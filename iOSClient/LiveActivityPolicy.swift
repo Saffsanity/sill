@@ -68,11 +68,14 @@ enum LiveActivities {
 
     // MARK: Files on their way
 
-    /// One transfer as its card tells it: how many files, how far. Never a name: anyone can read a Lock Screen.
+    /// One transfer as its card tells it: which file, how many, how far (Noah, 2026-12-26: "File names can show on the lock
+    /// screen. That's totally fine.").
     struct Transfer: Equatable {
         /// Its bytes go out; else they come in.
         var out: Bool
         var files: Int
+        /// Its first file's name; nil while none is known, and then the card counts.
+        var name: String? = nil
         var moved: UInt64
         var total: UInt64
         /// Before its first byte: the words the chip in Sill has then (the Mac is asked, the files are read).
@@ -103,13 +106,29 @@ enum LiveActivities {
         guard let first = transfers.first else { return nil }
         let files = transfers.reduce(0) { $0 + $1.files }
         let moved = transfers.reduce(UInt64(0)) { $0 &+ min($1.moved, $1.total) }, total = transfers.reduce(UInt64(0)) { $0 &+ $1.total }
-        let count = files == 1 ? "1 file" : "\(files) files", mac = mac.isEmpty ? "your Mac" : mac
+        let what = named(files, first: transfers.lazy.compactMap(\.name).first { !$0.isEmpty }), mac = mac.isEmpty ? "your Mac" : mac
         let both = transfers.contains { $0.out != first.out }
-        let title = both ? "\(count) on their way" : first.out ? "Sending \(count) to \(mac)" : "Receiving \(count) from \(mac)"
+        let title = both ? "\(what) on their way" : first.out ? "Sending \(what) to \(mac)" : "Receiving \(what) from \(mac)"
         let waits = moved == 0 ? transfers.compactMap(\.waits).first : nil
         let share = total == 0 ? 0 : Int((Double(moved) / Double(total) * 100).rounded(.down))
         return Words(title: title, detail: waits ?? "\(share)% · \(size(moved, of: total))",
                      moved: Int64(clamping: moved), total: max(1, Int64(clamping: total)))
+    }
+
+    /// "Budget.xlsx", "Budget.xlsx and 2 more", or the count alone where no name is known: "3 files".
+    private static func named(_ files: Int, first name: String?) -> String {
+        guard let name else { return files == 1 ? "1 file" : "\(files) files" }
+        return files == 1 ? short(name) : "\(short(name)) and \(files - 1) more"
+    }
+
+    /// The most characters of a name on the card: iOS cuts a title at its end, where the Mac's name is.
+    static let nameFits = 24
+
+    /// A name that long whole, a longer one cut in its middle: its start and its extension tell it apart.
+    static func short(_ name: String) -> String {
+        guard name.count > nameFits else { return name }
+        let end = (nameFits - 1) / 2
+        return "\(name.prefix(nameFits - 1 - end))…\(name.suffix(end))"
     }
 
     /// "1.2 GB of 2.9 GB": decimal, as Finder and the chip count.
