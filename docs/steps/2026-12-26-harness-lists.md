@@ -26,4 +26,12 @@ second copy of them to go stale; and a rule fails when a new script compiles the
 source rule in `repo-rules` would be quicker but can only say that a named file is there: every broken list named files that
 were there, and lacked one.
 
-**Verified:** see the draft (the real builds are queued).
+**Verified** (2026-12-26, #735): every mended harness really built, no stand-in: menu-check's reader, budget, mirror and
+close, the encoder's hardware harness (its base 4fe37d4 and this tree), the restore probe's driver, the touch rig, the sound's
+and pacing's; away-rate's rule answers 60, 120, 60 and 120, as its gate expects. One case each of
+the two that run on loopback: `Scripts/audio/run.sh --cases retry` 0 gates failed, `Scripts/pacing/run.sh --cases home
+--max-seconds 20` every gate passed. `harness-lists` 28 of 28 in 122 s, its mutants 14 of 14, `repo-rules` 13 of 13.
+
+**Not run:** what the menus' harness, the restore probe, the touch rig and the encoder's hardware harness do once built (they
+need Accessibility and a window, a simulator, or the hardware encoder), and the whole of the sound's, pacing's and away
+rate's gates: that they build is what was mended.
