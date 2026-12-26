@@ -28,8 +28,8 @@ final class SetupMemory: ObservableObject {
         let harness = defaults.string(forKey: "SillLayout") != nil
         if defaults.volatileDomain(forName: UserDefaults.argumentDomain).keys.contains(where: { $0.hasPrefix(SetupPolicy.prefix) }) {
             writes = false
-            shows = SetupHarness.asked != nil && !harness
-            holdsSearch = shows
+            let show = SetupHarness.asked != nil && !harness   // not read back: neither is set yet
+            shows = show; holdsSearch = show
             return
         }
         #endif
