@@ -2322,7 +2322,8 @@ struct ConnectScreen: View {
 /// in the muted colour, at the size of the text around it (the footnote style both give it). One
 /// element for VoiceOver, "Sill version 0.6.2, build 1400". A long press offers Copy (a context menu:
 /// a tap and a scroll pass by), which puts the words shown on the clipboard for a bug report;
-/// VoiceOver has it as an action. It wraps rather than truncate, on a screen too narrow for it.
+/// VoiceOver has it as an action. Copy Details for Support beside it adds what support asks for: the device, its
+/// network, and how Sill last ended when nobody ended it (LastClose, issue #526). It wraps rather than truncate, on a screen too narrow for it.
 struct VersionLine: View {
     let label: VersionLabel
 
@@ -2332,13 +2333,25 @@ struct VersionLine: View {
             .fixedSize(horizontal: false, vertical: true)
             .contextMenu {
                 Button("Copy", systemImage: "doc.on.doc", action: copy)
+                Button(Self.detailsTitle, systemImage: "list.clipboard", action: copyDetails)
             }
             .accessibilityLabel(label.spoken)
             .accessibilityAction(named: "Copy", copy)
+            .accessibilityAction(named: Self.detailsTitle, copyDetails)
     }
 
     private func copy() {
         StreamClient.copyFromSill(label.text)
+    }
+
+    static let detailsTitle = "Copy Details for Support"
+
+    private func copyDetails() {
+        let details = LastCloseKeeper.shared.details
+        #if DEBUG
+        print("details for support, copied:\n\(details)")
+        #endif
+        StreamClient.copyFromSill(details)
     }
 }
 

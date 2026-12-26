@@ -1,0 +1,3 @@
+# LastClose, with the SafeText it cleans iOS's words with.
+iOSClient/LastClose.swift
+Sources/StreamProtocol/SafeText.swift

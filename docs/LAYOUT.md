@@ -2179,6 +2179,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
+  `LastClose` (how the last run of Sill ended when nobody ended it, issue #526: the few words a run keeps of itself, which
+  ends count, iOS's crash report cut to one line, what Copy Details for Support copies beside Copy, and the line for a paired
+  Mac's log; pure, `Tests/checks/last-close`; pbxproj 5261/5262; `LastCloseKeeper`, 5263/5264, hears iOS (its notices, the
+  network, MetricKit) and StreamClient, and keeps it in UserDefaults, on this device alone),
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for

@@ -458,6 +458,10 @@ final class StreamClient: ObservableObject {
         // it (`resumeSource`): where it started on the Desktop, which made a trip to the background look
         // like starting over. A window that has closed meanwhile is the Desktop.
         if reconnected, let watched = watchedAtLoss { resumeSource = watched }
+        // What this run is doing, for the next launch to read should it end by itself (LastClose), and the last such end, once,
+        // for the log of a Mac this device is paired with.
+        if let route = session?.route { LastCloseKeeper.shared.connected(route) }
+        if let note = LastCloseKeeper.shared.takeNote() { noteForMac(note) }
         watchedAtLoss = nil
         startTourSession(reconnected: reconnected)
         personSessionAt = DeviceIdlePolicy.sessionStart(previous: personSessionAt, reconnected: reconnected,
@@ -665,7 +669,10 @@ final class StreamClient: ObservableObject {
     private(set) lazy var displayView: HEVCDisplayView = {
         let view = HEVCDisplayView(frame: .zero)
         view.renderQueue = queue
-        view.onVideoSize = { [weak self] size in self?.videoSize = size }
+        view.onVideoSize = { [weak self] size in
+            self?.videoSize = size
+            if size != .zero { LastCloseKeeper.shared.picture() }
+        }
         view.onHDR = { [weak self] curve in self?.hdrPicture = curve }
         // The picture interrupted, then back (HEVCDisplayView.checkLayer): KeyframeRecovery decides
         // when to ask the Mac for a keyframe, which a still window never sends by itself.
@@ -2833,6 +2840,7 @@ final class StreamClient: ObservableObject {
                           endpoint: endpoint)
         sessionKeyForgotten() // …and which Mac this is, until its connection shows its key
         goodbye = nil
+        LastCloseKeeper.shared.dials(true)
         status = peerToPeer ? "Connecting to \(name) directly…" : "Connecting to \(name)…"
         #if DEBUG
         if trust.tls { print("home: dialing \(name) over TLS, \(DiscoveryPolicy.pin(trust) == .anyKey ? "any key" : "pinned")") }
@@ -4581,6 +4589,7 @@ final class StreamClient: ObservableObject {
 
     private func finishDisconnect() {
         freshPictureWait = nil
+        LastCloseKeeper.shared.ended("the person left")
         reconnect = nil
         cancelRemoteDial()
         let c = connection
@@ -4759,6 +4768,7 @@ final class StreamClient: ObservableObject {
     /// never delivered its window list: the connect screen never left, and its Remote rows must not
     /// vanish for another 3 s. Main thread.
     func tearDown(status: String, restartSearch: Bool = true) {
+        LastCloseKeeper.shared.ended()       // unless its own reason was said before this
         endBackgroundGrace(why: "the session ended")
         // Picture in Picture shows nothing of a session that has ended: it stops (PictureInPicturePolicy.stops;
         // the reconnect runs when Sill comes back, as after any stay in the background).
@@ -6287,6 +6297,7 @@ final class StreamClient: ObservableObject {
         let unviable = remoteOnQueue && unviableSince.map { now - $0 > Self.viabilityLimit } == true
         guard silent || unviable else { return true }
         print(silent ? "connection silent for \(Int(now - lastReceivedAt)) s: lost" : "connection not viable for 3 s: lost")
+        LastCloseKeeper.shared.lost(silent ? "nothing came for \(Int(now - lastReceivedAt)) s" : "its network was gone for 3 s")
         connectionLost(c)
         c.cancel()
         return false

@@ -420,6 +420,7 @@ extension StreamClient {
         guard pathMonitor == nil else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
+            LastCloseKeeper.shared.network(path)
             let signature = Self.signature(of: path)
             DispatchQueue.main.async {
                 guard let self, signature != self.pathSignature else { return }
@@ -474,6 +475,7 @@ extension StreamClient {
         }
         hostName = name
         status = why == .automatic ? "Reconnecting to \(name) remotely…" : "Connecting to \(name) remotely…"
+        LastCloseKeeper.shared.dials(true)
         // The Mac's own list first, then the addresses typed on this device, then the VPN addresses
         // an earlier list of its had (its VPN was off while this device connected at home:
         // SavedMac.rememberedAddresses). Only the Mac's list speaks for the Mac: a handshake with
@@ -612,6 +614,7 @@ extension StreamClient {
     /// `report`: every address the dial tried and the way each went, for the line under those words (`noteDial`, #525).
     func remoteDialFailed(macID: String, why: DialReason, failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate?,
                           report: DialReport) {
+        LastCloseKeeper.shared.dials(false)
         let name = displayName(macID)
         // Every address the dial had, the remembered ones too: a VPN off on the Mac while this device
         // connected at home is still named ("…or Tailscale may be off on the Mac").
@@ -683,6 +686,7 @@ extension StreamClient {
         let s = session
         let watched = active
         let goodbye = self.goodbye
+        LastCloseKeeper.shared.ended(goodbye.map { "the Mac said \($0.reason)" } ?? end.map { "\($0)" } ?? error.map { "\($0)" })
         firstListDeadline?.cancel()
         firstListDeadline = nil
         let saved = s?.macID.flatMap { savedMac($0) }
@@ -761,6 +765,7 @@ extension StreamClient {
         #if DEBUG
         print("background: the session ends out of sight; its reconnect waits until this window is seen again")
         #endif
+        LastCloseKeeper.shared.ended("its time in the background was over")
         connection = nil        // its close, which its state handler reports, is a stale callback from here
         c.cancel()
         cancelRemoteDial()

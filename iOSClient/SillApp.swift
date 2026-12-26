@@ -6,6 +6,8 @@ struct SillApp: App {
     @UIApplicationDelegateAdaptor(SillAppDelegate.self) var appDelegate
 
     init() {
+        // How the last run ended, read before this run's own few words take its place (LastClose, issue #526).
+        LastCloseKeeper.shared.start()
         // Share Camera starts off at every launch: the camera runs only after the person turned it on since Sill
         // launched (StreamClient+Camera; the 2026-11-18 overview's decision 4).
         StreamClient.resetShareCameraAtLaunch()
