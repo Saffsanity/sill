@@ -13,7 +13,7 @@ it back after 0.7 s) reach the touchscreen as the rules say; it goes when the de
 gone: the device leaves with a finger down: taken back, then the touchscreen removed.
 refuse: macOS turns the touchscreen away: the list says 0, the log says why, and no report is made.
 cannot: a build that can't: 0 and why.
-off: without the hook, as every Mac today: the list says nothing, and kind 57 changes nothing.
+off: without the hook, as every Mac today: the list says nothing, and kind 57 changes nothing and is said to be refused, once.
 locked: at the lock screen native touch stays (Noah, 2026-12-25): the lists still say it, and the finger down as the lock
 comes is taken back."""
 import json, os, re, signal, subprocess, sys, threading, time
@@ -71,6 +71,7 @@ def play(out, label, seconds, frames, env, during=None):
     return lines, text, said
 
 
+def refused(l): return "Native Touch: a device’s touches are refused" in l
 def reports(lines): return [m.group(1) for l in lines for m in [re.search(r"Test touch: report \[(.*)\]", l)] if m]
 def f(i, x, y, end=None): return {"id": i, "x": x, "y": y, **({"end": end} if end else {})}
 
@@ -112,7 +113,8 @@ def main():
     verdict(said == [0] and any("does not carry Apple" in l for l in lines), f"cannot: the list says 0, and the log why: {said}")
 
     lines, text, said = play(out, "off", 5, [(2.0, {"on": True}), (3.0, {"touches": [f(1, .5, .5)]})], {})
-    verdict(said == [] and not any("touch" in l.lower() and "Test hook" not in l for l in lines if "Test touch" in l or "Native Touch" in l), "off: nothing said, nothing made, nothing logged")
+    verdict(said == [] and not any("touch" in l.lower() and "Test hook" not in l for l in lines if ("Test touch" in l or "Native Touch" in l) and not refused(l)), "off: nothing said, nothing made")
+    verdict(sum(map(refused, lines)) == 1, "off: the log says once that the touches are refused")
     verdict("windowList" in text or "list" in text, "off: the session goes on")
 
     flag = os.path.join(out, "locked.flag")

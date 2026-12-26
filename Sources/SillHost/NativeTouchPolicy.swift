@@ -184,6 +184,10 @@ struct NativeTouchState {
     private var outside: Set<Int> = []
     private var barred: Set<Session> = []
     private var heardAt = 0.0
+
+    var why: NativeTouchPolicy.No? { NativeTouchPolicy.why(mac, shown: shown, target: target, refused: refused) }
+    var isReady: Bool { if case .ready = screen { return true }; return false }
+
     /// What went nowhere since the hub last asked (`takeLost`), for the log.
     private var lost: [(why: LostInput, session: Session?)] = []
     private mutating func lose(_ why: LostInput, _ session: Session?) { lost.append((why, session)) }
@@ -192,9 +196,6 @@ struct NativeTouchState {
         defer { lost = [] }
         return lost
     }
-
-    var why: NativeTouchPolicy.No? { NativeTouchPolicy.why(mac, shown: shown, target: target, refused: refused) }
-    var isReady: Bool { if case .ready = screen { return true }; return false }
 
     // MARK: What changes
 
