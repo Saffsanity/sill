@@ -124,14 +124,18 @@ static float3 encode(float3 c) { c = clamp(c, 0.0, 1.0); return select(1.055 * p
 // busy days: at MORE = 1 a day of 19 commits gets 5 % more of what HDR adds to it, one of 122 gets 80 %, one of 260 gets 200 %.
 #ifndef PEAK_NITS
 #define PEAK_NITS 1000.0
+#endif
+#ifndef MORE
+#define LIMIT 1000.0
 #define KNEE 3.0
 #define MORE 0.0
 #define BEND(x) (1 - exp(-(x)))
 #else
+#define LIMIT PEAK_NITS
 #define BEND(x) ((x) < 2 ? (x) * (1 - (x) / 4) : 1.0)      // gets all the way there, so a flash does
 #endif
 constant float3 LUMA = float3(0.2126, 0.7152, 0.0722);
-constant float WHITE_NITS = 203, PEAK = PEAK_NITS / WHITE_NITS, SCREEN = 1.961;
+constant float WHITE_NITS = 203, PEAK = LIMIT / WHITE_NITS, SCREEN = 1.961;
 constant float3x3 TO_2020 = float3x3(float3(0.627404, 0.069097, 0.016391), float3(0.329283, 0.919540, 0.088013), float3(0.043313, 0.011362, 0.895595));
 constant float3x3 FROM_2020 = float3x3(float3(1.660491, -0.124550, -0.018151), float3(-0.587641, 1.132900, -0.100579), float3(-0.072850, -0.008349, 1.118730));
 static float most(float3 c) { return max(c.r, max(c.g, c.b)); }
@@ -144,6 +148,27 @@ static float3 beyond(float3 lamp) {
 }
 static float3 toPQ(float3 nits) { float3 p = pow(clamp(nits / 10000, 0.0, 1.0), 0.1593017578125); return pow((0.8359375 + 18.8515625 * p) / (1 + 18.6875 * p), 78.84375); }
 static float3 fromPQ(float3 v) { float3 p = pow(max(v, 0.0), 1 / 78.84375); return 10000 * pow(max(p - 0.8359375, 0.0) / (18.8515625 - 18.6875 * p), 1 / 0.1593017578125); }
+
+// The other way to share the light out (host.js, `--hdr-spread`): a day's light goes by what the eye tells apart, not by the lamp. PQ is made of steps
+// that are just seen, so an equal way along it looks equally brighter; each doubling of a day's commits goes the same way along it, from the ember of
+// one commit, which stays as it was, to RESTS at 260. SPREAD other than 1 bends that: more keeps the middle darker, less lifts it. A lamp that is
+// lighting up stands above its day for an instant (film.js, `strike`), 1.315 times at the most, and at that the busiest one reaches PEAK_NITS in its
+// strongest colour. `middle` is the lamp where it is brightest, `I` its level. The windows that draw a number are no days, and keep `beyond`.
+#ifdef SPREAD
+static float3 shared(float3 lamp, float3 middle, float I) {
+    const float FAINT = 0.267, FULL = 1.42;                          // film.js, `brightness`, of 1 commit and of 260
+    float3 plain = pow(encode(curve(lamp)), SCREEN), all = pow(encode(curve(middle)), SCREEN);
+    float doublings = log(260 * pow((clamp(I, FAINT, FULL) - 0.17) / 1.25, 1 / 0.46)) / log(260.0);
+    float3 ends = toPQ(float3(EMBER, RESTS, FLASH));
+    float e = I < FULL ? mix(ends.x, ends.y, pow(clamp(doublings, 0.0, 1.0), SPREAD)) : mix(ends.y, ends.z, min(1.0, (I - FULL) / (0.315 * FULL)));
+    float asked = I > FAINT ? max(0.0, fromPQ(float3(e)).x / WHITE_NITS - dot(all, LUMA)) * min(1.0, dot(lamp, LUMA) / dot(middle, LUMA)) : 0, y = max(1e-5, dot(plain, LUMA));
+    float add = max(asked, 1.5 * pow(max(0.0, dot(lamp, LUMA) - 0.2), 1.6));       // never less than `beyond` gives, so an ember is the one it was
+    float3 c = plain * (1 + add / y); y += add;
+    float m = most(TO_2020 * c), top = 1.04 * PEAK_NITS / WHITE_NITS;      // a flash with a colour past the top goes toward white, not toward dark (4 %: what the frame's edges take off after this)
+    if (m > top) c = y < top ? mix(float3(y), c, (top - y) / (m - y)) : float3(top);
+    return max(c - plain, 0.0);
+}
+#endif
 
 
 // The colour a ray meets: `p` in points of a 1920 × 1080 picture of the wall.
@@ -250,6 +275,9 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
             float2 atR = at0 + dir * (DEPTH + 13);
             float solid = standing(atR - o, l.b.x, seed > 0.5 ? 1.0 : -1.0);
             float cover = clamp(0.5 - solid / max(0.12, 1.4 / k), 0.0, 1.0);
+#ifdef SPREAD
+            if (bright && l.b.x > 0.5) more = shared(body - passing(u, l.b, way), c * I * 1.30 + mix(c, mix(float3(1.0, 0.93, 0.84), float3(0.86, 0.92, 1.0), l.a.y), 0.55) * hot * 0.55, I) * (1 - cover); else
+#endif
             if (bright) more = beyond(body - passing(u, l.b, way)) * (1 - cover);
             return cover > 0 ? mix(body, c * I * (0.055 + 0.10 * exp(min(solid, 0.0) * 0.55)), cover) : body;
         } else if (d0 < 2.6) {

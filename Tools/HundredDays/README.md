@@ -67,7 +67,19 @@ The rest of the way to 1,000 nits is for the instant a day lights up (874 at the
 | 1000 1600 | 40 | 90 | 445 | 998 | 181 | 1563 |
 | 1600 2000 | 40 | 91 | 567 | 1596 | 181 | 1990 |
 
-What is added grows with the square of a lamp's own light, so it goes to the busy days; up to the project's numbers no pixel outside a day's window changes at all (the windows that draw the numbers get brighter with the days'). A lamp is warm, so its red stands about 11 % over its light: that is why 1,600 nits at rest need a limit above 1,600.
+`--hdr-grade distinct` is the grade Noah asked for ("a 2,000 nit flash … that lowers in at around … 1,000 nits", and a scale that is "more distinct"): 1,000 and 2,000 with a third setting, `--hdr-spread 1`, for the days between. There a day's light goes by what the eye tells apart: each doubling of a day's commits is the same step up in PQ, from the ember of one commit, which stays as it is, to the busiest day. PQ is the measure because it is built of steps that are just seen, and the file is written in it anyway; equal ratios would put the middle at almost the same place (200 nits, PQ 215). Commits spread over the days by doublings too, so the lit days come out about even. A spread over 1 keeps the middle darker, under 1 lifts it. Every window flashes over its own light as it comes up, and only the busiest reaches 2,000 (its red; as light 1,890). The windows that draw a number are type, and stay as they are without it. On drawn frames at 48.4 s, the brightest part of a window:
+
+| Commits | 1 | 5 | 19 | 46 | 54 | 122 | 208 | 260 |
+|---|---|---|---|---|---|---|---|---|
+| as it is | 39 | 56 | 89 | 136 | 145 to 152 | 374 | 584 | 643 |
+| `distinct` | 39 | 111 | 226 | 399 | 404 to 422 | 639 | 910 | 998 |
+
+| Nits (five equal steps to the eye) | to 80 | 80 to 154 | 154 to 291 | 291 to 542 | over 542 |
+|---|---|---|---|---|---|
+| lit days as it is, of 71 | 35 | 17 | 7 | 9 | 3 |
+| lit days, `distinct` | 14 | 17 | 12 | 16 | 12 |
+
+What `--hdr-rest` adds by itself grows with the square of a lamp's own light, so it goes to the busy days; up to the project's numbers no pixel outside a day's window changes at all (the windows that draw the numbers get brighter with the days'). A lamp is warm, so its red stands about 11 % over its light: that is why 1,600 nits at rest need a limit above 1,600.
 
 Why it is made this way:
 

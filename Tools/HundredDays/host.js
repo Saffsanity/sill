@@ -222,10 +222,20 @@ const BGR10 = 94;                                                    // MTLPixel
 // light no channel of any pixel passes, a flash's included. As they are, the film is the one it was. A brighter one is a trial of the film's own
 // scripts, until ReelRenderer has an HDR path. The two numbers in `MORE` are measured on drawn frames: what the day would rest at unbent, and what
 // each unit of MORE adds. The bend begins where the busiest day rests (its reddest channel is 1.11 times its light), so only flashes are bent.
+// `--hdr-spread` shares the light out between the quietest day and the busiest by what the eye tells apart (wall.metal, `shared`): 1 is an equal step for
+// each doubling of a day's commits. RED and GLASS are measured: how far a warm lamp's red stands over its light, and what the brightest part of the busiest
+// day's window shows of its lamp, at rest and (STRUCK, its red) as it lights. `--hdr-grade distinct` is one name for the three numbers Noah asked for.
+const GRADES = { distinct: { 'hdr-rest': 1000, 'hdr-peak': 2000, 'hdr-spread': 1 } }, EMBER = 40, RED = 1.11, GLASS = 0.951, STRUCK = 0.985;
 const graded = o => {
-  const rest = +(o['hdr-rest'] || 643), peak = +(o['hdr-peak'] || 1000); if (rest === 643 && peak === 1000) return { peak, set: '' };
+  if (o['hdr-grade']) { if (!GRADES[o['hdr-grade']]) throw new Error('--hdr-grade is one of: ' + Object.keys(GRADES).join(', ')); o = Object.assign({}, GRADES[o['hdr-grade']], o); }
+  if (o['hdr-spread']) {
+    const rest = +(o['hdr-rest'] || 643), peak = +(o['hdr-peak'] || 1000), spread = +o['hdr-spread'];
+    if (!(spread > 0 && rest >= 203 && peak <= 10000 && peak >= rest * RED)) throw new Error('--hdr-spread is over 0 (1: equal steps), --hdr-rest 203 or more, and --hdr-peak ' + Math.ceil(rest * RED) + ' or more with it');
+    return { rest, peak, spread, set: '#define PEAK_NITS ' + peak.toFixed(1) + '\n#define SPREAD ' + spread.toFixed(4) + '\n#define EMBER ' + EMBER.toFixed(2) + '\n#define RESTS ' + (rest / GLASS).toFixed(2) + '\n#define FLASH ' + (peak * STRUCK).toFixed(2) + '\n' };
+  }
+  const rest = +(o['hdr-rest'] || 643), peak = +(o['hdr-peak'] || 1000); if (rest === 643 && peak === 1000) return { rest, peak, set: '' };
   const knee = rest * 1.11; if (!(rest >= 643 && peak <= 10000 && peak >= knee * 1.02)) throw new Error('--hdr-rest is 643 or more, and --hdr-peak ' + Math.ceil(rest * 1.11 * 1.02) + ' or more with it: a warm light\'s red is brighter than the light');
-  return { peak, set: '#define PEAK_NITS ' + peak.toFixed(1) + '\n#define KNEE ' + (knee / 203).toFixed(4) + '\n#define MORE ' + ((rest - UNBENT) / EACH).toFixed(4) + '\n' };
+  return { rest, peak, set: '#define PEAK_NITS ' + peak.toFixed(1) + '\n#define KNEE ' + (knee / 203).toFixed(4) + '\n#define MORE ' + ((rest - UNBENT) / EACH).toFixed(4) + '\n' };
 };
 const UNBENT = 666, EACH = 1018;
 
@@ -489,7 +499,7 @@ function run(argv) {
     }
     return;
   }
-  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68] [--hdr] [--light 1000,120] [--hdr-rest 643] [--hdr-peak 1000]
+  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68] [--hdr] [--light 1000,120] [--hdr-rest 643] [--hdr-peak 1000] [--hdr-spread 1] [--hdr-grade distinct]
     const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */, o.hdr && graded(o)), file = o._.shift();
     // Two hundred windows in the air take more to encode than a dark wall, and so do fifty names that come and go together:
     // the pieces with confetti, and those with the thanks, get a larger share. (At the small copy's plain rate the names left in steps.)
@@ -527,6 +537,7 @@ function run(argv) {
     }
     say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
   }
+  if (command === 'grade') { const g = graded(o); say(g.rest + ' ' + g.peak + ' ' + (g.spread || '')); return; }   // grade --hdr-grade distinct : its three numbers
   if (command === 'light') {                        // light [film.mp4] --facts f.json [--every 6] [--scale 0.5] [--start …] [--all] : how bright the HDR film gets, drawn (or every frame of a file): its brightest pixel and brightest whole frame, in nits, by the largest channel as the metadata counts them, and the brightest pixel's light
     const f = o._.shift() || 'drawn', film = makeFilm(o), [, from, long] = extent(f, film, o), to = from + long; frames.every = f === 'drawn' ? +(o.every || 6) : 1; let most = [0, 0], full = [0, 0], light = [0, 0], i = from, im;
     const next = frames(f, film, Object.assign({ scale: 0.5 }, o, { hdr: true }), from, to - from, 1);
