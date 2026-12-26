@@ -463,7 +463,7 @@ struct PortraitStreamScreen: View {
                 .opacity(laptop ? 0 : 1)
                 .allowsHitTesting(!laptop)
                 .accessibilityHidden(while: laptop)
-                if laptop { laptopKeys(width: row).transition(.opacity) }
+                if laptop { laptopKeys(width: row).transition(.opacity.lettingGo) }
             }
             .frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)
             // The touch controller, while it is on, in the trackpad's place, which stays empty here (StreamScreen draws it

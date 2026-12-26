@@ -38,3 +38,7 @@ Checks: `laptop-keyboard`, `laptop-keys`, `typing-palms`, and `protocol`, `lock-
 the notification missed". The code was right. The check read the first 400 letters of `catalogPolled()` and this branch adds two lines at its
 top, so the lid's line, unchanged, lay past them. Main had met the same from #592 and read 800; with main merged in that was too few again.
 The check now reads the methods it asks about whole. Main's 569 commits are merged in, eleven files by hand (the merge commit names each).
+What main's checks then found of this branch, mended too: `app-dates`, `apps-list` and `sync-notices` name the wire's files one by one and
+lacked `KeyLegends.swift`; and the keyboard, fading out, still took touches (main's rule since, `full-rate`: what leaves ends in `.lettingGo`).
+Run here: the host's release build, all 197 checks (193 at first, the four above after their mends), the mutants of `lid-lock` (52) and
+`settings-menus` (95), every one caught; `PortraitStreamScreen.swift` type-checked, Debug and Release. Not run: photos of the merged screens.
