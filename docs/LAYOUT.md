@@ -1839,7 +1839,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; quick launch, for the widgets and the
   Control Center button to come, is `QuickOpen` (QuickOpen.swift: the `sill://open` link with its pass, the shelf in the
   App Group; Foundation alone, for an extension too), `QuickOpenPolicy` (pure: which Mac, what it asks there, what is
-  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift, asleep without the App Group; layout
+  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift, asleep without the App Group; the Macs iOS
+  lists when Sill's Home Screen icon is held are `IconMenu` (IconMenu.swift: which, in which order, what a tap asks for;
+  pure, `Tests/checks/icon-menu`; pbxproj A4D1/F4D1) and IconMenuDoor.swift (`SillSceneDelegate`, `IconMenuDoor` and the
+  client's side, `publishIconMenu` and `takeIconMenu`; A4D2/F4D2), which go through quick launch and need no App Group; layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`
@@ -2372,7 +2375,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `UIMenuElement`s for the iPad's bar and the button: uncached deferred
   elements, `UIAction` leaves with the Mac's shortcut as the subtitle, never a
   `UIKeyCommand` or `UICommand`), `SillAppDelegate` (`SillApp`'s
-  `@UIApplicationDelegateAdaptor`; only `buildMenu(with:)`, which first takes iPadOS's Find menu out,
+  `@UIApplicationDelegateAdaptor`; which ways up Sill takes, each window's `SillSceneDelegate`, and `buildMenu(with:)`, which first takes iPadOS's Find menu out,
   `ForwardedKeys.menusTakenOut`) with `MacMenuBar`
   (where the Mac's menus go in the iPadOS 26 bar, once per build, every
   anchor looked up first), `MacMenuHub` (whose session the bar shows: the
