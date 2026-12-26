@@ -378,7 +378,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button back from an app in the Mac's full screen, Noah 2026-12-23: which
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
-  `Tests/checks/desktop-return`), `FullScreenExit` (the watched
+  `Tests/checks/desktop-return`), `ShownApp` (the app a window is listed under, its
+  name and icon: a helper's inside another app's bundle, with no place in the
+  Dock, is that app's, as Steam's windows are; which processes are asked for an
+  app's windows, and which copy of it is opened again; pure,
+  `Tests/checks/shown-app`), `FullScreenExit` (the watched
   window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
   is not its next tab unless it stays, `sift`; it stays listed until a screen shows
   it again, `follow`; its picture is made again once it rests, `Rest`; a start macOS

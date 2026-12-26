@@ -7480,12 +7480,20 @@ package final class StreamCoordinator {
             return true
         }
         let app = appName(bundleID)
-        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return false }
-        // Off the main thread: an app still launching may not answer for a second at a time.
-        let windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: pid) }
-        guard virtualDesktopBounds() == vd else { return false }        // gone or resized meanwhile: the next look
+        guard let own = WindowCatalog.running(bundleID)?.processIdentifier else { return false }
         let screens = WindowSizer.displayFrames()
-        let choice = VirtualDesktopApps.choose(windows.map(\.window), virtualDesktop: vd, among: screens)
+        var pid = own
+        var windows: [WindowSizer.AppWindow] = []
+        var choice = VirtualDesktopApps.Choice.none
+        // The app's own process, then a helper of its that draws its windows (ShownApp): the first with one to bring.
+        for process in catalog.processes(of: bundleID, own: own) {
+            pid = process
+            // Off the main thread: an app still launching may not answer for a second at a time.
+            windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: process) }
+            guard virtualDesktopBounds() == vd else { return false }        // gone or resized meanwhile: the next look
+            choice = VirtualDesktopApps.choose(windows.map(\.window), virtualDesktop: vd, among: screens)
+            if choice != .none { break }
+        }
         guard choice != .none else { return false }
         desktopLaunches.took(bundleID)
         func appWindow(_ id: CGWindowID) -> WindowSizer.AppWindow? { windows.first { $0.window.id == id } }
@@ -7539,7 +7547,7 @@ package final class StreamCoordinator {
     /// An app's name for a line: the running app's, the Apps list's, a test app's, else its bundle ID.
     private func appName(_ bundleID: String) -> String {
         if let a = testApps?.app(bundleID) { return a.name }
-        let name = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.localizedName
+        let name = WindowCatalog.running(bundleID)?.localizedName
             ?? catalog.installedApps.first { $0.bundleID == bundleID }?.name ?? bundleID
         return SafeText.label(name, limit: 64)
     }
@@ -8109,11 +8117,11 @@ package final class StreamCoordinator {
                     _ = await self.desktopLaunchesLooked([bundleID])
                 }
             }
-        } else if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-            if await comesBack(running) {
+        } else if let running = WindowCatalog.running(bundleID) {
+            if await comesBack(running, bundleID) {
                 print(DesktopBring.unminimizedLine(app: appName(bundleID), device: device))
             } else {
-                askForWindow(running)
+                askForWindow(running, bundleID)
                 print(DesktopBring.askedLine(app: appName(bundleID), to: target, device: device))
             }
         } else {
@@ -8164,7 +8172,7 @@ package final class StreamCoordinator {
                   DesktopBring.looksAgain(fill: self.bringFills[bundleID], waited: self.desktopLaunches.asked[bundleID] != nil,
                                           elapsed: CFAbsoluteTimeGetCurrent() - start, wait: wait) {
                 try? await Task.sleep(for: .seconds(DesktopBring.lookEvery))
-                guard !self.switching, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first != nil else { continue }
+                guard !self.switching, WindowCatalog.running(bundleID) != nil else { continue }
                 _ = await self.desktopLaunchesLooked([bundleID])
             }
             if ours(), self.openedHidden[bundleID] != nil { self.showOpened(bundleID) }
@@ -8181,8 +8189,11 @@ package final class StreamCoordinator {
     }
 
     /// A running app asked for a window as a click on its Dock icon asks: opened again, and to the front.
-    private func askForWindow(_ running: NSRunningApplication) {
-        guard let url = running.bundleURL else { return }
+    /// By the copy macOS opens (ShownApp.opens): Steam runs from a directory macOS refuses to.
+    private func askForWindow(_ running: NSRunningApplication, _ bundleID: String) {
+        let known = [NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID), catalog.installedAppURL(for: bundleID)].map { $0?.path }
+        guard let path = ShownApp.opens(running: running.bundleURL?.path, known: known) else { return }
+        let url = URL(fileURLWithPath: path)
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
@@ -8191,11 +8202,12 @@ package final class StreamCoordinator {
     }
 
     /// A running app with no window to bring for a device that picked it: shown again if hidden (`bringNow` found none to
-    /// place first), and a minimized window of its brought back from the Dock. False when it has none there.
-    private func comesBack(_ running: NSRunningApplication) async -> Bool {
+    /// place first), and a minimized window of its, or of a helper that draws them (ShownApp), brought back from the Dock.
+    /// False when it has none there.
+    private func comesBack(_ running: NSRunningApplication, _ bundleID: String) async -> Bool {
         if running.isHidden { running.unhide() }
-        let pid = running.processIdentifier
-        return await AppReach.run(on: AppReach.picks) { WindowSizer.unminimize(pid: pid) }
+        let pids = catalog.processes(of: bundleID, own: running.processIdentifier)
+        return await AppReach.run(on: AppReach.picks) { pids.contains { WindowSizer.unminimize(pid: $0) } }
     }
 
     /// A look at an app opened hidden that brought nothing (DesktopBring.Hidden).
@@ -8212,7 +8224,7 @@ package final class StreamCoordinator {
         case .show, .showAndAsk:
             showOpened(bundleID)
             print(DesktopBring.shownLine(app: appName(bundleID), device: device))
-            if step == .showAndAsk { askForWindow(running) }
+            if step == .showAndAsk { askForWindow(running, bundleID) }
         }
     }
 
@@ -8278,37 +8290,48 @@ package final class StreamCoordinator {
             print(said.line)
             return true
         }
-        let pid: pid_t
+        let pids: [pid_t]
         var running: NSRunningApplication?
         if let window {
             guard let p = catalog.window(id: window)?.owningApplication?.processID else { return false }
-            pid = p
-        } else if let bundleID, let r = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-            pid = r.processIdentifier
+            pids = [p]
+        } else if let bundleID, let r = WindowCatalog.running(bundleID) {
+            // The app's own process, then a helper of its that draws its windows (ShownApp).
+            pids = catalog.processes(of: bundleID, own: r.processIdentifier)
             running = r
         } else {
             return false
         }
         let app = bringName(window: window, app: bundleID)
         let area = WindowSizer.visibleArea(around: target.frame).flatMap { $0.intersects(target.frame) ? $0 : nil } ?? target.frame
-        // Hidden, by Sill as it opened it or by the person: its window is placed first and shown there.
-        let isHidden = running?.isHidden == true, hidden = isHidden || bundleID.map { openedHidden[$0] != nil } ?? false
-        let ask = AppReach.Ask(window: window, pid: pid, app: app, openedHidden: hidden, isHidden: isHidden,
-                               target: target.frame, area: area, areas: WindowSizer.visibleAreas(), screens: WindowSizer.displayFrames(), fill: fill)
-        let told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }
-        if waited, let bundleID, desktopLaunches.asked[bundleID] == nil { return true }     // the lock, or another look, meanwhile
-        // Nothing to bring yet: no window, or, of an app still hidden or still launching, none that could be moved so far.
-        let brings: Bool
-        switch told.brought {
-        case .moved, .stayed: brings = true
-        case .refused: brings = !ask.isHidden
-        case .gone: brings = !waited
-        case nil: brings = told.choice != .none && !ask.isHidden
+        var told = AppReach.Told(choice: .none, brought: nil, knowsWindow: false, onScreen: false)
+        var brings = false, byHelper = false, knowsWindow = false, onScreen = false
+        for pid in pids where !brings {
+            byHelper = running.map { $0.processIdentifier != pid } ?? false
+            // Hidden, by Sill as it opened it or by the person: its window is placed first and shown there. A helper is a
+            // process of its own, hidden or not by itself.
+            let isHidden = (byHelper ? NSRunningApplication(processIdentifier: pid) : running)?.isHidden == true
+            let hidden = isHidden || !byHelper && bundleID.map { openedHidden[$0] != nil } ?? false
+            let ask = AppReach.Ask(window: window, pid: pid, app: app, openedHidden: hidden, isHidden: isHidden,
+                                   target: target.frame, area: area, areas: WindowSizer.visibleAreas(), screens: WindowSizer.displayFrames(), fill: fill)
+            told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }
+            if waited, let bundleID, desktopLaunches.asked[bundleID] == nil { return true }     // the lock, or another look, meanwhile
+            // Nothing to bring yet: no window, or, of an app still hidden or still launching, none that could be moved so far.
+            switch told.brought {
+            case .moved, .stayed: brings = true
+            case .refused: brings = !ask.isHidden
+            case .gone: brings = !waited
+            case nil: brings = told.choice != .none && !ask.isHidden
+            }
+            knowsWindow = knowsWindow || told.knowsWindow
+            onScreen = onScreen || told.onScreen
         }
         guard brings else {
-            if let bundleID, let running { lookedHidden(bundleID, running, knowsWindow: told.knowsWindow, onScreen: told.onScreen, device: device) }
+            if let bundleID, let running { lookedHidden(bundleID, running, knowsWindow: knowsWindow, onScreen: onScreen, device: device) }
             return false
         }
+        // A helper's window was brought: the app Sill opened hidden shows too, or it would stay hidden.
+        if byHelper, let bundleID, openedHidden[bundleID] != nil { showOpened(bundleID) }
         if let bundleID { desktopLaunches.took(bundleID); bringFills[bundleID] = nil; openedHidden[bundleID] = nil }
         if told.refused { Stats.shared.bump("win.activateRefused") } else if told.brought != nil { Stats.shared.bump("win.activated") }
         if told.timedOut { Stats.shared.bump("win.axTimeout") }
