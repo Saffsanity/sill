@@ -64,6 +64,10 @@ struct PictureTouchSink: UIViewRepresentable {
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        // Moved up with the picture over the keyboard (TextFieldInView), its first rows lie over the bar: nothing kept there.
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            TextFieldLift.takesTouch(at: point.y, lifted: TextFieldLift.moved.points) && super.point(inside: point, with: event)
+        }
     }
 }
 

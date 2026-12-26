@@ -312,6 +312,33 @@ for tapped in stride(from: 0.0, through: 579, by: 7) { for top in stride(from: 9
     if y < 0 || y > 661 - top + 1 || (y > 0 && 82 + tapped - y > top) { check(false, "a tap at \(tapped) with the keyboard at \(top): \(y)") }
 } }
 
+// MARK: - Whose a touch is while the picture is up
+
+check(L.takesTouch(at: 0, lifted: 0) && L.takesTouch(at: 300, lifted: 0), "nothing moved: every row of a view over the picture is its own")
+check(!L.takesTouch(at: 0, lifted: 216) && !L.takesTouch(at: 215.5, lifted: 216), "moved up 216 points: the rows past the pane's top take nothing")
+check(L.takesTouch(at: 216, lifted: 216) && L.takesTouch(at: 500, lifted: 216), "from the pane's top down they are the view's")
+// Noah's Duo on its side, 2026-12-25: the keyboard from 428, a field tapped at the picture's foot.
+let duo = up(540, keys(428))
+check(duo == 82 + 540 + L.clearance - 428 && duo > 82, "there the picture goes up 230 points: further than the bar is tall")
+check(!L.takesTouch(at: 41 - (82 - duo), lifted: duo), "the bar's Keyboard button, 41 points down the screen, is not the picture's then")
+check(!L.takesTouch(at: 78 - (82 - duo), lifted: duo), "nor the margin between the bar and the picture")
+check(L.takesTouch(at: 100 - (82 - duo), lifted: duo), "and a touch 18 points into the pane is, at the row drawn there")
+var moved = L.Moved()
+let sideways = UUID(), next = UUID()
+check(moved.points == 0, "no pane is moved before one says so")
+moved.moved(sideways, by: 216)
+check(moved.points == 216, "a pane says how far it moved")
+moved.gone(next)
+check(moved.points == 216, "another pane going leaves that")
+moved.moved(sideways, by: 0)
+check(moved.points == 0, "the keyboard gone: back")
+moved.moved(sideways, by: 216); moved.gone(sideways)
+check(moved.points == 0, "a pane that goes takes its move with it (a turn upright)")
+moved.moved(sideways, by: 216); moved.moved(next, by: 120); moved.gone(sideways)
+check(moved.points == 120, "a layout that came before the old one went keeps what it said")
+moved.moved(next, by: -5)
+check(moved.points == 0, "never down")
+
 // MARK: - What the Mac is told
 
 check(T.ask(hostSays: true, switchOn: true, stopped: false) == (nil, false), "the switch on: a connection starts on, nothing to say")
@@ -357,6 +384,13 @@ check(client.contains("hello.textFocus = TextFocus.generation") && client.contai
 check(client.contains("textFocusStopped = false\n        updateTextFocusAsk()"), "a new connection is told of a switch that is off")
 check(screen.contains(".modifier(TextFieldInView(overlay.textFields))") && link.contains(".offset(y: -lift)"), "the picture and the input view move together, on its side alone")
 check(panel.contains(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }"), "the switch tells the Mac at once")
+check(link.contains(".onChange(of: lift, initial: true) { _, now in TextFieldLift.moved.moved(id, by: now) }")
+      && link.contains(".onDisappear { TextFieldLift.moved.gone(id) }"), "the moved pane says how far, at every change, and that it went")
+let asks = "TextFieldLift.takesTouch(at: point.y, lifted: TextFieldLift.moved.points)"
+check(proxy.contains("        guard \(asks) else { return false }\n        return super.point(inside: point, with: event)"),
+      "the picture's input view takes no touch in the rows that left the pane")
+check(text("TrackpadView.swift").contains("        if overPicture, !\(asks) { return false }"), "nor Trackpad mode's pad over the picture")
+check(text("TouchPadView.swift").contains("            \(asks) && super.point(inside: point, with: event)"), "nor the touch controller's sink")
 
 print("\(passes) checks passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

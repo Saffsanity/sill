@@ -361,6 +361,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         if composition.isComposing { layoutCompositionLabel() }
     }
 
+    /// Moved up with the picture so a text field shows over the keyboard (TextFieldInView), this view's first rows lie over
+    /// the bar, unseen: a touch there is not this view's (TextFieldLift.takesTouch), so the bar's buttons answer it.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard TextFieldLift.takesTouch(at: point.y, lifted: TextFieldLift.moved.points) else { return false }
+        return super.point(inside: point, with: event)
+    }
+
     // MARK: - Coordinates
 
     /// Where the layer actually draws the video inside this view (PictureFit: one for one where the picture is this

@@ -167,4 +167,33 @@ enum TextFieldLift {
               keyboard.minY > pane.minY, keyboard.minY < pane.maxY else { return 0 }
         return max(0, min(pane.minY + tapped + clearance - keyboard.minY, pane.maxY - keyboard.minY)).rounded(.up)
     }
+
+    /// Whether a touch `y` points down a view that moved up with the picture is that view's own: only where the view still
+    /// shows. Its first `lifted` points lie past the pane's top, over the margin and the bar, unseen, and a clip does not
+    /// clip hit testing: a touch there is the bar's. Without this the bar's buttons, Keyboard among them, answered nothing
+    /// while the picture was up, and the touch went to the Mac at a place nobody saw (Noah, 2026-12-25).
+    static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }
+
+    /// Whose pane is moved, and how far: one stream screen's at a time. A pane that goes takes only its own move with it,
+    /// so a layout that comes as another goes (a turn) keeps what it said, whichever is told first.
+    struct Moved: Equatable {
+        private var pane: UUID?
+        /// How far up, in points: 0 while nothing is moved.
+        private(set) var points: Double = 0
+
+        mutating func moved(_ pane: UUID, by points: Double) {
+            self.pane = pane
+            self.points = max(0, points)
+        }
+
+        mutating func gone(_ pane: UUID) {
+            guard self.pane == pane else { return }
+            self.pane = nil
+            points = 0
+        }
+    }
+
+    /// The pane moved now, as `TextFieldInView` says it, for the views in it that take touches (the picture's input view,
+    /// Trackpad mode's pad over it, the touch controller's sink): UIKit asks each where a touch lands. Main thread.
+    static var moved = Moved()
 }

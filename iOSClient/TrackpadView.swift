@@ -594,8 +594,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// iPadOS's pointer hovering, the Pencil hovering, a trackpad's or a wheel's scroll, a trackpad's pinch or
     /// rotation) fall through to what lies under the pad, the picture's input view, whose recognizers take them as
     /// in Direct Touch. A touch is the pad's to hit: which of them are a finger's only its kind says, as it lands
-    /// (`handOn`). The on-screen trackpad is hit by everything, as on main.
+    /// (`handOn`). The on-screen trackpad is hit by everything, as on main. Moved up with the picture over the keyboard
+    /// (TextFieldInView), the pad over it takes nothing in the rows that left the pane, which lie over the bar.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if overPicture, !TextFieldLift.takesTouch(at: point.y, lifted: TextFieldLift.moved.points) { return false }
         if overPicture, let type = event?.type, let arrival = TouchMode.Arrival(event: type),
            TouchMode.taker(arrival) == .picture { return false }
         return super.point(inside: point, with: event)
