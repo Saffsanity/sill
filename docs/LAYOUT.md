@@ -2740,6 +2740,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   README.md, a static mutants list in ci.yml, and a step entry written back into CLAUDE.md;
   `HISTORY.md` is the old README with its table, frozen. A change to a checked file updates its
   check (and a mutant's pattern) in the same commit.
+- `Tests/checks/wire-registry/` — the wire's registry and its check (2026-12-26): `registry.tsv`, one line for every kind
+  number (those held for work named there too), every field of every Codable type in `Sources/StreamProtocol`, every case of an
+  enum a peer decodes, every generation number and every key the two apps keep in UserDefaults, each with its owner, the
+  release it first shipped in and what an older peer does with it; `check.py` (Python, compiles nothing) reads the source as
+  text and fails what has no line, a number or a name taken twice, a field retyped or renamed, a required field added to a
+  message that shipped, a later case without its gate and a stored key dropped; `run.sh --lines` prints the lines a change
+  needs; `mutants.py` changes the source and the registry in memory. A new kind, field, case, generation or stored key adds
+  its line there first, in the same pull request (docs/COMPATIBILITY.md, "The registry").
 - `Tests/update-harness/` — Update Now's mechanism end to end (docs/one-click-update-plan.md
   §11, G2): `run.sh` compiles UpdateInstaller and the pure update files with `main.swift`,
   makes ad hoc test apps (`me.saffer.sill.updater-test`) and their zips (ditto's, and
