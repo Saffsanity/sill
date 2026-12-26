@@ -14,9 +14,16 @@ from Safari then got a display of its own, which macOS gave the number 4 too for
 
 1. `VirtualDesktopSize.saysNotKept`: a size is only learnt from a display that went back to the size it had, and never a size this Mac has had in this run, made or followed. A display that took neither size
    is itself at fault; the next one is made at the size, and the make judges it as before (`afterMake`).
+   The make taught the same lesson by itself (`notKeptAtMake`; found by a review the same day): one display that never came up within its
+   3 s, on a busy Mac, refused a size kept all evening. It goes by the same rule now: that one is made at the size that works, and the size
+   is asked again. A size that did not land is no longer among those had, so the second time running it is learnt, and no turn waits for it
+   again and again.
 2. `SillDisplays.unread`: one of Sill's displays whose number another of its own had for a moment, and which macOS reads no mode of once the displays have been quiet for 2 s. The Virtual Desktop is then removed and made
    again by the rule there is for a number shared with a monitor (`VirtualDesktopLife`, `unread` beside `shares`: the 3 s between two changes, never under a locked screen, its windows moved and brought back). In the case
-   above that is while the window streams, so nobody sees it.
+   above it goes while the window streams, and is made again when a device next shows it; one back within 3 s of its going has the main screen
+   until then. Its windows are on the Mac's own screen meanwhile. With `vd-stays` (#638) those would come there while a device is
+   connected, which Noah does not want: with `hdr-color-switch` (#670) under both, `swap(.unread)` in place of `remove(.unread)` puts
+   another display beside it first, and nobody sees anything.
 3. The follow's line says what macOS read when a step was late: "at no mode macOS reads", or the size it stayed at. That was worked out from the code this time.
 
 **On main without #670** it takes a display older than the Virtual Desktop to go (a monitor of a dock unplugged) before a window gets a display. #670's swap leaves it so after each change of Color. #712, which changes Color in place,

@@ -861,6 +861,9 @@ check(notKeptShort.end == .fellBack(.notListed, ms: notKeptShort.machine.ms(notK
 check(VDS.saysNotKept(size(1077, 448), outcome: notKept.end, had: [VDS.id(upPro)]), "a size under the line, the display back at its own: not kept, never asked again this run")
 check(!VDS.saysNotKept(size(1077, 448), outcome: notKept.end, had: [VDS.id(upPro), VDS.id(size(1077, 448))]), "…not of a size this Mac has had in this run")
 check(VDS.saysNotKept(miniUp, outcome: late.end, had: []) && !VDS.saysNotKept(miniUp, outcome: late.end, had: [VDS.id(miniUp)]), "…the same of one that nothing landed on")
+// A make that did not come up at an iPhone's size (afterMake) teaches it the same way: never the first time of one this Mac has had.
+check(VDS.saysNotKept(size(589, 1189), had: []) && VDS.saysNotKept(size(589, 1189), had: [VDS.id(size(1189, 589))]) && !VDS.saysNotKept(size(589, 1189), had: [VDS.id(size(589, 1189))]),
+      "a make at a size never had: learnt; at one this Mac has had, asked once more")
 check(!VDS.saysNotKept(miniUp, outcome: stuck.end, had: []) && !VDS.saysNotKept(miniUp, outcome: turn.end, had: []) && !VDS.saysNotKept(miniUp, outcome: .wait, had: []),
       "a display that took neither says nothing of the size, nor does one that landed")
 // The night of 2026-12-26 on Noah's Mac, 02:36:39: the Duo turned to its side, and macOS read no mode of the display any more.
@@ -1902,7 +1905,10 @@ check(blind.look(bn, at: 5) == .keep(until: nil), "…not under a locked screen"
 bn.locked = false; bn.shown = false
 check(blind.look(bn, at: 6) == .remove(.unread), "…a window of a device's streaming beside it: gone at once, not after its grace")
 blind.removed(at: 6)
-bn.exists = false; bn.unread = false; bn.shown = true
+bn.exists = false; bn.unread = false
+check(blind.look(bn, at: 7) == .idle, "…and not made again while no device shows it")
+bn.shown = true
+check(blind.look(bn, at: 7.5) == .spaced(.make, until: 9), "a device back on it within 3 s has the main display until then")
 check(blind.look(bn, at: 9) == .make, "…and made again for the device that comes back to it")
 check(Life.removedLine(.unread, moved: 1, of: 1, to: "Built-in Retina Display", grace: 5)
       == "Virtual Desktop: macOS reads no size of it any more, since another display had its number for a moment; moved 1 window to Built-in Retina Display and removed it.", "its line")

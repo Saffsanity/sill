@@ -402,7 +402,8 @@ package final class StreamCoordinator {
     /// An iPhone's pixel-for-pixel sizes macOS did not keep this run (VirtualDesktopSize.id; at a make, or in place): each
     /// is asked as the size that works from then on (VirtualDesktopSize.device(space:screen:refused:), its line once).
     private var phoneRefused: Set<String> = []
-    /// The sizes a Virtual Desktop has been at in this run, made or followed in place: macOS keeps those (VirtualDesktopSize.saysNotKept).
+    /// The sizes a Virtual Desktop has been at in this run, made or followed in place, less those that did not land since: macOS keeps
+    /// those (VirtualDesktopSize.saysNotKept).
     private var virtualDesktopHad: Set<String> = []
     /// A chosen size's picture held to the smallest budget among the devices connected (part B, VirtualDesktopBudget): the
     /// Desktop's capture size before the hold and after it, while the Desktop streams the Virtual Desktop at a chosen size;
@@ -6999,15 +7000,17 @@ package final class StreamCoordinator {
     }
 
     /// An iPhone's pixel-for-pixel size macOS would not make (`came` nil) or did not keep (it came up at `came`), the size
-    /// that works being `works` (VirtualDesktopSize.afterMake): that size never asked again this run, one line, the display
-    /// that came up removed (nothing is on it yet), and the Virtual Desktop made again at once at the size that works (the
+    /// that works being `works` (VirtualDesktopSize.afterMake): that size never asked again this run (one this Mac has had in it: asked
+    /// once more, VirtualDesktopSize.saysNotKept), one line, the display that came up removed (nothing is on it yet), and the Virtual Desktop made again at once at the size that works (the
     /// make's own rule then gives it), so the Desktop never goes without one. False, and nothing done, otherwise: an iPad's,
     /// an older device's or a chosen size keeps what came, as before, and a make that fails at the size that works fails.
     private func notKeptAtMake(_ asked: VirtualDesktopSize.Size, came: VirtualDesktopSize.Size?, works: VirtualDesktopSize.Size?) async -> Bool {
         let after = came.map { VirtualDesktopSize.afterMake(asked: asked, came: $0, works: works) }
             ?? works.flatMap { $0 != asked ? .again($0) : nil }
         guard case .again(let size)? = after, !phoneRefused.contains(VirtualDesktopSize.id(asked)) else { return false }
-        phoneRefused.insert(VirtualDesktopSize.id(asked))
+        let learns = VirtualDesktopSize.saysNotKept(asked, had: virtualDesktopHad)
+        virtualDesktopHad.remove(VirtualDesktopSize.id(asked))
+        phoneRefused.insert(VirtualDesktopSize.id(asked))               // the make below takes the size that works
         print(VirtualDesktopSize.refusedLine(asked: asked, came: came, works: size, inPlace: false))
         if displays.exists(.desktop) {
             displays.remove(.desktop)
@@ -7015,6 +7018,7 @@ package final class StreamCoordinator {
         }
         testVirtualDisplay = nil
         await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
+        if !learns { phoneRefused.remove(VirtualDesktopSize.id(asked)) }
         return true
     }
 
@@ -7934,6 +7938,7 @@ package final class StreamCoordinator {
         guard let id = virtualDesktopNow?.device, let v = viewports[id], Self.screen(v)?.phone == true, let works = worksSize(v),
               works != size, !phoneRefused.contains(VirtualDesktopSize.id(size)) else { return }
         if learns { phoneRefused.insert(VirtualDesktopSize.id(size)) }
+        virtualDesktopHad.remove(VirtualDesktopSize.id(size))           // asked once more: not landing again teaches it
         var came: VirtualDesktopSize.Size?
         if case .elsewhere(let s) = failure { came = s }
         print(VirtualDesktopSize.refusedLine(asked: size, came: came, works: works, inPlace: true))

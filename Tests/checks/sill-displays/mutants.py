@@ -132,6 +132,8 @@ MUTANTS = [
     (COORD, "U4 heard of while the displays still change", "MainWork.uptime() - displaysChangedAt >= DisplayNumbers.settles && displays.unread(.desktop) }", "displays.unread(.desktop) }"),
     (COORD, "U5 every size that did not land is learnt", "        if learns { phoneRefused.insert(VirtualDesktopSize.id(size)) }\n", "        phoneRefused.insert(VirtualDesktopSize.id(size))\n"),
     (COORD, "U6 a size followed to is not one it has had", "            virtualDesktopNow?.size = size\n            virtualDesktopHad.insert(VirtualDesktopSize.id(size))\n", "            virtualDesktopNow?.size = size\n"),
+    (COORD, "U7 a make's size refused for good, had or not", "        if !learns { phoneRefused.remove(VirtualDesktopSize.id(asked)) }\n", ""),
+    (COORD, "U8 a size that never lands asked at every turn", "        virtualDesktopHad.remove(VirtualDesktopSize.id(size))           // asked once more: not landing again teaches it\n", ""),
     (COORD, "W29 the Virtual Desktop waited for without the guard", "let up = await displays.waitUntilUp(made, as: .desktop, timeout: 3, mayMake: { !lockReading.locked })",
      "let up = SillDisplays.Up(display: made, online: await made.waitUntilOnline(timeout: 3), shares: nil)"),
     (COORD, "W30 the Virtual Desktop never waited to be listed", "        _ = await displays.waitUntilListed(newDisplay, as: .desktop, timeout: 3)\n", ""),

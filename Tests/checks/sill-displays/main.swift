@@ -126,6 +126,11 @@ check(coordinator.contains("        s.unread = virtualDesktopUnread\n")
 check(coordinator.contains("phoneSizeNotKept(size, failure: failure, learns: VirtualDesktopSize.saysNotKept(size, outcome: outcome, had: virtualDesktopHad), why: why, at: now)")
       && occurrences("phoneSizeNotKept(size", coordinator) == 1 && coordinator.contains("        if learns { phoneRefused.insert(VirtualDesktopSize.id(size)) }\n")
       && occurrences("virtualDesktopHad.insert(VirtualDesktopSize.id(size))", coordinator) == 2, "the rule is asked, with the sizes this Mac has had, made and followed")
+// …and a make that did not come up at one the same: the size that works for that make, and the size again later, unless it is learnt. One
+// that did not land is no longer among those this Mac has had, so the second time running teaches it.
+check(coordinator.contains("        let learns = VirtualDesktopSize.saysNotKept(asked, had: virtualDesktopHad)\n        virtualDesktopHad.remove(VirtualDesktopSize.id(asked))\n        phoneRefused.insert(VirtualDesktopSize.id(asked)) ")
+      && coordinator.contains("        await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())\n        if !learns { phoneRefused.remove(VirtualDesktopSize.id(asked)) }\n        return true\n")
+      && occurrences("virtualDesktopHad.remove(VirtualDesktopSize.id(", coordinator) == 2, "a make's lesson goes by the rule too, and a size has one more try")
 // What each change did to the Mac's own screens (DisplayFacts, #333): read before it, looked at after it.
 check(occurrences("        noteScreens()\n", manager) == 3 && occurrences("lookAtScreens(after: .came)", manager) == 1 && occurrences("lookAtScreens(after: .went)", manager) == 2,
       "the Mac's screens are read before each make and removal, and looked at after it")

@@ -229,8 +229,14 @@ package enum VirtualDesktopSize {
     /// iPhone Duo's desktop was made at 1319×800 and scaled for as long as Sill stayed open.
     static func saysNotKept(_ size: Size, outcome: InPlace.Action, had: Set<String>) -> Bool {
         guard case .fellBack = outcome else { return false }
-        return !had.contains(id(size))
+        return saysNotKept(size, had: had)
     }
+
+    /// The same of a make that did not come up at `size` (`afterMake`). A size of Sill's own display in this run is no lesson the first
+    /// time (a busy Mac that was slow, a display at fault): this display is made at the size that works, and `size` is asked again. The
+    /// coordinator takes it out of `had` then, so one that does not land twice running is learnt all the same, and no turn of the
+    /// device waits for it for ever.
+    static func saysNotKept(_ size: Size, had: Set<String>) -> Bool { !had.contains(id(size)) }
 
     /// The most Sill's own Desktop display refreshes at: the most any iPhone or iPad shows on its own screen.
     static let fullRate = 120
