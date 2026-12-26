@@ -26,8 +26,12 @@ build() {   # NAME TREE
       $tree/Sources/SillHost/HEVCEncoder.swift > $d/HEVCEncoder.swift
   grep -q 'harnessOutputPTS = ' $d/HEVCEncoder.swift || { echo "patch failed for $name"; exit 1 }
   local extra=()
-  [[ -f $tree/Sources/SillHost/EncoderMailbox.swift ]] && extra+=($tree/Sources/SillHost/EncoderMailbox.swift)
-  [[ -f $tree/Sources/SillHost/EncoderSlowState.swift ]] && extra+=($tree/Sources/SillHost/EncoderSlowState.swift)
+  local f   # what HEVCEncoder.swift compiles with; a tree from before one of these lacks the file
+  for f in EncoderMailbox EncoderSlowState EncoderSecondPlace HEVCLevel HDRPolicy; do
+    [[ -f $tree/Sources/SillHost/$f.swift ]] || continue
+    sed '/^import StreamProtocol$/d' $tree/Sources/SillHost/$f.swift > $d/$f.swift
+    extra+=($d/$f.swift)
+  done
   swiftc -O -package-name sill -module-name Harness -o $OUT/harness-$name \
     $ROOT/Scripts/encoder-check/harness/main.swift $d/HEVCEncoder.swift $tree/Sources/SillHost/EncoderProbe.swift \
     $tree/Sources/SillHost/Stats.swift $tree/Sources/StreamProtocol/*.swift $extra
