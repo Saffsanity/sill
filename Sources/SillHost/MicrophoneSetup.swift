@@ -122,7 +122,7 @@ package enum MicrophoneSetup {
             case .restart: head = String(localized: "This Mac’s sound wasn’t restarted.")
             }
             guard let detail, !detail.isEmpty else { return head }
-            return head + " " + String(detail.prefix(200))
+            return head + gapBetween + String(detail.prefix(200))
         }
 
         /// The Mac's own sound keeps stopping under Sill Microphone (MicrophoneFeedPolicy.rest).
@@ -205,4 +205,10 @@ package enum MicrophoneSetup {
     package static func appleScriptString(_ s: String) -> String {
         "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese. By this name, for
+/// PrivacyPolicy.swift has a `sentenceGap` the whole package sees, and some checks compile the two together (as in SyncPlanner.swift).
+private var gapBetween: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

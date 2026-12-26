@@ -338,11 +338,16 @@ enum GamepadPolicy {
     static func touchFootnote(on: Bool, mac: String, waiting: String?) -> String {
         let what = String(localized: "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again.")
         guard on, let waiting else { return what }
-        return waiting + " " + what
+        return waiting + sentenceGap + what
     }
 
     /// One line per controller: "Xbox Wireless Controller · Player 1" (no player for a number that is none's).
     static func controllerLine(name: String, player: Int?) -> String {
         playerIndex(player).map { String(localized: "\(name) · Player \($0 + 1)") } ?? name
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

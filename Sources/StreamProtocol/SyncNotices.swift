@@ -148,7 +148,7 @@ public enum SyncNotices {
 
         /// As VoiceOver says it: "Sill Folder, Test" for "Sill Folder › Test".
         public var spoken: String {
-            (kind == .moving ? text : detail.map { text + " " + $0 } ?? text).replacingOccurrences(of: " › ", with: ", ")
+            (kind == .moving ? text : detail.map { text + gapBetween + $0 } ?? text).replacingOccurrences(of: " › ", with: ", ")
         }
     }
 
@@ -600,4 +600,10 @@ public enum SyncNotices {
             return times.min().map { max($0, now + 0.01) }
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese. By this name, for
+/// PrivacyPolicy.swift has a `sentenceGap` the whole package sees, and some checks compile the two together (as in SyncPlanner.swift).
+private var gapBetween: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

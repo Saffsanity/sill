@@ -53,7 +53,7 @@ public enum VirtualDesktopWords {
         let what = on ? String(localized: "Tap Desktop to step to it. It is here only while a device shows it.")
                       : String(localized: "A desktop of its own for your devices, after \(mac)’s screens. Turning it on shows it.")
         guard on, let size else { return what }
-        return what + " " + sizeLine(widthPt: size.widthPt, heightPt: size.heightPt, hz: hz)
+        return what + gapBetween + sizeLine(widthPt: size.widthPt, heightPt: size.heightPt, hz: hz)
     }
 
     /// "Its size: 1218 × 800 at 60 Hz."
@@ -134,4 +134,10 @@ public enum VirtualDesktopWords {
     }
     // Sill for Mac's own row and footnote for it went on 2026-12-15: Bring Windows to the Desktop, a device's own switch,
     // took its place (StreamProtocol's DesktopPick). These two stay for a device with a Mac on Sill 0.7.x.
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese. By this name, for
+/// PrivacyPolicy.swift has a `sentenceGap` the whole package sees, and some checks compile the two together (as in SyncPlanner.swift).
+private var gapBetween: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

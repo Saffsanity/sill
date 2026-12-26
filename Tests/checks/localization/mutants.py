@@ -15,6 +15,11 @@ AA = "iOSClient/AaButton.swift"
 def text(path, old, new):
     def change(base):
         full = os.path.join(base, path)
+        if old is None:         # a file of its own
+            os.makedirs(os.path.dirname(full))
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(new)
+            return
         with open(full, encoding="utf-8") as f:
             source = f.read()
         if old not in source:
@@ -87,10 +92,16 @@ MUTANTS = [     # (what is broken, how, a piece of the rule that must fail)
     ("a plural without a form its language has", entry(MAC, "%lld Devices", forms("pl", one="%lld urządzenie", other="%lld urządzenia")), "every form its language has"),
     ("a fraction as it is", entry(MAC, "Up to %lf fps", lambda e: {}), "takes a fraction"),
     ("a count as text", entry(MAC, "%@ files", lambda e: {}), "a count goes in as a number"),
+    ("an extension without a catalog", text("iOSClient/Widgets/Widgets.swift", None, 'import SwiftUI\nstruct W: View { var body: some View { Text("Open a Mac from here") } }\n'), "a catalog of its own"),
+    ("two sentences with a plain space", text("iOSClient/SettingsLook.swift", "joined(separator: sentenceGap)", 'joined(separator: " ")'), "the language's own gap"),
+    ("a space before a second sentence", text("iOSClient/GamepadPolicy.swift", "waiting + sentenceGap + what", 'waiting + " " + what'), "the language's own gap"),
+    ("a draft over a translated sentence", text("Scripts/strings.py", 'elif state != "translated" and read_by_a_person', 'elif False and read_by_a_person'), "never puts a draft"),
+    ("no correction of a translated sentence", text("Scripts/strings.py", 'elif state != "translated" and read_by_a_person', "elif read_by_a_person"), "never puts a draft"),
     ("a log line localized", text("Sources/SillHost/FileHub.swift", "print(FilesCopy.notOfferedLine(reason.rawValue, device: name(p.id)))", 'print(String(localized: "Nothing was chosen."))'), "no log line"),
     ("the wire's words localized", text("Sources/StreamProtocol/VirtualDesktopWords.swift", 'testHost = "Not on a test host."', 'testHost = String(localized: "Not on a test host.")'), "over the wire"),
     ("the wire's sentence localized", text("Sources/StreamProtocol/FilePolicy.swift", 'case .dark: return "', 'case .dark: return String(localized: "x") + "'), "over the wire"),
     ("the display's name on the wire localized", text("Sources/StreamProtocol/DesktopDisplays.swift", 'virtualDesktopName = "Virtual Desktop"', 'virtualDesktopName = String(localized: "Virtual Desktop")'), "over the wire"),
+    ("a stored group's name localized", text("iOSClient/ConnectionList.swift", 'presetGroups = ["Home", ', 'presetGroups = [String(localized: "Home"), '), "over the wire"),
     ("a prompt reworded, its translations not", text("iOSClient/Info.plist", "Finds your Mac on the local network.", "Finds your Macs on the local network."), "every permission prompt"),
     ("a new prompt with no entry", text("Packaging/Info.plist", "<key>NSLocalNetworkUsageDescription</key>", "<key>NSMicrophoneUsageDescription</key><string>Sill listens.</string><key>NSLocalNetworkUsageDescription</key>"), "every permission prompt"),
     ("a language the Mac doesn't list", text("Packaging/Info.plist", "<string>ja</string>", ""), "both apps list"),
@@ -102,6 +113,8 @@ with tempfile.TemporaryDirectory() as temp:
     for folder in ("Sources", "Packaging", "Tests/checks/localization"):
         shutil.copytree(os.path.join(root, folder), os.path.join(clean, folder), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(root, "iOSClient"), os.path.join(clean, "iOSClient"), ignore=shutil.ignore_patterns("Assets.xcassets", "build", "xcuserdata"))
+    os.makedirs(os.path.join(clean, "Scripts"))
+    shutil.copy(os.path.join(root, "Scripts/strings.py"), os.path.join(clean, "Scripts/strings.py"))
     first = subprocess.run([sys.executable, os.path.join(here, "check.py"), clean], capture_output=True, text=True)
     if first.returncode:
         print("the check does not pass unchanged:\n" + first.stdout)
