@@ -202,6 +202,16 @@ enum QuickOpenPolicy {
         return next
     }
 
+    /// What to remember of a pick brought to the Desktop (Bring Windows to the Desktop, on by default): there the Desktop goes
+    /// on streaming, so no list ever names the window watched. A thumbnail's window; an app's window, as `window(of:)` finds
+    /// it, or the app alone, without a title, when it has none yet. Nil for a window or an app the Mac does not list.
+    static func brought(window: UInt32?, app: String?, windows: [Window], names: [String: String]) -> Recent? {
+        let id = window ?? app.flatMap { self.window(of: $0, title: nil, in: windows) }
+        if let w = windows.first(where: { $0.id == id }) { return Recent(app: w.app, name: names[w.app] ?? w.app, title: w.title) }
+        guard window == nil, let app, let name = names[app] else { return nil }
+        return Recent(app: app, name: name, title: "")
+    }
+
     /// The favorites' names from the Mac's own list; one it does not list now (its disk is away) keeps the name it had.
     static func naming(_ favorites: [String], from apps: [(id: String, name: String)], in memory: Memory) -> Memory {
         let listed = Dictionary(apps.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })

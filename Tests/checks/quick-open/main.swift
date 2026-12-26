@@ -194,6 +194,15 @@ var m = P.Memory()
 for (i, a) in ["a", "b", "c", "a"].enumerated() { m = P.watching(last(a, "t\(i)"), in: m) }
 check(m.recent.map(\.app) == ["a", "c", "b"] && m.recent.first?.title == "t3", "the latest first, each app once, with its latest title")
 check(P.watching(last("", "x"), in: m) == m && P.watching(last("no id", "x"), in: m) == m, "a window without an app's ID is not one")
+let called = ["a": "Eh", "z": "Zed"]
+check(P.brought(window: 3, app: nil, windows: ws, names: called) == .init(app: "a", name: "Eh", title: "three"), "brought to the Desktop: a thumbnail's window")
+check(P.brought(window: nil, app: "a", windows: ws, names: called) == .init(app: "a", name: "Eh", title: "two"), "brought: an app's open window")
+check(P.brought(window: nil, app: "z", windows: ws, names: called) == .init(app: "z", name: "Zed", title: ""), "brought: an app without a window, by its name alone")
+check(P.brought(window: 99, app: nil, windows: ws, names: called) == nil && P.brought(window: nil, app: "y", windows: ws, names: called) == nil
+      && P.brought(window: nil, app: nil, windows: ws, names: called) == nil, "brought: nothing the Mac does not list")
+check(P.brought(window: 5, app: nil, windows: ws, names: [:])?.name == "c", "brought: an app without a name goes by its ID")
+let opened = P.watching(P.brought(window: nil, app: "a", windows: [], names: called)!, in: .init())
+check(P.decide(pend(.lastWindow), list: .init(showing: .desktop, windows: ws), last: opened.recent.first, now: 101) == (.pick(2), nil), "last window: of the app brought last, though the Desktop streamed")
 var big = P.Memory(); for i in 0..<12 { big = P.watching(last("a\(i)", ""), in: big) }
 check(big.recent.count == 8 && big.recent.first?.app == "a11", "eight at most, the oldest go")
 m = P.naming(["f", "g"], from: [("f", "Eff"), ("g", "Gee"), ("h", "Aitch")], in: m)

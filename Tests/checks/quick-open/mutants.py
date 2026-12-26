@@ -61,6 +61,9 @@ MUTANTS = [
     ("an app twice in the memory", P, "memory.recent.filter { $0.app != window.app }", "memory.recent"),
     ("a favorite's name forgotten", P, "listed[$1] ?? memory.names[$1]", "listed[$1]"),
     ("a favorite doubled", P, "memory.recent.filter { !favorites.contains($0.app) }.map", "memory.recent.map"),
+    ("brought: any window for one that is gone", P, "guard window == nil, let app, let name = names[app] else { return nil }", "let app = app ?? windows[0].app, name = names[app] ?? app"),
+    ("brought: an app's window without its title", P, "name: names[w.app] ?? w.app, title: w.title)", 'name: names[w.app] ?? w.app, title: "")'),
+    ("brought: an app that has a window, by its name alone", P, "let id = window ?? app.flatMap { self.window(of: $0, title: nil, in: windows) }", "let id = window"),
     ("a title on the shelf", P, "QuickOpen.App(id: $0.app, name: $0.name)", "QuickOpen.App(id: $0.app, name: $0.title)"),
     ("R: a link without the pass counts", W, "pass: QuickOpen.decode(data)?.pass) else", "pass: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.last?.value) else"),
     ("R: an unpaired row dialled", W, "homeDecision(row, macID: pending.macID, tap: true) == .pinned", "homeDecision(row, macID: pending.macID, tap: true) != .waitForTap"),
@@ -74,6 +77,7 @@ MUTANTS = [
     ("R: the Mac's answers do not reach it", C, "                self.quickOpenHeard(sent: sent)\n", ""),
     ("R: a session from before asked at once", W, "since: pending.since)\n", "since: pending.since)\n            quickOpenList()\n"),
     ("R: the device's own pointer move ends it", C, "if byPerson, QuickOpenPolicy.inputEnds", "if QuickOpenPolicy.inputEnds"),
+    ("R: what is brought is not remembered", C, "        rememberBrought(window: window, app: app)\n", ""),
     ("R: Disconnect does not end it", C, "    func disconnect() {\n        endQuickOpen()\n", "    func disconnect() {\n"),
     ("R: a pick does not end it", C, "    func select(_ source: StreamSource) {\n        endQuickOpen()\n", "    func select(_ source: StreamSource) {\n"),
 ]

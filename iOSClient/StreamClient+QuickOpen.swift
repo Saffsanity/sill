@@ -130,7 +130,7 @@ extension StreamClient {
         }
         let list = QuickOpenPolicy.List(
             showing: showing,
-            windows: windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) },
+            windows: quickWindows,
             stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked)
         let last = quickMemory()?[pending.macID]?.recent.first
         let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
@@ -169,14 +169,26 @@ extension StreamClient {
         return quickMemories
     }
 
-    /// The window that streams, and the favorites' names, as the connected saved Mac has them now.
-    func rememberForQuickOpen() {
+    /// A window or an app brought to the Desktop (`bringToDesktop`): watched from now on, though the Desktop is what streams.
+    func rememberBrought(window: UInt32?, app: String?) {
+        let names = Dictionary(apps.map { ($0.bundleID, $0.name) } + windows.map { ($0.bundleID, $0.appName) }, uniquingKeysWith: { $1 })
+        rememberForQuickOpen(QuickOpenPolicy.brought(window: window, app: app, windows: quickWindows, names: names))
+    }
+
+    /// The window list as the rules read it.
+    private var quickWindows: [QuickOpenPolicy.Window] {
+        windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) }
+    }
+
+    /// The window that streams, or the one just `brought`, and the favorites' names, as the connected saved Mac has them now.
+    func rememberForQuickOpen(_ brought: QuickOpenPolicy.Recent? = nil) {
         guard let id = session?.macID, savedMac(id) != nil, let all = quickMemory() else { return }
         let before = all[id] ?? .init()
         var memory = before
         if case .window(let window) = active, let w = windows.first(where: { $0.id == window }) {
             memory = QuickOpenPolicy.watching(.init(app: w.bundleID, name: w.appName, title: w.title), in: memory)
         }
+        if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }
         if !apps.isEmpty { memory = QuickOpenPolicy.naming(favorites, from: apps.map { (id: $0.bundleID, name: $0.name) }, in: memory) }
         guard memory != before else { return }
         storeQuickMemory(all.merging([id: memory]) { $1 })

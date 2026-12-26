@@ -5177,6 +5177,7 @@ final class StreamClient: ObservableObject {
         let fill = UserDefaults.standard.object(forKey: DesktopPick.fillKey) as? Bool ?? DesktopPick.fillDefaultOn
         guard let payload = BringToDesktop(window: window, app: app, fill: fill).checked() else { return }
         endQuickOpen()
+        rememberBrought(window: window, app: app)
         noteAction()
         choicesSent += 1   // the host changes what streams: a choice, like a pick
         onCaretMayMove?()
