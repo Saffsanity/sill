@@ -1911,7 +1911,7 @@ package final class StreamCoordinator {
         // test host; under the AppKit loop again as they come and go while a device is connected.
         catalog.start(volumes: !synthetic)
         if appKitLoop && !synthetic { catalog.watchVolumes() }
-        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch() }
+        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch(WindowCatalog.used) }
         // The only startup line Direct Wireless adds, and only when it is on: the default path
         // prints what it always printed.
         if config.directWireless {
@@ -3065,7 +3065,7 @@ package final class StreamCoordinator {
             // actor, and sent to that device alone. Nothing while locked, as the app list (the gate withholds one under way).
             guard let ask = AppDatesAsk.read(message.payload), !lockReading.locked, !arrived.locked else { return }
             appDates.asked(ask.of, by: sender, places: catalog.installedPaths,
-                           front: appKitLoop ? NSWorkspace.shared.frontmostApplication?.bundleIdentifier : nil) { [weak self] dates in
+                           front: appKitLoop ? NSWorkspace.shared.frontmostApplication.flatMap { WindowCatalog.used($0) ?? $0.bundleIdentifier } : nil) { [weak self] dates in
                 self?.server.send(StreamMessage(kind: .appDates, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                 payload: Wire.encode(dates)), to: connection)
             }
@@ -5561,10 +5561,10 @@ package final class StreamCoordinator {
             return nil
         case .window(let id):
             if virtualDisplay, let p = stage.placement, p.windowID == id {
-                return p.pid == WindowCatalog.ownPID ? nil : Self.menuTarget(pid: p.pid, window: id)
+                return p.pid == WindowCatalog.ownPID ? nil : menuTarget(pid: p.pid, window: id)
             }
             guard let app = catalog.window(id: id)?.owningApplication, app.processID != WindowCatalog.ownPID else { return nil }
-            return Self.menuTarget(pid: app.processID, window: id)
+            return menuTarget(pid: app.processID, window: id)
         case .desktop:
             return desktopMenuTarget()
         }
@@ -5575,14 +5575,16 @@ package final class StreamCoordinator {
     private func desktopMenuTarget() -> MenuMirror.Target? {
         if synthetic {
             guard let pid = testMenuPID, MenuReader.alive(pid) else { return nil }
-            return Self.menuTarget(pid: pid)
+            return menuTarget(pid: pid)
         }
         guard let pid = Self.activePID(trustAppKit: appKitLoop), pid != WindowCatalog.ownPID else { return nil }
-        return Self.menuTarget(pid: pid)
+        return menuTarget(pid: pid)
     }
 
-    /// One name for an app whichever source names it (the window list's and AppKit's can differ).
-    private static func menuTarget(pid: pid_t, window: CGWindowID? = nil) -> MenuMirror.Target {
+    /// One name for an app whichever source names it (the window list's and AppKit's can differ); a helper's menus are those of the
+    /// app its windows are listed under (ShownApp).
+    private func menuTarget(pid: pid_t, window: CGWindowID? = nil) -> MenuMirror.Target {
+        if let its = catalog.helps(pid) { return MenuMirror.Target(pid: pid, app: its.name, bundleID: its.bundleID, window: window) }
         let app = NSRunningApplication(processIdentifier: pid)
         return MenuMirror.Target(pid: pid, app: app?.localizedName ?? "pid \(pid)", bundleID: app?.bundleIdentifier, window: window)
     }

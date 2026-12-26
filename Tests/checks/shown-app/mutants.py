@@ -36,6 +36,10 @@ M = [
     ("O3 any copy known", R, '.first { $0.hasSuffix(".app") || $0.hasSuffix(".app/") } ?? running', ".last"),
     ("O4 none when none is an .app", R, '$0.hasSuffix(".app/") } ?? running', '$0.hasSuffix(".app/") }'),
     ("O5 a slash at the end", R, ' || $0.hasSuffix(".app/")', ""),
+    ("U1 every agent in use as itself", R, "return (owner.regular || its.enclosing != nil) && !its", "return !its"),
+    ("U2 only what has a place in the Dock in use", R, "return (owner.regular || its.enclosing != nil) && !its", "return owner.regular && !its"),
+    ("U3 an app with no identifier in use", R, "its.enclosing != nil) && !its.bundleID.isEmpty ? its.bundleID : nil", "its.enclosing != nil) ? its.bundleID : nil"),
+    ("U4 the helper itself in use", R, "&& !its.bundleID.isEmpty ? its.bundleID : nil", "&& !its.bundleID.isEmpty ? owner.bundleID : nil"),
     ("S1 the helper's identifier in the log", R, "(\\(shown.bundleID))", "(\\(owner.bundleID))"),
 ]
 ok = module.mutate("shown-app", M, sys.argv[1])

@@ -70,6 +70,14 @@ check("a process with no bundle is itself", shown("tool", "", nil) == .init(name
 check("no \"Contents\" at the root, nor as the bundle's own name", S.enclosing("/Contents/A.app").isEmpty && S.enclosing("/Contents/Tools/A.app").isEmpty && S.enclosing("/A.app/Contents").isEmpty)
 check("a slash at the end is no part", S.enclosing(helperPath + "/") == [steam])
 
+// The app in use while one is in front (the Apps list's Last Used).
+func used(_ id: String, _ path: String?, regular: Bool = false) -> String? { S.used(.init(name: "n", bundleID: id, bundlePath: path, regular: regular), bundle: at) }
+check("Steam's helper in front: Steam is in use", used("com.valvesoftware.steam.helper", helperPath) == "com.valvesoftware.steam")
+check("an app with a place in the Dock: itself, inside another's bundle too", used("com.apple.iphonesimulator", simulator, regular: true) == "com.apple.iphonesimulator"
+      && used("com.valvesoftware.steam", steam, regular: true) == "com.valvesoftware.steam")
+check("an agent in no app's bundle: none, as before", used("org.example.agent", "/Applications/Agent.app") == nil && used("com.valvesoftware.steam", steam) == nil)
+check("one with no identifier: none", used("", "/Applications/A.app", regular: true) == nil && used("", nil) == nil)
+
 // Its name from its Info.plist.
 check("the display name first", S.name(display: "Visual", bundle: "Code", path: "/A.app") == "Visual")
 check("else the bundle's", S.name(display: nil, bundle: "Steam", path: "/x/S") == "Steam" && S.name(display: "", bundle: "Steam", path: "/x/S") == "Steam")
@@ -142,6 +150,12 @@ if catalog.isEmpty || coordinator.isEmpty {
     check("an app picked is asked by each process that draws its windows", coordinator.components(separatedBy: "catalog.processes(of: bundleID, own:").count == 4)
     check("no pick takes the first process with an identifier for the app",
           !coordinator.contains("runningApplications(withBundleIdentifier: bundleID).first"))
+    let dates = text("Sources/SillHost/AppDatesReader.swift")
+    check("Last Used goes by it, as an app comes to the front and while one is there", dates.contains("guard let id = app.flatMap(used) else { return }")
+          && coordinator.contains("appDates.watch(WindowCatalog.used)") && coordinator.contains(".flatMap { WindowCatalog.used($0) ?? $0.bundleIdentifier }")
+          && catalog.contains("ShownApp.used(ShownApp.Owner("))
+    check("a helper's menus are named as its app's", coordinator.contains("if let its = catalog.helps(pid) { return MenuMirror.Target(pid: pid, app: its.name, bundleID: its.bundleID, window: window) }")
+          && !coordinator.contains("Self.menuTarget("))
     check("an app asked for a window is opened by a copy macOS opens", coordinator.contains("ShownApp.opens(running: running.bundleURL?.path, known: known)")
           && !coordinator.contains("guard let url = running.bundleURL"))
 }

@@ -23,3 +23,7 @@ Noah, 2026-12-25: "in the app switcher, for some reason, the Steam icon doesn't 
   (`showOpened`), or it would have stayed hidden.
 - Kept: Sill.log's lines about a window name the process that owns it ("Selecting window … Steam Helper"), with one line
   a helper that says what its windows are listed as; the capture, the sound and the menus go by the process, as before.
+- **Added by a review, 2026-12-26: two places where a helper still counted as itself.** The Apps list's Last Used notes the app that
+  comes to the front, and only one with a place in the Dock: with Steam's window in front that is Steam Helper, so Steam stayed as old as
+  its last own moment (`AppDatesHub.watch`). Now it is the app the helper draws for (`ShownApp.used`). And the name with a window's menus
+  (VoiceOver's "… menus", an iPad's menu bar, the note that an app does not answer) was the process's (`menuTarget`). Four mutants.

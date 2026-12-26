@@ -18,8 +18,8 @@ import Foundation
 /// The app it is listed under: the nearest enclosing bundle that is an application (`enclosing`; its Info.plist says
 /// APPL), whatever its directory is called: Steam's is "Steam", with no ".app".
 ///
-/// What a device is told changes, and which processes are asked for an app's windows when a device picks the app
-/// (`processes`). Sill.log's lines about a window, its capture and its sound go by the process that owns it, as before.
+/// What a device is told changes (the list, its icons, whose menus they are, the Apps list's Last Used: `used`), and which processes are
+/// asked for an app's windows when a device picks the app (`processes`). Sill.log's lines about a window, its capture and its sound go by the process that owns it, as before.
 /// Pure, on plain values (WindowCatalog reads the bundles): Tests/checks/shown-app.
 enum ShownApp {
     /// What a device is told of a window's app.
@@ -68,6 +68,13 @@ enum ShownApp {
             return Identity(name: b.name, bundleID: b.bundleID, enclosing: outer)
         }
         return own
+    }
+
+    /// The app that is in use while `owner` is in front, by the bundle identifier the Apps list knows it by (its Last Used, AppUseRecord):
+    /// the app a helper draws the windows of, else the process itself where it has a place in the Dock. Nil for any other agent.
+    static func used(_ owner: Owner, bundle: (String) -> Bundle?) -> String? {
+        let its = identity(of: owner, bundle: bundle)
+        return (owner.regular || its.enclosing != nil) && !its.bundleID.isEmpty ? its.bundleID : nil
     }
 
     /// The name an Info.plist gives an app: its display name, else its bundle name, else its directory's without ".app".

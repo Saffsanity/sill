@@ -935,7 +935,7 @@ final class WindowCatalog {
     }
 
     /// A directory read as a bundle, its Info.plist alone (ShownApp.Bundle): the running app's own name where it runs.
-    private static func bundle(at path: String) -> ShownApp.Bundle? {
+    nonisolated private static func bundle(at path: String) -> ShownApp.Bundle? {
         let file = URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist")
         guard let data = try? Data(contentsOf: file),
               let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
@@ -947,10 +947,19 @@ final class WindowCatalog {
     }
 
     /// The running app with this bundle ID (ShownApp.lead: not a second process of its that has no place in the Dock).
-    static func running(_ bundleID: String) -> NSRunningApplication? {
+    nonisolated static func running(_ bundleID: String) -> NSRunningApplication? {
         let all = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         return ShownApp.lead(all.map { $0.activationPolicy == .regular }).map { all[$0] }
     }
+
+    /// The app in use while `app` is in front (ShownApp.used), for the Apps list's Last Used.
+    nonisolated static func used(_ app: NSRunningApplication) -> String? {
+        ShownApp.used(ShownApp.Owner(name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "", bundlePath: app.bundleURL?.path,
+                                     regular: app.activationPolicy == .regular), bundle: bundle(at:))
+    }
+
+    /// The app that the helper `pid` draws windows for, from the last look; nil for a process listed as itself, or not at all.
+    func helps(_ pid: pid_t) -> ShownApp.Identity? { shown[pid].flatMap { $0.as.enclosing == nil ? nil : $0.as } }
 
     /// The processes asked for the windows of the app `bundleID`, whose own is `own` (ShownApp.processes): a helper that
     /// draws them for it is among them once the list has one of its windows.
